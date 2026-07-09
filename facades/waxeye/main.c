@@ -114,13 +114,24 @@ public:
 wxIMPLEMENT_APP_NO_MAIN(WaxeyeApp);
 
 int main(int argc, char **argv) {
-	if (argc < 3) {
-		fprintf(stderr, "usage: waxeye <masqued_uri> <session_id>\n");
-		return 1;
+	const char *uri = NULL;
+	uint32_t session_id = 0;
+
+	for (int i = 1; i < argc; i++) {
+		if (strcmp(argv[i], "--masqued-socket") == 0 && i + 1 < argc)
+			uri = argv[++i];
+		else if (strcmp(argv[i], "--session-id") == 0 && i + 1 < argc)
+			session_id = (uint32_t)atoi(argv[++i]);
+		else if (!uri)
+			uri = argv[i];
+		else if (!session_id)
+			session_id = (uint32_t)atoi(argv[i]);
 	}
 
-	const char *uri = argv[1];
-	uint32_t session_id = (uint32_t)atoi(argv[2]);
+	if (!uri || !session_id) {
+		fprintf(stderr, "usage: waxeye --masqued-socket <uri> --session-id <id>\n");
+		return 1;
+	}
 
 	signal(SIGINT, sighandler);
 	signal(SIGTERM, sighandler);

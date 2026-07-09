@@ -1,23 +1,27 @@
-# Build artifacts
-*.o
+
+*~
 *.a
+bin/
+# Build artifacts
+.DS_Store
+# Editor files
+lookups.c
+masque/src/com/_planning/nng/deepseek/build/
+masque/src/com/_planning/nng/gemini/build/
+mock_face
+# NNG build
+*.o
+opcodes.h
+# OS files
 *.so
 *.so.*
-test_ipc
-
-# NNG build
-masque/src/com/_planning/nng/gemini/build/
-masque/src/com/_planning/nng/deepseek/build/
-
-# Socket files
 *.sock
 sock/
-
-# Editor files
-*~
-*.swp
+# Socket files
 *.swo
-
-# OS files
-.DS_Store
+*.swp
+test_bind_face
+test_cbind
+test_ipc
 Thumbs.db
+waxeye

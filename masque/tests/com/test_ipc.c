@@ -46,7 +46,10 @@ static void run_server(void)
 			case IPC_EVENT_DISCONNECT:
 				printf("server: client %d disconnected\n",
 				    evt->client_handle);
-				break;
+				ipc_event_free(evt);
+				close(epfd);
+				ipc_server_destroy(srv);
+				return;
 			case IPC_EVENT_MSG:
 				printf("server: msg from client %d: %.*s\n",
 				    evt->client_handle, (int) evt->len,

@@ -16,7 +16,7 @@ mock_face: mock_face.c
 	$(CC) $(CFLAGS) -o $@ $< $(LDFLAGS)
 
 test: test_bind_face mock_face
-	./test_bind_face
+	LD_LIBRARY_PATH="$(HOME)/.masque/lib:$(HOME)/dev/nng/build" ./test_bind_face
 
 clean:
 	rm -f test_bind_face mock_face
