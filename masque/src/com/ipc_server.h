@@ -1,0 +1,17 @@
+#ifndef IPC_SERVER_H
+#define IPC_SERVER_H
+
+#include "ipc.h"
+
+typedef struct ipc_server ipc_server_t;
+
+ipc_server_t *ipc_server_init(const char *path, int flags);
+int           ipc_server_send(ipc_server_t *srv, int client_handle,
+    const void *data, size_t len);
+int           ipc_server_broadcast(ipc_server_t *srv, const void *data,
+    size_t len);
+int           ipc_server_get_event_fd(const ipc_server_t *srv);
+ipc_event_t  *ipc_server_read_event(const ipc_server_t *srv);
+void          ipc_server_destroy(ipc_server_t *srv);
+
+#endif

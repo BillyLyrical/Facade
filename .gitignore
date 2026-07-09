@@ -1,0 +1,23 @@
+# Build artifacts
+*.o
+*.a
+*.so
+*.so.*
+test_ipc
+
+# NNG build
+masque/src/com/_planning/nng/gemini/build/
+masque/src/com/_planning/nng/deepseek/build/
+
+# Socket files
+*.sock
+sock/
+
+# Editor files
+*~
+*.swp
+*.swo
+
+# OS files
+.DS_Store
+Thumbs.db
