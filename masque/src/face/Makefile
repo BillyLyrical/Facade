@@ -6,14 +6,9 @@ CFLAGS  += -I.. -I$(NNG_DIR)/include
 
 OBJS = face.o face_cmd.o face_data.o face_tree.o
 
-.PHONY: all clean install
+.PHONY: all clean
 
 all: libmasque-face.so
-
-install: libmasque-face.so
-	mkdir -p ~/.masque/lib
-	cp libmasque-face.so ~/.masque/lib/
-	ldconfig ~/.masque/lib 2>/dev/null || true
 
 libmasque-face.so: $(OBJS)
 	$(CC) -shared -o $@ $^ -L../com -lipc -L$(NNG_DIR)/build -lnng -lpthread
