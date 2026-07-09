@@ -6,65 +6,11 @@
 #include <sys/types.h>
 #include "../com/ipc.h"
 #include "../com/ipc_server.h"
+#include "../com/wire.h"
 #include "../config/config.h"
 #include "../masqued/store/store.h"
 
-/* --- Message types (BIND socket) --- */
-
-/* App → masqued */
-#define MSG_HELLO           1
-#define MSG_REGISTER        2
-#define MSG_BLUEPRINT_TEXT  3
-#define MSG_QUIT            4
-
-/* masqued → App */
-#define MSG_OK_GET_READY    10
-#define MSG_OK_SURFACE      11
-#define MSG_ERROR           12
-#define MSG_FACE_CRASHED    13
-
-/* Admin → masqued (admin-only, rejected for non-admins) */
-#define MSG_CMD_ADD_BLUEPRINT      50
-#define MSG_CMD_REMOVE_BLUEPRINT   51
-#define MSG_CMD_SAVE_BLUEPRINT     52
-#define MSG_CMD_ADD_FACADE         53
-#define MSG_CMD_REMOVE_FACADE      54
-#define MSG_CMD_SET_DEFAULT_FACADE 55
-#define MSG_CMD_SET_PREF           56
-#define MSG_CMD_REGISTER_LOGIC     57
-#define MSG_CMD_REMOVE_LOGIC       58
-#define MSG_CMD_ADD_TRANSLATION    59
-#define MSG_CMD_SET_LANGUAGE       60
-
-/* masqued → Admin */
-#define MSG_STATE_BLUEPRINTS  70
-#define MSG_STATE_FACADES     71
-#define MSG_STATE_LOGICS      72
-#define MSG_STATE_PREFS       73
-#define MSG_CMD_ACK           74
-#define MSG_STATE_REFRESH     75
-
-/* --- Message types (FACE socket) --- */
-
-/* FACE → masqued */
-#define MSG_FACE_HELLO   20
-#define MSG_FACE_READY   21
-#define MSG_FACE_SIGNAL  22
-#define MSG_FACE_VAR     23
-#define MSG_FACE_LOG     24
-#define MSG_FACE_DIED    25
-
-/* masqued → FACE */
-#define MSG_INIT         30
-#define MSG_NEW_SURFACE  31
-#define MSG_CLOSE_SURFACE 32
-#define MSG_FACE_VAR_SET 33
-#define MSG_FACE_SIGNAL_SEND 34
-
-/* --- Flags --- */
-#define HELLO_FLAG_ADMIN  0x01
-
-/* --- Session state --- */
+/* Session state */
 typedef enum {
 	SESSION_INIT,
 	SESSION_WAITING_FACE,
