@@ -1,0 +1,9 @@
+*.o
+*.so
+mock_face
+test_bind_face
+test_parse_basic
+test_parse_binding
+test_parse_emit
+test_parse_errors
+src/masqued/masqued

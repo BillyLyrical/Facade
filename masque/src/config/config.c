@@ -29,6 +29,9 @@ masque_config_t *config_load(const char *path) {
 	snprintf(buf, sizeof(buf), "unix://%s/.masque/sock/broker.sock", home);
 	cfg->listen_uri = strdup(buf);
 
+	snprintf(buf, sizeof(buf), "unix://%s/.masque/sock/face.sock", home);
+	cfg->face_uri = strdup(buf);
+
 	snprintf(buf, sizeof(buf), "%s/.masque/db/broker.db", home);
 	cfg->db_path = strdup(buf);
 
@@ -68,6 +71,7 @@ masque_config_t *config_load(const char *path) {
 
 		if (strcmp(section, "broker") == 0) {
 			if (strcmp(key, "listen") == 0) { free(cfg->listen_uri); cfg->listen_uri = strdup(val); }
+			else if (strcmp(key, "face_listen") == 0) { free(cfg->face_uri); cfg->face_uri = strdup(val); }
 			else if (strcmp(key, "db_path") == 0) { free(cfg->db_path); cfg->db_path = strdup(val); }
 			else if (strcmp(key, "blueprint_dir") == 0) { free(cfg->blueprint_dir); cfg->blueprint_dir = strdup(val); }
 		} else if (strcmp(section, "auth") == 0) {
@@ -86,6 +90,7 @@ masque_config_t *config_load(const char *path) {
 void config_free(masque_config_t *cfg) {
 	if (!cfg) return;
 	free(cfg->listen_uri);
+	free(cfg->face_uri);
 	free(cfg->db_path);
 	free(cfg->blueprint_dir);
 	free(cfg->login);
@@ -99,6 +104,7 @@ const char *config_get(masque_config_t *cfg, const char *section, const char *ke
 
 	if (strcmp(section, "broker") == 0) {
 		if (strcmp(key, "listen") == 0) return cfg->listen_uri;
+		if (strcmp(key, "face_listen") == 0) return cfg->face_uri;
 		if (strcmp(key, "db_path") == 0) return cfg->db_path;
 		if (strcmp(key, "blueprint_dir") == 0) return cfg->blueprint_dir;
 	} else if (strcmp(section, "auth") == 0) {

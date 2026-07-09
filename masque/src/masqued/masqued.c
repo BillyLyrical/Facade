@@ -153,6 +153,11 @@ masqued_t *masqued_create(const char *bind_uri, const char *face_uri) {
 		return NULL;
 	}
 
+	/* Store FACE URI for spawn */
+	char face_url[512];
+	snprintf(face_url, sizeof(face_url), "unix://%s", face_uri);
+	m->face_uri = strdup(face_url);
+
 	m->next_session_id = 1;
 	m->next_surface_id = 1;
 
@@ -191,6 +196,7 @@ void masqued_free(masqued_t *m) {
 
 	if (m->bind_srv) ipc_server_destroy(m->bind_srv);
 	if (m->face_srv) ipc_server_destroy(m->face_srv);
+	if (m->face_uri) free(m->face_uri);
 	if (m->store) store_close(m->store);
 	if (m->config) config_free(m->config);
 

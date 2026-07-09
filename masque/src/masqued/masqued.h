@@ -57,6 +57,7 @@ typedef struct masqued masqued_t;
 struct masqued {
 	ipc_server_t   *bind_srv;       /* BIND socket server */
 	ipc_server_t   *face_srv;       /* FACE socket server */
+	char           *face_uri;       /* FACE socket URI for spawn */
 
 	masque_store_t *store;
 	masque_config_t *config;

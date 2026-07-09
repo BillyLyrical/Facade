@@ -4,6 +4,7 @@
 typedef struct {
 	/* broker */
 	char *listen_uri;
+	char *face_uri;
 	char *db_path;
 	char *blueprint_dir;
 	/* auth */

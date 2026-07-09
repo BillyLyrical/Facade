@@ -79,10 +79,11 @@ int masque_spawn_face(masqued_t *m, masque_session_t *session) {
 	}
 
 	/* Build FACE socket URI (masqued's FACE listener path) */
-	/* The FACE socket URI is the path masqued listens on — we need to pass it */
-	/* For now, use a placeholder — the actual URI comes from masqued's config */
-	const char *masqued_face_uri = "unix:///tmp/masque-face.sock";
-	/* TODO: get actual FACE socket URI from masqued config */
+	const char *masqued_face_uri = m->face_uri;
+	if (!masqued_face_uri) {
+		log_error("SPAWN: no FACE URI configured");
+		return -1;
+	}
 
 	/* Build argv */
 	char **argv = build_argv(face_path, session->id, masqued_face_uri);

@@ -1,0 +1,22 @@
+CC      ?= gcc
+CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2
+NNG_DIR ?= /home/masque/dev/nng
+
+CFLAGS  += -I../../src -I$(NNG_DIR)/include
+LDFLAGS += -L../../src/com -lipc -L$(NNG_DIR)/build -lnng -lpthread
+
+.PHONY: all clean test
+
+all: test_bind_face mock_face
+
+test_bind_face: test_bind_face.c
+	$(CC) $(CFLAGS) -o $@ $< $(LDFLAGS)
+
+mock_face: mock_face.c
+	$(CC) $(CFLAGS) -o $@ $< $(LDFLAGS)
+
+test: test_bind_face mock_face
+	./test_bind_face
+
+clean:
+	rm -f test_bind_face mock_face

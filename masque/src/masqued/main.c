@@ -82,14 +82,15 @@ int main(int argc, char **argv) {
 	snprintf(db_dir, sizeof(db_dir), "%s/.masque/db", home);
 	mkdir_p(db_dir, 0755);
 
-	char face_uri[512];
-	snprintf(face_uri, sizeof(face_uri), "%s/.masque/sock/face.sock", home);
+	const char *face_path = cfg->face_uri;
+	if (strncmp(face_path, "unix://", 7) == 0)
+		face_path += 7;
 
 	const char *bind_path = cfg->listen_uri;
 	if (strncmp(bind_path, "unix://", 7) == 0)
 		bind_path += 7;
 
-	masqued_t *m = masqued_create(bind_path, face_uri);
+	masqued_t *m = masqued_create(bind_path, face_path);
 	if (!m) {
 		log_error("failed to create masqued");
 		config_free(cfg);

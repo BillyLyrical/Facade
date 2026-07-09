@@ -38,16 +38,29 @@ masqued is the reference broker for the Masque system. It manages connections be
 - One FACE process can serve multiple apps (multiple surfaces)
 - Admin apps connect via BIND like any app — config whitelist grants CMD_* permission
 
+## Config
+
+```ini
+[broker]
+listen = /path/to/bind.sock      # BIND socket path
+face_listen = /path/to/face.sock # FACE socket path
+db_path = /path/to/store.db      # SQLite database
+blueprint_dir = /path/to/bps     # Blueprint file directory
+```
+
+Config file: `~/.masque/config` (INI format, defaults if missing).
+
 ## IPC Flow
 
 ```
 1. masqued starts
-   bind(~/.masque/sock/masqued.sock)  [BIND socket]
+   bind(~/.masque/sock/bind.sock)  [BIND socket]
+   bind(~/.masque/sock/face.sock)  [FACE socket]
 
 2. App starts
    App → masqued : HELLO(App name, flags)
-   App → masqued : REGISTER(Blueprint name/text, facade preference)
    masqued → App : OK_GET_READY(Session id)
+   App → masqued : REGISTER(Blueprint name/text, facade preference)
 
 3. FACE spawned (or reused)
    masqued spawns FACE process
@@ -183,9 +196,11 @@ Admin apps connect via BIND like any app. The only difference is config whitelis
 src/masqued/
 ├── masqued.h          # Types, message constants, API
 ├── masqued.c          # Main loop, BIND/FACE sockets, event dispatch
+├── main.c             # Entry point, config, signal handling, log file
 ├── internal.h         # Shared utilities
 ├── session.c          # Session lifecycle, FACE mgmt, blueprint pipeline
 ├── admin.c            # CMD_* handlers
+├── spawn.h/c          # FACE process spawning via posix_spawn
 ├── i18n/              # i18n translation module
 ├── parse/             # Blueprint parser (already built)
 ├── store/             # SQLite store (already built)
@@ -195,4 +210,9 @@ src/bind/              # libmasque-bind.so (app-facing)
 src/face/              # libmasque-face.so (facade-facing)
 src/com/               # libipc.a (IPC library)
 src/config/            # INI config parser
+
+tests/facebind/        # Integration test (masqued ↔ mock_face ↔ app)
+├── test_bind_face.c   # Driver: starts masqued, connects as app
+├── mock_face.c        # Minimal face process (posix_spawn'd by masqued)
+└── Makefile
 ```

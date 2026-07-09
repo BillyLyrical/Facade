@@ -71,9 +71,12 @@ Admin logics (Chieftan/Groucho) connect via BIND to manage the DB.
 src/masqued/
 ├── masqued.h          # Public types and API
 ├── masqued.c          # Main daemon: listen, BIND/FACE sockets, event dispatch
+├── main.c             # Entry point: config, log file, signal handling, event loop
 ├── internal.h         # Shared utilities: pack/unpack, msg builder, session/face mgmt
 ├── session.c          # Session lifecycle, FACE management, blueprint pipeline
 ├── admin.c            # CMD_* handlers (admin-only)
+├── spawn.h            # FACE spawning API
+├── spawn.c            # posix_spawn FACE process, resolve binary path
 ├── i18n/
 │   ├── i18n.h         # i18n module API
 │   ├── i18n.c         # Store-backed translation lookup
@@ -84,17 +87,27 @@ src/masqued/
 └── plan.md
 
 src/bind/
-├── bind.h             # Public API for apps
+├── bind.h             # Public API for apps (callbacks, drain)
 ├── bind.c             # MASQUED/FACE communication (BIND socket)
+├── bind_internal.h    # Struct internals
 ├── Makefile
 
 src/face/
-├── face.h             # Public API for facades
+├── face.h             # Public API for facades (callbacks, drain)
 ├── face.c             # MASQUED/BIND communication (FACE socket)
+├── face_cmd.c         # MASQUED channel: dispatch, drain_cmd
+├── face_data.c        # App channel: accept, dispatch, drain_data
+├── face_tree.c        # Widget tree parser (binary → staged callbacks)
+├── face_internal.h    # Struct internals, surface hash, binding table
 ├── Makefile
 
 src/com/              # (already built) IPC library — libipc.a
 src/config/           # (already built) INI config parser
+
+tests/facebind/       # Integration test
+├── test_bind_face.c  # Driver: starts masqued, trades traffic
+├── mock_face.c       # Minimal face process (spawned by masqued)
+└── Makefile
 ```
 
 ## Shared Libraries
@@ -228,25 +241,23 @@ struct masque_face {
 };
 
 struct masqued {
-    int             bind_fd;       // BIND socket listener fd
-    int             face_fd;       // FACE socket listener fd (for face processes)
+    ipc_server_t   *bind_srv;       // BIND socket server
+    ipc_server_t   *face_srv;       // FACE socket server
+    char           *face_uri;       // FACE socket URI for spawn
 
-    masque_store_t *store;         // SQLite store
-    MasqueConfig   *config;        // from ~/.masque/config
+    masque_store_t *store;          // SQLite store
+    masque_config_t *config;        // from ~/.masque/config
 
     masque_session_t *sessions;
     uint32_t        session_count;
     uint32_t        session_cap;
 
-    masque_face_t  *faces;         // running FACE processes
+    masque_face_t  *faces;          // running FACE processes
     uint32_t        face_count;
     uint32_t        face_cap;
 
-    uint32_t        next_session_id;  // monotonic counter
-
-    // Logging
-    masque_log_fn   log_fn;
-    void           *log_ud;
+    uint32_t        next_session_id;
+    uint16_t        next_surface_id;
 };
 ```
 
@@ -431,38 +442,44 @@ App sends blueprint in HELLO. Masqued resolves:
 
 ## Implementation Order
 
-### Phase 1: Core daemon
+### Phase 1: Core daemon ✅
 1. masqued.h — types and API
 2. masqued.c — main loop, BIND socket, accept
 3. session.c — session create/track/destroy
+4. main.c — entry point, config, log file, signal handling
 
-### Phase 2: Shared libraries (parallel with Phase 1)
-4. libmasque-bind.so — bind.h, bind.c (C API)
-5. libmasque-bind.so — Perl XS bindings
-6. libmasque-face.so — face.h, face.c (C API)
-7. libmasque-face.so — Perl XS bindings
+### Phase 2: Shared libraries ✅
+5. libmasque-bind.so — bind.h, bind.c (callbacks, drain)
+6. libmasque-face.so — face.h, face.c, face_cmd.c, face_data.c, face_tree.c
 
-### Phase 3: FACE spawning
-8. spawn.c — posix_spawn FACE process
-9. FACE socket — accept FACE connections
-10. FACE_HELLO handling
+### Phase 3: FACE spawning ✅
+7. spawn.c — posix_spawn FACE process, resolve binary path
+8. FACE socket — accept FACE connections
+9. FACE_HELLO/FACE_READY handling
 
-### Phase 4: Blueprint pipeline
-11. Blueprint resolution (from REGISTER or DB)
-12. Parse → validate → emit (existing parse module)
-13. Send widget tree to FACE
+### Phase 4: Blueprint pipeline ✅
+10. Blueprint resolution (from REGISTER or DB)
+11. Parse → validate → i18n translate → emit
+12. Send widget tree to FACE
 
-### Phase 5: App handoff
-14. Send FACE URI to app
-15. App connects to FACE directly
-16. Session cleanup on disconnect
-17. FACE lifecycle (reuse across sessions, kill when last app disconnects)
+### Phase 5: App handoff ✅
+13. Send FACE URI to app via OK_SURFACE
+14. Session cleanup on disconnect
+15. FACE lifecycle (ref_count, kill when last app disconnects)
 
-### Phase 6: Admin commands
-18. Admin flag check on HELLO (config whitelist)
-19. CMD_* message handling (add/remove blueprints, facades, prefs, logic registrations)
-20. STATE_* responses (send current DB state to admin)
-21. DB update + STATE_REFRESH notification after each CMD_*
+### Phase 6: Admin commands ✅
+16. Admin flag check on HELLO (config whitelist)
+17. CMD_* message handling
+18. STATE_* responses
+
+### Phase 7: Integration test ✅
+19. tests/facebind/ — masqued + mock_face + app trading traffic
+
+### Phase 8: Still TODO
+20. Perl XS bindings for bind/face
+21. Multi-client test
+22. Broadcast test
+23. Disconnect/cleanup tests
 
 ## Existing Code Reuse
 
@@ -487,5 +504,9 @@ App sends blueprint in HELLO. Masqued resolves:
 
 - Unit tests for session management
 - Unit tests for message serialization/deserialization
-- Integration test: masqued + mock face + mock app
-- Integration test: blueprint parse → emit → send flow
+- Integration test: masqued + mock face + mock app (`tests/facebind/`)
+  - Driver starts masqued, connects as app via raw IPC
+  - App sends HELLO → OK_GET_READY → REGISTER
+  - masqued spawns mock_face via posix_spawn
+  - mock_face sends FACE_HELLO, receives NEW_SURFACE, sends FACE_READY
+  - App receives OK_SURFACE — full handshake verified
