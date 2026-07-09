@@ -1,0 +1,195 @@
+/* face_cmd.c */
+/* MASQUED channel: recv commands, dispatch to surfaces */
+
+#include "face_internal.h"
+#include "../log.h"
+#include <stdlib.h>
+#include <string.h>
+
+/* --- Pack/unpack --- */
+
+void pack_u16(uint8_t *buf, uint16_t val) {
+	buf[0] = (uint8_t)(val & 0xFF);
+	buf[1] = (uint8_t)((val >> 8) & 0xFF);
+}
+
+uint16_t unpack_u16(const uint8_t *buf) {
+	return (uint16_t)buf[0] | ((uint16_t)buf[1] << 8);
+}
+
+/* --- Surface hash --- */
+
+uint32_t surface_hash_fn(uint16_t id) {
+	return id % FACE_SURFACE_HASH_SIZE;
+}
+
+face_surface_t *face_surface_lookup(masque_face_conn_t *f, uint16_t surface_id) {
+	uint32_t h = surface_hash_fn(surface_id);
+	face_surface_t *s = f->surface_hash[h];
+	while (s) {
+		if (s->surface_id == surface_id && s->active)
+			return s;
+		s = s->hash_next;
+	}
+	return NULL;
+}
+
+static face_surface_t *surface_alloc(masque_face_conn_t *f, uint16_t surface_id) {
+	if (f->surface_count >= FACE_MAX_SURFACES) return NULL;
+	if (face_surface_lookup(f, surface_id)) return NULL;
+
+	face_surface_t *s = &f->surfaces[f->surface_count++];
+	memset(s, 0, sizeof(*s));
+	s->surface_id = surface_id;
+	s->active = 1;
+	for (uint32_t i = 0; i < FACE_VAR_HASH_SIZE; i++)
+		s->var_hash_head[i] = UINT32_MAX;
+
+	uint32_t h = surface_hash_fn(surface_id);
+	s->hash_next = f->surface_hash[h];
+	f->surface_hash[h] = s;
+
+	log_debug("face: surface %u created", surface_id);
+	return s;
+}
+
+/* --- Var hash --- */
+
+uint32_t var_hash_fn(const char *name) {
+	uint32_t h = 0;
+	for (const char *p = name; *p; p++)
+		h = h * 31 + (uint8_t)*p;
+	return h % FACE_VAR_HASH_SIZE;
+}
+
+void face_var_hash_insert(face_surface_t *s, uint32_t binding_idx) {
+	const char *name = s->bindings[binding_idx].var_name;
+	uint32_t h = var_hash_fn(name);
+	s->var_hash_next[binding_idx] = s->var_hash_head[h];
+	s->var_hash_head[h] = binding_idx;
+}
+
+/* --- Dispatch --- */
+
+void dispatch_cmd(masque_face_conn_t *f, uint8_t msg_type,
+                  uint16_t surface_id, const uint8_t *payload,
+                  uint16_t payload_len) {
+	switch (msg_type) {
+	case MSG_NEW_SURFACE: {
+		if (payload_len < 2) break;
+		uint16_t tree_len = unpack_u16(payload);
+		if (tree_len + 2 > payload_len) break;
+		const uint8_t *tree = payload + 2;
+
+		face_surface_t *s = surface_alloc(f, surface_id);
+		if (!s) {
+			log_error("face: NEW_SURFACE failed for %u", surface_id);
+			break;
+		}
+
+		face_parse_tree(f, surface_id, tree, tree_len);
+
+		if (f->on_done)
+			f->on_done(surface_id, f->done_ud);
+
+		log_debug("face: surface %u ready (%u bytes tree)", surface_id, tree_len);
+		break;
+	}
+	case MSG_CLOSE_SURFACE: {
+		face_surface_t *s = face_surface_lookup(f, surface_id);
+		if (s) {
+			s->active = 0;
+			log_debug("face: surface %u closed", surface_id);
+		}
+		break;
+	}
+	case MSG_FACE_VAR_SET: {
+		if (payload_len < 2) break;
+		uint16_t name_len = unpack_u16(payload);
+		if (name_len + 2 > payload_len) break;
+
+		char name[64];
+		if (name_len >= sizeof(name)) name_len = sizeof(name) - 1;
+		memcpy(name, payload + 2, name_len);
+		name[name_len] = '\0';
+
+		uint16_t off = 2 + name_len;
+		if (off >= payload_len) break;
+		uint8_t type = payload[off++];
+		const void *val = &payload[off];
+		uint16_t val_len = payload_len - off;
+
+		/* Lookup binding by var name */
+		face_surface_t *s = face_surface_lookup(f, surface_id);
+		if (!s) break;
+
+		uint32_t h = var_hash_fn(name);
+		uint32_t idx = s->var_hash_head[h];
+		while (idx != UINT32_MAX) {
+			if (strcmp(s->bindings[idx].var_name, name) == 0) {
+				if (f->on_var) {
+					f->on_var(surface_id, s->bindings[idx].node_id,
+					          s->bindings[idx].prop_key, type,
+					          val, val_len, f->var_ud);
+				}
+				return;
+			}
+			idx = s->var_hash_next[idx];
+		}
+		break;
+	}
+	case MSG_FACE_SIGNAL: {
+		if (payload_len < 2) break;
+		uint16_t name_len = unpack_u16(payload);
+		if (name_len + 2 > payload_len) break;
+
+		char name[64];
+		if (name_len >= sizeof(name)) name_len = sizeof(name) - 1;
+		memcpy(name, payload + 2, name_len);
+		name[name_len] = '\0';
+
+		uint16_t off = 2 + name_len;
+		if (off >= payload_len) break;
+		uint8_t type = payload[off++];
+		const void *val = &payload[off];
+		uint16_t val_len = payload_len - off;
+
+		if (f->on_signal)
+			f->on_signal(surface_id, name, type, val, val_len, f->signal_ud);
+		break;
+	}
+	default:
+		log_debug("face: unknown cmd type %d", msg_type);
+		break;
+	}
+}
+
+/* --- Drain --- */
+
+int drain_cmd(masque_face_conn_t *f) {
+	int count = 0;
+	struct pollfd pfd = { .fd = ipc_client_get_event_fd(f->conn), .events = POLLIN };
+	while (poll(&pfd, 1, 0) > 0) {
+		ipc_event_t *evt = ipc_client_read_event(f->conn);
+		if (!evt) break;
+
+		if (evt->type == IPC_EVENT_DISCONNECT) {
+			log_warn("face: disconnected from MASQUED");
+			ipc_event_free(evt);
+			return -1;
+		}
+
+		if (evt->type == IPC_EVENT_MSG && evt->len >= 3) {
+			const uint8_t *p = (const uint8_t *)evt->data;
+			uint8_t msg_type = p[0];
+			uint16_t surface_id = unpack_u16(p + 1);
+			const uint8_t *payload = p + 3;
+			uint16_t payload_len = (uint16_t)(evt->len - 3);
+			dispatch_cmd(f, msg_type, surface_id, payload, payload_len);
+		}
+
+		ipc_event_free(evt);
+		count++;
+	}
+	return count;
+}

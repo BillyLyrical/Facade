@@ -52,6 +52,7 @@ int masque_bind_send_var_bool(masque_bind_t *b, const char *name, int val);
 
 /* --- Event loop --- */
 int masque_bind_poll(masque_bind_t *b, int timeout_ms);
+int masque_bind_drain(masque_bind_t *b);
 
 /* --- Error --- */
 #define MASQUE_BIND_ERR_CONN   -1

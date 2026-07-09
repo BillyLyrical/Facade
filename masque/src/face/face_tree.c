@@ -1,0 +1,257 @@
+/* face_tree.c */
+/* Widget tree parser — stages binary tree for facade dispatch table */
+
+#include "face_internal.h"
+#include "../log.h"
+#include <stdlib.h>
+#include <string.h>
+
+#define FACE_MAX_NODES 512
+#define FACE_MAX_PROPS_PER_NODE 32
+
+typedef struct {
+	int32_t  widget_type;
+	uint32_t node_id;
+	uint32_t surface_id;
+
+	int32_t  prop_keys[FACE_MAX_PROPS_PER_NODE];
+	uint8_t  prop_types[FACE_MAX_PROPS_PER_NODE];
+	const void *prop_vals[FACE_MAX_PROPS_PER_NODE];
+	uint16_t prop_val_lens[FACE_MAX_PROPS_PER_NODE];
+	uint8_t  prop_count;
+
+	uint32_t child_ids[64];
+	uint8_t  child_count;
+} staged_node_t;
+
+typedef struct {
+	staged_node_t nodes[FACE_MAX_NODES];
+	uint32_t      node_count;
+	uint32_t      surface_id;
+} staged_tree_t;
+
+static staged_tree_t g_staged;
+
+/* --- Read helpers --- */
+
+static int32_t read_i32(const uint8_t *p) {
+	return (int32_t)((uint32_t)p[0] | ((uint32_t)p[1] << 8) |
+	                 ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24));
+}
+
+static int64_t read_i64(const uint8_t *p) {
+	uint64_t v = 0;
+	for (int i = 0; i < 8; i++)
+		v |= ((uint64_t)p[i] << (i * 8));
+	return (int64_t)v;
+}
+
+static double read_f64(const uint8_t *p) {
+	int64_t raw = read_i64(p);
+	double d;
+	memcpy(&d, &raw, 8);
+	return d;
+}
+
+/* --- Parse into staged tree --- */
+
+static int parse_node(staged_tree_t *tree, const uint8_t *data,
+                      uint32_t data_len, uint32_t *offset,
+                      uint32_t depth) {
+	if (depth > 64 || *offset + 4 > data_len) return -1;
+	if (tree->node_count >= FACE_MAX_NODES) return -1;
+
+	int32_t wopcode = read_i32(data + *offset);
+	*offset += 4;
+
+	if (wopcode == 0) return 0;
+
+	staged_node_t *node = &tree->nodes[tree->node_count];
+	memset(node, 0, sizeof(*node));
+	node->widget_type = wopcode;
+	node->node_id = tree->node_count;
+	node->surface_id = tree->surface_id;
+	tree->node_count++;
+
+	/* Parse properties */
+	while (*offset < data_len) {
+		if (*offset + 4 > data_len) return -1;
+		int32_t popcode = read_i32(data + *offset);
+		if (popcode == 0) break;
+		if (popcode > 0) break; /* child widget */
+		*offset += 4;
+
+		if (*offset >= data_len) return -1;
+		int8_t tag = (int8_t)data[*offset];
+		*offset += 1;
+
+		if (node->prop_count >= FACE_MAX_PROPS_PER_NODE) {
+			/* skip value */
+			switch (tag) {
+			case TAG_STRING:
+				while (*offset < data_len && data[*offset] != '\0') (*offset)++;
+				if (*offset < data_len) (*offset)++;
+				break;
+			case TAG_INT: case TAG_FLOAT:
+				*offset += 8;
+				break;
+			case TAG_BOOL:
+				*offset += 1;
+				break;
+			default:
+				break;
+			}
+			continue;
+		}
+
+		uint8_t pi = node->prop_count;
+		node->prop_keys[pi] = -popcode;
+		node->prop_types[pi] = (uint8_t)tag;
+
+		switch (tag) {
+		case TAG_STRING:
+			if (*offset >= data_len) return -1;
+			node->prop_vals[pi] = data + *offset;
+			{
+				uint16_t slen = 0;
+				while (*offset < data_len && data[*offset] != '\0') { (*offset)++; slen++; }
+				if (*offset >= data_len) return -1;
+				(*offset)++;
+				node->prop_val_lens[pi] = slen;
+			}
+			break;
+		case TAG_INT:
+			if (*offset + 8 > data_len) return -1;
+			{
+				static int64_t int_buf;
+				int_buf = read_i64(data + *offset);
+				node->prop_vals[pi] = &int_buf;
+				node->prop_val_lens[pi] = 8;
+			}
+			*offset += 8;
+			break;
+		case TAG_FLOAT:
+			if (*offset + 8 > data_len) return -1;
+			{
+				static double float_buf;
+				float_buf = read_f64(data + *offset);
+				node->prop_vals[pi] = &float_buf;
+				node->prop_val_lens[pi] = 8;
+			}
+			*offset += 8;
+			break;
+		case TAG_BOOL:
+			if (*offset >= data_len) return -1;
+			{
+				static uint8_t bool_buf;
+				bool_buf = data[*offset];
+				node->prop_vals[pi] = &bool_buf;
+				node->prop_val_lens[pi] = 1;
+			}
+			(*offset)++;
+			break;
+		case TAG_BIND_STRING: case TAG_BIND_INT:
+		case TAG_BIND_FLOAT: case TAG_BIND_BOOL: {
+			/* Binding — skip var name + optional default */
+			if (*offset >= data_len) return -1;
+			while (*offset < data_len && data[*offset] != '\0') (*offset)++;
+			if (*offset >= data_len) return -1;
+			(*offset)++; /* skip null */
+			/* skip default value if present */
+			if (*offset < data_len) {
+				int8_t def_tag = (int8_t)data[*offset];
+				(*offset)++;
+				if (def_tag != 0) {
+					switch (def_tag) {
+					case TAG_STRING:
+						while (*offset < data_len && data[*offset] != '\0') (*offset)++;
+						if (*offset < data_len) (*offset)++;
+						break;
+					case TAG_INT: case TAG_FLOAT:
+						*offset += 8;
+						break;
+					case TAG_BOOL:
+						*offset += 1;
+						break;
+					default:
+						break;
+					}
+				}
+			}
+			/* Mark prop as binding type */
+			node->prop_types[pi] = (uint8_t)tag;
+			break;
+		}
+		default:
+			break;
+		}
+
+		node->prop_count++;
+	}
+
+	/* Parse children */
+	while (*offset + 4 <= data_len) {
+		int32_t peek = read_i32(data + *offset);
+		if (peek == 0) { *offset += 4; break; }
+		if (peek <= 0) break;
+		if (node->child_count >= 64) break;
+
+		uint32_t child_start = tree->node_count;
+		if (parse_node(tree, data, data_len, offset, depth + 1) < 0)
+			return -1;
+		node->child_ids[node->child_count++] = child_start;
+	}
+
+	return 0;
+}
+
+/* --- Public: parse tree and fire callbacks --- */
+
+int face_parse_tree(masque_face_conn_t *f, uint16_t surface_id,
+                    const uint8_t *data, uint32_t len) {
+	if (!f || !data || len < 4) return MASQUE_FACE_ERR_TREE;
+
+	g_staged.node_count = 0;
+	g_staged.surface_id = surface_id;
+
+	uint32_t offset = 0;
+	if (parse_node(&g_staged, data, len, &offset, 0) < 0) {
+		log_error("face: tree parse failed");
+		return MASQUE_FACE_ERR_TREE;
+	}
+
+	/* Stage 1: fire on_widget + on_prop + on_bind per node */
+	for (uint32_t i = 0; i < g_staged.node_count; i++) {
+		staged_node_t *node = &g_staged.nodes[i];
+
+		if (f->on_widget)
+			f->on_widget(surface_id, node->widget_type, node->node_id, f->widget_ud);
+
+		for (uint8_t p = 0; p < node->prop_count; p++) {
+			int32_t key = node->prop_keys[p];
+			int8_t type = (int8_t)node->prop_types[p];
+
+			/* Bindings go to on_bind */
+			if (type == TAG_BIND_STRING || type == TAG_BIND_INT ||
+			    type == TAG_BIND_FLOAT || type == TAG_BIND_BOOL) {
+				/* Extract var name from the raw data pointer */
+				/* For bindings, prop_vals points to the var name string */
+				const char *var_name = (const char *)node->prop_vals[p];
+				if (f->on_bind)
+					f->on_bind(surface_id, node->node_id, key, type,
+					           var_name, f->bind_ud);
+				continue;
+			}
+
+			if (f->on_prop)
+				f->on_prop(surface_id, node->node_id, key, type,
+				           node->prop_vals[p], node->prop_val_lens[p], f->prop_ud);
+		}
+	}
+
+	/* Stage 2: fire on_done — facade can now run its dispatch table */
+	if (f->on_done)
+		f->on_done(surface_id, f->done_ud);
+
+	return 0;
+}

@@ -547,6 +547,39 @@ int masque_bind_poll(masque_bind_t *b, int timeout_ms) {
 	return result;
 }
 
+/* --- Drain --- */
+
+int masque_bind_drain(masque_bind_t *b) {
+	if (!b || !b->conn) return MASQUE_BIND_ERR_CONN;
+
+	int count = 0;
+	int more = 1;
+	while (more) {
+		more = 0;
+
+		/* Drain MASQUED */
+		struct pollfd pfd = { .fd = ipc_client_get_event_fd(b->conn), .events = POLLIN };
+		while (poll(&pfd, 1, 0) > 0) {
+			int rc = recv_one(b, b->conn);
+			if (rc < 0) return rc;
+			count++;
+			more = 1;
+		}
+
+		/* Drain FACE (after handoff) */
+		if (b->face_conn) {
+			struct pollfd pfd2 = { .fd = ipc_client_get_event_fd(b->face_conn), .events = POLLIN };
+			while (poll(&pfd2, 1, 0) > 0) {
+				int rc = recv_one(b, b->face_conn);
+				if (rc < 0) return rc;
+				count++;
+				more = 1;
+			}
+		}
+	}
+	return count;
+}
+
 /* --- Error --- */
 
 const char *masque_bind_error_string(int err) {
