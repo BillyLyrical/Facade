@@ -1,7 +1,7 @@
 /* test_parse_errors.c */
 /* Error handling tests: syntax errors, unknown widgets, bad properties */
 
-#include "../../src/parse/parser.h"
+#include "../../src/masqued/parse/parser.h"
 #include "../../src/log.h"
 #include <stdio.h>
 #include <stdlib.h>

@@ -1,6 +1,6 @@
 CC      ?= gcc
 CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2
-PARSE_DIR ?= ../../src/parse
+PARSE_DIR ?= ../../src/masqued/parse
 
 .PHONY: all clean test
 

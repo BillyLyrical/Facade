@@ -1,7 +1,7 @@
 /* test_parse_basic.c */
 /* Basic parsing tests: simple widgets, nesting, properties */
 
-#include "../../src/parse/parser.h"
+#include "../../src/masqued/parse/parser.h"
 #include "../../src/log.h"
 #include <stdio.h>
 #include <stdlib.h>

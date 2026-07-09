@@ -2,7 +2,7 @@
 /* Pass 2: Semantic validation against widget/property schema */
 
 #include "parser.h"
-#include "../log.h"
+#include "../../log.h"
 #include <stdlib.h>
 #include <string.h>
 

@@ -1,7 +1,7 @@
 /* store_test.c */
 /* Tests for SQLite store */
 
-#include "../../src/store/store.h"
+#include "../../src/masqued/store/store.h"
 #include "../../src/log.h"
 #include <stdio.h>
 #include <stdlib.h>

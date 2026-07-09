@@ -2,7 +2,7 @@
 /* Pass 3: Emit binary layout stream from validated AST */
 
 #include "parser.h"
-#include "../log.h"
+#include "../../log.h"
 #include <stdlib.h>
 #include <string.h>
 

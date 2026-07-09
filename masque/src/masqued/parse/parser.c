@@ -3,7 +3,7 @@
 /* Pass 1: syntax only. No validation, no macro expansion. */
 
 #include "parser.h"
-#include "../log.h"
+#include "../../log.h"
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>

@@ -1,7 +1,7 @@
 /* test_parse_binding.c */
 /* Binding and Var widget tests */
 
-#include "../../src/parse/parser.h"
+#include "../../src/masqued/parse/parser.h"
 #include "../../src/log.h"
 #include <stdio.h>
 #include <stdlib.h>

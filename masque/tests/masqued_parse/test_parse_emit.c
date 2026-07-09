@@ -1,7 +1,7 @@
 /* test_parse_emit.c */
 /* Emission format tests: verify binary output structure */
 
-#include "../../src/parse/parser.h"
+#include "../../src/masqued/parse/parser.h"
 #include "../../src/log.h"
 #include <stdio.h>
 #include <stdlib.h>

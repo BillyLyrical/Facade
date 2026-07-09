@@ -1,8 +1,8 @@
 CC      ?= gcc
 CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2
 
-SPEC_DIR = ../../spec
-TOOLS_DIR = ../../tools
+SPEC_DIR = ../../../spec
+TOOLS_DIR = ../../../tools
 
 OBJS = parser.o validate.o emitter.o translate.o lookups.o
 
@@ -16,11 +16,11 @@ gen: opcodes.h lookups.c
 
 opcodes.h: $(SPEC_DIR)/widgets.master $(SPEC_DIR)/properties.master
 	@echo "  GEN   $@"
-	@cd ../../ && perl tools/compile_spec.pl
+	@cd ../../../ && perl tools/compile_spec.pl
 
 lookups.c: $(SPEC_DIR)/widgets.master $(SPEC_DIR)/properties.master
 	@echo "  GEN   $@"
-	@cd ../../ && perl tools/compile_spec.pl
+	@cd ../../../ && perl tools/compile_spec.pl
 
 # --- Compilation ---
 
