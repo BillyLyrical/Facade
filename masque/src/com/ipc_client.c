@@ -1,4 +1,5 @@
 #include "ipc_client.h"
+#include "../log.h"
 
 #include <errno.h>
 #include <pthread.h>
@@ -83,6 +84,7 @@ ipc_client_t *ipc_client_connect(const char *path)
 
 	int 	rv = nng_pair1_open(&cli->sock);
 	if (rv != 0) {
+		log_error("nng_pair1_open failed: %s", nng_strerror(rv));
 		close(cli->event_pipe[0]);
 		close(cli->event_pipe[1]);
 		free(cli);
@@ -94,6 +96,7 @@ ipc_client_t *ipc_client_connect(const char *path)
 
 	rv = nng_dial(cli->sock, url, NULL, 0);
 	if (rv != 0) {
+		log_error("nng_dial to %s failed: %s", url, nng_strerror(rv));
 		nng_socket_close(cli->sock);
 		close(cli->event_pipe[0]);
 		close(cli->event_pipe[1]);
@@ -103,6 +106,7 @@ ipc_client_t *ipc_client_connect(const char *path)
 
 	cli->running = 1;
 	if (pthread_create(&cli->recv_thread, NULL, recv_thread, cli) != 0) {
+		log_error("pthread_create failed");
 		cli->running = 0;
 		nng_socket_close(cli->sock);
 		close(cli->event_pipe[0]);
@@ -111,6 +115,7 @@ ipc_client_t *ipc_client_connect(const char *path)
 		return NULL;
 	}
 
+	log_info("ipc client connected to %s", url);
 	return cli;
 }
 

@@ -1,4 +1,5 @@
 #include "ipc_server.h"
+#include "../log.h"
 
 #include <errno.h>
 #include <pthread.h>
@@ -95,13 +96,17 @@ static void pipe_notify_cb(nng_pipe pipe, nng_pipe_ev ev, void *arg)
 
 	if (ev == NNG_PIPE_EV_ADD_POST) {
 		int h = handle_map_add(srv, pipe);
-		if (h > 0)
+		if (h > 0) {
+			log_debug("client connected: handle=%d pipe=%d", h, pipe.id);
 			event_write(srv->event_pipe[1], IPC_EVENT_CONNECT, h, NULL, 0);
+		}
 	} else if (ev == NNG_PIPE_EV_REM_POST) {
 		int h = handle_map_find(srv, pipe);
 		handle_map_remove(srv, pipe);
-		if (h > 0)
+		if (h > 0) {
+			log_debug("client disconnected: handle=%d", h);
 			event_write(srv->event_pipe[1], IPC_EVENT_DISCONNECT, h, NULL, 0);
+		}
 	}
 
 	nng_mtx_unlock(srv->map_lock);
@@ -172,6 +177,7 @@ ipc_server_t *ipc_server_init(const char *path, int flags)
 
 	int rv = nng_pair1_open_poly(&srv->sock);
 	if (rv != 0) {
+		log_error("nng_pair1_open_poly failed: %s", nng_strerror(rv));
 		nng_mtx_free(srv->map_lock);
 		close(srv->event_pipe[0]);
 		close(srv->event_pipe[1]);
@@ -201,6 +207,7 @@ ipc_server_t *ipc_server_init(const char *path, int flags)
 
 	rv = nng_listener_create(&srv->listener, srv->sock, srv->url);
 	if (rv != 0) {
+		log_error("nng_listener_create failed: %s", nng_strerror(rv));
 		nng_socket_close(srv->sock);
 		nng_mtx_free(srv->map_lock);
 		close(srv->event_pipe[0]);
@@ -211,6 +218,7 @@ ipc_server_t *ipc_server_init(const char *path, int flags)
 
 	rv = nng_listener_start(srv->listener, 0);
 	if (rv != 0) {
+		log_error("nng_listener_start failed: %s", nng_strerror(rv));
 		nng_listener_close(srv->listener);
 		nng_socket_close(srv->sock);
 		nng_mtx_free(srv->map_lock);
@@ -232,6 +240,7 @@ ipc_server_t *ipc_server_init(const char *path, int flags)
 		return NULL;
 	}
 
+	log_info("ipc server listening on %s", srv->url);
 	return srv;
 }
 

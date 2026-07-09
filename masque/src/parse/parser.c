@@ -3,6 +3,7 @@
 /* Pass 1: syntax only. No validation, no macro expansion. */
 
 #include "parser.h"
+#include "../log.h"
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
@@ -38,6 +39,7 @@ static void parser_error(Parser *p, const char *msg) {
 	p->err_msg = msg;
 	p->err_line = p->scanner.line;
 	p->err_col = p->scanner.col;
+	log_debug("parse error: %s at %d:%d", msg, p->scanner.line, p->scanner.col);
 }
 
 /* --- Tree growth --- */

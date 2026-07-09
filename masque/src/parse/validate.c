@@ -2,6 +2,7 @@
 /* Pass 2: Semantic validation against widget/property schema */
 
 #include "parser.h"
+#include "../log.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -87,6 +88,8 @@ MasqueErrorList masque_validate(const MasqueTree *tree) {
 			result.errors[result.count].line = prop->line;
 			result.errors[result.count].col = prop->col;
 			result.errors[result.count].msg = "property not allowed for this widget";
+			log_debug("validation: property %d not allowed on widget %d at %d:%d",
+			          prop->opcode, node->opcode, prop->line, prop->col);
 			result.count++;
 		}
 	}
