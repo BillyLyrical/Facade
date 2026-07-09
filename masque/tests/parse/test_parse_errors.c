@@ -2,6 +2,7 @@
 /* Error handling tests: syntax errors, unknown widgets, bad properties */
 
 #include "../../src/parse/parser.h"
+#include "../../src/log.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -12,7 +13,7 @@ static int tests_passed = 0;
 #define ASSERT(expr, msg) do { \
     tests_run++; \
     if (!(expr)) { \
-        fprintf(stderr, "  FAIL: %s (line %d)\n", msg, __LINE__); \
+        log_error("FAIL: %s (line %d)", msg, __LINE__); \
     } else { \
         tests_passed++; \
     } \
@@ -23,7 +24,7 @@ static MasqueTree *try_parse(const char *src, const char **err, int *line, int *
 }
 
 static void test_unknown_widget(void) {
-    printf("test_unknown_widget...\n");
+    log_debug("test_unknown_widget...");
     const char *err;
     int line, col;
     MasqueTree *t = try_parse("Bogus[ text(\"hi\") ]", &err, &line, &col);
@@ -33,7 +34,7 @@ static void test_unknown_widget(void) {
 }
 
 static void test_unknown_property(void) {
-    printf("test_unknown_property...\n");
+    log_debug("test_unknown_property...");
     const char *err;
     int line, col;
     MasqueTree *t = try_parse("Window[ bogusprop(\"hi\") ]", &err, &line, &col);
@@ -43,7 +44,7 @@ static void test_unknown_property(void) {
 }
 
 static void test_unterminated_widget(void) {
-    printf("test_unterminated_widget...\n");
+    log_debug("test_unterminated_widget...");
     const char *err;
     int line, col;
     MasqueTree *t = try_parse("Window[ title(\"hi\")", &err, &line, &col);
@@ -52,7 +53,7 @@ static void test_unterminated_widget(void) {
 }
 
 static void test_unterminated_string(void) {
-    printf("test_unterminated_string...\n");
+    log_debug("test_unterminated_string...");
     const char *err;
     int line, col;
     MasqueTree *t = try_parse("Window[ title(\"hi) ]", &err, &line, &col);
@@ -62,7 +63,7 @@ static void test_unterminated_string(void) {
 }
 
 static void test_missing_bracket(void) {
-    printf("test_missing_bracket...\n");
+    log_debug("test_missing_bracket...");
     const char *err;
     int line, col;
     MasqueTree *t = try_parse("Window title(\"hi\")", &err, &line, &col);
@@ -72,7 +73,7 @@ static void test_missing_bracket(void) {
 }
 
 static void test_missing_paren(void) {
-    printf("test_missing_paren...\n");
+    log_debug("test_missing_paren...");
     const char *err;
     int line, col;
     MasqueTree *t = try_parse("Window[ title \"hi\" ]", &err, &line, &col);
@@ -82,7 +83,7 @@ static void test_missing_paren(void) {
 }
 
 static void test_lowercase_widget(void) {
-    printf("test_lowercase_widget...\n");
+    log_debug("test_lowercase_widget...");
     const char *err;
     int line, col;
     MasqueTree *t = try_parse("window[ title(\"hi\") ]", &err, &line, &col);
@@ -91,7 +92,7 @@ static void test_lowercase_widget(void) {
 }
 
 static void test_empty_input(void) {
-    printf("test_empty_input...\n");
+    log_debug("test_empty_input...");
     const char *err;
     int line, col;
     MasqueTree *t = try_parse("", &err, &line, &col);
@@ -99,7 +100,7 @@ static void test_empty_input(void) {
 }
 
 static void test_error_line_col(void) {
-    printf("test_error_line_col...\n");
+    log_debug("test_error_line_col...");
     const char *src = "Window[\n  title(\"hi\")\n  bogus(\"x\")\n]";
     const char *err;
     int line, col;
@@ -110,7 +111,7 @@ static void test_error_line_col(void) {
 }
 
 static void test_property_not_allowed(void) {
-    printf("test_property_not_allowed...\n");
+    log_debug("test_property_not_allowed...");
     char *src = "Label[ orientation(\"vertical\") text(\"hi\") ]";
     const char *err;
     int line, col;
@@ -128,7 +129,7 @@ static void test_property_not_allowed(void) {
 }
 
 int main(void) {
-    printf("=== test_parse_errors ===\n");
+    log_info("=== test_parse_errors ===");
     test_unknown_widget();
     test_unknown_property();
     test_unterminated_widget();
@@ -139,6 +140,6 @@ int main(void) {
     test_empty_input();
     test_error_line_col();
     test_property_not_allowed();
-    printf("\n%d/%d passed\n", tests_passed, tests_run);
+    log_info("%d/%d passed", tests_passed, tests_run);
     return tests_passed == tests_run ? 0 : 1;
 }

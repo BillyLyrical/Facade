@@ -2,6 +2,7 @@
 /* Basic parsing tests: simple widgets, nesting, properties */
 
 #include "../../src/parse/parser.h"
+#include "../../src/log.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -12,7 +13,7 @@ static int tests_passed = 0;
 #define ASSERT(expr, msg) do { \
     tests_run++; \
     if (!(expr)) { \
-        fprintf(stderr, "  FAIL: %s (line %d)\n", msg, __LINE__); \
+        log_error("FAIL: %s (line %d)", msg, __LINE__); \
     } else { \
         tests_passed++; \
     } \
@@ -33,7 +34,7 @@ static char *read_file(const char *path) {
 }
 
 static void test_simple(void) {
-    printf("test_simple...\n");
+    log_debug("test_simple...");
     char *src = read_file("fixtures/simple.masque");
     ASSERT(src != NULL, "read simple.masque");
 
@@ -60,7 +61,7 @@ static void test_simple(void) {
 }
 
 static void test_nested(void) {
-    printf("test_nested...\n");
+    log_debug("test_nested...");
     char *src = read_file("fixtures/nested.masque");
     ASSERT(src != NULL, "read nested.masque");
 
@@ -86,7 +87,7 @@ static void test_nested(void) {
 }
 
 static void test_comments(void) {
-    printf("test_comments...\n");
+    log_debug("test_comments...");
     char *src = read_file("fixtures/comments.masque");
     ASSERT(src != NULL, "read comments.masque");
 
@@ -104,7 +105,7 @@ static void test_comments(void) {
 }
 
 static void test_negative_values(void) {
-    printf("test_negative_values...\n");
+    log_debug("test_negative_values...");
     char *src = read_file("fixtures/negative.masque");
     ASSERT(src != NULL, "read negative.masque");
 
@@ -137,7 +138,7 @@ static void test_negative_values(void) {
 }
 
 static void test_multiple_top_level(void) {
-    printf("test_multiple_top_level...\n");
+    log_debug("test_multiple_top_level...");
     const char *src = "Window[ title(\"A\") ] Window[ title(\"B\") ]";
     const char *err;
     int line, col;
@@ -153,7 +154,7 @@ static void test_multiple_top_level(void) {
 }
 
 static void test_empty_widget(void) {
-    printf("test_empty_widget...\n");
+    log_debug("test_empty_widget...");
     const char *src = "Window[]";
     const char *err;
     int line, col;
@@ -168,7 +169,7 @@ static void test_empty_widget(void) {
 }
 
 static void test_line_col_tracking(void) {
-    printf("test_line_col_tracking...\n");
+    log_debug("test_line_col_tracking...");
     const char *src = "Window[\n  title(\"A\")\n  Label[ text(\"B\") ]\n]";
     const char *err;
     int line, col;
@@ -187,7 +188,7 @@ static void test_line_col_tracking(void) {
 }
 
 int main(void) {
-    printf("=== test_parse_basic ===\n");
+    log_info("=== test_parse_basic ===");
     test_simple();
     test_nested();
     test_comments();
@@ -195,6 +196,6 @@ int main(void) {
     test_multiple_top_level();
     test_empty_widget();
     test_line_col_tracking();
-    printf("\n%d/%d passed\n", tests_passed, tests_run);
+    log_info("%d/%d passed", tests_passed, tests_run);
     return tests_passed == tests_run ? 0 : 1;
 }

@@ -2,6 +2,7 @@
 /* Binding and Var widget tests */
 
 #include "../../src/parse/parser.h"
+#include "../../src/log.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -12,7 +13,7 @@ static int tests_passed = 0;
 #define ASSERT(expr, msg) do { \
 	tests_run++; \
 	if (!(expr)) { \
-		fprintf(stderr, "  FAIL: %s (line %d)\n", msg, __LINE__); \
+		log_error("FAIL: %s (line %d)", msg, __LINE__); \
 	} else { \
 		tests_passed++; \
 	} \
@@ -34,7 +35,7 @@ static char *read_file(const char *path) {
 
 /* Var[ bind("counter") ] as child widget of Label */
 static void test_var_as_child(void) {
-	printf("test_var_as_child...\n");
+	log_debug("test_var_as_child...");
 	char *src = read_file("fixtures/binding.masque");
 	ASSERT(src != NULL, "read binding.masque");
 
@@ -72,7 +73,7 @@ static void test_var_as_child(void) {
 
 /* bind("foo") on a non-Var widget should fail validation */
 static void test_bind_rejected_on_label(void) {
-	printf("test_bind_rejected_on_label...\n");
+	log_debug("test_bind_rejected_on_label...");
 	const char *src = "Window[ Label[ text(\"0\") bind(\"counter\") ] ]";
 	const char *err;
 	int line, col;
@@ -88,7 +89,7 @@ static void test_bind_rejected_on_label(void) {
 
 /* bind("foo") on a non-Var widget should fail validation for Button too */
 static void test_bind_rejected_on_button(void) {
-	printf("test_bind_rejected_on_button...\n");
+	log_debug("test_bind_rejected_on_button...");
 	const char *src = "Window[ Button[ text(\"X\") bind(\"x\") ] ]";
 	const char *err;
 	int line, col;
@@ -104,7 +105,7 @@ static void test_bind_rejected_on_button(void) {
 
 /* Var[ bind("counter") default("0") ] with default */
 static void test_var_with_default(void) {
-	printf("test_var_with_default...\n");
+	log_debug("test_var_with_default...");
 	char *src = read_file("fixtures/var_default.masque");
 	ASSERT(src != NULL, "read var_default.masque");
 
@@ -151,7 +152,7 @@ static void test_var_with_default(void) {
 
 /* Var with int default */
 static void test_var_int_default(void) {
-	printf("test_var_int_default...\n");
+	log_debug("test_var_int_default...");
 	const char *src = "Window[ Slider[ value(50) Var[ bind(\"vol\") default(50) ] ] ]";
 	const char *err;
 	int line, col;
@@ -185,7 +186,7 @@ static void test_var_int_default(void) {
 
 /* Var + signal on same widget */
 static void test_var_with_signal(void) {
-	printf("test_var_with_signal...\n");
+	log_debug("test_var_with_signal...");
 	const char *src = "Window[ Entry[ placeholder(\"Search...\") Var[ bind(\"query\") ] onchange(\"on_search\") ] ]";
 	const char *err;
 	int line, col;
@@ -207,13 +208,13 @@ static void test_var_with_signal(void) {
 }
 
 int main(void) {
-	printf("=== test_parse_binding ===\n");
+	log_info("=== test_parse_binding ===");
 	test_var_as_child();
 	test_bind_rejected_on_label();
 	test_bind_rejected_on_button();
 	test_var_with_default();
 	test_var_int_default();
 	test_var_with_signal();
-	printf("\n%d/%d passed\n", tests_passed, tests_run);
+	log_info("%d/%d passed", tests_passed, tests_run);
 	return tests_passed == tests_run ? 0 : 1;
 }

@@ -2,6 +2,7 @@
 /* Emission format tests: verify binary output structure */
 
 #include "../../src/parse/parser.h"
+#include "../../src/log.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -12,21 +13,21 @@ static int tests_passed = 0;
 #define ASSERT(expr, msg) do { \
     tests_run++; \
     if (!(expr)) { \
-        fprintf(stderr, "  FAIL: %s (line %d)\n", msg, __LINE__); \
+        log_error("FAIL: %s (line %d)", msg, __LINE__); \
     } else { \
         tests_passed++; \
     } \
 } while(0)
 
 static void test_emit_empty(void) {
-    printf("test_emit_empty...\n");
+    log_debug("test_emit_empty...");
     MasqueStream s = masque_emit(NULL);
     ASSERT(s.bytes == NULL, "NULL tree produces NULL stream");
     ASSERT(s.size == 0, "NULL tree produces size 0");
 }
 
 static void test_emit_simple(void) {
-    printf("test_emit_simple...\n");
+    log_debug("test_emit_simple...");
     const char *src = "Window[ title(\"A\") ]";
     const char *err;
     int line, col;
@@ -58,7 +59,7 @@ static void test_emit_simple(void) {
 }
 
 static void test_emit_string_value(void) {
-    printf("test_emit_string_value...\n");
+    log_debug("test_emit_string_value...");
     const char *src = "Label[ text(\"Hello\") ]";
     const char *err;
     int line, col;
@@ -82,7 +83,7 @@ static void test_emit_string_value(void) {
 }
 
 static void test_emit_int_value(void) {
-    printf("test_emit_int_value...\n");
+    log_debug("test_emit_int_value...");
     const char *src = "Window[ width(400) ]";
     const char *err;
     int line, col;
@@ -107,7 +108,7 @@ static void test_emit_int_value(void) {
 }
 
 static void test_emit_bool_value(void) {
-    printf("test_emit_bool_value...\n");
+    log_debug("test_emit_bool_value...");
     const char *src = "Entry[ password(true) ]";
     const char *err;
     int line, col;
@@ -131,7 +132,7 @@ static void test_emit_bool_value(void) {
 }
 
 static void test_emit_negative_opcode(void) {
-    printf("test_emit_negative_opcode...\n");
+    log_debug("test_emit_negative_opcode...");
     const char *src = "Window[ title(\"A\") ]";
     const char *err;
     int line, col;
@@ -157,7 +158,7 @@ static void test_emit_negative_opcode(void) {
 }
 
 static void test_emit_nesting(void) {
-    printf("test_emit_nesting...\n");
+    log_debug("test_emit_nesting...");
     const char *src = "Window[ Box[ Label[ text(\"X\") ] ] ]";
     const char *err;
     int line, col;
@@ -183,7 +184,7 @@ static void test_emit_nesting(void) {
 }
 
 int main(void) {
-    printf("=== test_parse_emit ===\n");
+    log_info("=== test_parse_emit ===");
     test_emit_empty();
     test_emit_simple();
     test_emit_string_value();
@@ -191,6 +192,6 @@ int main(void) {
     test_emit_bool_value();
     test_emit_negative_opcode();
     test_emit_nesting();
-    printf("\n%d/%d passed\n", tests_passed, tests_run);
+    log_info("%d/%d passed", tests_passed, tests_run);
     return tests_passed == tests_run ? 0 : 1;
 }
