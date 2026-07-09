@@ -38,6 +38,9 @@ static void masque_log_open(const char *path) {
 static void masque_log_close(void) {
 	if (masque_log_fp) { fclose(masque_log_fp); masque_log_fp = NULL; }
 }
+
+#define log_init(path) masque_log_open(path)
+#define log_close()    masque_log_close()
 #endif
 
 #if MASQUE_LOG_LEVEL > 0

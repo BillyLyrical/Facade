@@ -5,11 +5,15 @@ NNG_DIR ?= /home/masque/dev/nng
 CFLAGS  += -I.. -I$(NNG_DIR)/include
 LDFLAGS += -L../com -lipc -L$(NNG_DIR)/build -lnng -lpthread
 
-OBJS = masqued.o session.o admin.o spawn.o i18n/i18n.o
+OBJS = masqued.o session.o admin.o spawn.o i18n/i18n.o main.o
+BIN  = masqued
 
 .PHONY: all clean
 
-all: $(OBJS)
+all: $(BIN)
+
+$(BIN): $(OBJS) ../config/config.o store/store.o parse/parser.o parse/validate.o parse/emitter.o parse/translate.o parse/lookups.o
+	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS) -lsqlite3
 
 masqued.o: masqued.c masqued.h internal.h ../log.h ../config/config.h
 	$(CC) $(CFLAGS) -c $< -o $@
@@ -26,5 +30,17 @@ spawn.o: spawn.c spawn.h masqued.h internal.h ../log.h
 i18n/i18n.o:
 	$(MAKE) -C i18n
 
+main.o: main.c masqued.h ../log.h ../config/config.h
+	$(CC) $(CFLAGS) -c $< -o $@
+
+../config/config.o:
+	$(MAKE) -C ../config
+
+store/store.o:
+	$(MAKE) -C store
+
+parse/parser.o parse/validate.o parse/emitter.o parse/translate.o parse/lookups.o:
+	$(MAKE) -C parse
+
 clean:
-	rm -f *.o i18n/*.o
+	rm -f *.o i18n/*.o ../config/*.o store/*.o parse/*.o $(BIN)

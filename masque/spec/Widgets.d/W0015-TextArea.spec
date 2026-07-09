@@ -1,0 +1,25 @@
+Widget(
+	id(15)
+	name(TextArea)
+	properties(text placeholder alignment wrap onchange tooltip hint alt_text)
+)
+------------------------------------------------------------------------
+
+### About
+
+Multiline text input. Vertical scrollbar when content exceeds height.
+
+### Properties
+
+- text: Current content.
+- placeholder: Ghost text.
+- alignment: "left", "center", "right". Default "left".
+- wrap: Bool. Word-boundary wrapping. Default true.
+- onchange: Event slot on change.
+- tooltip: Hover text.
+- hint: Cosmetic tokens. "monospace", "readonly", "code".
+- alt_text: Accessibility.
+
+### Syntax Example
+
+TextArea(wrap(true) placeholder("Notes...") onchange("on_notes_changed"))
