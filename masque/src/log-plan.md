@@ -65,3 +65,10 @@ Define `MASQUE_LOG_FILE` to enable. Call `masque_log_open("path")` at startup, `
 | translate.c | — | — | — | — | — |
 | ipc_server.c | nng failures | — | server start | connect/disconnect | — |
 | ipc_client.c | nng failures | — | connected | — | — |
+
+
+## Future
+
+Logging in the Future might be done over IPC to a log server.
+
+
