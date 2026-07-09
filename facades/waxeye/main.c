@@ -1,0 +1,164 @@
+#define _POSIX_C_SOURCE 200809L
+#include <stdlib.h>
+#include <stdio.h>
+#include <string.h>
+#include <signal.h>
+#include <unistd.h>
+#include <wx/wx.h>
+#include <wx/timer.h>
+#include "waxeye.h"
+#include "dispatch.h"
+#include "../../masque/src/masqued/parse/opcodes.h"
+
+extern waxeye_t g_waxeye;
+
+static volatile int g_running = 1;
+static void sighandler(int sig) { (void)sig; g_running = 0; }
+
+static void on_widget(uint16_t sid, int32_t wtype, uint32_t nid, void *ud) {
+	(void)ud;
+	if (wtype < 0 || wtype >= WAXEYE_OPCODE_COUNT) return;
+	waxeye_create_fn fn = waxeye_create_table[wtype];
+	if (fn) fn(sid, nid, NULL, 0);
+}
+
+static void on_prop(uint16_t sid, uint32_t nid, int32_t pkey,
+                    uint8_t type, const void *val, uint16_t len, void *ud) {
+	(void)ud;
+	waxeye_node_t *n = waxeye_node_get(sid, nid);
+	if (!n) return;
+	int opcode = -1;
+	switch (n->type) {
+	case WTYPE_FRAME:       opcode = WIDGET_WINDOW; break;
+	case WTYPE_BOXSIZER:    opcode = WIDGET_BOX; break;
+	case WTYPE_STATICTEXT:  opcode = WIDGET_LABEL; break;
+	case WTYPE_BUTTON:      opcode = WIDGET_BUTTON; break;
+	case WTYPE_TEXTCTRL:    opcode = WIDGET_ENTRY; break;
+	case WTYPE_CHECKBOX:    opcode = WIDGET_CHECKBOX; break;
+	case WTYPE_RADIOBUTTON: opcode = WIDGET_RADIO; break;
+	case WTYPE_COMBOBOX:    opcode = WIDGET_COMBOBOX; break;
+	case WTYPE_GAUGE:       opcode = WIDGET_PROGRESSBAR; break;
+	case WTYPE_SLIDER:      opcode = WIDGET_SLIDER; break;
+	case WTYPE_SPINCTRL:    opcode = WIDGET_STEPPER; break;
+	case WTYPE_HYPERLINK:   opcode = WIDGET_LINK; break;
+	case WTYPE_STATICBITMAP:opcode = WIDGET_IMAGE; break;
+	case WTYPE_STATICLINE:  opcode = WIDGET_SEPARATOR; break;
+	case WTYPE_SCROLLED:    opcode = WIDGET_SCROLLEDVIEWPORT; break;
+	case WTYPE_NOTEBOOK:    opcode = WIDGET_NOTEBOOK; break;
+	case WTYPE_GRID:        opcode = WIDGET_GRID; break;
+	case WTYPE_MENUBAR:     opcode = WIDGET_MENUBAR; break;
+	case WTYPE_MENU:        opcode = WIDGET_MENU; break;
+	case WTYPE_TOOLBAR:     opcode = WIDGET_TOOLBAR; break;
+	case WTYPE_STATUSBAR:   opcode = WIDGET_STATUSBAR; break;
+	default: return;
+	}
+	if (opcode < 0 || opcode >= WAXEYE_OPCODE_COUNT) return;
+	waxeye_prop_fn fn = waxeye_prop_table[opcode];
+	if (fn) fn(sid, nid, pkey, type, val, len);
+}
+
+static void on_bind(uint16_t sid, uint32_t nid, int32_t pkey,
+                    uint8_t btype, const char *var, void *ud) {
+	(void)sid; (void)nid; (void)pkey; (void)btype; (void)var; (void)ud;
+}
+
+static void on_done(uint16_t sid, void *ud) {
+	(void)ud;
+	waxeye_surface_t *s = waxeye_surface_get(sid);
+	if (s && s->frame) {
+		((wxFrame *)s->frame)->Show(true);
+		masque_face_ready(g_waxeye.face, sid);
+	}
+}
+
+static void on_var(uint16_t sid, uint32_t nid, int32_t pkey,
+                   uint8_t type, const void *val, uint16_t len, void *ud) {
+	(void)ud;
+	on_prop(sid, nid, pkey, type, val, len, ud);
+}
+
+static void on_signal(uint16_t sid, const char *name,
+                      uint8_t type, const void *val,
+                      uint16_t len, void *ud) {
+	(void)sid; (void)name; (void)type; (void)val; (void)len; (void)ud;
+}
+
+static void on_log(int level, const char *msg, void *ud) {
+	(void)ud;
+	const char *lvl[] = { "DEBUG", "INFO", "WARN", "ERROR" };
+	if (level >= 0 && level <= 3)
+		fprintf(stderr, "[waxeye %s] %s\n", lvl[level], msg);
+}
+
+class WaxeyeApp : public wxApp {
+	wxTimer *m_timer;
+public:
+	bool OnInit() override {
+		m_timer = new wxTimer(this, 1);
+		Connect(1, wxEVT_TIMER, wxTimerEventHandler(WaxeyeApp::OnTimer));
+		m_timer->Start(16);
+		return true;
+	}
+	void OnTimer(wxTimerEvent &evt) {
+		(void)evt;
+		if (g_waxeye.face)
+			masque_face_drain(g_waxeye.face);
+	}
+	int OnExit() override {
+		m_timer->Stop();
+		delete m_timer;
+		return 0;
+	}
+};
+
+wxIMPLEMENT_APP_NO_MAIN(WaxeyeApp);
+
+int main(int argc, char **argv) {
+	if (argc < 3) {
+		fprintf(stderr, "usage: waxeye <masqued_uri> <session_id>\n");
+		return 1;
+	}
+
+	const char *uri = argv[1];
+	uint32_t session_id = (uint32_t)atoi(argv[2]);
+
+	signal(SIGINT, sighandler);
+	signal(SIGTERM, sighandler);
+
+	waxeye_dispatch_init();
+
+	masque_face_conn_t *face = masque_face_connect(uri, session_id);
+	if (!face) {
+		fprintf(stderr, "waxeye: failed to connect to %s\n", uri);
+		return 1;
+	}
+	g_waxeye.face = face;
+
+	uint32_t widgets[WAXEYE_OPCODE_COUNT];
+	int count = 0;
+	for (int i = 0; i < WAXEYE_OPCODE_COUNT; i++) {
+		if (waxeye_create_table[i])
+			widgets[count++] = i;
+	}
+	masque_face_set_capabilities(face, widgets, count, NULL, 0);
+
+	masque_face_on_widget(face, on_widget, NULL);
+	masque_face_on_prop(face, on_prop, NULL);
+	masque_face_on_bind(face, on_bind, NULL);
+	masque_face_on_done(face, on_done, NULL);
+	masque_face_on_var(face, on_var, NULL);
+	masque_face_on_signal(face, on_signal, NULL);
+	masque_face_set_log(face, on_log, NULL);
+
+	char listen_path[128];
+	snprintf(listen_path, sizeof(listen_path),
+	         "unix:///tmp/waxeye-%u.sock", session_id);
+	masque_face_hello(face, listen_path);
+
+	/* wxEntry never returns under normal operation */
+	wxApp::SetInstance(new WaxeyeApp());
+	wxEntry(argc, argv);
+
+	masque_face_disconnect(face);
+	return 0;
+}
