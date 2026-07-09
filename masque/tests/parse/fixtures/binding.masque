@@ -1,0 +1,10 @@
+Window[
+  title("Counter")
+  Box[
+    Label[
+      text("0")
+      Var[ bind("counter") ]
+    ]
+    Button[ text("+1") onclick("increment") ]
+  ]
+]

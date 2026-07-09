@@ -1,0 +1,27 @@
+Window[
+  title("Sign In")
+  width(450)
+  height(250)
+
+  Box[
+    orientation("vertical")
+    hint("vbox")
+
+    Label[ text("Welcome back!") ]
+
+    Entry[
+      placeholder("Your email")
+    ]
+
+    Entry[
+      placeholder("Password")
+      password(true)
+    ]
+
+    Box[
+      orientation("horizontal")
+      Button[ text("Cancel") ]
+      Button[ text("Sign In") ]
+    ]
+  ]
+]

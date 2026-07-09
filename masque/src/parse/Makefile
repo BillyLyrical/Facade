@@ -1,0 +1,43 @@
+CC      ?= gcc
+CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2
+
+SPEC_DIR = ../../spec
+TOOLS_DIR = ../../tools
+
+OBJS = parser.o validate.o emitter.o translate.o lookups.o
+
+.PHONY: all clean gen
+
+all: $(OBJS)
+
+# --- Code generation from spec files ---
+
+gen: opcodes.h lookups.c
+
+opcodes.h: $(SPEC_DIR)/widgets.master $(SPEC_DIR)/properties.master
+	@echo "  GEN   $@"
+	@cd ../../ && perl tools/compile_spec.pl
+
+lookups.c: $(SPEC_DIR)/widgets.master $(SPEC_DIR)/properties.master
+	@echo "  GEN   $@"
+	@cd ../../ && perl tools/compile_spec.pl
+
+# --- Compilation ---
+
+parser.o: parser.c scanner.c opcodes.h
+	$(CC) $(CFLAGS) -c $< -o $@
+
+validate.o: validate.c opcodes.h
+	$(CC) $(CFLAGS) -c $< -o $@
+
+emitter.o: emitter.c opcodes.h
+	$(CC) $(CFLAGS) -c $< -o $@
+
+translate.o: translate.c
+	$(CC) $(CFLAGS) -c $< -o $@
+
+lookups.o: lookups.c opcodes.h
+	$(CC) $(CFLAGS) -c $< -o $@
+
+clean:
+	rm -f *.o opcodes.h lookups.c

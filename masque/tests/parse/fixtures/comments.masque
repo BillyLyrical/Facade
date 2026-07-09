@@ -1,0 +1,6 @@
+# This is a comment
+Window[
+  title("Commented")  # inline comment
+  width(300)
+  height(200)
+]

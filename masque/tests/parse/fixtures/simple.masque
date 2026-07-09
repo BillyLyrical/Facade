@@ -1,0 +1,6 @@
+Window[
+  title("Hello")
+  width(400)
+  height(200)
+  Label[ text("Hello, World!") ]
+]

@@ -1,0 +1,17 @@
+Window[
+  title("Settings")
+  width(500)
+  height(400)
+
+  Box[
+    orientation("vertical")
+
+    Checkbox[ text("Dark mode") bind("dark_mode") ]
+
+    Slider[ min(0) max(100) value(50) bind("volume") ]
+
+    Entry[ placeholder("Username") bind("username") ]
+
+    Button[ text("Save") onclick("save") ]
+  ]
+]

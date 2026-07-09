@@ -1,0 +1,149 @@
+# masque-parse — Parser & Emitter Implementation Plan
+
+## Overview
+
+Three-pass pipeline: parse `.masque` text into a flat-array AST, validate structure, and emit a compact binary stream. Plus an i18n translation pass between validate and emit.
+
+Internal library — only `masqued` consumes it. No shared lib, no public install.
+
+## Files to Create
+
+All in `masque/src/parse/`. Headers are internal.
+
+| File | Purpose |
+|------|---------|
+| `parser.h` | Types: MasqueTree, MasqueNode, MasqueProperty, MasqueValue, MasqueStream, MasqueErrorList |
+| `scanner.c` | Character scanner with line/col tracking — `#include`d into parser.c |
+| `parser.c` | Pass 1: recursive descent parser → flat-array AST |
+| `validate.c` | Pass 2: semantic validation (property-per-widget schema check) |
+| `emitter.c` | Pass 3: binary wire format emission |
+| `translate.c` | i18n translation pass (between validate and emit) |
+| `test_parse.c` | Test driver: parse → validate → emit → hexdump |
+
+Generated at build time (not checked in):
+
+| File | Source | Generator |
+|------|--------|-----------|
+| `opcodes.h` | `masque/spec/widgets.master` + `properties.master` | `tools/compile_spec.pl` |
+| `lookups.c` | same | `tools/compile_spec.pl` |
+
+## Architecture
+
+### Pass 1 — Parse (`parser.c`)
+
+Recursive descent, LL(1). First character decides what comes next:
+
+| First char | Meaning |
+|------------|---------|
+| Uppercase | Widget name → `[` |
+| Lowercase | Property name → `(` |
+| `@` | i18n key reference |
+| `]` | End of widget |
+| `#` | Comment (skip to EOL) |
+
+**Scanner** (`scanner.c`, 42 lines): `scanner_init`, `scanner_peek`, `scanner_advance`, `scanner_skip_ws`. Tracks `pos`, `line`, `col`.
+
+**AST** — flat arrays, no pointer chasing:
+- `MasqueNode[]` — opcode, node_id, prop_start/prop_count, child_start/child_count, source location
+- `MasqueProperty[]` — opcode, MasqueValue, source location, node_idx (which node owns this property)
+- `uint32_t[]` children — indices into nodes array
+
+**Property ownership**: Properties are stored in a flat array and may be interleaved when child widgets are parsed (e.g., `Entry[ placeholder Var[ bind ] onchange ]` puts Entry's props at indices 0 and 2, with Var's prop at index 1). Each `MasqueProperty` has a `node_idx` field so the validator, emitter, and translate passes can filter properties by owner node without assuming contiguous storage.
+
+**Value types**: string (heap-allocated), int64, double, bool, binding (var_name + optional default).
+
+**Var widget**: Special non-rendering widget (opcode 4). `bind` is NOT a property of other widgets — it only exists on Var. To bind a property, use `Var[ bind("name") default(val) ]` as a child widget.
+
+### Pass 2 — Validate (`validate.c`)
+
+Schema check: each widget has an allowed property set. Iterates over all properties in the flat array, using `node_idx` to look up the owning node's widget opcode, then checks against the schema. Returns `MasqueErrorList` with per-error line/col/message.
+
+Schema is a static array indexed by widget opcode — same pattern as v1.
+
+### Translation Pass — i18n (`translate.c`)
+
+Between validate and emit. Broker supplies a lookup callback:
+```c
+typedef const char *(*TranslationLookupFn)(const char *source_lang,
+                                           const char *target_lang,
+                                           const char *string,
+                                           void *ud);
+MasqueTree *masque_translate(MasqueTree *tree,
+                             const char *source_lang,
+                             const char *target_lang,
+                             TranslationLookupFn lookup,
+                             void *ud);
+```
+
+Walks AST, finds `@key` references in string properties (filtering by `node_idx`), calls lookup to replace with translated strings. The `Blueprint` widget carries `language()` and `Translate[ @key("value") ]` blocks.
+
+### Pass 3 — Emit (`emitter.c`)
+
+Binary wire format:
+```
+[widget_opcode:i32] [properties...] [children...] [0:i32]
+```
+
+Each property:
+```
+[-property_opcode:i32] [tag:u8] [value...]
+```
+
+Properties are emitted by iterating the flat props array and filtering by `node_idx` to match the current widget node.
+
+Value encoding:
+| Tag | Type | Encoding |
+|-----|------|----------|
+| 1 | string | UTF-8, null-terminated |
+| 2 | integer | i64 little-endian |
+| 3 | float | f64 little-endian |
+| 4 | boolean | single byte (0 or 1) |
+| -1 | binding | var_name + optional default |
+| 0 | end | terminator |
+
+`Blueprint` widget is compile-time only — emitter skips it, emits its children directly.
+
+## Public API
+
+```c
+/* Pass 1: Parse */
+MasqueTree *masque_parse(const char *source,
+                         const char **err_msg, int *err_line, int *err_col);
+void        masque_tree_free(MasqueTree *tree);
+
+/* Pass 2: Validate */
+MasqueErrorList masque_validate(const MasqueTree *tree);
+void            masque_error_free(MasqueErrorList errors);
+
+/* Translation pass */
+MasqueTree *masque_translate(MasqueTree *tree,
+                             const char *source_lang,
+                             const char *target_lang,
+                             TranslationLookupFn lookup,
+                             void *ud);
+
+/* Pass 3: Emit */
+MasqueStream masque_emit(MasqueTree *tree);
+void         masque_stream_free(MasqueStream stream);
+```
+
+## Implementation Order
+
+1. **`parser.h`** — all types, forward declarations
+2. **`scanner.c`** — character scanner
+3. **`parser.c`** — recursive descent parser (includes scanner.c)
+4. **`validate.c`** — schema validation
+5. **`emitter.c`** — binary emission
+6. **`translate.c`** — i18n translation
+7. **`test_parse.c`** — test driver
+8. **`Makefile`** — build rules (generate opcodes.h/lookups.c, compile all .c files)
+9. **Verify**: `make -C masque/src/parse` compiles clean, test_parse runs
+
+## Verification
+
+1. Run `perl masque/tools/compile_spec.pl` from repo root — generates `opcodes.h` and `lookups.c`
+2. `make -C masque/src/parse` — compiles all files, produces `test_parse`
+3. `./test_parse masque/spec/Widgets.d/W0003-Window.spec` — parse → validate → emit → hexdump
+4. Test error cases: unterminated widget, unknown widget, bad property, unterminated string
+5. Test i18n: Blueprint with Translate block, verify @key replacement
+6. Test binding: Var widget, implicit bind shorthand, verify emission
