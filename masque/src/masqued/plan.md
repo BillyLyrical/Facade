@@ -1,0 +1,491 @@
+# masqued Implementation Plan
+
+## Overview
+
+masqued is the reference broker daemon. It has 2 UDS sockets (BIND + FACE),
+manages sessions, spawns FACE processes, parses blueprints, and routes messages.
+Admin logics (Chieftan/Groucho) connect via BIND to manage the DB.
+
+## Architecture
+
+```
+                        ┌──────────────────────────────┐
+                        │         masqued               │
+                        │                               │
+  App A ──BIND────────▶│  Session Manager              │
+  App B ──BIND────────▶│  Blueprint Parser (store+parse)│
+  Admin ──BIND────────▶│  FACE Spawner                 │
+                        │  DB/Config Owner (sole owner) │
+                        │                               │
+                        └──────────┬───────────────────┘
+                                   │
+                    ┌──────────────┼──────────────┐
+                    ▼              ▼              ▼
+              ┌─────────┐   ┌─────────┐   ┌─────────┐
+              │ FACE 1  │   │ FACE 2  │   │ FACE 3  │
+              │ (veneer)│   │(kaleido)│   │(veneer) │
+              │ :12345  │   │ :12346  │   │ :12347  │
+              └────┬────┘   └────┬────┘   └────┬─────┘
+                   │             │             │
+              App A connects  App B connects  App C connects
+              directly to     directly to     directly to
+              FACE 1          FACE 2          FACE 3
+
+  NOTE: One FACE can serve multiple apps (multiple surfaces).
+  e.g. FACE 1 (veneer) could serve both App A and App C.
+
+  Admin connects via BIND like any app. The only difference is masqued
+  recognizes it as admin (via config whitelist). This grants permission
+  to send CMD_* messages that modify DB state. Regular apps cannot send
+  CMD_* — masqued rejects them.
+```
+
+## IPC Flow (from PLAN.txt)
+
+```
+1. masqued starts
+   MASQUED bind(~/.masque/sock/masqued.sock)  [BIND socket]
+
+2. App starts
+   App → MASQUED : HELLO(App name, flags)
+   App → MASQUED : REGISTER(Blueprint name/text, optional facade preference)
+   MASQUED → App : OK_GET_READY(Session id)
+
+3. FACE not spawned yet for this face type
+   MASQUED spawns FACE : INIT(Session id, MASQUED Socket)
+   FACE → MASQUED : FACE_HELLO(Session id, FACE Socket URI)
+
+4. New surface
+   MASQUED → FACE : NEW_SURFACE(Surface_id, Widget tree)
+   FACE → MASQUED : FACE_READY(Surface_id)
+
+5. Handoff
+   MASQUED → App : OK_SURFACE(Surface id, FACE Socket URI)
+   App → FACE : (Surface id, vars etc) — direct connection
+   App ↔ FACE communicate directly (masqued steps aside)
+```
+
+## Files
+
+```
+src/masqued/
+├── masqued.h          # Public types and API
+├── masqued.c          # Main daemon: listen, BIND/FACE sockets, event dispatch
+├── internal.h         # Shared utilities: pack/unpack, msg builder, session/face mgmt
+├── session.c          # Session lifecycle, FACE management, blueprint pipeline
+├── admin.c            # CMD_* handlers (admin-only)
+├── i18n/
+│   ├── i18n.h         # i18n module API
+│   ├── i18n.c         # Store-backed translation lookup
+│   └── Makefile
+├── parse/             # (already built) Blueprint parser
+├── store/             # (already built) SQLite store
+├── Makefile
+└── plan.md
+
+src/bind/
+├── bind.h             # Public API for apps
+├── bind.c             # MASQUED/FACE communication (BIND socket)
+├── Makefile
+
+src/face/
+├── face.h             # Public API for facades
+├── face.c             # MASQUED/BIND communication (FACE socket)
+├── Makefile
+
+src/com/              # (already built) IPC library — libipc.a
+src/config/           # (already built) INI config parser
+```
+
+## Shared Libraries
+
+### libmasque-bind.so (app-facing)
+
+App links against this. Handles all MASQUED/FACE communication.
+Links against libipc.a (src/com/).
+
+**C API:**
+```c
+/* Connection */
+masque_bind_t *masque_bind_connect(const char *masqued_uri);
+void           masque_bind_disconnect(masque_bind_t *b);
+
+/* Session setup */
+int masque_bind_hello(masque_bind_t *b, const char *app_name, int is_admin);
+int masque_bind_register(masque_bind_t *b, const char *bp_name_or_text,
+                          const char *facade_pref);
+
+/* After handoff — direct to FACE */
+int masque_bind_send_signal(masque_bind_t *b, const char *name,
+                             uint8_t val_type, const void *val);
+int masque_bind_send_var(masque_bind_t *b, const char *name,
+                          uint8_t val_type, const void *val);
+
+/* Receive from FACE */
+int masque_bind_recv(masque_bind_t *b, uint8_t *out_type,
+                      uint16_t *out_surface_id,
+                      uint8_t **out_payload, uint16_t *out_payload_len);
+
+/* Event loop */
+int masque_bind_fd(const masque_bind_t *b);
+int masque_bind_poll(masque_bind_t *b, int timeout_ms);
+```
+
+**Perl bindings:**
+```perl
+my $bind = Masque::Bind->connect($uri);
+$bind->hello("myapp", 0);
+$bind->register("main.masque", "veneer");
+$bind->send_signal("clicked", "string", "ok");
+my ($type, $surface, $payload) = $bind->recv();
+```
+
+### libmasque-face.so (facade-facing)
+
+Facade links against this. Handles MASQUED/BIND communication.
+Links against libipc.a (src/com/).
+
+**C API:**
+```c
+/* Connection */
+masque_face_t *masque_face_connect(const char *masqued_uri, uint32_t session_id);
+void           masque_face_disconnect(masque_face_t *f);
+
+/* Lifecycle */
+int masque_face_hello(masque_face_t *f, const char *listen_uri);
+int masque_face_ready(masque_face_t *f, uint16_t surface_id);
+int masque_face_close(masque_face_t *f, uint16_t surface_id);
+
+/* Send to app */
+int masque_face_send_signal(masque_face_t *f, uint16_t surface_id,
+                             const char *name, uint8_t val_type, const void *val);
+int masque_face_send_var(masque_face_t *f, uint16_t surface_id,
+                          const char *name, uint8_t val_type, const void *val);
+int masque_face_send_log(masque_face_t *f, int level, const char *msg);
+
+/* Receive from MASQUED */
+int masque_face_recv(masque_face_t *f, uint8_t *out_type,
+                      uint16_t *out_surface_id,
+                      uint8_t **out_payload, uint16_t *out_payload_len);
+
+/* App connections (after handoff) */
+int masque_face_accept_app(masque_face_t *f);
+int masque_face_app_fd(masque_face_t *f, int idx);
+
+/* Event loop */
+int masque_face_fd(const masque_face_t *f);
+int masque_face_poll(masque_face_t *f, int timeout_ms);
+```
+
+**Perl bindings:**
+```perl
+my $face = Masque::Face->connect($masqued_uri, $session_id);
+$face->hello($listen_uri);
+$face->ready($surface_id);
+my ($type, $surface, $payload) = $face->recv();
+```
+
+## Data Structures
+
+### Session
+
+```c
+typedef struct masque_session masque_session_t;
+struct masque_session {
+    uint32_t        id;            // unique session ID
+    int             app_fd;        // connected app socket fd
+    char           *app_name;      // from SO_PEERCRED /proc/pid/exe
+    pid_t           app_pid;       // from SO_PEERCRED
+
+    // FACE info (populated after face spawns)
+    pid_t           face_pid;
+    int             face_fd;       // connection to FACE's listener
+    char           *face_uri;      // FACE's UDS path (e.g. /tmp/masque-face-XXXXX)
+
+    // Blueprint
+    char           *bp_name;
+    char           *bp_text;       // raw .masque text (if app sent it)
+    char           *bp_path;       // resolved file path (if in DB)
+
+    // Surface (1 session = 1 surface)
+    uint16_t        surface_id;
+
+    // State
+    enum { SESSION_INIT, SESSION_READY, SESSION_RUNNING, SESSION_DEAD } state;
+};
+```
+
+### Masqued (daemon state)
+
+```c
+typedef struct masque_face masque_face_t;
+struct masque_face {
+    char           *face_type;     // e.g. "veneer", "kaleidoscope"
+    pid_t           face_pid;
+    int             face_fd;       // connection to this FACE
+    char           *face_uri;      // FACE's UDS path
+    uint32_t        ref_count;     // number of sessions using this FACE
+};
+
+struct masqued {
+    int             bind_fd;       // BIND socket listener fd
+    int             face_fd;       // FACE socket listener fd (for face processes)
+
+    masque_store_t *store;         // SQLite store
+    MasqueConfig   *config;        // from ~/.masque/config
+
+    masque_session_t *sessions;
+    uint32_t        session_count;
+    uint32_t        session_cap;
+
+    masque_face_t  *faces;         // running FACE processes
+    uint32_t        face_count;
+    uint32_t        face_cap;
+
+    uint32_t        next_session_id;  // monotonic counter
+
+    // Logging
+    masque_log_fn   log_fn;
+    void           *log_ud;
+};
+```
+
+## Message Protocol (BIND socket)
+
+All messages use a simple TLV format:
+```
+[uint16 msg_len] [uint8 msg_type] [uint16 surface_id] [payload...]
+```
+
+### App → masqued (BIND)
+
+| Type | Name | Payload | Notes |
+|------|------|---------|-------|
+| 1 | HELLO | `uint16 name_len, char[] name, uint8 flags` | App identifies itself. Flags: bit0 = admin |
+| 2 | REGISTER | `uint16 bp_len, char[] bp, uint16 facade_len, char[] facade` | App registers blueprint + optional facade preference |
+| 3 | BLUEPRINT_TEXT | `uint16 bp_name_len, char[] bp_name, uint16 bp_text_len, char[] bp_text` | App sends full blueprint text (alternative to name lookup) |
+| 4 | QUIT | (none) | App disconnecting |
+
+### Admin commands (CMD_* — same BIND connection, admin-only)
+
+Admin sessions (identified by config whitelist) may send these additional message types.
+Regular apps attempting CMD_* get rejected by masqued.
+
+| Type | Name | Payload | Notes |
+|------|------|---------|-------|
+| 50 | CMD_ADD_BLUEPRINT | `uint16 logic_len, char[] logic, uint16 name_len, char[] name, uint16 path_len, char[] path` | Register blueprint |
+| 51 | CMD_REMOVE_BLUEPRINT | `uint16 logic_len, char[] logic, uint16 name_len, char[] name` | Remove blueprint |
+| 52 | CMD_SAVE_BLUEPRINT | `uint16 logic_len, char[] logic, uint16 name_len, char[] name, uint16 text_len, char[] text` | Save blueprint text to disk + DB |
+| 53 | CMD_ADD_FACADE | `uint16 id_len, char[] id, uint16 path_len, char[] path, uint16 name_len, char[] name` | Register facade |
+| 54 | CMD_REMOVE_FACADE | `uint16 id_len, char[] id` | Remove facade |
+| 55 | CMD_SET_DEFAULT_FACADE | `uint16 id_len, char[] id` | Set default facade |
+| 56 | CMD_SET_PREF | `uint16 facade_len, char[] facade, uint16 key_len, char[] key, uint16 val_len, char[] val` | Set user preference |
+| 57 | CMD_REGISTER_LOGIC | `uint16 logic_len, char[] logic, uint16 bp_len, char[] bp, uint16 facade_len, char[] facade, uint8 auto_launch` | Register logic→blueprint→facade mapping |
+| 58 | CMD_REMOVE_LOGIC | `uint16 logic_len, char[] logic` | Remove logic registration |
+| 59 | CMD_ADD_TRANSLATION | `uint16 src_lang_len, char[] src_lang, uint16 dst_lang_len, char[] dst_lang, uint16 src_len, char[] src, uint16 dst_len, char[] dst` | Add translation |
+| 60 | CMD_SET_LANGUAGE | `uint16 facade_len, char[] facade, uint16 lang_len, char[] lang` | Set facade language |
+
+### masqued → Admin responses (STATE_* — same BIND connection)
+
+Responses to CMD_* commands. Only sent to admin sessions.
+
+| Type | Name | Payload | Notes |
+|------|------|---------|-------|
+| 70 | STATE_BLUEPRINTS | `uint16 count, [uint16 logic_len, char[] logic, uint16 name_len, char[] name, uint16 path_len, char[] path]...` | Current blueprint list |
+| 71 | STATE_FACADES | `uint16 count, [uint16 id_len, char[] id, uint16 path_len, char[] path, uint16 name_len, char[] name, uint8 is_default]...` | Current facade list |
+| 72 | STATE_LOGICS | `uint16 count, [uint16 logic_len, char[] logic, uint16 bp_len, char[] bp, uint16 facade_len, char[] facade, uint8 auto_launch]...` | Current logic registrations |
+| 73 | STATE_PREFS | `uint16 count, [uint16 facade_len, char[] facade, uint16 key_len, char[] key, uint16 val_len, char[] val]...` | Current preferences |
+| 74 | CMD_ACK | `uint8 ok, uint16 msg_len, char[] msg` | Command result (ok/error) |
+| 75 | STATE_REFRESH | (none) | Trigger admin to re-request state |
+
+### masqued → App (BIND)
+
+| Type | Name | Payload | Notes |
+|------|------|---------|-------|
+| 10 | OK_GET_READY | `uint32 session_id` | Ack, waiting for face |
+| 11 | OK_SURFACE | `uint16 surface_id, uint16 uri_len, char[] face_uri` | Face ready, connect here |
+| 12 | ERROR | `uint16 msg_len, char[] msg` | Error message |
+| 13 | FACE_CRASHED | `uint16 surface_id` | FACE process died, session over |
+
+### FACE → masqued (FACE socket)
+
+| Type | Name | Payload | Notes |
+|------|------|---------|-------|
+| 20 | FACE_HELLO | `uint32 session_id, uint16 uri_len, char[] uri` | Face reports ready + its URI |
+| 21 | FACE_READY | `uint16 surface_id` | Surface built, ready for app |
+| 22 | FACE_SIGNAL | `uint16 surface_id, uint16 name_len, char[] name, uint8 val_type, ...` | Signal from face → forward to app |
+| 23 | FACE_VAR | `uint16 surface_id, uint16 name_len, char[] name, uint8 val_type, ...` | Variable update from face → forward to app |
+| 24 | FACE_LOG | `uint8 level, uint16 msg_len, char[] msg` | Diagnostic log from face |
+| 25 | FACE_DIED | (none) | Face process exited |
+
+### masqued → FACE (FACE socket)
+
+| Type | Name | Payload | Notes |
+|------|------|---------|-------|
+| 30 | INIT | `uint32 session_id, uint16 masqued_uri_len, char[] masqued_uri` | Start up, here's masqued's URI |
+| 31 | NEW_SURFACE | `uint16 surface_id, uint32 tree_len, uint8[] widget_tree` | Create surface with widget tree |
+| 32 | CLOSE_SURFACE | `uint16 surface_id` | Tear down surface |
+| 33 | VAR_SET | `uint16 surface_id, uint16 name_len, char[] name, uint8 val_type, ...` | Variable update from app |
+| 34 | SIGNAL | `uint16 surface_id, uint16 name_len, char[] name, uint8 val_type, ...` | Signal from app |
+
+## FACE Spawning
+
+```c
+// spawn.c
+
+// FACE listens on its own UDS. Masqued spawns it, waits for FACE_HELLO.
+int masque_spawn_face(masqued_t *m, masque_session_t *session,
+                      const char *face_path, const char *face_args);
+
+// FACE binary receives:
+//   --masqued-socket <uri>   (masqued's FACE socket URI)
+//   --session-id <id>        (session ID)
+//   --facade-fd <fd>         (if using fd passing, optional)
+//
+// FACE process:
+//   1. Connect to masqued's FACE socket
+//   2. Send FACE_HELLO(session_id, my_listen_uri)
+//   3. Wait for NEW_SURFACE messages
+//   4. Listen on own URI for app connections
+```
+
+## Session Lifecycle
+
+```
+State machine per session (non-blocking, driven by IPC events):
+
+1. App connects to BIND socket
+   → IPC_EVENT_CONNECT on bind_fd
+   → Create session, state = INIT
+
+2. App sends HELLO + REGISTER
+   → IPC_EVENT_MSG on bind_fd
+   → session->state = WAITING_FACE
+
+3. Spawn FACE (if not already running for this face type)
+   → posix_spawn FACE process
+   → Start timeout timer for FACE_HELLO
+
+4. FACE connects to FACE socket, sends FACE_HELLO
+   → IPC_EVENT_CONNECT + IPC_EVENT_MSG on face_fd
+   → Store face_uri, face_pid
+   → session->state = WAITING_READY
+   → Cancel FACE_HELLO timeout
+
+5. Parse blueprint (from text or DB path)
+   → Validate, emit widget tree
+
+6. Send NEW_SURFACE(surface_id, widget_tree) to FACE
+   → Start timeout timer for FACE_READY
+
+7. FACE builds surface, sends FACE_READY
+   → IPC_EVENT_MSG on face_fd
+   → Send OK_SURFACE(surface_id, face_uri) to app
+   → session->state = RUNNING
+   → Cancel FACE_READY timeout
+
+8. App connects directly to FACE's URI
+   → App ↔ FACE communicate directly (masqued steps aside)
+
+9. On FACE crash:
+   → IPC_EVENT_DISCONNECT on face_fd
+   → For all sessions using this FACE: send FACE_CRASHED, state = DEAD
+   → Clean up FACE process
+
+10. On app disconnect:
+    → IPC_EVENT_DISCONNECT on bind_fd
+    → session->state = DEAD
+    → If last app using this FACE: kill FACE process
+    → If other apps still using FACE: leave it running
+
+Timeouts:
+- FACE_HELLO timeout: 5s (configurable). On timeout: send ERROR to app, kill FACE, state = DEAD
+- FACE_READY timeout: 5s (configurable). On timeout: send ERROR to app, close FACE, state = DEAD
+```
+
+## Key Design Decisions
+
+### Handoff: masqued steps aside
+After app connects to FACE, masqued is NOT in the data path. App ↔ FACE communicate directly.
+Masqued handles: setup, lifecycle, cleanup. Not message forwarding.
+
+### Shared libraries, not raw sockets
+libmasque-bind.so (apps) and libmasque-face.so (facades) own the protocol.
+Apps and facades never touch raw sockets. We provide C API + Perl bindings.
+
+### Widget tree exposure (TBD)
+How libmasque-face.so exposes the Blueprint widget tree to facades is TBD.
+Options: parse + callbacks, raw opcodes, widget tree API. Discuss later.
+
+### Surfaces: 1 session = 1 surface
+Each app session gets exactly one surface (one window). One FACE process can serve multiple app sessions (multiple surfaces).
+
+### FACE type selection
+Config sets default facade. App can override in HELLO. Admin manages in DB.
+
+### Blueprint resolution
+App sends blueprint in HELLO. Masqued resolves:
+1. If app sent text → use directly (save to DB if admin configured)
+2. If app sent name → look up in DB by (app_name, bp_name)
+3. If not in DB → ask admin, or fail
+
+## Implementation Order
+
+### Phase 1: Core daemon
+1. masqued.h — types and API
+2. masqued.c — main loop, BIND socket, accept
+3. session.c — session create/track/destroy
+
+### Phase 2: Shared libraries (parallel with Phase 1)
+4. libmasque-bind.so — bind.h, bind.c (C API)
+5. libmasque-bind.so — Perl XS bindings
+6. libmasque-face.so — face.h, face.c (C API)
+7. libmasque-face.so — Perl XS bindings
+
+### Phase 3: FACE spawning
+8. spawn.c — posix_spawn FACE process
+9. FACE socket — accept FACE connections
+10. FACE_HELLO handling
+
+### Phase 4: Blueprint pipeline
+11. Blueprint resolution (from REGISTER or DB)
+12. Parse → validate → emit (existing parse module)
+13. Send widget tree to FACE
+
+### Phase 5: App handoff
+14. Send FACE URI to app
+15. App connects to FACE directly
+16. Session cleanup on disconnect
+17. FACE lifecycle (reuse across sessions, kill when last app disconnects)
+
+### Phase 6: Admin commands
+18. Admin flag check on HELLO (config whitelist)
+19. CMD_* message handling (add/remove blueprints, facades, prefs, logic registrations)
+20. STATE_* responses (send current DB state to admin)
+21. DB update + STATE_REFRESH notification after each CMD_*
+
+## Existing Code Reuse
+
+- `src/com/` — IPC library (libipc.a): `ipc_server_t`, `ipc_client_t`, `ipc_event_t`
+- `src/masqued/parse/` — parser, validator, emitter, translate (already built)
+- `src/masqued/store/` — SQLite store (already built)
+- `src/config/` — INI config parser (already built)
+- `src/log.h` — logging (already built)
+
+### IPC usage
+
+| Component | Role | Uses |
+|-----------|------|------|
+| masqued | BIND socket server | `ipc_server_t` |
+| masqued | FACE socket server | `ipc_server_t` |
+| libmasque-bind.so | Connect to masqued | `ipc_client_t` |
+| libmasque-bind.so | Connect to FACE | `ipc_client_t` |
+| libmasque-face.so | Connect to masqued | `ipc_client_t` |
+| libmasque-face.so | Accept app connections | `ipc_server_t` |
+
+## Test Strategy
+
+- Unit tests for session management
+- Unit tests for message serialization/deserialization
+- Integration test: masqued + mock face + mock app
+- Integration test: blueprint parse → emit → send flow
