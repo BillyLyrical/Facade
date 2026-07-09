@@ -1,0 +1,21 @@
+#ifndef MASQUE_CONFIG_H
+#define MASQUE_CONFIG_H
+
+typedef struct {
+	/* broker */
+	char *listen_uri;
+	char *db_path;
+	char *blueprint_dir;
+	/* auth */
+	char *login;
+	char *password;
+	/* admin access */
+	char *admin_list;
+} masque_config_t;
+
+masque_config_t *config_load(const char *path);
+void             config_free(masque_config_t *cfg);
+const char      *config_get(masque_config_t *cfg, const char *section, const char *key);
+int              config_admin_allowed(masque_config_t *cfg, const char *logic_name);
+
+#endif /* MASQUE_CONFIG_H */

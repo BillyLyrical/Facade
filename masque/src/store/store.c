@@ -1,0 +1,523 @@
+/* store.c */
+/* SQLite store for masqued */
+
+#define _POSIX_C_SOURCE 200809L
+#include "store.h"
+#include "../log.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sqlite3.h>
+
+struct masque_store {
+	sqlite3 *db;
+	char *db_path;
+};
+
+static int exec_sql(sqlite3 *db, const char *sql) {
+	char *err = NULL;
+	int rc = sqlite3_exec(db, sql, NULL, NULL, &err);
+	if (rc != SQLITE_OK) {
+		log_error("sql error: %s", err ? err : "unknown");
+		sqlite3_free(err);
+	}
+	return rc;
+}
+
+masque_store_t *store_open(const char *db_path) {
+	masque_store_t *s = calloc(1, sizeof(*s));
+	if (!s) return NULL;
+
+	int rc = sqlite3_open(db_path, &s->db);
+	if (rc != SQLITE_OK) {
+		log_error("sqlite3_open failed: %s", sqlite3_errmsg(s->db));
+		free(s);
+		return NULL;
+	}
+	s->db_path = strdup(db_path);
+
+	exec_sql(s->db, "PRAGMA journal_mode=WAL");
+	exec_sql(s->db, "PRAGMA foreign_keys=ON");
+
+	exec_sql(s->db,
+		"CREATE TABLE IF NOT EXISTS blueprints ("
+		"  logic_name TEXT NOT NULL,"
+		"  name TEXT NOT NULL,"
+		"  path TEXT NOT NULL,"
+		"  source_lang TEXT DEFAULT 'en',"
+		"  created_at TEXT DEFAULT (datetime('now')),"
+		"  PRIMARY KEY (logic_name, name)"
+		")");
+
+	exec_sql(s->db,
+		"CREATE TABLE IF NOT EXISTS facades ("
+		"  id TEXT PRIMARY KEY,"
+		"  path TEXT NOT NULL,"
+		"  name TEXT,"
+		"  capabilities_widget BLOB,"
+		"  capabilities_props BLOB,"
+		"  is_default INTEGER DEFAULT 0,"
+		"  created_at TEXT DEFAULT (datetime('now'))"
+		")");
+
+	exec_sql(s->db,
+		"CREATE TABLE IF NOT EXISTS logic_registrations ("
+		"  logic_name TEXT PRIMARY KEY,"
+		"  blueprint_name TEXT,"
+		"  blueprint_path TEXT,"
+		"  facade_id TEXT,"
+		"  auto_launch INTEGER DEFAULT 0,"
+		"  created_at TEXT DEFAULT (datetime('now'))"
+		")");
+
+	exec_sql(s->db,
+		"CREATE TABLE IF NOT EXISTS user_prefs ("
+		"  facade_id TEXT,"
+		"  language TEXT DEFAULT 'en',"
+		"  PRIMARY KEY (facade_id)"
+		")");
+
+	exec_sql(s->db,
+		"CREATE TABLE IF NOT EXISTS translations ("
+		"  source_lang TEXT NOT NULL,"
+		"  target_lang TEXT NOT NULL,"
+		"  source_string TEXT NOT NULL,"
+		"  target_string TEXT NOT NULL,"
+		"  is_global INTEGER DEFAULT 0,"
+		"  PRIMARY KEY (source_lang, target_lang, source_string)"
+		")");
+
+	exec_sql(s->db,
+		"CREATE TABLE IF NOT EXISTS i18n ("
+		"  symbol TEXT NOT NULL,"
+		"  language TEXT NOT NULL,"
+		"  output_string TEXT NOT NULL,"
+		"  PRIMARY KEY (symbol, language)"
+		")");
+
+	exec_sql(s->db,
+		"CREATE TABLE IF NOT EXISTS surfaces ("
+		"  surface_id INTEGER PRIMARY KEY,"
+		"  facade_id TEXT NOT NULL,"
+		"  logic_pid INTEGER,"
+		"  logic_name TEXT,"
+		"  blueprint_name TEXT,"
+		"  created_at TEXT DEFAULT (datetime('now'))"
+		")");
+
+	exec_sql(s->db,
+		"CREATE TABLE IF NOT EXISTS broker_config ("
+		"  key TEXT PRIMARY KEY,"
+		"  value TEXT NOT NULL"
+		")");
+
+	exec_sql(s->db,
+		"CREATE TABLE IF NOT EXISTS recent_apps ("
+		"  id INTEGER PRIMARY KEY AUTOINCREMENT,"
+		"  logic_name TEXT NOT NULL,"
+		"  blueprint_name TEXT,"
+		"  facade_id TEXT,"
+		"  last_used TEXT DEFAULT (datetime('now')),"
+		"  use_count INTEGER DEFAULT 1"
+		")");
+
+	log_info("store: opened %s", db_path);
+	return s;
+}
+
+void store_close(masque_store_t *s) {
+	if (!s) return;
+	sqlite3_close(s->db);
+	free(s->db_path);
+	free(s);
+}
+
+/* --- Blueprints --- */
+
+int store_blueprint_add(masque_store_t *s, const char *logic_name,
+                        const char *name, const char *path, const char *lang) {
+	sqlite3_stmt *stmt;
+	int rc = sqlite3_prepare_v2(s->db,
+		"INSERT OR REPLACE INTO blueprints (logic_name, name, path, source_lang) "
+		"VALUES (?, ?, ?, ?)", -1, &stmt, NULL);
+	if (rc != SQLITE_OK) return -1;
+	sqlite3_bind_text(stmt, 1, logic_name, -1, SQLITE_STATIC);
+	sqlite3_bind_text(stmt, 2, name, -1, SQLITE_STATIC);
+	sqlite3_bind_text(stmt, 3, path, -1, SQLITE_STATIC);
+	sqlite3_bind_text(stmt, 4, lang ? lang : "en", -1, SQLITE_STATIC);
+	rc = sqlite3_step(stmt);
+	sqlite3_finalize(stmt);
+	return rc == SQLITE_DONE ? 0 : -1;
+}
+
+int store_blueprint_remove(masque_store_t *s, const char *logic_name, const char *name) {
+	sqlite3_stmt *stmt;
+	int rc = sqlite3_prepare_v2(s->db,
+		"DELETE FROM blueprints WHERE logic_name = ? AND name = ?", -1, &stmt, NULL);
+	if (rc != SQLITE_OK) return -1;
+	sqlite3_bind_text(stmt, 1, logic_name, -1, SQLITE_STATIC);
+	sqlite3_bind_text(stmt, 2, name, -1, SQLITE_STATIC);
+	rc = sqlite3_step(stmt);
+	sqlite3_finalize(stmt);
+	return rc == SQLITE_DONE ? 0 : -1;
+}
+
+int store_blueprint_count(masque_store_t *s) {
+	sqlite3_stmt *stmt;
+	int rc = sqlite3_prepare_v2(s->db, "SELECT COUNT(*) FROM blueprints", -1, &stmt, NULL);
+	if (rc != SQLITE_OK) return -1;
+	int count = -1;
+	if (sqlite3_step(stmt) == SQLITE_ROW)
+		count = sqlite3_column_int(stmt, 0);
+	sqlite3_finalize(stmt);
+	return count;
+}
+
+int store_blueprint_get(masque_store_t *s, const char *logic_name,
+                        const char *name, char *path_out, int path_cap) {
+	sqlite3_stmt *stmt;
+	int rc = sqlite3_prepare_v2(s->db,
+		"SELECT path FROM blueprints WHERE logic_name = ? AND name = ?", -1, &stmt, NULL);
+	if (rc != SQLITE_OK) return -1;
+	sqlite3_bind_text(stmt, 1, logic_name, -1, SQLITE_STATIC);
+	sqlite3_bind_text(stmt, 2, name, -1, SQLITE_STATIC);
+	int found = 0;
+	if (sqlite3_step(stmt) == SQLITE_ROW) {
+		const char *path = (const char *)sqlite3_column_text(stmt, 0);
+		if (path && path_out) {
+			strncpy(path_out, path, path_cap - 1);
+			path_out[path_cap - 1] = '\0';
+		}
+		found = 1;
+	}
+	sqlite3_finalize(stmt);
+	return found;
+}
+
+int store_blueprint_save(masque_store_t *s, const char *logic_name,
+                         const char *name, const char *text, const char *bp_dir) {
+	char path[512];
+	snprintf(path, sizeof(path), "%s/%s/%s.masque", bp_dir, logic_name, name);
+
+	FILE *f = fopen(path, "r");
+	if (f) {
+		fclose(f);
+		log_info("store: blueprint %s exists, not overwriting", path);
+	} else {
+		f = fopen(path, "w");
+		if (!f) return -1;
+		fputs(text, f);
+		fclose(f);
+	}
+
+	return store_blueprint_add(s, logic_name, name, path, "en");
+}
+
+/* --- Facades --- */
+
+int store_facade_add(masque_store_t *s, const char *id, const char *path,
+                     const char *name, int is_default) {
+	sqlite3_stmt *stmt;
+	int rc = sqlite3_prepare_v2(s->db,
+		"INSERT OR REPLACE INTO facades (id, path, name, is_default) "
+		"VALUES (?, ?, ?, ?)", -1, &stmt, NULL);
+	if (rc != SQLITE_OK) return -1;
+	sqlite3_bind_text(stmt, 1, id, -1, SQLITE_STATIC);
+	sqlite3_bind_text(stmt, 2, path, -1, SQLITE_STATIC);
+	sqlite3_bind_text(stmt, 3, name, -1, SQLITE_STATIC);
+	sqlite3_bind_int(stmt, 4, is_default);
+	rc = sqlite3_step(stmt);
+	sqlite3_finalize(stmt);
+	return rc == SQLITE_DONE ? 0 : -1;
+}
+
+int store_facade_remove(masque_store_t *s, const char *id) {
+	sqlite3_stmt *stmt;
+	int rc = sqlite3_prepare_v2(s->db,
+		"DELETE FROM facades WHERE id = ?", -1, &stmt, NULL);
+	if (rc != SQLITE_OK) return -1;
+	sqlite3_bind_text(stmt, 1, id, -1, SQLITE_STATIC);
+	rc = sqlite3_step(stmt);
+	sqlite3_finalize(stmt);
+	return rc == SQLITE_DONE ? 0 : -1;
+}
+
+int store_facade_count(masque_store_t *s) {
+	sqlite3_stmt *stmt;
+	int rc = sqlite3_prepare_v2(s->db, "SELECT COUNT(*) FROM facades", -1, &stmt, NULL);
+	if (rc != SQLITE_OK) return -1;
+	int count = -1;
+	if (sqlite3_step(stmt) == SQLITE_ROW)
+		count = sqlite3_column_int(stmt, 0);
+	sqlite3_finalize(stmt);
+	return count;
+}
+
+int store_facade_get_default(masque_store_t *s, char *id_out, int id_cap,
+                             char *path_out, int path_cap) {
+	sqlite3_stmt *stmt;
+	int rc = sqlite3_prepare_v2(s->db,
+		"SELECT id, path FROM facades WHERE is_default = 1 LIMIT 1", -1, &stmt, NULL);
+	if (rc != SQLITE_OK) return -1;
+	int found = 0;
+	if (sqlite3_step(stmt) == SQLITE_ROW) {
+		const char *id = (const char *)sqlite3_column_text(stmt, 0);
+		const char *path = (const char *)sqlite3_column_text(stmt, 1);
+		if (id && id_out) { strncpy(id_out, id, id_cap - 1); id_out[id_cap - 1] = '\0'; }
+		if (path && path_out) { strncpy(path_out, path, path_cap - 1); path_out[path_cap - 1] = '\0'; }
+		found = 1;
+	}
+	sqlite3_finalize(stmt);
+	return found;
+}
+
+int store_facade_get(masque_store_t *s, const char *id, char *path_out, int path_cap) {
+	sqlite3_stmt *stmt;
+	int rc = sqlite3_prepare_v2(s->db,
+		"SELECT path FROM facades WHERE id = ?", -1, &stmt, NULL);
+	if (rc != SQLITE_OK) return -1;
+	sqlite3_bind_text(stmt, 1, id, -1, SQLITE_STATIC);
+	int found = 0;
+	if (sqlite3_step(stmt) == SQLITE_ROW) {
+		const char *path = (const char *)sqlite3_column_text(stmt, 0);
+		if (path && path_out) { strncpy(path_out, path, path_cap - 1); path_out[path_cap - 1] = '\0'; }
+		found = 1;
+	}
+	sqlite3_finalize(stmt);
+	return found;
+}
+
+/* --- Logic registrations --- */
+
+int store_logic_register(masque_store_t *s, const char *logic_name,
+                         const char *bp_name, const char *bp_path,
+                         const char *facade_id, int auto_launch) {
+	sqlite3_stmt *stmt;
+	int rc = sqlite3_prepare_v2(s->db,
+		"INSERT OR REPLACE INTO logic_registrations "
+		"(logic_name, blueprint_name, blueprint_path, facade_id, auto_launch) "
+		"VALUES (?, ?, ?, ?, ?)", -1, &stmt, NULL);
+	if (rc != SQLITE_OK) return -1;
+	sqlite3_bind_text(stmt, 1, logic_name, -1, SQLITE_STATIC);
+	sqlite3_bind_text(stmt, 2, bp_name, -1, SQLITE_STATIC);
+	sqlite3_bind_text(stmt, 3, bp_path, -1, SQLITE_STATIC);
+	sqlite3_bind_text(stmt, 4, facade_id, -1, SQLITE_STATIC);
+	sqlite3_bind_int(stmt, 5, auto_launch);
+	rc = sqlite3_step(stmt);
+	sqlite3_finalize(stmt);
+	return rc == SQLITE_DONE ? 0 : -1;
+}
+
+int store_logic_get(masque_store_t *s, const char *logic_name,
+                    char *bp_name_out, int bp_name_cap,
+                    char *facade_id_out, int facade_id_cap) {
+	sqlite3_stmt *stmt;
+	int rc = sqlite3_prepare_v2(s->db,
+		"SELECT blueprint_name, facade_id FROM logic_registrations WHERE logic_name = ?",
+		-1, &stmt, NULL);
+	if (rc != SQLITE_OK) return -1;
+	sqlite3_bind_text(stmt, 1, logic_name, -1, SQLITE_STATIC);
+	int found = 0;
+	if (sqlite3_step(stmt) == SQLITE_ROW) {
+		const char *bp = (const char *)sqlite3_column_text(stmt, 0);
+		const char *fac = (const char *)sqlite3_column_text(stmt, 1);
+		if (bp && bp_name_out) { strncpy(bp_name_out, bp, bp_name_cap - 1); bp_name_out[bp_name_cap - 1] = '\0'; }
+		if (fac && facade_id_out) { strncpy(facade_id_out, fac, facade_id_cap - 1); facade_id_out[facade_id_cap - 1] = '\0'; }
+		found = 1;
+	}
+	sqlite3_finalize(stmt);
+	return found;
+}
+
+int store_logic_remove(masque_store_t *s, const char *logic_name) {
+	sqlite3_stmt *stmt;
+	int rc = sqlite3_prepare_v2(s->db,
+		"DELETE FROM logic_registrations WHERE logic_name = ?", -1, &stmt, NULL);
+	if (rc != SQLITE_OK) return -1;
+	sqlite3_bind_text(stmt, 1, logic_name, -1, SQLITE_STATIC);
+	rc = sqlite3_step(stmt);
+	sqlite3_finalize(stmt);
+	return rc == SQLITE_DONE ? 0 : -1;
+}
+
+/* --- User preferences --- */
+
+int store_pref_get(masque_store_t *s, const char *facade_id,
+                   const char *key, char *val_out, int val_cap) {
+	(void)key;
+	sqlite3_stmt *stmt;
+	int rc = sqlite3_prepare_v2(s->db,
+		"SELECT language FROM user_prefs WHERE facade_id = ?", -1, &stmt, NULL);
+	if (rc != SQLITE_OK) return -1;
+	sqlite3_bind_text(stmt, 1, facade_id, -1, SQLITE_STATIC);
+	int found = 0;
+	if (sqlite3_step(stmt) == SQLITE_ROW) {
+		const char *val = (const char *)sqlite3_column_text(stmt, 0);
+		if (val && val_out) { strncpy(val_out, val, val_cap - 1); val_out[val_cap - 1] = '\0'; }
+		found = 1;
+	}
+	sqlite3_finalize(stmt);
+	return found;
+}
+
+int store_pref_set(masque_store_t *s, const char *facade_id,
+                   const char *key, const char *val) {
+	/* for now, only 'language' key is supported */
+	if (strcmp(key, "language") != 0) return -1;
+	sqlite3_stmt *stmt;
+	int rc = sqlite3_prepare_v2(s->db,
+		"INSERT OR REPLACE INTO user_prefs (facade_id, language) VALUES (?, ?)",
+		-1, &stmt, NULL);
+	if (rc != SQLITE_OK) return -1;
+	sqlite3_bind_text(stmt, 1, facade_id, -1, SQLITE_STATIC);
+	sqlite3_bind_text(stmt, 2, val, -1, SQLITE_STATIC);
+	rc = sqlite3_step(stmt);
+	sqlite3_finalize(stmt);
+	return rc == SQLITE_DONE ? 0 : -1;
+}
+
+/* --- Translations --- */
+
+int store_translation_add(masque_store_t *s, const char *src_lang,
+                          const char *dst_lang, const char *src, const char *dst) {
+	sqlite3_stmt *stmt;
+	int rc = sqlite3_prepare_v2(s->db,
+		"INSERT OR REPLACE INTO translations "
+		"(source_lang, target_lang, source_string, target_string) "
+		"VALUES (?, ?, ?, ?)", -1, &stmt, NULL);
+	if (rc != SQLITE_OK) return -1;
+	sqlite3_bind_text(stmt, 1, src_lang, -1, SQLITE_STATIC);
+	sqlite3_bind_text(stmt, 2, dst_lang, -1, SQLITE_STATIC);
+	sqlite3_bind_text(stmt, 3, src, -1, SQLITE_STATIC);
+	sqlite3_bind_text(stmt, 4, dst, -1, SQLITE_STATIC);
+	rc = sqlite3_step(stmt);
+	sqlite3_finalize(stmt);
+	return rc == SQLITE_DONE ? 0 : -1;
+}
+
+int store_translation_get(masque_store_t *s, const char *src_lang,
+                          const char *dst_lang, const char *src,
+                          char *dst_out, int dst_cap) {
+	sqlite3_stmt *stmt;
+	int rc = sqlite3_prepare_v2(s->db,
+		"SELECT target_string FROM translations "
+		"WHERE source_lang = ? AND target_lang = ? AND source_string = ?",
+		-1, &stmt, NULL);
+	if (rc != SQLITE_OK) return -1;
+	sqlite3_bind_text(stmt, 1, src_lang, -1, SQLITE_STATIC);
+	sqlite3_bind_text(stmt, 2, dst_lang, -1, SQLITE_STATIC);
+	sqlite3_bind_text(stmt, 3, src, -1, SQLITE_STATIC);
+	int found = 0;
+	if (sqlite3_step(stmt) == SQLITE_ROW) {
+		const char *val = (const char *)sqlite3_column_text(stmt, 0);
+		if (val && dst_out) { strncpy(dst_out, val, dst_cap - 1); dst_out[dst_cap - 1] = '\0'; }
+		found = 1;
+	}
+	sqlite3_finalize(stmt);
+	return found;
+}
+
+/* --- I18n symbols --- */
+
+int store_i18n_add(masque_store_t *s, const char *symbol,
+                   const char *lang, const char *output) {
+	sqlite3_stmt *stmt;
+	int rc = sqlite3_prepare_v2(s->db,
+		"INSERT OR REPLACE INTO i18n (symbol, language, output_string) "
+		"VALUES (?, ?, ?)", -1, &stmt, NULL);
+	if (rc != SQLITE_OK) return -1;
+	sqlite3_bind_text(stmt, 1, symbol, -1, SQLITE_STATIC);
+	sqlite3_bind_text(stmt, 2, lang, -1, SQLITE_STATIC);
+	sqlite3_bind_text(stmt, 3, output, -1, SQLITE_STATIC);
+	rc = sqlite3_step(stmt);
+	sqlite3_finalize(stmt);
+	return rc == SQLITE_DONE ? 0 : -1;
+}
+
+int store_i18n_get(masque_store_t *s, const char *symbol,
+                   const char *lang, char *output_out, int output_cap) {
+	sqlite3_stmt *stmt;
+	int rc = sqlite3_prepare_v2(s->db,
+		"SELECT output_string FROM i18n WHERE symbol = ? AND language = ?",
+		-1, &stmt, NULL);
+	if (rc != SQLITE_OK) return -1;
+	sqlite3_bind_text(stmt, 1, symbol, -1, SQLITE_STATIC);
+	sqlite3_bind_text(stmt, 2, lang, -1, SQLITE_STATIC);
+	int found = 0;
+	if (sqlite3_step(stmt) == SQLITE_ROW) {
+		const char *val = (const char *)sqlite3_column_text(stmt, 0);
+		if (val && output_out) { strncpy(output_out, val, output_cap - 1); output_out[output_cap - 1] = '\0'; }
+		found = 1;
+	}
+	sqlite3_finalize(stmt);
+	return found;
+}
+
+/* --- Config (broker_config) --- */
+
+int store_config_get(masque_store_t *s, const char *key, char *val_out, int val_cap) {
+	sqlite3_stmt *stmt;
+	int rc = sqlite3_prepare_v2(s->db,
+		"SELECT value FROM broker_config WHERE key = ?", -1, &stmt, NULL);
+	if (rc != SQLITE_OK) return -1;
+	sqlite3_bind_text(stmt, 1, key, -1, SQLITE_STATIC);
+	int found = 0;
+	if (sqlite3_step(stmt) == SQLITE_ROW) {
+		const char *val = (const char *)sqlite3_column_text(stmt, 0);
+		if (val && val_out) { strncpy(val_out, val, val_cap - 1); val_out[val_cap - 1] = '\0'; }
+		found = 1;
+	}
+	sqlite3_finalize(stmt);
+	return found;
+}
+
+int store_config_set(masque_store_t *s, const char *key, const char *val) {
+	sqlite3_stmt *stmt;
+	int rc = sqlite3_prepare_v2(s->db,
+		"INSERT OR REPLACE INTO broker_config (key, value) VALUES (?, ?)",
+		-1, &stmt, NULL);
+	if (rc != SQLITE_OK) return -1;
+	sqlite3_bind_text(stmt, 1, key, -1, SQLITE_STATIC);
+	sqlite3_bind_text(stmt, 2, val, -1, SQLITE_STATIC);
+	rc = sqlite3_step(stmt);
+	sqlite3_finalize(stmt);
+	return rc == SQLITE_DONE ? 0 : -1;
+}
+
+/* --- Recent apps --- */
+
+int store_recent_add(masque_store_t *s, const char *logic_name,
+                     const char *bp_name, const char *facade_id) {
+	sqlite3_stmt *stmt;
+	int rc = sqlite3_prepare_v2(s->db,
+		"INSERT INTO recent_apps (logic_name, blueprint_name, facade_id) "
+		"VALUES (?, ?, ?)", -1, &stmt, NULL);
+	if (rc != SQLITE_OK) return -1;
+	sqlite3_bind_text(stmt, 1, logic_name, -1, SQLITE_STATIC);
+	sqlite3_bind_text(stmt, 2, bp_name, -1, SQLITE_STATIC);
+	sqlite3_bind_text(stmt, 3, facade_id, -1, SQLITE_STATIC);
+	rc = sqlite3_step(stmt);
+	sqlite3_finalize(stmt);
+	return rc == SQLITE_DONE ? 0 : -1;
+}
+
+int store_recent_list(masque_store_t *s, char *buf, int buf_cap) {
+	sqlite3_stmt *stmt;
+	int rc = sqlite3_prepare_v2(s->db,
+		"SELECT logic_name, blueprint_name, facade_id FROM recent_apps "
+		"ORDER BY last_used DESC LIMIT 20", -1, &stmt, NULL);
+	if (rc != SQLITE_OK) return -1;
+
+	int pos = 0;
+	buf[0] = '\0';
+	while (sqlite3_step(stmt) == SQLITE_ROW && pos < buf_cap - 1) {
+		const char *logic = (const char *)sqlite3_column_text(stmt, 0);
+		const char *bp = (const char *)sqlite3_column_text(stmt, 1);
+		const char *fac = (const char *)sqlite3_column_text(stmt, 2);
+		int n = snprintf(buf + pos, buf_cap - pos, "%s %s %s\n",
+		                 logic ? logic : "-", bp ? bp : "-", fac ? fac : "-");
+		if (n > 0) pos += n;
+	}
+	sqlite3_finalize(stmt);
+	return pos;
+}

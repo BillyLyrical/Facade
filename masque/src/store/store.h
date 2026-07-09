@@ -1,0 +1,68 @@
+#ifndef MASQUE_STORE_H
+#define MASQUE_STORE_H
+
+#include <stdint.h>
+
+typedef struct masque_store masque_store_t;
+
+/* Lifecycle */
+masque_store_t *store_open(const char *db_path);
+void            store_close(masque_store_t *s);
+
+/* Blueprints */
+int store_blueprint_add(masque_store_t *s, const char *logic_name,
+                        const char *name, const char *path, const char *lang);
+int store_blueprint_remove(masque_store_t *s, const char *logic_name, const char *name);
+int store_blueprint_count(masque_store_t *s);
+int store_blueprint_get(masque_store_t *s, const char *logic_name,
+                        const char *name, char *path_out, int path_cap);
+int store_blueprint_save(masque_store_t *s, const char *logic_name,
+                         const char *name, const char *text, const char *bp_dir);
+
+/* Facades */
+int store_facade_add(masque_store_t *s, const char *id, const char *path,
+                     const char *name, int is_default);
+int store_facade_remove(masque_store_t *s, const char *id);
+int store_facade_count(masque_store_t *s);
+int store_facade_get_default(masque_store_t *s, char *id_out, int id_cap,
+                             char *path_out, int path_cap);
+int store_facade_get(masque_store_t *s, const char *id, char *path_out, int path_cap);
+
+/* Logic registrations */
+int store_logic_register(masque_store_t *s, const char *logic_name,
+                         const char *bp_name, const char *bp_path,
+                         const char *facade_id, int auto_launch);
+int store_logic_get(masque_store_t *s, const char *logic_name,
+                    char *bp_name_out, int bp_name_cap,
+                    char *facade_id_out, int facade_id_cap);
+int store_logic_remove(masque_store_t *s, const char *logic_name);
+
+/* User preferences */
+int store_pref_get(masque_store_t *s, const char *facade_id,
+                   const char *key, char *val_out, int val_cap);
+int store_pref_set(masque_store_t *s, const char *facade_id,
+                   const char *key, const char *val);
+
+/* Translations */
+int store_translation_add(masque_store_t *s, const char *src_lang,
+                          const char *dst_lang, const char *src, const char *dst);
+int store_translation_get(masque_store_t *s, const char *src_lang,
+                          const char *dst_lang, const char *src,
+                          char *dst_out, int dst_cap);
+
+/* I18n symbols */
+int store_i18n_add(masque_store_t *s, const char *symbol,
+                   const char *lang, const char *output);
+int store_i18n_get(masque_store_t *s, const char *symbol,
+                   const char *lang, char *output_out, int output_cap);
+
+/* Config (broker_config table) */
+int store_config_get(masque_store_t *s, const char *key, char *val_out, int val_cap);
+int store_config_set(masque_store_t *s, const char *key, const char *val);
+
+/* Recent apps */
+int store_recent_add(masque_store_t *s, const char *logic_name,
+                     const char *bp_name, const char *facade_id);
+int store_recent_list(masque_store_t *s, char *buf, int buf_cap);
+
+#endif /* MASQUE_STORE_H */
