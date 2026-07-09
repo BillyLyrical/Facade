@@ -1,0 +1,2 @@
+TYPEMAP
+masque_bind_t *	T_PTR
