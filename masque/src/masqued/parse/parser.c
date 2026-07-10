@@ -354,6 +354,8 @@ static uint32_t parse_widget(Parser *p) {
 	node->col = col;
 
 	/* Parse children and properties until ']' */
+	uint32_t child_indices[64];
+	uint32_t num_children = 0;
 	while (scanner_peek(&p->scanner) != '\0' && scanner_peek(&p->scanner) != ']') {
 		scanner_skip_ws(&p->scanner);
 		char c = scanner_peek(&p->scanner);
@@ -363,20 +365,27 @@ static uint32_t parse_widget(Parser *p) {
 			uint32_t child_idx = parse_widget(p);
 			if (child_idx == UINT32_MAX) return UINT32_MAX;
 
-			uint32_t ci = tree_add_child_idx(p);
-			if (ci == UINT32_MAX) return UINT32_MAX;
-			p->tree.children[ci] = child_idx;
-
-			node = &p->tree.nodes[node_idx];
-			if (node->child_count == 0)
-				node->child_start = ci;
-			node->child_count++;
+			if (num_children < 64)
+				child_indices[num_children++] = child_idx;
 		} else if (islower((unsigned char)c)) {
 			if (!parse_property(p, node_idx)) return UINT32_MAX;
 		} else {
 			parser_error(p, "unexpected character in widget body");
 			return UINT32_MAX;
 		}
+	}
+
+	/* Write children contiguously */
+	if (num_children > 0) {
+		uint32_t ci = tree_add_child_idx(p);
+		if (ci == UINT32_MAX) return UINT32_MAX;
+		node = &p->tree.nodes[node_idx];
+		node->child_start = ci;
+		node->child_count = num_children;
+		for (uint32_t j = 0; j < num_children; j++) {
+			p->tree.children[ci + j] = child_indices[j];
+		}
+		p->tree.child_count = ci + num_children;
 	}
 
 	if (scanner_peek(&p->scanner) != ']') {
@@ -437,6 +446,27 @@ MasqueTree *masque_parse(const char *source, const char **err_msg, int *err_line
 		if (root->child_count == 0)
 			root->child_start = ci;
 		root->child_count++;
+	}
+
+	/* Compact children array: each node's children must be contiguous */
+	{
+		uint32_t *new_children = malloc(p.tree.child_count * sizeof(uint32_t));
+		if (new_children) {
+			uint32_t wpos = 0;
+			for (uint32_t i = 0; i < p.tree.node_count; i++) {
+				MasqueNode *n = &p.tree.nodes[i];
+				if (n->child_count == 0) continue;
+				uint32_t old_start = n->child_start;
+				n->child_start = wpos;
+				for (uint32_t j = 0; j < n->child_count; j++)
+					new_children[wpos + j] = p.tree.children[old_start + j];
+				wpos += n->child_count;
+			}
+			free(p.tree.children);
+			p.tree.children = new_children;
+			p.tree.child_count = wpos;
+			p.tree.child_cap = wpos;
+		}
 	}
 
 	if (p.has_error) {
