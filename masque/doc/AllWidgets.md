@@ -36,6 +36,8 @@ Sorted by utility (most universally useful first).
 | 27 | VSpacer | 10 | ✅ | Vertical spacer |
 | 28 | Var | 4 | ✅ | Data binding (non-rendering) |
 | 29 | App | 2 | ✅ | Root container (non-rendering) |
+| 30 | Dialog | 31 | ✅ | Sub-window / modal panel |
+| 30 | Dialog | 31 | ✅ | Sub-window / modal panel |
 
 ## Cross-Toolkit Widget Matrix
 
@@ -92,7 +94,7 @@ Sorted by utility (most universally useful first).
 | Table/Grid | ✅ | GtkGrid | GtkGrid | QGridLayout | wxGrid | Fl_Table |
 | Paned/Splitter | — | GtkPaned | GtkPaned | QSplitter | wxSplitterWindow | Fl_Tile |
 | Notebook (scrollable) | — | GtkNotebook | GtkNotebook | QTabWidget | wxNotebook | Fl_Tabs |
-| Dialog/Modal | — | GtkDialog | GtkWindow (modal) | QDialog | wxDialog | Fl_Window (modal) |
+| Dialog/Modal | ✅ | GtkDialog | GtkWindow (modal) | QDialog | wxDialog | Fl_Window (modal) |
 | InfoBar/Toast | — | GtkInfoBar | GtkInfoBar | — | wxInfoBar | — |
 | LevelBar | — | GtkLevelBar | — | — | — | — |
 | LinkButton | — | GtkLinkButton | — | — | wxHyperlinkCtrl | — |
@@ -120,12 +122,10 @@ Sorted by utility (most universally useful first).
 
 | Widget | Description | Complexity |
 |--------|-------------|------------|
-| FilePicker | Native file dialog | Low (done) |
 | ColorPicker | Color chooser dialog | Low |
 | FontPicker | Font chooser dialog | Low |
 | WebView | Embedded web content | High |
 | TreeView | Hierarchical list/table | High |
-| Dialog/Modal | Modal window | Medium |
 | Expander | Collapsible section | Low |
 
 ### Medium priority (nice to have)

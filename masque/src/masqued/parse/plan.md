@@ -46,7 +46,9 @@ Recursive descent, LL(1). First character decides what comes next:
 **AST** — flat arrays, no pointer chasing:
 - `MasqueNode[]` — opcode, node_id, prop_start/prop_count, child_start/child_count, source location
 - `MasqueProperty[]` — opcode, MasqueValue, source location, node_idx (which node owns this property)
-- `uint32_t[]` children — indices into nodes array
+- `uint32_t[]` children — indices into nodes array, **contiguous per parent**
+
+**Children contiguity**: Each node's children are stored contiguously in the flat children array. During parsing, child indices are collected in a local buffer per widget, then written to the global array in a single allocation. This prevents interleaving with subtrees of sibling nodes. A post-parse compaction pass handles any siblings added via the top-level sibling loop.
 
 **Property ownership**: Properties are stored in a flat array and may be interleaved when child widgets are parsed (e.g., `Entry[ placeholder Var[ bind ] onchange ]` puts Entry's props at indices 0 and 2, with Var's prop at index 1). Each `MasqueProperty` has a `node_idx` field so the validator, emitter, and translate passes can filter properties by owner node without assuming contiguous storage.
 

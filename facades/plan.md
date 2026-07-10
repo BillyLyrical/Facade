@@ -172,3 +172,14 @@ The Makefile should link against:
 | rapture | Clay + Raylib | `facades/rapture/` |
 | veneer | GTK3 (native) | `facades/veneer/` |
 | waxeye | wxWidgets (C++) | `facades/waxeye/` |
+
+## Supported Widgets
+
+All facades must handle these opcodes. The full list is in `masque/spec/widgets.master` and generated `opcodes.h`.
+
+Core layout: App(2), Window(3), Box(5), Grid(29), ScrolledViewport(7)
+Content: Label(6), Button(18), Entry(14), TextArea(15), Image(11), Link(13)
+Input: Checkbox(19), Radio(20), ComboBox(21), Slider(17), Stepper(16), FilePicker(30)
+Feedback: ProgressBar(22), StatusBar(28), Separator(12)
+Navigation: Notebook(8), MenuBar(23), Menu(24), MenuItem(25), Toolbar(26), ToolItem(27)
+Windows: Dialog(31) — renders as a sub-window or overlay panel

@@ -89,6 +89,7 @@ Window[
 | `Slider` | Continuous value input |
 | `Image` | Image display |
 | `Grid` | Two-dimensional layout |
+| `Dialog` | Sub-window / modal panel |
 
 ## Common Properties
 

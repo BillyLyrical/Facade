@@ -29,14 +29,14 @@
 #define C_SEP       (Clay_Color){218, 165, 32, 80}
 
 static RaptureTree *g_tree;
-static RenderFn g_table[WIDGET_GRID + 1];
+static RenderFn g_table[WIDGET_DIALOG + 1];
 
 void render_children(RaptureWidget *w) {
 	for (int i = 0; i < w->child_count; i++) {
 		RaptureWidget *child = rapture_find(g_tree, w->children[i]);
 		if (child) {
 			int op = child->type;
-			if (op >= 0 && op <= WIDGET_GRID && g_table[op])
+			if (op >= 0 && op <= WIDGET_DIALOG && g_table[op])
 				g_table[op](child);
 		}
 	}
@@ -170,7 +170,38 @@ static void r_grid(RaptureWidget *w) {
 	}
 }
 
-static RenderFn render_table_default[WIDGET_GRID + 1] = {
+static void r_dialog(RaptureWidget *w) {
+	const char *title = rapture_get_str(w, PROP_TITLE, "Dialog");
+	Clay_String ct = { .chars = title, .length = strlen(title) };
+	CLAY(CLAY_IDI("dialog", w->id), {
+		.layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_GROW(0) }, .padding = CLAY_PADDING_ALL(16), .childGap = 8 },
+		.backgroundColor = C_SURFACE,
+		.cornerRadius = CLAY_CORNER_RADIUS(8),
+		.border = { .color = C_ACCENT, .width = {2, 2, 2, 2} },
+	}) {
+		CLAY(CLAY_IDI("dialog-title", w->id), { .layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(32) }, .childAlignment = { .x = CLAY_ALIGN_X_CENTER, .y = CLAY_ALIGN_Y_CENTER } } }) {
+			CLAY_TEXT(ct, CLAY_TEXT_CONFIG({ .fontSize = 18, .fontId = FONT_BODY, .textColor = C_ACCENT }));
+		}
+		render_children(w);
+	}
+}
+
+static void r_filepicker(RaptureWidget *w) {
+	const char *label = rapture_get_str(w, PROP_TEXT, "Browse...");
+	Clay_String ct = { .chars = label, .length = strlen(label) };
+	CLAY(CLAY_IDI("filepicker", w->id), {
+		.layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(36) }, .padding = { 12, 12, 4, 6 }, .childAlignment = { .x = CLAY_ALIGN_X_CENTER, .y = CLAY_ALIGN_Y_CENTER } },
+		.backgroundColor = Clay_Hovered() ? (IsMouseButtonDown(MOUSE_LEFT_BUTTON) ? C_PRESSED : C_HOVER) : C_SURFACE,
+		.cornerRadius = CLAY_CORNER_RADIUS(4),
+		.border = { .color = C_BORDER, .width = {1, 1, 1, 1} },
+	}) {
+		if (Clay_Hovered()) SetMouseCursor(MOUSE_CURSOR_POINTING_HAND);
+		int pressed = IsMouseButtonDown(MOUSE_LEFT_BUTTON);
+		CLAY_TEXT(ct, CLAY_TEXT_CONFIG({ .fontSize = 18, .fontId = FONT_BODY, .textColor = pressed ? C_SURFACE : C_TEXT }));
+	}
+}
+
+static RenderFn render_table_default[WIDGET_DIALOG + 1] = {
 	[WIDGET_APP]              = r_app,
 	[WIDGET_WINDOW]           = r_window,
 	[WIDGET_BOX]              = r_box,
@@ -186,6 +217,8 @@ static RenderFn render_table_default[WIDGET_GRID + 1] = {
 	[WIDGET_TOOLBAR]          = r_toolbar,
 	[WIDGET_IMAGE]            = r_image,
 	[WIDGET_GRID]             = r_grid,
+	[WIDGET_FILEPICKER]       = r_filepicker,
+	[WIDGET_DIALOG]           = r_dialog,
 };
 
 void render_table_init(RenderFn *table) {
@@ -195,7 +228,7 @@ void render_table_init(RenderFn *table) {
 
 void render_set_tree(RaptureTree *tree) {
 	g_tree = tree;
-	for (int i = 0; i <= WIDGET_GRID; i++)
+	for (int i = 0; i <= WIDGET_DIALOG; i++)
 		g_table[i] = render_table_default[i];
 }
 
@@ -275,8 +308,8 @@ void render_loop(RaptureTree *tree, masque_face_conn_t *face, uint16_t surface_i
 		if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
 			for (int i = 0; i < tree->count; i++) {
 				RaptureWidget *w = &tree->widgets[i];
-				if (w->type == WIDGET_BUTTON) {
-					const char *sig = rapture_get_str(w, PROP_ONCLICK, NULL);
+				if (w->type == WIDGET_BUTTON || w->type == WIDGET_FILEPICKER) {
+					const char *sig = rapture_get_str(w, w->type == WIDGET_BUTTON ? PROP_ONCLICK : PROP_ONCHANGE, NULL);
 					if (sig && surface_id)
 						masque_face_send_signal_string(face, surface_id, sig, NULL);
 				}
@@ -285,7 +318,7 @@ void render_loop(RaptureTree *tree, masque_face_conn_t *face, uint16_t surface_i
 
 		Clay_BeginLayout();
 		RaptureWidget *root = rapture_find(tree, tree->root_id);
-		if (root && root->type >= 0 && root->type <= WIDGET_GRID && g_table[root->type])
+		if (root && root->type >= 0 && root->type <= WIDGET_DIALOG && g_table[root->type])
 			g_table[root->type](root);
 		Clay_RenderCommandArray cmds = Clay_EndLayout(GetFrameTime());
 
