@@ -1,0 +1,603 @@
+/* widget.c */
+/* veneer — GTK3 widget creation dispatch */
+
+#define _DEFAULT_SOURCE
+#include "widget.h"
+#include "veneer.h"
+#include "../../masque/src/log.h"
+#include <string.h>
+#include <stdlib.h>
+#include <stdio.h>
+#include <math.h>
+
+typedef GtkWidget* (*WidgetFn)(VeneerWidget *w, VeneerCtx *ctx);
+
+static GtkWidget *widget_build(VeneerWidget *w, VeneerCtx *ctx);
+
+static void pack_child(GtkWidget *container, GtkWidget *child,
+                       VeneerWidget *cw) {
+	int32_t expand = veneer_get_bool(cw, PROP_EXPANDABLE, 0);
+	int32_t margin = veneer_get_int(cw, PROP_MARGIN, 0);
+
+	if (GTK_IS_BOX(container)) {
+		GtkPackType pack = GTK_PACK_START;
+		gtk_box_pack_start(GTK_BOX(container), child,
+		                   expand ? TRUE : FALSE,
+		                   margin > 0 ? TRUE : FALSE,
+		                   (guint)margin);
+		(void)pack;
+	} else if (GTK_IS_GRID(container)) {
+		int row = (int)veneer_get_int(cw, PROP_ROW, -1);
+		int col = (int)veneer_get_int(cw, PROP_COL, -1);
+		int rowspan = (int)veneer_get_int(cw, PROP_ROWSPAN, 1);
+		int colspan = (int)veneer_get_int(cw, PROP_COLSPAN, 1);
+		if (row < 0 || col < 0) {
+			int n = gtk_grid_get_child_at(GTK_GRID(container), 0, 0) ? 0 : 0;
+			(void)n;
+			int existing = 0;
+			GList *children = gtk_container_get_children(GTK_CONTAINER(container));
+			existing = (int)g_list_length(children);
+			g_list_free(children);
+			row = existing / 8;
+			col = existing % 8;
+		}
+		gtk_grid_attach(GTK_GRID(container), child, col, row,
+		                (guint)colspan, (guint)rowspan);
+	} else if (GTK_IS_SCROLLED_WINDOW(container)) {
+		gtk_container_add(GTK_CONTAINER(container), child);
+	} else if (GTK_IS_NOTEBOOK(container)) {
+		const char *text = veneer_get_str(cw, PROP_TEXT, "Tab");
+		gtk_notebook_append_page(GTK_NOTEBOOK(container), child,
+		                         gtk_label_new(text));
+	} else if (GTK_IS_MENU(container)) {
+		gtk_menu_shell_append(GTK_MENU_SHELL(container), child);
+	} else if (GTK_IS_MENU_BAR(container)) {
+		gtk_menu_shell_append(GTK_MENU_SHELL(container), child);
+	} else if (GTK_IS_TOOLBAR(container)) {
+		if (GTK_IS_TOOL_ITEM(child))
+			gtk_toolbar_insert(GTK_TOOLBAR(container), GTK_TOOL_ITEM(child), -1);
+		else {
+			GtkToolItem *item = gtk_tool_item_new();
+			gtk_container_add(GTK_CONTAINER(item), child);
+			gtk_toolbar_insert(GTK_TOOLBAR(container), item, -1);
+		}
+	} else {
+		gtk_container_add(GTK_CONTAINER(container), child);
+	}
+}
+
+static void build_children(VeneerWidget *w, GtkWidget *container, VeneerCtx *ctx) {
+	for (int i = 0; i < w->child_count; i++) {
+		VeneerWidget *cw = veneer_find(&ctx->surface->tree, w->children[i]);
+		if (!cw) continue;
+		if (cw->type == WIDGET_APP || cw->type == WIDGET_VAR ||
+		    cw->type == WIDGET_BLUEPRINT || cw->type == WIDGET_MACRO ||
+		    cw->type == WIDGET_END || cw->type == WIDGET_ERROR) {
+			build_children(cw, container, ctx);
+			continue;
+		}
+		GtkWidget *child = widget_build(cw, ctx);
+		if (!child) continue;
+		cw->gtk = child;
+		pack_child(container, child, cw);
+	}
+}
+
+static void on_button_clicked(GtkButton *button, gpointer data) {
+	VeneerCtx *ctx = data;
+	const char *sig = g_object_get_data(G_OBJECT(button), "veneer-onclick");
+	if (sig && ctx->face && ctx->surface_id)
+		masque_face_send_signal_string(ctx->face, ctx->surface_id, sig, NULL);
+	if (sig && strcmp(sig, "exit") == 0) {
+		GtkWidget *win = gtk_widget_get_toplevel(GTK_WIDGET(button));
+		if (GTK_IS_WINDOW(win)) gtk_widget_destroy(win);
+	}
+}
+
+static void on_entry_changed(GtkEntry *entry, gpointer data) {
+	VeneerCtx *ctx = data;
+	const char *sig = g_object_get_data(G_OBJECT(entry), "veneer-onchange");
+	if (sig && ctx->face && ctx->surface_id) {
+		const char *text = gtk_entry_get_text(entry);
+		masque_face_send_signal_string(ctx->face, ctx->surface_id, sig, text);
+	}
+}
+
+static void on_toggle_changed(GtkToggleButton *toggle, gpointer data) {
+	VeneerCtx *ctx = data;
+	const char *sig = g_object_get_data(G_OBJECT(toggle), "veneer-onchange");
+	if (sig && ctx->face && ctx->surface_id) {
+		gboolean active = gtk_toggle_button_get_active(toggle);
+		masque_face_send_signal_string(ctx->face, ctx->surface_id,
+		                               sig, active ? "true" : "false");
+	}
+}
+
+static void on_scale_changed(GtkRange *range, gpointer data) {
+	VeneerCtx *ctx = data;
+	const char *sig = g_object_get_data(G_OBJECT(range), "veneer-onchange");
+	if (sig && ctx->face && ctx->surface_id) {
+		gdouble val = gtk_range_get_value(range);
+		char buf[64];
+		snprintf(buf, sizeof(buf), "%g", val);
+		masque_face_send_signal_string(ctx->face, ctx->surface_id, sig, buf);
+	}
+}
+
+static void on_spin_changed(GtkSpinButton *spin, gpointer data) {
+	VeneerCtx *ctx = data;
+	const char *sig = g_object_get_data(G_OBJECT(spin), "veneer-onchange");
+	if (sig && ctx->face && ctx->surface_id) {
+		gdouble val = gtk_spin_button_get_value(spin);
+		char buf[64];
+		snprintf(buf, sizeof(buf), "%g", val);
+		masque_face_send_signal_string(ctx->face, ctx->surface_id, sig, buf);
+	}
+}
+
+static void on_combo_changed(GtkComboBox *combo, gpointer data) {
+	VeneerCtx *ctx = data;
+	const char *sig = g_object_get_data(G_OBJECT(combo), "veneer-onchange");
+	if (sig && ctx->face && ctx->surface_id) {
+		gint idx = gtk_combo_box_get_active(combo);
+		char buf[32];
+		snprintf(buf, sizeof(buf), "%d", idx);
+		masque_face_send_signal_string(ctx->face, ctx->surface_id, sig, buf);
+	}
+}
+
+static void wire_signal(VeneerWidget *w, GtkWidget *gtk, VeneerCtx *ctx,
+                         const char *prop_key_str) {
+	int32_t prop_key = PROP_ONCLICK;
+	if (strcmp(prop_key_str, "onclick") == 0) prop_key = PROP_ONCLICK;
+	else if (strcmp(prop_key_str, "onchange") == 0) prop_key = PROP_ONCHANGE;
+
+	const char *sig = veneer_get_str(w, prop_key, NULL);
+	if (!sig) return;
+
+	char *key = g_strdup_printf("veneer-%s", prop_key_str);
+	g_object_set_data_full(G_OBJECT(gtk), key, g_strdup(sig), g_free);
+	g_free(key);
+
+	if (GTK_IS_BUTTON(gtk) && prop_key == PROP_ONCLICK)
+		g_signal_connect(gtk, "clicked", G_CALLBACK(on_button_clicked), ctx);
+	else if (GTK_IS_ENTRY(gtk) && prop_key == PROP_ONCHANGE)
+		g_signal_connect(gtk, "changed", G_CALLBACK(on_entry_changed), ctx);
+	else if (GTK_IS_TOGGLE_BUTTON(gtk) && prop_key == PROP_ONCHANGE)
+		g_signal_connect(gtk, "toggled", G_CALLBACK(on_toggle_changed), ctx);
+	else if (GTK_IS_SCALE(gtk) && prop_key == PROP_ONCHANGE)
+		g_signal_connect(gtk, "value-changed", G_CALLBACK(on_scale_changed), ctx);
+	else if (GTK_IS_SPIN_BUTTON(gtk) && prop_key == PROP_ONCHANGE)
+		g_signal_connect(gtk, "value-changed", G_CALLBACK(on_spin_changed), ctx);
+	else if (GTK_IS_COMBO_BOX(gtk) && prop_key == PROP_ONCHANGE)
+		g_signal_connect(gtk, "changed", G_CALLBACK(on_combo_changed), ctx);
+}
+
+static void apply_common(VeneerWidget *w, GtkWidget *gtk) {
+	const char *tooltip = veneer_get_str(w, PROP_TOOLTIP, NULL);
+	if (tooltip) gtk_widget_set_tooltip_text(gtk, tooltip);
+
+	int64_t width = veneer_get_int(w, PROP_WIDTH, 0);
+	int64_t height = veneer_get_int(w, PROP_HEIGHT, 0);
+	if (width > 0 || height > 0)
+		gtk_widget_set_size_request(gtk, (int)width, (int)height);
+
+	const char *align = veneer_get_str(w, PROP_ALIGNMENT, NULL);
+	if (align) {
+		if (strcmp(align, "center") == 0 || strcmp(align, "centre") == 0) {
+			gtk_widget_set_halign(gtk, GTK_ALIGN_CENTER);
+			gtk_widget_set_valign(gtk, GTK_ALIGN_CENTER);
+		} else if (strcmp(align, "left") == 0) {
+			gtk_widget_set_halign(gtk, GTK_ALIGN_START);
+		} else if (strcmp(align, "right") == 0) {
+			gtk_widget_set_halign(gtk, GTK_ALIGN_END);
+		} else if (strcmp(align, "top") == 0) {
+			gtk_widget_set_valign(gtk, GTK_ALIGN_START);
+		} else if (strcmp(align, "bottom") == 0) {
+			gtk_widget_set_valign(gtk, GTK_ALIGN_END);
+		}
+	}
+
+	int64_t margin = veneer_get_int(w, PROP_MARGIN, 0);
+	if (margin > 0) {
+		gtk_widget_set_margin_start(gtk, (int)margin);
+		gtk_widget_set_margin_end(gtk, (int)margin);
+		gtk_widget_set_margin_top(gtk, (int)margin);
+		gtk_widget_set_margin_bottom(gtk, (int)margin);
+	}
+}
+
+static GtkWidget *w_app(VeneerWidget *w, VeneerCtx *ctx) {
+	(void)w; (void)ctx;
+	return NULL;
+}
+
+static GtkWidget *w_window(VeneerWidget *w, VeneerCtx *ctx) {
+	GtkWidget *win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+	const char *title = veneer_get_str(w, PROP_TITLE, "veneer");
+	int64_t width = veneer_get_int(w, PROP_WIDTH, 400);
+	int64_t height = veneer_get_int(w, PROP_HEIGHT, 300);
+
+	gtk_window_set_title(GTK_WINDOW(win), title);
+	gtk_window_set_default_size(GTK_WINDOW(win), (int)width, (int)height);
+
+	if (!veneer_get_bool(w, PROP_RESIZABLE, 1))
+		gtk_window_set_resizable(GTK_WINDOW(win), FALSE);
+
+	g_signal_connect(win, "destroy", G_CALLBACK(gtk_main_quit), NULL);
+
+	build_children(w, win, ctx);
+	apply_common(w, win);
+	return win;
+}
+
+static GtkWidget *w_box(VeneerWidget *w, VeneerCtx *ctx) {
+	const char *orient = veneer_get_str(w, PROP_ORIENTATION, NULL);
+	GtkOrientation dir = (orient && strcmp(orient, "horizontal") == 0)
+		? GTK_ORIENTATION_HORIZONTAL : GTK_ORIENTATION_VERTICAL;
+	GtkWidget *box = gtk_box_new(dir, 8);
+	build_children(w, box, ctx);
+	apply_common(w, box);
+	wire_signal(w, box, ctx, "onchange");
+	return box;
+}
+
+static GtkWidget *w_label(VeneerWidget *w, VeneerCtx *ctx) {
+	(void)ctx;
+	const char *text = veneer_get_str(w, PROP_TEXT, "");
+	GtkWidget *label = gtk_label_new(text);
+	gtk_label_set_xalign(GTK_LABEL(label), 0.0f);
+	apply_common(w, label);
+	return label;
+}
+
+static GtkWidget *w_scrolled(VeneerWidget *w, VeneerCtx *ctx) {
+	GtkWidget *sw = gtk_scrolled_window_new(NULL, NULL);
+
+	int32_t hscroll = (int)veneer_get_int(w, PROP_H_SCROLL, -1);
+	int32_t vscroll = (int)veneer_get_int(w, PROP_V_SCROLL, -1);
+	if (hscroll >= 0)
+		gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(sw),
+		                               (GtkPolicyType)hscroll, GTK_POLICY_AUTOMATIC);
+	if (vscroll >= 0)
+		gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(sw),
+		                               GTK_POLICY_AUTOMATIC, (GtkPolicyType)vscroll);
+
+	build_children(w, sw, ctx);
+	apply_common(w, sw);
+	return sw;
+}
+
+static GtkWidget *w_notebook(VeneerWidget *w, VeneerCtx *ctx) {
+	GtkWidget *nb = gtk_notebook_new();
+	build_children(w, nb, ctx);
+
+	int32_t tab_pos = (int)veneer_get_int(w, PROP_TAB_POSITION, -1);
+	if (tab_pos >= 0)
+		gtk_notebook_set_tab_pos(GTK_NOTEBOOK(nb), (GtkPositionType)tab_pos);
+
+	apply_common(w, nb);
+	return nb;
+}
+
+static GtkWidget *w_hspacer(VeneerWidget *w, VeneerCtx *ctx) {
+	(void)ctx;
+	GtkWidget *spacer = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+	int64_t width = veneer_get_int(w, PROP_WIDTH, 20);
+	gtk_widget_set_size_request(spacer, (int)width, 1);
+	apply_common(w, spacer);
+	return spacer;
+}
+
+static GtkWidget *w_vspacer(VeneerWidget *w, VeneerCtx *ctx) {
+	(void)ctx;
+	GtkWidget *spacer = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+	int64_t height = veneer_get_int(w, PROP_HEIGHT, 20);
+	gtk_widget_set_size_request(spacer, 1, (int)height);
+	apply_common(w, spacer);
+	return spacer;
+}
+
+static GtkWidget *w_image(VeneerWidget *w, VeneerCtx *ctx) {
+	(void)ctx;
+	const char *uri = veneer_get_str(w, PROP_URI, NULL);
+	GtkWidget *img;
+	if (uri)
+		img = gtk_image_new_from_file(uri);
+	else
+		img = gtk_image_new_from_icon_name("image-x-generic", GTK_ICON_SIZE_DIALOG);
+	apply_common(w, img);
+	return img;
+}
+
+static GtkWidget *w_separator(VeneerWidget *w, VeneerCtx *ctx) {
+	(void)ctx;
+	const char *orient = veneer_get_str(w, PROP_ORIENTATION, NULL);
+	GtkOrientation dir = (orient && strcmp(orient, "vertical") == 0)
+		? GTK_ORIENTATION_VERTICAL : GTK_ORIENTATION_HORIZONTAL;
+	GtkWidget *sep = gtk_separator_new(dir);
+	apply_common(w, sep);
+	return sep;
+}
+
+static GtkWidget *w_link(VeneerWidget *w, VeneerCtx *ctx) {
+	(void)ctx;
+	const char *uri = veneer_get_str(w, PROP_TARGET_URL, NULL);
+	const char *text = veneer_get_str(w, PROP_TEXT, "link");
+	GtkWidget *btn = gtk_link_button_new_with_label(uri ? uri : "", text);
+	apply_common(w, btn);
+	return btn;
+}
+
+static GtkWidget *w_entry(VeneerWidget *w, VeneerCtx *ctx) {
+	GtkWidget *entry = gtk_entry_new();
+	const char *text = veneer_get_str(w, PROP_TEXT, NULL);
+	const char *placeholder = veneer_get_str(w, PROP_PLACEHOLDER, NULL);
+
+	if (text) gtk_entry_set_text(GTK_ENTRY(entry), text);
+	if (placeholder) gtk_entry_set_placeholder_text(GTK_ENTRY(entry), placeholder);
+	if (veneer_get_bool(w, PROP_PASSWORD, 0))
+		gtk_entry_set_visibility(GTK_ENTRY(entry), FALSE);
+	if (veneer_get_bool(w, PROP_NUMERIC, 0))
+		gtk_entry_set_input_purpose(GTK_ENTRY(entry), GTK_INPUT_PURPOSE_NUMBER);
+
+	apply_common(w, entry);
+	wire_signal(w, entry, ctx, "onchange");
+	return entry;
+}
+
+static GtkWidget *w_textarea(VeneerWidget *w, VeneerCtx *ctx) {
+	(void)ctx;
+	GtkWidget *sw = gtk_scrolled_window_new(NULL, NULL);
+	GtkWidget *tv = gtk_text_view_new();
+	const char *text = veneer_get_str(w, PROP_TEXT, NULL);
+	const char *wrap = veneer_get_str(w, PROP_WRAP, NULL);
+
+	if (text) {
+		GtkTextBuffer *buf = gtk_text_view_get_buffer(GTK_TEXT_VIEW(tv));
+		gtk_text_buffer_set_text(buf, text, -1);
+	}
+
+	if (wrap) {
+		if (strcmp(wrap, "word") == 0)
+			gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(tv), GTK_WRAP_WORD);
+		else if (strcmp(wrap, "char") == 0)
+			gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(tv), GTK_WRAP_CHAR);
+		else
+			gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(tv), GTK_WRAP_NONE);
+	}
+
+	gtk_text_view_set_left_margin(GTK_TEXT_VIEW(tv), 4);
+	gtk_text_view_set_top_margin(GTK_TEXT_VIEW(tv), 4);
+	gtk_container_add(GTK_CONTAINER(sw), tv);
+	apply_common(w, sw);
+	return sw;
+}
+
+static GtkWidget *w_stepper(VeneerWidget *w, VeneerCtx *ctx) {
+	GtkWidget *spin = gtk_spin_button_new_with_range(0, 100, 1);
+	double min = (double)veneer_get_int(w, PROP_MIN, 0);
+	double max = (double)veneer_get_int(w, PROP_MAX, 100);
+	double step = (double)veneer_get_int(w, PROP_STEP, 1);
+	double val = (double)veneer_get_int(w, PROP_VALUE, 0);
+
+	gtk_spin_button_set_range(GTK_SPIN_BUTTON(spin), min, max);
+	gtk_spin_button_set_increments(GTK_SPIN_BUTTON(spin), step, step * 10);
+	gtk_spin_button_set_value(GTK_SPIN_BUTTON(spin), val);
+
+	apply_common(w, spin);
+	wire_signal(w, spin, ctx, "onchange");
+	return spin;
+}
+
+static GtkWidget *w_slider(VeneerWidget *w, VeneerCtx *ctx) {
+	GtkWidget *scale = gtk_scale_new_with_range(GTK_ORIENTATION_HORIZONTAL, 0, 100, 1);
+	double min = (double)veneer_get_int(w, PROP_MIN, 0);
+	double max = (double)veneer_get_int(w, PROP_MAX, 100);
+	double val = (double)veneer_get_int(w, PROP_VALUE, 0);
+
+	gtk_range_set_range(GTK_RANGE(scale), min, max);
+	gtk_range_set_value(GTK_RANGE(scale), val);
+	gtk_scale_set_draw_value(GTK_SCALE(scale), TRUE);
+
+	apply_common(w, scale);
+	wire_signal(w, scale, ctx, "onchange");
+	return scale;
+}
+
+static GtkWidget *w_button(VeneerWidget *w, VeneerCtx *ctx) {
+	const char *text = veneer_get_str(w, PROP_TEXT, "Button");
+	GtkWidget *btn = gtk_button_new_with_label(text);
+	apply_common(w, btn);
+	wire_signal(w, btn, ctx, "onclick");
+	return btn;
+}
+
+static GtkWidget *w_checkbox(VeneerWidget *w, VeneerCtx *ctx) {
+	const char *text = veneer_get_str(w, PROP_TEXT, "");
+	GtkWidget *cb = gtk_check_button_new_with_label(text);
+	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(cb),
+	                             veneer_get_bool(w, PROP_CHECKED, 0));
+	apply_common(w, cb);
+	wire_signal(w, cb, ctx, "onchange");
+	return cb;
+}
+
+static GtkWidget *w_radio(VeneerWidget *w, VeneerCtx *ctx) {
+	(void)ctx;
+	const char *text = veneer_get_str(w, PROP_TEXT, "");
+	GtkWidget *rb = gtk_radio_button_new_with_label(NULL, text);
+	apply_common(w, rb);
+	return rb;
+}
+
+static GtkWidget *w_combobox(VeneerWidget *w, VeneerCtx *ctx) {
+	GtkWidget *combo = gtk_combo_box_text_new();
+	const char *options = veneer_get_str(w, PROP_OPTIONS, NULL);
+	if (options) {
+		char *buf = g_strdup(options);
+		char *tok = strtok(buf, ",");
+		while (tok) {
+			while (*tok == ' ') tok++;
+			gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(combo), tok);
+			tok = strtok(NULL, ",");
+		}
+		g_free(buf);
+	}
+
+	int32_t sel = (int)veneer_get_int(w, PROP_SELECTED, -1);
+	if (sel >= 0) gtk_combo_box_set_active(GTK_COMBO_BOX(combo), sel);
+
+	apply_common(w, combo);
+	wire_signal(w, combo, ctx, "onchange");
+	return combo;
+}
+
+static GtkWidget *w_progressbar(VeneerWidget *w, VeneerCtx *ctx) {
+	(void)ctx;
+	GtkWidget *pb = gtk_progress_bar_new();
+	double val = (double)veneer_get_int(w, PROP_VALUE, 0);
+	double max = (double)veneer_get_int(w, PROP_MAX, 100);
+	if (max > 0)
+		gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(pb), val / max);
+	apply_common(w, pb);
+	return pb;
+}
+
+static GtkWidget *w_menubar(VeneerWidget *w, VeneerCtx *ctx) {
+	GtkWidget *mb = gtk_menu_bar_new();
+	build_children(w, mb, ctx);
+	apply_common(w, mb);
+	return mb;
+}
+
+static GtkWidget *w_menu(VeneerWidget *w, VeneerCtx *ctx) {
+	GtkWidget *menu = gtk_menu_new();
+	build_children(w, menu, ctx);
+	apply_common(w, menu);
+	return menu;
+}
+
+static GtkWidget *w_menuitem(VeneerWidget *w, VeneerCtx *ctx) {
+	const char *text = veneer_get_str(w, PROP_TEXT, "item");
+	GtkWidget *item = gtk_menu_item_new_with_label(text);
+
+	build_children(w, item, ctx);
+
+	/* If children include a GtkMenu, attach as submenu */
+	GList *children = gtk_container_get_children(GTK_CONTAINER(item));
+	for (GList *l = children; l; l = l->next) {
+		if (GTK_IS_MENU(l->data)) {
+			gtk_menu_item_set_submenu(GTK_MENU_ITEM(item), GTK_WIDGET(l->data));
+			break;
+		}
+	}
+	g_list_free(children);
+
+	apply_common(w, item);
+	return item;
+}
+
+static GtkWidget *w_toolbar(VeneerWidget *w, VeneerCtx *ctx) {
+	GtkWidget *tb = gtk_toolbar_new();
+	gtk_toolbar_set_style(GTK_TOOLBAR(tb), GTK_TOOLBAR_BOTH);
+	build_children(w, tb, ctx);
+	apply_common(w, tb);
+	return tb;
+}
+
+static GtkWidget *w_toolitem(VeneerWidget *w, VeneerCtx *ctx) {
+	(void)ctx;
+	const char *text = veneer_get_str(w, PROP_TEXT, "");
+	const char *icon = veneer_get_str(w, PROP_ICON, NULL);
+	GtkToolItem *item = gtk_tool_button_new(
+		icon ? gtk_image_new_from_icon_name(icon, GTK_ICON_SIZE_SMALL_TOOLBAR) : NULL,
+		text);
+	apply_common(w, GTK_WIDGET(item));
+	return GTK_WIDGET(item);
+}
+
+static GtkWidget *w_statusbar(VeneerWidget *w, VeneerCtx *ctx) {
+	(void)ctx;
+	GtkWidget *sb = gtk_statusbar_new();
+	const char *text = veneer_get_str(w, PROP_TEXT, NULL);
+	if (text) {
+		guint ctx_id = gtk_statusbar_get_context_id(GTK_STATUSBAR(sb), "default");
+		gtk_statusbar_push(GTK_STATUSBAR(sb), ctx_id, text);
+	}
+	apply_common(w, sb);
+	return sb;
+}
+
+static GtkWidget *w_grid(VeneerWidget *w, VeneerCtx *ctx) {
+	GtkWidget *grid = gtk_grid_new();
+	int64_t row_spacing = veneer_get_int(w, PROP_ROW_SPACING, 4);
+	int64_t col_spacing = veneer_get_int(w, PROP_COL_SPACING, 4);
+	gtk_grid_set_row_spacing(GTK_GRID(grid), (guint)row_spacing);
+	gtk_grid_set_column_spacing(GTK_GRID(grid), (guint)col_spacing);
+	build_children(w, grid, ctx);
+	apply_common(w, grid);
+	return grid;
+}
+
+static WidgetFn dispatch[WIDGET_GRID + 1] = {
+	[WIDGET_APP]              = w_app,
+	[WIDGET_WINDOW]           = w_window,
+	[WIDGET_BOX]              = w_box,
+	[WIDGET_LABEL]            = w_label,
+	[WIDGET_SCROLLEDVIEWPORT] = w_scrolled,
+	[WIDGET_NOTEBOOK]         = w_notebook,
+	[WIDGET_HSPACER]          = w_hspacer,
+	[WIDGET_VSPACER]          = w_vspacer,
+	[WIDGET_IMAGE]            = w_image,
+	[WIDGET_SEPARATOR]        = w_separator,
+	[WIDGET_LINK]             = w_link,
+	[WIDGET_ENTRY]            = w_entry,
+	[WIDGET_TEXTAREA]         = w_textarea,
+	[WIDGET_STEPPER]          = w_stepper,
+	[WIDGET_SLIDER]           = w_slider,
+	[WIDGET_BUTTON]           = w_button,
+	[WIDGET_CHECKBOX]         = w_checkbox,
+	[WIDGET_RADIO]            = w_radio,
+	[WIDGET_COMBOBOX]         = w_combobox,
+	[WIDGET_PROGRESSBAR]      = w_progressbar,
+	[WIDGET_MENUBAR]          = w_menubar,
+	[WIDGET_MENU]             = w_menu,
+	[WIDGET_MENUITEM]         = w_menuitem,
+	[WIDGET_TOOLBAR]          = w_toolbar,
+	[WIDGET_TOOLITEM]         = w_toolitem,
+	[WIDGET_STATUSBAR]        = w_statusbar,
+	[WIDGET_GRID]             = w_grid,
+};
+
+static GtkWidget *widget_build(VeneerWidget *w, VeneerCtx *ctx) {
+	if (w->type < 0 || w->type > WIDGET_GRID || !dispatch[w->type])
+		return NULL;
+	return dispatch[w->type](w, ctx);
+}
+
+void widget_build_tree(VeneerCtx *ctx) {
+	VeneerTree *tree = &ctx->surface->tree;
+	VeneerWidget *root = veneer_find(tree, tree->root_id);
+	if (!root) {
+		log_error("veneer: root widget %u not found", tree->root_id);
+		return;
+	}
+
+	while (root->type == WIDGET_APP && root->child_count > 0) {
+		root = veneer_find(tree, root->children[0]);
+		if (!root) {
+			log_error("veneer: passthrough child not found");
+			return;
+		}
+		ctx->surface->tree.root_id = root->id;
+	}
+
+	GtkWidget *gtk = widget_build(root, ctx);
+	if (!gtk) {
+		log_error("veneer: failed to build root widget type=%d", root->type);
+		return;
+	}
+	root->gtk = gtk;
+	ctx->surface->window = gtk;
+}

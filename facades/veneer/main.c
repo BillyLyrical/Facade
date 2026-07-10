@@ -1,0 +1,220 @@
+/* main.c */
+/* veneer — GTK3 facade for Masque */
+
+#define _DEFAULT_SOURCE
+#define MASQUE_LOG_FILE
+#include "veneer.h"
+#include "widget.h"
+#include "../../masque/src/log.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <signal.h>
+#include <unistd.h>
+
+static masque_face_conn_t *face = NULL;
+static VeneerSurface surface;
+static uint16_t g_surface_id = 0;
+static int g_tree_ready = 0;
+
+static void on_widget(uint16_t sid, int32_t wtype, uint32_t nid,
+                      uint8_t child_count, const uint32_t *child_ids, void *ud) {
+	(void)sid;
+	VeneerTree *tree = &((VeneerSurface *)ud)->tree;
+	VeneerWidget *w = veneer_add(tree, nid, wtype);
+	if (tree->count == 1) tree->root_id = nid;
+	if (w && child_ids && child_count > 0) {
+		int n = child_count < VENEER_MAX_CHILDREN ? child_count : VENEER_MAX_CHILDREN;
+		memcpy(w->children, child_ids, n * sizeof(uint32_t));
+		w->child_count = n;
+	}
+}
+
+static void on_prop(uint16_t sid, uint32_t nid, int32_t pkey,
+                    uint8_t type, const void *val, uint16_t len, void *ud) {
+	(void)sid; (void)len;
+	VeneerTree *tree = &((VeneerSurface *)ud)->tree;
+	VeneerWidget *w = veneer_find(tree, nid);
+	if (!w) return;
+	switch (type) {
+	case TAG_STRING:
+		veneer_set_str(w, pkey, val ? (const char *)val : "");
+		break;
+	case TAG_INT:
+		if (val && len >= 8) veneer_set_int(w, pkey, *(const int64_t *)val);
+		break;
+	case TAG_FLOAT:
+		if (val && len >= 8) veneer_set_int(w, pkey, (int64_t)*(const double *)val);
+		break;
+	case TAG_BOOL:
+		if (val) veneer_set_bool(w, pkey, *(const uint8_t *)val);
+		break;
+	}
+}
+
+static void on_bind(uint16_t sid, uint32_t nid, int32_t pkey,
+                    uint8_t btype, const char *var, void *ud) {
+	(void)sid; (void)nid; (void)pkey; (void)btype; (void)var; (void)ud;
+}
+
+static void on_done(uint16_t sid, void *ud) {
+	(void)ud;
+	g_surface_id = sid;
+	g_tree_ready = 1;
+	log_info("veneer: surface %u tree done", sid);
+}
+
+static void on_var(uint16_t sid, uint32_t nid, int32_t pkey,
+                   uint8_t type, const void *val, uint16_t len, void *ud) {
+	(void)sid; (void)len;
+	VeneerSurface *surf = ud;
+	VeneerWidget *w = veneer_find(&surf->tree, nid);
+	if (!w || !w->gtk) return;
+
+	if (type != TAG_STRING || !val) return;
+	const char *str = (const char *)val;
+
+	if (pkey == PROP_TEXT) {
+		if (GTK_IS_LABEL(w->gtk))
+			gtk_label_set_text(GTK_LABEL(w->gtk), str);
+		else if (GTK_IS_BUTTON(w->gtk))
+			gtk_button_set_label(GTK_BUTTON(w->gtk), str);
+		else if (GTK_IS_WINDOW(w->gtk))
+			gtk_window_set_title(GTK_WINDOW(w->gtk), str);
+		else if (GTK_IS_ENTRY(w->gtk))
+			gtk_entry_set_text(GTK_ENTRY(w->gtk), str);
+	} else if (pkey == PROP_VALUE && GTK_IS_PROGRESS_BAR(w->gtk)) {
+		double v = atof(str);
+		gtk_progress_bar_set_fraction(GTK_PROGRESS_BAR(w->gtk), v / 100.0);
+	} else if (pkey == PROP_CHECKED && GTK_IS_TOGGLE_BUTTON(w->gtk)) {
+		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(w->gtk),
+		                             strcmp(str, "true") == 0);
+	} else if (pkey == PROP_URI && GTK_IS_IMAGE(w->gtk)) {
+		gtk_image_set_from_file(GTK_IMAGE(w->gtk), str);
+	} else if (pkey == PROP_TITLE && GTK_IS_WINDOW(w->gtk)) {
+		gtk_window_set_title(GTK_WINDOW(w->gtk), str);
+	}
+}
+
+static void on_signal(uint16_t sid, const char *name, uint8_t type,
+                       const void *val, uint16_t len, void *ud) {
+	(void)sid; (void)type; (void)val; (void)len; (void)ud;
+	log_info("veneer: signal '%s'", name);
+}
+
+static void on_config(uint16_t sid, uint8_t dialect, const char *content,
+                       uint32_t len, void *ud) {
+	(void)sid;
+	VeneerSurface *surf = ud;
+	if (surf->window)
+		veneer_stylesheet_apply(surf->window, dialect, content, len,
+		                        &surf->css_provider);
+}
+
+static void on_log(int level, const char *msg, void *ud) {
+	(void)ud;
+	const char *lvl[] = { "DEBUG", "INFO", "WARN", "ERROR" };
+	if (level >= 0 && level <= 3)
+		fprintf(stderr, "[veneer %s] %s\n", lvl[level], msg);
+}
+
+static gboolean ipc_poll(gpointer data) {
+	masque_face_drain((masque_face_conn_t *)data);
+	return TRUE;
+}
+
+static volatile int g_running = 1;
+static void sighandler(int sig) { (void)sig; g_running = 0; }
+
+int main(int argc, char **argv) {
+	const char *uri = NULL;
+	uint32_t session_id = 0;
+
+	for (int i = 1; i < argc; i++) {
+		if (strcmp(argv[i], "--masqued-socket") == 0 && i + 1 < argc)
+			uri = argv[++i];
+		else if (strcmp(argv[i], "--session-id") == 0 && i + 1 < argc)
+			session_id = (uint32_t)atoi(argv[++i]);
+		else if (!uri)
+			uri = argv[i];
+		else if (!session_id)
+			session_id = (uint32_t)atoi(argv[i]);
+	}
+
+	if (!uri || !session_id) {
+		fprintf(stderr, "usage: veneer --masqued-socket <uri> --session-id <id>\n");
+		return 1;
+	}
+
+	char log_path[128];
+	snprintf(log_path, sizeof(log_path), "/home/masque/dev/tmp/veneer-%u.log", session_id);
+	log_init(log_path);
+	log_info("veneer starting: uri=%s session=%u", uri, session_id);
+
+	signal(SIGINT, sighandler);
+	signal(SIGTERM, sighandler);
+
+	memset(&surface, 0, sizeof(surface));
+	veneer_tree_init(&surface.tree);
+	surface.id = (uint16_t)session_id;
+
+	gtk_init(&argc, &argv);
+
+	log_info("connecting to masqued...");
+	face = masque_face_connect(uri, session_id);
+	if (!face) {
+		log_error("failed to connect to %s", uri);
+		return 1;
+	}
+	log_info("connected to masqued");
+
+	masque_face_on_widget(face, on_widget, &surface);
+	masque_face_on_prop(face, on_prop, &surface);
+	masque_face_on_bind(face, on_bind, &surface);
+	masque_face_on_done(face, on_done, &surface);
+	masque_face_on_var(face, on_var, &surface);
+	masque_face_on_signal(face, on_signal, &surface);
+	masque_face_on_config(face, on_config, &surface);
+	masque_face_set_log(face, on_log, NULL);
+
+	char listen_path[128];
+	snprintf(listen_path, sizeof(listen_path),
+	         "unix:///tmp/veneer-%u.sock", session_id);
+	log_info("sending FACE_HELLO uri=%s", listen_path);
+	masque_face_hello(face, listen_path);
+
+	log_info("waiting for tree...");
+	for (int i = 0; i < 200; i++) {
+		masque_face_drain(face);
+		if (g_tree_ready) break;
+		usleep(10000);
+	}
+
+	if (!g_tree_ready) {
+		log_error("no tree received");
+		masque_face_disconnect(face);
+		return 1;
+	}
+
+	VeneerCtx ctx = { .face = face, .surface_id = (uint16_t)g_surface_id,
+	                  .surface = &surface };
+	widget_build_tree(&ctx);
+
+	if (!surface.window) {
+		log_error("failed to build GTK window");
+		masque_face_disconnect(face);
+		return 1;
+	}
+
+	masque_face_ready(face, (uint16_t)g_surface_id);
+	log_info("FACE_READY sent for surface %u", g_surface_id);
+
+	g_timeout_add(10, ipc_poll, face);
+	gtk_widget_show_all(surface.window);
+	gtk_main();
+
+	masque_face_disconnect(face);
+	log_info("veneer exiting");
+	log_close();
+	return 0;
+}

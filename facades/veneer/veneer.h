@@ -1,0 +1,66 @@
+#ifndef VENEER_H
+#define VENEER_H
+
+#include <gtk/gtk.h>
+#include <stdint.h>
+#include "../../masque/src/masqued/parse/opcodes.h"
+#include "../../masque/src/face/face.h"
+#include "../../masque/src/com/wire.h"
+
+#define VENEER_MAX_WIDGETS 256
+#define VENEER_MAX_CHILDREN 64
+#define VENEER_MAX_PROPS 16
+#define VENEER_MAX_STR 256
+#define VENEER_MAX_SURFACES 16
+
+typedef struct {
+	uint32_t id;
+	int32_t type;
+	struct {
+		int32_t key;
+		uint8_t type;
+		union { int64_t i; double f; uint8_t b; char s[VENEER_MAX_STR]; } val;
+	} props[VENEER_MAX_PROPS];
+	int prop_count;
+	uint32_t children[VENEER_MAX_CHILDREN];
+	int child_count;
+	GtkWidget *gtk;
+} VeneerWidget;
+
+typedef struct {
+	VeneerWidget widgets[VENEER_MAX_WIDGETS];
+	int count;
+	uint32_t root_id;
+} VeneerTree;
+
+typedef struct {
+	uint16_t id;
+	GtkWidget *window;
+	VeneerTree tree;
+	GtkCssProvider *css_provider;
+} VeneerSurface;
+
+void veneer_tree_init(VeneerTree *tree);
+VeneerWidget *veneer_add(VeneerTree *tree, uint32_t id, int32_t type);
+VeneerWidget *veneer_find(VeneerTree *tree, uint32_t id);
+
+void veneer_set_str(VeneerWidget *w, int32_t key, const char *val);
+void veneer_set_int(VeneerWidget *w, int32_t key, int64_t val);
+void veneer_set_bool(VeneerWidget *w, int32_t key, uint8_t val);
+
+const char *veneer_get_str(const VeneerWidget *w, int32_t key, const char *def);
+int64_t      veneer_get_int(const VeneerWidget *w, int32_t key, int64_t def);
+uint8_t      veneer_get_bool(const VeneerWidget *w, int32_t key, uint8_t def);
+
+typedef struct {
+	masque_face_conn_t *face;
+	uint16_t surface_id;
+	VeneerSurface *surface;
+} VeneerCtx;
+
+void widget_build_tree(VeneerCtx *ctx);
+void veneer_stylesheet_apply(GtkWidget *window, uint8_t dialect,
+                             const char *content, uint32_t len,
+                             GtkCssProvider **out_provider);
+
+#endif

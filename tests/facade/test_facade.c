@@ -20,7 +20,7 @@
 #define FACE_SOCK TMP_DIR "/face.sock"
 #define DB_PATH   TMP_DIR "/test.db"
 #define CONFIG    TMP_DIR "/config.ini"
-#define FACADE_BIN "../../facades/rapture/rapture"
+#define FACADE_BIN "../../facades/veneer/veneer"
 
 static void pack_u16(uint8_t *b, uint16_t v) { b[0]=v; b[1]=v>>8; }
 static uint16_t unpack_u16(const uint8_t *b) { return b[0]|(b[1]<<8); }

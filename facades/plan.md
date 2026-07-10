@@ -170,4 +170,5 @@ The Makefile should link against:
 | Facade | Toolkit | Location |
 |--------|---------|----------|
 | rapture | Clay + Raylib | `facades/rapture/` |
+| veneer | GTK3 (native) | `facades/veneer/` |
 | waxeye | wxWidgets (C++) | `facades/waxeye/` |
