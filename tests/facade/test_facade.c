@@ -112,7 +112,8 @@ int main(void) {
 	const char *bp = "App[ Window[ title(\"Masque Test\") width(400) height(200) "
 		"Box[ orientation(\"vertical\") "
 		"Label[ text(\"Press the button!\") ] "
-		"Button[ text(\"OK\") onclick(\"ok\") ] ] ] ]";
+		"Button[ text(\"OK\") onclick(\"ok\") ] "
+		"Button[ text(\"Exit\") onclick(\"exit\") ] ] ] ]";
 	const char *facade = FACADE_BIN;
 	uint16_t bl = (uint16_t)strlen(bp);
 	uint16_t fl = (uint16_t)strlen(facade);
