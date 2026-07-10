@@ -294,8 +294,11 @@ static void dispatch_signal(masque_bind_t *b, const uint8_t *payload,
 	const void *val = &payload[off];
 	uint16_t val_len = payload_len - off;
 
+	log_info("SIGNAL_IN: bind received signal='%s' type=%d val_len=%d", name, type, val_len);
+
 	for (int i = 0; i < b->signal_count; i++) {
 		if (strcmp(b->signals[i].name, name) == 0) {
+			log_info("SIGNAL_IN: dispatching to handler for '%s'", name);
 			b->signals[i].fn(b, name, type, val, val_len,
 			                 b->signals[i].ud);
 			return;
@@ -345,23 +348,34 @@ static void dispatch_var(masque_bind_t *b, const uint8_t *payload,
 
 /* --- Auto-connect to FACE --- */
 
-static int auto_connect_face(masque_bind_t *b, const uint8_t *payload,
-                             uint16_t payload_len) {
-	if (payload_len < 2) return MASQUE_BIND_ERR_PROTO;
+static int auto_connect_face(masque_bind_t *b, uint16_t surface_id,
+                             const uint8_t *payload, uint16_t payload_len) {
+	b->surface_id = surface_id;
 
-	b->surface_id = unpack_u16(payload);
+	if (payload_len < 2) {
+		log_error("bind: OK_SURFACE payload too short: %u", payload_len);
+		return MASQUE_BIND_ERR_PROTO;
+	}
 
-	uint16_t off = 2;
-	if (off + 2 > payload_len) return MASQUE_BIND_ERR_PROTO;
+	uint16_t off = 0;
+	if (off + 2 > payload_len) {
+		log_error("bind: OK_SURFACE no room for uri_len");
+		return MASQUE_BIND_ERR_PROTO;
+	}
 
 	uint16_t uri_len = unpack_u16(payload + off);
 	off += 2;
-	if (off + uri_len > payload_len) return MASQUE_BIND_ERR_PROTO;
+	if (off + uri_len > payload_len) {
+		log_error("bind: OK_SURFACE uri_len=%u exceeds payload=%u", uri_len, payload_len);
+		return MASQUE_BIND_ERR_PROTO;
+	}
 
 	char *uri = malloc(uri_len + 1);
 	if (!uri) return MASQUE_BIND_ERR_NOMEM;
 	memcpy(uri, payload + off, uri_len);
 	uri[uri_len] = '\0';
+
+	log_info("bind: OK_SURFACE surface=%u uri='%s'", b->surface_id, uri);
 
 	b->face_conn = ipc_client_connect(uri);
 	free(uri);
@@ -411,9 +425,11 @@ static int recv_one(masque_bind_t *b, ipc_client_t *src) {
 				log_debug("bind: OK_GET_READY, session=%u", b->session_id);
 			}
 			break;
-		case MSG_OK_SURFACE:
-			result = auto_connect_face(b, payload, payload_len);
-			break;
+		case MSG_OK_SURFACE: {
+				uint16_t msg_sid = unpack_u16(p + 1);
+				result = auto_connect_face(b, msg_sid, payload, payload_len);
+				break;
+			}
 		case MSG_FACE_CRASHED:
 			b->state = BIND_DEAD;
 			if (b->on_face_crashed)

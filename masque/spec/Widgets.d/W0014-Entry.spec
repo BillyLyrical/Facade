@@ -1,7 +1,7 @@
 Widget(
 	id(14)
 	name(Entry)
-	properties(text placeholder password numeric onchange tooltip hint alt_text)
+	properties(text placeholder password numeric onchange tooltip hint alt_text send_mode)
 )
 ------------------------------------------------------------------------
 
@@ -19,7 +19,8 @@ Single-line text input. Handles selection, clipboard, drag-select, double-click 
 - tooltip: Hover text.
 - hint: Cosmetic tokens. "flat-edges", "search-icon".
 - alt_text: Accessibility.
+- send_mode: When onchange fires. "change" = every keystroke (default), "enter" = on Enter key, "submit" = Enter or focus loss.
 
 ### Syntax Example
 
-Entry(placeholder("Enter name...") onchange("on_name_changed"))
+Entry(placeholder("Enter name...") onchange("on_name_changed") send_mode("enter"))

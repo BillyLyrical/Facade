@@ -1,6 +1,5 @@
 import sys
 import os
-import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "bindings", "python"))
 from masque import Bind
@@ -24,14 +23,14 @@ def main():
     bind_sock = os.path.join(masque_home, "sock", "broker.sock")
     uri = f"unix://{bind_sock}"
 
-    print(f"TestConnectFail...")
+    print("TestConnectFail...")
     try:
         Bind("unix:///nonexistent.sock")
         check("returns error on bad uri", False, "no exception raised")
     except Exception:
         check("returns error on bad uri", True)
 
-    print(f"TestConnectMasqued...")
+    print("TestConnectMasqued...")
     try:
         b = Bind(uri)
         check("connected to masqued", True)
@@ -40,63 +39,98 @@ def main():
         print(f"\n{passed} passed, {failed} failed")
         return 1
 
-    print(f"TestFd...")
+    print("TestFd...")
     check("fd is int", isinstance(b.fd, int))
     check("fd >= 0", b.fd >= 0)
 
-    print(f"TestHello...")
+    print("TestHello...")
     try:
         b.hello("py-test")
         check("hello sent", True)
     except Exception as e:
         check("hello sent", False, str(e))
 
-    print(f"TestRegister...")
-    bp = 'Window[ title("test") Box[ orientation("vertical") Label[ text("hello") ] Button[ text("click me") onclick("clicked") ] ] ]'
+    print("TestRegister...")
+    bp = (
+        'Window[ title("test") Box[ orientation("vertical")'
+        ' Label[ text("hello") Var[ bind("label_text") ] ]'
+        ' Button[ text("click me") onclick("clicked") ]'
+        ' Entry[ placeholder("type here") onchange("typed") ]'
+        ' ] ]'
+    )
     try:
         b.register(bp)
         check("register sent", True)
     except Exception as e:
         check("register sent", False, str(e))
 
-    print(f"TestCallbacks...")
     sigs = []
     vars_ = []
+    got_surface = [False]
 
     def on_click(name, val):
         sigs.append(("signal", name, val))
+        print(f"  >> signal: {name} = {val}")
+
+    def on_var(name, val):
+        vars_.append((name, val))
+        print(f"  >> var: {name} = {val}")
 
     def on_var_all(name, val):
-        vars_.append(("var", name, val))
+        print(f"  >> var_all: {name} = {val}")
 
     def on_face_crash():
         sigs.append(("crash", None, None))
+        print("  >> face crashed")
 
     def on_disconnect():
         sigs.append(("disconnect", None, None))
-
-    def on_ack(ok, msg):
-        sigs.append(("ack", ok, msg))
-
-    def on_state(msg_type, payload):
-        sigs.append(("state", msg_type, payload))
+        print("  >> disconnected")
 
     b.on_signal("clicked", on_click)
+    b.on_signal("typed", on_click)
+    b.on_var("typed", on_var)
     b.on_var_all(on_var_all)
     b.on_face_crashed(on_face_crash)
     b.on_disconnected(on_disconnect)
-    b.on_ack(on_ack)
-    b.on_state(on_state)
     check("handlers registered", True)
 
-    print(f"TestPoll...")
-    for _ in range(5):
-        b.poll(100)
-    check("poll ok", True)
+    print("Waiting for facade (OK_SURFACE)...")
+    for i in range(50):
+        try:
+            b.poll(200)
+        except RuntimeError as e:
+            print(f"  >> poll error: {e}")
+        if b.surface_id != 0:
+            got_surface[0] = True
+            break
+    check("OK_SURFACE received", got_surface[0])
 
-    print(f"TestDisconnect...")
+    if got_surface[0]:
+        print("Sending var to facade...")
+        try:
+            b.send_var_string("label_text", "from python")
+            check("send_var_string", True)
+        except Exception as e:
+            check("send_var_string", False, str(e))
+
+        print("Listening... click the button, type in the entry, then wait 15s")
+        try:
+            for _ in range(75):
+                b.poll(200)
+        except KeyboardInterrupt:
+            pass
+        except RuntimeError:
+            pass
+
+    print("Disconnecting...")
     b.disconnect()
     check("disconnected", True)
+
+    if sigs:
+        check("received signals", True, str(sigs))
+    else:
+        check("received signals", False, "no signals received")
 
     print(f"\n{passed} passed, {failed} failed")
     return 0 if failed == 0 else 1

@@ -120,7 +120,7 @@ int masqued_handle_quit(masqued_t *m, int handle);
 int masqued_handle_face_hello(masqued_t *m, int handle,
                                const uint8_t *payload, uint16_t len);
 int masqued_handle_face_ready(masqued_t *m, int handle,
-                               const uint8_t *payload, uint16_t len);
+                               uint16_t surface_id);
 int masqued_handle_disconnect(masqued_t *m, int handle);
 int masqued_handle_face_disconnect(masqued_t *m, int handle);
 
@@ -308,10 +308,12 @@ int masqued_poll(masqued_t *m, int timeout_ms) {
 					masqued_handle_face_hello(m, evt->client_handle,
 					                          payload, payload_len);
 					break;
-				case MSG_FACE_READY:
+				case MSG_FACE_READY: {
+					uint16_t msg_sid = unpack_u16(p + 1);
 					masqued_handle_face_ready(m, evt->client_handle,
-					                          payload, payload_len);
+					                          msg_sid);
 					break;
+				}
 				default:
 					log_warn("FACE: unknown msg type %d", msg_type);
 					break;

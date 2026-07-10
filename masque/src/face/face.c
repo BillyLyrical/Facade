@@ -322,7 +322,11 @@ static int send_to_masqued(masque_face_conn_t *f, uint8_t msg_type,
 static int send_to_apps(masque_face_conn_t *f, uint8_t msg_type,
                          uint16_t surface_id, const char *name,
                          uint8_t type, const void *val) {
-	if (!f || !f->app_srv || f->app_count == 0) return MASQUE_FACE_ERR_CONN;
+	if (!f || !f->app_srv || f->app_count == 0) {
+		log_info("SEND_TO_APPS: no apps connected (srv=%p count=%d)",
+		         (void*)f, f ? f->app_count : 0);
+		return MASQUE_FACE_ERR_CONN;
+	}
 
 	uint32_t extra_len = 0;
 	uint8_t *extra = NULL;
@@ -354,6 +358,7 @@ int masque_face_send_var(masque_face_conn_t *f, uint16_t surface_id,
 
 int masque_face_send_signal(masque_face_conn_t *f, uint16_t surface_id,
                             const char *name, uint8_t type, const void *val) {
+	log_info("SIGNAL_OUT: face sending signal='%s' type=%d to %d apps", name, type, f ? f->app_count : 0);
 	return send_to_apps(f, MSG_FACE_SIGNAL, surface_id, name, type, val);
 }
 

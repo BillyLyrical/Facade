@@ -488,14 +488,8 @@ int masqued_handle_face_hello(masqued_t *m, int handle,
 /* --- FACE_READY handler --- */
 
 int masqued_handle_face_ready(masqued_t *m, int handle,
-                              const uint8_t *payload, uint16_t len) {
+                              uint16_t surface_id) {
 	(void)handle;
-	if (!m || !payload || len < 2) return -1;
-
-	uint16_t off = 0;
-	if (off + 2 > len) return -1;
-	uint16_t surface_id = unpack_u16(payload + off);
-	off += 2;
 
 	/* Find session by surface_id */
 	masque_session_t *s = NULL;

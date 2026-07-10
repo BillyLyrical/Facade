@@ -2,19 +2,21 @@
 
 ## What
 
-squiz is a one-shot C binary that reads a `.masque` blueprint, spawns a
-facade, sends it the widget tree, and optionally spawns a logic process.
+squiz is a one-shot C binary that acts as a cut-down specialized masqued.
+It reads a `.masque` blueprint, spawns a facade, sends it the widget tree,
+and optionally runs a logic process — handling the full bind protocol for
+the logic just like masqued does.
 
-No masqued. No config. No DB. Just: squiz + facade + logic.
-
-squiz reuses masqued's internal code paths but strips away the daemon loop,
-multi-session multiplexing, store, admin protocol. Same pipeline, single shot.
+No config. No DB. No multi-session. Just: squiz + facade + logic.
 
 ```
 squiz ──→ facade
  │
- └──→ logic ──→ facade   (logic connects directly to facade)
+ └──→ logic ←──→ squiz ←──→ facade
 ```
+
+squiz bridges signals and vars between logic and facade, acting as
+the session broker for a single app.
 
 ## Usage
 
@@ -48,22 +50,33 @@ squiz -f rapture -b myapp.masque -l ./mylogic -s theme.masque-kv -r -- --port 80
 1. squiz reads .masque file into memory
 2. masque_parse() → masque_validate() → masque_emit() → binary wire format
 3. If -s: read stylesheet file into memory
-4. MASQUE_HOME = mktemp -d /tmp/squiz-XXXXXX
-5. fork+exec facade --listen $MASQUE_HOME/face.sock
-6. squiz connects to facade via face IPC
-7. Send FACE_HELLO with listen URI
-8. squiz disconnects (tree is delivered, squiz is done with face)
-9. If -l: fork+exec $LOGIC with MASQUE_HOME set, args after -- passed through
-   Logic derives URI from MASQUE_HOME, connects to facade directly
-10. squiz waits for logic exit, facade close, timeout, or signal
-11. If -r: dump squiz/facade/logic logs to stderr
-12. Cleanup: kill facade + logic, rm tmpdir
+4. mkdtemp(/tmp/squiz-XXXXXX)
+5. Create face server at tmpdir/face.sock
+6. Create bind server at tmpdir/bind.sock
+7. Set LD_LIBRARY_PATH for child processes
+8. posix_spawn facade --masqued-socket unix://tmpdir/face.sock --session-id 1
+9. Wait for facade to connect + send FACE_HELLO
+10. Connect to facade's app server (URI from FACE_HELLO)
+11. Send NEW_SURFACE with tree + optional stylesheet
+12. If -l: posix_spawn $LOGIC with args after -- passed through
+13. Main loop:
+    - Poll bind server for logic connection + HELLO/REGISTER
+    - On HELLO: send OK_GET_READY with session_id
+    - On REGISTER: send OK_SURFACE with surface_id + facade app URI
+    - On MSG_FACE_SIGNAL from facade → forward as MSG_FACE_SIGNAL to logic
+    - On MSG_FACE_VAR from facade → forward as MSG_FACE_VAR to logic
+    - On MSG_FACE_SIGNAL_SEND from logic → forward to facade
+    - On MSG_FACE_VAR_SET from logic → forward to facade
+14. Wait for logic exit, facade exit, timeout, or signal
+15. If -r: dump logs to stderr
+16. Cleanup: kill facade + logic, rm tmpdir
 ```
 
 ## Why no masqued
 
 masqued is the full broker: multiple apps, multiple facades, DB, admin.
-squiz is the single-app dev harness. Old squiz (v1/v2) worked the same way.
+squiz is the single-app dev harness. Same protocol, same bind/face APIs,
+just without the persistence and multiplexing layers.
 
 ## Files
 

@@ -139,6 +139,7 @@ int32_t masque_lookup_property(const char *str, size_t len) {
         case 9:
             if (strncmp(str, "alignment", 9) == 0) return PROP_ALIGNMENT;
             if (strncmp(str, "resizable", 9) == 0) return PROP_RESIZABLE;
+            if (strncmp(str, "send_mode", 9) == 0) return PROP_SEND_MODE;
         break;
 
         case 10:

@@ -11,7 +11,7 @@ writers get a clean, simple API.
 - **Complexity inside, simplicity outside.** App devs never see raw messages.
 - **Callback-driven.** `on_signal()`, `on_var()` — app reacts to events.
 - **Non-blocking.** `poll()` drives the event loop, fires callbacks.
-- **Language-binding friendly.** C API maps cleanly to Perl/Python/etc.
+- **Language-binding friendly.** C API maps cleanly to Python/Perl/etc.
 
 ## Files
 
@@ -20,7 +20,7 @@ src/bind/
 ├── bind.h             # Public API
 ├── bind_internal.h    # Struct internals, dispatch
 ├── bind.c             # Implementation
-├── bind_perl.xs       # Perl XS bindings
+├── _masque_bind.c     # Python C extension
 ├── Makefile
 └── plan.md
 ```
@@ -241,5 +241,5 @@ All messages use the TLV format from masqued.h:
 1. bind_internal.h — struct, constants
 2. bind.h — public API
 3. bind.c — connection, session setup, callbacks, poll, send, recv
-4. bind_perl.xs — Perl XS bindings
-5. Makefile — build libmasque-bind.so + Perl module
+4. _masque_bind.c — Python C extension (CPython)
+5. Makefile — build libmasque-bind.so + Python extension

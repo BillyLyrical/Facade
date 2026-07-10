@@ -102,6 +102,7 @@ Window[
 | `onclick`, `onchange` | string | Event slot name |
 | `placeholder` | string | Ghost text for empty inputs |
 | `hint` | string | Facade-specific styling tokens |
+| `send-mode` | string | Entry send trigger: `"change"` (every keystroke, default), `"enter"` (on Enter key), `"submit"` (Enter or focus loss) |
 
 ## Data Binding — Var Widget
 

@@ -87,6 +87,7 @@ static void build_children(VeneerWidget *w, GtkWidget *container, VeneerCtx *ctx
 static void on_button_clicked(GtkButton *button, gpointer data) {
 	VeneerCtx *ctx = data;
 	const char *sig = g_object_get_data(G_OBJECT(button), "veneer-onclick");
+	log_info("CLICK: veneer got button click, signal='%s'", sig ? sig : "(null)");
 	if (sig && ctx->face && ctx->surface_id)
 		masque_face_send_signal_string(ctx->face, ctx->surface_id, sig, NULL);
 }
@@ -98,6 +99,26 @@ static void on_entry_changed(GtkEntry *entry, gpointer data) {
 		const char *text = gtk_entry_get_text(entry);
 		masque_face_send_signal_string(ctx->face, ctx->surface_id, sig, text);
 	}
+}
+
+static void on_entry_activate(GtkEntry *entry, gpointer data) {
+	VeneerCtx *ctx = data;
+	const char *sig = g_object_get_data(G_OBJECT(entry), "veneer-onchange");
+	if (sig && ctx->face && ctx->surface_id) {
+		const char *text = gtk_entry_get_text(entry);
+		masque_face_send_signal_string(ctx->face, ctx->surface_id, sig, text);
+	}
+}
+
+static gboolean on_entry_focus_out(GtkEntry *entry, GdkEventFocus *ev, gpointer data) {
+	(void)ev;
+	VeneerCtx *ctx = data;
+	const char *sig = g_object_get_data(G_OBJECT(entry), "veneer-onchange");
+	if (sig && ctx->face && ctx->surface_id) {
+		const char *text = gtk_entry_get_text(entry);
+		masque_face_send_signal_string(ctx->face, ctx->surface_id, sig, text);
+	}
+	return FALSE;
 }
 
 static void on_toggle_changed(GtkToggleButton *toggle, gpointer data) {
@@ -330,6 +351,7 @@ static GtkWidget *w_entry(VeneerWidget *w, VeneerCtx *ctx) {
 	GtkWidget *entry = gtk_entry_new();
 	const char *text = veneer_get_str(w, PROP_TEXT, NULL);
 	const char *placeholder = veneer_get_str(w, PROP_PLACEHOLDER, NULL);
+	const char *send_mode = veneer_get_str(w, PROP_SEND_MODE, NULL);
 
 	if (text) gtk_entry_set_text(GTK_ENTRY(entry), text);
 	if (placeholder) gtk_entry_set_placeholder_text(GTK_ENTRY(entry), placeholder);
@@ -339,7 +361,22 @@ static GtkWidget *w_entry(VeneerWidget *w, VeneerCtx *ctx) {
 		gtk_entry_set_input_purpose(GTK_ENTRY(entry), GTK_INPUT_PURPOSE_NUMBER);
 
 	apply_common(w, entry);
-	wire_signal(w, entry, ctx, "onchange");
+
+	const char *sig = veneer_get_str(w, PROP_ONCHANGE, NULL);
+	if (sig) {
+		char *key = g_strdup_printf("veneer-%s", "onchange");
+		g_object_set_data_full(G_OBJECT(entry), key, g_strdup(sig), g_free);
+		g_free(key);
+
+		if (send_mode && strcmp(send_mode, "enter") == 0) {
+			g_signal_connect(entry, "activate", G_CALLBACK(on_entry_activate), ctx);
+		} else if (send_mode && strcmp(send_mode, "submit") == 0) {
+			g_signal_connect(entry, "activate", G_CALLBACK(on_entry_activate), ctx);
+			g_signal_connect(entry, "focus-out-event", G_CALLBACK(on_entry_focus_out), ctx);
+		} else {
+			g_signal_connect(entry, "changed", G_CALLBACK(on_entry_changed), ctx);
+		}
+	}
 	return entry;
 }
 
