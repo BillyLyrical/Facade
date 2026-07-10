@@ -379,13 +379,23 @@ static uint32_t parse_widget(Parser *p) {
 	if (num_children > 0) {
 		uint32_t ci = tree_add_child_idx(p);
 		if (ci == UINT32_MAX) return UINT32_MAX;
+		MasqueTree *t = &p->tree;
+		uint32_t need = ci + num_children;
+		if (need > t->child_cap) {
+			uint32_t cap = t->child_cap ? t->child_cap * 2 : 16;
+			while (cap < need) cap *= 2;
+			uint32_t *tmp = realloc(t->children, cap * sizeof(uint32_t));
+			if (!tmp) { parser_error(p, "out of memory"); return UINT32_MAX; }
+			t->children = tmp;
+			t->child_cap = cap;
+		}
 		node = &p->tree.nodes[node_idx];
 		node->child_start = ci;
 		node->child_count = num_children;
 		for (uint32_t j = 0; j < num_children; j++) {
-			p->tree.children[ci + j] = child_indices[j];
+			t->children[ci + j] = child_indices[j];
 		}
-		p->tree.child_count = ci + num_children;
+		t->child_count = need;
 	}
 
 	if (scanner_peek(&p->scanner) != ']') {
