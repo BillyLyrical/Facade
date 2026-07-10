@@ -36,7 +36,7 @@ int main(int argc, char **argv) {
 		"  Window[ title(\"Example\") ]\n"
 		"    Box[ orientation(\"vertical\") ]\n"
 		"      Label[ text(\"Hello from C!\") ]\n"
-		"      Button[ text(\"Click me\") signal(\"click\") ]\n";
+		"      Button[ text(\"Click me\") onclick(\"click\") ]\n";
 
 	if (argc > 1) uri = argv[1];
 	if (argc > 2) bp = argv[2];
@@ -55,7 +55,7 @@ int main(int argc, char **argv) {
 		return 1;
 	}
 
-	if (masque_bind_register(b, bp, NULL) != 0) {
+	if (masque_bind_register(b, bp) != 0) {
 		fprintf(stderr, "register failed\n");
 		masque_bind_disconnect(b);
 		return 1;

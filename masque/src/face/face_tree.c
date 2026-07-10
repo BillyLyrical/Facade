@@ -229,6 +229,8 @@ static int parse_node(staged_tree_t *tree, const uint8_t *data,
 			}
 			/* Mark prop as binding type */
 			node->prop_types[pi] = (uint8_t)tag;
+			node->prop_vals[pi] = (void *)(data + name_start);
+			node->prop_val_lens[pi] = name_len;
 			break;
 		}
 		default:
@@ -295,6 +297,19 @@ int face_parse_tree(masque_face_conn_t *f, uint16_t surface_id,
 				/* Extract var name from the raw data pointer */
 				/* For bindings, prop_vals points to the var name string */
 				const char *var_name = (const char *)node->prop_vals[p];
+
+				face_surface_t *s = face_surface_lookup(f, surface_id);
+				if (s && s->binding_count < FACE_MAX_BINDINGS) {
+					uint32_t bi = s->binding_count;
+					strncpy(s->bindings[bi].var_name, var_name, 63);
+					s->bindings[bi].var_name[63] = '\0';
+					s->bindings[bi].node_id = node->node_id;
+					s->bindings[bi].prop_key = key;
+					s->bindings[bi].val_type = (uint8_t)(type < 0 ? -type : type);
+					s->binding_count++;
+					face_var_hash_insert(s, bi);
+				}
+
 				if (f->on_bind)
 					f->on_bind(surface_id, node->node_id, key, type,
 					           var_name, f->bind_ud);

@@ -168,6 +168,10 @@ int main(int argc, char **argv) {
 	render_set_tree(&tree);
 	RaptureWidget *root = rapture_find(&tree, tree.root_id);
 	render_init(root, face);
+
+	masque_face_ready(face, g_surface_id);
+	log_info("FACE_READY sent for surface %u", g_surface_id);
+
 	render_loop(&tree, face, g_surface_id);
 
 	masque_face_disconnect(face);

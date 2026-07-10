@@ -502,13 +502,6 @@ static int send_to_face(masque_bind_t *b, uint8_t msg_type,
 	uint32_t extra_len = 0;
 	uint8_t *extra = NULL;
 
-	/* surface_id */
-	uint8_t *tmp = malloc(2);
-	if (!tmp) return MASQUE_BIND_ERR_NOMEM;
-	pack_u16(tmp, b->surface_id);
-	extra = tmp;
-	extra_len = 2;
-
 	/* name */
 	if (append_str(&extra, &extra_len, name) < 0) { free(extra); return MASQUE_BIND_ERR_NOMEM; }
 
@@ -532,12 +525,12 @@ static int send_to_face(masque_bind_t *b, uint8_t msg_type,
 
 int masque_bind_send_signal(masque_bind_t *b, const char *name,
                             uint8_t type, const void *val) {
-	return send_to_face(b, MSG_FACE_SIGNAL_SEND, name, type, val);
+	return send_to_face(b, MSG_FACE_SIGNAL, name, type, val);
 }
 
 int masque_bind_send_var(masque_bind_t *b, const char *name,
                          uint8_t type, const void *val) {
-	return send_to_face(b, MSG_FACE_VAR_SET, name, type, val);
+	return send_to_face(b, MSG_FACE_VAR, name, type, val);
 }
 
 /* --- Typed convenience wrappers --- */

@@ -440,9 +440,13 @@ int main(int argc, char **argv) {
 |------|------|---------|
 | 20 | FACE_HELLO | session_id (uint32), uri_len, uri |
 | 21 | FACE_READY | surface_id |
-| 22 | FACE_SIGNAL | surface_id, name_len, name, val_type, val |
-| 23 | FACE_VAR | surface_id, name_len, name, val_type, val |
+| 22 | FACE_SIGNAL | name_len, name, val_type, val |
+| 23 | FACE_VAR | name_len, name, val_type, val |
 | 24 | FACE_LOG | level (uint8), msg_len, msg |
+
+**NOTE: After handoff, app sends MSG_FACE_SIGNAL (22) / MSG_FACE_VAR (23) directly to face's app server.
+The face's `dispatch_app()` strips the 3-byte header `[msg_type][surface_id]` then reads the payload
+starting at `[name_len][name][type][val]`. Do NOT expect surface_id in the payload.**
 
 ### MASQUED → FACE (via conn)
 
@@ -478,3 +482,25 @@ App sends signals and var updates directly to face's listen socket.
 6. face_tree.c — widget tree parser (binary → callbacks)
 7. Makefile — build libmasque-face.so
 8. Add drain() to bind.c
+
+## Gotchas
+
+### Var binding registration must set prop_vals
+When `face_tree.c` parses a BIND_STR/BIND_INT/BIND_FLOAT/BIND_BOOL prop, it MUST set
+`node->prop_vals[pi]` to point at the var name string in the wire data, and
+`node->prop_val_lens[pi]` to the name length. Without this, `on_bind` callbacks receive a
+NULL var name, and the face's internal var hash table has no name to match against.
+The on_bind callback fires AFTER the binding is registered in the hash — so facades can
+use on_bind for their own bookkeeping, but the face library handles the hash internally.
+
+### MSG_FACE_READY has empty payload
+`MSG_FACE_READY` only carries surface_id in the 3-byte header `[type=21][sid_h][sid_l]`.
+The payload is 0 bytes. Handlers must get surface_id from `unpack_u16(p + 1)`, NOT from
+the stripped payload. This differs from MSG_FACE_VAR which has name/type/value in the payload.
+
+### Visibility: -fvisibility=hidden + MASQUE_API
+Both libmasque-bind.so and libmasque-face.so compile with `-fvisibility=hidden`. All public
+API functions MUST be marked `MASQUE_API` (`__attribute__((visibility("default")))`) in the
+header, or the linker will strip them. This is intentional — it prevents internal helpers
+from leaking into the ABI. If a new public function is missing MASQUE_API, it will compile
+but fail to link at runtime (undefined symbol).

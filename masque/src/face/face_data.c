@@ -71,11 +71,12 @@ static void dispatch_app(masque_face_conn_t *f, int client_handle,
 				}
 				idx = s->var_hash_next[idx];
 			}
+			break;
 		}
 		break;
 	}
 	default:
-		log_debug("face: unknown app msg type %d from client %d", msg_type, client_handle);
+		log_debug("face: unknown msg type %d from client %d len=%zu", msg_type, client_handle, len);
 		break;
 	}
 }

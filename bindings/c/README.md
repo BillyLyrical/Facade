@@ -63,7 +63,7 @@ masque_bind_t *b = masque_bind_connect("unix:///path/to/bind.sock");
 
 /* Handshake */
 masque_bind_hello(b, "myapp", 0);
-masque_bind_register(b, blueprint_text, "veneer");
+masque_bind_register(b, blueprint_text);
 
 /* Callbacks */
 masque_bind_on_var(b, "counter", my_var_fn, NULL);

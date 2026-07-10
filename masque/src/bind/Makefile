@@ -1,10 +1,13 @@
 CC      ?= gcc
-CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2 -fPIC
+CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2 -fPIC -fvisibility=hidden
 NNG_DIR ?= /home/masque/dev/nng
 
 CFLAGS  += -I.. -I$(NNG_DIR)/include -DMASQUE_LOG_IPC=1 -D_POSIX_C_SOURCE=199309L
 
-.PHONY: all clean
+# PUBLIC API: bind.h marks public funcs with MASQUE_API visibility("default").
+# CFLAGS has -fvisibility=hidden so only MASQUE_API funcs are exported.
+# NEVER remove -fvisibility=hidden or the linker will export internals.
+# NEVER remove MASQUE_API from a public func or the linker will strip it.
 
 LIB_DIR  = ../../lib
 

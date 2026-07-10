@@ -190,10 +190,16 @@ int main(void) {
 
 ## Message Format
 
-All messages use the TLV format from masqued.h:
-```
-[uint8 msg_type] [uint16 surface_id] [payload...]
-```
+### App → FACE (via face_conn, after handoff)
+
+| Type | Name | Payload |
+|------|------|---------|
+| 22 | FACE_SIGNAL | name_len, name, val_type, val |
+| 23 | FACE_VAR | name_len, name, val_type, val |
+
+**CRITICAL: `build_msg()` already writes `[msg_type(1)][surface_id(2)]` as the 3-byte header.
+`send_to_face()` must NOT include surface_id in the extra payload — the header already carries it.
+Including it twice causes the face to read the duplicate surface_id as the name_len, producing an empty var name and silent failure.**
 
 ### App → MASQUED (via conn)
 
@@ -202,13 +208,6 @@ All messages use the TLV format from masqued.h:
 | 1 | HELLO | name_len, name, flags |
 | 2 | REGISTER | bp_len, bp |
 | 4 | QUIT | (none) |
-
-### App → FACE (via face_conn, after handoff)
-
-| Type | Name | Payload |
-|------|------|---------|
-| 33 | VAR_SET | surface_id, name_len, name, val_type, val |
-| 34 | SIGNAL | surface_id, name_len, name, val_type, val |
 
 ### MASQUED → App (via conn)
 
@@ -223,8 +222,23 @@ All messages use the TLV format from masqued.h:
 
 | Type | Name | Payload |
 |------|------|---------|
-| 22 | FACE_SIGNAL | surface_id, name_len, name, val_type, val |
-| 23 | FACE_VAR | surface_id, name_len, name, val_type, val |
+| 22 | FACE_SIGNAL | name_len, name, val_type, val |
+| 23 | FACE_VAR | name_len, name, val_type, val |
+
+**Note: After handoff, signals/vars go directly between app and face.
+The payload starts at the name — no surface_id in the payload (it's in the 3-byte header).**
+
+## Gotchas
+
+### Duplicate surface_id in send_to_face
+`build_msg()` puts `[msg_type][surface_id]` in the 3-byte header. `send_to_face()` must NOT
+also put surface_id in the extra payload. The face's `dispatch_app()` strips the 3-byte header
+before reading the payload, so duplicate surface_id causes the name_len field to be wrong.
+
+### MSG_FACE_VAR vs MSG_FACE_VAR_SET
+After handoff, the app talks directly to the face's app server. The correct opcodes for
+the app channel are `MSG_FACE_SIGNAL` (22) and `MSG_FACE_VAR` (23), NOT `MSG_FACE_SIGNAL_SEND`
+(34) and `MSG_FACE_VAR_SET` (33). The latter are for the masqued→face command channel.
 
 ## Error Codes
 

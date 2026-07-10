@@ -1,12 +1,8 @@
 .PHONY: all test clean
 
-all: test_gobind
+all: test
 
-test_gobind: test_gobind.go
-	go build -o $@ .
-
-test: test_gobind
-	LD_LIBRARY_PATH=$(HOME)/.masque/lib ./test_gobind
+test:
+	LD_LIBRARY_PATH=$(HOME)/.masque/lib:$(HOME)/dev/nng/build go test -v -count=1 -timeout 30s .
 
 clean:
-	rm -f test_gobind
