@@ -16,6 +16,8 @@ typedef struct {
 	char *facade_default;
 	char *font_path;
 	int   font_size;
+	/* raw [facade] key=value pairs as masque-kv stylesheet text */
+	char *facade_style;
 } masque_config_t;
 
 masque_config_t *config_load(const char *path);

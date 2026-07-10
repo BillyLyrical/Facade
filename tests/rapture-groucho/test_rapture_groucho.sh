@@ -27,6 +27,15 @@ admin = groucho
 default = $RAPTURE
 font = /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
 font_size = 14
+bg = #FFF8E8
+surface = #FFFDF0
+text = #8B5A00
+text_dim = #A08050
+border = #DAA520
+accent = #B8860B
+hover = #FFF0B4
+pressed = #DAA520
+sep = #DAA520
 EOF
 
 export LD_LIBRARY_PATH="$ROOT/masque/lib:$HOME/dev/nng/build:${LD_LIBRARY_PATH}"

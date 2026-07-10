@@ -446,11 +446,8 @@ int masqued_handle_face_hello(masqued_t *m, int handle,
 	char *style_text = NULL;
 	uint32_t style_len = 0;
 
-	if (m->config && m->config->font_path && m->config->font_path[0]) {
-		char buf[512];
-		snprintf(buf, sizeof(buf), "font = %s\nfont_size = %d\n",
-		         m->config->font_path, m->config->font_size);
-		style_text = strdup(buf);
+	if (m->config && m->config->facade_style && m->config->facade_style[0]) {
+		style_text = strdup(m->config->facade_style);
 		style_len = (uint32_t)strlen(style_text);
 		style_dialect = STYLE_DIALECT_MASQUE_KV;
 		has_style = 1;

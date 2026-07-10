@@ -51,6 +51,7 @@ masque_config_t *config_load(const char *path) {
 	cfg->facade_default = strdup("");
 	cfg->font_path = strdup("");
 	cfg->font_size = 14;
+	cfg->facade_style = strdup("");
 
 	/* If no explicit path, derive from MASQUE_HOME */
 	char default_path[512];
@@ -102,6 +103,15 @@ masque_config_t *config_load(const char *path) {
 			if (strcmp(key, "default") == 0) { free(cfg->facade_default); cfg->facade_default = strdup(val); }
 			else if (strcmp(key, "font") == 0) { free(cfg->font_path); cfg->font_path = strdup(val); }
 			else if (strcmp(key, "font_size") == 0) { cfg->font_size = atoi(val); }
+			/* accumulate all [facade] pairs as masque-kv stylesheet */
+			{
+				int need = strlen(cfg->facade_style) + strlen(key) + strlen(val) + 4;
+				cfg->facade_style = realloc(cfg->facade_style, need);
+				strcat(cfg->facade_style, key);
+				strcat(cfg->facade_style, " = ");
+				strcat(cfg->facade_style, val);
+				strcat(cfg->facade_style, "\n");
+			}
 		}
 	}
 
@@ -121,6 +131,7 @@ void config_free(masque_config_t *cfg) {
 	free(cfg->admin_list);
 	free(cfg->facade_default);
 	free(cfg->font_path);
+	free(cfg->facade_style);
 	free(cfg);
 }
 
