@@ -40,7 +40,7 @@ Admin logics (Chieftan/Groucho) connect via BIND to manage the DB.
   CMD_* — masqued rejects them.
 ```
 
-## IPC Flow (from PLAN.txt)
+## IPC Flow (from doc/ipc_flow.md)
 
 ```
 1. masqued starts
