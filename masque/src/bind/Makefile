@@ -14,7 +14,7 @@ LIB_DIR  = ../../lib
 all: $(LIB_DIR)/libmasque-bind.so
 
 $(LIB_DIR)/libmasque-bind.so: bind.o | $(LIB_DIR)
-	$(CC) -shared -o $@ $^ -L../com -lipc -L$(NNG_DIR)/build -lnng -lpthread
+	$(CC) -shared -o $@ $^ -L../com -lipc -L$(NNG_DIR)/build -lnng -lpthread -Wl,-rpath,'$$ORIGIN'
 
 $(LIB_DIR):
 	mkdir -p $(LIB_DIR)

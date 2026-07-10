@@ -16,7 +16,7 @@ OBJS = face.o face_cmd.o face_data.o face_tree.o stylesheet.o
 all: $(LIB_DIR)/libmasque-face.so
 
 $(LIB_DIR)/libmasque-face.so: $(OBJS) | $(LIB_DIR)
-	$(CC) -shared -o $@ $^ -L../com -lipc -L$(NNG_DIR)/build -lnng -lpthread
+	$(CC) -shared -o $@ $^ -L../com -lipc -L$(NNG_DIR)/build -lnng -lpthread -Wl,-rpath,'$$ORIGIN'
 
 $(LIB_DIR):
 	mkdir -p $(LIB_DIR)
