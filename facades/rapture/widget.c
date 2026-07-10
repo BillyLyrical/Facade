@@ -79,22 +79,16 @@ static void r_label(RaptureWidget *w) {
 }
 
 static void r_button(RaptureWidget *w) {
-	int hovered = Clay_Hovered();
-	int pressed = hovered && IsMouseButtonDown(MOUSE_LEFT_BUTTON);
-	Clay_Color bg = pressed ? C_PRESSED : (hovered ? C_HOVER : C_SURFACE);
-	if (hovered) SetMouseCursor(MOUSE_CURSOR_POINTING_HAND);
-
-	int pad_top = pressed ? 6 : 4;
-	int pad_bot = pressed ? 2 : 6;
-
 	const char *text = rapture_get_str(w, PROP_TEXT, "Button");
 	Clay_String ct = { .chars = text, .length = strlen(text) };
 	CLAY(CLAY_IDI("button", w->id), {
-		.layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(36) }, .padding = { 12, 12, pad_top, pad_bot }, .childAlignment = { .x = CLAY_ALIGN_X_CENTER, .y = CLAY_ALIGN_Y_CENTER } },
-		.backgroundColor = bg,
+		.layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(36) }, .padding = { 12, 12, 4, 6 }, .childAlignment = { .x = CLAY_ALIGN_X_CENTER, .y = CLAY_ALIGN_Y_CENTER } },
+		.backgroundColor = Clay_Hovered() ? (IsMouseButtonDown(MOUSE_LEFT_BUTTON) ? C_PRESSED : C_HOVER) : C_SURFACE,
 		.cornerRadius = CLAY_CORNER_RADIUS(4),
 		.border = { .color = C_BORDER, .width = {1, 1, 1, 1} },
 	}) {
+		if (Clay_Hovered()) SetMouseCursor(MOUSE_CURSOR_POINTING_HAND);
+		int pressed = IsMouseButtonDown(MOUSE_LEFT_BUTTON);
 		CLAY_TEXT(ct, CLAY_TEXT_CONFIG({ .fontSize = 18, .fontId = FONT_BODY, .textColor = pressed ? C_SURFACE : C_TEXT }));
 	}
 }
@@ -113,12 +107,11 @@ static void r_entry(RaptureWidget *w) {
 }
 
 static void r_link(RaptureWidget *w) {
-	int hovered = Clay_Hovered();
-	if (hovered) SetMouseCursor(MOUSE_CURSOR_POINTING_HAND);
 	const char *text = rapture_get_str(w, PROP_TEXT, "link");
 	Clay_String ct = { .chars = text, .length = strlen(text) };
 	CLAY(CLAY_IDI("link", w->id), { .layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(28) }, .padding = CLAY_PADDING_ALL(8), .childAlignment = { .y = CLAY_ALIGN_Y_CENTER } } }) {
-		CLAY_TEXT(ct, CLAY_TEXT_CONFIG({ .fontSize = 18, .fontId = FONT_BODY, .textColor = hovered ? C_ACCENT : (Clay_Color){140, 100, 30, 255} }));
+		if (Clay_Hovered()) SetMouseCursor(MOUSE_CURSOR_POINTING_HAND);
+		CLAY_TEXT(ct, CLAY_TEXT_CONFIG({ .fontSize = 18, .fontId = FONT_BODY, .textColor = Clay_Hovered() ? C_ACCENT : (Clay_Color){140, 100, 30, 255} }));
 	}
 }
 
@@ -151,11 +144,10 @@ static void r_menubar(RaptureWidget *w) {
 }
 
 static void r_menuitem(RaptureWidget *w) {
-	int hovered = Clay_Hovered();
-	if (hovered) SetMouseCursor(MOUSE_CURSOR_POINTING_HAND);
 	const char *text = rapture_get_str(w, PROP_TEXT, "item");
 	Clay_String ct = { .chars = text, .length = strlen(text) };
-	CLAY(CLAY_IDI("menuitem", w->id), { .layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(28) }, .padding = { 10, 10, 2, 2 }, .childAlignment = { .y = CLAY_ALIGN_Y_CENTER } }, .backgroundColor = hovered ? C_HOVER : C_SURFACE }) {
+	CLAY(CLAY_IDI("menuitem", w->id), { .layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(28) }, .padding = { 10, 10, 2, 2 }, .childAlignment = { .y = CLAY_ALIGN_Y_CENTER } }, .backgroundColor = Clay_Hovered() ? C_HOVER : C_SURFACE }) {
+		if (Clay_Hovered()) SetMouseCursor(MOUSE_CURSOR_POINTING_HAND);
 		CLAY_TEXT(ct, CLAY_TEXT_CONFIG({ .fontSize = 16, .fontId = FONT_BODY, .textColor = C_TEXT }));
 	}
 }
