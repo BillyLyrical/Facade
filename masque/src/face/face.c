@@ -286,6 +286,13 @@ int masque_face_set_log(masque_face_conn_t *f, face_log_fn fn, void *ud) {
 	return 0;
 }
 
+int masque_face_on_config(masque_face_conn_t *f, face_config_fn fn, void *ud) {
+	if (!f) return MASQUE_FACE_ERR_CONN;
+	f->on_config = fn;
+	f->config_ud = ud;
+	return 0;
+}
+
 /* --- Send --- */
 
 static int send_to_masqued(masque_face_conn_t *f, uint8_t msg_type,

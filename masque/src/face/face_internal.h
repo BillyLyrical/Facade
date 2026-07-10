@@ -64,6 +64,7 @@ struct masque_face_client {
 	face_var_fn    on_var;      void *var_ud;
 	face_signal_fn on_signal;   void *signal_ud;
 	face_log_fn    on_log;      void *log_ud;
+	face_config_fn on_config;   void *config_ud;
 };
 
 /* Pack/unpack */

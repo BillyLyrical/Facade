@@ -76,11 +76,33 @@ void dispatch_cmd(masque_face_conn_t *f, uint8_t msg_type,
                   uint16_t payload_len) {
 	switch (msg_type) {
 	case MSG_NEW_SURFACE: {
-		if (payload_len < 4) break;
-		uint32_t tree_len = (uint32_t)payload[0] | ((uint32_t)payload[1] << 8) |
-		                    ((uint32_t)payload[2] << 16) | ((uint32_t)payload[3] << 24);
-		if (tree_len + 4 > payload_len) break;
-		const uint8_t *tree = payload + 4;
+		if (payload_len < 5) break;
+		uint8_t has_style = payload[0];
+		uint16_t off = 1;
+
+		/* Parse optional stylesheet */
+		uint8_t dialect = STYLE_DIALECT_NONE;
+		const char *style_content = NULL;
+		uint32_t style_len = 0;
+
+		if (has_style) {
+			if (off + 1 + 4 > payload_len) break;
+			dialect = payload[off++];
+			style_len = (uint32_t)payload[off] | ((uint32_t)payload[off+1] << 8) |
+			            ((uint32_t)payload[off+2] << 16) | ((uint32_t)payload[off+3] << 24);
+			off += 4;
+			if (off + style_len > payload_len) break;
+			style_content = (const char *)(payload + off);
+			off += style_len;
+		}
+
+		/* Parse widget tree */
+		if (off + 4 > payload_len) break;
+		uint32_t tree_len = (uint32_t)payload[off] | ((uint32_t)payload[off+1] << 8) |
+		                    ((uint32_t)payload[off+2] << 16) | ((uint32_t)payload[off+3] << 24);
+		off += 4;
+		if (off + tree_len > payload_len) break;
+		const uint8_t *tree = payload + off;
 
 		face_surface_t *s = surface_alloc(f, surface_id);
 		if (!s) {
@@ -88,12 +110,20 @@ void dispatch_cmd(masque_face_conn_t *f, uint8_t msg_type,
 			break;
 		}
 
+		/* Dispatch stylesheet to facade before parsing tree */
+		if (has_style && f->on_config) {
+			f->on_config(surface_id, dialect, style_content,
+			             style_len, f->config_ud);
+		}
+
 		face_parse_tree(f, surface_id, tree, tree_len);
 
 		if (f->on_done)
 			f->on_done(surface_id, f->done_ud);
 
-		log_debug("face: surface %u ready (%u bytes tree)", surface_id, tree_len);
+		log_debug("face: surface %u ready (%u bytes tree, style=%s)",
+		          surface_id, tree_len,
+		          has_style ? "yes" : "no");
 		break;
 	}
 	case MSG_CLOSE_SURFACE: {
@@ -167,6 +197,16 @@ void dispatch_cmd(masque_face_conn_t *f, uint8_t msg_type,
 
 		if (f->on_signal)
 			f->on_signal(surface_id, name, type, val, val_len, f->signal_ud);
+		break;
+	}
+	case MSG_CONFIG: {
+		if (payload_len < 5 || !f->on_config) break;
+		uint8_t dialect = payload[0];
+		uint32_t content_len = (uint32_t)payload[1] | ((uint32_t)payload[2] << 8) |
+		                       ((uint32_t)payload[3] << 16) | ((uint32_t)payload[4] << 24);
+		if (5 + content_len > payload_len) break;
+		const char *content = (const char *)(payload + 5);
+		f->on_config(surface_id, dialect, content, content_len, f->config_ud);
 		break;
 	}
 	default:

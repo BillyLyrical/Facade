@@ -92,6 +92,12 @@ font_size = 14
 
 If no font is configured or the path is invalid, facades fall back to the system default font.
 
+### Stylesheet Delivery
+
+The `[facade]` config settings are bundled into the NEW_SURFACE message as a masque-kv stylesheet. This means facades receive the font configuration automatically — they don't need to read the config file directly.
+
+The stylesheet arrives before the widget tree, so facades can apply styles during initial parsing. For facades that support hot-reload (like GTK), masqued can also send MSG_CONFIG at runtime to change stylesheets on the fly.
+
 ## Full Example Config
 
 ```ini

@@ -70,6 +70,7 @@ masque_face_on_bind(f, on_bind_fn, ud);
 masque_face_on_done(f, on_done_fn, ud);
 masque_face_on_var(f, on_var_fn, ud);
 masque_face_on_signal(f, on_signal_fn, ud);
+masque_face_on_config(f, on_config_fn, ud);   /* stylesheet delivery */
 masque_face_set_log(f, on_log_fn, ud);
 ```
 
@@ -110,6 +111,45 @@ void on_done(uint16_t surface_id, void *ud);
 ```
 
 Called when the entire tree has been parsed. The facade can now run its dispatch table.
+
+#### Config Callback (Stylesheet)
+
+```c
+void on_config(uint16_t surface_id, uint8_t dialect,
+               const char *content, uint32_t len, void *ud);
+```
+
+Called when a stylesheet arrives — either bundled with NEW_SURFACE or via MSG_CONFIG (hot-reload).
+
+- `dialect`: `STYLE_DIALECT_MASQUE_KV` (1), `STYLE_DIALECT_CSS` (2), or `STYLE_DIALECT_QSS` (3)
+- `content`: Raw stylesheet text
+- `len`: Content length
+
+Facades that don't support stylesheet changes simply don't register this callback — MSG_CONFIG messages are silently dropped.
+
+### Stylesheet Parser
+
+For facades using the default masque-kv format:
+
+```c
+/* Allocate/free */
+masque_stylesheet_t *masque_stylesheet_alloc(void);
+void masque_stylesheet_free(masque_stylesheet_t *s);
+
+/* Parse key=value text */
+int masque_parse_stylesheet(const char *text, masque_stylesheet_t *s);
+
+/* Query parsed values */
+int masque_stylesheet_has_font(const masque_stylesheet_t *s);
+const char *masque_stylesheet_font(const masque_stylesheet_t *s);
+int masque_stylesheet_font_size(const masque_stylesheet_t *s);
+```
+
+Masque-kv format:
+```
+font = /path/to/font.ttf
+font_size = 18
+```
 
 ### Sending
 

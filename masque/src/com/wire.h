@@ -51,6 +51,13 @@
 #define MSG_CLOSE_SURFACE   32
 #define MSG_FACE_VAR_SET    33
 #define MSG_FACE_SIGNAL_SEND 34
+#define MSG_CONFIG          35
+
+/* --- Stylesheet dialects --- */
+#define STYLE_DIALECT_NONE      0
+#define STYLE_DIALECT_MASQUE_KV 1
+#define STYLE_DIALECT_CSS       2
+#define STYLE_DIALECT_QSS       3
 
 /* --- Admin commands (BIND socket, admin-only) --- */
 #define MSG_CMD_ADD_BLUEPRINT      50

@@ -451,8 +451,35 @@ int masqued_handle_face_hello(masqued_t *m, int handle,
 	/* Assign surface ID */
 	s->surface_id = m->next_surface_id++;
 
+	/* Build masque-kv stylesheet from config */
+	int has_style = 0;
+	uint8_t style_dialect = STYLE_DIALECT_NONE;
+	char *style_text = NULL;
+	uint32_t style_len = 0;
+
+	if (m->config && m->config->font_path && m->config->font_path[0]) {
+		char buf[512];
+		snprintf(buf, sizeof(buf), "font = %s\nfont_size = %d\n",
+		         m->config->font_path, m->config->font_size);
+		style_text = strdup(buf);
+		style_len = (uint32_t)strlen(style_text);
+		style_dialect = STYLE_DIALECT_MASQUE_KV;
+		has_style = 1;
+	}
+
 	/* Send NEW_SURFACE to FACE */
 	msg_buf_t msg = msg_begin(MSG_NEW_SURFACE, s->surface_id);
+	msg_append_u8(&msg, has_style ? 1 : 0);
+	if (has_style) {
+		msg_append_u8(&msg, style_dialect);
+		msg_append_u32(&msg, style_len);
+		uint8_t *tmp = realloc(msg.data, msg.len + style_len);
+		if (tmp) {
+			memcpy(tmp + msg.len, style_text, style_len);
+			msg.data = tmp;
+			msg.len += style_len;
+		}
+	}
 	msg_append_u32(&msg, stream.size);
 	/* Append raw widget tree bytes */
 	uint8_t *tmp = realloc(msg.data, msg.len + stream.size);
@@ -462,9 +489,11 @@ int masqued_handle_face_hello(masqued_t *m, int handle,
 		msg.len += stream.size;
 	}
 	masque_stream_free(stream);
+	free(style_text);
 
-	log_info("BLUEPRINT: session %u surface %u tree %u bytes",
-	         s->id, s->surface_id, msg.len - 3 - 4);
+	log_info("BLUEPRINT: session %u surface %u tree %u bytes style=%s",
+	         s->id, s->surface_id, stream.size,
+	         has_style ? "masque-kv" : "none");
 
 	return msg_send(m->face_srv, f->face_handle, &msg);
 }

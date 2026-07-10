@@ -89,6 +89,12 @@ static void on_log(int level, const char *msg, void *ud) {
 static volatile int g_running = 1;
 static void sighandler(int sig) { (void)sig; g_running = 0; }
 
+static void on_config(uint16_t sid, uint8_t dialect, const char *content,
+                       uint32_t len, void *ud) {
+	(void)sid; (void)ud;
+	render_apply_stylesheet(dialect, content, len);
+}
+
 int main(int argc, char **argv) {
 	const char *uri = NULL;
 	uint32_t session_id = 0;
@@ -141,6 +147,9 @@ int main(int argc, char **argv) {
 	log_info("sending FACE_HELLO uri=%s", listen_path);
 	masque_face_hello(face, listen_path);
 
+	/* Register stylesheet callback before draining */
+	masque_face_on_config(face, on_config, NULL);
+
 	/* Wait for tree to arrive */
 	log_info("waiting for tree...");
 	for (int i = 0; i < 100; i++) {
@@ -158,7 +167,7 @@ int main(int argc, char **argv) {
 	/* Init Clay/Raylib and run render loop */
 	render_set_tree(&tree);
 	RaptureWidget *root = rapture_find(&tree, tree.root_id);
-	render_init(root);
+	render_init(root, face);
 	render_loop(&tree, face, g_surface_id);
 
 	masque_face_disconnect(face);

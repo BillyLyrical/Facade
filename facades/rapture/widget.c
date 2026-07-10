@@ -7,8 +7,8 @@
 #include "renderers/raylib/clay_renderer_raylib.c"
 #include "widget.h"
 #include "rapture.h"
-#include "../../masque/src/config/config.h"
 #include "../../masque/src/face/face.h"
+#include "../../masque/src/com/wire.h"
 #include "../../masque/src/log.h"
 #include <string.h>
 #include <stdlib.h>
@@ -208,8 +208,51 @@ void render_set_tree(RaptureTree *tree) {
 }
 
 static Font g_fonts[1];
+static masque_stylesheet_t *g_style = NULL;
+static int g_style_loaded = 0;
 
-int render_init(RaptureWidget *root) {
+static void apply_stylesheet(void) {
+	if (!g_style_loaded || !g_style) return;
+
+	if (masque_stylesheet_has_font(g_style)) {
+		g_fonts[FONT_BODY] = LoadFontEx(masque_stylesheet_font(g_style),
+		                                masque_stylesheet_font_size(g_style),
+		                                NULL, 0);
+		if (g_fonts[FONT_BODY].glyphCount == 0) {
+			log_warn("rapture: failed to load font '%s', using default",
+			         masque_stylesheet_font(g_style));
+			g_fonts[FONT_BODY] = GetFontDefault();
+		} else {
+			log_info("rapture: loaded font '%s' size=%d",
+			         masque_stylesheet_font(g_style),
+			         masque_stylesheet_font_size(g_style));
+		}
+	} else {
+		g_fonts[FONT_BODY] = GetFontDefault();
+		log_info("rapture: using default font");
+	}
+
+	Clay_SetMeasureTextFunction(Raylib_MeasureText, g_fonts);
+}
+
+void render_apply_stylesheet(uint8_t dialect, const char *content, uint32_t len) {
+	if (dialect == STYLE_DIALECT_MASQUE_KV) {
+		char *text = malloc(len + 1);
+		if (text) {
+			memcpy(text, content, len);
+			text[len] = '\0';
+			if (!g_style) g_style = masque_stylesheet_alloc();
+			if (g_style) {
+				masque_parse_stylesheet(text, g_style);
+				g_style_loaded = 1;
+			}
+			free(text);
+			log_info("rapture: stylesheet received (%u bytes)", len);
+		}
+	}
+}
+
+int render_init(RaptureWidget *root, masque_face_conn_t *face) {
 	uint64_t clayMemSize = Clay_MinMemorySize();
 	Clay_Arena clayArena = Clay_CreateArenaWithCapacityAndMemory(clayMemSize, malloc(clayMemSize));
 
@@ -221,28 +264,15 @@ int render_init(RaptureWidget *root) {
 	                (Clay_ErrorHandler){NULL, 0});
 	Clay_Raylib_Initialize(win_w, win_h, title, FLAG_VSYNC_HINT | FLAG_WINDOW_RESIZABLE | FLAG_MSAA_4X_HINT);
 
-	/* Load font from config */
-	masque_config_t *cfg = config_load(NULL);
-	if (cfg && cfg->font_path && cfg->font_path[0]) {
-		g_fonts[FONT_BODY] = LoadFontEx(cfg->font_path, cfg->font_size, NULL, 0);
-		if (g_fonts[FONT_BODY].glyphCount == 0) {
-			log_warn("rapture: failed to load font '%s', using default", cfg->font_path);
-			g_fonts[FONT_BODY] = GetFontDefault();
-		} else {
-			log_info("rapture: loaded font '%s' size=%d", cfg->font_path, cfg->font_size);
-		}
-	} else {
-		g_fonts[FONT_BODY] = GetFontDefault();
-		log_info("rapture: using default font");
-	}
-	config_free(cfg);
-
+	/* Use default font until stylesheet arrives */
+	g_fonts[FONT_BODY] = GetFontDefault();
 	Clay_SetMeasureTextFunction(Raylib_MeasureText, g_fonts);
 	log_info("window: %dx%d '%s'", win_w, win_h, title);
 	return 0;
 }
 
 void render_loop(RaptureTree *tree, masque_face_conn_t *face, uint16_t surface_id) {
+	apply_stylesheet();
 	while (!WindowShouldClose()) {
 		masque_face_drain(face);
 
