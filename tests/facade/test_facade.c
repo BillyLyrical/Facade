@@ -116,16 +116,11 @@ int main(int argc, char **argv) {
 		"Label[ text(\"Press the button!\") ] "
 		"Button[ text(\"OK\") onclick(\"ok\") ] "
 		"Button[ text(\"Exit\") onclick(\"exit\") ] ] ] ]";
-	char facade_path[512];
-	snprintf(facade_path, sizeof(facade_path), "%s/dev/Masque/facades/veneer/veneer", home);
-	const char *facade = facade_path;
 	uint16_t bl = (uint16_t)strlen(bp);
-	uint16_t fl = (uint16_t)strlen(facade);
 	uint8_t rp[2048];
 	pack_u16(rp, bl); memcpy(rp+2, bp, bl);
-	pack_u16(rp+2+bl, fl); memcpy(rp+2+bl+2, facade, fl);
-	send_msg(app, MSG_REGISTER, 0, rp, 2+bl+2+fl);
-	log_info("sent REGISTER (facade=%s)", facade);
+	send_msg(app, MSG_REGISTER, 0, rp, 2+bl);
+	log_info("sent REGISTER");
 
 	/* Wait for OK_SURFACE */
 	if (recv_msg(app, MSG_OK_SURFACE, 10000, &resp_type, &resp_sid, resp_pl, &resp_plen) != 0) {

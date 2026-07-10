@@ -48,6 +48,7 @@ masque_config_t *config_load(const char *path) {
 	cfg->blueprint_dir = strdup(buf);
 
 	cfg->admin_list = strdup("");
+	cfg->facade_default = strdup("");
 	cfg->font_path = strdup("");
 	cfg->font_size = 14;
 
@@ -98,7 +99,8 @@ masque_config_t *config_load(const char *path) {
 		} else if (strcmp(section, "prefs") == 0) {
 			if (strcmp(key, "admin") == 0) { free(cfg->admin_list); cfg->admin_list = strdup(val); }
 		} else if (strcmp(section, "facade") == 0) {
-			if (strcmp(key, "font") == 0) { free(cfg->font_path); cfg->font_path = strdup(val); }
+			if (strcmp(key, "default") == 0) { free(cfg->facade_default); cfg->facade_default = strdup(val); }
+			else if (strcmp(key, "font") == 0) { free(cfg->font_path); cfg->font_path = strdup(val); }
 			else if (strcmp(key, "font_size") == 0) { cfg->font_size = atoi(val); }
 		}
 	}
@@ -117,6 +119,7 @@ void config_free(masque_config_t *cfg) {
 	free(cfg->login);
 	free(cfg->password);
 	free(cfg->admin_list);
+	free(cfg->facade_default);
 	free(cfg->font_path);
 	free(cfg);
 }
@@ -135,6 +138,7 @@ const char *config_get(masque_config_t *cfg, const char *section, const char *ke
 	} else if (strcmp(section, "prefs") == 0) {
 		if (strcmp(key, "admin") == 0) return cfg->admin_list;
 	} else if (strcmp(section, "facade") == 0) {
+		if (strcmp(key, "default") == 0) return cfg->facade_default;
 		if (strcmp(key, "font") == 0) return cfg->font_path;
 	}
 

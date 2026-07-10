@@ -1,7 +1,7 @@
 /* spawn.c */
 /* FACE process spawning via posix_spawn */
 
-#define _POSIX_C_SOURCE 200809L
+#define _POSIX_C_SOURCE 199309L
 #include "spawn.h"
 #include "internal.h"
 #include "../log.h"
@@ -16,23 +16,27 @@ extern char **environ;
 
 /* --- Resolve FACE binary path --- */
 
-static char *resolve_face_path(masqued_t *m, const char *face_type) {
-	if (!face_type) return NULL;
+static char *resolve_face_path(masqued_t *m) {
+	if (!m->default_facade || !*m->default_facade) return NULL;
 
-	/* Try DB first */
+	/* If it's a valid path, use it directly */
+	if (m->default_facade[0] == '/' ||
+	    strncmp(m->default_facade, "./", 2) == 0 ||
+	    strncmp(m->default_facade, "../", 3) == 0) {
+		if (access(m->default_facade, X_OK) == 0)
+			return strdup(m->default_facade);
+	}
+
+	/* Try DB lookup (facade registered by name) */
 	char path[1024] = {0};
-	if (m->store && store_facade_get(m->store, face_type, path, sizeof(path)) == 0) {
-		if (path[0]) return strdup(path);
+	if (m->store && store_facade_get(m->store, m->default_facade, path, sizeof(path)) == 0) {
+		if (path[0] && access(path, X_OK) == 0)
+			return strdup(path);
 	}
 
-	/* Try config default */
-	if (m->config && m->config->listen_uri) {
-		/* Config doesn't have facade path directly, but we can look up */
-		/* TODO: config facade path */
-	}
-
-	/* Fallback: assume face_type is the path */
-	return strdup(face_type);
+	/* Not found — error */
+	log_error("SPAWN: facade '%s' not found (not a path, not in DB)", m->default_facade);
+	return NULL;
 }
 
 /* --- Build argv for FACE --- */
@@ -69,12 +73,10 @@ static void free_argv(char **argv) {
 int masque_spawn_face(masqued_t *m, masque_session_t *session) {
 	if (!m || !session) return -1;
 
-	const char *face_type = session->facade_pref ? session->facade_pref : "default";
-
-	/* Resolve FACE binary path */
-	char *face_path = resolve_face_path(m, face_type);
+	/* Resolve FACE binary path from default_facade */
+	char *face_path = resolve_face_path(m);
 	if (!face_path) {
-		log_error("SPAWN: cannot resolve FACE path for '%s'", face_type);
+		log_error("SPAWN: cannot resolve FACE path");
 		return -1;
 	}
 
@@ -82,6 +84,7 @@ int masque_spawn_face(masqued_t *m, masque_session_t *session) {
 	const char *masqued_face_uri = m->face_uri;
 	if (!masqued_face_uri) {
 		log_error("SPAWN: no FACE URI configured");
+		free(face_path);
 		return -1;
 	}
 
@@ -91,13 +94,11 @@ int masque_spawn_face(masqued_t *m, masque_session_t *session) {
 	if (!argv) return -1;
 
 	/* Find or create face entry */
-	masque_face_t *f = NULL;
-	if (session->facade_pref) {
-		f = face_find(m, session->facade_pref);
-	}
+	const char *face_type = m->default_facade;
+	masque_face_t *f = face_find(m, face_type);
 	if (!f) {
 		f = face_alloc(m);
-		f->face_type = strdup(session->facade_pref ? session->facade_pref : "default");
+		f->face_type = strdup(face_type);
 	}
 
 	log_info("SPAWN: launching FACE '%s' for session %u", argv[0], session->id);

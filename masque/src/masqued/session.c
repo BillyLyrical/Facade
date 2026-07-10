@@ -52,7 +52,6 @@ void session_free(masque_session_t *s) {
 	free(s->bp_name);
 	free(s->bp_text);
 	free(s->bp_path);
-	free(s->facade_pref);
 	memset(s, 0, sizeof(*s));
 	s->state = SESSION_DEAD;
 	s->face_idx = UINT32_MAX;
@@ -165,26 +164,15 @@ int masqued_handle_register(masqued_t *m, int handle,
 		free((char *)bp);
 	}
 
-	/* Facade preference (optional) */
-	if (off < len) {
-		const char *facade = read_str(payload, len, &off);
-		if (facade && facade[0]) {
-			s->facade_pref = strdup(facade);
-			log_debug("REGISTER: session %u facade='%s'", s->id, facade);
-		}
-		free((char *)facade);
-	}
-
 	s->state = SESSION_WAITING_FACE;
-	log_debug("REGISTER: session %u blueprint='%s' facade='%s'",
-	          s->id, s->bp_name ? s->bp_name : "(text)",
-	          s->facade_pref ? s->facade_pref : "(default)");
+	log_debug("REGISTER: session %u blueprint='%s'",
+	          s->id, s->bp_name ? s->bp_name : "(text)");
 
-	/* Spawn FACE if not already running for this type */
-	const char *face_type = s->facade_pref ? s->facade_pref : "default";
+	/* Spawn FACE using default facade */
+	const char *face_type = m->default_facade;
 	if (!face_find(m, face_type)) {
 		if (masque_spawn_face(m, s) < 0) {
-			log_error("REGISTER: failed to spawn FACE for '%s'", face_type);
+			log_error("REGISTER: failed to spawn FACE");
 			msg_buf_t err = msg_begin(MSG_ERROR, 0);
 			msg_append_str(&err, "failed to spawn facade");
 			msg_send(m->bind_srv, handle, &err);
@@ -343,13 +331,11 @@ int masqued_handle_face_hello(masqued_t *m, int handle,
 	s->state = SESSION_WAITING_READY;
 
 	/* Find or create face entry */
-	masque_face_t *f = NULL;
-	if (s->facade_pref) {
-		f = face_find(m, s->facade_pref);
-	}
+	const char *face_type = m->default_facade;
+	masque_face_t *f = face_find(m, face_type);
 	if (!f) {
 		f = face_alloc(m);
-		f->face_type = strdup(s->facade_pref ? s->facade_pref : "default");
+		f->face_type = strdup(face_type ? face_type : "default");
 	}
 	f->face_handle = handle;
 	f->face_uri = strdup(uri);

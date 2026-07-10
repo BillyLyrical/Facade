@@ -27,8 +27,7 @@ uint16_t       masque_bind_surface_id(const masque_bind_t *b);
 
 /* --- Session setup --- */
 int masque_bind_hello(masque_bind_t *b, const char *app_name, int is_admin);
-int masque_bind_register(masque_bind_t *b, const char *bp_name_or_text,
-                         const char *facade_pref);
+int masque_bind_register(masque_bind_t *b, const char *bp_name_or_text);
 
 /* --- Callbacks --- */
 int masque_bind_on_signal(masque_bind_t *b, const char *name,

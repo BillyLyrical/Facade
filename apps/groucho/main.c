@@ -255,7 +255,7 @@ int main(int argc, char **argv) {
 	}
 	log_info("groucho: loaded blueprint from %s (%zu bytes)", bp_path, strlen(bp_text));
 
-	rc = masque_bind_register(bind, bp_text, "../../facades/veneer/veneer");
+	rc = masque_bind_register(bind, bp_text);
 	free(bp_text);
 	if (rc != 0) {
 		log_error("REGISTER failed: %s", masque_bind_error_string(rc));

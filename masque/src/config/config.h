@@ -13,6 +13,7 @@ typedef struct {
 	/* admin access */
 	char *admin_list;
 	/* facade */
+	char *facade_default;
 	char *font_path;
 	int   font_size;
 } masque_config_t;

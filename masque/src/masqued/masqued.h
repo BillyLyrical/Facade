@@ -37,7 +37,6 @@ struct masque_session {
 	char           *bp_name;
 	char           *bp_text;
 	char           *bp_path;
-	char           *facade_pref;    /* preferred facade from REGISTER */
 
 	session_state_t state;
 };
@@ -58,6 +57,7 @@ struct masqued {
 	ipc_server_t   *bind_srv;       /* BIND socket server */
 	ipc_server_t   *face_srv;       /* FACE socket server */
 	char           *face_uri;       /* FACE socket URI for spawn */
+	char           *default_facade; /* resolved facade path for all sessions */
 
 	masque_store_t *store;
 	masque_config_t *config;

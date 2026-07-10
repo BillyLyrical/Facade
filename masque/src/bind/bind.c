@@ -180,15 +180,13 @@ int masque_bind_hello(masque_bind_t *b, const char *app_name, int is_admin) {
 	return rc == 0 ? 0 : MASQUE_BIND_ERR_SEND;
 }
 
-int masque_bind_register(masque_bind_t *b, const char *bp_name_or_text,
-                         const char *facade_pref) {
+int masque_bind_register(masque_bind_t *b, const char *bp_name_or_text) {
 	if (!b || !b->conn) return MASQUE_BIND_ERR_CONN;
 
 	uint32_t extra_len = 0;
 	uint8_t *extra = NULL;
 
 	if (append_str(&extra, &extra_len, bp_name_or_text) < 0) { free(extra); return MASQUE_BIND_ERR_NOMEM; }
-	if (append_str(&extra, &extra_len, facade_pref) < 0) { free(extra); return MASQUE_BIND_ERR_NOMEM; }
 
 	uint32_t msg_len = 0;
 	uint8_t *msg = build_msg(MSG_REGISTER, 0, extra, extra_len, &msg_len);
@@ -199,9 +197,8 @@ int masque_bind_register(masque_bind_t *b, const char *bp_name_or_text,
 	free(msg);
 
 	if (rc == 0)
-		log_debug("bind: REGISTER sent, bp='%s' facade='%s'",
-		          bp_name_or_text ? bp_name_or_text : "(null)",
-		          facade_pref ? facade_pref : "(null)");
+		log_debug("bind: REGISTER sent, bp='%s'",
+		          bp_name_or_text ? bp_name_or_text : "(null)");
 	return rc == 0 ? 0 : MASQUE_BIND_ERR_SEND;
 }
 

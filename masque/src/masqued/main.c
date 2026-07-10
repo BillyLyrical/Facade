@@ -15,7 +15,14 @@
 #include <errno.h>
 
 static void usage(const char *prog) {
-	fprintf(stderr, "usage: %s [--config <path>]\n", prog);
+	fprintf(stderr,
+		"usage: %s [options]\n"
+		"  --config <path>       config file (default: $MASQUE_HOME/config)\n"
+		"  --facade <path>       default facade binary (overrides config)\n"
+		"  --bind <uri>          BIND socket URI (overrides config)\n"
+		"  --blueprint <path>    default blueprint for testing\n"
+		"  --home <path>         masque home directory (overrides MASQUE_HOME)\n",
+		prog);
 }
 
 static int mkdir_p(const char *path, mode_t mode) {
@@ -36,10 +43,22 @@ static int mkdir_p(const char *path, mode_t mode) {
 
 int main(int argc, char **argv) {
 	const char *config_path = NULL;
+	const char *cli_facade = NULL;
+	const char *cli_bind = NULL;
+	const char *cli_blueprint = NULL;
+	const char *cli_home = NULL;
 
 	for (int i = 1; i < argc; i++) {
 		if (strcmp(argv[i], "--config") == 0 && i + 1 < argc) {
 			config_path = argv[++i];
+		} else if (strcmp(argv[i], "--facade") == 0 && i + 1 < argc) {
+			cli_facade = argv[++i];
+		} else if (strcmp(argv[i], "--bind") == 0 && i + 1 < argc) {
+			cli_bind = argv[++i];
+		} else if (strcmp(argv[i], "--blueprint") == 0 && i + 1 < argc) {
+			cli_blueprint = argv[++i];
+		} else if (strcmp(argv[i], "--home") == 0 && i + 1 < argc) {
+			cli_home = argv[++i];
 		} else if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0) {
 			usage(argv[0]);
 			return 0;
@@ -49,6 +68,9 @@ int main(int argc, char **argv) {
 			return 1;
 		}
 	}
+
+	/* --home overrides MASQUE_HOME env var */
+	if (cli_home) setenv("MASQUE_HOME", cli_home, 1);
 
 	/* config_load derives from MASQUE_HOME if no explicit path */
 	masque_config_t *cfg = config_load(config_path);
@@ -75,11 +97,28 @@ int main(int argc, char **argv) {
 	snprintf(db_dir, sizeof(db_dir), "%s/db", home);
 	mkdir_p(db_dir, 0755);
 
-	const char *face_path = cfg->face_uri;
+	/* Resolve default facade: CLI > config > error */
+	const char *facade_source = cli_facade;
+	if (!facade_source || !*facade_source)
+		facade_source = cfg->facade_default;
+	if (!facade_source || !*facade_source) {
+		log_error("no facade specified: use --facade or [facade] default in config");
+		config_free(cfg);
+		return 1;
+	}
+
+	/* Resolve bind URI: CLI > config */
+	const char *bind_uri = cli_bind;
+	if (!bind_uri || !*bind_uri)
+		bind_uri = cfg->listen_uri;
+
+	const char *face_uri = cfg->face_uri;
+
+	const char *face_path = face_uri;
 	if (strncmp(face_path, "unix://", 7) == 0)
 		face_path += 7;
 
-	const char *bind_path = cfg->listen_uri;
+	const char *bind_path = bind_uri;
 	if (strncmp(bind_path, "unix://", 7) == 0)
 		bind_path += 7;
 
@@ -91,6 +130,32 @@ int main(int argc, char **argv) {
 	}
 
 	m->config = cfg;
+
+	/* Store resolved facade path */
+	m->default_facade = strdup(facade_source);
+	log_info("default facade: %s", m->default_facade);
+
+	/* Store default blueprint if given */
+	if (cli_blueprint) {
+		/* Read blueprint file into memory for testing */
+		FILE *f = fopen(cli_blueprint, "r");
+		if (f) {
+			fseek(f, 0, SEEK_END);
+			long len = ftell(f);
+			fseek(f, 0, SEEK_SET);
+			if (len > 0) {
+				char *buf = malloc(len + 1);
+				if (buf) {
+					size_t n = fread(buf, 1, len, f);
+					buf[n] = '\0';
+					/* Store in a temp field — for now log it */
+					log_info("default blueprint: %s (%zu bytes)", cli_blueprint, strlen(buf));
+					free(buf);
+				}
+			}
+			fclose(f);
+		}
+	}
 
 	m->store = store_open(cfg->db_path);
 	if (!m->store) {
