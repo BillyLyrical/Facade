@@ -43,7 +43,7 @@ void render_children(RaptureWidget *w) {
 }
 
 static void r_window(RaptureWidget *w) {
-	CLAY(CLAY_ID("Window"), {
+	CLAY(CLAY_IDI("window", w->id), {
 		.layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_GROW(0) }, .padding = CLAY_PADDING_ALL(16), .childGap = 8 },
 		.backgroundColor = C_BG,
 	}) {
@@ -65,7 +65,7 @@ static void r_box(RaptureWidget *w) {
 	layout.layoutDirection = (orient && strcmp(orient, "horizontal") == 0)
 		? CLAY_LEFT_TO_RIGHT : CLAY_TOP_TO_BOTTOM;
 
-	CLAY(CLAY_ID("Box"), { .layout = layout, .backgroundColor = C_SURFACE, .cornerRadius = CLAY_CORNER_RADIUS(6), .border = { .color = C_BORDER, .width = {1, 1, 1, 1} } }) {
+	CLAY(CLAY_IDI("box", w->id), { .layout = layout, .backgroundColor = C_SURFACE, .cornerRadius = CLAY_CORNER_RADIUS(6), .border = { .color = C_BORDER, .width = {1, 1, 1, 1} } }) {
 		render_children(w);
 	}
 }
@@ -73,7 +73,7 @@ static void r_box(RaptureWidget *w) {
 static void r_label(RaptureWidget *w) {
 	const char *text = rapture_get_str(w, PROP_TEXT, "");
 	Clay_String ct = { .chars = text, .length = strlen(text) };
-	CLAY(CLAY_ID("Label"), { .layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(36) }, .padding = CLAY_PADDING_ALL(8), .childAlignment = { .y = CLAY_ALIGN_Y_CENTER } } }) {
+	CLAY(CLAY_IDI("label", w->id), { .layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(36) }, .padding = CLAY_PADDING_ALL(8), .childAlignment = { .y = CLAY_ALIGN_Y_CENTER } } }) {
 		CLAY_TEXT(ct, CLAY_TEXT_CONFIG({ .fontSize = 18, .fontId = FONT_BODY, .textColor = C_TEXT }));
 	}
 }
@@ -89,7 +89,7 @@ static void r_button(RaptureWidget *w) {
 
 	const char *text = rapture_get_str(w, PROP_TEXT, "Button");
 	Clay_String ct = { .chars = text, .length = strlen(text) };
-	CLAY(CLAY_ID("Button"), {
+	CLAY(CLAY_IDI("button", w->id), {
 		.layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(36) }, .padding = { 12, 12, pad_top, pad_bot }, .childAlignment = { .x = CLAY_ALIGN_X_CENTER, .y = CLAY_ALIGN_Y_CENTER } },
 		.backgroundColor = bg,
 		.cornerRadius = CLAY_CORNER_RADIUS(4),
@@ -102,7 +102,7 @@ static void r_button(RaptureWidget *w) {
 static void r_entry(RaptureWidget *w) {
 	const char *text = rapture_get_str(w, PROP_TEXT, "");
 	Clay_String ct = { .chars = text, .length = strlen(text) };
-	CLAY(CLAY_ID("Entry"), {
+	CLAY(CLAY_IDI("entry", w->id), {
 		.layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(36) }, .padding = { 10, 10, 4, 4 }, .childAlignment = { .y = CLAY_ALIGN_Y_CENTER } },
 		.backgroundColor = C_SURFACE,
 		.cornerRadius = CLAY_CORNER_RADIUS(4),
@@ -117,7 +117,7 @@ static void r_link(RaptureWidget *w) {
 	if (hovered) SetMouseCursor(MOUSE_CURSOR_POINTING_HAND);
 	const char *text = rapture_get_str(w, PROP_TEXT, "link");
 	Clay_String ct = { .chars = text, .length = strlen(text) };
-	CLAY(CLAY_ID("Link"), { .layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(28) }, .padding = CLAY_PADDING_ALL(8), .childAlignment = { .y = CLAY_ALIGN_Y_CENTER } } }) {
+	CLAY(CLAY_IDI("link", w->id), { .layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(28) }, .padding = CLAY_PADDING_ALL(8), .childAlignment = { .y = CLAY_ALIGN_Y_CENTER } } }) {
 		CLAY_TEXT(ct, CLAY_TEXT_CONFIG({ .fontSize = 18, .fontId = FONT_BODY, .textColor = hovered ? C_ACCENT : (Clay_Color){140, 100, 30, 255} }));
 	}
 }
@@ -125,13 +125,13 @@ static void r_link(RaptureWidget *w) {
 static void r_separator(RaptureWidget *w) {
 	const char *orient = rapture_get_str(w, PROP_ORIENTATION, NULL);
 	if (orient && strcmp(orient, "vertical") == 0)
-		CLAY(CLAY_ID("Sep"), { .layout = { .sizing = { CLAY_SIZING_FIXED(1), CLAY_SIZING_GROW(0) } }, .backgroundColor = C_SEP }) {}
+		CLAY(CLAY_IDI("sep", w->id), { .layout = { .sizing = { CLAY_SIZING_FIXED(1), CLAY_SIZING_GROW(0) } }, .backgroundColor = C_SEP }) {}
 	else
-		CLAY(CLAY_ID("Sep"), { .layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(1) } }, .backgroundColor = C_SEP }) {}
+		CLAY(CLAY_IDI("sep", w->id), { .layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(1) } }, .backgroundColor = C_SEP }) {}
 }
 
 static void r_scroll(RaptureWidget *w) {
-	CLAY(CLAY_ID("Scroll"), { .layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_GROW(0) } }, .clip = { .vertical = true, .childOffset = Clay_GetScrollOffset() } }) {
+	CLAY(CLAY_IDI("scroll", w->id), { .layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_GROW(0) } }, .clip = { .vertical = true, .childOffset = Clay_GetScrollOffset() } }) {
 		render_children(w);
 	}
 }
@@ -139,13 +139,13 @@ static void r_scroll(RaptureWidget *w) {
 static void r_statusbar(RaptureWidget *w) {
 	const char *text = rapture_get_str(w, PROP_TEXT, "");
 	Clay_String ct = { .chars = text, .length = strlen(text) };
-	CLAY(CLAY_ID("Status"), { .layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(24) }, .padding = { 8, 8, 2, 2 }, .childAlignment = { .y = CLAY_ALIGN_Y_CENTER } }, .backgroundColor = C_SURFACE, .border = { .color = C_BORDER, .width = {1, 1, 1, 1} } }) {
+	CLAY(CLAY_IDI("status", w->id), { .layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(24) }, .padding = { 8, 8, 2, 2 }, .childAlignment = { .y = CLAY_ALIGN_Y_CENTER } }, .backgroundColor = C_SURFACE, .border = { .color = C_BORDER, .width = {1, 1, 1, 1} } }) {
 		CLAY_TEXT(ct, CLAY_TEXT_CONFIG({ .fontSize = 14, .fontId = FONT_BODY, .textColor = C_TEXT_DIM }));
 	}
 }
 
 static void r_menubar(RaptureWidget *w) {
-	CLAY(CLAY_ID("MenuBar"), { .layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(32) }, .padding = CLAY_PADDING_ALL(4), .childGap = 4, .layoutDirection = CLAY_LEFT_TO_RIGHT }, .backgroundColor = C_SURFACE, .border = { .color = C_BORDER, .width = {1, 1, 1, 1} } }) {
+	CLAY(CLAY_IDI("menubar", w->id), { .layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(32) }, .padding = CLAY_PADDING_ALL(4), .childGap = 4, .layoutDirection = CLAY_LEFT_TO_RIGHT }, .backgroundColor = C_SURFACE, .border = { .color = C_BORDER, .width = {1, 1, 1, 1} } }) {
 		render_children(w);
 	}
 }
@@ -155,13 +155,13 @@ static void r_menuitem(RaptureWidget *w) {
 	if (hovered) SetMouseCursor(MOUSE_CURSOR_POINTING_HAND);
 	const char *text = rapture_get_str(w, PROP_TEXT, "item");
 	Clay_String ct = { .chars = text, .length = strlen(text) };
-	CLAY(CLAY_ID("MenuItem"), { .layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(28) }, .padding = { 10, 10, 2, 2 }, .childAlignment = { .y = CLAY_ALIGN_Y_CENTER } }, .backgroundColor = hovered ? C_HOVER : C_SURFACE }) {
+	CLAY(CLAY_IDI("menuitem", w->id), { .layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(28) }, .padding = { 10, 10, 2, 2 }, .childAlignment = { .y = CLAY_ALIGN_Y_CENTER } }, .backgroundColor = hovered ? C_HOVER : C_SURFACE }) {
 		CLAY_TEXT(ct, CLAY_TEXT_CONFIG({ .fontSize = 16, .fontId = FONT_BODY, .textColor = C_TEXT }));
 	}
 }
 
 static void r_toolbar(RaptureWidget *w) {
-	CLAY(CLAY_ID("ToolBar"), { .layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(36) }, .padding = CLAY_PADDING_ALL(4), .childGap = 4, .layoutDirection = CLAY_LEFT_TO_RIGHT }, .backgroundColor = C_SURFACE, .border = { .color = C_BORDER, .width = {1, 1, 1, 1} } }) {
+	CLAY(CLAY_IDI("toolbar", w->id), { .layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(36) }, .padding = CLAY_PADDING_ALL(4), .childGap = 4, .layoutDirection = CLAY_LEFT_TO_RIGHT }, .backgroundColor = C_SURFACE, .border = { .color = C_BORDER, .width = {1, 1, 1, 1} } }) {
 		render_children(w);
 	}
 }
@@ -169,11 +169,11 @@ static void r_toolbar(RaptureWidget *w) {
 static void r_image(RaptureWidget *w) {
 	int64_t pw = rapture_get_int(w, PROP_WIDTH, 32);
 	int64_t ph = rapture_get_int(w, PROP_HEIGHT, 32);
-	CLAY(CLAY_ID("Image"), { .layout = { .sizing = { CLAY_SIZING_FIXED(pw), CLAY_SIZING_FIXED(ph) } }, .backgroundColor = C_SEP }) {}
+	CLAY(CLAY_IDI("image", w->id), { .layout = { .sizing = { CLAY_SIZING_FIXED(pw), CLAY_SIZING_FIXED(ph) } }, .backgroundColor = C_SEP }) {}
 }
 
 static void r_grid(RaptureWidget *w) {
-	CLAY(CLAY_ID("Grid"), { .layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_GROW(0) }, .padding = CLAY_PADDING_ALL(4), .childGap = 4 } }) {
+	CLAY(CLAY_IDI("grid", w->id), { .layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_GROW(0) }, .padding = CLAY_PADDING_ALL(4), .childGap = 4 } }) {
 		render_children(w);
 	}
 }
