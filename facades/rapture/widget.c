@@ -276,7 +276,6 @@ void render_loop(RaptureTree *tree, masque_face_conn_t *face, uint16_t surface_i
 	while (!WindowShouldClose()) {
 		masque_face_drain(face);
 
-		SetMouseCursor(MOUSE_CURSOR_DEFAULT);
 		Clay_SetLayoutDimensions((Clay_Dimensions){ (float)GetScreenWidth(), (float)GetScreenHeight() });
 		Clay_SetPointerState((Clay_Vector2){ GetMousePosition().x, GetMousePosition().y }, IsMouseButtonDown(0));
 		Clay_UpdateScrollContainers(true, (Clay_Vector2){ GetMouseWheelMoveV().x, GetMouseWheelMoveV().y }, GetFrameTime());
