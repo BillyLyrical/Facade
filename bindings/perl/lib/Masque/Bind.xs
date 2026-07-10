@@ -1,0 +1,356 @@
+#include "EXTERN.h"
+#include "perl.h"
+#include "XSUB.h"
+
+#include "bind.h"
+#include "wire.h"
+
+/* Global hash: pointer → callbacks SV */
+static HV *cb_table = NULL;
+
+typedef struct {
+    SV *signal_cb;
+    SV *var_cb;
+    SV *var_all_cb;
+    SV *face_crashed_cb;
+    SV *disconnected_cb;
+    SV *ack_cb;
+    SV *state_cb;
+} PerlCallbacks;
+
+static PerlCallbacks *get_cb(masque_bind_t *b) {
+    UV key = PTR2UV(b);
+    SV **svp = hv_fetch(cb_table, (char *)&key, sizeof(key), 0);
+    if (!svp) return NULL;
+    return (PerlCallbacks *)SvPV_nolen(*svp);
+}
+
+/* --- Trampolines --- */
+
+static void signal_trampoline(masque_bind_t *b, const char *name,
+                              uint8_t type, const void *val,
+                              uint16_t val_len, void *ud) {
+    PerlCallbacks *cb = get_cb(b);
+    if (!cb || !cb->signal_cb) return;
+    dSP; ENTER; SAVETMPS;
+    PUSHMARK(SP);
+    XPUSHs(sv_2mortal(newSVpv(name, 0)));
+    XPUSHs(sv_2mortal(newSViv(type)));
+    if (val && val_len > 0)
+        XPUSHs(sv_2mortal(newSVpvn((const char *)val, val_len)));
+    else
+        XPUSHs(&PL_sv_undef);
+    PUTBACK;
+    call_sv(cb->signal_cb, G_DISCARD);
+    FREETMPS; LEAVE;
+}
+
+static void var_trampoline(masque_bind_t *b, const char *name,
+                           uint8_t type, const void *val,
+                           uint16_t val_len, void *ud) {
+    PerlCallbacks *cb = get_cb(b);
+    if (!cb) return;
+    dSP; ENTER; SAVETMPS;
+    PUSHMARK(SP);
+    XPUSHs(sv_2mortal(newSVpv(name, 0)));
+    XPUSHs(sv_2mortal(newSViv(type)));
+    if (val && val_len > 0)
+        XPUSHs(sv_2mortal(newSVpvn((const char *)val, val_len)));
+    else
+        XPUSHs(&PL_sv_undef);
+    PUTBACK;
+    if (cb->var_cb) call_sv(cb->var_cb, G_DISCARD);
+    if (cb->var_all_cb) call_sv(cb->var_all_cb, G_DISCARD);
+    FREETMPS; LEAVE;
+}
+
+static void face_crashed_trampoline(masque_bind_t *b, void *ud) {
+    PerlCallbacks *cb = get_cb(b);
+    if (!cb || !cb->face_crashed_cb) return;
+    dSP; ENTER; SAVETMPS;
+    PUSHMARK(SP); PUTBACK;
+    call_sv(cb->face_crashed_cb, G_DISCARD);
+    FREETMPS; LEAVE;
+}
+
+static void disconnected_trampoline(masque_bind_t *b, void *ud) {
+    PerlCallbacks *cb = get_cb(b);
+    if (!cb || !cb->disconnected_cb) return;
+    dSP; ENTER; SAVETMPS;
+    PUSHMARK(SP); PUTBACK;
+    call_sv(cb->disconnected_cb, G_DISCARD);
+    FREETMPS; LEAVE;
+}
+
+static void ack_trampoline(masque_bind_t *b, int ok,
+                           const char *msg, void *ud) {
+    PerlCallbacks *cb = get_cb(b);
+    if (!cb || !cb->ack_cb) return;
+    dSP; ENTER; SAVETMPS;
+    PUSHMARK(SP);
+    XPUSHs(sv_2mortal(newSViv(ok)));
+    XPUSHs(sv_2mortal(newSVpv(msg, 0)));
+    PUTBACK;
+    call_sv(cb->ack_cb, G_DISCARD);
+    FREETMPS; LEAVE;
+}
+
+static void state_trampoline(masque_bind_t *b, uint8_t msg_type,
+                             const uint8_t *payload, uint16_t len, void *ud) {
+    PerlCallbacks *cb = get_cb(b);
+    if (!cb || !cb->state_cb) return;
+    dSP; ENTER; SAVETMPS;
+    PUSHMARK(SP);
+    XPUSHs(sv_2mortal(newSViv(msg_type)));
+    if (payload && len > 0)
+        XPUSHs(sv_2mortal(newSVpvn((const char *)payload, len)));
+    else
+        XPUSHs(&PL_sv_undef);
+    PUTBACK;
+    call_sv(cb->state_cb, G_DISCARD);
+    FREETMPS; LEAVE;
+}
+
+#define BIND_PTR(sv) ((masque_bind_t *)SvUV(SvRV(sv)))
+
+MODULE = Masque::Bind    PACKAGE = Masque::Bind
+
+SV *
+new(class, uri)
+    const char *class
+    const char *uri
+    CODE:
+    {
+        if (!cb_table) cb_table = newHV();
+        masque_bind_t *b = masque_bind_connect(uri);
+        if (!b) XSRETURN_UNDEF;
+
+        PerlCallbacks *cb = calloc(1, sizeof(PerlCallbacks));
+        UV key = PTR2UV(b);
+        SV *cb_sv = newSVuv(PTR2UV(cb));
+        hv_store(cb_table, (char *)&key, sizeof(key), cb_sv, 0);
+
+        RETVAL = sv_setref_uv(newSV(0), class, key);
+    }
+    OUTPUT:
+        RETVAL
+
+void
+DESTROY(self)
+    SV *self
+    CODE:
+    {
+        if (!SvOK(self) || !SvRV(self)) return;
+        masque_bind_t *b = BIND_PTR(self);
+        UV key = PTR2UV(b);
+        SV **svp = hv_fetch(cb_table, (char *)&key, sizeof(key), 0);
+        if (svp) {
+            PerlCallbacks *cb = (PerlCallbacks *)SvUV(*svp);
+            if (cb) {
+                SvREFCNT_dec(cb->signal_cb);
+                SvREFCNT_dec(cb->var_cb);
+                SvREFCNT_dec(cb->var_all_cb);
+                SvREFCNT_dec(cb->face_crashed_cb);
+                SvREFCNT_dec(cb->disconnected_cb);
+                SvREFCNT_dec(cb->ack_cb);
+                SvREFCNT_dec(cb->state_cb);
+                free(cb);
+            }
+            hv_delete(cb_table, (char *)&key, sizeof(key), G_DISCARD);
+        }
+        masque_bind_disconnect(b);
+    }
+
+int
+hello(self, app_name, is_admin=0)
+    SV *self
+    const char *app_name
+    int is_admin
+    CODE:
+        RETVAL = masque_bind_hello(BIND_PTR(self), app_name, is_admin);
+    OUTPUT:
+        RETVAL
+
+int
+register(self, bp)
+    SV *self
+    const char *bp
+    CODE:
+        RETVAL = masque_bind_register(BIND_PTR(self), bp);
+    OUTPUT:
+        RETVAL
+
+int
+poll(self, timeout_ms=100)
+    SV *self
+    int timeout_ms
+    CODE:
+        RETVAL = masque_bind_poll(BIND_PTR(self), timeout_ms);
+    OUTPUT:
+        RETVAL
+
+int
+drain(self)
+    SV *self
+    CODE:
+        RETVAL = masque_bind_drain(BIND_PTR(self));
+    OUTPUT:
+        RETVAL
+
+void
+disconnect(self)
+    SV *self
+    CODE:
+        masque_bind_disconnect(BIND_PTR(self));
+
+int
+fd(self)
+    SV *self
+    CODE:
+        RETVAL = masque_bind_fd(BIND_PTR(self));
+    OUTPUT:
+        RETVAL
+
+unsigned short
+surface_id(self)
+    SV *self
+    CODE:
+        RETVAL = masque_bind_surface_id(BIND_PTR(self));
+    OUTPUT:
+        RETVAL
+
+int
+send_signal_string(self, name, val)
+    SV *self
+    const char *name
+    const char *val
+    CODE:
+        RETVAL = masque_bind_send_signal_string(BIND_PTR(self), name, val);
+    OUTPUT:
+        RETVAL
+
+int
+send_var_string(self, name, val)
+    SV *self
+    const char *name
+    const char *val
+    CODE:
+        RETVAL = masque_bind_send_var_string(BIND_PTR(self), name, val);
+    OUTPUT:
+        RETVAL
+
+int
+send_shutdown(self)
+    SV *self
+    CODE:
+        RETVAL = masque_bind_send_shutdown(BIND_PTR(self));
+    OUTPUT:
+        RETVAL
+
+void
+on_signal(self, name, cb)
+    SV *self
+    const char *name
+    SV *cb
+    CODE:
+    {
+        masque_bind_t *b = BIND_PTR(self);
+        PerlCallbacks *cbs = get_cb(b);
+        if (!cbs) XSRETURN_UNDEF;
+        SvREFCNT_dec(cbs->signal_cb);
+        cbs->signal_cb = newSVsv(cb);
+        masque_bind_on_signal(b, name, signal_trampoline, NULL);
+    }
+
+void
+on_var(self, name, cb)
+    SV *self
+    const char *name
+    SV *cb
+    CODE:
+    {
+        masque_bind_t *b = BIND_PTR(self);
+        PerlCallbacks *cbs = get_cb(b);
+        if (!cbs) XSRETURN_UNDEF;
+        SvREFCNT_dec(cbs->var_cb);
+        cbs->var_cb = newSVsv(cb);
+        masque_bind_on_var(b, name, var_trampoline, NULL);
+    }
+
+void
+on_var_all(self, cb)
+    SV *self
+    SV *cb
+    CODE:
+    {
+        masque_bind_t *b = BIND_PTR(self);
+        PerlCallbacks *cbs = get_cb(b);
+        if (!cbs) XSRETURN_UNDEF;
+        SvREFCNT_dec(cbs->var_all_cb);
+        cbs->var_all_cb = newSVsv(cb);
+        masque_bind_on_var_all(b, var_trampoline, NULL);
+    }
+
+void
+on_face_crashed(self, cb)
+    SV *self
+    SV *cb
+    CODE:
+    {
+        masque_bind_t *b = BIND_PTR(self);
+        PerlCallbacks *cbs = get_cb(b);
+        if (!cbs) XSRETURN_UNDEF;
+        SvREFCNT_dec(cbs->face_crashed_cb);
+        cbs->face_crashed_cb = newSVsv(cb);
+        masque_bind_on_face_crashed(b, face_crashed_trampoline, NULL);
+    }
+
+void
+on_disconnected(self, cb)
+    SV *self
+    SV *cb
+    CODE:
+    {
+        masque_bind_t *b = BIND_PTR(self);
+        PerlCallbacks *cbs = get_cb(b);
+        if (!cbs) XSRETURN_UNDEF;
+        SvREFCNT_dec(cbs->disconnected_cb);
+        cbs->disconnected_cb = newSVsv(cb);
+        masque_bind_on_disconnected(b, disconnected_trampoline, NULL);
+    }
+
+void
+on_ack(self, cb)
+    SV *self
+    SV *cb
+    CODE:
+    {
+        masque_bind_t *b = BIND_PTR(self);
+        PerlCallbacks *cbs = get_cb(b);
+        if (!cbs) XSRETURN_UNDEF;
+        SvREFCNT_dec(cbs->ack_cb);
+        cbs->ack_cb = newSVsv(cb);
+        masque_bind_on_ack(b, ack_trampoline, NULL);
+    }
+
+void
+on_state(self, cb)
+    SV *self
+    SV *cb
+    CODE:
+    {
+        masque_bind_t *b = BIND_PTR(self);
+        PerlCallbacks *cbs = get_cb(b);
+        if (!cbs) XSRETURN_UNDEF;
+        SvREFCNT_dec(cbs->state_cb);
+        cbs->state_cb = newSVsv(cb);
+        masque_bind_on_state(b, state_trampoline, NULL);
+    }
+
+SV *
+error_string(err)
+    int err
+    CODE:
+        RETVAL = newSVpv(masque_bind_error_string(err), 0);
+    OUTPUT:
+        RETVAL

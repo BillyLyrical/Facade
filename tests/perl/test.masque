@@ -1,0 +1,1 @@
+Window[ title("test") Box[ orientation("vertical") Label[ text("hello") ] Button[ text("click me") onclick("clicked") ] Entry[ placeholder("type here") onchange("typed") send_mode("enter") ] ] ]
