@@ -1,5 +1,19 @@
 # Masque Installation & Configuration
 
+## Quick Setup
+
+Run `setup.sh` from the repo root to create `~/.masque/` with default config:
+
+```bash
+./setup.sh
+```
+
+Or specify a custom home:
+
+```bash
+MASQUE_HOME=/path/to/my/.masque ./setup.sh
+```
+
 ## Directory Structure
 
 Masque uses a `$MASQUE_HOME` directory for all runtime state. This keeps dev and production environments separate.
@@ -85,7 +99,7 @@ font_size = 14
 | `[broker]` | `listen`, `face_listen`, `db_path`, `blueprint_dir` | Socket and database paths |
 | `[auth]` | `login`, `password` | Authentication credentials |
 | `[prefs]` | `admin` | Comma-separated list of admin apps |
-| `[facade` | `font`, `font_size` | Default font for facade renderers |
+| `[facade]` | `default`, `font`, `font_size` | Default facade and font settings |
 
 ### Defaults
 
@@ -131,6 +145,13 @@ export MASQUE_HOME=/home/masque/dev/Masque/tmp/.masque
 
 ```bash
 cd dev/Masque/masque/src/masqued && make
+../../bin/masqued --facade ../../facades/veneer/veneer
+```
+
+Or use the dev config (which has `[facade] default` set):
+
+```bash
+export MASQUE_HOME=/home/masque/dev/Masque/tmp/.masque
 ../../bin/masqued
 ```
 
@@ -139,7 +160,13 @@ cd dev/Masque/masque/src/masqued && make
 ### 1. Create production directory
 
 ```bash
-mkdir -p ~/.masque/{sock,db,log}
+./setup.sh
+```
+
+Or manually:
+
+```bash
+mkdir -p ~/.masque/{sock,db,log,blueprints}
 ```
 
 ### 2. Create config
@@ -149,9 +176,13 @@ mkdir -p ~/.masque/{sock,db,log}
 [broker]
 listen = unix://~/.masque/sock/broker.sock
 face_listen = unix://~/.masque/sock/face.sock
-db_path = ~/.masque/db/broker.db
+db_path = ~/.masque/db/masque.db
+
+[prefs]
+admin = groucho
 
 [facade]
+default = /usr/local/bin/veneer
 font = /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
 font_size = 14
 ```

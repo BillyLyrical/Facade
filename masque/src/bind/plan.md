@@ -35,8 +35,7 @@ int            masque_bind_fd(const masque_bind_t *b);
 
 /* --- Session setup --- */
 int masque_bind_hello(masque_bind_t *b, const char *app_name, int is_admin);
-int masque_bind_register(masque_bind_t *b, const char *bp_name_or_text,
-                         const char *facade_pref);
+int masque_bind_register(masque_bind_t *b, const char *bp_name_or_text);
 
 /* --- Callbacks --- */
 typedef void (*masque_signal_fn)(masque_bind_t *b, const char *name,
@@ -175,7 +174,7 @@ static void on_count_var(masque_bind_t *b, const char *name,
 int main(void) {
     masque_bind_t *b = masque_bind_connect("unix:///tmp/masqued.sock");
     masque_bind_hello(b, "myapp", 0);
-    masque_bind_register(b, "main.masque", "veneer");
+    masque_bind_register(b, "main.masque");
 
     int count = 0;
     masque_bind_on_signal(b, "clicked", on_clicked, &count);
@@ -201,7 +200,7 @@ All messages use the TLV format from masqued.h:
 | Type | Name | Payload |
 |------|------|---------|
 | 1 | HELLO | name_len, name, flags |
-| 2 | REGISTER | bp_len, bp, facade_len, facade |
+| 2 | REGISTER | bp_len, bp |
 | 4 | QUIT | (none) |
 
 ### App → FACE (via face_conn, after handoff)

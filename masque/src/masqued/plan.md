@@ -48,7 +48,7 @@ Admin logics (Chieftan/Groucho) connect via BIND to manage the DB.
 
 2. App starts
    App → MASQUED : HELLO(App name, flags)
-   App → MASQUED : REGISTER(Blueprint name/text, optional facade preference)
+   App → MASQUED : REGISTER(Blueprint name/text)
    MASQUED → App : OK_GET_READY(Session id)
 
 3. FACE not spawned yet for this face type
@@ -125,8 +125,7 @@ void           masque_bind_disconnect(masque_bind_t *b);
 
 /* Session setup */
 int masque_bind_hello(masque_bind_t *b, const char *app_name, int is_admin);
-int masque_bind_register(masque_bind_t *b, const char *bp_name_or_text,
-                          const char *facade_pref);
+int masque_bind_register(masque_bind_t *b, const char *bp_name_or_text);
 
 /* After handoff — direct to FACE */
 int masque_bind_send_signal(masque_bind_t *b, const char *name,
@@ -148,7 +147,7 @@ int masque_bind_poll(masque_bind_t *b, int timeout_ms);
 ```perl
 my $bind = Masque::Bind->connect($uri);
 $bind->hello("myapp", 0);
-$bind->register("main.masque", "veneer");
+$bind->register("main.masque");
 $bind->send_signal("clicked", "string", "ok");
 my ($type, $surface, $payload) = $bind->recv();
 ```
@@ -244,6 +243,7 @@ struct masqued {
     ipc_server_t   *bind_srv;       // BIND socket server
     ipc_server_t   *face_srv;       // FACE socket server
     char           *face_uri;       // FACE socket URI for spawn
+    char           *default_facade; // resolved facade path for all sessions
 
     masque_store_t *store;          // SQLite store
     masque_config_t *config;        // from ~/.masque/config
@@ -273,7 +273,7 @@ All messages use a simple TLV format:
 | Type | Name | Payload | Notes |
 |------|------|---------|-------|
 | 1 | HELLO | `uint16 name_len, char[] name, uint8 flags` | App identifies itself. Flags: bit0 = admin |
-| 2 | REGISTER | `uint16 bp_len, char[] bp, uint16 facade_len, char[] facade` | App registers blueprint + optional facade preference |
+| 2 | REGISTER | `uint16 bp_len, char[] bp` | App registers blueprint (facade chosen by masqued) |
 | 3 | BLUEPRINT_TEXT | `uint16 bp_name_len, char[] bp_name, uint16 bp_text_len, char[] bp_text` | App sends full blueprint text (alternative to name lookup) |
 | 4 | QUIT | (none) | App disconnecting |
 
@@ -345,13 +345,14 @@ Responses to CMD_* commands. Only sent to admin sessions.
 // spawn.c
 
 // FACE listens on its own UDS. Masqued spawns it, waits for FACE_HELLO.
-int masque_spawn_face(masqued_t *m, masque_session_t *session,
-                      const char *face_path, const char *face_args);
+int masque_spawn_face(masqued_t *m, masque_session_t *session);
+
+// Uses m->default_facade (resolved from --facade CLI or [facade] config).
+// Validates the path exists before spawning (security: no arbitrary exec).
 
 // FACE binary receives:
 //   --masqued-socket <uri>   (masqued's FACE socket URI)
 //   --session-id <id>        (session ID)
-//   --facade-fd <fd>         (if using fd passing, optional)
 //
 // FACE process:
 //   1. Connect to masqued's FACE socket
@@ -591,7 +592,8 @@ Options: parse + callbacks, raw opcodes, widget tree API. Discuss later.
 Each app session gets exactly one surface (one window). One FACE process can serve multiple app sessions (multiple surfaces).
 
 ### FACE type selection
-Config sets default facade. App can override in HELLO. Admin manages in DB.
+Masqued owns facade selection. `--facade` CLI flag or `[facade] default` config.
+Apps send only their blueprint — masqued spawns the configured facade for all sessions.
 
 ### Blueprint resolution
 App sends blueprint in HELLO. Masqued resolves:

@@ -10,6 +10,23 @@ Masque uses an INI-style config file. Location is resolved in order:
 
 See [install.md](install.md) for `MASQUE_HOME` setup.
 
+## Command-Line Flags
+
+masqued accepts these flags (CLI overrides config file):
+
+| Flag | Description |
+|------|-------------|
+| `--config <path>` | Config file path |
+| `--facade <path>` | Default facade binary (overrides `[facade] default`) |
+| `--bind <uri>` | BIND socket URI (overrides `[broker] listen`) |
+| `--blueprint <path>` | Default blueprint file (for testing) |
+| `--home <path>` | Masque home directory (overrides `MASQUE_HOME` env) |
+
+**Example:**
+```sh
+masqued --config ./config.ini --facade ./facades/veneer/veneer --bind ./masque.sock
+```
+
 ## Format
 
 Standard INI format. Lines starting with `#` are comments. Whitespace around `=` is trimmed.
@@ -76,19 +93,32 @@ Admin apps can send `CMD_*` messages to modify database state. Regular apps are 
 
 ### `[facade]`
 
-Settings for facade renderers (rapture, waxeye, etc.).
+Settings for facade renderers (rapture, waxeye, veneer, etc.).
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
+| `default` | string | (none) | Default facade for all sessions (path or DB-registered name) |
 | `font` | path | (empty) | Path to TTF/OTF font file |
 | `font_size` | int | `14` | Font size in pixels |
 
 **Example:**
 ```ini
 [facade]
+default = veneer
 font = /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
 font_size = 14
 ```
+
+The `default` key specifies which facade masqued uses for all sessions. Apps
+cannot request a specific facade — masqued controls all facade spawning. The
+value must be either:
+- A valid path to a facade binary (e.g. `/usr/local/bin/veneer`)
+- A name registered in the DB via `CMD_ADD_FACADE`
+
+If neither `--facade` CLI flag nor `[facade] default` is set, masqued errors
+at startup.
+
+CLI `--facade` overrides config `[facade] default`.
 
 If no font is configured or the path is invalid, facades fall back to the system default font.
 

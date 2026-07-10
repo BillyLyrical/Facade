@@ -12,8 +12,8 @@ handles logic.
 ```
 1. masque_bind_connect(uri)              # Connect to masqued
 2. masque_bind_hello(name, is_admin)     # Identify yourself
-3. masque_bind_register(bp, facade_pref) # Register blueprint
-4. [wait for tree]                       # on_done fires (via poll/drain)
+3. masque_bind_register(bp_text)          # Register blueprint
+4. [wait for tree]                       # surface_id becomes available
 5. [send vars/signals]                   # Update the UI
 6. [receive signals]                     # User clicked something
 7. masque_bind_disconnect()              # Clean up
@@ -41,7 +41,7 @@ int main(int argc, char **argv) {
     b = masque_bind_connect(uri);
     masque_bind_hello(b, "my-app", 0);
     masque_bind_on_signal(b, "quit", on_signal, NULL);
-    masque_bind_register(b, "App[Button[text(\"Hi\") onclick(\"quit\")]]", NULL);
+    masque_bind_register(b, "App[Button[text(\"Hi\") onclick(\"quit\")]]");
 
     while (1) {
         int rc = masque_bind_poll(b, 100);
