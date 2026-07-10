@@ -1,5 +1,5 @@
 /* config.c */
-/* INI-style config parser for ~/.masque/config */
+/* INI-style config parser for $MASQUE_HOME/config or ~/.masque/config */
 
 #define _POSIX_C_SOURCE 200809L
 #include "config.h"
@@ -17,28 +17,46 @@ static char *trim(char *s) {
 	return s;
 }
 
+const char *masque_home(void) {
+	const char *home = getenv("MASQUE_HOME");
+	if (home && *home) return home;
+	const char *h = getenv("HOME");
+	if (!h) h = "/tmp";
+	static char buf[512];
+	snprintf(buf, sizeof(buf), "%s/.masque", h);
+	return buf;
+}
+
 masque_config_t *config_load(const char *path) {
 	masque_config_t *cfg = calloc(1, sizeof(*cfg));
 	if (!cfg) return NULL;
 
-	/* defaults */
-	const char *home = getenv("HOME");
-	if (!home) home = "/tmp";
+	/* defaults from MASQUE_HOME */
+	const char *home = masque_home();
 
 	char buf[512];
-	snprintf(buf, sizeof(buf), "unix://%s/.masque/sock/broker.sock", home);
+	snprintf(buf, sizeof(buf), "unix://%s/sock/broker.sock", home);
 	cfg->listen_uri = strdup(buf);
 
-	snprintf(buf, sizeof(buf), "unix://%s/.masque/sock/face.sock", home);
+	snprintf(buf, sizeof(buf), "unix://%s/sock/face.sock", home);
 	cfg->face_uri = strdup(buf);
 
-	snprintf(buf, sizeof(buf), "%s/.masque/db/broker.db", home);
+	snprintf(buf, sizeof(buf), "%s/db/broker.db", home);
 	cfg->db_path = strdup(buf);
 
-	snprintf(buf, sizeof(buf), "%s/.masque/blueprints", home);
+	snprintf(buf, sizeof(buf), "%s/blueprints", home);
 	cfg->blueprint_dir = strdup(buf);
 
 	cfg->admin_list = strdup("");
+	cfg->font_path = strdup("");
+	cfg->font_size = 14;
+
+	/* If no explicit path, derive from MASQUE_HOME */
+	char default_path[512];
+	if (!path || !*path) {
+		snprintf(default_path, sizeof(default_path), "%s/config", home);
+		path = default_path;
+	}
 
 	FILE *f = fopen(path, "r");
 	if (!f) {
@@ -79,6 +97,9 @@ masque_config_t *config_load(const char *path) {
 			else if (strcmp(key, "password") == 0) { free(cfg->password); cfg->password = strdup(val); }
 		} else if (strcmp(section, "prefs") == 0) {
 			if (strcmp(key, "admin") == 0) { free(cfg->admin_list); cfg->admin_list = strdup(val); }
+		} else if (strcmp(section, "facade") == 0) {
+			if (strcmp(key, "font") == 0) { free(cfg->font_path); cfg->font_path = strdup(val); }
+			else if (strcmp(key, "font_size") == 0) { cfg->font_size = atoi(val); }
 		}
 	}
 
@@ -96,6 +117,7 @@ void config_free(masque_config_t *cfg) {
 	free(cfg->login);
 	free(cfg->password);
 	free(cfg->admin_list);
+	free(cfg->font_path);
 	free(cfg);
 }
 
@@ -112,6 +134,8 @@ const char *config_get(masque_config_t *cfg, const char *section, const char *ke
 		if (strcmp(key, "password") == 0) return cfg->password;
 	} else if (strcmp(section, "prefs") == 0) {
 		if (strcmp(key, "admin") == 0) return cfg->admin_list;
+	} else if (strcmp(section, "facade") == 0) {
+		if (strcmp(key, "font") == 0) return cfg->font_path;
 	}
 
 	return NULL;

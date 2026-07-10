@@ -25,3 +25,5 @@ test_cbind
 test_ipc
 Thumbs.db
 waxeye
+# Dev tree
+tmp/

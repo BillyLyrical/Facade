@@ -3,12 +3,16 @@
 
 #include <stdio.h>
 #include <stdarg.h>
+#include <time.h>
 
 /*
  * Compile-time control:
  *   MASQUE_LOG_LEVEL  0=off 1=error 2=warn 3=info 4=debug 5=trace
  *   MASQUE_LOG_COLOR  1=ANSI colors (default), 0=plain
  *   MASQUE_LOG_FILE   define to enable file logging
+ *   MASQUE_LOG_TIME   1=prepend microsecond timestamps
+ *   MASQUE_LOG_IPC    1=enable log_ipc() messages (send/recv/drain)
+ *   MASQUE_LOG_OPS    1=enable log_ops() messages (opcode emit/parse)
  */
 
 #ifndef MASQUE_LOG_LEVEL
@@ -17,6 +21,18 @@
 
 #ifndef MASQUE_LOG_COLOR
 #define MASQUE_LOG_COLOR 1
+#endif
+
+#ifndef MASQUE_LOG_TIME
+#define MASQUE_LOG_TIME 0
+#endif
+
+#ifndef MASQUE_LOG_IPC
+#define MASQUE_LOG_IPC 0
+#endif
+
+#ifndef MASQUE_LOG_OPS
+#define MASQUE_LOG_OPS 0
 #endif
 
 #define MASQUE_LVL_OFF   0
@@ -82,6 +98,18 @@ static void masque_log_write(int level, const char *file, int line,
 		color = "\033[90m";
 #endif
 		break;
+	case 6:
+		lname = "IPC";
+#if MASQUE_LOG_COLOR
+		color = "\033[35m";
+#endif
+		break;
+	case 7:
+		lname = "OPS";
+#if MASQUE_LOG_COLOR
+		color = "\033[36m";
+#endif
+		break;
 	default:
 		lname = "???";
 #if MASQUE_LOG_COLOR
@@ -91,9 +119,23 @@ static void masque_log_write(int level, const char *file, int line,
 	}
 
 #if MASQUE_LOG_COLOR
+#if MASQUE_LOG_TIME
+	struct timespec ts;
+	clock_gettime(CLOCK_MONOTONIC, &ts);
+	fprintf(stderr, "\033[90m%ld.%06ld\033[0m %s[%s]\033[0m %s:%d: ",
+	        (long)ts.tv_sec, ts.tv_nsec / 1000, color, lname, file, line);
+#else
 	fprintf(stderr, "%s[%s]\033[0m %s:%d: ", color, lname, file, line);
+#endif
+#else
+#if MASQUE_LOG_TIME
+	struct timespec ts;
+	clock_gettime(CLOCK_MONOTONIC, &ts);
+	fprintf(stderr, "%ld.%06ld [%s] %s:%d: ",
+	        (long)ts.tv_sec, ts.tv_nsec / 1000, lname, file, line);
 #else
 	fprintf(stderr, "[%s] %s:%d: ", lname, file, line);
+#endif
 #endif
 
 	va_list ap;
@@ -105,7 +147,14 @@ static void masque_log_write(int level, const char *file, int line,
 
 #ifdef MASQUE_LOG_FILE
 	if (masque_log_fp) {
+#if MASQUE_LOG_TIME
+		struct timespec fts;
+		clock_gettime(CLOCK_MONOTONIC, &fts);
+		fprintf(masque_log_fp, "%ld.%06ld [%s] %s:%d: ",
+		        (long)fts.tv_sec, fts.tv_nsec / 1000, lname, file, line);
+#else
 		fprintf(masque_log_fp, "[%s] %s:%d: ", lname, file, line);
+#endif
 		va_start(ap, fmt);
 		vfprintf(masque_log_fp, fmt, ap);
 		va_end(ap);
@@ -160,6 +209,22 @@ static void masque_log_write(int level, const char *file, int line,
 #define DBG_ENTER(fn)   ((void)0)
 #define DBG_LEAVE(fn)   ((void)0)
 #define DBG_DUMP(ptr,n) ((void)0)
+#endif
+
+/* --- IPC event logging (gated by MASQUE_LOG_IPC) --- */
+
+#if MASQUE_LOG_IPC
+#define log_ipc(...) masque_log_write(6, __FILE__, __LINE__, __VA_ARGS__)
+#else
+#define log_ipc(...) ((void)0)
+#endif
+
+/* --- OPS event logging (gated by MASQUE_LOG_OPS) --- */
+
+#if MASQUE_LOG_OPS
+#define log_ops(...) masque_log_write(7, __FILE__, __LINE__, __VA_ARGS__)
+#else
+#define log_ops(...) ((void)0)
 #endif
 
 #endif /* MASQUE_LOG_H */

@@ -1,205 +1,235 @@
-# libmasque-face.so — Facade-Side Library
+# libmasque-face — Facade-Facing Library
 
 ## Overview
 
-Facade-facing shared library. Hides all protocol complexity — 3rd party facade devs
-get a clean, callback-driven API.
-
-Mirrors libmasque-bind.so in philosophy: complexity inside, simplicity outside.
+`libmasque-face.so` is the facade-facing library that handles communication with masqued and apps. Facades never touch raw sockets — they use this library's C API.
 
 ## Architecture
 
 ```
-MASQUED ──FACE socket──▶ face_cmd.c (commands: NEW_SURFACE, VAR_SET, SIGNAL)
-                              │
-                              ▼
-                         face_tree.c (parse binary tree → staged callbacks)
-                              │
-                              ▼
-                         face.c (glue: poll, drain, surface mgmt, send)
-                              │
-                              ▼
-                         face_data.c (app connections: signals, vars)
-                              │
-                              ▼
-                         Facade (your code: on_widget, on_prop, on_done, render)
+┌─────────────┐     ┌─────────────┐     ┌─────────────┐
+│   masqued   │────▶│   FACE      │◀────│   App A     │
+│             │     │  (facade)   │     │  (direct)   │
+│  libface    │     │  libface    │     │  libbind    │
+└─────────────┘     └─────────────┘     └─────────────┘
 ```
 
-## Two Channels
+### Two Channels
 
-| Channel | File | Connection | Purpose |
-|---------|------|------------|---------|
-| Command | face_cmd.c | MASQUED FACE socket | Receive NEW_SURFACE, VAR_SET, SIGNAL, CLOSE_SURFACE |
-| Data | face_data.c | App UDS (app_srv) | Accept app connections, receive signals/vars from apps |
+The library manages two IPC connections:
 
-`drain()` reads both channels in a loop — no deadlocks, no stalls, no spins.
+1. **Command channel** (`conn`): Connects to masqued's FACE socket. Receives INIT, NEW_SURFACE, CLOSE_SURFACE, VAR_SET, SIGNAL messages.
+2. **Data channel** (`app_srv`): Listens for app connections. Receives signals and vars from apps after handoff.
 
-## Quick Start
-
-```c
-#include "face.h"
-
-static void on_widget(uint16_t sid, int32_t type, uint32_t node_id, void *ud) {
-    /* Widget dispatched — type is opcode, node_id is unique ID */
-}
-
-static void on_prop(uint16_t sid, uint32_t node_id, int32_t prop_key,
-                    uint8_t type, const void *val, uint16_t len, void *ud) {
-    /* Property value dispatched — prop_key is PROP_TEXT, PROP_WIDTH, etc. */
-}
-
-static void on_done(uint16_t sid, void *ud) {
-    /* Tree fully parsed — run your opcode dispatch table to build the view */
-}
-
-int main(int argc, char **argv) {
-    uint32_t session_id = atoi(argv[1]);
-    masque_face_conn_t *f = masque_face_connect("unix:///tmp/masqued-face.sock", session_id);
-
-    uint32_t widgets[] = { 3, 5, 6, 7, 8 }; /* Window, Box, Label, Button, Entry */
-    masque_face_set_capabilities(f, widgets, 5, NULL, 0);
-    masque_face_hello(f, "unix:///tmp/my-facade.sock");
-
-    masque_face_on_widget(f, on_widget, NULL);
-    masque_face_on_prop(f, on_prop, NULL);
-    masque_face_on_done(f, on_done, NULL);
-
-    while (running) {
-        masque_face_poll(f, 16);
-        masque_face_drain(f);
-        /* render all active surfaces */
-    }
-
-    masque_face_disconnect(f);
-}
-```
-
-## Callbacks
-
-All callbacks receive `surface_id` as first param — identifies which surface:
-
-| Callback | When | Data |
-|----------|------|------|
-| `on_widget` | Widget node in tree | widget_type (opcode), node_id |
-| `on_prop` | Property on widget | prop_key (opcode), type, val, val_len |
-| `on_bind` | Var binding on widget | prop_key, bind_type, var_name |
-| `on_done` | Tree fully parsed | — (run your dispatch table) |
-| `on_var` | Variable update from MASQUED/app | node_id, prop_key, type, val |
-| `on_signal` | Signal from MASQUED/app | name, type, val |
-| `on_log` | Diagnostic log | level, msg |
-
-## Opcode Dispatch Table
-
-In `on_done`, run your dispatch table to construct the view:
-
-```c
-typedef void (*WidgetRenderer)(uint32_t node_id, void *ctx);
-static WidgetRenderer render_table[] = {
-    [3]  = render_window,   /* WIDGET_WINDOW */
-    [5]  = render_box,      /* WIDGET_BOX */
-    [6]  = render_label,    /* WIDGET_LABEL */
-    [7]  = render_button,   /* WIDGET_BUTTON */
-    [8]  = render_entry,    /* WIDGET_ENTRY */
-};
-
-static void on_done(uint16_t sid, void *ud) {
-    /* Staged tree is ready — iterate and dispatch */
-    for (uint32_t i = 0; i < staged_node_count; i++) {
-        int32_t type = staged_nodes[i].widget_type;
-        if (type >= 0 && type < 32 && render_table[type])
-            render_table[type](staged_nodes[i].node_id, ctx);
-    }
-}
-```
-
-## Send to App
-
-```c
-masque_face_send_signal_string(f, surface_id, "clicked", "ok");
-masque_face_send_var_int(f, surface_id, "count", 42);
-masque_face_send_signal_none(f, surface_id, "close");
-```
-
-## Binding Introspection
-
-After `on_done`, query bindings to find which widgets are bound to which vars:
-
-```c
-uint32_t count = face_binding_count(f, surface_id);
-for (uint32_t i = 0; i < count; i++) {
-    face_binding_t *b = face_binding_at(f, surface_id, i);
-    printf("var '%s' → node %u prop %d\n",
-           face_binding_var_name(b),
-           face_binding_node_id(b),
-           face_binding_prop_key(b));
-}
-```
-
-## Event Loop
-
-```c
-while (running) {
-    masque_face_poll(f, 16);   /* wait up to 16ms */
-    masque_face_drain(f);       /* process all available messages */
-    /* render */
-}
-```
-
-- `poll()` monitors both MASQUED and app connections
-- `drain()` reads all available messages from both channels
-- Non-blocking — never blocks, never spins
-- No var queue, no flush — var updates dispatch immediately
-
-## Files
+## Lifecycle
 
 ```
-src/face/
-├── face.h             # Public API
-├── face_internal.h    # Struct internals
-├── face.c             # Core: connect, poll, drain, surface mgmt, send
-├── face_cmd.c         # MASQUED channel: dispatch_cmd, drain_cmd
-├── face_data.c        # App channel: dispatch_app, drain_data
-├── face_tree.c        # Widget tree parser (binary → staged callbacks)
-├── Makefile
-└── plan.md
+1. masque_face_connect(uri, session_id)  # Connect to masqued
+2. masque_face_hello(listen_uri)         # Start listening for apps
+3. masque_face_drain()                   # Wait for NEW_SURFACE
+4. [on_widget/on_prop/on_done callbacks] # Tree arrives
+5. masque_face_ready(surface_id)         # Tell masqued we're ready
+6. [send/receive signals/vars]           # Direct communication with apps
+7. masque_face_disconnect()              # Clean up
 ```
 
 ## API Reference
 
 ### Connection
-- `masque_face_connect(uri, session_id)` — connect to MASQUED FACE socket
-- `masque_face_disconnect(f)` — disconnect and free
-- `masque_face_fd(f)` — get fd for external poll
+
+```c
+masque_face_conn_t *masque_face_connect(const char *masqued_uri, uint32_t session_id);
+void                masque_face_disconnect(masque_face_conn_t *f);
+int                 masque_face_fd(const masque_face_conn_t *f);
+```
+
+- `masqued_uri`: URI of masqued's FACE socket
+- `session_id`: Session ID from INIT message
+- Returns `NULL` on failure
 
 ### Lifecycle
-- `masque_face_hello(f, listen_uri)` — send FACE_HELLO, create app listener
-- `masque_face_ready(f, surface_id)` — notify MASQUED surface is ready
-- `masque_face_close(f, surface_id)` — close surface
 
-### Capabilities
-- `masque_face_set_capabilities(f, widgets, count, props, count)` — set supported widgets/props
+```c
+int masque_face_hello(masque_face_conn_t *f, const char *listen_uri);
+int masque_face_ready(masque_face_conn_t *f, uint16_t surface_id);
+int masque_face_close(masque_face_conn_t *f, uint16_t surface_id);
+```
+
+- `masque_face_hello()`: Start listening for app connections on `listen_uri`
+- `masque_face_ready()`: Tell masqued the surface is built and ready
+- `masque_face_close()`: Close a surface (called when masqued sends CLOSE_SURFACE)
 
 ### Callbacks
-- `masque_face_on_widget(f, fn, ud)` — register widget callback
-- `masque_face_on_prop(f, fn, ud)` — register property callback
-- `masque_face_on_bind(f, fn, ud)` — register binding callback
-- `masque_face_on_done(f, fn, ud)` — register done callback
-- `masque_face_on_var(f, fn, ud)` — register var update callback
-- `masque_face_on_signal(f, fn, ud)` — register signal callback
-- `masque_face_set_log(f, fn, ud)` — register log callback
 
-### Send
-- `masque_face_send_var(f, sid, name, type, val)` — send var to app
-- `masque_face_send_signal(f, sid, name, type, val)` — send signal to app
-- Typed wrappers: `send_var_string/int/float/bool`, `send_signal_string/int/none`
+Register callbacks before calling `hello()`:
+
+```c
+masque_face_on_widget(f, on_widget_fn, ud);
+masque_face_on_prop(f, on_prop_fn, ud);
+masque_face_on_bind(f, on_bind_fn, ud);
+masque_face_on_done(f, on_done_fn, ud);
+masque_face_on_var(f, on_var_fn, ud);
+masque_face_on_signal(f, on_signal_fn, ud);
+masque_face_set_log(f, on_log_fn, ud);
+```
+
+#### Widget Callback
+
+```c
+void on_widget(uint16_t surface_id, int32_t widget_type,
+               uint32_t node_id, uint8_t child_count,
+               const uint32_t *child_ids, void *ud);
+```
+
+Called for each widget in the tree. The `widget_type` is the opcode (see `opcodes.h`). The `child_ids` are node IDs of children.
+
+#### Property Callback
+
+```c
+void on_prop(uint16_t surface_id, uint32_t node_id,
+             int32_t prop_key, uint8_t type,
+             const void *val, uint16_t val_len, void *ud);
+```
+
+Called for each property on a widget. The `prop_key` is the property opcode (see `opcodes.h`).
+
+#### Bind Callback
+
+```c
+void on_bind(uint16_t surface_id, uint32_t node_id,
+             int32_t prop_key, uint8_t bind_type,
+             const char *var_name, void *ud);
+```
+
+Called for each variable binding in the tree. The `var_name` is the name of the bound variable.
+
+#### Done Callback
+
+```c
+void on_done(uint16_t surface_id, void *ud);
+```
+
+Called when the entire tree has been parsed. The facade can now run its dispatch table.
+
+### Sending
+
+Send signals and vars to connected apps:
+
+```c
+/* Typed convenience wrappers */
+masque_face_send_signal_string(f, surface_id, "clicked", "ok");
+masque_face_send_signal_int(f, surface_id, "count", 42);
+masque_face_send_signal_none(f, surface_id, "refresh");
+
+masque_face_send_var_string(f, surface_id, "label", "Hello");
+masque_face_send_var_int(f, surface_id, "count", 42);
+masque_face_send_var_float(f, surface_id, "ratio", 3.14);
+masque_face_send_var_bool(f, surface_id, "enabled", 1);
+
+/* Log to masqued */
+masque_face_send_log(f, LOG_LEVEL_INFO, "surface ready");
+```
 
 ### Event Loop
-- `masque_face_poll(f, timeout_ms)` — wait for events
-- `masque_face_drain(f)` — process all available messages
+
+```c
+/* Poll-based */
+while (running) {
+    int rc = masque_face_poll(f, 100);
+    if (rc < 0) break;
+}
+
+/* Drain-based */
+masque_face_drain(f);  /* process all pending events */
+```
+
+### Surface Info
+
+```c
+void *masque_face_surface_data(const masque_face_conn_t *f, uint16_t surface_id);
+int   masque_face_surface_active(const masque_face_conn_t *f, uint16_t surface_id);
+```
+
+- `masque_face_surface_data()`: Get user data attached to a surface
+- `masque_face_surface_active()`: Check if a surface is still active
 
 ### Binding Introspection
-- `face_binding_count(f, sid)` — number of bindings on surface
-- `face_binding_at(f, sid, idx)` — get binding by index
-- `face_binding_var_name(b)` — binding's variable name
-- `face_binding_node_id(b)` — bound widget's node_id
-- `face_binding_prop_key(b)` — bound property key
+
+After the tree arrives, inspect bindings:
+
+```c
+uint32_t count = face_binding_count(f, surface_id);
+for (uint32_t i = 0; i < count; i++) {
+    face_binding_t *b = face_binding_at(f, surface_id, i);
+    const char *var = face_binding_var_name(b);
+    uint32_t node = face_binding_node_id(b);
+    int32_t prop = face_binding_prop_key(b);
+    /* ... */
+}
+```
+
+## Value Types
+
+| Type | Tag | Value Format |
+|------|-----|--------------|
+| String | `TAG_STRING` (1) | `const char *` |
+| Int | `TAG_INT` (2) | `int32_t *` (8 bytes) |
+| Float | `TAG_FLOAT` (3) | `double *` (8 bytes) |
+| Bool | `TAG_BOOL` (4) | `uint8_t *` (1 byte) |
+
+## Example: Minimal Facade
+
+```c
+#include "face.h"
+#include <stdio.h>
+#include <unistd.h>
+
+static masque_face_conn_t *face;
+static RaptureTree tree;
+
+void on_widget(uint16_t sid, int32_t wtype, uint32_t nid,
+               uint8_t child_count, const uint32_t *child_ids, void *ud) {
+    /* Build your widget tree from callbacks */
+    printf("widget type=%d node=%u children=%d\n", wtype, nid, child_count);
+}
+
+void on_done(uint16_t sid, void *ud) {
+    printf("tree ready, sending FACE_READY\n");
+    masque_face_ready(face, sid);
+}
+
+int main(int argc, char **argv) {
+    const char *uri = argv[1];
+    uint32_t session_id = atoi(argv[2]);
+
+    face = masque_face_connect(uri, session_id);
+    if (!face) return 1;
+
+    masque_face_on_widget(face, on_widget, NULL);
+    masque_face_on_done(face, on_done, NULL);
+
+    masque_face_hello(face, "unix:///tmp/my-facade.sock");
+
+    while (1) {
+        masque_face_drain(face);
+        usleep(10000);
+    }
+
+    masque_face_disconnect(face);
+    return 0;
+}
+```
+
+## Thread Safety
+
+`libmasque-face` is **not** thread-safe. Use from a single thread only. For multi-threaded facades, use a mutex around the `masque_face_conn_t` handle.
+
+## Building
+
+```bash
+cd masque/src/face
+make
+cp libmasque-face.so ~/.masque/lib/
+```
+
+Links against: `libipc.a` (com/), NNG (`libnng`).

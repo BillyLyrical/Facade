@@ -2,7 +2,7 @@ CC      ?= gcc
 CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2
 NNG_DIR ?= /home/masque/dev/nng
 
-CFLAGS  += -I.. -I$(NNG_DIR)/include -DMASQUE_LOG_IPC=1 -D_POSIX_C_SOURCE=199309L
+CFLAGS  += -I.. -I$(NNG_DIR)/include -DMASQUE_LOG_IPC=1 -DMASQUE_LOG_OPS=1 -D_POSIX_C_SOURCE=199309L
 LDFLAGS += -L../com -lipc -L$(NNG_DIR)/build -lnng -lpthread
 
 OBJS = masqued.o session.o admin.o spawn.o i18n/i18n.o main.o

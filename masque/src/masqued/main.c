@@ -5,6 +5,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "masqued.h"
 #include "../log.h"
+#include "../config/config.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -49,37 +50,29 @@ int main(int argc, char **argv) {
 		}
 	}
 
-	if (!config_path) {
-		const char *home = getenv("HOME");
-		if (!home) home = "/tmp";
-		char buf[512];
-		snprintf(buf, sizeof(buf), "%s/.masque/config", home);
-		config_path = strdup(buf);
-	}
-
+	/* config_load derives from MASQUE_HOME if no explicit path */
 	masque_config_t *cfg = config_load(config_path);
 	if (!cfg) {
-		log_error("failed to load config: %s", config_path);
+		log_error("failed to load config: %s", config_path ? config_path : "(default)");
 		return 1;
 	}
 
-	const char *home = getenv("HOME");
-	if (!home) home = "/tmp";
+	const char *home = masque_home();
 
 	char log_dir[512];
-	snprintf(log_dir, sizeof(log_dir), "%s/.masque/log", home);
+	snprintf(log_dir, sizeof(log_dir), "%s/log", home);
 	mkdir_p(log_dir, 0755);
 
 	char log_path[512];
-	snprintf(log_path, sizeof(log_path), "%s/.masque/log/masqued.log", home);
+	snprintf(log_path, sizeof(log_path), "%s/log/masqued.log", home);
 	log_init(log_path);
 
 	char sock_dir[512];
-	snprintf(sock_dir, sizeof(sock_dir), "%s/.masque/sock", home);
+	snprintf(sock_dir, sizeof(sock_dir), "%s/sock", home);
 	mkdir_p(sock_dir, 0755);
 
 	char db_dir[512];
-	snprintf(db_dir, sizeof(db_dir), "%s/.masque/db", home);
+	snprintf(db_dir, sizeof(db_dir), "%s/db", home);
 	mkdir_p(db_dir, 0755);
 
 	const char *face_path = cfg->face_uri;
@@ -112,7 +105,7 @@ int main(int argc, char **argv) {
 		return 1;
 	}
 
-	log_info("masqued running");
+	log_info("masqued running (home=%s)", home);
 
 	while (1) {
 		int rc = masqued_poll(m, 100);

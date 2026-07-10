@@ -154,7 +154,7 @@ int masqued_handle_register(masqued_t *m, int handle,
 	const char *bp = read_str(payload, len, &off);
 	if (bp) {
 		/* Heuristic: if it looks like a path or has newlines, it's text */
-		if (strchr(bp, '/') || strchr(bp, '\n')) {
+		if (strchr(bp, '/') || strchr(bp, '\n') || strchr(bp, '[')) {
 			s->bp_text = strdup(bp);
 			log_debug("REGISTER: session %u blueprint=text (%zu bytes)",
 			          s->id, strlen(bp));

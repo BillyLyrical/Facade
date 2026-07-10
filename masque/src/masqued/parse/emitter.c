@@ -5,6 +5,7 @@
 #include "../../log.h"
 #include <stdlib.h>
 #include <string.h>
+#include <stdio.h>
 
 /* Value type tags (from generated opcodes.h) */
 #ifndef TAG_END
@@ -30,6 +31,42 @@
 #ifndef WIDGET_BLUEPRINT
 #define WIDGET_BLUEPRINT -1
 #endif
+
+/* OPS logging helpers */
+static const char *ops_val_name(int type) {
+	switch (type) {
+	case 0: return "END";
+	case 1: return "STRING";
+	case 2: return "INT";
+	case 3: return "FLOAT";
+	case 4: return "BOOL";
+	case -1: return "BIND_STR";
+	case -2: return "BIND_INT";
+	case -3: return "BIND_FLOAT";
+	case -4: return "BIND_BOOL";
+	default: return "?";
+	}
+}
+
+static void log_ops_emit_node(uint32_t idx, int32_t opcode, uint32_t depth,
+                               uint32_t pos, uint32_t children, uint32_t props) {
+	log_ops("Emit [%u] widget=%d depth=%u pos=%u children=%u props=%u",
+	        idx, opcode, depth, pos, children, props);
+}
+
+static void log_ops_emit_prop(int32_t key, int type, const char *val) {
+	log_ops("Emit   prop key=%d %s%s%s", key, ops_val_name(type),
+	        val ? "='" : "", val ? val : "");
+}
+
+static void log_ops_emit_child(uint32_t parent_idx, int32_t parent_op,
+                                uint32_t child_num, uint32_t child_idx) {
+	log_ops("Emit [%u] widget=%d child[%u]=%u", parent_idx, parent_op, child_num, child_idx);
+}
+
+static void log_ops_emit_done(uint32_t idx, int32_t opcode, uint32_t bytes) {
+	log_ops("Emit [%u] widget=%d emitted=%u bytes", idx, opcode, bytes);
+}
 
 typedef struct {
 	uint8_t *data;
@@ -90,26 +127,33 @@ static void buf_write_string(Buf *b, const char *s) {
 static void write_property(Buf *b, const MasqueProperty *prop) {
 	buf_write_i32(b, -prop->opcode);
 
+	char val_buf[64] = {0};
+
 	switch (prop->val.type) {
 	case MASQUE_VAL_INT:
 		buf_write_tag(b, TAG_INT);
 		buf_write_i64(b, prop->val.as.i);
+		snprintf(val_buf, sizeof(val_buf), "%lld", (long long)prop->val.as.i);
 		break;
 	case MASQUE_VAL_FLOAT:
 		buf_write_tag(b, TAG_FLOAT);
 		buf_write_f64(b, prop->val.as.f);
+		snprintf(val_buf, sizeof(val_buf), "%f", prop->val.as.f);
 		break;
 	case MASQUE_VAL_BOOL:
 		buf_write_tag(b, TAG_BOOL);
 		buf_write(b, &prop->val.as.b, 1);
+		snprintf(val_buf, sizeof(val_buf), "%d", prop->val.as.b);
 		break;
 	case MASQUE_VAL_STRING:
 		buf_write_tag(b, TAG_STRING);
 		buf_write_string(b, prop->val.as.s);
+		snprintf(val_buf, sizeof(val_buf), "'%s'", prop->val.as.s ? prop->val.as.s : "");
 		break;
 	case MASQUE_VAL_BINDING:
 		buf_write_tag(b, TAG_BIND_STRING);
 		buf_write_string(b, prop->val.as.binding.var_name);
+		snprintf(val_buf, sizeof(val_buf), "var='%s'", prop->val.as.binding.var_name);
 		if (prop->val.as.binding.has_default) {
 			switch (prop->val.as.binding.default_type) {
 			case MASQUE_VAL_STRING:
@@ -140,35 +184,49 @@ static void write_property(Buf *b, const MasqueProperty *prop) {
 		buf_write_tag(b, TAG_END);
 		break;
 	}
+
+	log_ops_emit_prop(prop->opcode, prop->val.type, val_buf[0] ? val_buf : NULL);
 }
 
 /* --- Write a node and its descendants (pre-order) --- */
 
-static void write_node(Buf *b, const MasqueTree *tree, uint32_t node_idx) {
+static void write_node(Buf *b, const MasqueTree *tree, uint32_t node_idx, uint32_t depth) {
 	const MasqueNode *node = &tree->nodes[node_idx];
 
 	/* Blueprint is compile-time only — skip it, emit children */
 	if (node->opcode == WIDGET_BLUEPRINT) {
+		log_ops("Emit [%u] BLUEPRINT depth=%u (skip, emit %u children)", node_idx, depth, node->child_count);
 		for (uint32_t i = 0; i < node->child_count; i++)
-			write_node(b, tree, tree->children[node->child_start + i]);
+			write_node(b, tree, tree->children[node->child_start + i], depth + 1);
 		return;
 	}
 
 	/* Widget opcode */
+	uint32_t emit_pos = b->size;
 	buf_write_i32(b, node->opcode);
 
+	log_ops_emit_node(node_idx, node->opcode, depth, emit_pos, node->child_count, 0);
+
 	/* Properties */
+	uint32_t prop_count = 0;
 	for (uint32_t i = 0; i < tree->prop_count; i++) {
-		if (tree->props[i].node_idx == node_idx)
+		if (tree->props[i].node_idx == node_idx) {
 			write_property(b, &tree->props[i]);
+			prop_count++;
+		}
 	}
 
 	/* Children */
-	for (uint32_t i = 0; i < node->child_count; i++)
-		write_node(b, tree, tree->children[node->child_start + i]);
+	for (uint32_t i = 0; i < node->child_count; i++) {
+		uint32_t child_idx = tree->children[node->child_start + i];
+		log_ops_emit_child(node_idx, node->opcode, i, child_idx);
+		write_node(b, tree, child_idx, depth + 1);
+	}
 
 	/* Terminator */
 	buf_write_i32(b, 0);
+
+	log_ops_emit_done(node_idx, node->opcode, b->size - emit_pos);
 }
 
 /* --- Public API --- */
@@ -179,7 +237,9 @@ MasqueStream masque_emit(MasqueTree *tree) {
 
 	Buf body;
 	buf_init(&body);
-	write_node(&body, tree, tree->root_idx);
+	log_ops("Emit start root_idx=%u node_count=%u", tree->root_idx, tree->node_count);
+	write_node(&body, tree, tree->root_idx, 0);
+	log_ops("Emit done total=%u bytes", body.size);
 
 	result.bytes = body.data;
 	result.size = body.size;

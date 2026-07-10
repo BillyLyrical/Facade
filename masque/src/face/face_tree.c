@@ -5,6 +5,7 @@
 #include "../log.h"
 #include <stdlib.h>
 #include <string.h>
+#include <stdio.h>
 
 #define FACE_MAX_NODES 512
 #define FACE_MAX_PROPS_PER_NODE 32
@@ -31,6 +32,42 @@ typedef struct {
 } staged_tree_t;
 
 static staged_tree_t g_staged;
+
+/* OPS logging helpers */
+static const char *ops_tag_name(int8_t tag) {
+	switch (tag) {
+	case 0: return "END";
+	case 1: return "STRING";
+	case 2: return "INT";
+	case 3: return "FLOAT";
+	case 4: return "BOOL";
+	case -1: return "BIND_STR";
+	case -2: return "BIND_INT";
+	case -3: return "BIND_FLOAT";
+	case -4: return "BIND_BOOL";
+	default: return "?";
+	}
+}
+
+static void log_ops_parse_node(uint32_t idx, int32_t opcode, uint32_t depth,
+                                uint32_t off, uint32_t children, uint32_t props) {
+	log_ops("Parse [%u] widget=%d depth=%u off=%u children=%u props=%u",
+	        idx, opcode, depth, off, children, props);
+}
+
+static void log_ops_parse_prop(int32_t key, int type, const char *val) {
+	log_ops("Parse   prop key=%d %s%s%s", key, ops_tag_name(type),
+	        val ? "='" : "", val ? val : "");
+}
+
+static void log_ops_parse_child(uint32_t parent_idx, int32_t parent_op,
+                                 uint32_t child_num, uint32_t child_idx) {
+	log_ops("Parse [%u] widget=%d child[%u]=%u", parent_idx, parent_op, child_num, child_idx);
+}
+
+static void log_ops_parse_done(uint32_t idx, int32_t opcode, uint32_t children, uint32_t props) {
+	log_ops("Parse [%u] widget=%d done children=%u props=%u", idx, opcode, children, props);
+}
 
 /* --- Read helpers --- */
 
@@ -71,7 +108,10 @@ static int parse_node(staged_tree_t *tree, const uint8_t *data,
 	node->widget_type = wopcode;
 	node->node_id = tree->node_count;
 	node->surface_id = tree->surface_id;
+	uint32_t my_idx = tree->node_count;
 	tree->node_count++;
+
+	log_ops_parse_node(my_idx, wopcode, depth, *offset - 4, 0, 0);
 
 	/* Parse properties */
 	while (*offset < data_len) {
@@ -108,6 +148,8 @@ static int parse_node(staged_tree_t *tree, const uint8_t *data,
 		node->prop_keys[pi] = -popcode;
 		node->prop_types[pi] = (uint8_t)tag;
 
+		char val_buf[64] = {0};
+
 		switch (tag) {
 		case TAG_STRING:
 			if (*offset >= data_len) return -1;
@@ -118,6 +160,7 @@ static int parse_node(staged_tree_t *tree, const uint8_t *data,
 				if (*offset >= data_len) return -1;
 				(*offset)++;
 				node->prop_val_lens[pi] = slen;
+				snprintf(val_buf, sizeof(val_buf), "'%.*s'", slen, (const char *)node->prop_vals[pi]);
 			}
 			break;
 		case TAG_INT:
@@ -127,6 +170,7 @@ static int parse_node(staged_tree_t *tree, const uint8_t *data,
 				int_buf = read_i64(data + *offset);
 				node->prop_vals[pi] = &int_buf;
 				node->prop_val_lens[pi] = 8;
+				snprintf(val_buf, sizeof(val_buf), "%lld", (long long)int_buf);
 			}
 			*offset += 8;
 			break;
@@ -137,6 +181,7 @@ static int parse_node(staged_tree_t *tree, const uint8_t *data,
 				float_buf = read_f64(data + *offset);
 				node->prop_vals[pi] = &float_buf;
 				node->prop_val_lens[pi] = 8;
+				snprintf(val_buf, sizeof(val_buf), "%f", float_buf);
 			}
 			*offset += 8;
 			break;
@@ -147,6 +192,7 @@ static int parse_node(staged_tree_t *tree, const uint8_t *data,
 				bool_buf = data[*offset];
 				node->prop_vals[pi] = &bool_buf;
 				node->prop_val_lens[pi] = 1;
+				snprintf(val_buf, sizeof(val_buf), "%d", bool_buf);
 			}
 			(*offset)++;
 			break;
@@ -154,9 +200,12 @@ static int parse_node(staged_tree_t *tree, const uint8_t *data,
 		case TAG_BIND_FLOAT: case TAG_BIND_BOOL: {
 			/* Binding — skip var name + optional default */
 			if (*offset >= data_len) return -1;
+			uint32_t name_start = *offset;
 			while (*offset < data_len && data[*offset] != '\0') (*offset)++;
+			uint16_t name_len = *offset - name_start;
 			if (*offset >= data_len) return -1;
 			(*offset)++; /* skip null */
+			snprintf(val_buf, sizeof(val_buf), "var='%.*s'", name_len, (const char *)(data + name_start));
 			/* skip default value if present */
 			if (*offset < data_len) {
 				int8_t def_tag = (int8_t)data[*offset];
@@ -186,6 +235,7 @@ static int parse_node(staged_tree_t *tree, const uint8_t *data,
 			break;
 		}
 
+		log_ops_parse_prop(-popcode, tag, val_buf[0] ? val_buf : NULL);
 		node->prop_count++;
 	}
 
@@ -197,10 +247,13 @@ static int parse_node(staged_tree_t *tree, const uint8_t *data,
 		if (node->child_count >= 64) break;
 
 		uint32_t child_start = tree->node_count;
+		log_ops_parse_child(my_idx, wopcode, node->child_count, child_start);
 		if (parse_node(tree, data, data_len, offset, depth + 1) < 0)
 			return -1;
 		node->child_ids[node->child_count++] = child_start;
 	}
+
+	log_ops_parse_done(my_idx, wopcode, node->child_count, node->prop_count);
 
 	return 0;
 }
@@ -214,18 +267,23 @@ int face_parse_tree(masque_face_conn_t *f, uint16_t surface_id,
 	g_staged.node_count = 0;
 	g_staged.surface_id = surface_id;
 
+	log_ops("Parse start surface=%u len=%u", surface_id, len);
+
 	uint32_t offset = 0;
 	if (parse_node(&g_staged, data, len, &offset, 0) < 0) {
 		log_error("face: tree parse failed");
 		return MASQUE_FACE_ERR_TREE;
 	}
 
+	log_ops("Parse done nodes=%u", g_staged.node_count);
+
 	/* Stage 1: fire on_widget + on_prop + on_bind per node */
 	for (uint32_t i = 0; i < g_staged.node_count; i++) {
 		staged_node_t *node = &g_staged.nodes[i];
 
 		if (f->on_widget)
-			f->on_widget(surface_id, node->widget_type, node->node_id, f->widget_ud);
+			f->on_widget(surface_id, node->widget_type, node->node_id,
+			             node->child_count, node->child_ids, f->widget_ud);
 
 		for (uint8_t p = 0; p < node->prop_count; p++) {
 			int32_t key = node->prop_keys[p];

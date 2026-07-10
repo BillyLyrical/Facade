@@ -12,11 +12,15 @@ typedef struct {
 	char *password;
 	/* admin access */
 	char *admin_list;
+	/* facade */
+	char *font_path;
+	int   font_size;
 } masque_config_t;
 
 masque_config_t *config_load(const char *path);
 void             config_free(masque_config_t *cfg);
 const char      *config_get(masque_config_t *cfg, const char *section, const char *key);
 int              config_admin_allowed(masque_config_t *cfg, const char *logic_name);
+const char      *masque_home(void);
 
 #endif /* MASQUE_CONFIG_H */
