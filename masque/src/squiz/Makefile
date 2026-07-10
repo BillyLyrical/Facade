@@ -4,6 +4,7 @@ NNG_DIR ?= /home/masque/dev/nng
 
 CFLAGS  += -I.. -I$(NNG_DIR)/include -D_DEFAULT_SOURCE
 LDFLAGS += -L../com -lipc -L$(NNG_DIR)/build -lnng -lpthread
+LDFLAGS += -Wl,-rpath,$(HOME)/.masque/lib
 
 PARSE_OBJS = ../masqued/parse/parser.o ../masqued/parse/validate.o \
              ../masqued/parse/emitter.o ../masqued/parse/translate.o \

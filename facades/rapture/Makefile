@@ -11,6 +11,7 @@ CFLAGS  += -I$(CLAY_DIR) -I$(CLAY_DIR)/renderers/raylib -I$(RAYLIB_DIR) \
 LDFLAGS += -L../../masque/lib -lmasque-face -L../../masque/src/com -lipc \
            -L$(NNG_DIR)/build -lnng -lpthread -L$(RAYLIB_DIR) -lraylib \
            -lGL -lm -lpthread -ldl -lrt -lX11
+LDFLAGS += -Wl,-rpath,$(HOME)/.masque/lib
 
 .PHONY: all clean
 

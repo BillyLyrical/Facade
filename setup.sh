@@ -40,4 +40,69 @@ else
 	echo "$MASQUE_HOME/config already exists, skipping"
 fi
 
+# Pre-initialize DB (avoids glibc malloc corruption on fresh SQLite)
+DB="$MASQUE_HOME/db/masque.db"
+if [ ! -s "$DB" ]; then
+	sqlite3 "$DB" <<'SQL'
+CREATE TABLE IF NOT EXISTS blueprints (
+  logic_name TEXT NOT NULL, name TEXT NOT NULL, path TEXT NOT NULL,
+  source_lang TEXT DEFAULT 'en', created_at TEXT DEFAULT (datetime('now')),
+  PRIMARY KEY (logic_name, name)
+);
+CREATE TABLE IF NOT EXISTS facades (
+  id TEXT PRIMARY KEY, path TEXT NOT NULL, name TEXT,
+  capabilities_widget BLOB, capabilities_props BLOB,
+  is_default INTEGER DEFAULT 0, created_at TEXT DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS logic_registrations (
+  logic_name TEXT PRIMARY KEY, blueprint_name TEXT, blueprint_path TEXT,
+  facade_id TEXT, auto_launch INTEGER DEFAULT 0,
+  created_at TEXT DEFAULT (datetime('now'))
+);
+CREATE TABLE IF NOT EXISTS user_prefs (
+  facade_id TEXT, language TEXT DEFAULT 'en', PRIMARY KEY (facade_id)
+);
+CREATE TABLE IF NOT EXISTS translations (
+  source_lang TEXT NOT NULL, target_lang TEXT NOT NULL,
+  source_string TEXT NOT NULL, target_string TEXT NOT NULL,
+  is_global INTEGER DEFAULT 0,
+  PRIMARY KEY (source_lang, target_lang, source_string)
+);
+CREATE TABLE IF NOT EXISTS i18n (
+  symbol TEXT NOT NULL, language TEXT NOT NULL, output_string TEXT NOT NULL,
+  PRIMARY KEY (symbol, language)
+);
+CREATE TABLE IF NOT EXISTS surfaces (
+  surface_id INTEGER PRIMARY KEY, session_id INTEGER, app_name TEXT,
+  blueprint_name TEXT, created_at TEXT DEFAULT (datetime('now')),
+  last_used TEXT DEFAULT (datetime('now')), use_count INTEGER DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS recent_apps (
+  logic_name TEXT, bp_name TEXT, facade_id TEXT,
+  created_at TEXT DEFAULT (datetime('now')),
+  last_used TEXT DEFAULT (datetime('now')), use_count INTEGER DEFAULT 1
+);
+SQL
+	echo "initialized $DB"
+else
+	echo "$DB already exists, skipping init"
+fi
+
+# Install libs to $MASQUE_HOME/lib (RPATH on binaries points here)
+NNG_BUILD="${NNG_BUILD:-$HOME/dev/nng/build}"
+if [ -d "$NNG_BUILD" ]; then
+	for f in "$NNG_BUILD"/libnng.so*; do
+		[ -f "$f" ] && cp -u "$f" "$MASQUE_HOME/lib/"
+	done
+	echo "installed nng libs"
+fi
+
+SRC_LIB="${SRC_LIB:-$HOME/dev/Masque/masque/lib}"
+if [ -d "$SRC_LIB" ]; then
+	for f in "$SRC_LIB"/libmasque-*.so*; do
+		[ -f "$f" ] && cp -u "$f" "$MASQUE_HOME/lib/"
+	done
+	echo "installed masque libs"
+fi
+
 echo "done"

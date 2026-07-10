@@ -6,11 +6,11 @@ App[ Window[ title("Groucho") width(750) height(550) Box[ orientation("vertical"
       Label[ text("Select a blueprint") ]
       ComboBox[ name("bp_select") options("") tooltip("Select a registered blueprint to view or edit") ]
       Label[ text("Logic name") ]
-      Entry[ name("bp_logic") placeholder("logic name") tooltip("Logic module that handles this blueprint") ]
+      Entry[ name("bp_logic") onchange("bp_logic") placeholder("logic name") tooltip("Logic module that handles this blueprint") ]
       Label[ text("Blueprint name") ]
-      Entry[ name("bp_name") placeholder("blueprint name") tooltip("Unique name for the blueprint registration") ]
+      Entry[ name("bp_name") onchange("bp_name") placeholder("blueprint name") tooltip("Unique name for the blueprint registration") ]
       Label[ text("Blueprint path") ]
-      Entry[ name("bp_path") placeholder("/path/to/file.blueprint") tooltip("Absolute path to the .blueprint file on disk") ]
+      Entry[ name("bp_path") onchange("bp_path") placeholder("/path/to/file.blueprint") tooltip("Absolute path to the .blueprint file on disk") ]
       Box[ orientation("horizontal")
         Button[ text("Add") onclick("bp_add") tooltip("Register a new blueprint with the given name and path") ]
         Button[ text("Remove") onclick("bp_remove") tooltip("Remove the currently selected blueprint registration") ]
@@ -22,11 +22,11 @@ App[ Window[ title("Groucho") width(750) height(550) Box[ orientation("vertical"
       Label[ text("Select a facade") ]
       ComboBox[ name("fac_select") options("") tooltip("Select a registered facade to view or edit") ]
       Label[ text("Facade ID") ]
-      Entry[ name("fac_id") placeholder("identifier") tooltip("Unique identifier for the facade (e.g. rapture, veneer)") ]
+      Entry[ name("fac_id") onchange("fac_id") placeholder("identifier") tooltip("Unique identifier for the facade (e.g. rapture, veneer)") ]
       Label[ text("Facade path") ]
-      Entry[ name("fac_path") placeholder("/path/to/binary") tooltip("Absolute path to the facade executable") ]
+      Entry[ name("fac_path") onchange("fac_path") placeholder("/path/to/binary") tooltip("Absolute path to the facade executable") ]
       Label[ text("Display name") ]
-      Entry[ name("fac_name") placeholder("human-readable name") tooltip("Friendly name shown in the UI") ]
+      Entry[ name("fac_name") onchange("fac_name") placeholder("human-readable name") tooltip("Friendly name shown in the UI") ]
       Box[ orientation("horizontal")
         Button[ text("Add") onclick("fac_add") tooltip("Register a new facade with masqued") ]
         Button[ text("Remove") onclick("fac_remove") tooltip("Remove the currently selected facade registration") ]
@@ -40,15 +40,15 @@ App[ Window[ title("Groucho") width(750) height(550) Box[ orientation("vertical"
       ComboBox[ name("logic_select") options("") tooltip("Select an existing logic registration to view or remove") ]
       Box[ orientation("horizontal")
         Label[ text("Logic name") ]
-        Entry[ name("logic_name") placeholder("logic name") tooltip("Name for this logic registration") ]
+        Entry[ name("logic_name") onchange("logic_name") placeholder("logic name") tooltip("Name for this logic registration") ]
       ]
       Box[ orientation("horizontal")
         Label[ text("Blueprint") ]
-        Entry[ name("logic_bp") placeholder("blueprint name") tooltip("Blueprint this logic handles") ]
+        Entry[ name("logic_bp") onchange("logic_bp") placeholder("blueprint name") tooltip("Blueprint this logic handles") ]
       ]
       Box[ orientation("horizontal")
         Label[ text("Facade") ]
-        Entry[ name("logic_fac") placeholder("facade id") tooltip("Facade to render this blueprint") ]
+        Entry[ name("logic_fac") onchange("logic_fac") placeholder("facade id") tooltip("Facade to render this blueprint") ]
       ]
       Box[ orientation("horizontal")
         Button[ text("Register") onclick("logic_register") tooltip("Create a new logic binding between blueprint and facade") ]
@@ -61,11 +61,11 @@ App[ Window[ title("Groucho") width(750) height(550) Box[ orientation("vertical"
       Label[ text("Font and stylesheet configuration") ]
       Box[ orientation("horizontal")
         Label[ text("Font path") ]
-        Entry[ name("pref_font") placeholder("/usr/share/fonts/...") tooltip("Absolute path to a TTF or OTF font file") ]
+        Entry[ name("pref_font") onchange("pref_font") placeholder("/usr/share/fonts/...") tooltip("Absolute path to a TTF or OTF font file") ]
       ]
       Box[ orientation("horizontal")
         Label[ text("Font size") ]
-        Entry[ name("pref_font_size") placeholder("14") tooltip("Font size in pixels (default: 14)") ]
+        Entry[ name("pref_font_size") onchange("pref_font_size") placeholder("14") tooltip("Font size in pixels (default: 14)") ]
       ]
       Button[ text("Apply") onclick("pref_apply") tooltip("Apply font settings to the selected facade") ]
     ]
@@ -74,15 +74,15 @@ App[ Window[ title("Groucho") width(750) height(550) Box[ orientation("vertical"
       Label[ text("Translation entries for facade text rendering") ]
       Box[ orientation("horizontal")
         Label[ text("Source") ]
-        Entry[ name("i18n_src") placeholder("original text") tooltip("Original English text to translate") ]
+        Entry[ name("i18n_src") onchange("i18n_src") placeholder("original text") tooltip("Original English text to translate") ]
       ]
       Box[ orientation("horizontal")
         Label[ text("Translation") ]
-        Entry[ name("i18n_dst") placeholder("translated text") tooltip("Translated text in the target language") ]
+        Entry[ name("i18n_dst") onchange("i18n_dst") placeholder("translated text") tooltip("Translated text in the target language") ]
       ]
       Box[ orientation("horizontal")
         Label[ text("Language") ]
-        Entry[ name("i18n_lang") placeholder("fr, de, ja...") tooltip("ISO language code (e.g. fr, de, ja, es)") ]
+        Entry[ name("i18n_lang") onchange("i18n_lang") placeholder("fr, de, ja...") tooltip("ISO language code (e.g. fr, de, ja, es)") ]
       ]
       Button[ text("Add") onclick("i18n_add") tooltip("Register a new translation entry with masqued") ]
     ]

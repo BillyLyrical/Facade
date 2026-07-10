@@ -8,6 +8,7 @@ CFLAGS  += $(shell pkg-config --cflags gtk+-3.0) \
 LDFLAGS += -L../../masque/lib -lmasque-face -L../../masque/src/com -lipc \
            -L$(NNG_DIR)/build -lnng -lpthread \
            $(shell pkg-config --libs gtk+-3.0)
+LDFLAGS += -Wl,-rpath,$(HOME)/.masque/lib
 
 .PHONY: all clean
 

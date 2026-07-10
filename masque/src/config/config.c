@@ -105,7 +105,7 @@ masque_config_t *config_load(const char *path) {
 			else if (strcmp(key, "font_size") == 0) { cfg->font_size = atoi(val); }
 			/* accumulate all [facade] pairs as masque-kv stylesheet */
 			{
-				int need = strlen(cfg->facade_style) + strlen(key) + strlen(val) + 4;
+				int need = strlen(cfg->facade_style) + strlen(key) + strlen(val) + 5;
 				cfg->facade_style = realloc(cfg->facade_style, need);
 				strcat(cfg->facade_style, key);
 				strcat(cfg->facade_style, " = ");

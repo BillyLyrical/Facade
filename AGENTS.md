@@ -13,18 +13,13 @@ When planning, reason exclusively about systemic semantics, not language syntax.
 
 Don't jump to solutions too quickly, instead   step back to consider the big picture and how everything should fit together to make a cohesive whole.
 
+A complex system that works is invariably found to have evolved from a simple system that worked.
 
-always use ~/dev/tmp/ for temp files, not /tmp/
-always use a timeout when running pkill
+read masque/doc/AI_intro.md
 
 when you start a session note the codebases include files, so you have a rough idea of what hooks already exist.
 
-A complex system that works is invariably found to have evolved from a simple system that worked.
-
+always use ~/dev/tmp/ for temp files, not /tmp/
+always use a timeout when running pkill
 grep -ri (recursive and case insensitive) is a great way to find things.
 
-read masque/doc/ipc_flow.md  to understand out basic IPC flow.
-read masque/src/masqued/plan.md to understand masqued architecture.
-read masque/src/masqued/com/plan.md to understand IPC lib.
-read masque/src/masqued/bind/plan.md to understand bindings.
-read masque/src/masqued/face/plan.md to understand facades.
