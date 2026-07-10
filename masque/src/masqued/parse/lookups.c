@@ -29,6 +29,7 @@ int32_t masque_lookup_widget(const char *str, size_t len) {
 
         case 6:
             if (strncmp(str, "Button", 6) == 0) return WIDGET_BUTTON;
+            if (strncmp(str, "Dialog", 6) == 0) return WIDGET_DIALOG;
             if (strncmp(str, "Slider", 6) == 0) return WIDGET_SLIDER;
             if (strncmp(str, "Window", 6) == 0) return WIDGET_WINDOW;
         break;
@@ -54,6 +55,10 @@ int32_t masque_lookup_widget(const char *str, size_t len) {
             if (strncmp(str, "Blueprint", 9) == 0) return WIDGET_BLUEPRINT;
             if (strncmp(str, "Separator", 9) == 0) return WIDGET_SEPARATOR;
             if (strncmp(str, "StatusBar", 9) == 0) return WIDGET_STATUSBAR;
+        break;
+
+        case 10:
+            if (strncmp(str, "FilePicker", 10) == 0) return WIDGET_FILEPICKER;
         break;
 
         case 11:
@@ -101,6 +106,7 @@ int32_t masque_lookup_property(const char *str, size_t len) {
 
         case 6:
             if (strncmp(str, "author", 6) == 0) return PROP_AUTHOR;
+            if (strncmp(str, "filter", 6) == 0) return PROP_FILTER;
             if (strncmp(str, "height", 6) == 0) return PROP_HEIGHT;
             if (strncmp(str, "margin", 6) == 0) return PROP_MARGIN;
             if (strncmp(str, "signal", 6) == 0) return PROP_SIGNAL;

@@ -7,15 +7,7 @@
 #include <string.h>
 
 /* Widget opcodes (from generated opcodes.h) */
-#ifndef WIDGET_ERROR
-#define WIDGET_ERROR 1
-#endif
-#ifndef WIDGET_GRID
-#define WIDGET_GRID 29
-#endif
-#ifndef WIDGET_FILEPICKER
-#define WIDGET_FILEPICKER 30
-#endif
+#include "opcodes.h"
 
 /* Schema: allowed properties per widget (opcode -> list of property opcodes) */
 
@@ -55,13 +47,14 @@ static const WidgetSchema schema[] = {
 	[28 - WIDGET_ERROR]                 = { {1, 2, 16, 28, 15, 13, 3}, 7 },    /* StatusBar */
 	[29 - WIDGET_ERROR]                 = { {25, 26, 13, 3}, 4 },               /* Grid */
 	[30 - WIDGET_ERROR]                 = { {1, 2, 4, 36, 46, 20, 15, 13, 3}, 9 }, /* FilePicker */
+	[31 - WIDGET_ERROR]                 = { {1, 4, 6, 7, 8, 15, 13, 3}, 8 },    /* Dialog */
 };
 
 #define SCHEMA_COUNT (sizeof(schema) / sizeof(schema[0]))
 
 static int prop_allowed(int32_t widget_opcode, int32_t prop_opcode) {
 	if (widget_opcode < 0) return 1;
-	if (widget_opcode < WIDGET_ERROR || widget_opcode > WIDGET_GRID) return 0;
+	if (widget_opcode < WIDGET_ERROR || widget_opcode > WIDGET_DIALOG) return 0;
 	int idx = widget_opcode - WIDGET_ERROR;
 	if (idx < 0 || idx >= (int)SCHEMA_COUNT) return 0;
 	const WidgetSchema *s = &schema[idx];

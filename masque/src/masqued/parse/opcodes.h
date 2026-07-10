@@ -38,6 +38,7 @@
 #define WIDGET_STATUSBAR                 28
 #define WIDGET_GRID                      29
 #define WIDGET_FILEPICKER                30
+#define WIDGET_DIALOG                    31
 
 /* Property opcodes — positive: runtime, negative: metadata (parser only) */
 #define PROP_VERSION                     -1
