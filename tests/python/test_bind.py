@@ -55,7 +55,7 @@ def main():
         'Window[ title("test") Box[ orientation("vertical")'
         ' Label[ text("hello") Var[ bind("label_text") ] ]'
         ' Button[ text("click me") onclick("clicked") ]'
-        ' Entry[ placeholder("type here") onchange("typed") ]'
+        ' Entry[ placeholder("type here") onchange("typed") send_mode("enter") ]'
         ' ] ]'
     )
     try:
