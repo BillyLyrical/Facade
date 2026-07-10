@@ -53,10 +53,12 @@ static void *recv_thread(void *arg)
 		size_t len  = nng_msg_len(msg);
 		void  *body = nng_msg_body(msg);
 		event_write(cli->event_pipe[1], IPC_EVENT_MSG, body, len);
+		log_ipc("client recv: len=%zu", len);
 		nng_msg_free(msg);
 	}
 
 	event_write(cli->event_pipe[1], IPC_EVENT_DISCONNECT, NULL, 0);
+	log_ipc("client disconnected");
 	return NULL;
 }
 
@@ -92,7 +94,9 @@ ipc_client_t *ipc_client_connect(const char *path)
 	}
 
 	char url[IPC_URL_MAX];
-	snprintf(url, sizeof(url), "ipc://%s", path);
+	const char *p = path;
+	if (strncmp(p, "unix://", 7) == 0) p += 7;
+	snprintf(url, sizeof(url), "ipc://%s", p);
 
 	rv = nng_dial(cli->sock, url, NULL, 0);
 	if (rv != 0) {
@@ -124,6 +128,8 @@ int ipc_client_send(ipc_client_t *cli, const void *data, size_t len)
 	if (!cli)
 		return -EINVAL;
 	int rv = nng_send(cli->sock, data, len, 0);
+	if (rv == 0)
+		log_ipc("client send: len=%zu", len);
 	return rv == 0 ? 0 : -rv;
 }
 

@@ -97,14 +97,14 @@ static void pipe_notify_cb(nng_pipe pipe, nng_pipe_ev ev, void *arg)
 	if (ev == NNG_PIPE_EV_ADD_POST) {
 		int h = handle_map_add(srv, pipe);
 		if (h > 0) {
-			log_debug("client connected: handle=%d pipe=%d", h, pipe.id);
+			log_ipc("server connect: handle=%d pipe=%d", h, pipe.id);
 			event_write(srv->event_pipe[1], IPC_EVENT_CONNECT, h, NULL, 0);
 		}
 	} else if (ev == NNG_PIPE_EV_REM_POST) {
 		int h = handle_map_find(srv, pipe);
 		handle_map_remove(srv, pipe);
 		if (h > 0) {
-			log_debug("client disconnected: handle=%d", h);
+			log_ipc("server disconnect: handle=%d", h);
 			event_write(srv->event_pipe[1], IPC_EVENT_DISCONNECT, h, NULL, 0);
 		}
 	}
@@ -134,6 +134,7 @@ static void *recv_thread(void *arg)
 
 		if (h > 0)
 			event_write(srv->event_pipe[1], IPC_EVENT_MSG, h, body, len);
+		log_ipc("server recv: handle=%d len=%zu", h, len);
 
 		nng_msg_free(msg);
 	}
@@ -152,13 +153,15 @@ ipc_server_t *ipc_server_init(const char *path, int flags)
 		nng_inited = 1;
 	}
 
-	unlink(path);
+	const char *p = path;
+	if (strncmp(p, "unix://", 7) == 0) p += 7;
+	unlink(p);
 
 	ipc_server_t *srv = calloc(1, sizeof(*srv));
 	if (!srv)
 		return NULL;
 
-	snprintf(srv->url, sizeof(srv->url), "ipc://%s", path);
+	snprintf(srv->url, sizeof(srv->url), "ipc://%s", p);
 
 	srv->event_pipe[0] = -1;
 	srv->event_pipe[1] = -1;
@@ -270,6 +273,7 @@ int ipc_server_send(ipc_server_t *srv, int client_handle, const void *data,
 		nng_msg_free(msg);
 		return -rv;
 	}
+	log_ipc("server send: handle=%d len=%zu", client_handle, len);
 	return 0;
 }
 

@@ -44,6 +44,10 @@ struct masque_face_client {
 	uint32_t      session_id;
 	char         *listen_uri;
 
+	/* Connected app handles */
+	int           app_handles[64];
+	int           app_count;
+
 	uint32_t *cap_widgets;
 	uint32_t  cap_widget_count;
 	uint32_t *cap_props;

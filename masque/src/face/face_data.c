@@ -92,9 +92,17 @@ int drain_data(masque_face_conn_t *f) {
 		switch (evt->type) {
 		case IPC_EVENT_CONNECT:
 			log_debug("face: app %d connected", evt->client_handle);
+			if (f->app_count < 64)
+				f->app_handles[f->app_count++] = evt->client_handle;
 			break;
 		case IPC_EVENT_DISCONNECT:
 			log_debug("face: app %d disconnected", evt->client_handle);
+			for (int i = 0; i < f->app_count; i++) {
+				if (f->app_handles[i] == evt->client_handle) {
+					f->app_handles[i] = f->app_handles[--f->app_count];
+					break;
+				}
+			}
 			break;
 		case IPC_EVENT_MSG:
 			dispatch_app(f, evt->client_handle, evt->data, evt->len);

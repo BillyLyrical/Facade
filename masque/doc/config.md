@@ -1,0 +1,175 @@
+# Masque Configuration
+
+## Config File Location
+
+Masque uses an INI-style config file. Location is resolved in order:
+
+1. `--config <path>` command-line argument
+2. `$MASQUE_HOME/config` (if `MASQUE_HOME` is set)
+3. `~/.masque/config` (default)
+
+See [install.md](install.md) for `MASQUE_HOME` setup.
+
+## Format
+
+Standard INI format. Lines starting with `#` are comments. Whitespace around `=` is trimmed.
+
+```ini
+# This is a comment
+[section]
+key = value
+```
+
+## Sections
+
+### `[broker]`
+
+Core daemon settings. All paths derive from `$MASQUE_HOME` if not set.
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `listen` | URI | `unix://$MASQUE_HOME/sock/broker.sock` | BIND socket — apps connect here |
+| `face_listen` | URI | `unix://$MASQUE_HOME/sock/face.sock` | FACE socket — facades connect here |
+| `db_path` | path | `$MASQUE_HOME/db/broker.db` | SQLite database for blueprints/facades |
+| `blueprint_dir` | path | `$MASQUE_HOME/blueprints` | Directory for blueprint files |
+
+**Example:**
+```ini
+[broker]
+listen = unix:///home/user/.masque/sock/broker.sock
+face_listen = unix:///home/user/.masque/sock/face.sock
+db_path = /home/user/.masque/db/broker.db
+blueprint_dir = /home/user/.masque/blueprints
+```
+
+### `[auth]`
+
+Authentication credentials (optional).
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `login` | string | (none) | Login username |
+| `password` | string | (none) | Login password |
+
+**Example:**
+```ini
+[auth]
+login = admin
+password = secret
+```
+
+### `[prefs]`
+
+Runtime preferences.
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `admin` | list | (none) | Comma-separated list of admin app names |
+
+**Example:**
+```ini
+[prefs]
+admin = chieftan, groucho
+```
+
+Admin apps can send `CMD_*` messages to modify database state. Regular apps are rejected.
+
+### `[facade]`
+
+Settings for facade renderers (rapture, waxeye, etc.).
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `font` | path | (empty) | Path to TTF/OTF font file |
+| `font_size` | int | `14` | Font size in pixels |
+
+**Example:**
+```ini
+[facade]
+font = /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
+font_size = 14
+```
+
+If no font is configured or the path is invalid, facades fall back to the system default font.
+
+## Full Example Config
+
+```ini
+# ~/.masque/config
+
+[broker]
+listen = unix:///home/user/.masque/sock/broker.sock
+face_listen = unix:///home/user/.masque/sock/face.sock
+db_path = /home/user/.masque/db/broker.db
+
+[auth]
+login = admin
+password = changeme
+
+[prefs]
+admin = chieftan
+
+[facade]
+font = /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
+font_size = 14
+```
+
+## Development Config
+
+For development, set `MASQUE_HOME` to a separate directory:
+
+```bash
+export MASQUE_HOME=/home/masque/dev/Masque/tmp/.masque
+```
+
+Then create `$MASQUE_HOME/config`:
+
+```ini
+[broker]
+listen = unix:///home/masque/dev/Masque/tmp/.masque/sock/broker.sock
+face_listen = unix:///home/masque/dev/Masque/tmp/.masque/sock/face.sock
+db_path = /home/masque/dev/Masque/tmp/.masque/db/broker.db
+
+[facade]
+font = /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
+font_size = 14
+```
+
+## URI Format
+
+Socket URIs use the `unix://` scheme:
+
+```
+unix:///path/to/socket.sock
+```
+
+The IPC layer strips `unix://` before passing to NNG (which prepends `ipc://` internally).
+
+## Environment Variables
+
+| Variable | Description |
+|----------|-------------|
+| `MASQUE_HOME` | Base directory for all masque state. Defaults to `~/.masque` |
+| `HOME` | Fallback for `MASQUE_HOME` if not set |
+
+## Config API (C)
+
+```c
+#include "config.h"
+
+/* Load config (derives from MASQUE_HOME if path is NULL) */
+masque_config_t *cfg = config_load(NULL);
+
+/* Access fields directly */
+const char *font = cfg->font_path;
+int size = cfg->font_size;
+
+/* Or use generic getter */
+const char *val = config_get(cfg, "facade", "font");
+
+/* Free when done */
+config_free(cfg);
+
+/* Get MASQUE_HOME */
+const char *home = masque_home();
+```

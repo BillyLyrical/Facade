@@ -24,6 +24,9 @@ test_bind_face
 test_cbind
 test_ipc
 Thumbs.db
-waxeye
+bin/waxeye
 # Dev tree
 tmp/
+*.o
+facades/rapture/rapture
+facades/waxeye/waxeye

@@ -1,4 +1,6 @@
 #define _POSIX_C_SOURCE 200809L
+#define MASQUE_LOG_FILE
+#include "../../masque/src/log.h"
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
@@ -17,6 +19,7 @@ static void sighandler(int sig) { (void)sig; g_running = 0; }
 
 static void on_widget(uint16_t sid, int32_t wtype, uint32_t nid, void *ud) {
 	(void)ud;
+	log_debug("on_widget: sid=%u type=%d node=%u", sid, wtype, nid);
 	if (wtype < 0 || wtype >= WAXEYE_OPCODE_COUNT) return;
 	waxeye_create_fn fn = waxeye_create_table[wtype];
 	if (fn) fn(sid, nid, NULL, 0);
@@ -64,10 +67,15 @@ static void on_bind(uint16_t sid, uint32_t nid, int32_t pkey,
 
 static void on_done(uint16_t sid, void *ud) {
 	(void)ud;
+	log_info("on_done: surface %u tree parsed", sid);
 	waxeye_surface_t *s = waxeye_surface_get(sid);
 	if (s && s->frame) {
+		log_info("on_done: showing frame for surface %u", sid);
 		((wxFrame *)s->frame)->Show(true);
 		masque_face_ready(g_waxeye.face, sid);
+		log_info("on_done: FACE_READY sent for surface %u", sid);
+	} else {
+		log_warn("on_done: no frame for surface %u", sid);
 	}
 }
 
@@ -80,7 +88,8 @@ static void on_var(uint16_t sid, uint32_t nid, int32_t pkey,
 static void on_signal(uint16_t sid, const char *name,
                       uint8_t type, const void *val,
                       uint16_t len, void *ud) {
-	(void)sid; (void)name; (void)type; (void)val; (void)len; (void)ud;
+	(void)sid; (void)type; (void)val; (void)len; (void)ud;
+	log_info("on_signal: surface %u name='%s'", sid, name);
 }
 
 static void on_log(int level, const char *msg, void *ud) {
@@ -133,17 +142,24 @@ int main(int argc, char **argv) {
 		return 1;
 	}
 
+	char log_path[128];
+	snprintf(log_path, sizeof(log_path), "/home/masque/dev/tmp/waxeye-%u.log", session_id);
+	log_init(log_path);
+	log_info("waxeye starting: uri=%s session=%u", uri, session_id);
+
 	signal(SIGINT, sighandler);
 	signal(SIGTERM, sighandler);
 
 	waxeye_dispatch_init();
 
+	log_info("connecting to masqued...");
 	masque_face_conn_t *face = masque_face_connect(uri, session_id);
 	if (!face) {
-		fprintf(stderr, "waxeye: failed to connect to %s\n", uri);
+		log_error("failed to connect to %s", uri);
 		return 1;
 	}
 	g_waxeye.face = face;
+	log_info("connected to masqued");
 
 	uint32_t widgets[WAXEYE_OPCODE_COUNT];
 	int count = 0;
@@ -164,12 +180,16 @@ int main(int argc, char **argv) {
 	char listen_path[128];
 	snprintf(listen_path, sizeof(listen_path),
 	         "unix:///tmp/waxeye-%u.sock", session_id);
+	log_info("sending FACE_HELLO uri=%s", listen_path);
 	masque_face_hello(face, listen_path);
+	log_info("FACE_HELLO sent, entering wxApp loop");
 
 	/* wxEntry never returns under normal operation */
 	wxApp::SetInstance(new WaxeyeApp());
 	wxEntry(argc, argv);
 
+	log_info("wxEntry returned, disconnecting");
 	masque_face_disconnect(face);
+	log_close();
 	return 0;
 }

@@ -6,7 +6,8 @@
 typedef struct masque_face_client masque_face_conn_t;
 
 typedef void (*face_widget_fn)(uint16_t surface_id, int32_t widget_type,
-                               uint32_t node_id, void *ud);
+                               uint32_t node_id, uint8_t child_count,
+                               const uint32_t *child_ids, void *ud);
 typedef void (*face_prop_fn)(uint16_t surface_id, uint32_t node_id,
                              int32_t prop_key, uint8_t type,
                              const void *val, uint16_t val_len, void *ud);
