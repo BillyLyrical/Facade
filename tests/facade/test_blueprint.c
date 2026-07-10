@@ -189,7 +189,8 @@ int main(void) {
 		"App[ Window[ title(\"Btn\") width(400) height(300) "
 		"Box[ orientation(\"vertical\") "
 		"Label[ text(\"Hello\") ] "
-		"Button[ text(\"OK\") onclick(\"ok\") ] ] ] ]");
+		"Button[ text(\"OK\") onclick(\"ok\") ] "
+		"Button[ text(\"Quit\") onclick(\"quit\") ] ] ] ]");
 
 	fails += test_blueprint("Multiple widgets",
 		"App[ Window[ title(\"Multi\") width(500) height(400) "
