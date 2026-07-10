@@ -38,8 +38,11 @@ export LD_LIBRARY_PATH="$ROOT_DIR/masque/lib:$HOME/dev/nng/build:${LD_LIBRARY_PA
 cleanup() {
     kill $GROUPCHO_PID 2>/dev/null
     kill $MASQUED_PID 2>/dev/null
-    wait $GROUPCHO_PID 2>/dev/null
-    wait $MASQUED_PID 2>/dev/null
+    sleep 0.2
+    kill -9 $GROUPCHO_PID 2>/dev/null
+    kill -9 $MASQUED_PID 2>/dev/null
+    wait $GROUPCHO_PID 2>/dev/null || true
+    wait $MASQUED_PID 2>/dev/null || true
 }
 trap cleanup EXIT
 

@@ -106,9 +106,12 @@ static void on_config(uint16_t sid, uint8_t dialect, const char *content,
                        uint32_t len, void *ud) {
 	(void)sid;
 	VeneerSurface *surf = ud;
-	if (surf->window)
-		veneer_stylesheet_apply(surf->window, dialect, content, len,
-		                        &surf->css_provider);
+	/* Apply stylesheet to all windows */
+	for (int i = 0; i < surf->window_count; i++) {
+		if (surf->windows[i])
+			veneer_stylesheet_apply(surf->windows[i], dialect, content, len,
+			                        &surf->css_provider);
+	}
 }
 
 static void on_log(int level, const char *msg, void *ud) {
@@ -116,6 +119,13 @@ static void on_log(int level, const char *msg, void *ud) {
 	const char *lvl[] = { "DEBUG", "INFO", "WARN", "ERROR" };
 	if (level >= 0 && level <= 3)
 		fprintf(stderr, "[veneer %s] %s\n", lvl[level], msg);
+}
+
+static void on_window_destroy(GtkWidget *window, gpointer user_data) {
+	(void)user_data;
+	(void)window;
+	/* If all windows closed, exit gtk_main */
+	/* This is handled by the last window's destroy signal */
 }
 
 static gboolean ipc_poll(gpointer data) {
@@ -200,7 +210,7 @@ int main(int argc, char **argv) {
 	                  .surface = &surface };
 	widget_build_tree(&ctx);
 
-	if (!surface.window) {
+	if (!surface.windows[0]) {
 		log_error("failed to build GTK window");
 		masque_face_disconnect(face);
 		return 1;
@@ -210,7 +220,16 @@ int main(int argc, char **argv) {
 	log_info("FACE_READY sent for surface %u", g_surface_id);
 
 	g_timeout_add(10, ipc_poll, face);
-	gtk_widget_show_all(surface.window);
+
+	/* Show all windows */
+	for (int i = 0; i < surface.window_count; i++) {
+		if (surface.windows[i]) {
+			g_signal_connect(surface.windows[i], "destroy",
+			                 G_CALLBACK(on_window_destroy), NULL);
+			gtk_widget_show_all(surface.windows[i]);
+		}
+	}
+
 	gtk_main();
 
 	masque_face_disconnect(face);

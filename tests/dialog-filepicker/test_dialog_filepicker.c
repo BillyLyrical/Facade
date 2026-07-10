@@ -84,6 +84,15 @@ int main(int argc, char **argv) {
 	}
 	printf("Validate: PASS (0 errors)\n");
 
+	printf("=== Emitter output ===\n");
+	MasqueStream stream = masque_emit(tree);
+	printf("emitted %u bytes\n", stream.size);
+	for (uint32_t i = 0; i < stream.size; i++) {
+		if (i % 16 == 0) printf("\n  %04x: ", i);
+		printf("%02x ", stream.bytes[i]);
+	}
+	printf("\n\n");
+
 	printf("=== Widget tree ===\n");
 	for (uint32_t i = 0; i < tree->node_count; i++) {
 		const MasqueNode *n = &tree->nodes[i];
@@ -92,7 +101,21 @@ int main(int argc, char **argv) {
 		       i, name, n->opcode, n->child_count, n->prop_count);
 	}
 
+	printf("=== Children array ===\n");
+	for (uint32_t i = 0; i < tree->node_count; i++) {
+		const MasqueNode *n = &tree->nodes[i];
+		if (n->child_count > 0) {
+			printf("  node[%u] %s child_start=%u children:", i, widget_name(n->opcode), n->child_start);
+			for (uint32_t j = 0; j < n->child_count; j++) {
+				printf(" %u(%s)", tree->children[n->child_start + j],
+				       widget_name(tree->nodes[tree->children[n->child_start + j]].opcode));
+			}
+			printf("\n");
+		}
+	}
+
 	masque_tree_free(tree);
+	masque_stream_free(stream);
 	log_close();
 	printf("=== ALL PASS ===\n");
 	return 0;

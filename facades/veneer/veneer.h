@@ -12,6 +12,7 @@
 #define VENEER_MAX_PROPS 16
 #define VENEER_MAX_STR 256
 #define VENEER_MAX_SURFACES 16
+#define VENEER_MAX_WINDOWS 16
 
 typedef struct {
 	uint32_t id;
@@ -35,7 +36,9 @@ typedef struct {
 
 typedef struct {
 	uint16_t id;
-	GtkWidget *window;
+	GtkWidget *windows[VENEER_MAX_WINDOWS];
+	int window_count;
+	GtkWidget *active_window;
 	VeneerTree tree;
 	GtkCssProvider *css_provider;
 } VeneerSurface;

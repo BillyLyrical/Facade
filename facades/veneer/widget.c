@@ -13,6 +13,7 @@
 typedef GtkWidget* (*WidgetFn)(VeneerWidget *w, VeneerCtx *ctx);
 
 static GtkWidget *widget_build(VeneerWidget *w, VeneerCtx *ctx);
+static void on_filepicker_clicked(GtkButton *button, gpointer user_data);
 
 static void pack_child(GtkWidget *container, GtkWidget *child,
                        VeneerWidget *cw) {
@@ -536,7 +537,99 @@ static GtkWidget *w_grid(VeneerWidget *w, VeneerCtx *ctx) {
 	return grid;
 }
 
-static WidgetFn dispatch[WIDGET_GRID + 1] = {
+/* --- Dialog --- */
+
+static GtkWidget *w_dialog(VeneerWidget *w, VeneerCtx *ctx) {
+	GtkWidget *dialog = gtk_dialog_new();
+	const char *title = veneer_get_str(w, PROP_TITLE, "Dialog");
+	gtk_window_set_title(GTK_WINDOW(dialog), title);
+
+	int64_t width = veneer_get_int(w, PROP_WIDTH, 400);
+	int64_t height = veneer_get_int(w, PROP_HEIGHT, 300);
+	gtk_window_set_default_size(GTK_WINDOW(dialog), (int)width, (int)height);
+
+	/* Build children into the dialog's content area */
+	GtkWidget *content = gtk_dialog_get_content_area(GTK_DIALOG(dialog));
+	for (int i = 0; i < w->child_count; i++) {
+		VeneerWidget *child = veneer_find(&ctx->surface->tree, w->children[i]);
+		if (!child) continue;
+		GtkWidget *gtk = widget_build(child, ctx);
+		if (!gtk) continue;
+		child->gtk = gtk;
+		gtk_box_pack_start(GTK_BOX(content), gtk, TRUE, TRUE, 0);
+	}
+
+	apply_common(w, dialog);
+	return dialog;
+}
+
+/* --- FilePicker --- */
+
+static GtkWidget *w_filepicker(VeneerWidget *w, VeneerCtx *ctx) {
+	/* FilePicker renders as a button that opens a file chooser dialog */
+	const char *label = veneer_get_str(w, PROP_TEXT, "Browse...");
+	const char *filter = veneer_get_str(w, PROP_FILTER, NULL);
+	int64_t mode = veneer_get_int(w, PROP_MODE, 0);
+
+	GtkWidget *button = gtk_button_new_with_label(label);
+	gtk_widget_set_halign(button, GTK_ALIGN_START);
+
+	/* Store filter and mode in widget data for the click handler */
+	g_object_set_data_full(G_OBJECT(button), "fp-filter",
+	                       filter ? g_strdup(filter) : NULL, g_free);
+	g_object_set_data(G_OBJECT(button), "fp-mode", GINT_TO_POINTER((int)mode));
+	g_object_set_data(G_OBJECT(button), "fp-ctx", ctx);
+	g_object_set_data(G_OBJECT(button), "fp-nid", GINT_TO_POINTER((int)w->id));
+
+	const char *onchange = veneer_get_str(w, PROP_ONCHANGE, NULL);
+	if (onchange) {
+		g_signal_connect(button, "clicked", G_CALLBACK(on_filepicker_clicked), NULL);
+	}
+
+	apply_common(w, button);
+	return button;
+}
+
+static void on_filepicker_clicked(GtkButton *button, gpointer user_data) {
+	(void)user_data;
+	VeneerCtx *ctx = g_object_get_data(G_OBJECT(button), "fp-ctx");
+	const char *filter = g_object_get_data(G_OBJECT(button), "fp-filter");
+	int mode = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(button), "fp-mode"));
+	uint32_t nid = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(button), "fp-nid"));
+
+	GtkFileChooserAction action = GTK_FILE_CHOOSER_ACTION_OPEN;
+	const char *title = "Open File";
+	if (mode == 1) { action = GTK_FILE_CHOOSER_ACTION_SAVE; title = "Save File"; }
+	else if (mode == 2) { action = GTK_FILE_CHOOSER_ACTION_SELECT_FOLDER; title = "Select Folder"; }
+
+	GtkWidget *dialog = gtk_file_chooser_dialog_new(title, NULL, action,
+		"_Cancel", GTK_RESPONSE_CANCEL,
+		"_Open", GTK_RESPONSE_ACCEPT, NULL);
+
+	if (filter && *filter) {
+		GtkFileFilter *ff = gtk_file_filter_new();
+		gtk_file_filter_set_name(ff, filter);
+		char pattern[256];
+		snprintf(pattern, sizeof(pattern), "*%s", filter);
+		gtk_file_filter_add_pattern(ff, pattern);
+		gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(dialog), ff);
+	}
+
+	int resp = gtk_dialog_run(GTK_DIALOG(dialog));
+	if (resp == GTK_RESPONSE_ACCEPT) {
+		char *path = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(dialog));
+		if (path && ctx && ctx->face) {
+			const char *onchange = veneer_get_str(
+				veneer_find(&ctx->surface->tree, nid), PROP_ONCHANGE, NULL);
+			if (onchange)
+				masque_face_send_signal_string(ctx->face, ctx->surface_id, onchange, path);
+		}
+		g_free(path);
+	}
+	gtk_widget_destroy(dialog);
+}
+
+static WidgetFn dispatch[WIDGET_DIALOG + 1] = {
 	[WIDGET_APP]              = w_app,
 	[WIDGET_WINDOW]           = w_window,
 	[WIDGET_BOX]              = w_box,
@@ -564,10 +657,12 @@ static WidgetFn dispatch[WIDGET_GRID + 1] = {
 	[WIDGET_TOOLITEM]         = w_toolitem,
 	[WIDGET_STATUSBAR]        = w_statusbar,
 	[WIDGET_GRID]             = w_grid,
+	[WIDGET_FILEPICKER]       = w_filepicker,
+	[WIDGET_DIALOG]           = w_dialog,
 };
 
 static GtkWidget *widget_build(VeneerWidget *w, VeneerCtx *ctx) {
-	if (w->type < 0 || w->type > WIDGET_GRID || !dispatch[w->type])
+	if (w->type < 0 || w->type > WIDGET_DIALOG || !dispatch[w->type])
 		return NULL;
 	return dispatch[w->type](w, ctx);
 }
@@ -580,20 +675,46 @@ void widget_build_tree(VeneerCtx *ctx) {
 		return;
 	}
 
-	while (root->type == WIDGET_APP && root->child_count > 0) {
-		root = veneer_find(tree, root->children[0]);
-		if (!root) {
-			log_error("veneer: passthrough child not found");
-			return;
+	/* If root is App (passthrough), iterate children to build windows */
+	if (root->type == WIDGET_APP) {
+		for (int i = 0; i < root->child_count && ctx->surface->window_count < VENEER_MAX_WINDOWS; i++) {
+			VeneerWidget *child = veneer_find(tree, root->children[i]);
+			if (!child) continue;
+
+			/* Window and Dialog become top-level windows */
+			if (child->type == WIDGET_WINDOW || child->type == WIDGET_DIALOG) {
+				GtkWidget *gtk = widget_build(child, ctx);
+				if (gtk) {
+					child->gtk = gtk;
+					ctx->surface->windows[ctx->surface->window_count++] = gtk;
+					if (!ctx->surface->active_window)
+						ctx->surface->active_window = gtk;
+				}
+			} else {
+				/* Non-window child: build and treat as single window */
+				GtkWidget *gtk = widget_build(child, ctx);
+				if (gtk) {
+					child->gtk = gtk;
+					ctx->surface->windows[ctx->surface->window_count++] = gtk;
+					if (!ctx->surface->active_window)
+						ctx->surface->active_window = gtk;
+				}
+			}
 		}
-		ctx->surface->tree.root_id = root->id;
+		if (ctx->surface->window_count > 0) {
+			log_info("veneer: built %d windows", ctx->surface->window_count);
+		}
+		return;
 	}
 
+	/* Single root widget (not App) — build as one window */
 	GtkWidget *gtk = widget_build(root, ctx);
 	if (!gtk) {
 		log_error("veneer: failed to build root widget type=%d", root->type);
 		return;
 	}
 	root->gtk = gtk;
-	ctx->surface->window = gtk;
+	ctx->surface->windows[0] = gtk;
+	ctx->surface->window_count = 1;
+	ctx->surface->active_window = gtk;
 }
