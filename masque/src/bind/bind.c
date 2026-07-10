@@ -249,6 +249,14 @@ int masque_bind_on_face_crashed(masque_bind_t *b,
 	return 0;
 }
 
+int masque_bind_on_disconnected(masque_bind_t *b,
+                                masque_disconnected_fn fn, void *ud) {
+	if (!b) return MASQUE_BIND_ERR_CONN;
+	b->on_disconnected = fn;
+	b->disconnected_ud = ud;
+	return 0;
+}
+
 /* --- Dispatch --- */
 
 static void dispatch_signal(masque_bind_t *b, const uint8_t *payload,
@@ -360,6 +368,8 @@ static int recv_one(masque_bind_t *b, ipc_client_t *src) {
 
 	if (evt->type == IPC_EVENT_DISCONNECT) {
 		ipc_event_free(evt);
+		if (b->on_disconnected)
+			b->on_disconnected(b, b->disconnected_ud);
 		return MASQUE_BIND_ERR_RECV;
 	}
 
@@ -507,6 +517,20 @@ int masque_bind_send_var_float(masque_bind_t *b, const char *name, double val) {
 int masque_bind_send_var_bool(masque_bind_t *b, const char *name, int val) {
 	uint8_t bv = val ? 1 : 0;
 	return masque_bind_send_var(b, name, TAG_BOOL, &bv);
+}
+
+/* --- Shutdown request (for testing harness) --- */
+
+int masque_bind_send_shutdown(masque_bind_t *b) {
+	if (!b || !b->conn) return MASQUE_BIND_ERR_CONN;
+
+	uint32_t msg_len = 0;
+	uint8_t *msg = build_msg(MSG_SHUTDOWN, 0, NULL, 0, &msg_len);
+	if (!msg) return MASQUE_BIND_ERR_NOMEM;
+
+	int rc = ipc_client_send(b->conn, msg, msg_len);
+	free(msg);
+	return rc == 0 ? 0 : MASQUE_BIND_ERR_SEND;
 }
 
 /* --- Event loop --- */

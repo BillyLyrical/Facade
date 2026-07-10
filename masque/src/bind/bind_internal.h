@@ -46,6 +46,9 @@ struct masque_bind {
 
 	masque_face_crashed_fn on_face_crashed;
 	void *face_crashed_ud;
+
+	masque_disconnected_fn on_disconnected;
+	void *disconnected_ud;
 };
 
 #endif /* BIND_INTERNAL_H */

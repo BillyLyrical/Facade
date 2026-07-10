@@ -10,9 +10,10 @@ typedef void (*masque_signal_fn)(masque_bind_t *b, const char *name,
                                  uint8_t type, const void *val,
                                  uint16_t val_len, void *ud);
 typedef void (*masque_var_fn)(masque_bind_t *b, const char *name,
-                              uint8_t type, const void *val,
-                              uint16_t val_len, void *ud);
+                               uint8_t type, const void *val,
+                               uint16_t val_len, void *ud);
 typedef void (*masque_face_crashed_fn)(masque_bind_t *b, void *ud);
+typedef void (*masque_disconnected_fn)(masque_bind_t *b, void *ud);
 
 /* --- Connection --- */
 masque_bind_t *masque_bind_connect(const char *masqued_uri);
@@ -32,6 +33,8 @@ int masque_bind_on_var(masque_bind_t *b, const char *name,
 int masque_bind_on_var_all(masque_bind_t *b, masque_var_fn fn, void *ud);
 int masque_bind_on_face_crashed(masque_bind_t *b,
                                 masque_face_crashed_fn fn, void *ud);
+int masque_bind_on_disconnected(masque_bind_t *b,
+                                masque_disconnected_fn fn, void *ud);
 
 /* --- Send (after handoff, direct to FACE) --- */
 int masque_bind_send_signal(masque_bind_t *b, const char *name,
@@ -49,6 +52,9 @@ int masque_bind_send_var_string(masque_bind_t *b, const char *name, const char *
 int masque_bind_send_var_int(masque_bind_t *b, const char *name, int32_t val);
 int masque_bind_send_var_float(masque_bind_t *b, const char *name, double val);
 int masque_bind_send_var_bool(masque_bind_t *b, const char *name, int val);
+
+/* --- Shutdown request (for testing harness) --- */
+int masque_bind_send_shutdown(masque_bind_t *b);
 
 /* --- Event loop --- */
 int masque_bind_poll(masque_bind_t *b, int timeout_ms);

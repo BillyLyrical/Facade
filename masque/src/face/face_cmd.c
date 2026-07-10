@@ -76,10 +76,11 @@ void dispatch_cmd(masque_face_conn_t *f, uint8_t msg_type,
                   uint16_t payload_len) {
 	switch (msg_type) {
 	case MSG_NEW_SURFACE: {
-		if (payload_len < 2) break;
-		uint16_t tree_len = unpack_u16(payload);
-		if (tree_len + 2 > payload_len) break;
-		const uint8_t *tree = payload + 2;
+		if (payload_len < 4) break;
+		uint32_t tree_len = (uint32_t)payload[0] | ((uint32_t)payload[1] << 8) |
+		                    ((uint32_t)payload[2] << 16) | ((uint32_t)payload[3] << 24);
+		if (tree_len + 4 > payload_len) break;
+		const uint8_t *tree = payload + 4;
 
 		face_surface_t *s = surface_alloc(f, surface_id);
 		if (!s) {
@@ -99,7 +100,17 @@ void dispatch_cmd(masque_face_conn_t *f, uint8_t msg_type,
 		face_surface_t *s = face_surface_lookup(f, surface_id);
 		if (s) {
 			s->active = 0;
-			log_debug("face: surface %u closed", surface_id);
+			log_debug("face: surface %u closed, cleaning up", surface_id);
+
+			/* Clean up bindings */
+			for (uint32_t i = 0; i < s->binding_count; i++) {
+				/* Bindings are inline, no malloc'd data */
+			}
+			s->binding_count = 0;
+
+			/* Clean up var hash */
+			for (uint32_t i = 0; i < FACE_VAR_HASH_SIZE; i++)
+				s->var_hash_head[i] = UINT32_MAX;
 		}
 		break;
 	}

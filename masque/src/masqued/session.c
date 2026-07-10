@@ -208,9 +208,16 @@ int masqued_handle_quit(masqued_t *m, int handle) {
 
 	log_info("QUIT: session %u app='%s'", s->id, s->app_name);
 
-	/* Decrement FACE ref count */
+	/* Send CLOSE_SURFACE to FACE before cleanup */
 	if (s->face_idx != UINT32_MAX && s->face_idx < m->face_count) {
 		masque_face_t *f = &m->faces[s->face_idx];
+		if (f->face_pid > 0 && s->surface_id > 0) {
+			msg_buf_t msg = msg_begin(MSG_CLOSE_SURFACE, s->surface_id);
+			msg_send(m->face_srv, f->face_handle, &msg);
+			log_debug("QUIT: sent CLOSE_SURFACE %u to FACE pid=%d", s->surface_id, f->face_pid);
+		}
+
+		/* Decrement FACE ref count */
 		if (f->ref_count > 0) f->ref_count--;
 
 		/* If last user, kill FACE */
@@ -224,6 +231,83 @@ int masqued_handle_quit(masqued_t *m, int handle) {
 	}
 
 	session_free(s);
+	return 0;
+}
+
+/* --- App disconnect handler (crash or ungraceful exit) --- */
+
+int masqued_handle_disconnect(masqued_t *m, int handle) {
+	if (!m) return -1;
+
+	masque_session_t *s = session_find_by_handle(m, handle);
+	if (!s) return 0; /* already dead or unknown */
+
+	log_info("DISCONNECT: session %u app='%s' (crash or ungraceful exit)", s->id, s->app_name);
+
+	/* Send CLOSE_SURFACE to FACE if surface was created */
+	if (s->face_idx != UINT32_MAX && s->face_idx < m->face_count) {
+		masque_face_t *f = &m->faces[s->face_idx];
+		if (f->face_pid > 0 && s->surface_id > 0) {
+			msg_buf_t msg = msg_begin(MSG_CLOSE_SURFACE, s->surface_id);
+			msg_send(m->face_srv, f->face_handle, &msg);
+			log_debug("DISCONNECT: sent CLOSE_SURFACE %u to FACE pid=%d", s->surface_id, f->face_pid);
+		}
+
+		/* Decrement FACE ref count */
+		if (f->ref_count > 0) f->ref_count--;
+
+		/* If last user, kill FACE */
+		if (f->ref_count == 0 && f->face_pid > 0) {
+			log_info("DISCONNECT: killing FACE pid=%d (no more users)", f->face_pid);
+			kill(f->face_pid, SIGTERM);
+			free(f->face_type);
+			free(f->face_uri);
+			memset(f, 0, sizeof(*f));
+		}
+	}
+
+	session_free(s);
+	return 0;
+}
+
+/* --- FACE disconnect handler (FACE crash) --- */
+
+int masqued_handle_face_disconnect(masqued_t *m, int handle) {
+	if (!m) return -1;
+
+	/* Find the FACE entry by handle */
+	masque_face_t *f = NULL;
+	for (uint32_t i = 0; i < m->face_count; i++) {
+		if (m->faces[i].face_handle == handle) {
+			f = &m->faces[i];
+			break;
+		}
+	}
+
+	if (!f) {
+		log_warn("DISCONNECT: unknown FACE handle %d", handle);
+		return 0;
+	}
+
+	log_info("FACE_DISCONNECT: face='%s' pid=%d (crash or exit)", f->face_type, f->face_pid);
+
+	/* Notify all sessions using this FACE */
+	for (uint32_t i = 0; i < m->session_count; i++) {
+		masque_session_t *s = &m->sessions[i];
+		if (s->state != SESSION_DEAD && s->face_idx != UINT32_MAX &&
+		    &m->faces[s->face_idx] == f) {
+			log_info("FACE_DISCONNECT: notifying session %u app='%s'", s->id, s->app_name);
+			msg_buf_t msg = msg_begin(MSG_FACE_CRASHED, 0);
+			msg_send(m->bind_srv, s->app_handle, &msg);
+			s->state = SESSION_DEAD;
+		}
+	}
+
+	/* Clean up FACE entry */
+	free(f->face_type);
+	free(f->face_uri);
+	memset(f, 0, sizeof(*f));
+
 	return 0;
 }
 

@@ -119,9 +119,11 @@ int masqued_handle_quit(masqued_t *m, int handle);
 int masqued_handle_admin(masqued_t *m, int handle, uint8_t msg_type,
                          const uint8_t *payload, uint16_t len);
 int masqued_handle_face_hello(masqued_t *m, int handle,
-                              const uint8_t *payload, uint16_t len);
+                               const uint8_t *payload, uint16_t len);
 int masqued_handle_face_ready(masqued_t *m, int handle,
-                              const uint8_t *payload, uint16_t len);
+                               const uint8_t *payload, uint16_t len);
+int masqued_handle_disconnect(masqued_t *m, int handle);
+int masqued_handle_face_disconnect(masqued_t *m, int handle);
 
 /* --- Signal handling --- */
 
@@ -237,7 +239,7 @@ int masqued_poll(masqued_t *m, int timeout_ms) {
 				break;
 			case IPC_EVENT_DISCONNECT:
 				log_debug("BIND: client %d disconnected", evt->client_handle);
-				/* TODO: clean up session */
+				masqued_handle_disconnect(m, evt->client_handle);
 				break;
 			case IPC_EVENT_MSG: {
 				const uint8_t *p = (const uint8_t *)evt->data;
@@ -259,6 +261,10 @@ int masqued_poll(masqued_t *m, int timeout_ms) {
 					break;
 				case MSG_QUIT:
 					masqued_handle_quit(m, evt->client_handle);
+					break;
+				case MSG_SHUTDOWN:
+					log_info("SHUTDOWN: requested by client %d", evt->client_handle);
+					g_running = 0;
 					break;
 				default:
 					if (msg_type >= MSG_CMD_ADD_BLUEPRINT &&
@@ -286,7 +292,7 @@ int masqued_poll(masqued_t *m, int timeout_ms) {
 				break;
 			case IPC_EVENT_DISCONNECT:
 				log_debug("FACE: client %d disconnected", evt->client_handle);
-				/* TODO: FACE crashed — notify sessions */
+				masqued_handle_face_disconnect(m, evt->client_handle);
 				break;
 			case IPC_EVENT_MSG: {
 				const uint8_t *p = (const uint8_t *)evt->data;

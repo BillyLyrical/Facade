@@ -2,7 +2,7 @@ CC      ?= gcc
 CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2 -fPIC
 NNG_DIR ?= /home/masque/dev/nng
 
-CFLAGS  += -I.. -I$(NNG_DIR)/include
+CFLAGS  += -I.. -I$(NNG_DIR)/include -DMASQUE_LOG_IPC=1 -D_POSIX_C_SOURCE=199309L
 
 .PHONY: all clean
 

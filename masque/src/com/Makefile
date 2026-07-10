@@ -1,8 +1,8 @@
 CC      ?= gcc
-CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2
+CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2 -fPIC
 NNG_DIR ?= /home/masque/dev/nng
 
-CFLAGS  += -I$(NNG_DIR)/include
+CFLAGS  += -I$(NNG_DIR)/include -DMASQUE_LOG_IPC=1 -D_POSIX_C_SOURCE=199309L
 LDFLAGS += -L$(NNG_DIR)/build -lnng -lpthread
 
 .PHONY: all clean nng

@@ -414,11 +414,170 @@ Timeouts:
 - FACE_READY timeout: 5s (configurable). On timeout: send ERROR to app, close FACE, state = DEAD
 ```
 
+## Shutdown Sequence
+
+Complete sequence for app disconnect and FACE lifecycle management.
+
+### App Disconnect (Graceful)
+
+```
+1. App sends QUIT message to masqued (or closes BIND connection cleanly)
+   → IPC_EVENT_DISCONNECT on bind_fd
+
+2. Masqued updates session records:
+   → session->state = DEAD
+   → Remove session from sessions array
+   → Decrement face->ref_count for this FACE
+
+3. Masqued checks FACE client count:
+   → If face->ref_count > 0: leave FACE running (other apps still connected)
+   → If face->ref_count == 0: initiate FACE shutdown (see below)
+
+4. Masqued sends CLOSE_SURFACE to FACE (if face still running):
+   → FACE destroys surface, releases resources
+   → FACE acknowledges or simply closes app connections
+```
+
+### App Crash (Ungraceful)
+
+```
+1. Masqued detects broken connection on bind_fd:
+   → IPC_EVENT_DISCONNECT or failed write/read
+   → No QUIT message received
+
+2. Masqued updates session records (same as graceful):
+   → session->state = DEAD
+   → Remove session from sessions array
+   → Decrement face->ref_count
+
+3. Masqued cleans up orphaned app state:
+   → Close any pending timeouts for this session
+   → Release session resources (bp_text, bp_path, etc.)
+
+4. Masqued checks FACE client count (same as graceful):
+   → If face->ref_count > 0: leave FACE running
+   → If face->ref_count == 0: initiate FACE shutdown
+```
+
+### FACE Shutdown (Last Client Disconnected)
+
+```
+1. Masqued sends CLOSE_SURFACE to FACE:
+   → FACE receives CLOSE_SURFACE(surface_id)
+   → FACE destroys surface, releases widget tree
+   → FACE closes app connection for this surface
+
+2. Masqued waits briefly for FACE acknowledgment:
+   → Timeout: 2 seconds (configurable)
+   → If FACE acknowledges: proceed to cleanup
+   → If timeout: assume FACE is hung, proceed to forced cleanup
+
+3. Masqued updates FACE records:
+   → Remove face from faces array
+   → Close face->face_fd (connection to FACE)
+   → Free face_uri
+
+4. Masqued sends SIGTERM to FACE process:
+   → FACE receives signal, begins graceful shutdown
+   → FACE closes its IPC server, releases all resources
+   → FACE exits
+
+5. Masqued reaps FACE process:
+   → waitpid(face_pid, &status, WNOHANG) in event loop
+   → If not reaped within 5 seconds: send SIGKILL
+   → Clean up zombie process
+
+6. Masqued removes FACE socket file:
+   → unlink(face_uri) to clean up UDS file
+```
+
+### FACE Crash Detection
+
+```
+1. Masqued detects broken connection on face_fd:
+   → IPC_EVENT_DISCONNECT or failed write/read
+
+2. Masqued updates all sessions using this FACE:
+   → For each session where session->face_pid == face_pid:
+     - Send FACE_CRASHED(13) to app (if app still connected)
+     - session->state = DEAD
+     - Remove session from sessions array
+
+3. Masqued cleans up FACE records (same as shutdown steps 3-6):
+   → Remove face from faces array
+   → Close face_fd, free face_uri
+   → Wait for FACE process (SIGTERM → SIGKILL)
+   → Remove FACE socket file
+
+4. Masqued logs FACE crash:
+   → Log face_pid, face_type, reason for debugging
+```
+
+### Daemon Shutdown (SIGTERM/SIGINT)
+
+```
+1. Masqued receives SIGTERM or SIGINT signal
+   → Signal handler sets shutdown_flag = 1
+
+2. Masqued stops accepting new connections:
+   → Close bind_srv listener
+   → Close face_srv listener
+   → No new apps or FACEs can connect
+
+3. Masqued notifies all connected apps:
+   → For each session: send ERROR(12) with "masqued shutting down"
+   → Close BIND connections to apps
+
+4. Masqued shuts down all FACEs:
+   → For each face in faces[]:
+     - Send CLOSE_SURFACE for all surfaces using this FACE
+     - Send SIGTERM to FACE process
+     - Wait briefly for graceful exit
+     - Send SIGKILL if needed
+
+5. Masqued reaps all FACE processes:
+   → waitpid() loop until all faces reaped
+   → Timeout: 10 seconds total, then exit
+
+6. Masqued cleans up resources:
+   → Close store (SQLite database)
+   → Free config
+   → Close log file
+   → Remove socket files (bind_uri, face_uri)
+   → Exit(0)
+```
+
+### Timeout Handling
+
+```
+FACE_HELLO timeout (5 seconds):
+  → If FACE doesn't send FACE_HELLO after spawn:
+    - Send ERROR(12) to app: "FACE failed to initialize"
+    - Kill FACE process (SIGTERM → SIGKILL)
+    - session->state = DEAD
+    - Remove session
+
+FACE_READY timeout (5 seconds):
+  → If FACE doesn't send FACE_READY after NEW_SURFACE:
+    - Send ERROR(12) to app: "FACE failed to build surface"
+    - Send CLOSE_SURFACE to FACE
+    - Kill FACE if no other clients
+    - session->state = DEAD
+    - Remove session
+
+FACE_SHUTDOWN timeout (2 seconds):
+  → If FACE doesn't acknowledge CLOSE_SURFACE:
+    - Proceed to forced cleanup
+    - Send SIGTERM to FACE process
+```
+
 ## Key Design Decisions
 
 ### Handoff: masqued steps aside
 After app connects to FACE, masqued is NOT in the data path. App ↔ FACE communicate directly.
 Masqued handles: setup, lifecycle, cleanup. Not message forwarding.
+
+**Signals and vars between FACE and BIND do NOT go to masqued.** After handoff, the face library sends signals/vars directly to connected apps via its `app_srv` (IPC server). Masqued only sees setup traffic (HELLO, REGISTER, FACE_HELLO, FACE_READY, OK_SURFACE). All signal/var traffic goes through the direct face connection after handoff.
 
 ### Shared libraries, not raw sockets
 libmasque-bind.so (apps) and libmasque-face.so (facades) own the protocol.

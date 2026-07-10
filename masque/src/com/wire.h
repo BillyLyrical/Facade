@@ -31,6 +31,7 @@
 #define MSG_REGISTER        2
 #define MSG_BLUEPRINT_TEXT  3
 #define MSG_QUIT            4
+#define MSG_SHUTDOWN        5
 
 #define MSG_OK_GET_READY    10
 #define MSG_OK_SURFACE      11
