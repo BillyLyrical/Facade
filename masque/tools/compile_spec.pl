@@ -5,16 +5,16 @@
 #
 # Reads:  spec/widgets.master
 #         spec/properties.master
-# Writes: src/parse/opcodes.h
-#         src/parse/lookups.c
+# Writes: src/masqued/parse/opcodes.h
+#         src/masqued/parse/lookups.c
 
 use strict;
 use warnings;
 
 my $WidgetMaster = 'spec/widgets.master';
 my $PropMaster   = 'spec/properties.master';
-my $header       = 'src/parse/opcodes.h';
-my $lookups      = 'src/parse/lookups.c';
+my $header       = 'src/masqued/parse/opcodes.h';
+my $lookups      = 'src/masqued/parse/lookups.c';
 
 # ------------------------------------------
 # Parse widget master spec

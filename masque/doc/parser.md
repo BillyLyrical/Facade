@@ -157,8 +157,8 @@ masque/spec/properties.d/P*.spec  → masque/spec/properties.master
                                       ↓
                               tools/compile_spec.pl
                                       ↓
-                           src/parse/opcodes.h    (WIDGET_*, PROP_*)
-                           src/parse/lookups.c    (name → opcode)
+                            src/masqued/parse/opcodes.h    (WIDGET_*, PROP_*)
+                            src/masqued/parse/lookups.c    (name → opcode)
 ```
 
 ### Current Widget Opcodes

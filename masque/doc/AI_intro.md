@@ -1,0 +1,145 @@
+# AI Intro to Masque
+
+Concise reference for AI agents working on this codebase.
+
+## What Masque Is
+
+A UI framework: broker daemon (masqued) mediates between apps and facades (renderers).
+Apps connect via BIND socket, facades via FACE socket. After handoff, app ↔ facade
+communicate directly over IPC (NNG PAIR1 polyamorous over UDS).
+
+```
+app → bind library → masqued → face library → facade (GTK3/Clay/Raylib)
+                        ↕
+                       DB (sqlite)
+```
+
+## Read For What
+
+| File | Tags |
+|------|------|
+| `masque/doc/ipc_flow.md` | IPC protocol, wire format, message types, handoff sequence |
+| `masque/src/masqued/plan.md` | masqued architecture, session lifecycle, config |
+| `masque/src/masqued/com/plan.md` | IPC lib (NNG wrapper), server/client API |
+| `masque/src/masqued/bind/plan.md` | Bind protocol, app→masqued messages |
+| `masque/src/masqued/face/plan.md` | Face protocol, facade→masqued messages, var bindings |
+| `masque/spec/plan.md` | Spec pipeline: how to add properties/widgets |
+| `masque/doc/blueprint.md` | Blueprint format, widget catalog, property table |
+| `masque/doc/parser.md` | Parser internals, AST, emitter |
+| `bindings/c/masque/masque-bind.h` | App-facing C API (public) |
+| `bindings/c/masque/masque-face.h` | Facade-facing C API (public) |
+| `masque/src/bind/bind.h` | Bind internals (internal, not for apps) |
+| `masque/src/face/face.h` | Face internals (internal, not for facades) |
+
+## Architecture in 30 Seconds
+
+1. **masqued** — broker. Config at `$MASQUE_HOME/config`. DB at `$MASQUE_HOME/db/`.
+   Listens on BIND socket (apps) and FACE socket (facades). Spawns facade processes.
+2. **libmasque-bind.so** — app-side library. Connects to masqued, does HELLO→REGISTER,
+   receives OK_SURFACE with facade URI, connects directly to facade.
+3. **libmasque-face.so** — facade-side library. Connects to masqued, receives
+   NEW_SURFACE with widget tree, parses it, fires on_widget/on_prop/on_bind/on_done
+   callbacks.
+4. **Facades** — veneer (GTK3), rapture (Clay/Raylib), waxeye. Render widgets,
+   send signals back to apps, receive var updates.
+5. **squiz** — cut-down masqued for single-app dev. Handles full bind protocol
+   for one session. No DB, no config.
+
+## Wire Format
+
+All messages: `[uint8 msg_type][uint16 surface_id][payload...]`
+
+**After handoff, the 3-byte header is stripped.** Handlers receive payload starting
+at byte 3. MSG_FACE_READY has empty payload (surface_id only in header).
+
+## Two Channels Per Connection
+
+- **Masqued channel** (masqued↔face): NEW_SURFACE, CLOSE_SURFACE, FACE_HELLO,
+  FACE_READY, MSG_FACE_VAR_SET (33), MSG_FACE_SIGNAL_SEND (34)
+- **App channel** (app↔face, after handoff): MSG_FACE_VAR (23), MSG_FACE_SIGNAL (22)
+
+**CRITICAL: Apps use opcodes 22/23 on the app channel, NOT 33/34.**
+Using 33/34 sends to the masqued channel which the face doesn't dispatch.
+
+## Public API Visibility
+
+Both libs compile with `-fvisibility=hidden`. All public functions use
+`MASQUE_API` (`__attribute__((visibility("default")))`). If a function is
+missing MASQUE_API, it compiles but fails at runtime (undefined symbol).
+
+**Never remove `-fvisibility=hidden` from the Makefiles.**
+**Never remove MASQUE_API from a public function declaration.**
+
+## Build Order
+
+```bash
+cd masque/
+make -C src/com          # libipc.a (static, linked into everything)
+make -C src/bind         # libmasque-bind.so
+make -C src/face         # libmasque-face.so
+make -C src/masqued      # masqued binary
+make -C src/squiz        # squiz binary
+make -C ../facades/veneer   # veneer (GTK3)
+make -C ../facades/rapture  # rapture (Raylib)
+```
+
+Install libs: `cp masque/lib/libmasque-*.so ~/.masque/lib/`
+
+## Running Tests
+
+```bash
+# Calculator with squiz (simplest)
+cd masque/
+LD_LIBRARY_PATH=masque/lib:masque/lib \
+  ./masque/src/squiz/squiz \
+    -f facades/rapture/rapture \
+    -b tests/calculator/calculator.masque \
+    -l tests/calculator/calculator \
+    -t 10000 -- tests/calculator/calculator.masque
+
+# Python bindings
+cd tests/python && python3 test_bind.py
+
+# Go bindings
+cd tests/go && go test -v -count=1 .
+
+# Groucho admin app
+./tests/rapture-groucho/test_veneer_groucho.sh
+```
+
+## Common Gotchas
+
+- **`MASQUE_HOME`** defaults to `~/.masque`. Dev mode: `export MASQUE_HOME=~/dev/Masque/tmp/.masque`
+- **`LD_LIBRARY_PATH`** must include `masque/lib` and `~/dev/nng/build`
+- **posix_spawn needs absolute paths** — squiz and masqued spawn facades via posix_spawn
+- **Blueprint nesting is bracket-based** — `Window[ Box[ ... ] ]`, NOT indentation
+- **`onclick()` not `signal()`** — old syntax is gone
+- **Var bindings** — `Label[ text(Var[bind("myvar") default("0")]) ]` creates a binding
+- **squiz needs `--` args** for logic binary — blueprint path must be absolute
+- **masqued drops sessions without facade** — if no FACE_HELLO arrives, session is killed
+- **send_mode property on Entry** — `"change"` (every keystroke), `"enter"`, `"submit"`
+- **Config `[facade]` passthrough** — all key=value pairs become raw stylesheet text
+
+## Key Processes in a Working Session
+
+```
+1. masqued starts, listens on broker.sock + face.sock
+2. App connects to broker.sock, sends HELLO → OK_GET_READY
+3. App sends REGISTER (blueprint text) → masqued spawns facade
+4. Facade connects to face.sock, sends FACE_HELLO (with app server URI)
+5. masqued sends NEW_SURFACE (tree + style) to facade
+6. masqued sends OK_SURFACE (facade URI) to app
+7. App connects directly to facade's app server
+8. App ↔ Facade communicate directly — masqued is out of the path
+```
+
+## Spec Pipeline (Adding Properties/Widgets)
+
+1. Create `.spec` file in `spec/properties.d/` or `spec/Widgets.d/`
+2. `perl tools/make_master_spec.pl` → master + gperf files
+3. `perl tools/compile_spec.pl` → `src/masqued/parse/opcodes.h` + `lookups.c`
+4. Update `validate.c` schema
+5. Implement in facades
+6. Update `doc/blueprint.md`
+
+**Opcodes are sequential positive integers, never renumbered.**
