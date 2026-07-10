@@ -66,6 +66,7 @@ facades/veneer/
 | 27 | ToolItem | GtkToolButton | icon, text |
 | 28 | StatusBar | GtkStatusbar | text via push |
 | 29 | Grid | GtkGrid | ROW/COL_SPACING, ROW/COL/ROWSPAN/COLSPAN on children |
+| 30 | FilePicker | GtkFileChooserDialog | Native file open/save dialog |
 
 ## Key Design Decisions
 

@@ -13,6 +13,9 @@
 #ifndef WIDGET_GRID
 #define WIDGET_GRID 29
 #endif
+#ifndef WIDGET_FILEPICKER
+#define WIDGET_FILEPICKER 30
+#endif
 
 /* Schema: allowed properties per widget (opcode -> list of property opcodes) */
 
@@ -51,6 +54,7 @@ static const WidgetSchema schema[] = {
 	[27 - WIDGET_ERROR]                 = { {2, 33, 27, 13, 3}, 5 },            /* ToolItem */
 	[28 - WIDGET_ERROR]                 = { {1, 2, 16, 28, 15, 13, 3}, 7 },    /* StatusBar */
 	[29 - WIDGET_ERROR]                 = { {25, 26, 13, 3}, 4 },               /* Grid */
+	[30 - WIDGET_ERROR]                 = { {1, 2, 4, 36, 46, 20, 15, 13, 3}, 9 }, /* FilePicker */
 };
 
 #define SCHEMA_COUNT (sizeof(schema) / sizeof(schema[0]))

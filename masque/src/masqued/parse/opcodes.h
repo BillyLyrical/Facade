@@ -37,6 +37,7 @@
 #define WIDGET_TOOLITEM                  27
 #define WIDGET_STATUSBAR                 28
 #define WIDGET_GRID                      29
+#define WIDGET_FILEPICKER                30
 
 /* Property opcodes — positive: runtime, negative: metadata (parser only) */
 #define PROP_VERSION                     -1
@@ -92,6 +93,7 @@
 #define PROP_TAB_POSITION                40
 #define PROP_SELECTED                    41
 #define PROP_MARGIN                      42
+#define PROP_FILTER                      46
 
 /* Value type tags — signed int8. Positive: literal, negative: Var binding */
 #define TAG_END          0

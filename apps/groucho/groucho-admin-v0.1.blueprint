@@ -1,31 +1,76 @@
-App[ Window[ title("Groucho") width(500) height(400) Box[ orientation("vertical")
+App[ Window[ title("Groucho") width(750) height(550) Box[ orientation("vertical")
+
   Box[ orientation("horizontal")
-    Label[ text("Blueprints:") ]
-    ComboBox[ name("bp_select") options("") tooltip("Select a blueprint") ]
-    Button[ text("Refresh") onclick("bp_refresh") tooltip("Refresh blueprint list") ]
+
+    /* --- Left: Blueprints --- */
+    Box[ orientation("vertical")
+      Label[ text("Blueprints") ]
+      ComboBox[ name("bp_select") options("") tooltip("Select a blueprint") ]
+      Entry[ name("bp_logic") placeholder("logic") tooltip("Logic name") ]
+      Entry[ name("bp_name") placeholder("name") tooltip("Blueprint name") ]
+      Entry[ name("bp_path") placeholder("path") tooltip("Blueprint file path") ]
+      Box[ orientation("horizontal")
+        Button[ text("Add") onclick("bp_add") tooltip("Add blueprint") ]
+        Button[ text("Remove") onclick("bp_remove") tooltip("Remove selected") ]
+        Button[ text("Refresh") onclick("bp_refresh") tooltip("Refresh list") ]
+      ]
+    ]
+
+    /* --- Right: Facades --- */
+    Box[ orientation("vertical")
+      Label[ text("Facades") ]
+      ComboBox[ name("fac_select") options("") tooltip("Select a facade") ]
+      Entry[ name("fac_id") placeholder("id") tooltip("Facade identifier") ]
+      Entry[ name("fac_path") placeholder("path") tooltip("Facade binary path") ]
+      Entry[ name("fac_name") placeholder("name") tooltip("Display name") ]
+      Box[ orientation("horizontal")
+        Button[ text("Add") onclick("fac_add") tooltip("Register facade") ]
+        Button[ text("Remove") onclick("fac_remove") tooltip("Remove selected") ]
+        Button[ text("Default") onclick("fac_default") tooltip("Set as default") ]
+        Button[ text("Refresh") onclick("fac_refresh") tooltip("Refresh list") ]
+      ]
+    ]
+
   ]
-  Box[ orientation("horizontal")
-    Entry[ name("bp_logic") placeholder("logic") tooltip("Logic name (e.g. myapp)") ]
-    Entry[ name("bp_name") placeholder("name") tooltip("Blueprint name") ]
-    Entry[ name("bp_path") placeholder("path") tooltip("Blueprint file path") ]
-    Button[ text("Add") onclick("bp_add") tooltip("Add new blueprint") ]
-    Button[ text("Remove") onclick("bp_remove") tooltip("Remove selected blueprint") ]
-  ]
+
   Separator[]
+
+  /* --- Logic registrations --- */
   Box[ orientation("horizontal")
-    Label[ text("Facades:") ]
-    ComboBox[ name("fac_select") options("") tooltip("Select a facade") ]
-    Button[ text("Refresh") onclick("fac_refresh") tooltip("Refresh facade list") ]
+    Label[ text("Logic Registrations") ]
+    ComboBox[ name("logic_select") options("") tooltip("Select a logic") ]
   ]
   Box[ orientation("horizontal")
-    Entry[ name("fac_id") placeholder("id") tooltip("Facade identifier (e.g. veneer)") ]
-    Entry[ name("fac_path") placeholder("path") tooltip("Facade binary path") ]
-    Entry[ name("fac_name") placeholder("name") tooltip("Facade display name") ]
-    Button[ text("Add") onclick("fac_add") tooltip("Add new facade") ]
-    Button[ text("Remove") onclick("fac_remove") tooltip("Remove selected facade") ]
-    Button[ text("Default") onclick("fac_default") tooltip("Set as default facade") ]
+    Entry[ name("logic_name") placeholder("logic") tooltip("Logic name") ]
+    Entry[ name("logic_bp") placeholder("blueprint") tooltip("Blueprint name") ]
+    Entry[ name("logic_fac") placeholder("facade") tooltip("Facade id") ]
+    Button[ text("Register") onclick("logic_register") tooltip("Register logic") ]
+    Button[ text("Remove") onclick("logic_remove") tooltip("Remove registration") ]
+    Button[ text("Refresh") onclick("logic_refresh") tooltip("Refresh list") ]
   ]
+
   Separator[]
-  Label[ text("Blueprints define UI layouts. Facades render them. Select an item and click an action.") ]
+
+  /* --- Font/Stylesheet prefs --- */
+  Box[ orientation("horizontal")
+    Label[ text("Font/Stylesheet") ]
+    Entry[ name("pref_font") placeholder("font path") tooltip("TTF/OTF font path") ]
+    Entry[ name("pref_font_size") placeholder("size") tooltip("Font size in pixels") ]
+    Button[ text("Apply") onclick("pref_apply") tooltip("Apply font to selected facade") ]
+  ]
+
+  Separator[]
+
+  /* --- i18n --- */
+  Box[ orientation("horizontal")
+    Label[ text("Translations") ]
+    Entry[ name("i18n_src") placeholder("source text") tooltip("Original text") ]
+    Entry[ name("i18n_dst") placeholder("translated") tooltip("Translated text") ]
+    Entry[ name("i18n_lang") placeholder("lang") tooltip("Language code (e.g. fr, de)") ]
+    Button[ text("Add") onclick("i18n_add") tooltip("Add translation") ]
+  ]
+
+  Separator[]
+
   StatusBar[ name("status") text("Ready") ]
 ] ] ]

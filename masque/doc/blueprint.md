@@ -82,6 +82,7 @@ Window[
 | `Label` | Read-only text display |
 | `Button` | Clickable trigger |
 | `Entry` | Single-line text input |
+| `FilePicker` | Native file open/save dialog |
 | `Separator` | Visual divider |
 | `Link` | Clickable text with URL |
 | `Checkbox` | Binary toggle |

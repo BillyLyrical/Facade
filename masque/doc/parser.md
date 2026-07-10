@@ -161,6 +161,40 @@ masque/spec/properties.d/P*.spec  → masque/spec/properties.master
                            src/parse/lookups.c    (name → opcode)
 ```
 
+### Current Widget Opcodes
+
+| Opcode | Widget |
+|--------|--------|
+| 2 | App |
+| 3 | Window |
+| 4 | Var |
+| 5 | Box |
+| 6 | Label |
+| 7 | ScrolledViewport |
+| 8 | Notebook |
+| 9 | HSpacer |
+| 10 | VSpacer |
+| 11 | Image |
+| 12 | Separator |
+| 13 | Link |
+| 14 | Entry |
+| 15 | TextArea |
+| 16 | Stepper |
+| 17 | Slider |
+| 18 | Button |
+| 19 | CheckBox |
+| 20 | Radio |
+| 21 | ComboBox |
+| 22 | ProgressBar |
+| 23 | MenuBar |
+| 24 | Menu |
+| 25 | MenuItem |
+| 26 | Toolbar |
+| 27 | ToolItem |
+| 28 | StatusBar |
+| 29 | Grid |
+| 30 | FilePicker |
+
 To regenerate after editing `.spec` files:
 
 ```bash
