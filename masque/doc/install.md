@@ -157,43 +157,55 @@ export MASQUE_HOME=/home/masque/dev/Masque/tmp/.masque
 
 ## Production Setup
 
-### 1. Create production directory
+### 1. Run setup.sh
 
 ```bash
 ./setup.sh
 ```
 
-Or manually:
+This creates `~/.masque/` with config, directories, DB schema, and installs libs.
+
+### 2. Install binaries
 
 ```bash
-mkdir -p ~/.masque/{sock,db,log,blueprints}
+mkdir -p ~/bin
+cp bin/masqued ~/bin/
+cp facades/veneer/veneer ~/bin/
+cp facades/rapture/rapture ~/bin/
+cp apps/groucho/groucho ~/bin/
+cp apps/groucho/groucho-admin-v0.1.blueprint ~/.masque/blueprints/
 ```
 
-### 2. Create config
+Binaries use RPATH (`~/.masque/lib`) — no `LD_LIBRARY_PATH` needed.
 
-```ini
-# ~/.masque/config
-[broker]
-listen = unix://~/.masque/sock/broker.sock
-face_listen = unix://~/.masque/sock/face.sock
-db_path = ~/.masque/db/masque.db
-
-[prefs]
-admin = groucho
-
-[facade]
-default = /usr/local/bin/veneer
-font = /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
-font_size = 14
-```
-
-### 3. Install binaries
+### 3. Install systemd service
 
 ```bash
-cp bin/masqued /usr/local/bin/
-cp src/face/libmasque-face.so /usr/local/lib/
-cp src/bind/libmasque-bind.so /usr/local/lib/
-ldconfig
+mkdir -p ~/.config/systemd/user
+cp masque/masqued.service ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now masqued
+```
+
+To auto-start on boot (not just login):
+
+```bash
+loginctl enable-linger $USER
+```
+
+### 4. Manage the daemon
+
+```bash
+systemctl --user status masqued    # check status
+systemctl --user restart masqued   # restart
+systemctl --user stop masqued      # stop
+journalctl --user -u masqued       # view logs
+```
+
+### Manual start (alternative)
+
+```bash
+~/bin/masqued &
 ```
 
 ## Facade Font Configuration

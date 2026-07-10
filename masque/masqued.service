@@ -1,0 +1,12 @@
+[Unit]
+Description=Masque UI broker daemon
+After=graphical-session.target
+
+[Service]
+Type=simple
+ExecStart=%h/bin/masqued
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target
