@@ -62,6 +62,7 @@ int                  masque_parse_stylesheet(const char *text, masque_stylesheet
 int                  masque_stylesheet_has_font(const masque_stylesheet_t *s);
 const char          *masque_stylesheet_font(const masque_stylesheet_t *s);
 int                  masque_stylesheet_font_size(const masque_stylesheet_t *s);
+uint32_t             masque_stylesheet_color(const masque_stylesheet_t *s, const char *key, uint32_t def);
 
 /* --- Send --- */
 int masque_face_send_var(masque_face_conn_t *f, uint16_t surface_id,

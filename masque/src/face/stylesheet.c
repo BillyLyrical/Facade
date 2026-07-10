@@ -8,9 +8,14 @@
 #include <stdio.h>
 #include <ctype.h>
 
+#define STYLESHEET_MAX_COLORS 32
+
 struct masque_stylesheet {
 	char font[256];
 	int  font_size;
+	char color_keys[STYLESHEET_MAX_COLORS][32];
+	uint32_t color_vals[STYLESHEET_MAX_COLORS];
+	int color_count;
 };
 
 masque_stylesheet_t *masque_stylesheet_alloc(void) {
@@ -55,6 +60,13 @@ int masque_parse_stylesheet(const char *text, masque_stylesheet_t *out) {
 			strncpy(out->font, val, sizeof(out->font) - 1);
 		} else if (strcmp(key, "font_size") == 0) {
 			out->font_size = atoi(val);
+		} else if (*val == '#' || (strlen(val) == 6 && isxdigit((unsigned char)*val))) {
+			const char *hex = (*val == '#') ? val + 1 : val;
+			if (strlen(hex) == 6 && out->color_count < STYLESHEET_MAX_COLORS) {
+				strncpy(out->color_keys[out->color_count], key, 31);
+				out->color_vals[out->color_count] = (uint32_t)strtoul(hex, NULL, 16);
+				out->color_count++;
+			}
 		}
 
 		line = strtok(NULL, "\n");
@@ -74,4 +86,13 @@ const char *masque_stylesheet_font(const masque_stylesheet_t *s) {
 
 int masque_stylesheet_font_size(const masque_stylesheet_t *s) {
 	return s ? s->font_size : 14;
+}
+
+uint32_t masque_stylesheet_color(const masque_stylesheet_t *s, const char *key, uint32_t def) {
+	if (!s || !key) return def;
+	for (int i = 0; i < s->color_count; i++) {
+		if (strcmp(s->color_keys[i], key) == 0)
+			return s->color_vals[i];
+	}
+	return def;
 }

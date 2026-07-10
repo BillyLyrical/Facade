@@ -12,24 +12,58 @@
 #include "../../masque/src/log.h"
 #include <string.h>
 #include <stdlib.h>
+#include <stdio.h>
 
-#define C_BG_R 255
-#define C_BG_G 248
-#define C_BG_B 220
-#define C_BG_A 255
+/* --- Theme --- */
 
-#define C_BG        (Clay_Color){C_BG_R, C_BG_G, C_BG_B, C_BG_A}
-#define C_SURFACE   (Clay_Color){255, 253, 240, 255}
-#define C_TEXT      (Clay_Color){139, 90, 0, 255}
-#define C_TEXT_DIM  (Clay_Color){160, 130, 80, 255}
-#define C_BORDER    (Clay_Color){218, 165, 32, 255}
-#define C_ACCENT    (Clay_Color){184, 134, 11, 255}
-#define C_HOVER     (Clay_Color){255, 240, 180, 255}
-#define C_PRESSED   (Clay_Color){218, 165, 32, 255}
-#define C_SEP       (Clay_Color){218, 165, 32, 80}
+typedef struct {
+	Clay_Color bg;
+	Clay_Color surface;
+	Clay_Color text;
+	Clay_Color text_dim;
+	Clay_Color border;
+	Clay_Color accent;
+	Clay_Color hover;
+	Clay_Color pressed;
+	Clay_Color sep;
+	int body_size;
+	int small_size;
+	int tiny_size;
+} RaptureTheme;
+
+static RaptureTheme g_theme = {
+	.bg        = { 255, 248, 232, 255 },
+	.surface   = { 255, 253, 240, 255 },
+	.text      = { 139,  90,   0, 255 },
+	.text_dim  = { 160, 130,  80, 255 },
+	.border    = { 218, 165,  32, 255 },
+	.accent    = { 184, 134,  11, 255 },
+	.hover     = { 255, 240, 180, 255 },
+	.pressed   = { 218, 165,  32, 255 },
+	.sep       = { 218, 165,  32,  80 },
+	.body_size = 18,
+	.small_size = 16,
+	.tiny_size = 14,
+};
+
+static Clay_Color hex_color(uint32_t hex, uint8_t alpha) {
+	return (Clay_Color){
+		(float)((hex >> 16) & 0xFF),
+		(float)((hex >> 8) & 0xFF),
+		(float)(hex & 0xFF),
+		(float)alpha
+	};
+}
+
+/* --- Globals --- */
 
 static RaptureTree *g_tree;
+static masque_face_conn_t *g_face;
+static uint16_t g_surface_id;
 static RenderFn g_table[WIDGET_DIALOG + 1];
+
+#define MAX_NOTEBOOKS 64
+static int g_nb_active[MAX_NOTEBOOKS];
 
 void render_children(RaptureWidget *w) {
 	for (int i = 0; i < w->child_count; i++) {
@@ -42,17 +76,25 @@ void render_children(RaptureWidget *w) {
 	}
 }
 
-static void r_window(RaptureWidget *w) {
-	CLAY(CLAY_IDI("window", w->id), {
-		.layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_GROW(0) }, .padding = CLAY_PADDING_ALL(16), .childGap = 8 },
-		.backgroundColor = C_BG,
-	}) {
-		render_children(w);
-	}
+static void send_signal(RaptureWidget *w, int32_t prop) {
+	const char *sig = rapture_get_str(w, prop, NULL);
+	if (sig && g_face && g_surface_id)
+		masque_face_send_signal_string(g_face, g_surface_id, sig, NULL);
 }
+
+/* --- Widget render functions --- */
 
 static void r_app(RaptureWidget *w) {
 	render_children(w);
+}
+
+static void r_window(RaptureWidget *w) {
+	CLAY(CLAY_IDI("window", w->id), {
+		.layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_GROW(0) }, .padding = CLAY_PADDING_ALL(16), .childGap = 8 },
+		.backgroundColor = g_theme.bg,
+	}) {
+		render_children(w);
+	}
 }
 
 static void r_box(RaptureWidget *w) {
@@ -65,7 +107,7 @@ static void r_box(RaptureWidget *w) {
 	layout.layoutDirection = (orient && strcmp(orient, "horizontal") == 0)
 		? CLAY_LEFT_TO_RIGHT : CLAY_TOP_TO_BOTTOM;
 
-	CLAY(CLAY_IDI("box", w->id), { .layout = layout, .backgroundColor = C_SURFACE, .cornerRadius = CLAY_CORNER_RADIUS(6), .border = { .color = C_BORDER, .width = {1, 1, 1, 1} } }) {
+	CLAY(CLAY_IDI("box", w->id), { .layout = layout, .backgroundColor = g_theme.surface, .cornerRadius = CLAY_CORNER_RADIUS(6), .border = { .color = g_theme.border, .width = {1, 1, 1, 1} } }) {
 		render_children(w);
 	}
 }
@@ -74,7 +116,7 @@ static void r_label(RaptureWidget *w) {
 	const char *text = rapture_get_str(w, PROP_TEXT, "");
 	Clay_String ct = { .chars = text, .length = strlen(text) };
 	CLAY(CLAY_IDI("label", w->id), { .layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(36) }, .padding = CLAY_PADDING_ALL(8), .childAlignment = { .y = CLAY_ALIGN_Y_CENTER } } }) {
-		CLAY_TEXT(ct, CLAY_TEXT_CONFIG({ .fontSize = 18, .fontId = FONT_BODY, .textColor = C_TEXT }));
+		CLAY_TEXT(ct, CLAY_TEXT_CONFIG({ .fontSize = g_theme.body_size, .fontId = FONT_BODY, .textColor = g_theme.text }));
 	}
 }
 
@@ -83,13 +125,15 @@ static void r_button(RaptureWidget *w) {
 	Clay_String ct = { .chars = text, .length = strlen(text) };
 	CLAY(CLAY_IDI("button", w->id), {
 		.layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(36) }, .padding = { 12, 12, 4, 6 }, .childAlignment = { .x = CLAY_ALIGN_X_CENTER, .y = CLAY_ALIGN_Y_CENTER } },
-		.backgroundColor = Clay_Hovered() ? (IsMouseButtonDown(MOUSE_LEFT_BUTTON) ? C_PRESSED : C_HOVER) : C_SURFACE,
+		.backgroundColor = Clay_Hovered() ? (IsMouseButtonDown(MOUSE_LEFT_BUTTON) ? g_theme.pressed : g_theme.hover) : g_theme.surface,
 		.cornerRadius = CLAY_CORNER_RADIUS(4),
-		.border = { .color = C_BORDER, .width = {1, 1, 1, 1} },
+		.border = { .color = g_theme.border, .width = {1, 1, 1, 1} },
 	}) {
 		if (Clay_Hovered()) SetMouseCursor(MOUSE_CURSOR_POINTING_HAND);
+		if (Clay_Hovered() && IsMouseButtonPressed(MOUSE_LEFT_BUTTON))
+			send_signal(w, PROP_ONCLICK);
 		int pressed = IsMouseButtonDown(MOUSE_LEFT_BUTTON);
-		CLAY_TEXT(ct, CLAY_TEXT_CONFIG({ .fontSize = 18, .fontId = FONT_BODY, .textColor = pressed ? C_SURFACE : C_TEXT }));
+		CLAY_TEXT(ct, CLAY_TEXT_CONFIG({ .fontSize = g_theme.body_size, .fontId = FONT_BODY, .textColor = pressed ? g_theme.surface : g_theme.text }));
 	}
 }
 
@@ -98,11 +142,11 @@ static void r_entry(RaptureWidget *w) {
 	Clay_String ct = { .chars = text, .length = strlen(text) };
 	CLAY(CLAY_IDI("entry", w->id), {
 		.layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(36) }, .padding = { 10, 10, 4, 4 }, .childAlignment = { .y = CLAY_ALIGN_Y_CENTER } },
-		.backgroundColor = C_SURFACE,
+		.backgroundColor = g_theme.surface,
 		.cornerRadius = CLAY_CORNER_RADIUS(4),
-		.border = { .color = C_BORDER, .width = {1, 1, 1, 1} },
+		.border = { .color = g_theme.border, .width = {1, 1, 1, 1} },
 	}) {
-		CLAY_TEXT(ct, CLAY_TEXT_CONFIG({ .fontSize = 18, .fontId = FONT_BODY, .textColor = C_TEXT_DIM }));
+		CLAY_TEXT(ct, CLAY_TEXT_CONFIG({ .fontSize = g_theme.body_size, .fontId = FONT_BODY, .textColor = g_theme.text_dim }));
 	}
 }
 
@@ -111,16 +155,16 @@ static void r_link(RaptureWidget *w) {
 	Clay_String ct = { .chars = text, .length = strlen(text) };
 	CLAY(CLAY_IDI("link", w->id), { .layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(28) }, .padding = CLAY_PADDING_ALL(8), .childAlignment = { .y = CLAY_ALIGN_Y_CENTER } } }) {
 		if (Clay_Hovered()) SetMouseCursor(MOUSE_CURSOR_POINTING_HAND);
-		CLAY_TEXT(ct, CLAY_TEXT_CONFIG({ .fontSize = 18, .fontId = FONT_BODY, .textColor = Clay_Hovered() ? C_ACCENT : (Clay_Color){140, 100, 30, 255} }));
+		CLAY_TEXT(ct, CLAY_TEXT_CONFIG({ .fontSize = g_theme.body_size, .fontId = FONT_BODY, .textColor = Clay_Hovered() ? g_theme.accent : (Clay_Color){140, 100, 30, 255} }));
 	}
 }
 
 static void r_separator(RaptureWidget *w) {
 	const char *orient = rapture_get_str(w, PROP_ORIENTATION, NULL);
 	if (orient && strcmp(orient, "vertical") == 0)
-		CLAY(CLAY_IDI("sep", w->id), { .layout = { .sizing = { CLAY_SIZING_FIXED(1), CLAY_SIZING_GROW(0) } }, .backgroundColor = C_SEP }) {}
+		CLAY(CLAY_IDI("sep", w->id), { .layout = { .sizing = { CLAY_SIZING_FIXED(1), CLAY_SIZING_GROW(0) } }, .backgroundColor = g_theme.sep }) {}
 	else
-		CLAY(CLAY_IDI("sep", w->id), { .layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(1) } }, .backgroundColor = C_SEP }) {}
+		CLAY(CLAY_IDI("sep", w->id), { .layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(1) } }, .backgroundColor = g_theme.sep }) {}
 }
 
 static void r_scroll(RaptureWidget *w) {
@@ -129,16 +173,302 @@ static void r_scroll(RaptureWidget *w) {
 	}
 }
 
-static void r_statusbar(RaptureWidget *w) {
+static void r_notebook(RaptureWidget *w) {
+	int idx = w->id % MAX_NOTEBOOKS;
+	int active = g_nb_active[idx];
+	if (active >= w->child_count) active = 0;
+
+	CLAY(CLAY_IDI("nb-tabs", w->id), {
+		.layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(36) }, .layoutDirection = CLAY_LEFT_TO_RIGHT, .childGap = 2, .padding = { 8, 8, 4, 4 } },
+		.backgroundColor = g_theme.surface,
+	}) {
+		for (int i = 0; i < w->child_count; i++) {
+			RaptureWidget *tab = rapture_find(g_tree, w->children[i]);
+			const char *text = tab ? rapture_get_str(tab, PROP_TEXT, "Tab") : "Tab";
+			Clay_String ct = { .chars = text, .length = strlen(text) };
+			int is_active = (i == active);
+			CLAY(CLAY_IDI("nb-tab", tab ? tab->id : w->id + i), {
+				.layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_GROW(0) }, .padding = { 12, 12, 4, 4 }, .childAlignment = { .x = CLAY_ALIGN_X_CENTER, .y = CLAY_ALIGN_Y_CENTER } },
+				.backgroundColor = is_active ? g_theme.accent : (Clay_Hovered() ? g_theme.hover : g_theme.surface),
+				.cornerRadius = CLAY_CORNER_RADIUS(4),
+			}) {
+				if (Clay_Hovered()) SetMouseCursor(MOUSE_CURSOR_POINTING_HAND);
+				if (Clay_Hovered() && IsMouseButtonPressed(MOUSE_LEFT_BUTTON))
+					g_nb_active[idx] = i;
+				CLAY_TEXT(ct, CLAY_TEXT_CONFIG({ .fontSize = g_theme.body_size, .fontId = FONT_BODY, .textColor = is_active ? g_theme.surface : g_theme.text }));
+			}
+		}
+	}
+
+	CLAY(CLAY_IDI("nb-body", w->id), {
+		.layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_GROW(0) }, .padding = CLAY_PADDING_ALL(8) }
+	}) {
+		RaptureWidget *child = rapture_find(g_tree, w->children[active]);
+		if (child) {
+			int op = child->type;
+			if (op >= 0 && op <= WIDGET_DIALOG && g_table[op])
+				g_table[op](child);
+		}
+	}
+}
+
+static void r_hspacer(RaptureWidget *w) {
+	int64_t width = rapture_get_int(w, PROP_WIDTH, 20);
+	CLAY(CLAY_IDI("hsp", w->id), { .layout = { .sizing = { CLAY_SIZING_FIXED(width), CLAY_SIZING_GROW(0) } } }) {}
+}
+
+static void r_vspacer(RaptureWidget *w) {
+	int64_t height = rapture_get_int(w, PROP_HEIGHT, 20);
+	CLAY(CLAY_IDI("vsp", w->id), { .layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(height) } } }) {}
+}
+
+static void r_image(RaptureWidget *w) {
+	int64_t pw = rapture_get_int(w, PROP_WIDTH, 32);
+	int64_t ph = rapture_get_int(w, PROP_HEIGHT, 32);
+	CLAY(CLAY_IDI("image", w->id), { .layout = { .sizing = { CLAY_SIZING_FIXED(pw), CLAY_SIZING_FIXED(ph) } }, .backgroundColor = g_theme.sep }) {}
+}
+
+static void r_textarea(RaptureWidget *w) {
 	const char *text = rapture_get_str(w, PROP_TEXT, "");
 	Clay_String ct = { .chars = text, .length = strlen(text) };
-	CLAY(CLAY_IDI("status", w->id), { .layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(24) }, .padding = { 8, 8, 2, 2 }, .childAlignment = { .y = CLAY_ALIGN_Y_CENTER } }, .backgroundColor = C_SURFACE, .border = { .color = C_BORDER, .width = {1, 1, 1, 1} } }) {
-		CLAY_TEXT(ct, CLAY_TEXT_CONFIG({ .fontSize = 14, .fontId = FONT_BODY, .textColor = C_TEXT_DIM }));
+	CLAY(CLAY_IDI("textarea", w->id), {
+		.layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(120) }, .padding = { 10, 10, 6, 6 } },
+		.backgroundColor = g_theme.surface,
+		.cornerRadius = CLAY_CORNER_RADIUS(4),
+		.border = { .color = g_theme.border, .width = {1, 1, 1, 1} },
+	}) {
+		CLAY_TEXT(ct, CLAY_TEXT_CONFIG({ .fontSize = g_theme.body_size, .fontId = FONT_BODY, .textColor = g_theme.text }));
+	}
+}
+
+static void r_stepper(RaptureWidget *w) {
+	int64_t val = rapture_get_int(w, PROP_VALUE, 0);
+	char buf[32];
+	snprintf(buf, sizeof(buf), "%ld", (long)val);
+	Clay_String vt = { .chars = buf, .length = strlen(buf) };
+
+	CLAY(CLAY_IDI("stepper", w->id), {
+		.layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(36) }, .layoutDirection = CLAY_LEFT_TO_RIGHT, .childGap = 4, .padding = CLAY_PADDING_ALL(4) },
+		.backgroundColor = g_theme.surface,
+		.cornerRadius = CLAY_CORNER_RADIUS(4),
+	}) {
+		Clay_String minus = { .chars = "-", .length = 1 };
+		CLAY(CLAY_IDI("st-", w->id), {
+			.layout = { .sizing = { CLAY_SIZING_FIXED(32), CLAY_SIZING_GROW(0) }, .childAlignment = { .x = CLAY_ALIGN_X_CENTER, .y = CLAY_ALIGN_Y_CENTER } },
+			.backgroundColor = Clay_Hovered() ? g_theme.hover : g_theme.surface,
+			.border = { .color = g_theme.border, .width = {1, 1, 1, 1} },
+			.cornerRadius = CLAY_CORNER_RADIUS(4),
+		}) {
+			if (Clay_Hovered()) SetMouseCursor(MOUSE_CURSOR_POINTING_HAND);
+			if (Clay_Hovered() && IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
+				int64_t step = rapture_get_int(w, PROP_STEP, 1);
+				int64_t min = rapture_get_int(w, PROP_MIN, 0);
+				int64_t new_val = val - step;
+				if (new_val < min) new_val = min;
+				rapture_set_int(w, PROP_VALUE, new_val);
+				send_signal(w, PROP_ONCHANGE);
+			}
+			CLAY_TEXT(minus, CLAY_TEXT_CONFIG({ .fontSize = g_theme.body_size, .fontId = FONT_BODY, .textColor = g_theme.text }));
+		}
+
+		CLAY(CLAY_IDI("st-v", w->id), {
+			.layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_GROW(0) }, .childAlignment = { .x = CLAY_ALIGN_X_CENTER, .y = CLAY_ALIGN_Y_CENTER } }
+		}) {
+			CLAY_TEXT(vt, CLAY_TEXT_CONFIG({ .fontSize = g_theme.body_size, .fontId = FONT_BODY, .textColor = g_theme.text }));
+		}
+
+		Clay_String plus = { .chars = "+", .length = 1 };
+		CLAY(CLAY_IDI("st+", w->id), {
+			.layout = { .sizing = { CLAY_SIZING_FIXED(32), CLAY_SIZING_GROW(0) }, .childAlignment = { .x = CLAY_ALIGN_X_CENTER, .y = CLAY_ALIGN_Y_CENTER } },
+			.backgroundColor = Clay_Hovered() ? g_theme.hover : g_theme.surface,
+			.border = { .color = g_theme.border, .width = {1, 1, 1, 1} },
+			.cornerRadius = CLAY_CORNER_RADIUS(4),
+		}) {
+			if (Clay_Hovered()) SetMouseCursor(MOUSE_CURSOR_POINTING_HAND);
+			if (Clay_Hovered() && IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
+				int64_t step = rapture_get_int(w, PROP_STEP, 1);
+				int64_t max = rapture_get_int(w, PROP_MAX, 100);
+				int64_t new_val = val + step;
+				if (new_val > max) new_val = max;
+				rapture_set_int(w, PROP_VALUE, new_val);
+				send_signal(w, PROP_ONCHANGE);
+			}
+			CLAY_TEXT(plus, CLAY_TEXT_CONFIG({ .fontSize = g_theme.body_size, .fontId = FONT_BODY, .textColor = g_theme.text }));
+		}
+	}
+}
+
+static void r_slider(RaptureWidget *w) {
+	int64_t val = rapture_get_int(w, PROP_VALUE, 0);
+	int64_t min = rapture_get_int(w, PROP_MIN, 0);
+	int64_t max = rapture_get_int(w, PROP_MAX, 100);
+	float ratio = (max > min) ? (float)(val - min) / (float)(max - min) : 0.0f;
+	if (ratio < 0) ratio = 0;
+	if (ratio > 1) ratio = 1;
+
+	CLAY(CLAY_IDI("slider", w->id), {
+		.layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(24) }, .padding = { 4, 4, 8, 8 } },
+		.backgroundColor = g_theme.surface,
+		.cornerRadius = CLAY_CORNER_RADIUS(4),
+		.border = { .color = g_theme.border, .width = {1, 1, 1, 1} },
+	}) {
+		CLAY(CLAY_IDI("sl-fill", w->id), {
+			.layout = { .sizing = { CLAY_SIZING_PERCENT(ratio), CLAY_SIZING_GROW(0) } },
+			.backgroundColor = g_theme.accent,
+			.cornerRadius = CLAY_CORNER_RADIUS(4),
+		}) {}
+	}
+}
+
+static void r_checkbox(RaptureWidget *w) {
+	int checked = rapture_get_bool(w, PROP_CHECKED, 0);
+	const char *text = rapture_get_str(w, PROP_TEXT, "");
+	Clay_String ct = { .chars = text, .length = strlen(text) };
+
+	CLAY(CLAY_IDI("checkbox", w->id), {
+		.layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(36) }, .layoutDirection = CLAY_LEFT_TO_RIGHT, .childGap = 8, .padding = { 8, 8, 4, 4 }, .childAlignment = { .y = CLAY_ALIGN_Y_CENTER } },
+	}) {
+		CLAY(CLAY_IDI("chk-box", w->id), {
+			.layout = { .sizing = { CLAY_SIZING_FIXED(24), CLAY_SIZING_FIXED(24) }, .childAlignment = { .x = CLAY_ALIGN_X_CENTER, .y = CLAY_ALIGN_Y_CENTER } },
+			.backgroundColor = checked ? g_theme.accent : g_theme.surface,
+			.border = { .color = g_theme.border, .width = {1, 1, 1, 1} },
+			.cornerRadius = CLAY_CORNER_RADIUS(4),
+		}) {
+			if (Clay_Hovered()) SetMouseCursor(MOUSE_CURSOR_POINTING_HAND);
+			if (Clay_Hovered() && IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
+				rapture_set_bool(w, PROP_CHECKED, !checked);
+				checked = !checked;
+				send_signal(w, PROP_ONCHANGE);
+			}
+			if (checked) {
+				Clay_String mark = { .chars = "\xe2\x9c\x93", .length = 3 };
+				CLAY_TEXT(mark, CLAY_TEXT_CONFIG({ .fontSize = g_theme.small_size, .fontId = FONT_BODY, .textColor = g_theme.surface }));
+			}
+		}
+		if (text[0]) {
+			CLAY_TEXT(ct, CLAY_TEXT_CONFIG({ .fontSize = g_theme.body_size, .fontId = FONT_BODY, .textColor = g_theme.text }));
+		}
+	}
+}
+
+static void r_radio(RaptureWidget *w) {
+	int checked = rapture_get_bool(w, PROP_CHECKED, 0);
+	const char *text = rapture_get_str(w, PROP_TEXT, "");
+	Clay_String ct = { .chars = text, .length = strlen(text) };
+
+	CLAY(CLAY_IDI("radio", w->id), {
+		.layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(36) }, .layoutDirection = CLAY_LEFT_TO_RIGHT, .childGap = 8, .padding = { 8, 8, 4, 4 }, .childAlignment = { .y = CLAY_ALIGN_Y_CENTER } },
+	}) {
+		CLAY(CLAY_IDI("rad-circ", w->id), {
+			.layout = { .sizing = { CLAY_SIZING_FIXED(24), CLAY_SIZING_FIXED(24) }, .childAlignment = { .x = CLAY_ALIGN_X_CENTER, .y = CLAY_ALIGN_Y_CENTER } },
+			.backgroundColor = g_theme.surface,
+			.border = { .color = g_theme.border, .width = {1, 1, 1, 1} },
+			.cornerRadius = CLAY_CORNER_RADIUS(12),
+		}) {
+			if (Clay_Hovered()) SetMouseCursor(MOUSE_CURSOR_POINTING_HAND);
+			if (Clay_Hovered() && IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
+				rapture_set_bool(w, PROP_CHECKED, 1);
+				checked = 1;
+				send_signal(w, PROP_ONCHANGE);
+			}
+			if (checked) {
+				CLAY(CLAY_IDI("rad-fill", w->id), {
+					.layout = { .sizing = { CLAY_SIZING_FIXED(12), CLAY_SIZING_FIXED(12) } },
+					.backgroundColor = g_theme.accent,
+					.cornerRadius = CLAY_CORNER_RADIUS(6),
+				}) {}
+			}
+		}
+		if (text[0]) {
+			CLAY_TEXT(ct, CLAY_TEXT_CONFIG({ .fontSize = g_theme.body_size, .fontId = FONT_BODY, .textColor = g_theme.text }));
+		}
+	}
+}
+
+static void r_combobox(RaptureWidget *w) {
+	const char *options = rapture_get_str(w, PROP_OPTIONS, "");
+	int selected = (int)rapture_get_int(w, PROP_SELECTED, 0);
+
+	char buf[256];
+	buf[0] = '\0';
+	const char *p = options;
+	int idx = 0;
+	while (*p && idx < selected) {
+		const char *comma = strchr(p, ',');
+		if (!comma) { p = ""; break; }
+		p = comma + 1;
+		idx++;
+	}
+	if (*p) {
+		const char *end = strchr(p, ',');
+		int len = end ? (int)(end - p) : (int)strlen(p);
+		if (len >= (int)sizeof(buf)) len = (int)sizeof(buf) - 1;
+		memcpy(buf, p, len);
+		buf[len] = '\0';
+	}
+
+	Clay_String ct = { .chars = buf, .length = strlen(buf) };
+	CLAY(CLAY_IDI("combobox", w->id), {
+		.layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(36) }, .padding = { 10, 10, 4, 4 }, .childAlignment = { .y = CLAY_ALIGN_Y_CENTER } },
+		.backgroundColor = Clay_Hovered() ? g_theme.hover : g_theme.surface,
+		.cornerRadius = CLAY_CORNER_RADIUS(4),
+		.border = { .color = g_theme.border, .width = {1, 1, 1, 1} },
+	}) {
+		if (Clay_Hovered()) SetMouseCursor(MOUSE_CURSOR_POINTING_HAND);
+		if (Clay_Hovered() && IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
+			int count = 1;
+			for (const char *c = options; *c; c++) if (*c == ',') count++;
+			int next = (selected + 1) % count;
+			rapture_set_int(w, PROP_SELECTED, next);
+			send_signal(w, PROP_ONCHANGE);
+			const char *np = options;
+			for (int i = 0; i < next && *np; i++) {
+				np = strchr(np, ',');
+				if (np) np++;
+			}
+			if (np && *np) {
+				const char *ne = strchr(np, ',');
+				int nl = ne ? (int)(ne - np) : (int)strlen(np);
+				if (nl >= (int)sizeof(buf)) nl = (int)sizeof(buf) - 1;
+				memcpy(buf, np, nl);
+				buf[nl] = '\0';
+				ct.chars = buf;
+				ct.length = nl;
+			}
+		}
+		CLAY_TEXT(ct, CLAY_TEXT_CONFIG({ .fontSize = g_theme.body_size, .fontId = FONT_BODY, .textColor = g_theme.text }));
+	}
+}
+
+static void r_progressbar(RaptureWidget *w) {
+	int64_t val = rapture_get_int(w, PROP_VALUE, 0);
+	int64_t max = rapture_get_int(w, PROP_MAX, 100);
+	float ratio = (max > 0) ? (float)val / (float)max : 0.0f;
+	if (ratio < 0) ratio = 0;
+	if (ratio > 1) ratio = 1;
+
+	CLAY(CLAY_IDI("progress", w->id), {
+		.layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(20) }, .padding = CLAY_PADDING_ALL(2) },
+		.backgroundColor = g_theme.surface,
+		.cornerRadius = CLAY_CORNER_RADIUS(4),
+		.border = { .color = g_theme.border, .width = {1, 1, 1, 1} },
+	}) {
+		CLAY(CLAY_IDI("prog-fill", w->id), {
+			.layout = { .sizing = { CLAY_SIZING_PERCENT(ratio), CLAY_SIZING_GROW(0) } },
+			.backgroundColor = g_theme.accent,
+			.cornerRadius = CLAY_CORNER_RADIUS(4),
+		}) {}
 	}
 }
 
 static void r_menubar(RaptureWidget *w) {
-	CLAY(CLAY_IDI("menubar", w->id), { .layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(32) }, .padding = CLAY_PADDING_ALL(4), .childGap = 4, .layoutDirection = CLAY_LEFT_TO_RIGHT }, .backgroundColor = C_SURFACE, .border = { .color = C_BORDER, .width = {1, 1, 1, 1} } }) {
+	CLAY(CLAY_IDI("menubar", w->id), { .layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(32) }, .padding = CLAY_PADDING_ALL(4), .childGap = 4, .layoutDirection = CLAY_LEFT_TO_RIGHT }, .backgroundColor = g_theme.surface, .border = { .color = g_theme.border, .width = {1, 1, 1, 1} } }) {
+		render_children(w);
+	}
+}
+
+static void r_menu(RaptureWidget *w) {
+	CLAY(CLAY_IDI("menu", w->id), { .layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_GROW(0) }, .padding = CLAY_PADDING_ALL(4), .childGap = 2 }, .backgroundColor = g_theme.surface, .cornerRadius = CLAY_CORNER_RADIUS(4), .border = { .color = g_theme.border, .width = {1, 1, 1, 1} } }) {
 		render_children(w);
 	}
 }
@@ -146,22 +476,39 @@ static void r_menubar(RaptureWidget *w) {
 static void r_menuitem(RaptureWidget *w) {
 	const char *text = rapture_get_str(w, PROP_TEXT, "item");
 	Clay_String ct = { .chars = text, .length = strlen(text) };
-	CLAY(CLAY_IDI("menuitem", w->id), { .layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(28) }, .padding = { 10, 10, 2, 2 }, .childAlignment = { .y = CLAY_ALIGN_Y_CENTER } }, .backgroundColor = Clay_Hovered() ? C_HOVER : C_SURFACE }) {
+	CLAY(CLAY_IDI("menuitem", w->id), { .layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(28) }, .padding = { 10, 10, 2, 2 }, .childAlignment = { .y = CLAY_ALIGN_Y_CENTER } }, .backgroundColor = Clay_Hovered() ? g_theme.hover : g_theme.surface }) {
 		if (Clay_Hovered()) SetMouseCursor(MOUSE_CURSOR_POINTING_HAND);
-		CLAY_TEXT(ct, CLAY_TEXT_CONFIG({ .fontSize = 16, .fontId = FONT_BODY, .textColor = C_TEXT }));
+		CLAY_TEXT(ct, CLAY_TEXT_CONFIG({ .fontSize = g_theme.small_size, .fontId = FONT_BODY, .textColor = g_theme.text }));
 	}
 }
 
 static void r_toolbar(RaptureWidget *w) {
-	CLAY(CLAY_IDI("toolbar", w->id), { .layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(36) }, .padding = CLAY_PADDING_ALL(4), .childGap = 4, .layoutDirection = CLAY_LEFT_TO_RIGHT }, .backgroundColor = C_SURFACE, .border = { .color = C_BORDER, .width = {1, 1, 1, 1} } }) {
+	CLAY(CLAY_IDI("toolbar", w->id), { .layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(36) }, .padding = CLAY_PADDING_ALL(4), .childGap = 4, .layoutDirection = CLAY_LEFT_TO_RIGHT }, .backgroundColor = g_theme.surface, .border = { .color = g_theme.border, .width = {1, 1, 1, 1} } }) {
 		render_children(w);
 	}
 }
 
-static void r_image(RaptureWidget *w) {
-	int64_t pw = rapture_get_int(w, PROP_WIDTH, 32);
-	int64_t ph = rapture_get_int(w, PROP_HEIGHT, 32);
-	CLAY(CLAY_IDI("image", w->id), { .layout = { .sizing = { CLAY_SIZING_FIXED(pw), CLAY_SIZING_FIXED(ph) } }, .backgroundColor = C_SEP }) {}
+static void r_toolitem(RaptureWidget *w) {
+	const char *text = rapture_get_str(w, PROP_TEXT, "");
+	Clay_String ct = { .chars = text, .length = strlen(text) };
+	CLAY(CLAY_IDI("toolitem", w->id), {
+		.layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(28) }, .padding = { 8, 8, 2, 2 }, .childAlignment = { .x = CLAY_ALIGN_X_CENTER, .y = CLAY_ALIGN_Y_CENTER } },
+		.backgroundColor = Clay_Hovered() ? g_theme.hover : g_theme.surface,
+		.cornerRadius = CLAY_CORNER_RADIUS(4),
+	}) {
+		if (Clay_Hovered()) SetMouseCursor(MOUSE_CURSOR_POINTING_HAND);
+		if (Clay_Hovered() && IsMouseButtonPressed(MOUSE_LEFT_BUTTON))
+			send_signal(w, PROP_ONCLICK);
+		CLAY_TEXT(ct, CLAY_TEXT_CONFIG({ .fontSize = g_theme.small_size, .fontId = FONT_BODY, .textColor = g_theme.text }));
+	}
+}
+
+static void r_statusbar(RaptureWidget *w) {
+	const char *text = rapture_get_str(w, PROP_TEXT, "");
+	Clay_String ct = { .chars = text, .length = strlen(text) };
+	CLAY(CLAY_IDI("status", w->id), { .layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(24) }, .padding = { 8, 8, 2, 2 }, .childAlignment = { .y = CLAY_ALIGN_Y_CENTER } }, .backgroundColor = g_theme.surface, .border = { .color = g_theme.border, .width = {1, 1, 1, 1} } }) {
+		CLAY_TEXT(ct, CLAY_TEXT_CONFIG({ .fontSize = g_theme.tiny_size, .fontId = FONT_BODY, .textColor = g_theme.text_dim }));
+	}
 }
 
 static void r_grid(RaptureWidget *w) {
@@ -175,12 +522,12 @@ static void r_dialog(RaptureWidget *w) {
 	Clay_String ct = { .chars = title, .length = strlen(title) };
 	CLAY(CLAY_IDI("dialog", w->id), {
 		.layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_GROW(0) }, .padding = CLAY_PADDING_ALL(16), .childGap = 8 },
-		.backgroundColor = C_SURFACE,
+		.backgroundColor = g_theme.surface,
 		.cornerRadius = CLAY_CORNER_RADIUS(8),
-		.border = { .color = C_ACCENT, .width = {2, 2, 2, 2} },
+		.border = { .color = g_theme.accent, .width = {2, 2, 2, 2} },
 	}) {
 		CLAY(CLAY_IDI("dialog-title", w->id), { .layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(32) }, .childAlignment = { .x = CLAY_ALIGN_X_CENTER, .y = CLAY_ALIGN_Y_CENTER } } }) {
-			CLAY_TEXT(ct, CLAY_TEXT_CONFIG({ .fontSize = 18, .fontId = FONT_BODY, .textColor = C_ACCENT }));
+			CLAY_TEXT(ct, CLAY_TEXT_CONFIG({ .fontSize = g_theme.body_size, .fontId = FONT_BODY, .textColor = g_theme.accent }));
 		}
 		render_children(w);
 	}
@@ -191,31 +538,47 @@ static void r_filepicker(RaptureWidget *w) {
 	Clay_String ct = { .chars = label, .length = strlen(label) };
 	CLAY(CLAY_IDI("filepicker", w->id), {
 		.layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(36) }, .padding = { 12, 12, 4, 6 }, .childAlignment = { .x = CLAY_ALIGN_X_CENTER, .y = CLAY_ALIGN_Y_CENTER } },
-		.backgroundColor = Clay_Hovered() ? (IsMouseButtonDown(MOUSE_LEFT_BUTTON) ? C_PRESSED : C_HOVER) : C_SURFACE,
+		.backgroundColor = Clay_Hovered() ? (IsMouseButtonDown(MOUSE_LEFT_BUTTON) ? g_theme.pressed : g_theme.hover) : g_theme.surface,
 		.cornerRadius = CLAY_CORNER_RADIUS(4),
-		.border = { .color = C_BORDER, .width = {1, 1, 1, 1} },
+		.border = { .color = g_theme.border, .width = {1, 1, 1, 1} },
 	}) {
 		if (Clay_Hovered()) SetMouseCursor(MOUSE_CURSOR_POINTING_HAND);
+		if (Clay_Hovered() && IsMouseButtonPressed(MOUSE_LEFT_BUTTON))
+			send_signal(w, PROP_ONCHANGE);
 		int pressed = IsMouseButtonDown(MOUSE_LEFT_BUTTON);
-		CLAY_TEXT(ct, CLAY_TEXT_CONFIG({ .fontSize = 18, .fontId = FONT_BODY, .textColor = pressed ? C_SURFACE : C_TEXT }));
+		CLAY_TEXT(ct, CLAY_TEXT_CONFIG({ .fontSize = g_theme.body_size, .fontId = FONT_BODY, .textColor = pressed ? g_theme.surface : g_theme.text }));
 	}
 }
+
+/* --- Render table --- */
 
 static RenderFn render_table_default[WIDGET_DIALOG + 1] = {
 	[WIDGET_APP]              = r_app,
 	[WIDGET_WINDOW]           = r_window,
 	[WIDGET_BOX]              = r_box,
 	[WIDGET_LABEL]            = r_label,
-	[WIDGET_BUTTON]           = r_button,
-	[WIDGET_ENTRY]            = r_entry,
-	[WIDGET_LINK]             = r_link,
-	[WIDGET_SEPARATOR]        = r_separator,
 	[WIDGET_SCROLLEDVIEWPORT] = r_scroll,
-	[WIDGET_STATUSBAR]        = r_statusbar,
+	[WIDGET_NOTEBOOK]         = r_notebook,
+	[WIDGET_HSPACER]          = r_hspacer,
+	[WIDGET_VSPACER]          = r_vspacer,
+	[WIDGET_IMAGE]            = r_image,
+	[WIDGET_SEPARATOR]        = r_separator,
+	[WIDGET_LINK]             = r_link,
+	[WIDGET_ENTRY]            = r_entry,
+	[WIDGET_TEXTAREA]         = r_textarea,
+	[WIDGET_STEPPER]          = r_stepper,
+	[WIDGET_SLIDER]           = r_slider,
+	[WIDGET_BUTTON]           = r_button,
+	[WIDGET_CHECKBOX]         = r_checkbox,
+	[WIDGET_RADIO]            = r_radio,
+	[WIDGET_COMBOBOX]         = r_combobox,
+	[WIDGET_PROGRESSBAR]      = r_progressbar,
 	[WIDGET_MENUBAR]          = r_menubar,
+	[WIDGET_MENU]             = r_menu,
 	[WIDGET_MENUITEM]         = r_menuitem,
 	[WIDGET_TOOLBAR]          = r_toolbar,
-	[WIDGET_IMAGE]            = r_image,
+	[WIDGET_TOOLITEM]         = r_toolitem,
+	[WIDGET_STATUSBAR]        = r_statusbar,
 	[WIDGET_GRID]             = r_grid,
 	[WIDGET_FILEPICKER]       = r_filepicker,
 	[WIDGET_DIALOG]           = r_dialog,
@@ -232,6 +595,13 @@ void render_set_tree(RaptureTree *tree) {
 		g_table[i] = render_table_default[i];
 }
 
+void render_set_face(masque_face_conn_t *face, uint16_t surface_id) {
+	g_face = face;
+	g_surface_id = surface_id;
+}
+
+/* --- Font / stylesheet --- */
+
 static Font g_fonts[1];
 static masque_stylesheet_t *g_style = NULL;
 static int g_style_loaded = 0;
@@ -239,18 +609,37 @@ static int g_style_loaded = 0;
 static void apply_stylesheet(void) {
 	if (!g_style_loaded || !g_style) return;
 
+	uint32_t c;
+	if ((c = masque_stylesheet_color(g_style, "bg", 0)))
+		g_theme.bg = hex_color(c, 255);
+	if ((c = masque_stylesheet_color(g_style, "surface", 0)))
+		g_theme.surface = hex_color(c, 255);
+	if ((c = masque_stylesheet_color(g_style, "text", 0)))
+		g_theme.text = hex_color(c, 255);
+	if ((c = masque_stylesheet_color(g_style, "text_dim", 0)))
+		g_theme.text_dim = hex_color(c, 255);
+	if ((c = masque_stylesheet_color(g_style, "border", 0)))
+		g_theme.border = hex_color(c, 255);
+	if ((c = masque_stylesheet_color(g_style, "accent", 0)))
+		g_theme.accent = hex_color(c, 255);
+	if ((c = masque_stylesheet_color(g_style, "hover", 0)))
+		g_theme.hover = hex_color(c, 255);
+	if ((c = masque_stylesheet_color(g_style, "pressed", 0)))
+		g_theme.pressed = hex_color(c, 255);
+	if ((c = masque_stylesheet_color(g_style, "sep", 0)))
+		g_theme.sep = hex_color(c, 80);
+
 	if (masque_stylesheet_has_font(g_style)) {
-		g_fonts[FONT_BODY] = LoadFontEx(masque_stylesheet_font(g_style),
-		                                masque_stylesheet_font_size(g_style),
-		                                NULL, 0);
+		int sz = masque_stylesheet_font_size(g_style);
+		g_theme.body_size = sz;
+		g_theme.small_size = sz > 2 ? sz - 2 : sz;
+		g_theme.tiny_size = sz > 4 ? sz - 4 : sz;
+		g_fonts[FONT_BODY] = LoadFontEx(masque_stylesheet_font(g_style), sz, NULL, 0);
 		if (g_fonts[FONT_BODY].glyphCount == 0) {
-			log_warn("rapture: failed to load font '%s', using default",
-			         masque_stylesheet_font(g_style));
+			log_warn("rapture: failed to load font '%s', using default", masque_stylesheet_font(g_style));
 			g_fonts[FONT_BODY] = GetFontDefault();
 		} else {
-			log_info("rapture: loaded font '%s' size=%d",
-			         masque_stylesheet_font(g_style),
-			         masque_stylesheet_font_size(g_style));
+			log_info("rapture: loaded font '%s' size=%d", masque_stylesheet_font(g_style), sz);
 		}
 	} else {
 		g_fonts[FONT_BODY] = GetFontDefault();
@@ -277,19 +666,24 @@ void render_apply_stylesheet(uint8_t dialect, const char *content, uint32_t len)
 	}
 }
 
+/* --- Init / loop --- */
+
 int render_init(RaptureWidget *root, masque_face_conn_t *face) {
 	uint64_t clayMemSize = Clay_MinMemorySize();
 	Clay_Arena clayArena = Clay_CreateArenaWithCapacityAndMemory(clayMemSize, malloc(clayMemSize));
 
-	int win_w = root ? (int)rapture_get_int(root, PROP_WIDTH, 400) : 400;
-	int win_h = root ? (int)rapture_get_int(root, PROP_HEIGHT, 300) : 300;
-	const char *title = root ? rapture_get_str(root, PROP_TITLE, "Rapture") : "Rapture";
+	RaptureWidget *win = NULL;
+	if (root && root->child_count > 0)
+		win = rapture_find(g_tree, root->children[0]);
+
+	int win_w = win ? (int)rapture_get_int(win, PROP_WIDTH, 800) : 800;
+	int win_h = win ? (int)rapture_get_int(win, PROP_HEIGHT, 600) : 600;
+	const char *title = win ? rapture_get_str(win, PROP_TITLE, "Rapture") : "Rapture";
 
 	Clay_Initialize(clayArena, (Clay_Dimensions){(float)win_w, (float)win_h},
 	                (Clay_ErrorHandler){NULL, 0});
 	Clay_Raylib_Initialize(win_w, win_h, title, FLAG_VSYNC_HINT | FLAG_WINDOW_RESIZABLE | FLAG_MSAA_4X_HINT);
 
-	/* Use default font until stylesheet arrives */
 	g_fonts[FONT_BODY] = GetFontDefault();
 	Clay_SetMeasureTextFunction(Raylib_MeasureText, g_fonts);
 	log_info("window: %dx%d '%s'", win_w, win_h, title);
@@ -297,24 +691,16 @@ int render_init(RaptureWidget *root, masque_face_conn_t *face) {
 }
 
 void render_loop(RaptureTree *tree, masque_face_conn_t *face, uint16_t surface_id) {
+	g_face = face;
+	g_surface_id = surface_id;
 	apply_stylesheet();
+
 	while (!WindowShouldClose()) {
 		masque_face_drain(face);
 
 		Clay_SetLayoutDimensions((Clay_Dimensions){ (float)GetScreenWidth(), (float)GetScreenHeight() });
 		Clay_SetPointerState((Clay_Vector2){ GetMousePosition().x, GetMousePosition().y }, IsMouseButtonDown(0));
 		Clay_UpdateScrollContainers(true, (Clay_Vector2){ GetMouseWheelMoveV().x, GetMouseWheelMoveV().y }, GetFrameTime());
-
-		if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
-			for (int i = 0; i < tree->count; i++) {
-				RaptureWidget *w = &tree->widgets[i];
-				if (w->type == WIDGET_BUTTON || w->type == WIDGET_FILEPICKER) {
-					const char *sig = rapture_get_str(w, w->type == WIDGET_BUTTON ? PROP_ONCLICK : PROP_ONCHANGE, NULL);
-					if (sig && surface_id)
-						masque_face_send_signal_string(face, surface_id, sig, NULL);
-				}
-			}
-		}
 
 		Clay_BeginLayout();
 		RaptureWidget *root = rapture_find(tree, tree->root_id);
@@ -323,7 +709,7 @@ void render_loop(RaptureTree *tree, masque_face_conn_t *face, uint16_t surface_i
 		Clay_RenderCommandArray cmds = Clay_EndLayout(GetFrameTime());
 
 		BeginDrawing();
-		ClearBackground((Color){C_BG_R, C_BG_G, C_BG_B, C_BG_A});
+		ClearBackground((Color){ (int)g_theme.bg.r, (int)g_theme.bg.g, (int)g_theme.bg.b, (int)g_theme.bg.a });
 		Clay_Raylib_Render(cmds, g_fonts);
 		EndDrawing();
 	}
