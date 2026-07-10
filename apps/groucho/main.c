@@ -449,12 +449,15 @@ int main(int argc, char **argv) {
 	}
 
 	char bp_path[512];
-	char exe_dir[512] = {0};
-	ssize_t len = readlink("/proc/self/exe", exe_dir, sizeof(exe_dir) - 1);
-	if (len > 0) exe_dir[len] = '\0';
-	char *slash = strrchr(exe_dir, '/');
-	if (slash) *slash = '\0';
-	snprintf(bp_path, sizeof(bp_path), "%s/groucho-admin-v0.1.blueprint", exe_dir);
+	const char *bp_file = "groucho-admin-v0.1.blueprint";
+	const char *mh = getenv("MASQUE_HOME");
+	if (!mh || !*mh) {
+		const char *h = getenv("HOME");
+		static char buf[512];
+		snprintf(buf, sizeof(buf), "%s/.masque", h ? h : "/tmp");
+		mh = buf;
+	}
+	snprintf(bp_path, sizeof(bp_path), "%s/blueprints/%s", mh, bp_file);
 
 	char *bp_text = read_file(bp_path);
 	if (!bp_text) {
