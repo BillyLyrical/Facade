@@ -1,0 +1,30 @@
+App[ Window[ title("Groucho") width(500) height(350) Box[ orientation("vertical")
+  Box[ orientation("horizontal")
+    Label[ text("Blueprints:") ]
+    ComboBox[ name("bp_select") options("") ]
+    Button[ text("Refresh") onclick("bp_refresh") ]
+  ]
+  Box[ orientation("horizontal")
+    Entry[ name("bp_logic") placeholder("logic") ]
+    Entry[ name("bp_name") placeholder("name") ]
+    Entry[ name("bp_path") placeholder("path") ]
+    Button[ text("Add") onclick("bp_add") ]
+    Button[ text("Remove") onclick("bp_remove") ]
+  ]
+  Separator[]
+  Box[ orientation("horizontal")
+    Label[ text("Facades:") ]
+    ComboBox[ name("fac_select") options("") ]
+    Button[ text("Refresh") onclick("fac_refresh") ]
+  ]
+  Box[ orientation("horizontal")
+    Entry[ name("fac_id") placeholder("id") ]
+    Entry[ name("fac_path") placeholder("path") ]
+    Entry[ name("fac_name") placeholder("name") ]
+    Button[ text("Add") onclick("fac_add") ]
+    Button[ text("Remove") onclick("fac_remove") ]
+    Button[ text("Default") onclick("fac_default") ]
+  ]
+  Separator[]
+  StatusBar[ name("status") text("Ready") ]
+] ] ]

@@ -38,7 +38,7 @@ list, and the facade renders it.
 Flow:
 ```
 groucho sends STATE_BLUEPRINTS → admin/ queries store →
-admin/ responds with list → groucho sends var "blueprint_options"
+admin/ responds with list → groucho sends var "bp_select"
 with comma-separated names → veneer updates the ComboBox
 ```
 
@@ -93,111 +93,62 @@ All string fields use `[len:2][data]` encoding. Count is uint16 LE.
 admin/
 ├── plan.md           # This file
 ├── admin.h           # Entry point: admin_handle()
-├── admin_cmd.c       # CMD_* handlers (moved from admin.c, no logic changes)
-├── admin_state.c     # STATE_* handlers (new)
+├── admin_cmd.c       # CMD_* handlers (moved from admin.c)
+├── admin_state.c     # STATE_* handlers
 ```
 
-## Open questions
+## Design decisions
 
 ### 1. Admin gate dispatch
 
-**Best option**: masqued.c passes all messages in range to `admin_handle()`.
-admin/ is self-contained — it checks is_admin, dispatches, responds.
-masqued.c stays thin.
+masqued.c passes all messages in CMD_* and STATE_* ranges to
+`admin_handle()`. admin/ is self-contained — it checks is_admin,
+dispatches, responds. masqued.c stays thin.
 
 ### 2. config_admin_allowed
 
-Stays in config.c. admin/ calls it. Config owns the data, admin/ owns the
-decision to enforce it. The allowlist is ONLY in `.masque/config` — never
-in the DB. This prevents a compromised DB from escalating privileges.
+Stays in config.c. admin/ calls it. Config owns the data, admin/ owns
+the decision to enforce it. The allowlist is ONLY in `.masque/config`
+— never in the DB. This prevents a compromised DB from escalating
+privileges.
 
 ### 3. STATE_* response format
 
-**Best option**: Reuse wire string encoding `[len:2][data]`. Consistent with
-the rest of the protocol. No new serialization format. The admin app
-unpacks strings and feeds them to ComboBox widgets as comma-separated
-options via var updates.
+Reuse wire string encoding `[len:2][data]`. Consistent with the rest
+of the protocol. No new serialization format. The admin app unpacks
+strings and feeds them to ComboBox widgets as comma-separated options
+via var updates.
 
 ### 4. STATE_* response size
 
-**Best option**: Single response, no pagination. MNG caps at 1MB. Even 1000
-blueprints at ~100 bytes each is 100KB. Pagination is unnecessary for v0.1.
+Single response, no pagination. MNG caps at 1MB. Even 1000 blueprints
+at ~100 bytes each is 100KB. Pagination is unnecessary for v0.1.
 
 ### 5. STATE_* synchronicity
 
-**Best option**: Fire-and-drain. Client sends query, the response arrives
-as a message on the next `masque_bind_drain()` / poll cycle. The IPC is
-nonblocking NNG PAIR1 — consumer polls an event fd, reads events from a
-self-pipe. No blocking, no threads waiting. The bind library needs a
-callback (e.g. `on_state_blueprints`) that fires when the response
-arrives, same pattern as `on_signal` / `on_var`.
+Fire-and-drain. Client sends query, the response arrives as a message
+on the next `masque_bind_drain()` / poll cycle. The IPC is nonblocking
+NNG PAIR1 — consumer polls an event fd, reads events from a self-pipe.
+No blocking, no threads waiting. The bind library has a single
+`on_state` callback that fires when any STATE_* response arrives.
 
 ### 6. Error handling
 
-**Best option**: Empty list (count=0) on store failure. Client sees zero
-items and can display an error. Never silently drop — the client always
-gets a response.
+Empty list (count=0) on store failure. Client sees zero items and can
+display an error. Never silently drop — the client always gets a
+response.
 
 ### 7. MSG_STATE_REFRESH (75)
 
-**Best option**: Re-read config from disk, ACK with ok=1. This lets groucho
-trigger a config reload if it edits `.masque/config` directly (e.g.
-adding a new admin). The DB is never reloaded — it's the source of truth
-while running.
+Re-reads config from disk, ACK with ok=1. This lets groucho trigger a
+config reload if it edits `.masque/config` directly (e.g. adding a new
+admin). The DB is never reloaded — it's the source of truth while
+running.
 
-## Implementation
+### 8. CMD_SET_DEFAULT_FACADE
 
-### Step 1: Move admin.c → admin/admin_cmd.c
-
-No logic changes. Just restructure. Update includes, adjust Makefile.
-Delete old `admin.c`.
-
-### Step 2: Add store iteration functions
-
-```c
-// store/store.h — add:
-typedef void (*bp_foreach_fn)(const char *logic, const char *name,
-                              const char *path, void *ud);
-void store_blueprint_foreach(masque_store_t *s, bp_foreach_fn fn, void *ud);
-
-typedef void (*facade_foreach_fn)(const char *id, const char *path,
-                                  const char *name, int is_default, void *ud);
-void store_facade_foreach(masque_store_t *s, facade_foreach_fn fn, void *ud);
-
-typedef void (*logic_foreach_fn)(const char *logic, const char *bp,
-                                 const char *facade, int auto_launch, void *ud);
-void store_logic_foreach(masque_store_t *s, logic_foreach_fn fn, void *ud);
-
-typedef void (*pref_foreach_fn)(const char *key, const char *val, void *ud);
-void store_pref_foreach(masque_store_t *s, const char *facade_id,
-                        pref_foreach_fn fn, void *ud);
-
-int store_facade_set_default(masque_store_t *s, const char *id);
-```
-
-Each uses `sqlite3_exec` with a callback. Callback pointers are only valid
-during the call — admin handler copies into response buffer within callback.
-
-### Step 3: Add admin/admin_state.c
-
-Handlers for STATE_BLUEPRINTS, STATE_FACADES, STATE_LOGICS, STATE_PREFS,
-STATE_REFRESH. Each handler:
-1. Query store via foreach
-2. Build response with msg_begin + packed entries
-3. Send via msg_send
-
-### Step 4: Add admin.h
-
-```c
-int admin_handle(masqued_t *m, int handle, uint8_t msg_type,
-                 const uint8_t *payload, uint16_t len);
-```
-
-### Step 5: Update masqued Makefile
-
-```makefile
-ADMIN_OBJS = admin/admin_cmd.o admin/admin_state.o
-```
+Calls `store_facade_set_default()` which clears all is_default flags,
+then sets the target. Single transaction.
 
 ## Security
 
@@ -206,3 +157,13 @@ ADMIN_OBJS = admin/admin_cmd.o admin/admin_state.o
 - Non-admin CMD_* → ACK with ok=0, msg="not admin"
 - STATE_* queries are admin-only (same gate)
 - DB is the operational source of truth for everything except the allowlist
+
+## Status
+
+All steps implemented and tested:
+1. ✅ Move admin.c → admin/admin_cmd.c
+2. ✅ Add store iteration functions (store.h, store.c)
+3. ✅ Add admin/admin_state.c
+4. ✅ Wire STATE_* dispatch in masqued.c
+5. ✅ Bind admin API (CMD_* send, query, on_ack, on_state)
+6. ✅ Build groucho admin app

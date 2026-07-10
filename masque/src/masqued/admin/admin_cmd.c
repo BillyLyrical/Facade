@@ -176,9 +176,15 @@ static int handle_set_default_facade(masqued_t *m, int handle,
 		return -1;
 	}
 
-	/* TODO: implement store_facade_set_default */
-	log_info("CMD_SET_DEFAULT_FACADE: id='%s' (TODO)", id);
+	int rc = store_facade_set_default(m->store, id);
 	free((char *)id);
+
+	if (rc != 0) {
+		send_ack(m, handle, 0, "failed to set default facade");
+		return -1;
+	}
+
+	log_info("CMD_SET_DEFAULT_FACADE: OK");
 	send_ack(m, handle, 1, "ok");
 	return 0;
 }

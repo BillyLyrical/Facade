@@ -265,14 +265,16 @@ int masqued_poll(masqued_t *m, int timeout_ms) {
 					log_info("SHUTDOWN: requested by client %d", evt->client_handle);
 					g_running = 0;
 					break;
-				default:
-					if (msg_type >= MSG_CMD_ADD_BLUEPRINT &&
-					    msg_type <= MSG_CMD_SET_LANGUAGE) {
-						admin_handle(m, evt->client_handle,
-						                      msg_type, payload, payload_len);
-					} else {
-						log_warn("BIND: unknown msg type %d", msg_type);
-					}
+			default:
+				if ((msg_type >= MSG_CMD_ADD_BLUEPRINT &&
+				     msg_type <= MSG_CMD_SET_LANGUAGE) ||
+				    (msg_type >= MSG_STATE_BLUEPRINTS &&
+				     msg_type <= MSG_STATE_REFRESH)) {
+					admin_handle(m, evt->client_handle,
+					                      msg_type, payload, payload_len);
+				} else {
+					log_warn("BIND: unknown msg type %d", msg_type);
+				}
 					break;
 				}
 			}

@@ -23,6 +23,7 @@ typedef void (*masque_state_fn)(masque_bind_t *b, uint8_t msg_type,
 masque_bind_t *masque_bind_connect(const char *masqued_uri);
 void           masque_bind_disconnect(masque_bind_t *b);
 int            masque_bind_fd(const masque_bind_t *b);
+uint16_t       masque_bind_surface_id(const masque_bind_t *b);
 
 /* --- Session setup --- */
 int masque_bind_hello(masque_bind_t *b, const char *app_name, int is_admin);

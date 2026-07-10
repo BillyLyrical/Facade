@@ -149,6 +149,11 @@ int masque_bind_fd(const masque_bind_t *b) {
 	return b->conn ? ipc_client_get_event_fd(b->conn) : -1;
 }
 
+uint16_t masque_bind_surface_id(const masque_bind_t *b) {
+	if (!b) return 0;
+	return b->surface_id;
+}
+
 /* --- Session setup --- */
 
 int masque_bind_hello(masque_bind_t *b, const char *app_name, int is_admin) {
