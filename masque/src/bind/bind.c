@@ -257,6 +257,20 @@ int masque_bind_on_disconnected(masque_bind_t *b,
 	return 0;
 }
 
+int masque_bind_on_ack(masque_bind_t *b, masque_ack_fn fn, void *ud) {
+	if (!b) return MASQUE_BIND_ERR_CONN;
+	b->on_ack = fn;
+	b->ack_ud = ud;
+	return 0;
+}
+
+int masque_bind_on_state(masque_bind_t *b, masque_state_fn fn, void *ud) {
+	if (!b) return MASQUE_BIND_ERR_CONN;
+	b->on_state = fn;
+	b->state_ud = ud;
+	return 0;
+}
+
 /* --- Dispatch --- */
 
 static void dispatch_signal(masque_bind_t *b, const uint8_t *payload,
@@ -404,6 +418,30 @@ static int recv_one(masque_bind_t *b, ipc_client_t *src) {
 				b->on_face_crashed(b, b->face_crashed_ud);
 			log_warn("bind: FACE crashed");
 			break;
+		case MSG_CMD_ACK:
+			if (b->on_ack && payload_len >= 1) {
+				int ok = payload[0];
+				const char *msg = "";
+				if (payload_len >= 3) {
+					uint16_t ml = unpack_u16(payload + 1);
+					if (ml > 0 && ml + 2 <= payload_len) {
+						static char ack_buf[256];
+						if (ml >= sizeof(ack_buf)) ml = sizeof(ack_buf) - 1;
+						memcpy(ack_buf, payload + 3, ml);
+						ack_buf[ml] = '\0';
+						msg = ack_buf;
+					}
+				}
+				b->on_ack(b, ok, msg, b->ack_ud);
+			}
+			break;
+		case MSG_STATE_BLUEPRINTS:
+		case MSG_STATE_FACADES:
+		case MSG_STATE_LOGICS:
+		case MSG_STATE_PREFS:
+			if (b->on_state)
+				b->on_state(b, msg_type, payload, payload_len, b->state_ud);
+			break;
 		case MSG_ERROR:
 			if (payload_len >= 2) {
 				uint16_t msg_len = unpack_u16(payload);
@@ -517,6 +555,171 @@ int masque_bind_send_var_float(masque_bind_t *b, const char *name, double val) {
 int masque_bind_send_var_bool(masque_bind_t *b, const char *name, int val) {
 	uint8_t bv = val ? 1 : 0;
 	return masque_bind_send_var(b, name, TAG_BOOL, &bv);
+}
+
+/* --- Admin commands --- */
+
+static int send_admin_cmd(masque_bind_t *b, uint8_t msg_type,
+                          const void *extra, uint16_t extra_len) {
+	if (!b || !b->conn) return MASQUE_BIND_ERR_CONN;
+
+	uint32_t msg_len = 0;
+	uint8_t *msg = build_msg(msg_type, 0, extra, extra_len, &msg_len);
+	if (!msg) return MASQUE_BIND_ERR_NOMEM;
+
+	int rc = ipc_client_send(b->conn, msg, msg_len);
+	free(msg);
+	return rc == 0 ? 0 : MASQUE_BIND_ERR_SEND;
+}
+
+int masque_bind_cmd_add_blueprint(masque_bind_t *b, const char *logic,
+                                   const char *name, const char *path) {
+	uint32_t len = 0;
+	uint8_t *extra = NULL;
+	if (append_str(&extra, &len, logic) < 0) { free(extra); return MASQUE_BIND_ERR_NOMEM; }
+	if (append_str(&extra, &len, name) < 0) { free(extra); return MASQUE_BIND_ERR_NOMEM; }
+	if (append_str(&extra, &len, path) < 0) { free(extra); return MASQUE_BIND_ERR_NOMEM; }
+	int rc = send_admin_cmd(b, MSG_CMD_ADD_BLUEPRINT, extra, len);
+	free(extra);
+	return rc;
+}
+
+int masque_bind_cmd_remove_blueprint(masque_bind_t *b, const char *logic,
+                                      const char *name) {
+	uint32_t len = 0;
+	uint8_t *extra = NULL;
+	if (append_str(&extra, &len, logic) < 0) { free(extra); return MASQUE_BIND_ERR_NOMEM; }
+	if (append_str(&extra, &len, name) < 0) { free(extra); return MASQUE_BIND_ERR_NOMEM; }
+	int rc = send_admin_cmd(b, MSG_CMD_REMOVE_BLUEPRINT, extra, len);
+	free(extra);
+	return rc;
+}
+
+int masque_bind_cmd_save_blueprint(masque_bind_t *b, const char *logic,
+                                    const char *name, const char *text) {
+	uint32_t len = 0;
+	uint8_t *extra = NULL;
+	if (append_str(&extra, &len, logic) < 0) { free(extra); return MASQUE_BIND_ERR_NOMEM; }
+	if (append_str(&extra, &len, name) < 0) { free(extra); return MASQUE_BIND_ERR_NOMEM; }
+	if (append_str(&extra, &len, text) < 0) { free(extra); return MASQUE_BIND_ERR_NOMEM; }
+	int rc = send_admin_cmd(b, MSG_CMD_SAVE_BLUEPRINT, extra, len);
+	free(extra);
+	return rc;
+}
+
+int masque_bind_cmd_add_facade(masque_bind_t *b, const char *id,
+                                const char *path, const char *name) {
+	uint32_t len = 0;
+	uint8_t *extra = NULL;
+	if (append_str(&extra, &len, id) < 0) { free(extra); return MASQUE_BIND_ERR_NOMEM; }
+	if (append_str(&extra, &len, path) < 0) { free(extra); return MASQUE_BIND_ERR_NOMEM; }
+	if (append_str(&extra, &len, name) < 0) { free(extra); return MASQUE_BIND_ERR_NOMEM; }
+	int rc = send_admin_cmd(b, MSG_CMD_ADD_FACADE, extra, len);
+	free(extra);
+	return rc;
+}
+
+int masque_bind_cmd_remove_facade(masque_bind_t *b, const char *id) {
+	uint32_t len = 0;
+	uint8_t *extra = NULL;
+	if (append_str(&extra, &len, id) < 0) { free(extra); return MASQUE_BIND_ERR_NOMEM; }
+	int rc = send_admin_cmd(b, MSG_CMD_REMOVE_FACADE, extra, len);
+	free(extra);
+	return rc;
+}
+
+int masque_bind_cmd_set_default_facade(masque_bind_t *b, const char *id) {
+	uint32_t len = 0;
+	uint8_t *extra = NULL;
+	if (append_str(&extra, &len, id) < 0) { free(extra); return MASQUE_BIND_ERR_NOMEM; }
+	int rc = send_admin_cmd(b, MSG_CMD_SET_DEFAULT_FACADE, extra, len);
+	free(extra);
+	return rc;
+}
+
+int masque_bind_cmd_set_pref(masque_bind_t *b, const char *facade,
+                              const char *key, const char *val) {
+	uint32_t len = 0;
+	uint8_t *extra = NULL;
+	if (append_str(&extra, &len, facade) < 0) { free(extra); return MASQUE_BIND_ERR_NOMEM; }
+	if (append_str(&extra, &len, key) < 0) { free(extra); return MASQUE_BIND_ERR_NOMEM; }
+	if (append_str(&extra, &len, val) < 0) { free(extra); return MASQUE_BIND_ERR_NOMEM; }
+	int rc = send_admin_cmd(b, MSG_CMD_SET_PREF, extra, len);
+	free(extra);
+	return rc;
+}
+
+int masque_bind_cmd_register_logic(masque_bind_t *b, const char *logic,
+                                    const char *bp, const char *facade,
+                                    int auto_launch) {
+	uint32_t len = 0;
+	uint8_t *extra = NULL;
+	if (append_str(&extra, &len, logic) < 0) { free(extra); return MASQUE_BIND_ERR_NOMEM; }
+	if (append_str(&extra, &len, bp) < 0) { free(extra); return MASQUE_BIND_ERR_NOMEM; }
+	if (append_str(&extra, &len, facade) < 0) { free(extra); return MASQUE_BIND_ERR_NOMEM; }
+	if (append_u8(&extra, &len, auto_launch ? 1 : 0) < 0) { free(extra); return MASQUE_BIND_ERR_NOMEM; }
+	int rc = send_admin_cmd(b, MSG_CMD_REGISTER_LOGIC, extra, len);
+	free(extra);
+	return rc;
+}
+
+int masque_bind_cmd_remove_logic(masque_bind_t *b, const char *logic) {
+	uint32_t len = 0;
+	uint8_t *extra = NULL;
+	if (append_str(&extra, &len, logic) < 0) { free(extra); return MASQUE_BIND_ERR_NOMEM; }
+	int rc = send_admin_cmd(b, MSG_CMD_REMOVE_LOGIC, extra, len);
+	free(extra);
+	return rc;
+}
+
+int masque_bind_cmd_add_translation(masque_bind_t *b, const char *src_lang,
+                                     const char *dst_lang, const char *src,
+                                     const char *dst) {
+	uint32_t len = 0;
+	uint8_t *extra = NULL;
+	if (append_str(&extra, &len, src_lang) < 0) { free(extra); return MASQUE_BIND_ERR_NOMEM; }
+	if (append_str(&extra, &len, dst_lang) < 0) { free(extra); return MASQUE_BIND_ERR_NOMEM; }
+	if (append_str(&extra, &len, src) < 0) { free(extra); return MASQUE_BIND_ERR_NOMEM; }
+	if (append_str(&extra, &len, dst) < 0) { free(extra); return MASQUE_BIND_ERR_NOMEM; }
+	int rc = send_admin_cmd(b, MSG_CMD_ADD_TRANSLATION, extra, len);
+	free(extra);
+	return rc;
+}
+
+int masque_bind_cmd_set_language(masque_bind_t *b, const char *facade,
+                                  const char *lang) {
+	uint32_t len = 0;
+	uint8_t *extra = NULL;
+	if (append_str(&extra, &len, facade) < 0) { free(extra); return MASQUE_BIND_ERR_NOMEM; }
+	if (append_str(&extra, &len, lang) < 0) { free(extra); return MASQUE_BIND_ERR_NOMEM; }
+	int rc = send_admin_cmd(b, MSG_CMD_SET_LANGUAGE, extra, len);
+	free(extra);
+	return rc;
+}
+
+int masque_bind_cmd_query_blueprints(masque_bind_t *b) {
+	return send_admin_cmd(b, MSG_STATE_BLUEPRINTS, NULL, 0);
+}
+
+int masque_bind_cmd_query_facades(masque_bind_t *b) {
+	return send_admin_cmd(b, MSG_STATE_FACADES, NULL, 0);
+}
+
+int masque_bind_cmd_query_logics(masque_bind_t *b) {
+	return send_admin_cmd(b, MSG_STATE_LOGICS, NULL, 0);
+}
+
+int masque_bind_cmd_query_prefs(masque_bind_t *b, const char *facade) {
+	uint32_t len = 0;
+	uint8_t *extra = NULL;
+	if (append_str(&extra, &len, facade) < 0) { free(extra); return MASQUE_BIND_ERR_NOMEM; }
+	int rc = send_admin_cmd(b, MSG_STATE_PREFS, extra, len);
+	free(extra);
+	return rc;
+}
+
+int masque_bind_cmd_refresh(masque_bind_t *b) {
+	return send_admin_cmd(b, MSG_STATE_REFRESH, NULL, 0);
 }
 
 /* --- Shutdown request (for testing harness) --- */

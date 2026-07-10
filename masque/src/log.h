@@ -110,6 +110,12 @@ static void masque_log_write(int level, const char *file, int line,
 		color = "\033[36m";
 #endif
 		break;
+	case 8:
+		lname = "DB";
+#if MASQUE_LOG_COLOR
+		color = "\033[33m";
+#endif
+		break;
 	default:
 		lname = "???";
 #if MASQUE_LOG_COLOR
@@ -225,6 +231,18 @@ static void masque_log_write(int level, const char *file, int line,
 #define log_ops(...) masque_log_write(7, __FILE__, __LINE__, __VA_ARGS__)
 #else
 #define log_ops(...) ((void)0)
+#endif
+
+/* --- DB event logging (gated by MASQUE_LOG_DB) --- */
+
+#ifndef MASQUE_LOG_DB
+#define MASQUE_LOG_DB 0
+#endif
+
+#if MASQUE_LOG_DB
+#define log_db(...) masque_log_write(8, __FILE__, __LINE__, __VA_ARGS__)
+#else
+#define log_db(...) ((void)0)
 #endif
 
 #endif /* MASQUE_LOG_H */

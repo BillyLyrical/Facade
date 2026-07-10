@@ -521,3 +521,88 @@ int store_recent_list(masque_store_t *s, char *buf, int buf_cap) {
 	sqlite3_finalize(stmt);
 	return pos;
 }
+
+/* --- Iteration (admin queries) --- */
+
+struct bp_ctx { bp_foreach_fn fn; void *ud; };
+static int bp_cb(void *arg, int argc, char **argv, char **col) {
+	(void)arg; (void)argc; (void)col;
+	struct bp_ctx *ctx = arg;
+	ctx->fn(argv[0], argv[1], argv[2], ctx->ud);
+	return 0;
+}
+
+void store_blueprint_foreach(masque_store_t *s, bp_foreach_fn fn, void *ud) {
+	struct bp_ctx ctx = { .fn = fn, .ud = ud };
+	char *err = NULL;
+	sqlite3_exec(s->db, "SELECT logic_name, name, path FROM blueprints",
+	             bp_cb, &ctx, &err);
+	if (err) { log_error("store: blueprint_foreach: %s", err); sqlite3_free(err); }
+}
+
+struct facade_ctx { facade_foreach_fn fn; void *ud; };
+static int facade_cb(void *arg, int argc, char **argv, char **col) {
+	(void)arg; (void)argc; (void)col;
+	struct facade_ctx *ctx = arg;
+	int is_default = argv[3] ? atoi(argv[3]) : 0;
+	ctx->fn(argv[0], argv[1], argv[2], is_default, ctx->ud);
+	return 0;
+}
+
+void store_facade_foreach(masque_store_t *s, facade_foreach_fn fn, void *ud) {
+	struct facade_ctx ctx = { .fn = fn, .ud = ud };
+	char *err = NULL;
+	sqlite3_exec(s->db, "SELECT id, path, name, is_default FROM facades",
+	             facade_cb, &ctx, &err);
+	if (err) { log_error("store: facade_foreach: %s", err); sqlite3_free(err); }
+}
+
+struct logic_ctx { logic_foreach_fn fn; void *ud; };
+static int logic_cb(void *arg, int argc, char **argv, char **col) {
+	(void)arg; (void)argc; (void)col;
+	struct logic_ctx *ctx = arg;
+	int auto_launch = argv[3] ? atoi(argv[3]) : 0;
+	ctx->fn(argv[0], argv[1], argv[2], auto_launch, ctx->ud);
+	return 0;
+}
+
+void store_logic_foreach(masque_store_t *s, logic_foreach_fn fn, void *ud) {
+	struct logic_ctx ctx = { .fn = fn, .ud = ud };
+	char *err = NULL;
+	sqlite3_exec(s->db,
+		"SELECT logic_name, blueprint_name, facade_id, auto_launch "
+		"FROM logic_registrations",
+		logic_cb, &ctx, &err);
+	if (err) { log_error("store: logic_foreach: %s", err); sqlite3_free(err); }
+}
+
+void store_pref_foreach(masque_store_t *s, const char *facade_id,
+                        pref_foreach_fn fn, void *ud) {
+	sqlite3_stmt *stmt;
+	int rc = sqlite3_prepare_v2(s->db,
+		"SELECT key, value FROM user_prefs WHERE facade_id = ?",
+		-1, &stmt, NULL);
+	if (rc != SQLITE_OK) {
+		log_error("store: pref_foreach prepare failed");
+		return;
+	}
+	sqlite3_bind_text(stmt, 1, facade_id, -1, SQLITE_STATIC);
+	while (sqlite3_step(stmt) == SQLITE_ROW) {
+		const char *key = (const char *)sqlite3_column_text(stmt, 0);
+		const char *val = (const char *)sqlite3_column_text(stmt, 1);
+		fn(key, val, ud);
+	}
+	sqlite3_finalize(stmt);
+}
+
+int store_facade_set_default(masque_store_t *s, const char *id) {
+	exec_sql(s->db, "UPDATE facades SET is_default = 0 WHERE is_default = 1");
+	sqlite3_stmt *stmt;
+	int rc = sqlite3_prepare_v2(s->db,
+		"UPDATE facades SET is_default = 1 WHERE id = ?", -1, &stmt, NULL);
+	if (rc != SQLITE_OK) return -1;
+	sqlite3_bind_text(stmt, 1, id, -1, SQLITE_STATIC);
+	rc = sqlite3_step(stmt);
+	sqlite3_finalize(stmt);
+	return rc == SQLITE_DONE ? 0 : -1;
+}

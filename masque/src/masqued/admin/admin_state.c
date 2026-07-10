@@ -1,0 +1,159 @@
+/* admin_state.c */
+/* STATE_* read handlers — admin queries the store, responds with lists */
+
+#include "admin.h"
+#include "../internal.h"
+#include "../../log.h"
+#include <stdlib.h>
+#include <string.h>
+
+/* --- STATE_BLUEPRINTS --- */
+
+struct bp_resp {
+	msg_buf_t *msg;
+	uint16_t   count;
+};
+
+static void bp_collect(const char *logic, const char *name,
+                        const char *path, void *ud) {
+	struct bp_resp *r = ud;
+	msg_append_str(r->msg, logic ? logic : "");
+	msg_append_str(r->msg, name ? name : "");
+	msg_append_str(r->msg, path ? path : "");
+	r->count++;
+}
+
+static void handle_state_blueprints(masqued_t *m, int handle) {
+	msg_buf_t reply = msg_begin(MSG_STATE_BLUEPRINTS, 0);
+	uint16_t count_pos = reply.len;
+	msg_append_u16(&reply, 0);
+
+	struct bp_resp resp = { .msg = &reply, .count = 0 };
+	store_blueprint_foreach(m->store, bp_collect, &resp);
+
+	*(uint16_t *)(reply.data + count_pos) = resp.count;
+	log_db("STATE_BLUEPRINTS: %u entries", resp.count);
+	msg_send(m->bind_srv, handle, &reply);
+}
+
+/* --- STATE_FACADES --- */
+
+struct facade_resp {
+	msg_buf_t *msg;
+	uint16_t   count;
+};
+
+static void facade_collect(const char *id, const char *path,
+                           const char *name, int is_default, void *ud) {
+	struct facade_resp *r = ud;
+	msg_append_str(r->msg, id ? id : "");
+	msg_append_str(r->msg, path ? path : "");
+	msg_append_str(r->msg, name ? name : "");
+	msg_append_u8(r->msg, is_default ? 1 : 0);
+	r->count++;
+}
+
+static void handle_state_facades(masqued_t *m, int handle) {
+	msg_buf_t reply = msg_begin(MSG_STATE_FACADES, 0);
+	uint16_t count_pos = reply.len;
+	msg_append_u16(&reply, 0);
+
+	struct facade_resp resp = { .msg = &reply, .count = 0 };
+	store_facade_foreach(m->store, facade_collect, &resp);
+
+	*(uint16_t *)(reply.data + count_pos) = resp.count;
+	log_db("STATE_FACADES: %u entries", resp.count);
+	msg_send(m->bind_srv, handle, &reply);
+}
+
+/* --- STATE_LOGICS --- */
+
+struct logic_resp {
+	msg_buf_t *msg;
+	uint16_t   count;
+};
+
+static void logic_collect(const char *logic, const char *bp,
+                           const char *facade, int auto_launch, void *ud) {
+	struct logic_resp *r = ud;
+	msg_append_str(r->msg, logic ? logic : "");
+	msg_append_str(r->msg, bp ? bp : "");
+	msg_append_str(r->msg, facade ? facade : "");
+	msg_append_u8(r->msg, auto_launch ? 1 : 0);
+	r->count++;
+}
+
+static void handle_state_logics(masqued_t *m, int handle) {
+	msg_buf_t reply = msg_begin(MSG_STATE_LOGICS, 0);
+	uint16_t count_pos = reply.len;
+	msg_append_u16(&reply, 0);
+
+	struct logic_resp resp = { .msg = &reply, .count = 0 };
+	store_logic_foreach(m->store, logic_collect, &resp);
+
+	*(uint16_t *)(reply.data + count_pos) = resp.count;
+	log_db("STATE_LOGICS: %u entries", resp.count);
+	msg_send(m->bind_srv, handle, &reply);
+}
+
+/* --- STATE_PREFS --- */
+
+struct pref_resp {
+	msg_buf_t *msg;
+	uint16_t   count;
+};
+
+static void pref_collect(const char *key, const char *val, void *ud) {
+	struct pref_resp *r = ud;
+	msg_append_str(r->msg, key ? key : "");
+	msg_append_str(r->msg, val ? val : "");
+	r->count++;
+}
+
+static void handle_state_prefs(masqued_t *m, int handle,
+                               const uint8_t *payload, uint16_t len) {
+	uint16_t off = 0;
+	const char *facade = read_str(payload, len, &off);
+
+	msg_buf_t reply = msg_begin(MSG_STATE_PREFS, 0);
+	uint16_t count_pos = reply.len;
+	msg_append_u16(&reply, 0);
+
+	if (facade) {
+		struct pref_resp resp = { .msg = &reply, .count = 0 };
+		store_pref_foreach(m->store, facade, pref_collect, &resp);
+		*(uint16_t *)(reply.data + count_pos) = resp.count;
+		log_db("STATE_PREFS facade='%s': %u entries", facade, resp.count);
+	} else {
+		log_db("STATE_PREFS: missing facade arg");
+	}
+
+	free((char *)facade);
+	msg_send(m->bind_srv, handle, &reply);
+}
+
+/* --- STATE_REFRESH --- */
+
+static void handle_state_refresh(masqued_t *m, int handle) {
+	log_db("STATE_REFRESH: re-read config");
+	if (m->config) config_free(m->config);
+	m->config = config_load(NULL);
+	msg_buf_t reply = msg_begin(MSG_CMD_ACK, 0);
+	msg_append_u8(&reply, 1);
+	msg_append_str(&reply, "ok");
+	msg_send(m->bind_srv, handle, &reply);
+}
+
+/* --- Dispatch --- */
+
+int admin_state_handle(masqued_t *m, int handle, uint8_t msg_type,
+                       const uint8_t *payload, uint16_t len) {
+	switch (msg_type) {
+	case MSG_STATE_BLUEPRINTS: handle_state_blueprints(m, handle); return 0;
+	case MSG_STATE_FACADES:    handle_state_facades(m, handle);    return 0;
+	case MSG_STATE_LOGICS:     handle_state_logics(m, handle);     return 0;
+	case MSG_STATE_PREFS:      handle_state_prefs(m, handle, payload, len); return 0;
+	case MSG_STATE_REFRESH:    handle_state_refresh(m, handle);    return 0;
+	default: return -1;
+	}
+}

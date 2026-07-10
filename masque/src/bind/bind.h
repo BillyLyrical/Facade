@@ -14,6 +14,10 @@ typedef void (*masque_var_fn)(masque_bind_t *b, const char *name,
                                uint16_t val_len, void *ud);
 typedef void (*masque_face_crashed_fn)(masque_bind_t *b, void *ud);
 typedef void (*masque_disconnected_fn)(masque_bind_t *b, void *ud);
+typedef void (*masque_ack_fn)(masque_bind_t *b, int ok,
+                               const char *msg, void *ud);
+typedef void (*masque_state_fn)(masque_bind_t *b, uint8_t msg_type,
+                                const uint8_t *payload, uint16_t len, void *ud);
 
 /* --- Connection --- */
 masque_bind_t *masque_bind_connect(const char *masqued_uri);
@@ -36,6 +40,10 @@ int masque_bind_on_face_crashed(masque_bind_t *b,
 int masque_bind_on_disconnected(masque_bind_t *b,
                                 masque_disconnected_fn fn, void *ud);
 
+/* --- Admin callbacks --- */
+int masque_bind_on_ack(masque_bind_t *b, masque_ack_fn fn, void *ud);
+int masque_bind_on_state(masque_bind_t *b, masque_state_fn fn, void *ud);
+
 /* --- Send (after handoff, direct to FACE) --- */
 int masque_bind_send_signal(masque_bind_t *b, const char *name,
                             uint8_t type, const void *val);
@@ -52,6 +60,36 @@ int masque_bind_send_var_string(masque_bind_t *b, const char *name, const char *
 int masque_bind_send_var_int(masque_bind_t *b, const char *name, int32_t val);
 int masque_bind_send_var_float(masque_bind_t *b, const char *name, double val);
 int masque_bind_send_var_bool(masque_bind_t *b, const char *name, int val);
+
+/* --- Admin commands (via BIND socket) --- */
+int masque_bind_cmd_add_blueprint(masque_bind_t *b, const char *logic,
+                                   const char *name, const char *path);
+int masque_bind_cmd_remove_blueprint(masque_bind_t *b, const char *logic,
+                                      const char *name);
+int masque_bind_cmd_save_blueprint(masque_bind_t *b, const char *logic,
+                                    const char *name, const char *text);
+int masque_bind_cmd_add_facade(masque_bind_t *b, const char *id,
+                                const char *path, const char *name);
+int masque_bind_cmd_remove_facade(masque_bind_t *b, const char *id);
+int masque_bind_cmd_set_default_facade(masque_bind_t *b, const char *id);
+int masque_bind_cmd_set_pref(masque_bind_t *b, const char *facade,
+                              const char *key, const char *val);
+int masque_bind_cmd_register_logic(masque_bind_t *b, const char *logic,
+                                    const char *bp, const char *facade,
+                                    int auto_launch);
+int masque_bind_cmd_remove_logic(masque_bind_t *b, const char *logic);
+int masque_bind_cmd_add_translation(masque_bind_t *b, const char *src_lang,
+                                     const char *dst_lang, const char *src,
+                                     const char *dst);
+int masque_bind_cmd_set_language(masque_bind_t *b, const char *facade,
+                                  const char *lang);
+
+/* --- Admin state queries (via BIND socket) --- */
+int masque_bind_cmd_query_blueprints(masque_bind_t *b);
+int masque_bind_cmd_query_facades(masque_bind_t *b);
+int masque_bind_cmd_query_logics(masque_bind_t *b);
+int masque_bind_cmd_query_prefs(masque_bind_t *b, const char *facade);
+int masque_bind_cmd_refresh(masque_bind_t *b);
 
 /* --- Shutdown request (for testing harness) --- */
 int masque_bind_send_shutdown(masque_bind_t *b);

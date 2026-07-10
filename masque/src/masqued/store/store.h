@@ -65,4 +65,23 @@ int store_recent_add(masque_store_t *s, const char *logic_name,
                      const char *bp_name, const char *facade_id);
 int store_recent_list(masque_store_t *s, char *buf, int buf_cap);
 
+/* Iteration (admin queries) */
+typedef void (*bp_foreach_fn)(const char *logic, const char *name,
+                              const char *path, void *ud);
+void store_blueprint_foreach(masque_store_t *s, bp_foreach_fn fn, void *ud);
+
+typedef void (*facade_foreach_fn)(const char *id, const char *path,
+                                  const char *name, int is_default, void *ud);
+void store_facade_foreach(masque_store_t *s, facade_foreach_fn fn, void *ud);
+
+typedef void (*logic_foreach_fn)(const char *logic, const char *bp,
+                                 const char *facade, int auto_launch, void *ud);
+void store_logic_foreach(masque_store_t *s, logic_foreach_fn fn, void *ud);
+
+typedef void (*pref_foreach_fn)(const char *key, const char *val, void *ud);
+void store_pref_foreach(masque_store_t *s, const char *facade_id,
+                        pref_foreach_fn fn, void *ud);
+
+int store_facade_set_default(masque_store_t *s, const char *id);
+
 #endif /* MASQUE_STORE_H */

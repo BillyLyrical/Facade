@@ -5,7 +5,7 @@ NNG_DIR ?= $(HOME)/dev/nng
 CFLAGS  += $(shell pkg-config --cflags gtk+-3.0) \
            -I../../masque/src -I../../masque/src/face -I$(NNG_DIR)/include \
            -D_POSIX_C_SOURCE=200809L -D_GNU_SOURCE
-LDFLAGS += -L../../masque/src/face -lmasque-face -L../../masque/src/com -lipc \
+LDFLAGS += -L../../masque/lib -lmasque-face -L../../masque/src/com -lipc \
            -L$(NNG_DIR)/build -lnng -lpthread \
            $(shell pkg-config --libs gtk+-3.0)
 

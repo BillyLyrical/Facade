@@ -49,6 +49,12 @@ struct masque_bind {
 
 	masque_disconnected_fn on_disconnected;
 	void *disconnected_ud;
+
+	masque_ack_fn on_ack;
+	void *ack_ud;
+
+	masque_state_fn on_state;
+	void *state_ud;
 };
 
 #endif /* BIND_INTERNAL_H */

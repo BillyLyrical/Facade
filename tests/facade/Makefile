@@ -22,7 +22,7 @@ test_blueprint: test_blueprint.c $(PARSE_OBJS)
 test: test-facade
 
 test-facade: test_facade
-	LD_LIBRARY_PATH="$(HOME)/.masque/lib:$(NNG_DIR)/build" ./test_facade
+	LD_LIBRARY_PATH="$(HOME)/dev/Masque/masque/lib:$(NNG_DIR)/build" ./test_facade
 
 test-blueprint: test_blueprint
 	./test_blueprint
