@@ -88,8 +88,6 @@ static void on_button_clicked(GtkButton *button, gpointer data) {
 	const char *sig = g_object_get_data(G_OBJECT(button), "veneer-onclick");
 	if (sig && ctx->face && ctx->surface_id)
 		masque_face_send_signal_string(ctx->face, ctx->surface_id, sig, NULL);
-	if (sig && strcmp(sig, "exit") == 0)
-		gtk_main_quit();
 }
 
 static void on_entry_changed(GtkEntry *entry, gpointer data) {
