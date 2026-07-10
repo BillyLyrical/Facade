@@ -379,17 +379,18 @@ int main(int argc, char **argv) {
 
 	if (!uri) {
 		const char *mh = getenv("MASQUE_HOME");
-		if (mh) {
-			static char buf[512];
-			snprintf(buf, sizeof(buf), "unix://%s/sock/masqued.sock", mh);
-			uri = buf;
+		if (!mh || !*mh) {
+			const char *h = getenv("HOME");
+			static char mbuf[512];
+			snprintf(mbuf, sizeof(mbuf), "%s/.masque", h ? h : "/tmp");
+			mh = mbuf;
 		}
+		static char buf[512];
+		snprintf(buf, sizeof(buf), "unix://%s/sock/masqued.sock", mh);
+		uri = buf;
 	}
 
-	if (!uri) {
-		fprintf(stderr, "usage: groucho [--masqued-socket <uri>]\n");
-		return 1;
-	}
+	/* uri always set — defaults to ~/.masque/sock/masqued.sock */
 
 	char log_path[256];
 	const char *home = getenv("HOME");
