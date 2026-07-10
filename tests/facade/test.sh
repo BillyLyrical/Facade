@@ -12,7 +12,7 @@ NNG_LIB="$HOME/dev/nng/build"
 export LD_LIBRARY_PATH="$HOME/.masque/lib:$MASQUE_HOME/masque/src/face:$MASQUE_HOME/masque/src/com:$NNG_LIB:${LD_LIBRARY_PATH:-}"
 
 SOCK_DIR="$HOME/dev/tmp/masque-test-$$"
-MASQUED_SOCK="$SOCK_DIR/broker.sock"
+MASQUED_SOCK="$SOCK_DIR/masqued.sock"
 FACE_SOCK="$SOCK_DIR/face.sock"
 DB_PATH="$SOCK_DIR/test.db"
 CONFIG="$SOCK_DIR/config.ini"

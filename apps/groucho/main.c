@@ -2,6 +2,7 @@
 /* groucho — masque admin app */
 
 #define _DEFAULT_SOURCE
+#define MASQUE_LOG_FILE
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -377,7 +378,16 @@ int main(int argc, char **argv) {
 	}
 
 	if (!uri) {
-		fprintf(stderr, "usage: groucho --masqued-socket <uri>\n");
+		const char *mh = getenv("MASQUE_HOME");
+		if (mh) {
+			static char buf[512];
+			snprintf(buf, sizeof(buf), "unix://%s/sock/masqued.sock", mh);
+			uri = buf;
+		}
+	}
+
+	if (!uri) {
+		fprintf(stderr, "usage: groucho [--masqued-socket <uri>]\n");
 		return 1;
 	}
 

@@ -2,7 +2,7 @@ App[ Window[ title("Groucho") width(750) height(550) Box[ orientation("vertical"
 
   Box[ orientation("horizontal")
 
-    /* --- Left: Blueprints --- */
+    # --- Left: Blueprints ---
     Box[ orientation("vertical")
       Label[ text("Blueprints") ]
       ComboBox[ name("bp_select") options("") tooltip("Select a blueprint") ]
@@ -16,7 +16,7 @@ App[ Window[ title("Groucho") width(750) height(550) Box[ orientation("vertical"
       ]
     ]
 
-    /* --- Right: Facades --- */
+    # --- Right: Facades ---
     Box[ orientation("vertical")
       Label[ text("Facades") ]
       ComboBox[ name("fac_select") options("") tooltip("Select a facade") ]
@@ -35,7 +35,7 @@ App[ Window[ title("Groucho") width(750) height(550) Box[ orientation("vertical"
 
   Separator[]
 
-  /* --- Logic registrations --- */
+  # --- Logic registrations ---
   Box[ orientation("horizontal")
     Label[ text("Logic Registrations") ]
     ComboBox[ name("logic_select") options("") tooltip("Select a logic") ]
@@ -51,7 +51,7 @@ App[ Window[ title("Groucho") width(750) height(550) Box[ orientation("vertical"
 
   Separator[]
 
-  /* --- Font/Stylesheet prefs --- */
+  # --- Font/Stylesheet prefs ---
   Box[ orientation("horizontal")
     Label[ text("Font/Stylesheet") ]
     Entry[ name("pref_font") placeholder("font path") tooltip("TTF/OTF font path") ]
@@ -61,7 +61,7 @@ App[ Window[ title("Groucho") width(750) height(550) Box[ orientation("vertical"
 
   Separator[]
 
-  /* --- i18n --- */
+  # --- i18n ---
   Box[ orientation("horizontal")
     Label[ text("Translations") ]
     Entry[ name("i18n_src") placeholder("source text") tooltip("Original text") ]

@@ -346,11 +346,14 @@ int masqued_handle_face_hello(masqued_t *m, int handle,
 	log_info("FACE_HELLO: session %u face='%s' uri='%s' pid=%d",
 	         s->id, f->face_type, uri, f->face_pid);
 
+	free((char *)uri);
+
 	/* --- Blueprint pipeline --- */
 
 	/* Resolve blueprint text */
 	const char *bp_text = s->bp_text;
 	char *bp_from_db = NULL;
+	log_info("BLUEPRINT: session %u resolving text=%p db=%p", s->id, (void*)bp_text, (void*)bp_from_db);
 
 	if (!bp_text && s->bp_name) {
 		/* Look up in DB */
@@ -474,11 +477,12 @@ int masqued_handle_face_hello(masqued_t *m, int handle,
 		msg.data = tmp;
 		msg.len += stream.size;
 	}
+	uint32_t tree_size = stream.size;
 	masque_stream_free(stream);
 	free(style_text);
 
 	log_info("BLUEPRINT: session %u surface %u tree %u bytes style=%s",
-	         s->id, s->surface_id, stream.size,
+	         s->id, s->surface_id, tree_size,
 	         has_style ? "masque-kv" : "none");
 
 	return msg_send(m->face_srv, f->face_handle, &msg);

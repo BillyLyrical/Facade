@@ -13,7 +13,7 @@ mkdir -p "$MASQUE_HOME"/{sock,db,log,lib,blueprints}
 if [ ! -f "$MASQUE_HOME/config" ]; then
 	cat > "$MASQUE_HOME/config" <<EOF
 [broker]
-listen = unix://$MASQUE_HOME/sock/broker.sock
+listen = unix://$MASQUE_HOME/sock/masqued.sock
 face_listen = unix://$MASQUE_HOME/sock/face.sock
 db_path = $MASQUE_HOME/db/masque.db
 blueprint_dir = $MASQUE_HOME/blueprints

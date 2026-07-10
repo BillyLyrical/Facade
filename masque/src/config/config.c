@@ -35,7 +35,7 @@ masque_config_t *config_load(const char *path) {
 	const char *home = masque_home();
 
 	char buf[512];
-	snprintf(buf, sizeof(buf), "unix://%s/sock/broker.sock", home);
+	snprintf(buf, sizeof(buf), "unix://%s/sock/masqued.sock", home);
 	cfg->listen_uri = strdup(buf);
 
 	snprintf(buf, sizeof(buf), "unix://%s/sock/face.sock", home);

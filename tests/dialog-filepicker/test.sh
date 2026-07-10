@@ -11,7 +11,7 @@ TMP_DIR="$HOME/dev/tmp/dialog-fp-test"
 rm -rf "$TMP_DIR"
 mkdir -p "$TMP_DIR"/{sock,db,log,blueprints}
 
-BIND_URI="unix://$TMP_DIR/sock/broker.sock"
+BIND_URI="unix://$TMP_DIR/sock/masqued.sock"
 FACE_URI="unix://$TMP_DIR/sock/face.sock"
 DB_PATH="$TMP_DIR/db/masque.db"
 CONFIG="$TMP_DIR/config.ini"
