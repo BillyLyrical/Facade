@@ -43,42 +43,58 @@ Facade (rapture, veneer, waxeye, etc.)
 
 ## Theme definition
 
-masqued sends theme data as a structured message. Rules are small,
-declarative, toolkit-agnostic.
+masqued sends theme data as masque-kv text, same format as the existing
+stylesheet. Human-readable, user-editable, versionable.
 
-### Rule types
-
-```
-RULE_COLOR:       [key:u16][r:u8][g:u8][b:u8][a:u8]
-RULE_FONT:        [key:u16][size:u16][weight:u8][name_len:u16][name:utf8]
-RULE_CORNER:      [key:u16][radius:u16]
-RULE_SHADOW:      [key:u16][offset_x:i16][offset_y:i16][blur:u16][color_key:u16]
-RULE_GRADIENT:    [key:u16][type:u8][color1_key:u16][color2_key:u16]
-RULE_FILTER:      [key:u16][filter_type:u8][param_count:u8][params...]
-RULE_TEXTURE:     [key:u16][source:u8][source_data...]
-```
-
-### Semantic keys
-
-Keys map to widget properties via the Masque property system:
+### Colour definitions
 
 ```
-0x0010 = background_color
-0x0011 = foreground_color
-0x0012 = border_color
-0x0013 = highlight_color
-0x0014 = shadow_color
-0x0020 = corner_radius
-0x0021 = border_width
-0x0030 = font_family
-0x0031 = font_size
-0x0032 = font_weight
-0x0040 = shadow_offset_x
-0x0041 = shadow_offset_y
-0x0042 = shadow_blur
-0x0050 = gradient_type
-0x0051 = gradient_angle
+colour background = #1a1a2e
+colour foreground = #e0e0e0
+colour accent = #5080c0
+colour shadow = #00000080
 ```
+
+### Texture recipes
+
+Human-readable composition rules:
+
+```
+texture button = rounded_rect + gradient_accent + drop_shadow
+texture slider = rounded_rect + gradient_horizontal + inner_shadow
+texture handle = circle + gradient_accent + drop_shadow
+texture progress = rounded_rect + gradient_accent + glow
+texture menu = rounded_rect + material_glass + blur
+texture panel = rounded_rect + material_metal + bevel
+```
+
+### Primitive definitions
+
+```
+primitive rounded_rect = rounded_rect(8)
+primitive circle = circle(16)
+primitive gradient_accent = gradient_linear(background, accent, 180)
+primitive gradient_horizontal = gradient_linear(background, accent, 0)
+primitive drop_shadow = shadow(2, 2, 4, shadow)
+primitive inner_shadow = inner_shadow(1, 1, 3, shadow)
+primitive glow = glow(accent, 8)
+primitive bevel = bevel(2, #ffffff40, #00000040)
+primitive blur = blur(4)
+```
+
+### Material references
+
+```
+material glass = glass_frosted.png
+material metal = brushed_metal.png
+```
+
+### What this replaces
+
+Instead of binary RULE_COLOR/RULE_FONT messages, the theme arrives as
+a masque-kv block — the same format the stylesheet already uses. The
+texture parser reads it like any other masque-kv section. No new wire
+format, no new message type. Just new keys.
 
 ## Texture types
 
@@ -112,41 +128,45 @@ plastic, rubber, paper_watercolor, glass_frosted, enamel_baked
 Built by combining primitives + materials + filters:
 
 ```
-button_normal = rounded_rect + gradient + drop_shadow
-button_hover  = rounded_rect + gradient_lighter + drop_shadow + glow
-button_active = rounded_rect + gradient_darker + inner_shadow
-slider_track  = rounded_rect + gradient_horizontal + inner_shadow
-slider_handle = circle + gradient + drop_shadow
-progress_fill = rounded_rect + gradient_animated + glow
-menu_bg       = rounded_rect + material_glass_frosted + blur
+button     = rounded_rect + gradient + drop_shadow
+slider     = rounded_rect + gradient_horizontal + inner_shadow
+handle     = circle + gradient + drop_shadow
+progress   = rounded_rect + gradient + glow
+menu       = rounded_rect + material_glass_frosted + blur
+panel      = rounded_rect + material_brushed_metal + bevel
 ```
+
+One texture per name. The facade applies tint, opacity, and scale for
+hover/active/disabled states — cheap per-instance overlays, not separate
+textures. Textures are static. Interaction effects are transforms.
 
 ## Filter stack
 
-Photoshop-style pipeline, applied in order:
+Filters are applied in the order they appear in the recipe. Human-readable:
 
-| Filter | Params | Description |
-|--------|--------|-------------|
-| hue_shift | angle | Rotate hue wheel |
-| saturation | amount | -100 to +100 |
-| brightness_contrast | bright, contrast | Adjust tone |
-| levels | low, mid, high | Tone mapping |
-| color_overlay | color, opacity | Flat colour wash |
-| gradient_map | colors[] | Map luminance to gradient |
-| blur | radius | Gaussian blur |
-| sharpen | amount | Unsharp mask |
-| emboss | angle, depth | Emboss effect |
-| noise | amount, monochrome | Add grain |
-| tile_scale | scale_x, scale_y | Tile and scale |
-| rotate_angle | angle | Rotation |
+```
+filter drop_shadow(x=2, y=2, blur=4, colour=shadow)
+filter inner_shadow(x=1, y=1, blur=3, colour=shadow)
+filter glow(colour=accent, radius=8)
+filter blur(radius=4)
+filter bevel(depth=2, highlight=#ffffff40, shadow=#00000040)
+filter hue_shift(angle=30)
+filter saturation(amount=20)
+filter brightness_contrast(bright=0, contrast=10)
+filter color_overlay(colour=accent, opacity=0.3)
+filter sharpen(amount=50)
+filter noise(amount=10, monochrome=true)
+```
 
-### Blend modes (two-layer compositing)
+### Blend modes
+
+Two-layer compositing when combining textures:
 
 multiply, screen, overlay, soft_light, hard_light, difference
 
 ### Layer effects
 
-drop_shadow, inner_shadow, bevel_emboss, stroke, satin, pattern_overlay
+drop_shadow, inner_shadow, bevel, stroke, satin, pattern_overlay
 
 ## Texture cache
 
@@ -164,39 +184,14 @@ typedef struct {
 Cache is per-facade-process. Same texture ID + same params = same bitmap.
 Hash the params, check cache, return cached or render new.
 
-## Widget state mapping
-
-```
-Button:
-  state=0 → button_normal
-  state=1 → button_hover
-  state=2 → button_active
-  state=3 → button_disabled
-
-Slider:
-  state=0 → slider_track
-  state=1 → slider_handle_normal
-  state=2 → slider_handle_hover
-  state=3 → slider_handle_active
-
-Progress:
-  state=0 → progress_track
-  state=1 → progress_fill
-
-Menu:
-  state=0 → menu_bg
-  state=1 → menu_item_hover
-  state=2 → menu_item_active
-```
-
 ## Rendering pipeline
 
 ```
 1. masque-face receives theme data from masqued
 2. masque_texture_load_theme() parses rules into internal state
-3. Facade requests texture: masque_texture_render(widget_type, state)
+3. Facade requests texture: masque_texture_render(texture_key)
 4. Texture engine:
-   a. Compute hash from (widget_type + state + rule_params)
+   a. Compute hash from (texture_key + rule_params)
    b. Check cache → return if hit
    c. Generate base geometry (rounded_rect, circle, etc.)
    d. Apply material (if any)
@@ -204,19 +199,8 @@ Menu:
    f. Composite layers with blend modes
    g. Store in cache, return texture_id
 5. Facade blits: draw_texture(x, y, texture_id)
+6. Facade applies per-instance transforms: tint, opacity, scale
 ```
-
-## Animated textures
-
-masqued sends frame sequences:
-
-```
-RULE_ANIMATION: [key:u16][frame_count:u16][frame_duration_ms:u16]
-                [frame1_data...][frame2_data...]...
-```
-
-Facade loops through frames. Used for loading spinners, toggle
-animations, progress bar fill, hover transitions.
 
 ## Offline preview
 
@@ -261,10 +245,10 @@ assets/
 
 ## Integration with masque architecture
 
-- Theme data arrives via MSG_CONFIG (type 35) — already exists
-- Stylesheet system sends font/theme data — extend with texture rules
+- Theme data arrives via MSG_CONFIG (type 35) as masque-kv text
+- Same format as existing stylesheet — no new wire format, no new message
+- Texture parser reads colour/texture/primitive/filter definitions
 - Font Types (from font_type.md) feed into texture font rendering
-- Title widget effects (flashing, marquee, drop_shadow) use texture pipeline
 - Hot reload: facade reconnects, replays cached textures from theme rules
 - libmasque-face calls and caches libmasque-texture
 
@@ -291,19 +275,13 @@ assets/
 
 ### Phase 4: Widget integration
 
-11. Widget state mapping (button, slider, progress, menu, etc.)
-12. Integration with rapture and veneer
-13. Capability adaptation (GPU vs terminal)
+11. Integration with rapture and veneer
+12. Capability adaptation (GPU vs terminal)
 
-### Phase 5: Animation
+### Phase 5: Offline tool
 
-14. Frame sequence support
-15. Hover transition rendering
-
-### Phase 6: Offline tool
-
-16. CLI for theme preview and export
-17. Theme pack format (.masquetheme)
+13. CLI for theme preview and export
+14. Theme pack format (.masquetheme)
 
 ## File layout
 
