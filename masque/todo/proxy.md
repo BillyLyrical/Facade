@@ -478,6 +478,54 @@ services run independently. Add a new service, the dashboard picks it up.
 - **Proxy**: capabilities are anywhere
 - **Hot reload**: capabilities follow the user (or transfer to another person/agent)
 
+### 10. The mature vision — when the whole world uses Masque
+
+**The browser dies.** `masque://` replaces `http://`. No more HTML, CSS,
+JavaScript frameworks. No more "this website doesn't work on my phone."
+Blueprints are universal. Facades adapt to any screen.
+
+**The app store dies.** No more "iOS app coming soon." Services are
+`masque://` URIs. Open a link, use the service. No install, no update,
+no platform lock-in. Hardware manufacturers ship masqued — the device
+IS the app.
+
+**Your UI follows you.** Home → work → phone → car → glasses. Same
+service, different screen. Hot reload migrates your view seamlessly.
+You never think about devices.
+
+**Agents are first-class facades.** They see what you see. They click
+what you would click. Multi-agent teams hand off to each other with
+context chains. Three agents do the work. You click one button.
+
+**The concert hall.** 20 musicians, each with a masqued synth. Conductor
+has a dashboard showing all 20. Sound engineer has EQ, effects, routing.
+A rig crashes — masqued auto-restarts, replays state. Audience never
+noticed.
+
+**The hospital.** Patient monitors are masque services. Doctor connects
+from home at 3am — `masque://dr.smith@hospital:4433/bed-42`. Sees vitals,
+adjusts prescription. Change appears on nurse's dashboard instantly.
+
+**The classroom.** Teacher shares a problem, 30 students work on their
+tablets. Teacher sees all 30 screens on a wall. Clicks one — "show me
+what you're thinking." That screen appears on the wall. The screen was
+never "shared" — it was always a masque surface.
+
+**The kitchen.** Oven is a service. Fridge is a service. Recipe app
+queries the fridge, shows what you can make. You tap "preheat" — oven
+service gets a signal. Timer counts down. Dinner happens.
+
+**The identity layer.** Your `masque://` URI is your digital identity.
+Not a username, not an email. Your masqued instance, your keys, your
+data. No login forms. No passwords. No OAuth.
+
+**The death of SaaS.** Open source blueprints replace proprietary UIs.
+Your data stays on your machine. No cloud dependency. No vendor lock-in.
+
+**The mesh.** Every phone, every device runs masqued. They discover
+each other. They compose. Your phone's camera streams to your laptop
+directly — no cloud upload, no cable. The network IS the computer.
+
 ## What Doesn't Change
 
 - **Wire protocol**: identical over UDS and QUIC
