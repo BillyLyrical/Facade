@@ -119,6 +119,43 @@ itself to masqued. When the user's phone detects they've arrived home
 (geofence, WiFi SSID, manual trigger), it tells masqued to hand off
 to the home TV's facade. MSG_RECONNECT fires. UI migrates. State preserved.
 
+### 6. Session handoff — transfer control to another person or agent
+
+Hot reload isn't just facade swapping. It's session transfer. The app
+keeps running, the user changes.
+
+```
+Before:  Alice controls session → veneer on Alice's phone
+Handoff: MSG_RECONNECT with Bob's facade URI
+After:   Bob controls session → veneer on Bob's tablet
+```
+
+Alice's phone disconnects. Bob's tablet connects. The app never stops.
+Bob sees the same state Alice had. Bob picks up where Alice left off.
+
+The var cache replays to the new person's facade. Signal handlers stay
+registered. Bob's signals route to the same app Alice was talking to.
+
+**Use cases**:
+
+| Scenario | What happens |
+|----------|-------------|
+| Shift handoff | Nurse finishes shift, hands monitoring dashboard to next nurse |
+| Pair work | Developer goes home, hands debug session to night-shift colleague |
+| Agent delegation | User hands a task to an AI agent, agent controls the UI |
+| Customer support | User shares screen with support agent, agent clicks around |
+| Presentation takeover | Presenter hands control to audience member |
+
+**The agent story**: An AI agent connects as a facade, controls the app,
+does work, then hands back to the user. The user sees the result on their
+screen. The agent was a temporary facade — it rendered the UI, interacted
+with the app, and disconnected. The app never knew it wasn't a human.
+
+```
+User → MSG_RECONNECT → AI Agent facade → works for 5 minutes
+     → MSG_RECONNECT → User's facade → user sees results
+```
+
 ## Security
 
 QUIC has TLS 1.3 mandatory encryption. All remote traffic is encrypted
@@ -332,6 +369,39 @@ natively. Migration without replacement.
 **No vendor lock-in.** No browser vendor, no app store, no platform.
 Blueprints are plain text. Facades are open source. Anyone can build
 a facade for any platform.
+
+### 9. Distributed service mesh
+
+Service apps provide capabilities. The proxy makes capabilities available
+anywhere. Together they compose a distributed service mesh — services on
+different machines, different networks, different continents, patched
+together like a Eurorack synthesiser.
+
+```
+User's laptop                          The world
+┌──────────┐                  ┌─────────────────────┐
+│ masqued  │←── QUIC ──→│ Synth service (rack hardware)
+│          │←── QUIC ──→│ Effects service (DSP machine)
+│          │←── QUIC ──→│ Mixer service (console)
+│          │←── QUIC ──→│ Recorder service (NAS)
+│          │←── QUIC ──→│ File picker (desktop)
+│          │←── QUIC ──→│ Notifications (phone)
+└──────────┘                  └─────────────────────┘
+```
+
+The user patches signals between services in the UI. Synth → effects →
+mixer → recorder. Each service runs wherever it makes sense — close to
+the hardware, close to the data, close to the user. masqued routes
+signals between them transparently.
+
+A dashboard app embeds widgets from 10 remote services on one screen.
+Each widget is a `masque://` surface. The dashboard arranges them. The
+services run independently. Add a new service, the dashboard picks it up.
+
+**The trifecta**:
+- **Service mesh**: capabilities are composable
+- **Proxy**: capabilities are anywhere
+- **Hot reload**: capabilities follow the user (or transfer to another person/agent)
 
 ## What Doesn't Change
 
