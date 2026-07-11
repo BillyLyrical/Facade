@@ -745,3 +745,18 @@ fallback = en          # when en.pirate lacks a translation, try en
 
 Without explicit fallback, informal variants have no fallback chain.
 This is usually what you want — pirates don't say "Submit".
+
+### File extensions
+
+| Extension | Meaning | Use case |
+|-----------|---------|----------|
+| `.i18n` | Translation file | Human-readable, editable, single language |
+| `.i18nz` | Zipped archive | Distribution, import, contains `.i18n` files |
+
+Examples:
+- `en-GB.i18n` — British English translations (plain text)
+- `i18n-fr-CA.i18nz` — Canadian French archive (zipped)
+- `i18n-en.pirate.i18nz` — Pirate English archive
+
+The `.i18n` extension can be associated with text editors.
+The `.i18nz` extension triggers the import tool.
