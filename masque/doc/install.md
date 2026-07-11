@@ -173,10 +173,24 @@ cp bin/masqued ~/bin/
 cp facades/veneer/veneer ~/bin/
 cp facades/rapture/rapture ~/bin/
 cp apps/groucho/groucho ~/bin/
+cp masque/src/polyglot/polyglot ~/bin/
 cp apps/groucho/groucho-admin-v0.1.blueprint ~/.masque/blueprints/
 ```
 
 Binaries use RPATH (`~/.masque/lib`) — no `LD_LIBRARY_PATH` needed.
+
+### 3. Import translations
+
+```bash
+polyglot index --i18n-dir ~/.masque/i18n/
+polyglot import --dir ~/.masque/i18n/
+```
+
+Or interactively pick languages:
+
+```bash
+polyglot import
+```
 
 ### 3. Install systemd service
 

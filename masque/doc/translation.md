@@ -106,10 +106,31 @@ region:
 
 Copy the file to `~/.masque/i18n/` (create the folder if it doesn't exist).
 
-Then set your language in Masque's settings, or use the admin tool:
+Then set your language in Masque's settings, or use the polyglot tool:
 
 ```
-masque-i18n import --file ~/my-translations.i18n
+polyglot list                              # see available translations
+polyglot import --file ~/my-translations.i18n   # import one file
+polyglot import                            # interactive — pick from list
+```
+
+### Bulk import
+
+To import all bundled translations at once:
+
+```
+polyglot index --i18n-dir ~/.masque/i18n/  # generate 00INDEX
+polyglot import --dir ~/.masque/i18n/      # import everything
+```
+
+Or interactively pick specific languages:
+
+```
+polyglot import
+polyglot> en        # import all English variants
+polyglot> fr        # import French
+polyglot> pirate    # import Pirate English
+polyglot> q         # quit
 ```
 
 ## Customising Without Rewriting

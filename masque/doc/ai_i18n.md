@@ -26,7 +26,25 @@ translations. Blank lines and `#` comments are ignored.
 5. **Values are the translated text** — whatever the user sees on screen.
 6. **One `=` per line** — the first `=` splits key from value.
 7. **Comments start with `#`** — must be the first non-whitespace character.
-8. **Section headers** are `[locale]` and `[translations]` — nothing else.
+8. **Section headers** are `[about]`, `[locale]`, and `[translations]` — nothing else.
+
+## [about] Section
+
+Optional metadata shown in `polyglot list`. Must come before `[locale]`.
+
+```i18n
+[about]
+title = British English
+description = Standard British English with NZ spelling conventions
+```
+
+| Key | Required | Description |
+|-----|----------|-------------|
+| `title` | Yes | Human-readable language name |
+| `description` | Yes | One-line description of the dialect |
+
+If `[about]` is missing, the file still works — polyglot just can't show a
+description. Run `polyglot index` to regenerate `00INDEX` after adding `[about]`.
 
 ## [locale] Section
 
