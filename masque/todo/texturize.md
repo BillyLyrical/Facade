@@ -5,41 +5,84 @@
 
 ## What it is
 
-The broker renders themed textures. The facade is a pure consumer. It
-receives bitmap arrays and blits them. Even terminal facades get bitmaps.
+A facade-side library that renders themed textures from style definitions.
+masqued sends theme rules (colours, fonts, filter stacks). The facade
+renders bitmaps locally. Same theme, different output per toolkit.
 
 ```
 masqued (broker)
-  Receives theme rules from config
-  Renders all textures via libmasque-texture
-  Caches rendered bitmaps
-  Sends bitmap arrays to facades
+  Defines: themes, colours, fonts, filter stacks
+  Sends theme data via MSG_CONFIG (type 35)
         │
         ▼
-Facade (rapture, veneer, waxeye, terminal, VR, pdf)
-  Just calls draw_texture(x, y, texture_id)
-  Optionally applies cheap overlays (tint, opacity, scale)
+libmasque-face.so
+  Receives theme data, calls libmasque-texture
+        │
+        ▼
+libmasque-texture.so  ← this library
+  Renders textures locally, caches bitmaps
+  Adapts to facade capabilities (GPU/terminal/whatever)
+        │
+        ▼
+Facade (rapture, veneer, waxeye, etc.)
+  Blits rendered bitmaps via native draw calls
 ```
 
-## Why broker renders
+## Why render on the facade side
 
-1. **Radical facade simplicity.** No shader pipeline, no filter VM.
-   Facade calls `draw_texture()`. Even ncurses gets bitmaps.
-2. **Deterministic consistency.** Same texture ID + params produce
-   bit-identical output on desktop, web, terminal, VR, PDF.
-3. **Efficient caching.** Broker caches rendered textures. Shared
-   across all logic processes. User texture library shared across
-   all apps.
-4. **Offloading.** Smartphone facade blits from shared memory,
-   GPU stays idle. Cloud broker can render remotely and stream
-   compressed textures.
-5. **Security.** Facade never parses filter expressions or loads
-   arbitrary files. Broker validates all textures.
-6. **Versioned ABI.** Facade negotiates texture protocol version
-   during handshake. Older facades get bitmaps; newer ones can
-   optionally render locally.
+1. **No network transfer of bitmaps.** Theme rules are KB. Rendered
+   textures are MB. Send rules, render locally.
+2. **Native rendering.** Facade uses its GPU, Cairo, or ASCII art
+   renderer. Same theme, different output per toolkit.
+3. **Capability adaptation.** Terminal facade gets ASCII art. GPU facade
+   gets shader-rendered textures. Same theme definition.
+4. **Local caching.** Rendered textures cached per facade process.
+   Shared across all app connections.
+5. **Security.** Facade parses theme rules (trusted), not arbitrary
+   bitmap data.
 
-## Geometric primitives
+## Theme definition
+
+masqued sends theme data as a structured message. Rules are small,
+declarative, toolkit-agnostic.
+
+### Rule types
+
+```
+RULE_COLOR:       [key:u16][r:u8][g:u8][b:u8][a:u8]
+RULE_FONT:        [key:u16][size:u16][weight:u8][name_len:u16][name:utf8]
+RULE_CORNER:      [key:u16][radius:u16]
+RULE_SHADOW:      [key:u16][offset_x:i16][offset_y:i16][blur:u16][color_key:u16]
+RULE_GRADIENT:    [key:u16][type:u8][color1_key:u16][color2_key:u16]
+RULE_FILTER:      [key:u16][filter_type:u8][param_count:u8][params...]
+RULE_TEXTURE:     [key:u16][source:u8][source_data...]
+```
+
+### Semantic keys
+
+Keys map to widget properties via the Masque property system:
+
+```
+0x0010 = background_color
+0x0011 = foreground_color
+0x0012 = border_color
+0x0013 = highlight_color
+0x0014 = shadow_color
+0x0020 = corner_radius
+0x0021 = border_width
+0x0030 = font_family
+0x0031 = font_size
+0x0032 = font_weight
+0x0040 = shadow_offset_x
+0x0041 = shadow_offset_y
+0x0042 = shadow_blur
+0x0050 = gradient_type
+0x0051 = gradient_angle
+```
+
+## Texture types
+
+### Geometric primitives (generated)
 
 Power-of-two textures (16x16, 32x32) generated from theme rules:
 
@@ -56,7 +99,7 @@ Power-of-two textures (16x16, 32x32) generated from theme rules:
 scale, rotate, stretch, flip, crop, tile, tint, colorize, opacity,
 blend_mode, blur, outline, rounded_corners
 
-## Material textures
+### Material textures (loaded)
 
 20 seamless photorealistic tiles shipped with the library:
 
@@ -64,7 +107,7 @@ brushed_metal, wood_oak, wood_walnut, wood_ash, leather, velvet,
 carbon_fiber, stone_marble, stone_slate, fabric_linen, fabric_tweed,
 plastic, rubber, paper_watercolor, glass_frosted, enamel_baked
 
-## Composited textures
+### Composited textures (rendered)
 
 Built by combining primitives + materials + filters:
 
@@ -118,48 +161,23 @@ typedef struct {
 } cached_texture_t;
 ```
 
-Cache is per-broker-process, shared across all facade connections.
-Same texture ID + same params = same bitmap. Hash the params, check
-cache, return cached or render new.
-
-## Hybrid model
-
-Broker pre-renders static theme textures. Facade applies cheap
-per-instance overlays for dynamic states:
-
-- **tint** — colour wash over pre-rendered texture
-- **opacity** — fade in/out for hover transitions
-- **scale** — swell/shrink for hover-to-swell
-
-This keeps the broker's rendering load predictable while letting
-facades handle per-widget dynamics without round-tripping to the broker.
-
-## Animated textures
-
-Broker produces frame sequences:
-
-```
-RULE_ANIMATION: [key:u16][frame_count:u16][frame_duration_ms:u16]
-                [frame1_data...][frame2_data...]...
-```
-
-Facade loops through frames. Used for loading spinners, toggle
-animations, progress bar fill, hover transitions.
+Cache is per-facade-process. Same texture ID + same params = same bitmap.
+Hash the params, check cache, return cached or render new.
 
 ## Widget state mapping
 
 ```
 Button:
   state=0 → button_normal
-  state=1 → button_hover  (facade applies tint + opacity)
-  state=2 → button_active (facade applies tint + scale)
-  state=3 → button_disabled (facade applies opacity)
+  state=1 → button_hover
+  state=2 → button_active
+  state=3 → button_disabled
 
 Slider:
   state=0 → slider_track
   state=1 → slider_handle_normal
-  state=2 → slider_handle_hover  (facade applies tint)
-  state=3 → slider_handle_active (facade applies scale)
+  state=2 → slider_handle_hover
+  state=3 → slider_handle_active
 
 Progress:
   state=0 → progress_track
@@ -167,42 +185,18 @@ Progress:
 
 Menu:
   state=0 → menu_bg
-  state=1 → menu_item_hover  (facade applies tint)
-  state=2 → menu_item_active (facade applies tint)
-```
-
-## API — `texture.h`
-
-```c
-typedef struct masque_texture masque_texture_t;
-
-// Lifecycle
-masque_texture_t *masque_texture_create(void);
-void              masque_texture_free(masque_texture_t *t);
-
-// Theme management
-int masque_texture_load_theme(masque_texture_t *t, const uint8_t *data, uint32_t len);
-int masque_texture_set_rule(masque_texture_t *t, uint16_t key, uint8_t type, const void *val);
-
-// Texture rendering
-uint32_t masque_texture_render(masque_texture_t *t, uint32_t widget_type,
-                               uint32_t state, uint32_t *width, uint32_t *height);
-const uint8_t *masque_texture_pixels(masque_texture_t *t, uint32_t texture_id);
-int masque_texture_invalidate(masque_texture_t *t, uint16_t rule_key);
-
-// Cache management
-uint32_t masque_texture_cache_size(const masque_texture_t *t);
-void     masque_texture_cache_clear(masque_texture_t *t);
+  state=1 → menu_item_hover
+  state=2 → menu_item_active
 ```
 
 ## Rendering pipeline
 
 ```
-1. masqued receives theme data from config
-2. masque_texture_load_theme() parses rules
+1. masque-face receives theme data from masqued
+2. masque_texture_load_theme() parses rules into internal state
 3. Facade requests texture: masque_texture_render(widget_type, state)
 4. Texture engine:
-   a. Hash from (widget_type + state + rule_params)
+   a. Compute hash from (widget_type + state + rule_params)
    b. Check cache → return if hit
    c. Generate base geometry (rounded_rect, circle, etc.)
    d. Apply material (if any)
@@ -211,6 +205,18 @@ void     masque_texture_cache_clear(masque_texture_t *t);
    g. Store in cache, return texture_id
 5. Facade blits: draw_texture(x, y, texture_id)
 ```
+
+## Animated textures
+
+masqued sends frame sequences:
+
+```
+RULE_ANIMATION: [key:u16][frame_count:u16][frame_duration_ms:u16]
+                [frame1_data...][frame2_data...]...
+```
+
+Facade loops through frames. Used for loading spinners, toggle
+animations, progress bar fill, hover transitions.
 
 ## Offline preview
 
@@ -230,9 +236,7 @@ before deployment.
 - Stylesheet system sends font/theme data — extend with texture rules
 - Font Types (from font_type.md) feed into texture font rendering
 - Title widget effects (flashing, marquee, drop_shadow) use texture pipeline
-- Hot reload: facade reconnects, broker replays cached textures
-- libmasque-texture links to libmasque-bind for IPC — sends rendered
-  bitmaps to facades over the existing BIND channel
+- Hot reload: facade reconnects, replays cached textures from theme rules
 
 ## Implementation
 
@@ -258,8 +262,8 @@ before deployment.
 ### Phase 4: Widget integration
 
 11. Widget state mapping (button, slider, progress, menu, etc.)
-12. Hybrid model: broker static + facade dynamic overlays
-13. Integration with rapture and veneer
+12. Integration with rapture and veneer
+13. Capability adaptation (GPU vs terminal)
 
 ### Phase 5: Animation
 
