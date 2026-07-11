@@ -1,0 +1,273 @@
+# en-Scotland.i18n — Scottish English translations for Masque i18n
+
+[locale]
+number_format = X,XXX.XX
+decimal_sep = .
+thousand_sep = ,
+date_format = DD/MM/YYYY
+time_format = HH:mm
+currency = £
+currency_pos = before
+list_sep = ,
+first_day_of_week = 1
+zero_is_plural = true
+text_dir = ltr
+
+[translations]
+
+# ──────────────────────────────────────────────
+# Dialog buttons
+# ──────────────────────────────────────────────
+ok = Right
+cancel = Nae
+yes = Aye
+no = Nae
+apply = Apply
+close = Close
+save = Haud
+save_as = Haud As
+dont_save = Dinnae Save
+discard = Discard
+delete = Delete
+remove = Remove
+edit = Edit
+copy = Copy
+paste = Paste
+cut = Cut
+undo = Undo
+redo = Redo
+retry = Retry
+abort = Abort
+ignore = Ignore
+continue_ = Continue
+finish = Finish
+next = Next
+previous = Previous
+back = Back
+forward = Forward
+
+# ──────────────────────────────────────────────
+# File operations
+# ──────────────────────────────────────────────
+open = Open
+new = New
+create = Create
+import_ = Import
+export = Export
+upload = Upload
+download = Download
+browse = Browse
+find = Find
+replace = Replace
+
+# ──────────────────────────────────────────────
+# Navigation
+# ──────────────────────────────────────────────
+home = Home
+refresh = Refresh
+reload = Reload
+search = Search
+help = Help
+about = About
+preferences = Preferences
+settings = Settings
+exit = Exit
+quit = Quit
+
+# ──────────────────────────────────────────────
+# Form labels
+# ──────────────────────────────────────────────
+name = Name
+email = Email
+password = Password
+username = Username
+subject = Subject
+message = Message
+comment = Comment
+title = Title
+description = Description
+author = Author
+date = Date
+time = Time
+url = URL
+phone = Phone
+address = Address
+city = City
+county = County
+country = Country
+postcode = Postcode
+notes = Notes
+
+# ──────────────────────────────────────────────
+# Form actions
+# ──────────────────────────────────────────────
+submit = Submit
+reset = Reset
+search_ = Search
+subscribe = Subscribe
+unsubscribe = Unsubscribe
+register = Register
+login = Login
+logout = Logout
+sign_up = Sign Up
+sign_in = Sign In
+forgot_password = Forgot Password
+
+# ──────────────────────────────────────────────
+# Status messages
+# ──────────────────────────────────────────────
+success = Success
+error = Error
+warning = Warning
+info = Info
+loading = Loading
+please_wait = Please Wait
+done = Done
+saved = Saved
+unsaved_changes = Unsaved Changes
+no_results = No Results
+empty = Empty
+none = None
+all = All
+selected = Selected
+
+# ──────────────────────────────────────────────
+# Data operations
+# ──────────────────────────────────────────────
+add = Add
+update = Update
+sort = Sort
+filter = Filter
+group = Group
+select_all = Select All
+deselect_all = Deselect All
+expand = Expand
+collapse = Collapse
+show = Show
+hide = Hide
+enable = Enable
+disable = Disable
+
+# ──────────────────────────────────────────────
+# Table / list
+# ──────────────────────────────────────────────
+row = Row
+column = Column
+first = First
+last = Last
+page = Page
+of = of
+total = Total
+count = Count
+items = Items
+rows = Rows
+columns = Columns
+no_data = No Data
+
+# ──────────────────────────────────────────────
+# View / layout
+# ──────────────────────────────────────────────
+zoom_in = Zoom In
+zoom_out = Zoom Out
+full_screen = Full Screen
+minimise = Minimise
+maximise = Maximise
+restore = Restore
+tabs = Tabs
+list_view = List View
+grid_view = Grid View
+details = Details
+preview = Preview
+
+# ──────────────────────────────────────────────
+# Text formatting
+# ──────────────────────────────────────────────
+bold = Bold
+italic = Italic
+underline = Underline
+strikethrough = Strikethrough
+align_left = Align Left
+align_centre = Align Centre
+align_right = Align Right
+font = Font
+font_size = Font Size
+
+# ──────────────────────────────────────────────
+# Confirmation prompts
+# ──────────────────────────────────────────────
+are_you_sure = Ye sure?
+confirm_delete = Ye sure ye want to delete this?
+confirm_overwrite = This file already exists. Overwrite?
+confirm_exit = Ye've unsaved changes. Quit awa'?
+confirm_cancel = Discard changes?
+
+# ──────────────────────────────────────────────
+# Time / date
+# ──────────────────────────────────────────────
+today = Today
+yesterday = Yesterday
+tomorrow = Tomorrow
+now = Now
+never = Never
+always = Always
+start = Start
+end = End
+
+# ──────────────────────────────────────────────
+# User / account
+# ──────────────────────────────────────────────
+profile = Profile
+account = Account
+admin = Admin
+user = User
+guest = Guest
+role = Role
+permissions = Permissions
+logout_ = Log Oot
+
+# ──────────────────────────────────────────────
+# Misc UI
+# ──────────────────────────────────────────────
+menu = Menu
+toolbar = Toolbar
+sidebar = Sidebar
+status_bar = Status Bar
+tooltip = Tooltip
+placeholder = Placeholder
+label = Label
+button = Button
+link = Link
+icon = Icon
+image = Image
+separator = Separator
+spacer = Spacer
+
+# ──────────────────────────────────────────────
+# Greetings and common phrases
+# ──────────────────────────────────────────────
+hello = Hullo
+goodbye = Cannon
+thanks = Ta
+please = If ye please
+
+# ──────────────────────────────────────────────
+# Plural examples
+# ──────────────────────────────────────────────
+item_count = @count item(s)
+file_count = @count file(s)
+user_count = @count user(s)
+record_count = @count record(s)
+error_count = @count error(s)
+warning_count = @count warning(s)
+page_count = @count page(s)
+comment_count = @count comment(s)
+message_count = @count message(s)
+notification_count = @count notification(s)
+
+# ──────────────────────────────────────────────
+# Irregular plurals
+# ──────────────────────────────────────────────
+person_count = @count person
+person_count += @count people
+child_count = @count child
+child_count += @count children

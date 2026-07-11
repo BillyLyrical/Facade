@@ -1,0 +1,233 @@
+# en-NYC.i18n — New York City dialect phrases for Masque i18n
+
+[locale]
+number_format = X,XXX.XX
+decimal_sep = .
+thousand_sep = ,
+date_format = MM/DD/YYYY
+time_format = HH:mm
+currency = $
+currency_pos = before
+list_sep = ,
+first_day_of_week = 0
+zero_is_plural = true
+text_dir = ltr
+
+[translations]
+
+# Dialog buttons
+ok = Fuggedaboutit (it's good)
+cancel = Fuggedaboutit
+yes = Deadass
+no = Nah
+apply = Apply it
+close = Close it out
+save = Stick it in the cube
+save_as = Save it as something else
+dont_save = Nah, forget it
+discard = Toss it in the East River
+delete = Yo that's garbage, toss it
+remove = Get it outta here
+edit = Fix it up
+copy = Make a copy, yeah
+paste = Slap it in
+cut = Chop it up
+undo = Nah wait, hold up
+redo = Do it again
+retry = Try it again
+abort = Forget about it
+ignore = Leave it alone
+continue_ = Keep it movin'
+finish = We done here
+next = Move it along
+previous = Go back
+back = Head back
+forward = Keep it movin'
+
+# File operations
+open = Crack it open
+new = Brand new
+create = Whip one up
+import_ = Bring it in
+export = Ship it out
+upload = Send it up
+download = Bring it down
+browse = Take a look around
+find = Find it
+replace = Swap it out
+
+# Navigation
+home = Back home
+refresh = Give it a refresh
+reload = Load it again
+search = Look it up
+help = Ayo I need a hand
+about = What's this about
+preferences = What you want
+settings = Settings
+exit = I'm walkin' here
+quit = I'm outta here
+
+# Form labels
+name = Your name
+email = Email
+password = Password
+username = Username
+subject = Subject
+message = Message
+comment = Comment
+title = Title
+description = Description
+author = Author
+date = Date
+time = Time
+url = URL
+phone = Phone
+address = Address
+city = City
+county = Borough
+country = Country
+postcode = Zip code
+notes = Notes
+
+# Form actions
+submit = Send it
+reset = Start over
+search_ = Search
+subscribe = Sign me up
+unsubscribe = Take me off
+register = Register
+login = Get in here
+logout = I'm out
+sign_up = Sign up
+sign_in = Sign in
+forgot_password = Forgot the password
+
+# Status messages
+success = We're golden
+error = Yo that's wack
+warning = Watch out
+info = Heads up
+loading = Hold up
+please_wait = Hold up a sec
+done = We're golden
+saved = Done deal
+unsaved_changes = You got unsaved stuff
+no_results = Nothing here
+empty = Empty
+none = Nothin'
+all = Everything
+selected = Picked
+
+# Data operations
+add = Add it
+update = Update it
+sort = Sort it out
+filter = Filter it
+group = Group it
+select_all = Grab everything
+deselect_all = Nah, none of it
+expand = Expand it
+collapse = Collapse it
+show = Show it
+hide = Hide it
+enable = Turn it on
+disable = Turn it off
+
+# Table / list
+row = Row
+column = Column
+first = First one
+last = Last one
+page = Page
+of = of
+total = Total
+count = Count
+items = Items
+rows = Rows
+columns = Columns
+no_data = No data
+
+# View / layout
+zoom_in = Zoom in
+zoom_out = Zoom out
+full_screen = Full screen
+minimise = Minimise
+maximise = Maximise
+restore = Restore
+tabs = Tabs
+list_view = List view
+grid_view = Grid view
+details = Details
+preview = Preview
+
+# Text formatting
+bold = Bold
+italic = Italic
+underline = Underline
+strikethrough = Strikethrough
+align_left = Align left
+align_centre = Align centre
+align_right = Align right
+font = Font
+font_size = Font size
+
+# Confirmation prompts
+are_you_sure = You deadass sure?
+confirm_delete = You deadass wanna delete this?
+confirm_overwrite = This file already exists. Overwrite it?
+confirm_exit = You got unsaved changes. Still leaving?
+confirm_cancel = Toss the changes?
+
+# Time / date
+today = Today
+yesterday = Yesterday
+tomorrow = Tomorrow
+now = Right now
+never = Nah, never
+always = Always
+start = Start
+end = End
+
+# User / account
+profile = Profile
+account = Account
+admin = The boss
+user = User
+guest = Guest
+role = Role
+permissions = Permissions
+logout_ = Log out
+
+# Misc UI
+menu = Menu
+toolbar = Toolbar
+sidebar = Sidebar
+status_bar = Status bar
+tooltip = Tooltip
+placeholder = Placeholder
+label = Label
+button = Button
+link = Link
+icon = Icon
+image = Image
+separator = Separator
+spacer = Spacer
+
+# Plural examples
+item_count = @count item(s)
+file_count = @count file(s)
+user_count = @count user(s)
+record_count = @count record(s)
+error_count = @count error(s)
+warning_count = @count warning(s)
+page_count = @count page(s)
+comment_count = @count comment(s)
+message_count = @count message(s)
+notification_count = @count notification(s)
+
+# Irregular plurals
+person_count = @count person
+person_count += @count people
+child_count = @count child
+child_count += @count kids

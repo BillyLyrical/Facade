@@ -1,0 +1,233 @@
+# en-Cockney.i18n — Cockney rhyming slang for Masque i18n
+
+[locale]
+number_format = X,XXX.XX
+decimal_sep = .
+thousand_sep = ,
+date_format = DD/MM/YYYY
+time_format = HH:mm
+currency = £
+currency_pos = before
+list_sep = ,
+first_day_of_week = 1
+zero_is_plural = true
+text_dir = ltr
+
+[translations]
+
+# Dialog buttons
+ok = Sorted
+cancel = Naff off
+yes = Cor blimey yeah
+no = Not on yer nelly
+apply = Apply it, guv
+close = Shut it, innit
+save = Chin wag it away
+save_as = Save as, me old china
+dont_save = Nah, leave it out
+discard = Chuck it in the bin
+delete = Give it the old heave-ho
+remove = Stick it out the door
+edit = Have a tinker
+copy = Shufti copy
+paste = Slap it in
+cut = Chop it, right
+undo = Nah wait, bruv
+redo = Give it another go
+retry = Try it again, guv
+abort = Give it a rest, mate
+ignore = Leave it be, ducky
+continue_ = Carry on, me old china
+finish = Put a sock in it
+next = On yer way
+previous = Back you go
+back = On your bike
+forward = Move along
+
+# File operations
+open = Crack it open, guv
+new = Fresh as a daisy
+create = Whack one up
+import_ = Chuck it in
+export = Chuck it out
+upload = Chuck it up
+download = Chuck it down
+browse = Have a butcher's
+find = Have a dekko
+replace = Swap it out, innit
+
+# Navigation
+home = Back to the old homestead
+refresh = Give it a polish
+reload = Load it again, guv
+search = Have a butcher's hook
+help = Give us a bell
+about = What's all this then
+preferences = What do ya fancy
+settings = Tweak it, ducky
+exit = Leg it
+quit = Dash off
+
+# Form labels
+name = What they call ya
+email = Electronicky mail thing
+password = The secret password
+username = Your moniker
+subject = What's the to-do about
+message = Have a chin wag
+comment = Have your two penn'orth
+title = The name of it
+description = Give us the lowdown
+author = Who's the clever clogs
+date = When's it happening
+time = What's the time
+url = That web thing
+phone = The dog and bone
+address = Where ya hang yer hat
+city = What town, guv
+county = What neck of the woods
+country = Where in the wide world
+postcode = The postcode on the letter
+notes = Jot it on the pad
+
+# Form actions
+submit = Chuck it in, guv
+reset = Start from scratch
+search_ = Have a butcher's
+subscribe = Jump on the wagon
+unsubscribe = Hop off
+register = Put your name on the list
+login = Come on in
+logout = Cheerio, mate
+sign_up = Chuck ya name down
+sign_in = Come on in, guv
+forgot_password = Forgot the secret password
+
+# Status messages
+success = All sorted, guv
+error = Bob's your uncle that ain't right
+warning = That's a bit dodgy
+info = Here's the thing
+loading = Keep your hair on
+please_wait = Hold yer horses
+done = All sorted
+saved = Chin wagged away
+unsaved_changes = Got stuff not saved yet
+no_results = Jack squat, guv
+empty = Bare as a baby's bottom
+none = Not a sausage
+all = The whole lot
+selected = Picked
+
+# Data operations
+add = Chuck it in
+update = Give it a makeover
+sort = Chuck it in order
+filter = Chuck out the rubbish
+group = Chuck it in a bunch
+select_all = Grab the lot
+deselect_all = Nah, not a single one
+expand = Stretch it out
+collapse = Squash it back
+show = Show us what you got
+hide = Stick it out of sight
+enable = Fire it up
+disable = Put it on ice
+
+# Table / list
+row = Line up
+column = Column
+first = The first one, guv
+last = The last of the bunch
+page = Page
+of = out of
+total = The lot
+count = How many, guv
+items = Things
+rows = Lines
+columns = Columns
+no_data = Nothing here, guv
+
+# View / layout
+zoom_in = Bring it closer
+zoom_out = Push it back
+full_screen = The whole shooting match
+minimise = Squash it down
+maximise = Blow it up
+restore = Put it back, guv
+tabs = Tabs
+list_view = Line it up
+grid_view = Chuck it in a grid
+details = Give us the full story
+preview = Have a look first
+
+# Text formatting
+bold = Make it loud and proud
+italic = Make it fancy
+underline = Stick a line under it
+strikethrough = Strike a line through it
+align_left = Line it up left
+align_centre = Line it up middle
+align_right = Line it up right
+font = What typeface, guv
+font_size = How big
+
+# Confirmation prompts
+are_you_sure = You sure about that, guv?
+confirm_delete = Ya wanna bin this? No coming back
+confirm_overwrite = This file's already here. Overwrite it?
+confirm_exit = You got stuff not saved. Still wanna leg it?
+confirm_cancel = Chuck the changes, guv?
+
+# Time / date
+today = Today, innit
+yesterday = Yesterday
+tomorrow = Tomorrow
+now = Right now, guv
+never = Not on your nelly
+always = Every time
+start = Kick it off
+end = Put a sock in it
+
+# User / account
+profile = Who ya are
+account = Your account
+admin = The guv'nor
+user = The bloke using it
+guest = Just a visitor
+role = What ya do here
+permissions = What ya allowed to do
+logout_ = Cheerio
+
+# Misc UI
+menu = The menu
+toolbar = The tools
+sidebar = The side bit
+status_bar = The bottom strip
+tooltip = Little pop up
+placeholder = Type here, guv
+label = The label
+button = The button, innit
+link = The web link
+icon = The picture
+image = The picture
+separator = The divider
+spacer = The gap
+
+# Plural examples
+item_count = @count thing(s)
+file_count = @count file(s)
+user_count = @count user(s)
+record_count = @count record(s)
+error_count = @count error(s)
+warning_count = @count warning(s)
+page_count = @count page(s)
+comment_count = @count comment(s)
+message_count = @count message(s)
+notification_count = @count notification(s)
+
+# Irregular plurals
+person_count = @count person
+person_count += @count people
+child_count = @count child
+child_count += @count children

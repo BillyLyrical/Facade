@@ -1,0 +1,265 @@
+# ga.i18n — Irish Gaelic (Gaeilge) translations for Masque i18n
+
+[locale]
+number_format = X,XXX.XX
+decimal_sep = .
+thousand_sep = ,
+date_format = DD/MM/YYYY
+time_format = HH:mm
+currency = €
+currency_pos = after
+list_sep = ,
+first_day_of_week = 1
+zero_is_plural = false
+text_dir = ltr
+
+[translations]
+
+# ──────────────────────────────────────────────
+# Dialog buttons
+# ──────────────────────────────────────────────
+ok = Tá ceart
+cancel = Cealaigh
+yes = Tá
+no = Níl
+apply = Cuir i bhfeidhm
+close = Dún
+save = Sábháil
+save_as = Sábháil mar
+dont_save = Ná Sábháil
+discard = Cuir ar ceal
+delete = Scrios
+remove = Bain
+edit = Cuir in eagar
+copy = Cóip
+paste = Greamaigh
+cut = Gearr
+undo = Cealaigh
+redo = Déan arís
+retry = Bain triail eile
+abort = Mothaigh
+ignore = Déan neamhshuim
+continue_ = Lean ar aghaidh
+finish = Críochnaigh
+next = Ar aghaidh
+previous = Roimhe seo
+back = Ar ais
+forward = Ar aghaidh
+
+# ──────────────────────────────────────────────
+# File operations
+# ──────────────────────────────────────────────
+open = Oscail
+new = Nua
+create = Cruthaigh
+import_ = Iompórtáil
+export = Easpórtáil
+upload = Uaslódáil
+download = Íoslódáil
+browse = Brabhsáil
+find = Lorg
+replace = Athshábháil
+
+# ──────────────────────────────────────────────
+# Navigation
+# ──────────────────────────────────────────────
+home = Baile
+refresh = Athnuaigh
+reload = Athlódáil
+search = Cuardaigh
+help = Cabhair
+about = Faoi
+preferences = Sainroghanna
+settings = Socruithe
+exit = Scoir
+quit = Scoir
+
+# ──────────────────────────────────────────────
+# Form labels
+# ──────────────────────────────────────────────
+name = Ainm
+email = Ríomhphost
+password = Pasfhocal
+username = Ainm úsáideora
+subject = Ábhar
+message = Teachtaireacht
+comment = Trácht
+title = Teideal
+description = Cur síos
+author = Údar
+date = Dáta
+time = Am
+url = URL
+phone = Fón
+address = Seoladh
+city = Cathair
+county = Contae
+country = Tír
+postcode = Cód poist
+notes = Nótaí
+
+# ──────────────────────────────────────────────
+# Form actions
+# ──────────────────────────────────────────────
+submit = Seol
+reset = Athshocraigh
+search_ = Cuardaigh
+subscribe = Liostáil
+unsubscribe = Díliostáil
+register = Cláraigh
+login = Logáil isteach
+logout = Logáil amach
+sign_up = Cláraigh
+sign_in = Logáil isteach
+forgot_password = Dearmad pasfhocal
+
+# ──────────────────────────────────────────────
+# Status messages
+# ──────────────────────────────────────────────
+success = Rathúil
+error = Earráid
+warning = Rabhadh
+info = Eolas
+loading = Ag lódáil
+please_wait = Fan le do thoil
+done = Déanta
+saved = Sábháilte
+unsaved_changes = Athruithe gan sábháil
+no_results = Gan torthaí
+empty = Folamh
+none = Dada
+all = Gach rud
+selected = Roghnaithe
+
+# ──────────────────────────────────────────────
+# Data operations
+# ──────────────────────────────────────────────
+add = Cuir leis
+update = Nuashonraigh
+sort = Sórtáil
+filter = Scag
+group = Grúpa
+select_all = Roghnaigh gach rud
+deselect_all = Díroghnaigh gach rud
+expand = Leathnaigh
+collapse = Laghdaigh
+show = Taispeáin
+hide = Folaigh
+enable = Cumasaigh
+disable = Díchumasaigh
+
+# ──────────────────────────────────────────────
+# Table / list
+# ──────────────────────────────────────────────
+row = Ró
+column = Colún
+first = Ar dtús
+last = Ar deireadh
+page = Leathanach
+of = de
+total = Iomlán
+count = Líon
+items = Míreanna
+rows = Rónna
+columns = Colúin
+no_data = Gan sonraí
+
+# ──────────────────────────────────────────────
+# View / layout
+# ──────────────────────────────────────────────
+zoom_in = Formhórádáil isteach
+zoom_out = Formhórádáil amach
+full_screen = Lánscáileán
+minimize = Íoslaghdaigh
+maximize = Uasmhéadaigh
+restore = Athchóirigh
+tabs = Cluaisíní
+list_view = Amharc liosta
+grid_view = Amharc greille
+details = Mionsonraí
+preview = Réamhamharc
+
+# ──────────────────────────────────────────────
+# Text formatting
+# ──────────────────────────────────────────────
+bold = Trom
+italic = Ithaclach
+underline = Líne faoi
+strikethrough = Líne tríd
+align_left = Ailínigh ar chlé
+align_center = Ailínigh sa lár
+align_right = Ailínigh ar dheis
+font = Cló
+font_size = Méid an chló
+
+# ──────────────────────────────────────────────
+# Confirmation prompts
+# ──────────────────────────────────────────────
+are_you_sure = An bhfuil tú cinnte?
+confirm_delete = An bhfuil tú cinnte gur mhaith leat é seo a scriosadh?
+confirm_overwrite = Tá an comhad seo ann cheana. Forscríobh?
+confirm_exit = Tá athruithe gan sábháil agat. An scoirigh tú é?
+confirm_cancel = Cuir ar ceal na hathruithe?
+
+# ──────────────────────────────────────────────
+# Time / date
+# ──────────────────────────────────────────────
+today = Inniu
+yesterday = Inné
+tomorrow = Amárach
+now = Anois
+never = Riamh
+always = I gcónaí
+start = Tús
+end = Deireadh
+
+# ──────────────────────────────────────────────
+# User / account
+# ──────────────────────────────────────────────
+profile = Próifíl
+account = Cuntas
+admin = Riarachán
+user = Úsáideoir
+guest = Aoi
+role = Ról
+permissions = Ceadanna
+logout_ = Logáil amach
+
+# ──────────────────────────────────────────────
+# Misc UI
+# ──────────────────────────────────────────────
+menu = Roghchlár
+toolbar = Barra uirlisí
+sidebar = Barra taoibh
+status_bar = Barra stádais
+tooltip = Leid
+placeholder = Áitchoimeádán
+label = Lipéad
+button = Cnaipe
+link = Nasc
+icon = Deilbhín
+image = Íomhá
+separator = Deighiltóir
+spacer = Spásálaí
+
+# ──────────────────────────────────────────────
+# Plural examples
+# ──────────────────────────────────────────────
+item_count = @count mír
+file_count = @count comhad
+user_count = @count úsáideoir
+record_count = @count taifead
+error_count = @count earráid
+warning_count = @count rabhadh
+page_count = @count leathanach
+comment_count = @count trácht
+message_count = @count teachtaireacht
+notification_count = @count fógra
+
+# ──────────────────────────────────────────────
+# Irregular plurals
+# ──────────────────────────────────────────────
+person_count = @count duine
+person_count += @count daoine
+child_count = @count leanbh
+child_count += @count pháistí

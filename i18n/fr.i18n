@@ -1,0 +1,265 @@
+# fr.i18n — French translations for Masque
+
+[locale]
+number_format = X XXX,XX
+decimal_sep = ,
+thousand_sep = \u00A0
+date_format = DD/MM/YYYY
+time_format = HH:mm
+currency = €
+currency_pos = after
+list_sep = ,
+first_day_of_week = 1
+zero_is_plural = true
+text_dir = ltr
+
+[translations]
+
+# ──────────────────────────────────────────────
+# Dialog buttons
+# ──────────────────────────────────────────────
+ok = OK
+cancel = Annuler
+yes = Oui
+no = Non
+apply = Appliquer
+close = Fermer
+save = Enregistrer
+save_as = Enregistrer sous
+dont_save = Ne pas enregistrer
+discard = Abandonner
+delete = Supprimer
+remove = Retirer
+edit = Modifier
+copy = Copier
+paste = Coller
+cut = Couper
+undo = Annuler
+redo = Rétablir
+retry = Réessayer
+abort = Abandonner
+ignore = Ignorer
+continue_ = Continuer
+finish = Terminer
+next = Suivant
+previous = Précédent
+back = Retour
+forward = Avancer
+
+# ──────────────────────────────────────────────
+# File operations
+# ──────────────────────────────────────────────
+open = Ouvrir
+new = Nouveau
+create = Créer
+import_ = Importer
+export = Exporter
+upload = Téléverser
+download = Télécharger
+browse = Parcourir
+find = Rechercher
+replace = Remplacer
+
+# ──────────────────────────────────────────────
+# Navigation
+# ──────────────────────────────────────────────
+home = Accueil
+refresh = Actualiser
+reload = Recharger
+search = Rechercher
+help = Aide
+about = À propos
+preferences = Préférences
+settings = Paramètres
+exit = Quitter
+quit = Quitter
+
+# ──────────────────────────────────────────────
+# Form labels
+# ──────────────────────────────────────────────
+name = Nom
+email = Courriel
+password = Mot de passe
+username = Nom d'utilisateur
+subject = Objet
+message = Message
+comment = Commentaire
+title = Titre
+description = Description
+author = Auteur
+date = Date
+time = Heure
+url = URL
+phone = Téléphone
+address = Adresse
+city = Ville
+county = Département
+country = Pays
+postcode = Code postal
+notes = Notes
+
+# ──────────────────────────────────────────────
+# Form actions
+# ──────────────────────────────────────────────
+submit = Soumettre
+reset = Réinitialiser
+search_ = Rechercher
+subscribe = S'abonner
+unsubscribe = Se désabonner
+register = S'inscrire
+login = Connexion
+logout = Déconnexion
+sign_up = Créer un compte
+sign_in = Se connecter
+forgot_password = Mot de passe oublié
+
+# ──────────────────────────────────────────────
+# Status messages
+# ──────────────────────────────────────────────
+success = Succès
+error = Erreur
+warning = Avertissement
+info = Info
+loading = Chargement
+please_wait = Veuillez patienter
+done = Terminé
+saved = Enregistré
+unsaved_changes = Modifications non enregistrées
+no_results = Aucun résultat
+empty = Vide
+none = Aucun
+all = Tout
+selected = Sélectionné
+
+# ──────────────────────────────────────────────
+# Data operations
+# ──────────────────────────────────────────────
+add = Ajouter
+update = Mettre à jour
+sort = Trier
+filter = Filtrer
+group = Grouper
+select_all = Tout sélectionner
+deselect_all = Tout désélectionner
+expand = Développer
+collapse = Réduire
+show = Afficher
+hide = Masquer
+enable = Activer
+disable = Désactiver
+
+# ──────────────────────────────────────────────
+# Table / list
+# ──────────────────────────────────────────────
+row = Ligne
+column = Colonne
+first = Premier
+last = Dernier
+page = Page
+of = sur
+total = Total
+count = Nombre
+items = Élément(s)
+rows = Ligne(s)
+columns = Colonne(s)
+no_data = Aucune donnée
+
+# ──────────────────────────────────────────────
+# View / layout
+# ──────────────────────────────────────────────
+zoom_in = Zoom avant
+zoom_out = Zoom arrière
+full_screen = Plein écran
+minimise = Réduire
+maximise = Agrandir
+restore = Restaurer
+tabs = Onglets
+list_view = Vue en liste
+grid_view = Vue en grille
+details = Détails
+preview = Aperçu
+
+# ──────────────────────────────────────────────
+# Text formatting
+# ──────────────────────────────────────────────
+bold = Gras
+italic = Italique
+underline = Souligné
+strikethrough = Barré
+align_left = Aligner à gauche
+align_centre = Centrer
+align_right = Aligner à droite
+font = Police
+font_size = Taille de police
+
+# ──────────────────────────────────────────────
+# Confirmation prompts
+# ──────────────────────────────────────────────
+are_you_sure = Êtes-vous sûr ?
+confirm_delete = Voulez-vous vraiment supprimer cet élément ?
+confirm_overwrite = Ce fichier existe déjà. Écraser ?
+confirm_exit = Vous avez des modifications non enregistrées. Quitter quand même ?
+confirm_cancel = Abandonner les modifications ?
+
+# ──────────────────────────────────────────────
+# Time / date
+# ──────────────────────────────────────────────
+today = Aujourd'hui
+yesterday = Hier
+tomorrow = Demain
+now = Maintenant
+never = Jamais
+always = Toujours
+start = Début
+end = Fin
+
+# ──────────────────────────────────────────────
+# User / account
+# ──────────────────────────────────────────────
+profile = Profil
+account = Compte
+admin = Administrateur
+user = Utilisateur
+guest = Invité
+role = Rôle
+permissions = Autorisations
+logout_ = Déconnexion
+
+# ──────────────────────────────────────────────
+# Misc UI
+# ──────────────────────────────────────────────
+menu = Menu
+toolbar = Barre d'outils
+sidebar = Barre latérale
+status_bar = Barre d'état
+tooltip = Info-bulle
+placeholder = Texte indicatif
+label = Étiquette
+button = Bouton
+link = Lien
+icon = Icône
+image = Image
+separator = Séparateur
+spacer = Espaceur
+
+# ──────────────────────────────────────────────
+# Plural examples
+# ──────────────────────────────────────────────
+item_count = @count élément(s)
+file_count = @count fichier(s)
+user_count = @count utilisateur(s)
+record_count = @count enregistrement(s)
+error_count = @count erreur(s)
+warning_count = @count avertissement(s)
+page_count = @count page(s)
+comment_count = @count commentaire(s)
+message_count = @count message(s)
+notification_count = @count notification(s)
+
+# ──────────────────────────────────────────────
+# Irregular plurals
+# ──────────────────────────────────────────────
+person_count = @count personne
+person_count += @count personnes
+child_count = @count enfant
+child_count += @count enfants

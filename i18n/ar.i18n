@@ -1,0 +1,265 @@
+# ar.i18n — Arabic translations for Masque
+
+[locale]
+number_format = X,XXX.XX
+decimal_sep = .
+thousand_sep = ,
+date_format = DD/MM/YYYY
+time_format = HH:mm
+currency = ر.س
+currency_pos = after
+list_sep = ،
+first_day_of_week = 6
+zero_is_plural = false
+text_dir = rtl
+
+[translations]
+
+# ──────────────────────────────────────────────
+# Dialog buttons
+# ──────────────────────────────────────────────
+ok = موافق
+cancel = إلغاء
+yes = نعم
+no = لا
+apply = تطبيق
+close = إغلاق
+save = حفظ
+save_as = حفظ باسم
+dont_save = لا تحفظ
+discard = تجاهل
+delete = حذف
+remove = إزالة
+edit = تحرير
+copy = نسخ
+paste = لصق
+cut = قص
+undo = تراجع
+redo = إعادة
+retry = إعادة المحاولة
+abort = إلغاء
+ignore = تجاهل
+continue_ = متابعة
+finish = إنهاء
+next = التالي
+previous = السابق
+back = رجوع
+forward = للأمام
+
+# ──────────────────────────────────────────────
+# File operations
+# ──────────────────────────────────────────────
+open = فتح
+new = جديد
+create = إنشاء
+import_ = استيراد
+export = تصدير
+upload = رفع
+download = تنزيل
+browse = تصفح
+find = البحث
+replace = استبدال
+
+# ──────────────────────────────────────────────
+# Navigation
+# ──────────────────────────────────────────────
+home = الرئيسية
+refresh = تحديث
+reload = إعادة التحميل
+search = بحث
+help = مساعدة
+about = حول
+preferences = التفضيلات
+settings = الإعدادات
+exit = خروج
+quit = إنهاء
+
+# ──────────────────────────────────────────────
+# Form labels
+# ──────────────────────────────────────────────
+name = الاسم
+email = البريد الإلكتروني
+password = كلمة المرور
+username = اسم المستخدم
+subject = الموضوع
+message = الرسالة
+comment = تعليق
+title = العنوان
+description = الوصف
+author = المؤلف
+date = التاريخ
+time = الوقت
+url = الرابط
+phone = الهاتف
+address = العنوان
+city = المدينة
+county = المحافظة
+country = الدولة
+postcode = الرمز البريدي
+notes = ملاحظات
+
+# ──────────────────────────────────────────────
+# Form actions
+# ──────────────────────────────────────────────
+submit = إرسال
+reset = إعادة تعيين
+search_ = بحث
+subscribe = اشتراك
+unsubscribe = إلغاء الاشتراك
+register = تسجيل
+login = تسجيل الدخول
+logout = تسجيل الخروج
+sign_up = إنشاء حساب
+sign_in = تسجيل الدخول
+forgot_password = نسيت كلمة المرور
+
+# ──────────────────────────────────────────────
+# Status messages
+# ──────────────────────────────────────────────
+success = نجح
+error = خطأ
+warning = تحذير
+info = معلومات
+loading = جارٍ التحميل
+please_wait = يرجى الانتظار
+done = تم
+saved = تم الحفظ
+unsaved_changes = تغييرات لم تُحفظ
+no_results = لا توجد نتائج
+empty = فارغ
+none = لا شيء
+all = الكل
+selected = محدد
+
+# ──────────────────────────────────────────────
+# Data operations
+# ──────────────────────────────────────────────
+add = إضافة
+update = تحديث
+sort = ترتيب
+filter = تصفية
+group = تجميع
+select_all = تحديد الكل
+deselect_all = إلغاء تحديد الكل
+expand = توسيع
+collapse = طي
+show = إظهار
+hide = إخفاء
+enable = تفعيل
+disable = تعطيل
+
+# ──────────────────────────────────────────────
+# Table / list
+# ──────────────────────────────────────────────
+row = صف
+column = عمود
+first = الأول
+last = الأخير
+page = صفحة
+of = من
+total = المجموع
+count = العدد
+items = العناصر
+rows = صفوف
+columns = أعمدة
+no_data = لا توجد بيانات
+
+# ──────────────────────────────────────────────
+# View / layout
+# ──────────────────────────────────────────────
+zoom_in = تكبير
+zoom_out = تصغير
+full_screen = شاشة كاملة
+minimise = تصغير
+maximise = تكبير
+restore = استعادة
+tabs = تبويبات
+list_view = عرض القائمة
+grid_view = عرض الشبكة
+details = التفاصيل
+preview = معاينة
+
+# ──────────────────────────────────────────────
+# Text formatting
+# ──────────────────────────────────────────────
+bold = عريض
+italic = مائل
+underline = تسطير
+strikethrough = يتوسطه خط
+align_left = محاذاة لليسار
+align_centre = محاذاة للوسط
+align_right = محاذاة لليمين
+font = الخط
+font_size = حجم الخط
+
+# ──────────────────────────────────────────────
+# Confirmation prompts
+# ──────────────────────────────────────────────
+are_you_sure = هل أنت متأكد؟
+confirm_delete = هل أنت متأكد أنك تريد حذف هذا؟
+confirm_overwrite = هذا الملف موجود بالفعل. هل تريد الكتابة فوقه؟
+confirm_exit = لديك تغييرات لم تُحفظ. هل تريد الإنهاء على أي حال؟
+confirm_cancel = تجاهل التغييرات؟
+
+# ──────────────────────────────────────────────
+# Time / date
+# ──────────────────────────────────────────────
+today = اليوم
+yesterday = أمس
+tomorrow = غداً
+now = الآن
+never = أبداً
+always = دائماً
+start = البداية
+end = النهاية
+
+# ──────────────────────────────────────────────
+# User / account
+# ──────────────────────────────────────────────
+profile = الملف الشخصي
+account = الحساب
+admin = المسؤول
+user = مستخدم
+guest = زائر
+role = الدور
+permissions = الصلاحيات
+logout_ = تسجيل الخروج
+
+# ──────────────────────────────────────────────
+# Misc UI
+# ──────────────────────────────────────────────
+menu = القائمة
+toolbar = شريط الأدوات
+sidebar = الشريط الجانبي
+status_bar = شريط الحالة
+tooltip = تلميح
+placeholder = نائب
+label = تسمية
+button = زر
+link = رابط
+icon = أيقونة
+image = صورة
+separator = فاصل
+spacer = مسافة
+
+# ──────────────────────────────────────────────
+# Plural examples — Arabic has 6 plural categories
+# ──────────────────────────────────────────────
+item_count = @count عناصر
+file_count = @count ملف(s)
+user_count = @count مستخدم(s)
+record_count = @count سجل(s)
+error_count = @count خطأ(s)
+warning_count = @count تحذير(s)
+page_count = @count صفحة(s)
+comment_count = @count تعليق(s)
+message_count = @count رسالة(s)
+notification_count = @count إشعار(s)
+
+# ──────────────────────────────────────────────
+# Irregular plurals — person → أشخاص, child → أطفال
+# ──────────────────────────────────────────────
+person_count = @count شخص
+person_count += @count أشخاص
+child_count = @count طفل
+child_count += @count أطفال

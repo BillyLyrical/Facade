@@ -1,0 +1,265 @@
+# en.leet.i18n — Leetspeak translations for Masque
+
+[locale]
+number_format = X,XXX.XX
+decimal_sep = .
+thousand_sep = ,
+date_format = DD/MM/YYYY
+time_format = HH:mm
+currency = $
+currency_pos = before
+list_sep = ,
+first_day_of_week = 1
+zero_is_plural = true
+text_dir = ltr
+
+[translations]
+
+# ──────────────────────────────────────────────
+# Dialog buttons
+# ──────────────────────────────────────────────
+ok = 0k4y
+cancel = skrub
+yes = y3s
+no = n0
+apply = 4ppl7
+close = cl0s3
+save = sv3
+save_as = sv3 4z
+dont_save = d0nt sv3
+discard = d1sc4rd
+delete = d3l3t3
+remove = r3m0v3
+edit = 3d1t
+copy = c0p7
+paste = p4st3
+cut = cut
+undo = undo
+redo = r3d0
+retry = r3try
+abort = 4b0rt
+ignore = 1gn0r3
+continue_ = c0nt1nu3
+finish = f1n1sh
+next = n3xt
+previous = pr3v10us
+back = b4ck
+forward = f0rw4rd
+
+# ──────────────────────────────────────────────
+# File operations
+# ──────────────────────────────────────────────
+open = 0p3n
+new = n3w
+create = cr34t3
+import_ = 1mp0rt
+export = 3xp0rt
+upload = upl04d
+download = d0wnl04d
+browse = br0ws3
+find = f1nd
+replace = r3pl4c3
+
+# ──────────────────────────────────────────────
+# Navigation
+# ──────────────────────────────────────────────
+home = h0m3
+refresh = r3fr3sh
+reload = r3l04d
+search = s34rch
+help = h3lp
+about = 4b0ut
+preferences = pr3f3r3nc3s
+settings = s3tt1ngs
+exit = 3x1t
+quit = qu1t
+
+# ──────────────────────────────────────────────
+# Form labels
+# ──────────────────────────────────────────────
+name = n4m3
+email = 3m41l
+password = p4ssw0rd
+username = us3rnam3
+subject = subj3ct
+message = m3ss4g3
+comment = c0mm3nt
+title = t1tl3
+description = d3scr1pt10n
+author = 4uth0r
+date = d4t3
+time = t1m3
+url = url
+phone = ph0n3
+address = 4ddr3ss
+city = c1ty
+county = c0unty
+country = c0untry
+postcode = p0stc0d3
+notes = n0t3s
+
+# ──────────────────────────────────────────────
+# Form actions
+# ──────────────────────────────────────────────
+submit = subm1t
+reset = r3s3t
+search_ = s34rch
+subscribe = subscr1b3
+unsubscribe = unsu8scr1b3
+register = r3g1st3r
+login = l0g1n
+logout = l0g0ut
+sign_up = s1gn up
+sign_in = s1gn 1n
+forgot_password = f0rg0t p4ssw0rd
+
+# ──────────────────────────────────────────────
+# Status messages
+# ──────────────────────────────────────────────
+success = succ3ss
+error = 3rr0r
+warning = w4rn1ng
+info = 1nf0
+loading = l04d1ng
+please_wait = pl34s3 w41t
+done = d0n3
+saved = s4v3d
+unsaved_changes = uns4v3d ch4ng3s
+no_results = n0 r3sults
+empty = 3mpty
+none = n0n3
+all = 4ll
+selected = s3l3ct3d
+
+# ──────────────────────────────────────────────
+# Data operations
+# ──────────────────────────────────────────────
+add = 4dd
+update = up4t3
+sort = s0rt
+filter = f1lt3r
+group = gr0up
+select_all = s3l3ct 4ll
+deselect_all = d3s3l3ct 4ll
+expand = 3xp4nd
+collapse = c0ll4ps3
+show = sh0w
+hide = h1d3
+enable = 3n4bl3
+disable = d1s4bl3
+
+# ──────────────────────────────────────────────
+# Table / list
+# ──────────────────────────────────────────────
+row = r0w
+column = c0lumn
+first = f1rst
+last = l4st
+page = p4g3
+of = 0f
+total = t0t4l
+count = c0unt
+items = 1t3ms
+rows = r0ws
+columns = c0lumns
+no_data = n0 d4t4
+
+# ──────────────────────────────────────────────
+# View / layout
+# ──────────────────────────────────────────────
+zoom_in = z00m 1n
+zoom_out = z00m 0ut
+full_screen = full scr33n
+minimise = m1n1m1s3
+maximise = m4x1m1s3
+restore = r3st0r3
+tabs = t4bs
+list_view = l1st v13w
+grid_view = gr1d v13w
+details = d3t41ls
+preview = pr3v13w
+
+# ──────────────────────────────────────────────
+# Text formatting
+# ──────────────────────────────────────────────
+bold = b0ld
+italic = 1t4l1c
+underline = und3rl1n3
+strikethrough = str1k3thr0ugh
+align_left = 4l1gn l3ft
+align_centre = 4l1gn c3ntr3
+align_right = 4l1gn r1ght
+font = f0nt
+font_size = f0nt s1z3
+
+# ──────────────────────────────────────────────
+# Confirmation prompts
+# ──────────────────────────────────────────────
+are_you_sure = 4r3 y0u sur3?
+confirm_delete = 4r3 y0u sur3 y0u w4nt t0 d3l3t3 th1s?
+confirm_overwrite = Th1s f1l3 4lr34dy 3x1sts. 0v3rwr1t3 1t?
+confirm_exit = Y0u h4v3 uns4v3d ch4ng3s. Qu1t 4nyw4y?
+confirm_cancel = D1sc4rd ch4ng3s?
+
+# ──────────────────────────────────────────────
+# Time / date
+# ──────────────────────────────────────────────
+today = t0d4y
+yesterday = y3st3rd4y
+tomorrow = t0m0rr0w
+now = n0w
+never = n3v3r
+always = 4lw4ys
+start = st4rt
+end = 3nd
+
+# ──────────────────────────────────────────────
+# User / account
+# ──────────────────────────────────────────────
+profile = pr0f1l3
+account = 4cc0unt
+admin = 4dm1n
+user = us3r
+guest = gu3st
+role = r0l3
+permissions = p3rm1ss10ns
+logout_ = l0g 0ut
+
+# ──────────────────────────────────────────────
+# Misc UI
+# ──────────────────────────────────────────────
+menu = m3nu
+toolbar = t00lb4r
+sidebar = s1d3b4r
+status_bar = st4tus b4r
+tooltip = t00ltp
+placeholder = pl4c3h0ld3r
+label = l4b3l
+button = butt0n
+link = l1nk
+icon = 1c0n
+image = 1m4g3
+separator = s3p4r4t0r
+spacer = sp4c3r
+
+# ──────────────────────────────────────────────
+# Plural examples
+# ──────────────────────────────────────────────
+item_count = @count 1t3m(s)
+file_count = @count f1l3(s)
+user_count = @count us3r(s)
+record_count = @count r3c0rd(s)
+error_count = @count 3rr0r(s)
+warning_count = @count w4rn1ng(s)
+page_count = @count p4g3(s)
+comment_count = @count c0mm3nt(s)
+message_count = @count m3ss4g3(s)
+notification_count = @count n0t1f1c4t10n(s)
+
+# ──────────────────────────────────────────────
+# Irregular plurals
+# ──────────────────────────────────────────────
+person_count = @count p3rs0n
+person_count += @count p30pl3
+child_count = @count ch1ld
+child_count += @count ch1ldr3n

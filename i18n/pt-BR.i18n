@@ -1,15 +1,12 @@
-# default_phrases.txt — English base phrases for Masque i18n
-# This file defines the default [locale] config and all standard GUI phrases.
-# Translators: copy this file, translate the values, save as translations.txt
-# in your .i18nz zip.
+# pt-BR.i18n — Brazilian Portuguese phrases for Masque i18n
 
 [locale]
-number_format = X,XXX.XX
-decimal_sep = .
-thousand_sep = ,
-date_format = MM/DD/YYYY
+number_format = X.XXX,XX
+decimal_sep = ,
+thousand_sep = .
+date_format = DD/MM/YYYY
 time_format = HH:mm
-currency = $
+currency = R$
 currency_pos = before
 list_sep = ,
 first_day_of_week = 0
@@ -21,248 +18,248 @@ text_dir = ltr
 # ──────────────────────────────────────────────
 # Dialog buttons
 # ──────────────────────────────────────────────
-ok = OK
-cancel = Cancel
-yes = Yes
-no = No
-apply = Apply
-close = Close
-save = Save
-save_as = Save As
-dont_save = Don't Save
-discard = Discard
-delete = Delete
-remove = Remove
-edit = Edit
-copy = Copy
-paste = Paste
-cut = Cut
-undo = Undo
-redo = Redo
-retry = Retry
-abort = Abort
-ignore = Ignore
-continue_ = Continue
-finish = Finish
-next = Next
-previous = Previous
-back = Back
-forward = Forward
+ok = Beleza
+cancel = Cancelar
+yes = Sim
+no = Não
+apply = Aplicar
+close = Fechar
+save = Salvar
+save_as = Salvar como
+dont_save = Não salvar
+discard = Descartar
+delete = Excluir
+remove = Remover
+edit = Editar
+copy = Copiar
+paste = Colar
+cut = Recortar
+undo = Desfazer
+redo = Refazer
+retry = Tentar novamente
+abort = Abortar
+ignore = Ignorar
+continue_ = Continuar
+finish = Finalizar
+next = Próximo
+previous = Anterior
+back = Voltar
+forward = Avançar
 
 # ──────────────────────────────────────────────
 # File operations
 # ──────────────────────────────────────────────
-open = Open
-new = New
-create = Create
-import_ = Import
-export = Export
-upload = Upload
-download = Download
-browse = Browse
-find = Find
-replace = Replace
+open = Abrir
+new = Novo
+create = Criar
+import_ = Importar
+export = Exportar
+upload = Enviar
+download = Baixar
+browse = Procurar
+find = Encontrar
+replace = Substituir
 
 # ──────────────────────────────────────────────
 # Navigation
 # ──────────────────────────────────────────────
-home = Home
-refresh = Refresh
-reload = Reload
-search = Search
-help = Help
-about = About
-preferences = Preferences
-settings = Settings
-exit = Exit
-quit = Quit
+home = Início
+refresh = Atualizar
+reload = Recarregar
+search = Pesquisar
+help = Ajuda
+about = Sobre
+preferences = Preferências
+settings = Configurações
+exit = Sair
+quit = Sair
 
 # ──────────────────────────────────────────────
 # Form labels
 # ──────────────────────────────────────────────
-name = Name
+name = Nome
 email = Email
-password = Password
-username = Username
-subject = Subject
-message = Message
-comment = Comment
-title = Title
-description = Description
-author = Author
-date = Date
-time = Time
+password = Senha
+username = Nome de usuário
+subject = Assunto
+message = Mensagem
+comment = Comentário
+title = Título
+description = Descrição
+author = Autor
+date = Data
+time = Hora
 url = URL
-phone = Phone
-address = Address
-city = City
-state = State
-country = Country
-zip = Zip Code
-notes = Notes
+phone = Telefone
+address = Endereço
+city = Cidade
+county = Condado
+country = País
+postcode = CEP
+notes = Notas
 
 # ──────────────────────────────────────────────
 # Form actions
 # ──────────────────────────────────────────────
-submit = Submit
-reset = Reset
-search_ = Search
-subscribe = Subscribe
-unsubscribe = Unsubscribe
-register = Register
-login = Login
-logout = Logout
-sign_up = Sign Up
-sign_in = Sign In
-forgot_password = Forgot Password
+submit = Enviar
+reset = Redefinir
+search_ = Pesquisar
+subscribe = Inscrever-se
+unsubscribe = Cancelar inscrição
+register = Cadastrar
+login = Entrar
+logout = Sair
+sign_up = Cadastrar-se
+sign_in = Entrar
+forgot_password = Esqueci a senha
 
 # ──────────────────────────────────────────────
 # Status messages
 # ──────────────────────────────────────────────
-success = Success
-error = Error
-warning = Warning
-info = Info
-loading = Loading
-please_wait = Please Wait
-done = Done
-saved = Saved
-unsaved_changes = Unsaved Changes
-no_results = No Results
-empty = Empty
-none = None
-all = All
-selected = Selected
+success = Sucesso
+error = Erro
+warning = Aviso
+info = Informação
+loading = Carregando
+please_wait = Por favor aguarde
+done = Pronto
+saved = Salvo
+unsaved_changes = Alterações não salvas
+no_results = Sem resultados
+empty = Vazio
+none = Nenhum
+all = Todos
+selected = Selecionado
 
 # ──────────────────────────────────────────────
 # Data operations
 # ──────────────────────────────────────────────
-add = Add
-update = Update
-sort = Sort
-filter = Filter
-group = Group
-select_all = Select All
-deselect_all = Deselect All
-expand = Expand
-collapse = Collapse
-show = Show
-hide = Hide
-enable = Enable
-disable = Disable
+add = Adicionar
+update = Atualizar
+sort = Ordenar
+filter = Filtrar
+group = Agrupar
+select_all = Selecionar tudo
+deselect_all = Desselecionar tudo
+expand = Expandir
+collapse = Colapsar
+show = Mostrar
+hide = Ocultar
+enable = Habilitar
+disable = Desabilitar
 
 # ──────────────────────────────────────────────
 # Table / list
 # ──────────────────────────────────────────────
-row = Row
-column = Column
-first = First
-last = Last
-page = Page
-of = of
+row = Linha
+column = Coluna
+first = Primeiro
+last = Último
+page = Página
+of = de
 total = Total
-count = Count
-items = Items
-rows = Rows
-columns = Columns
-no_data = No Data
+count = Contagem
+items = Itens
+rows = Linhas
+columns = Colunas
+no_data = Sem dados
 
 # ──────────────────────────────────────────────
 # View / layout
 # ──────────────────────────────────────────────
-zoom_in = Zoom In
-zoom_out = Zoom Out
-full_screen = Full Screen
-minimize = Minimize
-maximize = Maximize
-restore = Restore
-tabs = Tabs
-list_view = List View
-grid_view = Grid View
-details = Details
-preview = Preview
+zoom_in = Ampliar
+zoom_out = Reduzir
+full_screen = Tela cheia
+minimise = Minimizar
+maximise = Maximizar
+restore = Restaurar
+tabs = Abas
+list_view = Vista de lista
+grid_view = Vista de grade
+details = Detalhes
+preview = Visualização
 
 # ──────────────────────────────────────────────
 # Text formatting
 # ──────────────────────────────────────────────
-bold = Bold
-italic = Italic
-underline = Underline
-strikethrough = Strikethrough
-align_left = Align Left
-align_center = Align Center
-align_right = Align Right
-font = Font
-font_size = Font Size
+bold = Negrito
+italic = Itálico
+underline = Sublinhado
+strikethrough = Tachado
+align_left = Alinhar à esquerda
+align_centre = Centralizar
+align_right = Alinhar à direita
+font = Fonte
+font_size = Tamanho da fonte
 
 # ──────────────────────────────────────────────
 # Confirmation prompts
 # ──────────────────────────────────────────────
-are_you_sure = Are you sure?
-confirm_delete = Are you sure you want to delete this?
-confirm_overwrite = This file already exists. Overwrite?
-confirm_exit = You have unsaved changes. Quit anyway?
-confirm_cancel = Discard changes?
+are_you_sure = Você tem certeza?
+confirm_delete = Você tem certeza que deseja excluir isto?
+confirm_overwrite = Este arquivo já existe. Substituir?
+confirm_exit = Você tem alterações não salvas. Sair mesmo assim?
+confirm_cancel = Descartar alterações?
 
 # ──────────────────────────────────────────────
 # Time / date
 # ──────────────────────────────────────────────
-today = Today
-yesterday = Yesterday
-tomorrow = Tomorrow
-now = Now
-never = Never
-always = Always
-start = Start
-end = End
+today = Hoje
+yesterday = Ontem
+tomorrow = Amanhã
+now = Agora
+never = Nunca
+always = Sempre
+start = Início
+end = Fim
 
 # ──────────────────────────────────────────────
 # User / account
 # ──────────────────────────────────────────────
-profile = Profile
-account = Account
-admin = Admin
-user = User
-guest = Guest
-role = Role
-permissions = Permissions
-logout_ = Log Out
+profile = Perfil
+account = Conta
+admin = Administrador
+user = Usuário
+guest = Convidado
+role = Função
+permissions = Permissões
+logout_ = Sair
 
 # ──────────────────────────────────────────────
 # Misc UI
 # ──────────────────────────────────────────────
 menu = Menu
-toolbar = Toolbar
-sidebar = Sidebar
-status_bar = Status Bar
-tooltip = Tooltip
-placeholder = Placeholder
-label = Label
-button = Button
+toolbar = Barra de ferramentas
+sidebar = Barra lateral
+status_bar = Barra de status
+tooltip = Dica
+placeholder = Espaço reservado
+label = Rótulo
+button = Botão
 link = Link
-icon = Icon
-image = Image
-separator = Separator
-spacer = Spacer
+icon = Ícone
+image = Imagem
+separator = Separador
+spacer = Espaçador
 
 # ──────────────────────────────────────────────
 # Plural examples — regular plurals use plain = with (s) suffix
 # ──────────────────────────────────────────────
-item_count = @count item(s)
-file_count = @count file(s)
-user_count = @count user(s)
-record_count = @count record(s)
-error_count = @count error(s)
-warning_count = @count warning(s)
-page_count = @count page(s)
-comment_count = @count comment(s)
-message_count = @count message(s)
-notification_count = @count notification(s)
+item_count = @count item(ns)
+file_count = @count arquivo(s)
+user_count = @count usuário(s)
+record_count = @count registro(s)
+error_count = @count erro(s)
+warning_count = @count aviso(s)
+page_count = @count página(s)
+comment_count = @count comentário(s)
+message_count = @count mensagem(ns)
+notification_count = @count notificação(ões)
 
 # ──────────────────────────────────────────────
 # Irregular plurals — = is base/singular, += is irregular plural
 # ──────────────────────────────────────────────
-person_count = @count person
-person_count += @count people
-child_count = @count child
-child_count += @count children
+person_count = @count pessoa
+person_count += @count pessoas
+child_count = @count criança
+child_count += @count crianças

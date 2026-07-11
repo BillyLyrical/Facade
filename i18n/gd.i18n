@@ -1,0 +1,265 @@
+# gd.i18n — Scottish Gaelic (Gàidhlig) translations for Masque i18n
+
+[locale]
+number_format = X,XXX.XX
+decimal_sep = .
+thousand_sep = ,
+date_format = DD/MM/YYYY
+time_format = HH:mm
+currency = €
+currency_pos = after
+list_sep = ,
+first_day_of_week = 1
+zero_is_plural = false
+text_dir = ltr
+
+[translations]
+
+# ──────────────────────────────────────────────
+# Dialog buttons
+# ──────────────────────────────────────────────
+ok = Ceart gu leòr
+cancel = Sguir
+yes = Tha
+no = Chan eil
+apply = Cuir an gnìomh
+close = Dùin
+save = Sàbhail
+save_as = Sàbhail mar
+dont_save = Na sàbhail
+discard = Cuir às
+delete = Sguab às
+remove = Thoir air falbh
+edit = Deasaich
+copy = Dèan lethbhreac
+paste = Cuir ris
+cut = Geàrr
+undo = Cuir às
+redo = Dèan a-rithist
+retry = Feuch ris a-rithist
+abort = Sguir dheth
+ignore = Na gabh aire
+continue_ = Lean air adhart
+finish = Crìochnaich
+next = An ath thàmh
+previous = Roimhe seo
+back = Air ais
+forward = Air adhart
+
+# ──────────────────────────────────────────────
+# File operations
+# ──────────────────────────────────────────────
+open = Fosgail
+new = Ùr
+create = Cruthaich
+import_ = Ion-phortaich
+export = Eas-portaich
+upload = Luchdaich suas
+download = Luchdaich às
+browse = Brabhsaich
+find = Lorg
+replace = Ath-àirich
+
+# ──────────────────────────────────────────────
+# Navigation
+# ──────────────────────────────────────────────
+home = Baile
+refresh = Ath-ùraich
+reload = Ath-luchdaich
+search = Lorg
+help = Cobhair
+about = Mu dhèidhinn
+preferences = Roghainnean
+settings = Roghainnean
+exit = Fàg an-seo
+quit = Fàg an-seo
+
+# ──────────────────────────────────────────────
+# Form labels
+# ──────────────────────────────────────────────
+name = Ainm
+email = Post-d
+password = Facal-faire
+username = Ainm-cleachdaiche
+subject = Cuspair
+message = Teachdaireachd
+comment = Beachd
+title = Tiotal
+description = Mìneachadh
+author = Sgrìobhaiche
+date = Ceann-là
+time = Uair
+url = URL
+phone = Fòn
+address = Seòladh
+city = Baile mòr
+county = Sìreadh
+country = Dùthaich
+postcode = Còd-poist
+notes = Nòtaichean
+
+# ──────────────────────────────────────────────
+# Form actions
+# ──────────────────────────────────────────────
+submit = Cuir a-steach
+reset = Ath-shuidhich
+search_ = Lorg
+subscribe = Fo-sgrìobh
+unsubscribe = Cuir fo-sgrìobh às
+register = Clàraich
+login = Clàraich a-steach
+logout = Fàg a-mach
+sign_up = Clàraich
+sign_in = Clàraich a-steach
+forgot_password = Dearmad facal-faire
+
+# ──────────────────────────────────────────────
+# Status messages
+# ──────────────────────────────────────────────
+success = Shìor
+error = Mì-rath
+warning = Rabhadh
+info = Fiosrachadh
+loading = A' luchdadh
+please_wait = Fuirich ann, mas e do thoil e
+done = Deanta
+saved = Sàbhailte
+unsaved_changes = Atharraichean nach deach a shàbhailadh
+no_results = Chan eil tòna air ais
+empty = Falamh
+none = Chan eil gin
+all = A h-uile
+selected = Taghte
+
+# ──────────────────────────────────────────────
+# Data operations
+# ──────────────────────────────────────────────
+add = Cuir ris
+update = Ùraich
+sort = Seòrsaich
+filter = Criathraich
+group = Buidhneach
+select_all = Tagh a h-uile
+deselect_all = Na tagh gin
+expand = Leudaich
+collapse = Lùghdaich
+show = Seall
+hide = Falach
+enable = Cuir an comas
+disable = Cùm às comas
+
+# ──────────────────────────────────────────────
+# Table / list
+# ──────────────────────────────────────────────
+row = Ròs
+column = Colbh
+first = An toiseach
+last = An t-àite deireannach
+page = Duilleag
+of = de
+total = Iomlan
+count = Cunntas
+items = Nì
+rows = Ròsan
+columns = Colbhan
+no_data = Gun data
+
+# ──────────────────────────────────────────────
+# View / layout
+# ──────────────────────────────────────────────
+zoom_in = Sùm a-steach
+zoom_out = Sùm a-mach
+full_screen = Làn-sgrìn
+minimize = Lùghdaich
+maximize = Meudaich
+restore = Aisig
+tabs = Tabaichean
+list_view = Sealladh liosta
+grid_view = Sealladh griodaire
+details = Mion-fhiosrachadh
+preview = Ro-shealladh
+
+# ──────────────────────────────────────────────
+# Text formatting
+# ──────────────────────────────────────────────
+bold = Trom
+italic = Eadartangaich
+underline = Lìne fodha
+strikethrough = Lìne troimheadh
+align_left = Co-thaobhaich gun taobh chlì
+align_center = Co-thaobhaich gun lár
+align_right = Co-thaobhaich gun taobh deas
+font = Cruth-àibheil
+font_size = Meud cruth-àibheil
+
+# ──────────────────────────────────────────────
+# Confirmation prompts
+# ──────────────────────────────────────────────
+are_you_sure = An e sin a th' ort?
+confirm_delete = A bheil thu cinnteach gu bheil thu airson seo a sguabadh às?
+confirm_overwrite = Tha am faidhlig seo mu thràth ann. A bheil thu airson a sgriobhadh thairis?
+confirm_exit = Tha atharraichean gun sàbhailadh agad. A bheil thu airson fàgail an-còmhnaidh?
+confirm_cancel = Cuir às na h-atharraichean?
+
+# ──────────────────────────────────────────────
+# Time / date
+# ──────────────────────────────────────────────
+today = An-diugh
+yesterday = An-dè
+tomorrow = An-màireach
+now = An-dràsta
+never = Gun uair
+always = An-còmhnaidh
+start = Tòiseachadh
+end = Crìoch
+
+# ──────────────────────────────────────────────
+# User / account
+# ──────────────────────────────────────────────
+profile = Pròifìl
+account = Cunntas
+admin = Rianaire
+user = Cleachdaiche
+guest = Gaoithe
+role = Dòigh
+permissions = Ceadan
+logout_ = Fàg a-mach
+
+# ──────────────────────────────────────────────
+# Misc UI
+# ──────────────────────────────────────────────
+menu = Clàr-taice
+toolbar = Bàr-inneal
+sidebar = Bàr-taoibh
+status_bar = Bàr-stàidh
+tooltip = Gluasadh
+placeholder = Àit-shìneadh
+label = Leabhar-liosta
+button = Brùg
+link = Ceangal
+icon = Ìomhaigh
+image = Ìomhaigh
+separator = Sgaradair
+spacer = Spàisear
+
+# ──────────────────────────────────────────────
+# Plural examples
+# ──────────────────────────────────────────────
+item_count = @count nì
+file_count = @count faidhlig
+user_count = @count cleachdaiche
+record_count = @count reicord
+error_count = @count mì-rath
+warning_count = @count rabhadh
+page_count = @count duilleag
+comment_count = @count beachd
+message_count = @count teachdaireachd
+notification_count = @count brìgh
+
+# ──────────────────────────────────────────────
+# Irregular plurals
+# ──────────────────────────────────────────────
+person_count = @count duine
+person_count += @count daoine
+child_count = @count leanabh
+child_count += @count cloinn

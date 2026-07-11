@@ -1,0 +1,233 @@
+# en-TechBro.i18n — Silicon Valley tech bro slang for Masque i18n
+
+[locale]
+number_format = X,XXX.XX
+decimal_sep = .
+thousand_sep = ,
+date_format = MM/DD/YYYY
+time_format = HH:mm
+currency = $
+currency_pos = before
+list_sep = ,
+first_day_of_week = 0
+zero_is_plural = true
+text_dir = ltr
+
+[translations]
+
+# Dialog buttons
+ok = Ship it
+cancel = Let's circle back
+yes = 100%
+no = Hard no
+apply = Deploy it
+close = Close the ticket
+save = Push to prod
+save_as = Fork it
+dont_save = Yolo, discard it
+discard = Deprecate
+delete = Deprecate that
+remove = Remove from the codebase
+edit = Refactor
+copy = Fork it
+paste = Merge it in
+cut = Cut from the pipeline
+undo = Revert that PR
+redo = Re-run the build
+retry = Retry the pipeline
+abort = Kill the build
+ignore = Suppress the alert
+continue_ = Keep the pipeline going
+finish = Donezo
+next = Next sprint
+previous = Previous sprint
+back = Roll back
+forward = Push forward
+
+# File operations
+open = Open the repo
+new = Spin up a new one
+create = Scaffold it
+import_ = Import the package
+export = Export the bundle
+upload = Push to the cloud
+download = Pull from the cloud
+browse = Browse the registry
+find = Query the index
+replace = Patch it
+
+# Navigation
+home = Dashboard
+refresh = Reload the dashboard
+reload = Hot reload
+search = Query
+help = File a ticket
+about = About the platform
+preferences = User settings
+settings = Configuration
+exit = Log out
+quit = Exit terminal
+
+# Form labels
+name = Display name
+email = Email
+password = Auth token
+username = Handle
+subject = Subject line
+message = Message payload
+comment = Code review comment
+title = Title
+description = Summary
+author = Author
+date = Timestamp
+time = Time
+url = Endpoint
+phone = Contact
+address = Address
+city = City
+county = Region
+country = Region
+postcode = Postal code
+notes = Notes
+
+# Form actions
+submit = Submit PR
+reset = Reset state
+search_ = Search
+subscribe = Subscribe to updates
+unsubscribe = Unsubscribe
+register = Create account
+login = Authenticate
+logout = Terminate session
+sign_up = Create account
+sign_in = Authenticate
+forgot_password = Reset auth token
+
+# Status messages
+success = 200 OK
+error = That's a P0
+warning = Deprecation notice
+info = FYI
+loading = Iterating
+please_wait = Building...
+done = MVP shipped
+saved = Persisted
+unsaved_changes = Dirty state detected
+no_results = 404
+empty = Null set
+none = None
+all = Full scope
+selected = Selected
+
+# Data operations
+add = Add to the stack
+update = Patch
+sort = Sort the array
+filter = Filter the dataset
+group = Group by key
+select_all = Select all rows
+deselect_all = Deselect all
+expand = Expand the tree
+collapse = Collapse the tree
+show = Render
+hide = Unmount
+enable = Enable feature flag
+disable = Disable feature flag
+
+# Table / list
+row = Record
+column = Field
+first = First page
+last = Last page
+page = Page
+of = of
+total = Total count
+count = Count
+items = Records
+rows = Rows
+columns = Columns
+no_data = No data
+
+# View / layout
+zoom_in = Zoom in
+zoom_out = Zoom out
+full_screen = Full viewport
+minimise = Minimise
+maximise = Maximise
+restore = Restore
+tabs = Tabs
+list_view = List view
+grid_view = Grid view
+details = Inspector
+preview = Preview mode
+
+# Text formatting
+bold = Bold
+italic = Italic
+underline = Underline
+strikethrough = Strikethrough
+align_left = Align left
+align_centre = Align centre
+align_right = Align right
+font = Typeface
+font_size = Font size
+
+# Confirmation prompts
+are_you_sure = Are you sure about this PR?
+confirm_delete = This will nuke the resource. Proceed?
+confirm_overwrite = Conflict detected. Force merge?
+confirm_exit = You have unsaved changes. Force quit?
+confirm_cancel = Discard unsaved changes?
+
+# Time / date
+today = Today
+yesterday = Yesterday
+tomorrow = Tomorrow
+now = Real-time
+never = Never (deprecate later)
+always = Always
+start = Kick off
+end = Wrap up
+
+# User / account
+profile = Profile
+account = Account
+admin = Admin
+user = User
+guest = Guest
+role = Role
+permissions = Access control
+logout_ = Terminate session
+
+# Misc UI
+menu = Nav
+toolbar = Toolbar
+sidebar = Side panel
+status_bar = Status bar
+tooltip = Tooltip
+placeholder = Placeholder
+label = Label
+button = Button
+link = Link
+icon = Icon
+image = Image
+separator = Divider
+spacer = Spacer
+
+# Plural examples
+item_count = @count item(s)
+file_count = @count file(s)
+user_count = @count user(s)
+record_count = @count record(s)
+error_count = @count error(s)
+warning_count = @count warning(s)
+page_count = @count page(s)
+comment_count = @count comment(s)
+message_count = @count message(s)
+notification_count = @count notification(s)
+
+# Irregular plurals
+person_count = @count person
+person_count += @count people
+child_count = @count child
+child_count += @count children

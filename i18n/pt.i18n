@@ -1,0 +1,265 @@
+# pt.i18n — European Portuguese phrases for Masque i18n
+
+[locale]
+number_format = X.XXX,XX
+decimal_sep = ,
+thousand_sep = .
+date_format = DD/MM/YYYY
+time_format = HH:mm
+currency = €
+currency_pos = after
+list_sep = ,
+first_day_of_week = 1
+zero_is_plural = true
+text_dir = ltr
+
+[translations]
+
+# ──────────────────────────────────────────────
+# Dialog buttons
+# ──────────────────────────────────────────────
+ok = Avançar
+cancel = Cancelar
+yes = Sim
+no = Não
+apply = Aplicar
+close = Fechar
+save = Guardar
+save_as = Guardar como
+dont_save = Não guardar
+discard = Descartar
+delete = Eliminar
+remove = Remover
+edit = Editar
+copy = Copiar
+paste = Colar
+cut = Cortar
+undo = Desfazer
+redo = Refazer
+retry = Tentar novamente
+abort = Abortar
+ignore = Ignorar
+continue_ = Continuar
+finish = Terminar
+next = Próximo
+previous = Anterior
+back = Voltar
+forward = Avançar
+
+# ──────────────────────────────────────────────
+# File operations
+# ──────────────────────────────────────────────
+open = Abrir
+new = Novo
+create = Criar
+import_ = Importar
+export = Exportar
+upload = Carregar
+download = Descarregar
+browse = Procurar
+find = Encontrar
+replace = Substituir
+
+# ──────────────────────────────────────────────
+# Navigation
+# ──────────────────────────────────────────────
+home = Início
+refresh = Atualizar
+reload = Recarregar
+search = Pesquisar
+help = Ajuda
+about = Sobre
+preferences = Preferências
+settings = Definições
+exit = Sair
+quit = Sair
+
+# ──────────────────────────────────────────────
+# Form labels
+# ──────────────────────────────────────────────
+name = Nome
+email = Email
+password = Palavra-passe
+username = Nome de utilizador
+subject = Assunto
+message = Mensagem
+comment = Comentário
+title = Título
+description = Descrição
+author = Autor
+date = Data
+time = Hora
+url = URL
+phone = Telefone
+address = Morada
+city = Cidade
+county = Condado
+country = País
+postcode = Código postal
+notes = Notas
+
+# ──────────────────────────────────────────────
+# Form actions
+# ──────────────────────────────────────────────
+submit = Submeter
+reset = Repor
+search_ = Pesquisar
+subscribe = Subscrever
+unsubscribe = Cancelar subscrição
+register = Registar
+login = Iniciar sessão
+logout = Terminar sessão
+sign_up = Registar
+sign_in = Iniciar sessão
+forgot_password = Esqueceu a palavra-passe
+
+# ──────────────────────────────────────────────
+# Status messages
+# ──────────────────────────────────────────────
+success = Sucesso
+error = Erro
+warning = Aviso
+info = Informação
+loading = A carregar
+please_wait = Por favor aguarde
+done = Concluído
+saved = Guardado
+unsaved_changes = Alterações não guardadas
+no_results = Sem resultados
+empty = Vazio
+none = Nenhum
+all = Todos
+selected = Selecionado
+
+# ──────────────────────────────────────────────
+# Data operations
+# ──────────────────────────────────────────────
+add = Adicionar
+update = Atualizar
+sort = Ordenar
+filter = Filtrar
+group = Agrupar
+select_all = Selecionar tudo
+deselect_all = Desselecionar tudo
+expand = Expandir
+collapse = Colapsar
+show = Mostrar
+hide = Ocultar
+enable = Ativar
+disable = Desativar
+
+# ──────────────────────────────────────────────
+# Table / list
+# ──────────────────────────────────────────────
+row = Linha
+column = Coluna
+first = Primeiro
+last = Último
+page = Página
+of = de
+total = Total
+count = Contagem
+items = Itens
+rows = Linhas
+columns = Colunas
+no_data = Sem dados
+
+# ──────────────────────────────────────────────
+# View / layout
+# ──────────────────────────────────────────────
+zoom_in = Ampliar
+zoom_out = Reduzir
+full_screen = Ecrã inteiro
+minimise = Minimizar
+maximise = Maximizar
+restore = Restaurar
+tabs = Separadores
+list_view = Vista de lista
+grid_view = Vista de grelha
+details = Detalhes
+preview = Pré-visualização
+
+# ──────────────────────────────────────────────
+# Text formatting
+# ──────────────────────────────────────────────
+bold = Negrito
+italic = Itálico
+underline = Sublinhado
+strikethrough = Riscado
+align_left = Alinhar à esquerda
+align_centre = Centrar
+align_right = Alinhar à direita
+font = Tipo de letra
+font_size = Tamanho do tipo de letra
+
+# ──────────────────────────────────────────────
+# Confirmation prompts
+# ──────────────────────────────────────────────
+are_you_sure = Tem a certeza?
+confirm_delete = Tem a certeza que pretende eliminar isto?
+confirm_overwrite = Este ficheiro já existe. Substituir?
+confirm_exit = Tem alterações não guardadas. Sair mesmo assim?
+confirm_cancel = Descartar alterações?
+
+# ──────────────────────────────────────────────
+# Time / date
+# ──────────────────────────────────────────────
+today = Hoje
+yesterday = Ontem
+tomorrow = Amanhã
+now = Agora
+never = Nunca
+always = Sempre
+start = Início
+end = Fim
+
+# ──────────────────────────────────────────────
+# User / account
+# ──────────────────────────────────────────────
+profile = Perfil
+account = Conta
+admin = Administrador
+user = Utilizador
+guest = Convidado
+role = Função
+permissions = Permissões
+logout_ = Terminar sessão
+
+# ──────────────────────────────────────────────
+# Misc UI
+# ──────────────────────────────────────────────
+menu = Menu
+toolbar = Barra de ferramentas
+sidebar = Barra lateral
+status_bar = Barra de estado
+tooltip = Dica
+placeholder = Espaço reservado
+label = Etiqueta
+button = Botão
+link = Ligação
+icon = Ícone
+image = Imagem
+separator = Separador
+spacer = Espaçador
+
+# ──────────────────────────────────────────────
+# Plural examples — regular plurals use plain = with (s) suffix
+# ──────────────────────────────────────────────
+item_count = @count item(ns)
+file_count = @count ficheiro(s)
+user_count = @count utilizador(es)
+record_count = @count registo(s)
+error_count = @count erro(s)
+warning_count = @count aviso(s)
+page_count = @count página(s)
+comment_count = @count comentário(s)
+message_count = @count mensagem(ns)
+notification_count = @count notificação(ões)
+
+# ──────────────────────────────────────────────
+# Irregular plurals — = is base/singular, += is irregular plural
+# ──────────────────────────────────────────────
+person_count = @count pessoa
+person_count += @count pessoas
+child_count = @count criança
+child_count += @count crianças

@@ -1,0 +1,265 @@
+# en.pirate.i18n — Pirate English translations for Masque
+
+[locale]
+number_format = X,XXX.XX
+decimal_sep = .
+thousand_sep = ,
+date_format = DD/MM/YYYY
+time_format = HH:mm
+currency = £
+currency_pos = before
+list_sep = ,
+first_day_of_week = 1
+zero_is_plural = true
+text_dir = ltr
+
+[translations]
+
+# ──────────────────────────────────────────────
+# Dialog buttons
+# ──────────────────────────────────────────────
+ok = Aye aye
+cancel = Abandon ship
+yes = Aye
+no = Nay
+apply = Make it so
+close = Shut the hatch
+save = Bury the treasure
+save_as = Bury the treasure elsewhere
+dont_save = Leave it to Davy Jones
+discard = Toss it overboard
+delete = Walk the plank
+remove = Heave overboard
+edit = Refit
+copy = Make a copy of the map
+paste = Plop it down
+cut = Snip the rigging
+undo = Reverse course
+redo = Try again, ye scurvy dog
+retry = Try again
+abort = Scuttle the mission
+ignore = Turn a blind eye
+continue_ = Sail on
+finish = Hoist the final flag
+next = Dead ahead
+previous = Back to port
+back = Backtrack
+forward = Full steam ahead
+
+# ──────────────────────────────────────────────
+# File operations
+# ──────────────────────────────────────────────
+open = Unfurl the scroll
+new = Fresh parchment
+create = Chart a new course
+import_ = Bring aboard
+export = Send ashore
+upload = Hoist it up the mast
+download = Send it down to deck
+browse = Scout the waters
+find = Hunt for treasure
+replace = Swap the cargo
+
+# ──────────────────────────────────────────────
+# Navigation
+# ──────────────────────────────────────────────
+home = Home port
+refresh = Raise the anchor
+reload = Re man the sails
+search = Sweep the horizon
+help = Shiver me timbers
+about = What be this vessel
+preferences = Captain's orders
+settings = The ship's rules
+exit = Set sail
+quit = Abandon ship
+
+# ──────────────────────────────────────────────
+# Form labels
+# ──────────────────────────────────────────────
+name = Yer good name
+email = Carrier pigeon
+password = Secret code
+username = Yer alias on the seven seas
+subject = What this scroll be about
+message = Yer message in a bottle
+comment = Yer two doubloons
+title = The scroll's title
+description = The tale of the matter
+author = The scribe
+date = The date on the map
+time = The hourglass reading
+url = The coordinates
+phone = The speaking tube
+address = Yer dock
+city = The port town
+county = The territory
+country = The nation
+postcode = The port code
+notes = Yer log entries
+
+# ──────────────────────────────────────────────
+# Form actions
+# ──────────────────────────────────────────────
+submit = Send it to the captain
+reset = Start from scratch
+search_ = Hunt for it
+subscribe = Join the crew
+unsubscribe = Desert the crew
+register = Sign the articles
+login = Board the ship
+logout = Disembark
+sign_up = Pledge yer name
+sign_in = Board the vessel
+forgot_password = Forgot the secret code
+
+# ──────────────────────────────────────────────
+# Status messages
+# ──────────────────────────────────────────────
+success = We struck gold
+error = Blimey
+warning = Avast ye
+info = Hear this
+loading = Hoist the colours
+please_wait = Hold yer horses
+done = Done and done
+saved = The treasure be buried
+unsaved_changes = Yer map be unfinished
+no_results = No ships on the horizon
+empty = Empty hold
+none = Not a soul
+all = Every last soul
+selected = Chosen by the captain
+
+# ──────────────────────────────────────────────
+# Data operations
+# ──────────────────────────────────────────────
+add = Bring aboard
+update = Restock the cargo
+sort = Organise the plunder
+filter = Sieve the loot
+group = Divide the crew
+select_all = Claim it all
+deselect_all = Leave none behind
+expand = Open the hold
+collapse = Close the hold
+show = Show yer face
+hide = Buried treasure
+enable = Make it ready
+disable = Put it in irons
+
+# ──────────────────────────────────────────────
+# Table / list
+# ──────────────────────────────────────────────
+row = Deck plank
+column = Mast
+first = First mate
+last = Last plank
+page = Scroll page
+of = of
+total = The whole plunder
+count = Headcount
+items = Items in the hold
+rows = Deck planks
+columns = Masts
+no_data = No treasure here
+
+# ──────────────────────────────────────────────
+# View / layout
+# ──────────────────────────────────────────────
+zoom_in = Spyglass in
+zoom_out = Spyglass out
+full_screen = See the whole horizon
+minimise = Tuck it below deck
+maximise = Raise it to the crow's nest
+restore = Back to the ship
+tabs = Ledger tabs
+list_view = Cargo manifest
+grid_view = Treasure map
+details = Full tale
+preview = Peep through the porthole
+
+# ──────────────────────────────────────────────
+# Text formatting
+# ──────────────────────────────────────────────
+bold = Bold as a broadside
+italic = Slanted like a mast in the wind
+underline = Underline the ship's name
+strikethrough = Strike through the enemy
+align_left = Line up portside
+align_centre = Line up at the mast
+align_right = Line up starboard
+font = The scribe's hand
+font_size = How big the letters be
+
+# ──────────────────────────────────────────────
+# Confirmation prompts
+# ──────────────────────────────────────────────
+are_you_sure = Be ye certain, matey?
+confirm_delete = Are ye sure ye want to send this to Davy Jones?
+confirm_overwrite = This scroll already exists. Overwrite it?
+confirm_exit = Ye have unfinished treasure. Abandon ship anyway?
+confirm_cancel = Toss yer changes overboard?
+
+# ──────────────────────────────────────────────
+# Time / date
+# ──────────────────────────────────────────────
+today = This very day
+yesterday = The day that was
+tomorrow = The morrow
+now = This very moment
+never = Never in a thousand tides
+always = Every tide
+start = Set forth
+end = Journey's end
+
+# ──────────────────────────────────────────────
+# User / account
+# ──────────────────────────────────────────────
+profile = Yer sea chart
+account = Yer treasure chest
+admin = The Captain
+user = A member of the crew
+guest = A stowaway
+role = Yer rank aboard
+permissions = What ye be allowed to do
+logout_ = Leave the ship
+
+# ──────────────────────────────────────────────
+# Misc UI
+# ──────────────────────────────────────────────
+menu = Captain's orders
+toolbar = The tool belt
+sidebar = The side plank
+status_bar = The log line
+tooltip = A note from the crow's nest
+placeholder = Space for yer writing
+label = The signpost
+button = The lever
+link = The chain
+icon = The ship's emblem
+image = The portrait
+separator = The divider
+spacer = The empty space
+
+# ──────────────────────────────────────────────
+# Plural examples
+# ──────────────────────────────────────────────
+item_count = @count item(s)
+file_count = @count scroll(s)
+user_count = @count sailor(s)
+record_count = @count log(s)
+error_count = @count blunder(s)
+warning_count = @count warning(s)
+page_count = @count page(s)
+comment_count = @count remark(s)
+message_count = @count message(s) in a bottle
+notification_count = @count horn(s)
+
+# ──────────────────────────────────────────────
+# Irregular plurals
+# ──────────────────────────────────────────────
+person_count = @count scurvy dog
+person_count += @count scurvy dogs
+child_count = @count young buccaneer
+child_count += @count young buccaneers

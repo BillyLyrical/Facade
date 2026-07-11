@@ -1,0 +1,265 @@
+# en.redneck.i18n — Redneck / Southern US English translations for Masque
+
+[locale]
+number_format = X,XXX.XX
+decimal_sep = .
+thousand_sep = ,
+date_format = MM/DD/YYYY
+time_format = HH:mm A
+currency = $
+currency_pos = before
+list_sep = ,
+first_day_of_week = 0
+zero_is_plural = true
+text_dir = ltr
+
+[translations]
+
+# ──────────────────────────────────────────────
+# Dialog buttons
+# ──────────────────────────────────────────────
+ok = Shoot
+cancel = Forget it
+yes = Yup
+no = Naw
+apply = Stick it on there
+close = Shut it
+save = Hang onto that
+save_as = Save it somewhere else
+dont_save = Leave it be
+discard = Toss it
+delete = Toss it out
+remove = Pull it on out
+edit = Tinker with it
+copy = Make another one
+paste = Slap it on
+cut = Chop it
+undo = Take that back
+redo = Do it over
+retry = Give it another go
+abort = Call the whole thing off
+ignore = Pay it no mind
+continue_ = Keep on truckin'
+finish = Put a bow on it
+next = Next one
+previous = The one before
+back = Go on back
+forward = Onward
+
+# ──────────────────────────────────────────────
+# File operations
+# ──────────────────────────────────────────────
+open = Crack it open
+new = Brand spankin' new
+create = Cook up
+import_ = Bring it in
+export = Send it on out
+upload = Send it up
+download = Bring it on down
+browse = Look around
+find = Dig up
+replace = Swap it out
+
+# ──────────────────────────────────────────────
+# Navigation
+# ──────────────────────────────────────────────
+home = Back to the house
+refresh = Give it a shake
+reload = Load her up again
+search = Look around for it
+help = I reckon I can help
+about = About this thing
+preferences = How I like it
+settings = The way things are
+exit = I'm headin' out
+quit = I'm done
+
+# ──────────────────────────────────────────────
+# Form labels
+# ──────────────────────────────────────────────
+name = What they call ya
+email = Electronic mail
+password = Secret word
+username = Your handle
+subject = What it's about
+message = What you got to say
+comment = Your two cents
+title = What it's called
+description = What's goin' on
+author = Who done it
+date = What day it is
+time = What time it is
+url = That there web address
+phone = The telephone
+address = Where you live
+city = The town
+county = The county
+country = The nation
+postcode = The zip code
+notes = What I wrote down
+
+# ──────────────────────────────────────────────
+# Form actions
+# ──────────────────────────────────────────────
+submit = Send it off
+reset = Start over
+search_ = Look for it
+subscribe = Sign me up
+unsubscribe = Take me off that
+register = Put my name down
+login = Let me in
+logout = I'm headin' out
+sign_up = Put me on the list
+sign_in = Let me in the door
+forgot_password = I forgot my secret word
+
+# ──────────────────────────────────────────────
+# Status messages
+# ──────────────────────────────────────────────
+success = Well would ya look at that
+error = Well that ain't right
+warning = Hold your horses
+info = Just so ya know
+loading = Gimme a sec
+please_wait = Hold on now
+done = All done
+saved = Put away safe
+unsaved_changes = You got changes that ain't saved
+no_results = Couldn't find a thing
+empty = Ain't nothin' here
+none = Not a one
+all = Every last one
+selected = The ones I picked
+
+# ──────────────────────────────────────────────
+# Data operations
+# ──────────────────────────────────────────────
+add = Throw it in
+update = Give it a fresh coat
+sort = Put 'em in order
+filter = Sift through it
+group = Put 'em together
+select_all = Grab it all
+deselect_all = Leave none of 'em
+expand = Open her up
+collapse = Shut her down
+show = Show it off
+hide = Put it away
+enable = Fire it up
+disable = Shut her down
+
+# ──────────────────────────────────────────────
+# Table / list
+# ──────────────────────────────────────────────
+row = Line
+column = Column
+first = The first one
+last = The last one
+page = Page
+of = of
+total = All together
+count = How many
+items = Things
+rows = Lines
+columns = Columns
+no_data = Nothin' here
+
+# ──────────────────────────────────────────────
+# View / layout
+# ──────────────────────────────────────────────
+zoom_in = Get up close
+zoom_out = Back on up
+full_screen = The whole shebang
+minimise = Shrink it down
+maximise = Make it big
+restore = Put it back like it was
+tabs = The tabs
+list_view = Line 'em up
+grid_view = Lay it out
+details = The details
+preview = Take a peek
+
+# ──────────────────────────────────────────────
+# Text formatting
+# ──────────────────────────────────────────────
+bold = Make it bold
+italic = Make it fancy
+underline = Put a line under it
+strikethrough = Scratch it out
+align_left = Line it up left
+align_centre = Center it up
+align_right = Line it up right
+font = The writing style
+font_size = How big the letters are
+
+# ──────────────────────────────────────────────
+# Confirmation prompts
+# ──────────────────────────────────────────────
+are_you_sure = You sure about that?
+confirm_delete = You really wanna get rid of this?
+confirm_overwrite = This file's already here. Overwrite it?
+confirm_exit = You got stuff that ain't saved. Leave anyway?
+confirm_cancel = Throw away your changes?
+
+# ──────────────────────────────────────────────
+# Time / date
+# ──────────────────────────────────────────────
+today = Today
+yesterday = Yesterday
+tomorrow = Tomorrow
+now = Right now
+never = Ain't never happenin'
+always = Every single time
+start = Get her started
+end = The end of the road
+
+# ──────────────────────────────────────────────
+# User / account
+# ──────────────────────────────────────────────
+profile = Your page
+account = Your account
+admin = The boss
+user = A user
+guest = Just passin' through
+role = Your job
+permissions = What you're allowed to do
+logout_ = Sign out
+
+# ──────────────────────────────────────────────
+# Misc UI
+# ──────────────────────────────────────────────
+menu = The menu
+toolbar = The tool row
+sidebar = The side panel
+status_bar = The status line
+tooltip = A little note
+placeholder = Where you type
+label = The label
+button = The button
+link = The link
+icon = The little picture
+image = The picture
+separator = The divider
+spacer = The empty spot
+
+# ──────────────────────────────────────────────
+# Plural examples
+# ──────────────────────────────────────────────
+item_count = @count thing(s)
+file_count = @count file(s)
+user_count = @count fella(s)
+record_count = @count record(s)
+error_count = @count problem(s)
+warning_count = @count heads up
+page_count = @count page(s)
+comment_count = @count comment(s)
+message_count = @count message(s)
+notification_count = @count notificatio(n)
+
+# ──────────────────────────────────────────────
+# Irregular plurals
+# ──────────────────────────────────────────────
+person_count = @count fella
+person_count += @count fellas
+child_count = @count young'un
+child_count += @count young'uns

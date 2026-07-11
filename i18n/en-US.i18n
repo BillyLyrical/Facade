@@ -1,18 +1,15 @@
-# en-GB.txt — British English phrases for Masque i18n
-# This is the primary/default English file (en-GB locale).
-# Translators: copy this file, translate the values, save as translations.txt
-# in your .i18nz zip.
+# en-US.i18n — American English translations for Masque i18n
 
 [locale]
 number_format = X,XXX.XX
 decimal_sep = .
 thousand_sep = ,
-date_format = DD/MM/YYYY
+date_format = MM/DD/YYYY
 time_format = HH:mm
-currency = £
+currency = $
 currency_pos = before
 list_sep = ,
-first_day_of_week = 1
+first_day_of_week = 0
 zero_is_plural = true
 text_dir = ltr
 
@@ -96,9 +93,9 @@ url = URL
 phone = Phone
 address = Address
 city = City
-county = County
+county = State
 country = Country
-postcode = Postcode
+postcode = Zip Code
 notes = Notes
 
 # ──────────────────────────────────────────────
@@ -173,8 +170,8 @@ no_data = No Data
 zoom_in = Zoom In
 zoom_out = Zoom Out
 full_screen = Full Screen
-minimise = Minimise
-maximise = Maximise
+minimise = Minimize
+maximise = Maximize
 restore = Restore
 tabs = Tabs
 list_view = List View
@@ -190,7 +187,7 @@ italic = Italic
 underline = Underline
 strikethrough = Strikethrough
 align_left = Align Left
-align_centre = Align Centre
+align_centre = Align Center
 align_right = Align Right
 font = Font
 font_size = Font Size
@@ -246,7 +243,7 @@ separator = Separator
 spacer = Spacer
 
 # ──────────────────────────────────────────────
-# Plural examples — regular plurals use plain = with (s) suffix
+# Plural examples
 # ──────────────────────────────────────────────
 item_count = @count item(s)
 file_count = @count file(s)
@@ -260,7 +257,7 @@ message_count = @count message(s)
 notification_count = @count notification(s)
 
 # ──────────────────────────────────────────────
-# Irregular plurals — = is base/singular, += is irregular plural
+# Irregular plurals
 # ──────────────────────────────────────────────
 person_count = @count person
 person_count += @count people

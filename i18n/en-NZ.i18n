@@ -1,0 +1,233 @@
+# en-NZ.i18n — New Zealand Kiwi English phrases for Masque i18n
+
+[locale]
+number_format = X,XXX.XX
+decimal_sep = .
+thousand_sep = ,
+date_format = DD/MM/YYYY
+time_format = HH:mm
+currency = NZ$
+currency_pos = before
+list_sep = ,
+first_day_of_week = 1
+zero_is_plural = true
+text_dir = ltr
+
+[translations]
+
+# Dialog buttons
+ok = Sweet as
+cancel = Chur nah
+yes = Yep
+no = Nah
+apply = Chuck it on
+close = Shut it
+save = Chur
+save_as = Save as (yeah, nah)
+dont_save = Nah don't save it
+discard = Chuck it out
+delete = Toss it
+remove = Chuck it away
+edit = Fix it up
+copy = Chuck a copy
+paste = Slap it down
+cut = Chop it out
+undo = Nah wait
+redo = Do it again
+retry = Give it another nudge
+abort = Give it a rest
+ignore = Leave it be
+continue_ = Keep going mate
+finish = Wrap it up
+next = Chuck it forward
+previous = Chuck it back
+back = Head back
+forward = Move on
+
+# File operations
+open = Crack it open
+new = Brand spankin' new
+create = Whip one up
+import_ = Chuck it in
+export = Chuck it out
+upload = Chuck it up
+download = Chuck it down
+browse = Have a squiz
+find = Have a look for
+replace = Swap it out
+
+# Navigation
+home = Back to base
+refresh = Give it a fizz
+reload = Chuck it again
+search = Have a nosey
+help = Give us a hand
+about = What's this about then
+preferences = What ya reckon
+settings = Tweak it
+exit = I'm off
+quit = She'll be right
+
+# Form labels
+name = Dork
+email = Electronicky mail thing
+password = Secret word
+username = What ya call yaself
+subject = What's it about
+message = Have a yarn
+comment = Have your say
+title = What's it called
+description = Give us the rundown
+author = Who done it
+date = When
+time = What time
+url = That web thing
+phone = The old blower
+address = Where ya live
+city = What town
+county = What district
+country = Where in the world
+postcode = The number code
+notes = Jot it down
+
+# Form actions
+submit = Chuck it in
+reset = Start from scratch
+search_ = Have a squiz
+subscribe = Jump on board
+unsubscribe = Hop off
+register = Put ya name down
+login = Come on in
+logout = See ya later
+sign_up = Chuck ya name on
+sign_in = Come on in then
+forgot_password = Forgot the secret word
+
+# Status messages
+success = All good mate
+error = Bugger
+warning = Hard case
+info = Heads up
+loading = Hang on a tick
+please_wait = Hang tight
+done = All good
+saved = Chucked in there
+unsaved_changes = Things not saved yet
+no_results = Nothing mate
+empty = Bare as
+none = Nada
+all = The lot
+selected = Picked
+
+# Data operations
+add = Chuck it in
+update = Give it a refresh
+sort = Chuck it in order
+filter = Chuck out the rubbish
+group = Chuck it in a bunch
+select_all = Grab the lot
+deselect_all = Nah, none of em
+expand = Chuck it out
+collapse = Chuck it back
+show = Show us
+hide = Chuck it away
+enable = Fire it up
+disable = Put it on ice
+
+# Table / list
+row = Line
+column = Column
+first = The first one
+last = The last one
+page = Page
+of = out of
+total = The lot
+count = How many
+items = Things
+rows = Lines
+columns = Columns
+no_data = Empty mate
+
+# View / layout
+zoom_in = Chuck it closer
+zoom_out = Chuck it further
+full_screen = The whole shebang
+minimise = Chuck it down
+maximise = Chuck it up
+restore = Bring it back
+tabs = Tabs
+list_view = Line it up
+grid_view = Chuck it in a grid
+details = Give us the yarn
+preview = Have a squiz first
+
+# Text formatting
+bold = Make it loud
+italic = Make it fancy
+underline = Chuck a line under
+strikethrough = Chuck a line through
+align_left = Chuck it left
+align_centre = Chuck it middle
+align_right = Chuck it right
+font = What typeface
+font_size = How big
+
+# Confirmation prompts
+are_you_sure = Ya sure about that?
+confirm_delete = Ya wanna toss this? No coming back mate
+confirm_overwrite = This thing's already here. Overwrite it?
+confirm_exit = Ya got stuff not saved. Still wanna head off?
+confirm_cancel = Chuck the changes out?
+
+# Time / date
+today = Today
+yesterday = Arvo before
+tomorrow = Tomorrow
+now = Now ya
+never = Nah never
+always = Every time
+start = Kick it off
+end = Wrap it up
+
+# User / account
+profile = Who ya are
+account = Your account
+admin = The boss
+user = The fella using it
+guest = Just visitin'
+role = What ya do here
+permissions = What ya allowed to do
+logout_ = See ya
+
+# Misc UI
+menu = The menu
+toolbar = The tools
+sidebar = The side bit
+status_bar = The bottom strip
+tooltip = Little pop up
+placeholder = Type here mate
+label = The tag
+button = The thing ya push
+link = The web link
+icon = The picture
+image = The picture
+separator = The divider
+spacer = The gap
+
+# Plural examples
+item_count = @count thing(s)
+file_count = @count file(s)
+user_count = @count user(s)
+record_count = @count record(s)
+error_count = @count bugger(s)
+warning_count = @count hard case(s)
+page_count = @count page(s)
+comment_count = @count yarn(s)
+message_count = @count message(s)
+notification_count = @count heads up(s)
+
+# Irregular plurals
+person_count = @count bloke
+person_count += @count blokes
+child_count = @count kid
+child_count += @count kids

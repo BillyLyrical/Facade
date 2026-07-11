@@ -1,0 +1,266 @@
+# pl.i18n — Polish translations for Masque
+
+[locale]
+number_format = X XXX,XX
+decimal_sep = ,
+thousand_sep = \u00A0
+date_format = DD.MM.YYYY
+time_format = HH:mm
+currency = zł
+currency_pos = after
+list_sep = ,
+first_day_of_week = 1
+zero_is_plural = false
+text_dir = ltr
+
+[translations]
+
+# ──────────────────────────────────────────────
+# Dialog buttons
+# ──────────────────────────────────────────────
+ok = OK
+cancel = Anuluj
+yes = Tak
+no = Nie
+apply = Zastosuj
+close = Zamknij
+save = Zapisz
+save_as = Zapisz jako
+dont_save = Nie zapisuj
+discard = Odrzuć
+delete = Usuń
+remove = Usuń
+edit = Edytuj
+copy = Kopiuj
+paste = Wklej
+cut = Wytnij
+undo = Cofnij
+redo = Ponów
+retry = Ponów próbę
+abort = Przerwij
+ignore = Zignoruj
+continue_ = Kontynuuj
+finish = Zakończ
+next = Dalej
+previous = Wstecz
+back = Wstecz
+forward = Naprzód
+
+# ──────────────────────────────────────────────
+# File operations
+# ──────────────────────────────────────────────
+open = Otwórz
+new = Nowy
+create = Utwórz
+import_ = Importuj
+export = Eksportuj
+upload = Prześlij
+download = Pobierz
+browse = Przeglądaj
+find = Znajdź
+replace = Zamień
+
+# ──────────────────────────────────────────────
+# Navigation
+# ──────────────────────────────────────────────
+home = Strona główna
+refresh = Odśwież
+reload = Załaduj ponownie
+search = Szukaj
+help = Pomoc
+about = Informacje
+preferences = Preferencje
+settings = Ustawienia
+exit = Wyjście
+quit = Zakończ
+
+# ──────────────────────────────────────────────
+# Form labels
+# ──────────────────────────────────────────────
+name = Nazwa
+email = E-mail
+password = Hasło
+username = Nazwa użytkownika
+subject = Temat
+message = Wiadomość
+comment = Komentarz
+title = Tytuł
+description = Opis
+author = Autor
+date = Data
+time = Godzina
+url = URL
+phone = Telefon
+address = Adres
+city = Miasto
+county = Powiat
+country = Kraj
+postcode = Kod pocztowy
+notes = Notatki
+
+# ──────────────────────────────────────────────
+# Form actions
+# ──────────────────────────────────────────────
+submit = Wyślij
+reset = Wyczyść
+search_ = Szukaj
+subscribe = Subskrybuj
+unsubscribe = Odsubskrybuj
+register = Zarejestruj się
+login = Zaloguj się
+logout = Wyloguj się
+sign_up = Zarejestruj się
+sign_in = Zaloguj się
+forgot_password = Zapomniałeś hasła?
+
+# ──────────────────────────────────────────────
+# Status messages
+# ──────────────────────────────────────────────
+success = Sukces
+error = Błąd
+warning = Ostrzeżenie
+info = Informacja
+loading = Ładowanie
+please_wait = Proszę czekać
+done = Gotowe
+saved = Zapisano
+unsaved_changes = Niezapisane zmiany
+no_results = Brak wyników
+empty = Puste
+none = Brak
+all = Wszystkie
+selected = Wybrane
+
+# ──────────────────────────────────────────────
+# Data operations
+# ──────────────────────────────────────────────
+add = Dodaj
+update = Aktualizuj
+sort = Sortuj
+filter = Filtruj
+group = Grupuj
+select_all = Zaznacz wszystko
+deselect_all = Odznacz wszystko
+expand = Rozwiń
+collapse = Zwiń
+show = Pokaż
+hide = Ukryj
+enable = Włącz
+disable = Wyłącz
+
+# ──────────────────────────────────────────────
+# Table / list
+# ──────────────────────────────────────────────
+row = Wiersz
+column = Kolumna
+first = Pierwszy
+last = Ostatni
+page = Strona
+of = z
+total = Razem
+count = Liczba
+items = Element(y)
+rows = Wiersz(e)
+columns = Kolumn(y)
+no_data = Brak danych
+
+# ──────────────────────────────────────────────
+# View / layout
+# ──────────────────────────────────────────────
+zoom_in = Powiększ
+zoom_out = Pomniejsz
+full_screen = Pełny ekran
+minimise = Zminimalizuj
+maximise = Maksymalizuj
+restore = Przywróć
+tabs = Karty
+list_view = Widok listy
+grid_view = Widok siatki
+details = Szczegóły
+preview = Podgląd
+
+# ──────────────────────────────────────────────
+# Text formatting
+# ──────────────────────────────────────────────
+bold = Pogrubienie
+italic = Kursywa
+underline = Podkreślenie
+strikethrough = Przekreślenie
+align_left = Wyrównaj do lewej
+align_centre = Wyśrodkuj
+align_right = Wyrównaj do prawej
+font = Czcionka
+font_size = Rozmiar czcionki
+
+# ──────────────────────────────────────────────
+# Confirmation prompts
+# ──────────────────────────────────────────────
+are_you_sure = Czy na pewno?
+confirm_delete = Czy na pewno chcesz to usunąć?
+confirm_overwrite = Ten plik już istnieje. Nadpisać?
+confirm_exit = Masz niezapisane zmiany. Mimo to wyjść?
+confirm_cancel = Odrzucić zmiany?
+
+# ──────────────────────────────────────────────
+# Time / date
+# ──────────────────────────────────────────────
+today = Dziś
+yesterday = Wczoraj
+tomorrow = Jutro
+now = Teraz
+never = Nigdy
+always = Zawsze
+start = Początek
+end = Koniec
+
+# ──────────────────────────────────────────────
+# User / account
+# ──────────────────────────────────────────────
+profile = Profil
+account = Konto
+admin = Administrator
+user = Użytkownik
+guest = Gość
+role = Rola
+permissions = Uprawnienia
+logout_ = Wyloguj
+
+# ──────────────────────────────────────────────
+# Misc UI
+# ──────────────────────────────────────────────
+menu = Menu
+toolbar = Pasek narzędzi
+sidebar = Panel boczny
+status_bar = Pasek stanu
+tooltip = Podpowiedź
+placeholder = Tekst zastępczy
+label = Etykieta
+button = Przycisk
+link = Link
+icon = Ikona
+image = Obraz
+separator = Separator
+spacer = Odstęp
+
+# ──────────────────────────────────────────────
+# Plural examples — Polish has complex plural rules
+# (s) works for many common nouns
+# ──────────────────────────────────────────────
+item_count = @count element(ów)
+file_count = @count plik(ów)
+user_count = @count użytkownik(ów)
+record_count = @count rekord(ów)
+error_count = @count błąd(ów)
+warning_count = @count ostrzeżeń
+page_count = @count stron(a)
+comment_count = @count komentarz(e)
+message_count = @count wiadomośc(i)
+notification_count = @count powiadomień
+
+# ──────────────────────────────────────────────
+# Irregular plurals
+# ──────────────────────────────────────────────
+person_count = @count osoba
+person_count += @count osób
+child_count = @count dziecko
+child_count += @count dzieci

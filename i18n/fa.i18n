@@ -1,0 +1,265 @@
+# fa.i18n — Iranian Persian (Farsi) translations for Masque
+
+[locale]
+number_format = X,XXX.XX
+decimal_sep = .
+thousand_sep = ,
+date_format = YYYY/MM/DD
+time_format = HH:mm
+currency = ﷼
+currency_pos = after
+list_sep = ،
+first_day_of_week = 6
+zero_is_plural = false
+text_dir = rtl
+
+[translations]
+
+# ──────────────────────────────────────────────
+# Dialog buttons
+# ──────────────────────────────────────────────
+ok = باشه
+cancel = انصراف
+yes = بله
+no = خیر
+apply = اعمال
+close = بستن
+save = ذخیره
+save_as = ذخیره به نام
+dont_save = ذخیره نشود
+discard = دور انداختن
+delete = حذف
+remove = حذف
+edit = ویرایش
+copy = کپی
+paste = چسباندن
+cut = بُریدن
+undo = بازگرداندن
+redo = انجام مجدد
+retry = تلاش مجدد
+abort = لغو
+ignore = نادیده گرفتن
+continue_ = ادامه
+finish = پایان
+next = بعدی
+previous = قبلی
+back = بازگشت
+forward = جلو
+
+# ──────────────────────────────────────────────
+# File operations
+# ──────────────────────────────────────────────
+open = باز کردن
+new = جدید
+create = ایجاد
+import_ = وارد کردن
+export = خروجی گرفتن
+upload = بارگذاری
+download = بارگیری
+browse = مرور
+find = پیدا کردن
+replace = جایگزینی
+
+# ──────────────────────────────────────────────
+# Navigation
+# ──────────────────────────────────────────────
+home = خانه
+refresh = به‌روزرسانی
+reload = بارگذاری مجدد
+search = جستجو
+help = راهنما
+about = درباره
+preferences = ترجیحات
+settings = تنظیمات
+exit = خروج
+quit = بستن برنامه
+
+# ──────────────────────────────────────────────
+# Form labels
+# ──────────────────────────────────────────────
+name = نام
+email = ایمیل
+password = رمز عبور
+username = نام کاربری
+subject = موضوع
+message = پیام
+comment = نظر
+title = عنوان
+description = توضیحات
+author = نویسنده
+date = تاریخ
+time = ساعت
+url = پیوند
+phone = تلفن
+address = آدرس
+city = شهر
+county = استان
+country = کشور
+postcode = کد پستی
+notes = یادداشت‌ها
+
+# ──────────────────────────────────────────────
+# Form actions
+# ──────────────────────────────────────────────
+submit = ارسال
+reset = بازنشانی
+search_ = جستجو
+subscribe = اشتراک
+unsubscribe = لغو اشتراک
+register = ثبت‌نام
+login = ورود
+logout = خروج از حساب
+sign_up = ثبت‌نام
+sign_in = ورود
+forgot_password = رمز عبور را فراموش کرده‌اید
+
+# ──────────────────────────────────────────────
+# Status messages
+# ──────────────────────────────────────────────
+success = موفق
+error = خطا
+warning = هشدار
+info = اطلاعات
+loading = در حال بارگذاری
+please_wait = لطفاً صبر کنید
+done = انجام شد
+saved = ذخیره شد
+unsaved_changes = تغییرات ذخیره نشده
+no_results = نتیجه‌ای یافت نشد
+empty = خالی
+none = هیچ‌کدام
+all = همه
+selected = انتخاب شده
+
+# ──────────────────────────────────────────────
+# Data operations
+# ──────────────────────────────────────────────
+add = اضافه کردن
+update = به‌روزرسانی
+sort = مرتب کردن
+filter = فیلتر
+group = گروه‌بندی
+select_all = انتخاب همه
+deselect_all = لغو انتخاب همه
+expand = گسترش
+collapse = جمع کردن
+show = نمایش
+hide = مخفی کردن
+enable = فعال کردن
+disable = غیرفعال کردن
+
+# ──────────────────────────────────────────────
+# Table / list
+# ──────────────────────────────────────────────
+row = ردیف
+column = ستون
+first = اول
+last = آخر
+page = صفحه
+of = از
+total = مجموع
+count = تعداد
+items = موارد
+rows = ردیف‌ها
+columns = ستون‌ها
+no_data = بدون داده
+
+# ──────────────────────────────────────────────
+# View / layout
+# ──────────────────────────────────────────────
+zoom_in = بزرگنمایی
+zoom_out = کوچکنمایی
+full_screen = تمام صفحه
+minimise = کوچک کردن
+maximise = بزرگ کردن
+restore = بازگردانی
+tabs = زبانه‌ها
+list_view = نمای لیستی
+grid_view = نمای شبکه‌ای
+details = جزئیات
+preview = پیش‌نمایش
+
+# ──────────────────────────────────────────────
+# Text formatting
+# ──────────────────────────────────────────────
+bold = برجسته
+italic = مورب
+underline = زیرخط
+strikethrough = خط‌خورده
+align_left = راست‌چین
+align_centre = وسط‌چین
+align_right = چپ‌چین
+font = فونت
+font_size = اندازه فونت
+
+# ──────────────────────────────────────────────
+# Confirmation prompts
+# ──────────────────────────────────────────────
+are_you_sure = آیا مطمئن هستید؟
+confirm_delete = آیا مطمئن هستید که می‌خواهید این را حذف کنید؟
+confirm_overwrite = این فایل از قبل وجود دارد. آیا می‌خواهید آن را بازنویسی کنید؟
+confirm_exit = تغییرات ذخیره نشده دارید. با این حال خارج شوید؟
+confirm_cancel = تغییرات دور انداخته شود؟
+
+# ──────────────────────────────────────────────
+# Time / date
+# ──────────────────────────────────────────────
+today = امروز
+yesterday = دیروز
+tomorrow = فردا
+now = الان
+never = هرگز
+always = همیشه
+start = شروع
+end = پایان
+
+# ──────────────────────────────────────────────
+# User / account
+# ──────────────────────────────────────────────
+profile = پروفایل
+account = حساب
+admin = مدیر
+user = کاربر
+guest = مهمان
+role = نقش
+permissions = دسترسی‌ها
+logout_ = خروج از حساب
+
+# ──────────────────────────────────────────────
+# Misc UI
+# ──────────────────────────────────────────────
+menu = منو
+toolbar = نوار ابزار
+sidebar = نوار جانبی
+status_bar = نوار وضعیت
+tooltip = راهنمای ابزار
+placeholder = جایگزین
+label = برچسب
+button = دکمه
+link = پیوند
+icon = آیکون
+image = تصویر
+separator = جداکننده
+spacer = فاصله‌گذار
+
+# ──────────────────────────────────────────────
+# Plural examples
+# ──────────────────────────────────────────────
+item_count = @count مورد
+file_count = @count فایل
+user_count = @count کاربر
+record_count = @count رکورد
+error_count = @count خطا
+warning_count = @count هشدار
+page_count = @count صفحه
+comment_count = @count نظر
+message_count = @count پیام
+notification_count = @count اعلان
+
+# ──────────────────────────────────────────────
+# Irregular plurals
+# ──────────────────────────────────────────────
+person_count = @count نفر
+person_count += @count نفر
+child_count = @count کودک
+child_count += @count کودک

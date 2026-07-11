@@ -1,0 +1,265 @@
+# id.i18n — Bahasa Indonesia terjemahan for Masque
+
+[locale]
+number_format = X,XXX.XX
+decimal_sep = .
+thousand_sep = ,
+date_format = DD/MM/YYYY
+time_format = HH:mm
+currency = Rp
+currency_pos = before
+list_sep = , 
+first_day_of_week = 1
+zero_is_plural = false
+text_dir = ltr
+
+[translations]
+
+# ──────────────────────────────────────────────
+# Tombol dialog
+# ──────────────────────────────────────────────
+ok = OK
+cancel = Batal
+yes = Ya
+no = Tidak
+apply = Terapkan
+close = Tutup
+save = Simpan
+save_as = Simpan Sebagai
+dont_save = Jangan Simpan
+discard = Buang
+delete = Hapus
+remove = Hapus
+edit = Edit
+copy = Salin
+paste = Tempel
+cut = Potong
+undo = Urungkan
+redo = Ulangi
+retry = Coba Lagi
+abort = Batalkan
+ignore = Abaikan
+continue_ = Lanjutkan
+finish = Selesai
+next = Selanjutnya
+previous = Sebelumnya
+back = Kembali
+forward = Maju
+
+# ──────────────────────────────────────────────
+# Operasi berkas
+# ──────────────────────────────────────────────
+open = Buka
+new = Baru
+create = Buat
+import_ = Impor
+export = Ekspor
+upload = Unggah
+download = Unduh
+browse = Telusuri
+find = Cari
+replace = Ganti
+
+# ──────────────────────────────────────────────
+# Navigasi
+# ──────────────────────────────────────────────
+home = Beranda
+refresh = Segarkan
+reload = Muat Ulang
+search = Cari
+help = Bantuan
+about = Tentang
+preferences = Preferensi
+settings = Pengaturan
+exit = Keluar
+quit = Keluar
+
+# ──────────────────────────────────────────────
+# Label formulir
+# ──────────────────────────────────────────────
+name = Nama
+email = Surel
+password = Kata sandi
+username = Nama pengguna
+subject = Subjek
+message = Pesan
+comment = Komentar
+title = Judul
+description = Deskripsi
+author = Penulis
+date = Tanggal
+time = Waktu
+url = URL
+phone = Telepon
+address = Alamat
+city = Kota
+county = Kabupaten
+country = Negara
+postcode = Kode pos
+notes = Catatan
+
+# ──────────────────────────────────────────────
+# Aksi formulir
+# ──────────────────────────────────────────────
+submit = Kirim
+reset = Atur Ulang
+search_ = Cari
+subscribe = Berlangganan
+unsubscribe = Berhenti Berlangganan
+register = Daftar
+login = Masuk
+logout = Keluar
+sign_up = Daftar
+sign_in = Masuk
+forgot_password = Lupa Kata Sandi
+
+# ──────────────────────────────────────────────
+# Pesan status
+# ──────────────────────────────────────────────
+success = Berhasil
+error = Galat
+warning = Peringatan
+info = Informasi
+loading = Memuat
+please_wait = Mohon Tunggu
+done = Selesai
+saved = Tersimpan
+unsaved_changes = Perubahan Tersimpan
+no_results = Tidak Ada Hasil
+empty = Kosong
+none = Tidak Ada
+all = Semua
+selected = Dipilih
+
+# ──────────────────────────────────────────────
+# Operasi data
+# ──────────────────────────────────────────────
+add = Tambah
+update = Perbarui
+sort = Urutkan
+filter = Filter
+group = Kelompokkan
+select_all = Pilih Semua
+deselect_all = Batal Pilih Semua
+expand = Perluas
+collapse = Ciutkan
+show = Tampilkan
+hide = Sembunyikan
+enable = Aktifkan
+disable = Nonaktifkan
+
+# ──────────────────────────────────────────────
+# Tabel / Daftar
+# ──────────────────────────────────────────────
+row = Baris
+column = Kolom
+first = Pertama
+last = Terakhir
+page = Halaman
+of = dari
+total = Total
+count = Jumlah
+items = Item
+rows = Baris
+columns = Kolom
+no_data = Tidak Ada Data
+
+# ──────────────────────────────────────────────
+# Tampilan / Tata Letak
+# ──────────────────────────────────────────────
+zoom_in = Perbesar
+zoom_out = Perkecil
+full_screen = Layar Penuh
+minimise = Perkecil
+maximise = Perbesar
+restore = Pulihkan
+tabs = Tab
+list_view = Tampilan Daftar
+grid_view = Tampilan Kotak
+details = Rincian
+preview = Pratinjau
+
+# ──────────────────────────────────────────────
+# Pemformatan teks
+# ──────────────────────────────────────────────
+bold = Tebal
+italic = Miring
+underline = Garis bawah
+strikethrough = Coret
+align_left = Rata Kiri
+align_centre = Rata Tengah
+align_right = Rata Kanan
+font = Huruf
+font_size = Ukuran Huruf
+
+# ──────────────────────────────────────────────
+# Prompt konfirmasi
+# ──────────────────────────────────────────────
+are_you_sure = Apakah Anda yakin?
+confirm_delete = Apakah Anda yakin ingin menghapus ini?
+confirm_overwrite = Berkas ini sudah ada. Timpa?
+confirm_exit = Anda memiliki perubahan yang belum disimpan. Tetap keluar?
+confirm_cancel = Buang perubahan?
+
+# ──────────────────────────────────────────────
+# Waktu / tanggal
+# ──────────────────────────────────────────────
+today = Hari ini
+yesterday = Kemarin
+tomorrow = Besok
+now = Sekarang
+never = Tidak Pernah
+always = Selalu
+start = Mulai
+end = Selesai
+
+# ──────────────────────────────────────────────
+# Pengguna / Akun
+# ──────────────────────────────────────────────
+profile = Profil
+account = Akun
+admin = Admin
+user = Pengguna
+guest = Tamu
+role = Peran
+permissions = Izin
+logout_ = Keluar
+
+# ──────────────────────────────────────────────
+# UI lainnya
+# ──────────────────────────────────────────────
+menu = Menu
+toolbar = Bilah Alat
+sidebar = Bilah Sisi
+status_bar = Bilah Status
+tooltip = Tooltip
+placeholder = Placeholder
+label = Label
+button = Tombol
+link = Tautan
+icon = Ikon
+image = Gambar
+separator = Pemisah
+spacer = Spasi
+
+# ──────────────────────────────────────────────
+# Bentuk jamak — Bahasa Indonesia tidak memiliki bentuk jamak
+# ──────────────────────────────────────────────
+item_count = @count item
+file_count = @count berkas
+user_count = @count pengguna
+record_count = @count catatan
+error_count = @count galat
+warning_count = @count peringatan
+page_count = @count halaman
+comment_count = @count komentar
+message_count = @count pesan
+notification_count = @count notifikasi
+
+# ──────────────────────────────────────────────
+# Bentuk jamak tidak beraturan
+# ──────────────────────────────────────────────
+person_count = @count orang
+person_count += @count orang
+child_count = @count anak
+child_count += @count anak

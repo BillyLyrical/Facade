@@ -1,0 +1,265 @@
+# es-MX.i18n — Mexican Spanish phrases for Masque i18n
+
+[locale]
+number_format = X,XXX.XX
+decimal_sep = .
+thousand_sep = ,
+date_format = DD/MM/YYYY
+time_format = HH:mm
+currency = MN$
+currency_pos = before
+list_sep = ,
+first_day_of_week = 1
+zero_is_plural = true
+text_dir = ltr
+
+[translations]
+
+# ──────────────────────────────────────────────
+# Dialog buttons
+# ──────────────────────────────────────────────
+ok = Órale
+cancel = No manches
+yes = Sí
+no = No
+apply = Aplicar
+close = Cerrar
+save = Guardar
+save_as = Guardar como
+dont_save = No guardar
+discard = Descartar
+delete = Quitar
+remove = Remover
+edit = Editar
+copy = Copiar
+paste = Pegar
+cut = Cortar
+undo = Deshacer
+redo = Rehacer
+retry = Reintentar
+abort = Abortar
+ignore = Ignorar
+continue_ = Continuar
+finish = Terminar
+next = Siguiente
+previous = Anterior
+back = Atrás
+forward = Adelante
+
+# ──────────────────────────────────────────────
+# File operations
+# ──────────────────────────────────────────────
+open = Abrir
+new = Nuevo
+create = Crear
+import_ = Importar
+export = Exportar
+upload = Subir
+download = Descargar
+browse = Explorar
+find = Buscar
+replace = Reemplazar
+
+# ──────────────────────────────────────────────
+# Navigation
+# ──────────────────────────────────────────────
+home = Inicio
+refresh = Actualizar
+reload = Recargar
+search = Buscar
+help = Ayuda
+about = Acerca de
+preferences = Preferencias
+settings = Configuración
+exit = Salir
+quit = Me voy
+
+# ──────────────────────────────────────────────
+# Form labels
+# ──────────────────────────────────────────────
+name = Nombre
+email = Correo electrónico
+password = Contraseña
+username = Nombre de usuario
+subject = Asunto
+message = Mensaje
+comment = Comentario
+title = Título
+description = Descripción
+author = Autor
+date = Fecha
+time = Hora
+url = URL
+phone = Teléfono
+address = Dirección
+city = Ciudad
+county = Condado
+country = País
+postcode = Código postal
+notes = Notas
+
+# ──────────────────────────────────────────────
+# Form actions
+# ──────────────────────────────────────────────
+submit = Enviar
+reset = Restablecer
+search_ = Buscar
+subscribe = Suscribir
+unsubscribe = Cancelar suscripción
+register = Registrar
+login = Iniciar sesión
+logout = Cerrar sesión
+sign_up = Registrarse
+sign_in = Iniciar sesión
+forgot_password = Olvidé mi contraseña
+
+# ──────────────────────────────────────────────
+# Status messages
+# ──────────────────────────────────────────────
+success = Éxito
+error = No mames
+warning = Cuidado
+info = Info
+loading = Cargando
+please_wait = Por favor espera
+done = Listo
+saved = Guardado
+unsaved_changes = Cambios no guardados
+no_results = Sin resultados
+empty = Vacío
+none = Ninguno
+all = Todos
+selected = Seleccionado
+
+# ──────────────────────────────────────────────
+# Data operations
+# ──────────────────────────────────────────────
+add = Agregar
+update = Actualizar
+sort = Ordenar
+filter = Filtrar
+group = Agrupar
+select_all = Seleccionar todo
+deselect_all = Deseleccionar todo
+expand = Expandir
+collapse = Contraer
+show = Mostrar
+hide = Ocultar
+enable = Habilitar
+disable = Deshabilitar
+
+# ──────────────────────────────────────────────
+# Table / list
+# ──────────────────────────────────────────────
+row = Fila
+column = Columna
+first = Primero
+last = Último
+page = Página
+of = de
+total = Total
+count = Cuenta
+items = Elementos
+rows = Filas
+columns = Columnas
+no_data = Sin datos
+
+# ──────────────────────────────────────────────
+# View / layout
+# ──────────────────────────────────────────────
+zoom_in = Acercar
+zoom_out = Alejar
+full_screen = Pantalla completa
+minimise = Minimizar
+maximise = Maximizar
+restore = Restaurar
+tabs = Pestañas
+list_view = Vista de lista
+grid_view = Vista de cuadrícula
+details = Detalles
+preview = Vista previa
+
+# ──────────────────────────────────────────────
+# Text formatting
+# ──────────────────────────────────────────────
+bold = Negrita
+italic = Cursiva
+underline = Subrayado
+strikethrough = Tachado
+align_left = Alinear a la izquierda
+align_centre = Centrar
+align_right = Alinear a la derecha
+font = Fuente
+font_size = Tamaño de fuente
+
+# ──────────────────────────────────────────────
+# Confirmation prompts
+# ──────────────────────────────────────────────
+are_you_sure = ¿Estás seguro?
+confirm_delete = ¿Estás seguro de que quieres eliminar esto?
+confirm_overwrite = Este archivo ya existe. ¿Sobrescribir?
+confirm_exit = Tienes cambios no guardados. ¿Salir de todos modos?
+confirm_cancel = ¿Descartar cambios?
+
+# ──────────────────────────────────────────────
+# Time / date
+# ──────────────────────────────────────────────
+today = Hoy
+yesterday = Ayer
+tomorrow = Mañana
+now = Ahora
+never = Nunca
+always = Siempre
+start = Inicio
+end = Fin
+
+# ──────────────────────────────────────────────
+# User / account
+# ──────────────────────────────────────────────
+profile = Perfil
+account = Cuenta
+admin = Administrador
+user = Usuario
+guest = Invitado
+role = Rol
+permissions = Permisos
+logout_ = Cerrar sesión
+
+# ──────────────────────────────────────────────
+# Misc UI
+# ──────────────────────────────────────────────
+menu = Menú
+toolbar = Barra de herramientas
+sidebar = Barra lateral
+status_bar = Barra de estado
+tooltip = Tooltip
+placeholder = Marcador de posición
+label = Etiqueta
+button = Botón
+link = Enlace
+icon = Icono
+image = Imagen
+separator = Separador
+spacer = Espaciador
+
+# ──────────────────────────────────────────────
+# Plural examples — regular plurals use plain = with (s) suffix
+# ──────────────────────────────────────────────
+item_count = @count elemento(s)
+file_count = @count archivo(s)
+user_count = @count usuario(s)
+record_count = @count registro(s)
+error_count = @count error(es)
+warning_count = @count advertencia(s)
+page_count = @count página(s)
+comment_count = @count comentario(s)
+message_count = @count mensaje(s)
+notification_count = @count notificación(es)
+
+# ──────────────────────────────────────────────
+# Irregular plurals — = is base/singular, += is irregular plural
+# ──────────────────────────────────────────────
+person_count = @count persona
+person_count += @count personas
+child_count = @count niño
+child_count += @count niños
