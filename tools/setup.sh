@@ -109,12 +109,13 @@ fi
 if [ "$MASQUE_HOME" = "$HOME/.masque" ] || [ "$MASQUE_HOME" = "${HOME}/.masque" ]; then
 	SVC_DIR="$HOME/.config/systemd/user"
 	mkdir -p "$SVC_DIR"
-	REPO_DIR="$(cd "$(dirname "$0")" && pwd)"
+	REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 	SRC_SVC="$REPO_DIR/masque/masqued.service"
 	if [ -f "$SRC_SVC" ]; then
 		cp "$SRC_SVC" "$SVC_DIR/masqued.service"
 		if command -v systemctl >/dev/null 2>&1; then
 			systemctl --user daemon-reload 2>/dev/null || true
+			systemctl --user import-environment DISPLAY WAYLAND_DISPLAY XDG_RUNTIME_DIR 2>/dev/null || true
 			echo "installed systemd service (run: systemctl --user enable --now masqued)"
 		fi
 	fi

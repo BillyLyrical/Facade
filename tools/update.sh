@@ -85,6 +85,7 @@ echo "  logs cleaned"
 
 # --- restart ---
 echo "starting masqued..."
+systemctl --user import-environment DISPLAY WAYLAND_DISPLAY 2>/dev/null || true
 systemctl --user start masqued 2>/dev/null || {
     LD_LIBRARY_PATH="$MASQUE_HOME/lib" setsid "$BIN_DIR/masqued" </dev/null >/dev/null 2>&1 &
     sleep 1
