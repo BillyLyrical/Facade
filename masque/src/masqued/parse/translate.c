@@ -14,7 +14,7 @@
 #define WIDGET_BLUEPRINT -1
 #endif
 #ifndef WIDGET_TRANSLATE
-#define WIDGET_TRANSLATE 0
+#define WIDGET_TRANSLATE 32
 #endif
 
 /* Find the Translate block in the tree and build a simple key->value map */
@@ -72,8 +72,12 @@ static void collect_translations(const MasqueTree *tree, uint32_t node_idx, Tran
 	if (node->opcode == WIDGET_TRANSLATE) {
 		for (uint32_t i = 0; i < tree->prop_count; i++) {
 			const MasqueProperty *prop = &tree->props[i];
-			if (prop->node_idx == node_idx && prop->val.type == MASQUE_VAL_STRING && prop->val.as.s)
-				trans_map_add(map, prop->val.as.s, prop->val.as.s);
+			if (prop->node_idx == node_idx && prop->val.type == MASQUE_VAL_STRING && prop->val.as.s) {
+				/* val.as.s is compound: "key\0value" */
+				const char *key = prop->val.as.s;
+				const char *val = key + strlen(key) + 1;
+				trans_map_add(map, key, val);
+			}
 		}
 	}
 

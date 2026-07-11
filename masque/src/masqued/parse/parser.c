@@ -249,6 +249,26 @@ static int parse_value(Parser *p, MasqueValue *out) {
 			return 0;
 		}
 		return 1;
+	} else if (c == '@') {
+		/* Translation key reference: @key_name */
+		scanner_advance(&p->scanner);  /* consume @ */
+		char key[128];
+		int klen = 0;
+		while (klen < 127 && (isalnum((unsigned char)scanner_peek(&p->scanner)) || scanner_peek(&p->scanner) == '_'))
+			key[klen++] = scanner_advance(&p->scanner);
+		key[klen] = '\0';
+		if (klen == 0) {
+			parser_error(p, "expected key name after @");
+			return 0;
+		}
+		/* Store as "@key_name" string — translate pass replaces it */
+		char *s = malloc(klen + 2);  /* @ + key + NUL */
+		if (!s) { parser_error(p, "out of memory"); return 0; }
+		s[0] = '@';
+		memcpy(s + 1, key, klen + 1);
+		out->type = MASQUE_VAL_STRING;
+		out->as.s = s;
+		return 1;
 	} else {
 		parser_error(p, "expected value (string, number, bool)");
 		return 0;
@@ -315,6 +335,79 @@ static int parse_property(Parser *p, uint32_t node_idx) {
 	return !p->has_error;
 }
 
+/* --- Translate property parsing --- */
+/* @key("value") — stores as compound string "key\0value" */
+
+static int parse_translate_property(Parser *p, uint32_t node_idx) {
+	int line = p->scanner.line;
+	int col = p->scanner.col;
+
+	char name_buf[64];
+	int len = 0;
+	while (len < 63 && (isalnum((unsigned char)scanner_peek(&p->scanner)) || scanner_peek(&p->scanner) == '_'))
+		name_buf[len++] = scanner_advance(&p->scanner);
+	name_buf[len] = '\0';
+
+	if (len == 0) {
+		parser_error(p, "expected translate key name after @");
+		return 0;
+	}
+
+	scanner_skip_ws(&p->scanner);
+	if (scanner_peek(&p->scanner) != '(') {
+		parser_error(p, "expected '(' after translate key");
+		return 0;
+	}
+	scanner_advance(&p->scanner);
+	scanner_skip_ws(&p->scanner);
+
+	MasqueValue val = {0};
+	if (!parse_value(p, &val)) return 0;
+	if (val.type != MASQUE_VAL_STRING || !val.as.s) {
+		parser_error(p, "translate value must be a string");
+		return 0;
+	}
+
+	scanner_skip_ws(&p->scanner);
+	if (scanner_peek(&p->scanner) != ')') {
+		parser_error(p, "expected ')' after translate value");
+		return 0;
+	}
+	scanner_advance(&p->scanner);
+
+	/* Store as compound string: "key\0value" */
+	const char *value = val.as.s;
+	int vlen = (int)strlen(value);
+	char *compound = malloc(len + 1 + vlen + 1);
+	if (!compound) {
+		free((char *)value);
+		parser_error(p, "out of memory");
+		return 0;
+	}
+	memcpy(compound, name_buf, len);
+	compound[len] = '\0';
+	memcpy(compound + len + 1, value, vlen + 1);
+	free((char *)value);
+
+	/* Add property to tree */
+	uint32_t pidx = tree_add_prop(p);
+	if (pidx == UINT32_MAX) { free(compound); return 0; }
+	MasqueProperty *prop = &p->tree.props[pidx];
+	prop->opcode = 0;  /* unused for Translate blocks */
+	prop->val.type = MASQUE_VAL_STRING;
+	prop->val.as.s = compound;
+	prop->line = line;
+	prop->col = col;
+	prop->node_idx = node_idx;
+
+	MasqueNode *node = &p->tree.nodes[node_idx];
+	if (node->prop_count == 0)
+		node->prop_start = pidx;
+	node->prop_count++;
+
+	return !p->has_error;
+}
+
 /* --- Widget parsing --- */
 /* Widget -> Name '[' (property | widget)* ']' */
 
@@ -334,6 +427,11 @@ static uint32_t parse_widget(Parser *p) {
 	name_buf[len] = '\0';
 
 	int32_t wopcode = resolve_widget(name_buf, len);
+
+	/* Special case: Translate is not a spec widget, use opcode 32 */
+	if (wopcode == 0 && len == 9 && strcmp(name_buf, "Translate") == 0)
+		wopcode = 32;
+
 	if (wopcode == 0) {
 		parser_error(p, "unknown widget");
 		return UINT32_MAX;
@@ -367,6 +465,9 @@ static uint32_t parse_widget(Parser *p) {
 
 			if (num_children < 64)
 				child_indices[num_children++] = child_idx;
+		} else if (c == '@') {
+			scanner_advance(&p->scanner);  /* consume @ */
+			if (!parse_translate_property(p, node_idx)) return UINT32_MAX;
 		} else if (islower((unsigned char)c)) {
 			if (!parse_property(p, node_idx)) return UINT32_MAX;
 		} else {
