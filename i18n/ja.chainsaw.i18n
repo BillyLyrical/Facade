@@ -1,0 +1,262 @@
+# ja.chainsaw.i18n — 日本語チェンソーマン風翻訳ファイル
+# デンジ、パワー、早見アキが運営するソフト会社。混沌、暴力、でも somehow 愛らしい。
+
+[locale]
+number_format = X,XXX.XX
+decimal_sep = .
+thousand_sep = ,
+date_format = YYYY/MM/DD
+time_format = HH:mm
+currency = ¥
+currency_pos = before
+list_sep = 、
+first_day_of_week = 1
+zero_is_plural = true
+text_dir = ltr
+
+[translations]
+
+# ──────────────────────────────────────────────
+# ダイアログボタン
+# ──────────────────────────────────────────────
+ok = よし
+cancel = やめる
+yes = もちろん
+no = 嫌だ
+apply = 使うぜ
+close = 閉じろ
+save = 助ける
+save_as = 別名で助ける
+dont_save = 助けない
+discard = 捨てる
+delete = 消す
+remove = ぶっ壊す
+edit = 直せ
+copy = コピーするぜ
+paste = 張り付けろ
+cut = 切れ
+undo = 戻せ
+redo = やり直せ
+retry = もう一回だ
+abort = 中止しろ
+ignore = 無視しろ
+continue_ = まだやるぞ
+finish = 終わりだ
+next = 次だ
+previous = 前に戻れ
+back = 帰れ
+forward = 行け
+
+# ──────────────────────────────────────────────
+# ファイル操作
+# ──────────────────────────────────────────────
+open = 開け
+new = 新しいの作れ
+create = 作れ
+import_ = 取り込め
+export = 持ち出せ
+upload = アップしろ
+download = ダウンロードしろ
+browse = 見つけろ
+find = 探せ
+replace = ぶちかめ
+
+# ──────────────────────────────────────────────
+# ナビゲーション
+# ──────────────────────────────────────────────
+home = 拠点
+refresh = 更新しろ
+reload = 再読込だ
+search = 探せ
+help = 助けて
+about = 俺たちについて
+preferences = 好み
+settings = 設定
+exit = 逃げる
+quit = 諦める
+
+# ──────────────────────────────────────────────
+# フォームラベル
+# ──────────────────────────────────────────────
+name = 名前
+email = メール
+password = パスワード
+username = ユーザー名
+subject = 件名
+message = メッセージ
+comment = コメント
+title = タイトル
+description = 説明
+author = 作者
+date = 日付
+time = 時間
+url = URL
+phone = 電話
+address = 住所
+city = 市区町村
+county = 郡
+country = 国
+postcode = 郵便番号
+notes = メモ
+
+# ──────────────────────────────────────────────
+# フォームアクション
+# ──────────────────────────────────────────────
+submit = 投げろ
+reset = リセットだ
+search_ = 探せ
+subscribe = 登録しろ
+unsubscribe = 解約しろ
+register = 申込だ
+login = 入れ
+logout = 出ろ
+sign_up = 登録しろ
+sign_in = 入れ
+forgot_password = パスワード忘れたぜ
+
+# ──────────────────────────────────────────────
+# ステータスメッセージ
+# ──────────────────────────────────────────────
+success = 成功だぜ
+error = やばい
+warning = 気をつけろ
+info = 聞けよ
+loading = 準備中
+please_wait = 待てよ
+done = 終わった
+saved = 助けたぞ
+unsaved_changes = 保存してないぞ
+no_results = 何もねえ
+empty = からっぽ
+none = なし
+all = 全部
+selected = 選んだやつ
+
+# ──────────────────────────────────────────────
+# データ操作
+# ──────────────────────────────────────────────
+add = 足せ
+update = 更新しろ
+sort = 並べろ
+filter = 掃け
+group = 固めろ
+select_all = 全部選べ
+deselect_all = 全部外せ
+expand = 広げろ
+collapse = 折れ
+show = 見せろ
+hide = 隠せ
+enable = 起動しろ
+disable = 止めろ
+
+# ──────────────────────────────────────────────
+# テーブル / リスト
+# ──────────────────────────────────────────────
+row = 列
+column = 項目
+first = 最初
+last = 最後
+page = ページ
+of = ／
+total = 合計
+count = 数
+items = やつ
+rows = 行
+columns = 列
+no_data = データねえぞ
+
+# ──────────────────────────────────────────────
+# ビュー / レイアウト
+# ──────────────────────────────────────────────
+zoom_in = 拡大しろ
+zoom_out = 縮小しろ
+full_screen = 全画面だ
+minimise = 最小化しろ
+maximise = 最大化しろ
+restore = 元に戻せ
+tabs = タブ
+list_view = リスト表示
+grid_view = グリッド表示
+details = 詳細
+preview = プレビュー
+
+# ──────────────────────────────────────────────
+# テキスト書式
+# ──────────────────────────────────────────────
+bold = 太字
+italic = 斜体
+underline = 下線
+strikethrough = 打ち消し
+align_left = 左寄せ
+align_centre = 中央寄せ
+align_right = 右寄せ
+font = フォント
+font_size = 文字サイズ
+
+# ──────────────────────────────────────────────
+# 確認プロンプト
+# ──────────────────────────────────────────────
+are_you_sure = 本気か？
+confirm_delete = このやつ消してえのか？
+confirm_overwrite = このファイルは既に存在する。上書きしろか？
+confirm_exit = 保存してないぞ。それでも逃げるか？
+confirm_cancel = 変更を捨てるのか？
+
+# ──────────────────────────────────────────────
+# 日付 / 時間
+# ──────────────────────────────────────────────
+today = 今日
+yesterday = 昨日
+tomorrow = 明日
+now = 今すぐ
+never = 二度とねえ
+always = 常に
+start = 始めろ
+end = 終えろ
+
+# ──────────────────────────────────────────────
+# ユーザー / アカウント
+# ──────────────────────────────────────────────
+profile = プロフィール
+account = アカウント
+admin = 管理者
+user = ユーザー
+guest = 客
+role = 役割
+permissions = 権限
+logout_ = ログアウト
+
+# ──────────────────────────────────────────────
+# その他UI
+# ──────────────────────────────────────────────
+menu = メニュー
+toolbar = ツールバー
+sidebar = サイドバー
+status_bar = ステータスバー
+tooltip = ヒント
+placeholder = 入力例
+label = ラベル
+button = ボタン
+link = リンク
+icon = アイコン
+image = 画像
+separator = 区切り
+spacer = 間隔
+
+# ──────────────────────────────────────────────
+# プラural（日本語は複数形なし）
+# ──────────────────────────────────────────────
+item_count = @count 個のやつ
+file_count = @count 個のファイル
+user_count = @count 人のユーザー
+record_count = @count 件の記録
+error_count = @count 個のエラー
+warning_count = @count 件の警告
+page_count = @count ページ
+comment_count = @count 件のコメント
+message_count = @count 件のメッセージ
+notification_count = @count 件の通知
+person_count = @count 人
+person_count += @count 人
+child_count = @count 人のガキ
+child_count += @count 人のガキども
