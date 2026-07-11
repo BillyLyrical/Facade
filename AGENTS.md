@@ -15,7 +15,7 @@ Don't jump to solutions too quickly, instead   step back to consider the big pic
 
 A complex system that works is invariably found to have evolved from a simple system that worked.
 
-read masque/doc/AI_intro.md
+read masque/doc/ai_intro.md
 
 when you start a session note the codebases include files, so you have a rough idea of what hooks already exist.
 
