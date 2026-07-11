@@ -238,6 +238,148 @@ Use cases:
 
 NNG does the heavy lifting. We just need to configure it.
 
+## Network Boundaries
+
+Real networks are messy. QUIC uses UDP, and some firewalls block UDP entirely.
+
+| Boundary | Problem | Solution |
+|----------|---------|----------|
+| Corporate firewall | Blocks UDP | QUIC-over-TCP relay, or WebSocket tunnel |
+| NAT / CGNAT | UDP port mapping | QUIC connection migration handles rebinding |
+| Home dialup | Unreliable, NAT'd | QUIC loss recovery + relay server |
+| Container networking | Isolated network namespace | Expose port, or inter-container UDS |
+| Air-gapped | No internet | Local UDS only, no proxy |
+
+### Relay fallback
+
+When direct QUIC fails, traffic routes through a relay server that both
+sides can reach. The relay doesn't inspect content (encrypted), it just
+forwards packets.
+
+```
+Direct:    App ──QUIC──→ Facade                 (ideal)
+Relay:     App ──QUIC──→ Relay ──QUIC──→ Facade (firewall bypass)
+WebSocket: App ──WSS──→ Proxy ──WSS──→ Facade   (corporate proxy)
+```
+
+QUIC's connection migration handles network changes (WiFi → 4G) without
+reconnect. The connection ID is independent of IP address.
+
+### Every system needs masqued
+
+Every system that has an app needs masqued or a masqued proxy running.
+This is the deployment model:
+
+- **Full masqued**: app server, facade, broker — all local
+- **Masqued proxy**: no local apps, just routes remote connections
+- **Minimal masqued**: facade only, receives UI from remote masqued
+
+The proxy is lightweight — it's just routing and auth. A Raspberry Pi
+on a home network can run a masqued proxy that exposes all the household's
+services. A cloud VPS can run a masqued proxy that brokers connections
+between office and home.
+
+## The masque:// URI Scheme
+
+Like `http://` but for UIs instead of documents. Point a browser or facade
+at a `masque://` URI and the service appears on your screen.
+
+```
+masque://user@host:port/path/to/service
+```
+
+| Component | Meaning |
+|-----------|---------|
+| `masque://` | Protocol scheme |
+| `user` | Authentication identity |
+| `host:port` | Masqued instance address |
+| `/path/to/service` | App or surface identifier |
+
+### Examples
+
+```
+masque://alice@home.example.com:4433/lights
+masque://bob@office:4433/dashboard
+masque://admin@cloud:4433/music-rack
+masque://shared@lab:4433/classroom
+```
+
+### How it works
+
+1. User opens `masque://alice@home:4433/lights` on any device
+2. Local masqued proxy resolves the URI
+3. Connects to the remote masqued at `home:4433` via QUIC
+4. Authenticates as `alice` (pre-shared key or mTLS)
+5. Requests the `/lights` surface
+6. Remote masqued sends NEW_SURFACE with blueprint
+7. Local facade renders the UI
+8. User interacts — signals route back through the proxy chain
+
+The user doesn't need to know the transport, the auth mechanism, or
+the relay topology. `masque://user@host:port/service` is the address.
+The proxy handles everything else.
+
+### URI resolution — stateful sessions
+
+Unlike HTTP (stateless), masque is stateful. A URI connects to a running
+service, not a page. The service persists beyond any single connection.
+
+```
+masque://alice@home:4433/lights
+  → connect QUIC to home:4433
+  → authenticate as alice
+  → request service "lights"
+  → masqued: "lights" app already running?
+      yes → send MSG_RECONNECT with current state (var cache replay)
+      no  → spawn app, wait for REGISTER, send NEW_SURFACE
+  → facade renders, var cache syncs
+  → alice interacts
+```
+
+The app's lifecycle is independent of any facade. Multiple facades can
+connect to the same app. The URI opens a window into a living service.
+
+**Session states**:
+
+| State | What happens |
+|-------|-------------|
+| First connect | App starts, facade gets NEW_SURFACE, initial state |
+| Reconnect | App keeps running, facade reconnects, var cache replays |
+| Disconnect | Facade goes away, app keeps running. State preserved |
+| App crash | Masqued detects, notifies facade. Can auto-restart |
+
+The URI doesn't "load" anything. It connects to a running service.
+The service was started by someone (alice, admin, boot script).
+The URI is just a connection string.
+
+### URI in blueprints
+
+Apps can embed `masque://` URIs as links:
+
+```
+Link[
+    text("Open lights panel")
+    target_url("masque://alice@home:4433/lights")
+]
+```
+
+Clicking the link opens the remote surface. No install, no config.
+The proxy handles the connection.
+
+### URI in Var bindings
+
+Dynamic URIs built at runtime:
+
+```
+Entry[
+    placeholder("masque://user@host:port/service")
+    Var[ bind("connect_uri") ]
+    onchange("connect")
+]
+```
+
+User types a `masque://` URI, app connects to the remote service.
+
 ## What Needs to Change
 
 ### masqued
@@ -246,28 +388,80 @@ NNG does the heavy lifting. We just need to configure it.
 2. Add authentication handshake for remote connections
 3. Add remote access control (allowlist)
 4. Forward messages between local and remote transports (NNG does this)
+5. Relay mode — forward traffic between clients when direct QUIC fails
+6. `masque://` URI resolution — parse URI, resolve host, connect, auth
 
 ### Bind library
 
-5. Support `quic://` URIs in `masque_bind_connect()`
-6. No other changes — the library is already transport-agnostic
+7. Support `quic://` URIs in `masque_bind_connect()`
+8. No other changes — the library is already transport-agnostic
 
 ### Face library
 
-7. Support `quic://` URIs in `masque_face_connect()`
-8. No other changes
+9. Support `quic://` URIs in `masque_face_connect()`
+10. No other changes
+
+### Proxy
+
+11. Lightweight masqued mode — routing + auth, no local apps
+12. Relay fallback — forward encrypted packets between clients
+13. WebSocket transport fallback — for UDP-blocking firewalls
+14. Connection migration handling — QUIC connection ID persistence
 
 ### Config
 
-9. `quic_listen` — masqued's QUIC listen address
-10. `quic_key` — pre-shared key for authentication
-11. `remote` section — allowlist of authorized remote connections
+15. `quic_listen` — masqued's QUIC listen address
+16. `quic_key` — pre-shared key for authentication
+17. `remote` section — allowlist of authorized remote connections
+18. `relay` section — relay server configuration
+19. `websocket` section — WebSocket fallback configuration
 
 ### Security (v2)
 
-12. mTLS support — per-device certificates
-13. Certificate management — generate, rotate, revoke
-14. Audit logging — who connected when, from where
+20. mTLS support — per-device certificates
+21. Certificate management — generate, rotate, revoke
+22. Audit logging — who connected when, from where
+
+## Security Model
+
+The blueprint format is secure by design. A blueprint is declarative —
+it describes a layout, not code. No file access, no network calls, no
+system commands, no Turing completeness. The worst a malicious blueprint
+can do is be big and ugly.
+
+**Trust tiers**:
+
+| Tier | Source | Risk | Mitigation |
+|------|--------|------|------------|
+| Trusted | Local apps, known remotes | Low | Standard policies |
+| Unknown | `masque://` URI from untrusted source | Medium | Resource limits |
+| Blocked | Explicitly denied | None | Connection rejected |
+
+**Resource limits for untrusted sources**:
+
+```ini
+[proxy]
+max_windows_from_unknown = 3
+max_widgets_per_surface = 500
+max_surface_count = 5
+```
+
+A malicious blueprint from `MrEvil@BadPlace` can at most spawn 3 windows
+with 500 widgets each. No code execution, no filesystem access, no data
+exfiltration. The user sees an ugly UI and closes it. That's the worst
+case — cosmetic, not catastrophic.
+
+**Why this works**:
+
+- Blueprints are parsed and validated by masqued — not executed
+- Widgets render data, they don't run logic
+- Var bindings push data, not commands
+- Signals notify the app — the app decides what to do
+- The app is local and trusted (or remote and authenticated)
+- The facade is a renderer — it can't do anything the blueprint doesn't describe
+
+This is the fundamental security property: the GUI layer is inert.
+It can be ugly, but it cannot be harmful.
 
 ## Implementation
 
@@ -295,14 +489,29 @@ NNG does the heavy lifting. We just need to configure it.
 11. Verify var cache replay to remote facade
 12. Test seamless device migration
 
-### Phase 5: Access control
+### Phase 5: Relay and fallbacks
 
-13. Add remote allowlist to config
-14. Add groucho panel for managing remote access
-15. Audit logging for remote connections
+13. Implement relay mode in masqued
+14. Add WebSocket transport fallback
+15. Test relay traversal through firewalls
+16. Test connection migration across network changes
 
-### Phase 6: Production security
+### Phase 6: masque:// URI scheme
 
-16. mTLS support
-17. Certificate management
-18. Key rotation
+17. Parse `masque://user@host:port/path` URIs
+18. Resolve host, connect, authenticate
+19. Route to correct surface
+20. OS handler registration (xdg-mime for `masque://` on Linux)
+
+### Phase 7: Access control and proxy mode
+
+21. Add remote allowlist to config
+22. Add groucho panel for managing remote access
+23. Implement lightweight proxy-only mode (no local apps)
+24. Audit logging for remote connections
+
+### Phase 8: Production security
+
+25. mTLS support
+26. Certificate management
+27. Key rotation
