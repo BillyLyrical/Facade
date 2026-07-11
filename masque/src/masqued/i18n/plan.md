@@ -1,0 +1,587 @@
+# Plan: i18n System — Bulk Import, Pluralization, Interpolation
+
+## Overview
+
+Complete the i18n system with three additions:
+1. **Fix Translate block parsing** — `@key("value")` syntax doesn't parse today
+2. **Bulk import** — `.i18nz` zip files with key=value, English as pivot
+3. **Interpolation + pluralization** — `@var` in templates, `+` suffix for phrase-level plurals
+
+## Current State (broken)
+
+- `translate.c` has dead code: `WIDGET_TRANSLATE = 0` coincides with `WIDGET_END`
+- Parser rejects `@` in widget bodies ("unexpected character")
+- `collect_translations()` stores `(key, key)` — same string as both map key and value
+- `i18n.c` and `store.c` translation tables work fine — just nothing feeds them from Blueprints
+- No bulk import, no interpolation, no pluralization
+
+## Architecture
+
+Translation happens in masqued BEFORE tree reaches facade. Two layers:
+
+1. **Compile-time** (translate pass): `@key` -> resolved string from Translate block or store
+2. **Runtime** (facade): `@var` in resolved template -> variable value from app
+
+The i18n engine handles both: it resolves `@key` references, then interpolates `@var` variables using the app's current variable state.
+
+## Step 1: Fix Translate Block Parsing
+
+**Files:** `parser.c`, `translate.c`
+
+### Problem
+
+Parser at `parser.c:370` only accepts `islower(c)` for property names. `@` hits the else branch -> "unexpected character". The `@cancel("Annuler")` syntax from blueprint.md can't be parsed. `translate.c` is dead code.
+
+### Parser changes (`parser.c`)
+
+In the widget body loop (line 359-376), add `@` branch:
+
+```c
+} else if (c == '@') {
+    scanner_advance(&p->scanner);  /* consume @ */
+    if (!parse_property(p, node_idx)) return UINT32_MAX;
+```
+
+In `parse_property` — when called after consuming `@`, store as compound string:
+
+- `opcode = PROP_TEXT` (unused for Translate blocks, which are stripped)
+- `val.type = MASQUE_VAL_STRING`
+- `val.as.s = "cancel\0Annuler"` (key then value, double-null-terminated)
+
+The parser allocates `strlen(key) + 1 + strlen(value) + 1` bytes and copies both.
+
+### Translator changes (`translate.c`)
+
+Fix `collect_translations()` to split on embedded NUL:
+
+```c
+const char *key = prop->val.as.s;              /* "cancel" */
+const char *val = key + strlen(key) + 1;       /* "Annuler" */
+trans_map_add(map, key, val);
+```
+
+## Step 2: Pluralization
+
+### Design: phrase-level plural forms with `+=`
+
+One operator, two behaviors:
+
+| Syntax | Meaning | Engine behavior |
+|--------|---------|-----------------|
+| `key = value` | base/singular form | Engine handles `(s)` suffix automatically |
+| `key += value` | irregular plural form | Used when `(s)` suffix can't handle the word |
+
+**Automatic suffix for regular words (80%+ of English):**
+
+```
+item_count = @count item(s)
+```
+
+Engine at runtime:
+1. count == 1: strip `(s)` -> "1 item"
+2. count != 1: keep suffix -> "5 items"
+
+No DB lookup. Pure string logic.
+
+**Irregular plurals — `+=` marks the plural form:**
+
+Blueprint uses `text(@person_count)`. Import file defines:
+```
+person_count = @count person
+person_count += @count people
+item_count = @count item(s)
+hello = Hello
+```
+
+Engine at runtime:
+- `person_count` with count=1 → base form → "1 person"
+- `person_count` with count=5 → try `person_count+` → "5 people" (one DB lookup)
+- `item_count` with count=5 → `(s)` suffix → "5 items" (no DB lookup)
+- `hello` → "Hello" (no plural logic)
+
+`=` = base/singular form. `+=` = irregular plural form. That's it.
+
+### Why `+` suffix
+
+- `=` stores base form as symbol `key`
+- `+=` stores plural form as symbol `key+`
+- Single SQL query picks the right form via COALESCE
+- Compact, visually distinct, no collision risk
+- `+` is literal in SQLite — `strcmp` matches exactly
+
+### Lookup algorithm (single query, single result)
+
+The SQL picks the right form. Engine gets one row back.
+
+**count != 1** (needs plural check):
+```sql
+SELECT output_string FROM i18n
+WHERE symbol = (
+  SELECT COALESCE(
+    (SELECT symbol FROM i18n WHERE symbol = ?1 || '+' AND language = ?2),
+    ?1
+  )
+) AND language = ?2
+```
+COALESCE tries `key+` first, falls back to `key`. One row returned.
+
+**count == 1** (just base form):
+```sql
+SELECT output_string FROM i18n
+WHERE symbol = ?1 AND language = ?2
+```
+
+**count == 0** (check zero_is_plural):
+If zero_is_plural: use count != 1 query. Else: use count == 1 query.
+
+Engine logic:
+```
+resolve(key, count, store, lang):
+    if count == 1 or (count == 0 and not zero_is_plural):
+        template = query_one(key, lang)          // base form
+        return strip_suffix(template)            // strip (s) if present
+
+    // count != 1 (or zero with zero_is_plural)
+    template = query_with_plural(key, lang)      // one query, picks key+ or key
+    if template has (s) suffix:
+        return apply_suffix(template)             // regular plural
+    return template                               // irregular form (already correct)
+```
+
+**One query, one result.** SQL handles the `key+` fallback. Engine just applies `(s)` suffix logic.
+
+### Store storage
+
+`i18n` table rows — `+` is just part of the symbol name:
+
+```
+symbol            | language | output_string
+item_count        | en       | @count item(s)
+hello             | en       | Hello
+person_count      | en       | @count person     (from = line)
+person_count+     | en       | @count people     (from += line)
+child_count       | en       | @count child      (from = line)
+child_count+      | en       | @count children   (from += line)
+```
+
+### Import format
+
+One file per language inside the `.i18nz` zip:
+
+```
+# translations.txt — all translations for this language
+# Format: key = value (plain) or key += value (plural-aware)
+
+# Simple strings
+Hello = Bonjour
+Cancel = Annuler
+
+# Symbol references
+cancel = Annuler
+ok = D'accord
+
+# Simple plural — engine handles (s) automatically
+item_count = @count item(s)
+open_box = @count box(es)
+
+# Irregular plurals — = is base, += is plural form
+person_count = @count person
+person_count += @count people
+child_count = @count child
+child_count += @count children
+```
+
+No separate files. One file, one format, two operators.
+
+## Step 3: Interpolation
+
+**Syntax:** `@varname` inside a resolved template string. After the i18n engine resolves `@key` to a template, it scans the result for `@var` patterns and replaces them.
+
+**Broker-side interpolation (static):** If variable has a default (`Var[ bind("count") default("5") ]`), the Broker interpolates during the translate pass.
+
+**Runtime interpolation (dynamic):** The facade keeps templates and re-interpolates when variables change. Scans at on_done time for `@var` patterns.
+
+### Implementation
+
+Add `i18n_interpolate()` function:
+
+```c
+const char *i18n_interpolate(const char *template,
+                              const char **var_names, const char **var_vals,
+                              uint32_t var_count);
+```
+
+Replaces `@varname` with the corresponding value from the var map.
+
+## Step 4: Text Expansion Mitigation
+
+Two approaches for languages where translations are longer than English:
+
+1. **Translator awareness** — documentation recommends keeping translations within 130% of English length.
+
+2. **Scrolling Marquee widget** — future widget that scrolls text across a button/label when content overflows. Novel approach not common in mature GUI systems. Deferred to a later pass.
+
+## Step 5: Bulk Import
+
+### File format: `.i18nz` (zipped key=value)
+
+One zip file per target language. One `translations.txt` inside.
+
+```
+i18n-fr.i18nz
+└── translations.txt    <- all translations for this language
+```
+
+### Import module
+
+**New files:** `masque/src/masqued/i18n/import.h` + `masque/src/masqued/i18n/import.c`
+
+```c
+/* Parse a key=value file and load into store */
+int i18n_import_file(masque_store_t *store, const char *path,
+                     const char *src_lang, const char *dst_lang);
+
+/* Parse all files in a .i18nz zip */
+int i18n_import_zip(masque_store_t *store, const char *zip_path);
+
+/* Export store translations to a .i18nz zip */
+int i18n_export_zip(masque_store_t *store, const char *zip_path,
+                    const char *src_lang, const char *dst_lang);
+```
+
+Parser reads line by line:
+- Skip `#` comments and blank lines
+- `+=` line: split on `+=`, store as `key+` (plural form)
+- `=` line: split on `=`, store as `key` (base form)
+
+Zip reading: use miniz (single-file library, no deps) or system libz.
+
+### Admin command
+
+**New opcode:** `MSG_CMD_IMPORT_I18N` (61)
+
+Wire format:
+```
+[uint8 msg_type=61]
+[uint16 surface_id=0]
+[uint32 zip_len]
+[uint8[] zip_data]      # raw zip bytes
+```
+
+Handler in `admin_cmd.c`: writes zip to temp file, calls `i18n_import_zip()`, sends ACK with count of imported translations.
+
+### CLI utility
+
+**New file:** `masque/src/masqued/i18n/main.c`
+
+Standalone binary for batch import/export:
+```
+masque-i18n import --db ~/.masque/db/broker.db --file i18n-fr.i18nz
+masque-i18n export --db ~/.masque/db/broker.db --output i18n-fr.i18nz --lang fr
+masque-i18n list --db ~/.masque/db/broker.db --lang fr
+```
+
+Directly opens SQLite — no masqued daemon needed. Useful for offline preparation.
+
+### Groucho admin hooks
+
+Add Import/Export buttons to groucho admin blueprint. Import opens a file picker for `.i18nz`, sends `MSG_CMD_IMPORT_I18N` to masqued.
+
+## Step 6: Wire into Pipeline
+
+**File:** `masque/src/masqued/session.c`
+
+Current pipeline (line 413-426):
+```c
+masque_i18n_t *i18n = i18n_create(m->store);
+store_pref_get(m->store, f->face_type, "language", lang, sizeof(lang));
+i18n_set_target_lang(i18n, lang);
+i18n_translate_tree(i18n, tree);
+```
+
+After translation, scan the tree for `@var` patterns in string properties. For any Var bindings with defaults, interpolate those defaults into the template strings before emit. This gives the facade a "seed" string that it can re-interpolate when variables change.
+
+## Files to Create/Modify
+
+| File | Action | Purpose |
+|------|--------|---------|
+| `masque/src/masqued/parse/parser.c` | Modify | Handle `@` prefix in widget bodies |
+| `masque/src/masqued/parse/translate.c` | Modify | Fix key/value extraction, add interpolation |
+| `masque/src/masqued/i18n/import.h` | Create | Import/export API |
+| `masque/src/masqued/i18n/import.c` | Create | Zip parser + key=value reader |
+| `masque/src/masqued/i18n/main.c` | Create | CLI utility (standalone binary) |
+| `masque/src/masqued/i18n/Makefile` | Modify | Add import.o + masque-i18n target |
+| `masque/src/masqued/admin/admin_cmd.c` | Modify | Add MSG_CMD_IMPORT_I18N handler |
+| `masque/src/com/wire.h` | Modify | Add MSG_CMD_IMPORT_I18N opcode |
+| `bindings/c/masque/masque-bind.h` | Modify | Add masque_bind_cmd_import_i18n() |
+| `masque/doc/blueprint.md` | Modify | Update i18n docs with new syntax |
+
+## Verification
+
+1. **Parse test:** Blueprint with `Translate[ @cancel("Annuler") ]` parses without error
+2. **Translate test:** `text(@cancel)` in a Label resolves to "Annuler" when target=fr
+3. **Plural test:** `text(@items)` with template `@count item(s)` + count=1 -> "1 item", count=5 -> "5 items"
+4. **Plural + form test:** `@person_count` with count=5 -> looks up `person_count+` -> "5 people"
+5. **Import test:** Create .i18nz with fr translations, run `masque-i18n import`, verify store
+6. **Interpolation test:** Template `"Found @count items"` + var `count=5` -> "Found 5 items"
+7. **Integration test:** Start masqued, import translations, connect app with `@key` refs, verify facade receives translated text
+
+## Future: CLDR Integration
+
+CLDR (Unicode Common Locale Data Repository) is the industry standard database of plural rules per language. It defines plural categories (one, two, few, many, other) with mathematical conditions per language (e.g., Arabic uses `n==0 ? zero : n==1 ? one : n==2 ? two : n%100>=3 && n%100<=10 ? few : n%100>=11 ? many : other`).
+
+**When to add:** When Masque needs to support languages beyond English/French/German (which share the simple one/other split). Languages like Arabic (6 forms), Polish (4 forms), Japanese (1 form) need CLDR rules.
+
+**How to add:**
+1. Embed CLDR plural rules as a C lookup table (language code -> category function)
+2. Add `_few`, `_many`, `_two` suffix rows to i18n table
+3. Engine calls `plural_category(lang, count)` to select the right suffix
+4. Import files can use `key += value` with explicit category forms: `key_few += ...`
+
+The `+` suffix system extends naturally: `key+` for the basic plural, `key_few+` for additional categories. No schema change needed — just more rows with suffixed symbol names.
+
+## i18n Gotchas for Monolingual English Speakers
+
+Things that bite when you don't speak other languages:
+
+1. **UTF-8 passthrough** — The parser reads `isalpha()` which is ASCII-only. CJK/Arabic characters in string literals between quotes must pass through unchanged. The current scanner copies bytes between `"` delimiters without interpretation, so this likely works — but verify with a test: `Label[ text("日本語テスト") ]`.
+
+2. **Number formatting in `@var`** — When apps interpolate numbers, locale matters: `1,000.50` (US) vs `1.000,50` (Germany) vs `1 000,50` (France). The translation engine doesn't handle this — apps must format numbers per-locale before sending to `@var`. A future `i18n_format_number()` helper could use the locale setting.
+
+3. **Zero is plural in English** — "0 items" uses the plural form. The `(s)` suffix handles this correctly (0 != 1 → apply suffix → "items"). But CLDR defines `zero` as a separate category for languages like Arabic and Hebrew. Future CLDR integration handles this.
+
+4. **Missing translations** — The engine falls back to the original string when no translation is found. Should log a warning (once per missing key) so translators can identify gaps. Add `i18n_set_missing_fn()` callback for custom handling.
+
+5. **Same-language overrides** — Users can override translations within the same language (e.g., "Submit" → "Go!" for personal preference). The engine already supports this: if source_lang == target_lang, it still checks the translation table for overrides before returning the original.
+
+6. **Encoding of `.i18nz` files** — The translations.txt inside the zip MUST be UTF-8. The import parser should validate encoding and reject files with invalid UTF-8 sequences.
+
+## Fallback Chain
+
+Missing translations use a staged fallback. One SQL query, ordered by priority:
+
+```sql
+SELECT output_string FROM i18n
+WHERE symbol = ? AND language IN (?, ?, 'en', 'en-US')
+ORDER BY
+  CASE language
+    WHEN ? THEN 1     -- exact target (e.g., 'fr-CA')
+    WHEN ? THEN 2     -- base language (e.g., 'fr')
+    WHEN 'en' THEN 3  -- English
+    WHEN 'en-US' THEN 4  -- US English
+    ELSE 5
+  END
+LIMIT 1
+```
+
+Priority: exact locale → base language → English → original source string.
+
+The fallback chain in the i18n module:
+1. Look up `key` in target locale (e.g., `fr-CA`)
+2. Not found → look up in base language (e.g., `fr`)
+3. Not found → look up in English (`en`)
+4. Not found → return original string (no translation)
+
+This handles regional variants (fr-CA vs fr-FR) and missing translations gracefully.
+
+## Locale Formatting Keys (Section Headers)
+
+The `.i18nz` file uses `[locale]` and `[translations]` sections:
+
+```
+# translations.txt for French
+
+[locale]
+number_format = X,XXX.XX
+decimal_sep = ,
+thousand_sep = .
+date_format = DD/MM/YYYY
+currency = €
+currency_pos = after
+time_format = HH:mm
+list_sep = ,
+first_day_of_week = 1
+text_dir = ltr
+
+[translations]
+Hello = Bonjour
+Cancel = Annuler
+item_count = @count item(s)
+```
+
+### Parsing
+
+Two-pass over the same file:
+1. If line starts with `[`, read section name
+2. In `[locale]`: store key=value into `locale_config` table
+3. In `[translations]`: store into `i18n` table
+4. Default section is `[translations]` (lines before any section header)
+
+### Locale config keys
+
+| Key | Default (en) | Example (de) | Purpose |
+|-----|-------------|-------------|---------|
+| `number_format` | X,XXX.XX | X.XXX,XX | Number formatting pattern |
+| `decimal_sep` | . | , | Decimal separator |
+| `thousand_sep` | , | . | Thousands separator |
+| `date_format` | MM/DD/YYYY | DD.MM.YYYY | Date display format |
+| `time_format` | HH:mm | HH:mm | Time display format |
+| `currency` | $ | € | Currency symbol |
+| `currency_pos` | before | after | Symbol before/after amount |
+| `list_sep` | , | , | List separator (English uses ", " with space) |
+| `first_day_of_week` | 0 | 1 | 0=Sunday, 1=Monday |
+| `zero_is_plural` | true | true | Whether 0 is treated as plural (true) or singular (false) |
+| `text_dir` | ltr | ltr | Text direction (ltr/rtl) |
+
+### How facades use locale config
+
+Locale config is sent via the existing `MSG_CONFIG` (type 35) mechanism. The i18n module appends locale config to the stylesheet data. Facades that need number/date formatting read these values via `on_config` callback.
+
+Apps use locale config for `@var` interpolation:
+```c
+// App formats number per locale before sending to facade
+char buf[32];
+// Read locale config from masqued
+masque_bind_cmd_get_locale_config(b, "number_format", fmt, sizeof(fmt));
+// Format: 1234567.89 -> "1,234,567.89" (US) or "1.234.567,89" (DE)
+```
+
+## Special Cases Handled by Locale Config
+
+Beyond numbers, the `[locale]` section captures formatting rules that differ by language/region. These are all key=value pairs, no new parsing needed:
+
+**Number formatting:** `number_format`, `decimal_sep`, `thousand_sep`. Affects `@var` interpolation of numeric values.
+
+**Date/time formatting:** `date_format`, `time_format`. Apps format dates per-locale before sending to `@var`.
+
+**Currency:** `currency`, `currency_pos`. Symbol and position differ: `$100` (US) vs `100€` (France) vs `100 CHF` (Switzerland).
+
+**Text direction:** `text_dir = rtl` for Hebrew/Arabic. Facades mirror layout when set. Not MVP but the hook is there.
+
+**List separators:** `list_sep`. English: "red, blue, green". Japanese: "赤、青、緑" (no space). German: "rot, blau, grün".
+
+**Week start:** `first_day_of_week`. Sunday (US) vs Monday (Europe). Relevant for calendar widgets.
+
+**Collation/sorting:** Future. Locale-specific sort order (ä after a in German, after z in Swedish).
+
+**Formality level:** Future. Some languages have formal/informal registers (Sie/du in German, vous/tu in French). Could be a `formality = formal` key that selects different translation variants.
+
+All of these are just key=value pairs in `[locale]`. No new code per feature — the facade reads what it needs, ignores what it doesn't.
+
+## Updated Import API
+
+The import parser handles section headers:
+
+```c
+/* Parse a translations.txt file with [locale] and [translations] sections */
+int i18n_import_file(masque_store_t *store, const char *path,
+                     const char *src_lang, const char *dst_lang);
+
+/* Parse all files in a .i18nz zip */
+int i18n_import_zip(masque_store_t *store, const char *zip_path);
+
+/* Export store translations to a .i18nz zip */
+int i18n_export_zip(masque_store_t *store, const char *zip_path,
+                    const char *src_lang, const char *dst_lang);
+```
+
+Parser logic:
+```
+section = "translations"  // default
+for each line:
+    if line starts with "[":
+        section = extract_section_name(line)
+        continue
+    if line is blank or starts with "#":
+        continue
+    split on first "=" or "+=": key, op, value
+    if section == "locale":
+        store_config(store, key, value)
+    else if section == "translations":
+        store_i18n(store, key, lang, value)
+```
+
+### Export format
+
+Exported `.i18nz` includes both sections:
+
+```
+[locale]
+number_format = X,XXX.XX
+decimal_sep = ,
+...
+
+[translations]
+Hello = Bonjour
+...
+```
+
+This makes exported files self-contained — a translator can open one file and see everything.
+
+## `=` and `+=` Operator Semantics (summary)
+
+| File syntax | DB key | DB value | Meaning |
+|-------------|--------|----------|---------|
+| `key = value` | `key` | value | Base/singular form |
+| `key += value` | `key+` | value | Irregular plural form |
+
+### Import file example
+
+```
+# Plain — no plural logic
+Hello = Bonjour
+Cancel = Annuler
+
+# Simple plural — engine handles (s) automatically
+item_count = @count item(s)
+# DB: item_count → "@count item(s)"
+# count=1: "1 item", count=5: "5 items", count=0: "0 items"
+
+# Irregular plural — = is base, += is plural
+person_count = @count person
+person_count += @count people
+# DB: person_count → "@count person"
+# DB: person_count+ → "@count people"
+# count=1: "1 person", count=5: "5 people"
+```
+
+### Single-query lookup
+
+SQL picks the form, returns one row:
+```sql
+-- count != 1: prefer key+, fall back to key
+SELECT output_string FROM i18n
+WHERE symbol = (
+  SELECT COALESCE(
+    (SELECT symbol FROM i18n WHERE symbol = ?1 || '+' AND language = ?2),
+    ?1
+  )
+) AND language = ?2
+```
+
+### Zero handling
+
+Add `zero_is_plural` to `[locale]` section:
+
+```
+[locale]
+zero_is_plural = true
+```
+
+| Language | zero_is_plural | Example |
+|----------|---------------|---------|
+| English | true | "0 items" (plural form) |
+| French | true | "0 éléments" (plural form) |
+| German | true | "0 Elemente" (plural form) |
+| Arabic | false | "0 عنصر" (its own category) |
+| Japanese | N/A | No plural distinction at all |
+
+The engine checks `zero_is_plural` before applying suffix logic:
+- count == 0 AND zero_is_plural == true → apply `(s)` suffix (plural)
+- count == 0 AND zero_is_plural == false → use base form (singular)
+- count == 1 → always singular
+- count > 1 → always plural
+
+Default: `true` (matches English, French, German — the most common case for MVP).
+
+Future CLDR integration would set this per-language automatically.
