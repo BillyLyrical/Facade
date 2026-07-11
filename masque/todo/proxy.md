@@ -156,6 +156,81 @@ User → MSG_RECONNECT → AI Agent facade → works for 5 minutes
      → MSG_RECONNECT → User's facade → user sees results
 ```
 
+### 7. Agent-to-agent handoff
+
+Same mechanism, richer context. Agents need to know what was happening
+and why they're taking over. Humans look at the screen and figure it out.
+Agents need handoff notes.
+
+**Var cache** gives state. **Handoff notes** give intent.
+
+**Flow**:
+
+```
+Agent A (coding assistant)
+  → working on bug fix
+  → var cache: file_path="/src/main.c", line=42, status="debugging"
+  → hits a wall: "need to check database schema"
+  → writes handoff notes: "Bug in main.c:42, need to verify
+     DB schema matches expected format"
+  → disconnects
+  → masqued sends MSG_RECONNECT to Agent B (database specialist)
+  → Agent B receives var cache (state) + handoff notes (context)
+  → Agent B picks up: checks schema, finds mismatch, fixes it
+  → writes handoff notes: "Fixed schema in migration.sql"
+  → Agent A reconnects, continues
+```
+
+**The chain** — multiple agents pass the baton, each adding notes:
+
+```
+A: "Found bug in main.c:42, suspect DB schema mismatch"
+B: "Confirmed: migration.sql missing column 'priority'. Fixed."
+C: "Verified fix, all tests pass. Ready for user review."
+→ User sees: pre-filled review form, tests green, one click to approve
+```
+
+The user never saw the intermediate agents. They just see the result —
+pre-filled, pre-validated, ready to confirm.
+
+**Booking example**:
+
+```
+Agent browsing flights, filling form
+  → hits CAPTCHA or needs payment confirmation
+  → handoff notes: "Flights found, needs payment confirmation"
+  → User's facade reconnects
+  → User sees pre-filled booking form, confirms payment
+```
+
+**What handoff notes are**: Just a signal —
+`masque_bind_send_signal_string(b, "handoff_notes", "text...")`.
+The receiving agent reads them in its signal handler. No new protocol,
+just a convention: before disconnecting, write what you were doing
+and why you're handing off.
+
+**What transfers automatically** (existing mechanisms):
+
+| Piece | Mechanism |
+|-------|-----------|
+| App state | Var cache replay on MSG_RECONNECT |
+| Widget tree | Blueprint cached by masqued, re-sent with NEW_SURFACE |
+| Signal handlers | App-side, survive facade swap |
+| Task context | Handoff notes signal (new convention) |
+| Task history | Chain of previous handoff notes (optional) |
+
+**What doesn't transfer** (doesn't need to):
+
+| Piece | Why not |
+|-------|---------|
+| Agent memory | Each agent has its own context window |
+| Agent model | Different agents may use different LLMs |
+| Rendering state | Facades render independently |
+
+The app is the constant. Agents are temporary facades that come and go.
+The app keeps running, keeps its state, keeps its signal handlers.
+Agents read state (var cache), do work, write state, hand off.
+
 ## Security
 
 QUIC has TLS 1.3 mandatory encryption. All remote traffic is encrypted
