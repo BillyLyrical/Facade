@@ -97,6 +97,49 @@ struct masque_bind {
 - On reconnect, replay in insertion order. The new facade receives the
   exact same var state as the old facade had.
 - Cache is per-connection. New bind connection = empty cache.
+- Cache is continuous — updated on every `send_var()`, not just on
+  hot reload. This means crash recovery gets state replay for free.
+
+### Scalars only — no blobs
+
+The var cache holds scalar values: strings, ints, floats, bools.
+Typical entries are a few bytes each. A busy app might have 20-30
+vars — total cache size under 10KB. Trivial.
+
+Large data (images, videos, audio) must NOT be sent as var values.
+Instead, the app sends a **file path**:
+
+```c
+/* WRONG — blob over IPC, unbounded size */
+masque_bind_send_var_string(b, "hero", raw_image_bytes);
+
+/* RIGHT — path to file on disk */
+masque_bind_send_var_string(b, "hero_image", "/path/to/hero.png");
+```
+
+The path is cached (a string). The file stays on disk. On reconnect,
+the facade receives the path and re-reads the file itself. No blob
+transfer, no shared memory, no disk cache in the bind library.
+
+SHM was considered and rejected — `poll()` incompatibility makes it
+unusable with the current IPC architecture. File paths are the right
+abstraction: they work everywhere, cache cheaply, and keep the IPC
+layer lean.
+
+### Convention for large data
+
+| Data type | Send as var | Cache size |
+|-----------|-------------|------------|
+| Counter, status, text | Scalar value directly | bytes |
+| Image | File path string | ~40 bytes |
+| Video | File path string | ~40 bytes |
+| Audio | File path string | ~40 bytes |
+| Font | File path string | ~40 bytes |
+| Blueprint text | File path or inline | varies |
+
+The facade is responsible for reading files from disk when it receives
+a path. This is standard practice — facades already handle file I/O
+for fonts, images, and stylesheets.
 
 ## Wire Protocol
 
