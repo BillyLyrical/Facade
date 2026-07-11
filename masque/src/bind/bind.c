@@ -196,9 +196,15 @@ int masque_bind_register(masque_bind_t *b, const char *bp_name_or_text) {
 	int rc = ipc_client_send(b->conn, msg, msg_len);
 	free(msg);
 
-	if (rc == 0)
-		log_debug("bind: REGISTER sent, bp='%s'",
-		          bp_name_or_text ? bp_name_or_text : "(null)");
+	if (rc == 0) {
+		int is_text = bp_name_or_text && strchr(bp_name_or_text, '[');
+		if (is_text)
+			log_debug("bind: REGISTER sent, blueprint text (%zu bytes)",
+			          strlen(bp_name_or_text));
+		else
+			log_debug("bind: REGISTER sent, bp='%s'",
+			          bp_name_or_text ? bp_name_or_text : "(null)");
+	}
 	return rc == 0 ? 0 : MASQUE_BIND_ERR_SEND;
 }
 

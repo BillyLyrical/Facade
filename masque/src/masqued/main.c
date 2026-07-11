@@ -1,7 +1,6 @@
 /* main.c */
 /* masqued entry point */
 
-#define MASQUE_LOG_FILE
 #define _POSIX_C_SOURCE 200809L
 #include "masqued.h"
 #include "../log.h"
