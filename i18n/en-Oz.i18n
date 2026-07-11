@@ -23,61 +23,61 @@ no = Yeh nah
 apply = Chuck it on
 close = Shut it, mate
 save = Chuck it in
-save_as = Chuck it in somewhere else
+save_as = Save it as
 dont_save = Nah, stuff it
 discard = Chuck it out
 delete = Chuck it out
-remove = Get rid of it, mate
+remove = Get rid of it
 edit = Tweak it
 copy = Chuck a copy
 paste = Chuck it in here
 cut = Chop it out
-undo = Nah, take that back
+undo = Nah, undo that
 redo = Chuck it back on
-retry = Give it another crack
+retry = Give it a crack
 abort = Strewth, abort!
 ignore = Nah, leave it
 continue_ = Keep going, mate
-finish = She'll be right, she's done
+finish = She's done
 next = Righto, next
 previous = Go back a tick
 back = Chuck a U-ey
-forward = On ya bike, forward
+forward = On ya bike
 
 # File operations
-open = Crack it open, mate
-new = Start fresh, no worries
-create = Chuck one together
-import_ = Bring it in from overseas, mate
-export = Send it overseas, mate
-upload = Chuck it up on the net
-download = Pull it down off the net
-browse = Have a squiz through
+open = Crack it open
+new = Fresh start
+create = Chuck one up
+import_ = Bring it in
+export = Send it off
+upload = Chuck online
+download = Pull it down
+browse = Have a squiz
 find = Suss it out
 replace = Swap it round
 
 # Navigation
-home = Back to base, mate
-refresh = Give it a freshen up
-reload = Chuck it in again
+home = Back to base
+refresh = Freshen up
+reload = Chuck again
 search = Have a look-see
 help = Give us a hand
-about = Tell us about this thing, mate
-preferences = Sort out your preferences
-settings = Tweak the settings, mate
+about = Tell us about it
+preferences = Your prefs
+settings = Tweak settings
 exit = I'm off, chuck
-quit = Strewth, I'm done
+quit = Strewth, done
 
 # Form labels
-name = What ya called, mate
-email = The electronic mail thingy
-password = The secret word, mate
-username = Your handle, mate
-subject = The subject, no worries
+name = What ya called
+email = The email thing
+password = The secret word
+username = Your handle
+subject = The subject
 message = The message
-comment = Chuck in a comment, mate
+comment = Chuck a comment
 title = What it's called
-description = What it's all about
+description = What it's about
 author = Who done it
 date = The date
 time = The time
@@ -91,17 +91,17 @@ postcode = The postcode
 notes = Some notes, mate
 
 # Form actions
-submit = Chuck it in, mate
-reset = Start from scratch
+submit = Chuck it in
+reset = Start fresh
 search_ = Have a look-see
 subscribe = Sign us up, mate
-unsubscribe = Nah, we're done with that
+unsubscribe = Nah, bin it
 register = Put ya name down
 login = Let us in, mate
 logout = I'm off
-sign_up = Chuck ya name on the list
+sign_up = Put name down
 sign_in = Let us in, mate
-forgot_password = I've forgotten the secret word, mate
+forgot_password = Forgot the word
 
 # Status messages
 success = Too easy
@@ -111,73 +111,73 @@ info = Just so ya know
 loading = Hang on a tick
 please_wait = Hang tight, mate
 done = Too easy, mate
-saved = Chucked in, no worries
-unsaved_changes = There's stuff that ain't saved yet
+saved = All saved
+unsaved_changes = Not saved yet
 no_results = Nada, mate
 empty = Bugger all here
 none = Not a sausage
 all = Every last one
-selected = These ones are picked, mate
+selected = Picked ones
 
 # Data operations
 add = Chuck it in
-update = Give it an update, mate
-sort = Chuck it in order
-filter = Sift through it, mate
-group = Chuck these in groups
+update = Give an update
+sort = Chuck in order
+filter = Sift through
+group = Chuck in groups
 select_all = Grab the lot
-deselect_all = Let go of the lot, mate
+deselect_all = Let go of lot
 expand = Spread it out
-collapse = Squish it back together
-show = Chuck it on screen
-hide = Chuck it outta sight
+collapse = Squish it back
+show = Chuck on screen
+hide = Outta sight
 enable = Turn it on, mate
-disable = Turn it off, mate
+disable = Turn it off
 
 # Table / list
 row = A row
 column = A column
 first = The first one
-last = The last one, mate
+last = The last one
 page = A page
 of = of
 total = The total
 count = The count
-items = The bits and pieces
+items = The bits
 rows = Rows
 columns = Columns
 no_data = Bugger all here
 
 # View / layout
-zoom_in = Chuck it in closer
-zoom_out = Pull it back a bit
-full_screen = Full screen, mate
+zoom_in = Chuck closer
+zoom_out = Pull it back
+full_screen = Full screen
 minimise = Squish it down
-maximise = Make it full size, mate
-restore = Chuck it back how it was
+maximise = Make it full
+restore = Chuck it back
 tabs = The tabs
 list_view = List view, mate
 grid_view = Grid view, mate
 details = The full story
-preview = Have a quick squiz
+preview = A quick squiz
 
 # Text formatting
-bold = Make it bold, mate
+bold = Make it bold
 italic = Make it slanty
-underline = Underline it, mate
-strikethrough = Chuck a line through it
-align_left = Left-align it, mate
-align_centre = Chuck it in the middle
-align_right = Right-align it, mate
+underline = Underline it
+strikethrough = Line through it
+align_left = Left-align it
+align_centre = Chuck in middle
+align_right = Right-align it
 font = The font
-font_size = How big the letters are
+font_size = How big, mate
 
 # Confirmation prompts
 are_you_sure = Ya reckon, mate?
-confirm_delete = Ya wanna chuck this out for real?
-confirm_overwrite = This file's already there. Overwrite it?
-confirm_exit = Ya still got stuff that ain't saved. Bugger off anyway?
-confirm_cancel = Chuck the changes out?
+confirm_delete = Chuck this out?
+confirm_overwrite = Overwrite it?
+confirm_exit = Bugger off?
+confirm_cancel = Chuck changes?
 
 # Time / date
 today = Today, mate
@@ -195,8 +195,8 @@ account = Ya account
 admin = The boss
 user = A user, mate
 guest = A visitor, mate
-role = What ya do around here
-permissions = What ya can and can't do
+role = What ya do
+permissions = What ya can do
 logout_ = I'm off
 
 # Misc UI
@@ -205,7 +205,7 @@ toolbar = The toolbar
 sidebar = The side bit
 status_bar = The status bar
 tooltip = A helpful tip
-placeholder = A placeholder, mate
+placeholder = Type here, mate
 label = A label
 button = A button, mate
 link = A link
@@ -215,7 +215,7 @@ separator = A divider
 spacer = A gap
 
 # Plural examples
-item_count = @count bit(s) and piece(s)
+item_count = @count items
 file_count = @count file(s)
 user_count = @count user(s)
 record_count = @count record(s)

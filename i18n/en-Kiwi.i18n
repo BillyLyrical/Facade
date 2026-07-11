@@ -23,8 +23,8 @@ no = Nah
 apply = Chuck it on
 close = Shut it
 save = Chur
-save_as = Save as (yeah, nah)
-dont_save = Nah don't save it
+save_as = Save elsewhere
+dont_save = Don't save
 discard = Chuck it out
 delete = Toss it
 remove = Chuck it away
@@ -34,7 +34,7 @@ paste = Slap it down
 cut = Chop it out
 undo = Nah wait
 redo = Do it again
-retry = Give it another nudge
+retry = Another nudge
 abort = Give it a rest
 ignore = Leave it be
 continue_ = Keep going mate
@@ -46,7 +46,7 @@ forward = Move on
 
 # File operations
 open = Crack it open
-new = Brand spankin' new
+new = Brand new
 create = Whip one up
 import_ = Chuck it in
 export = Chuck it out
@@ -62,7 +62,7 @@ refresh = Give it a fizz
 reload = Chuck it again
 search = Have a nosey
 help = Give us a hand
-about = What's this about then
+about = What's this?
 preferences = What ya reckon
 settings = Tweak it
 exit = I'm off
@@ -70,14 +70,14 @@ quit = She'll be right
 
 # Form labels
 name = Dork
-email = Electronicky mail thing
+email = Email
 password = Secret word
-username = What ya call yaself
+username = Your handle
 subject = What's it about
 message = Have a yarn
 comment = Have your say
 title = What's it called
-description = Give us the rundown
+description = The rundown
 author = Who done it
 date = When
 time = What time
@@ -86,13 +86,13 @@ phone = The old blower
 address = Where ya live
 city = What town
 county = What district
-country = Where in the world
+country = Where ya from
 postcode = The number code
 notes = Jot it down
 
 # Form actions
 submit = Chuck it in
-reset = Start from scratch
+reset = Start fresh
 search_ = Have a squiz
 subscribe = Jump on board
 unsubscribe = Hop off
@@ -101,7 +101,7 @@ login = Come on in
 logout = See ya later
 sign_up = Chuck ya name on
 sign_in = Come on in then
-forgot_password = Forgot the secret word
+forgot_password = Lost the pass
 
 # Status messages
 success = All good mate
@@ -112,7 +112,7 @@ loading = Hang on a tick
 please_wait = Hang tight
 done = All good
 saved = Chucked in there
-unsaved_changes = Things not saved yet
+unsaved_changes = Not saved yet
 no_results = Nothing mate
 empty = Bare as
 none = Nada
@@ -121,10 +121,10 @@ selected = Picked
 
 # Data operations
 add = Chuck it in
-update = Give it a refresh
-sort = Chuck it in order
-filter = Chuck out the rubbish
-group = Chuck it in a bunch
+update = Refresh it
+sort = Chuck in order
+filter = Chuck rubbish
+group = Chuck in a bunch
 select_all = Grab the lot
 deselect_all = Nah, none of em
 expand = Chuck it out
@@ -151,21 +151,21 @@ no_data = Empty mate
 # View / layout
 zoom_in = Chuck it closer
 zoom_out = Chuck it further
-full_screen = The whole shebang
+full_screen = Full whack
 minimise = Chuck it down
 maximise = Chuck it up
 restore = Bring it back
 tabs = Tabs
 list_view = Line it up
-grid_view = Chuck it in a grid
+grid_view = Chuck in grid
 details = Give us the yarn
-preview = Have a squiz first
+preview = Squiz first
 
 # Text formatting
 bold = Make it loud
 italic = Make it fancy
-underline = Chuck a line under
-strikethrough = Chuck a line through
+underline = Line under
+strikethrough = Line through
 align_left = Chuck it left
 align_centre = Chuck it middle
 align_right = Chuck it right
@@ -173,11 +173,11 @@ font = What typeface
 font_size = How big
 
 # Confirmation prompts
-are_you_sure = Ya sure about that?
-confirm_delete = Ya wanna toss this? No coming back mate
-confirm_overwrite = This thing's already here. Overwrite it?
-confirm_exit = Ya got stuff not saved. Still wanna head off?
-confirm_cancel = Chuck the changes out?
+are_you_sure = Sure eh?
+confirm_delete = Toss this eh?
+confirm_overwrite = Overwrite eh?
+confirm_exit = Still going eh?
+confirm_cancel = Chuck changes?
 
 # Time / date
 today = Today
@@ -193,10 +193,10 @@ end = Wrap it up
 profile = Who ya are
 account = Your account
 admin = The boss
-user = The fella using it
+user = The fella
 guest = Just visitin'
 role = What ya do here
-permissions = What ya allowed to do
+permissions = What ya can do
 logout_ = See ya
 
 # Misc UI
@@ -207,7 +207,7 @@ status_bar = The bottom strip
 tooltip = Little pop up
 placeholder = Type here mate
 label = The tag
-button = The thing ya push
+button = The push bit
 link = The web link
 icon = The picture
 image = The picture

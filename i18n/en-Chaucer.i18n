@@ -25,7 +25,7 @@ no = Nay
 apply = Apply it
 close = Clooseth it
 save = Kepe this
-save_as = Kepe it as this
+save_as = Kepe as this
 dont_save = I nil it kepe
 discard = caste it awey
 delete = Do away
@@ -35,8 +35,8 @@ copy = Copye it
 paste = Sette it here
 cut = Cleave it
 undo = Undo this
-redo = Do it ones agayn
-retry = Assaye it agayn
+redo = Do it agayn
+retry = Assaye agayn
 abort = Leve this
 ignore = I nil take kepe
 continue_ = Forth withal
@@ -58,7 +58,7 @@ upload = Heve it up
 download = Draw it down
 browse = Loke aboute
 find = Finde it
-replace = Sette anothir in its stede
+replace = Sette in stede
 
 # ──────────────────────────────────────────────
 # Navigation
@@ -70,7 +70,7 @@ search = Serche it
 help = Helpeth me!
 about = Of this
 preferences = My choys
-settings = The ordenaunce of this place
+settings = The ordinaunce
 exit = I moot goon
 quit = I departe
 
@@ -80,22 +80,22 @@ quit = I departe
 name = Thy name
 email = Thy letter
 password = Thy secrete word
-username = Thy name in this place
+username = Thy name in this
 subject = The matere
 message = Thy wordes
 comment = Thy note
-title = The name of this writing
+title = The name of writ
 description = The telleing
 author = The writere
 date = The day
 time = The houre
-url = The address on the web
+url = The web address
 phone = The speking tube
 address = Thy dwellyng
 city = The goodly citee
 county = The shire
 country = The lond
-postcode = Thy code for the posts
+postcode = Code for posts
 notes = Thy notes
 
 # ──────────────────────────────────────────────
@@ -105,13 +105,13 @@ submit = Submitten it
 reset = Restoire it
 search_ = Serche
 subscribe = I wil subscriven
-unsubscribe = I wil unsobscriven
+unsubscribe = I nil subscriven
 register = Enrollen my name
 login = Lat me come in
 logout = I wil out
 sign_up = Writen my name
 sign_in = Lat me come in
-forgot_password = Allas, I haue forgoten my secrete word
+forgot_password = Allas, forgoten
 
 # ──────────────────────────────────────────────
 # Status messages
@@ -119,12 +119,12 @@ forgot_password = Allas, I haue forgoten my secrete word
 success = It is weel doon
 error = Wo is me!
 warning = Harke!
-info = Marketh this wel
+info = Marketh wel
 loading = Abideth
-please_wait = I yow preye, haue pacience
+please_wait = Haue pacience
 done = It is doon
 saved = It is sauf keped
-unsaved_changes = Ther ben chaunges nat saued
+unsaved_changes = Unsaved chaunges
 no_results = Naught appeereth
 empty = It is voide
 none = Nat a oon
@@ -134,12 +134,12 @@ selected = Chosen
 # ──────────────────────────────────────────────
 # Data operations
 # ──────────────────────────────────────────────
-add = Putte more thereto
+add = Putte more
 update = Amende this
 sort = Setten in ordre
-filter = Trien the chaff fro the corn
+filter = Trien the chaff
 group = Gaderen togider
-select_all = Chesen everich oon
+select_all = Chesen everich
 deselect_all = Leesen hem alle
 expand = Spreden it wyde
 collapse = Folde it agayn
@@ -168,38 +168,38 @@ no_data = Naught to shewe
 # View / layout
 # ──────────────────────────────────────────────
 zoom_in = Bring it nerer
-zoom_out = Putte it ferther
+zoom_out = Putte it fer
 full_screen = Al the screne
 minimise = Make it smal
 maximise = Make it greet
-restore = Restoire it as it was
-tabs = Dyuerse pages besiden
-list_view = A list to loke on
-grid_view = A gryd to loke on
+restore = Restoire it
+tabs = Dyuerse pages
+list_view = A list to loke
+grid_view = A gryd to loke
 details = The poyntes
 preview = A foretaste
 
 # ──────────────────────────────────────────────
 # Text formatting
 # ──────────────────────────────────────────────
-bold = Strengthe of lettere
+bold = Bold lettere
 italic = Leenynge lettere
-underline = Undrelyned lettere
-strikethrough = Smeten thurgh lettere
-align_left = At the lefte side
+underline = Undrelyned let
+strikethrough = Smeten thurgh
+align_left = At the lefte
 align_centre = In the mydle
-align_right = At the righte side
-font = The manere of letters
-font_size = The grete of the letters
+align_right = At the righte
+font = The manere
+font_size = Grete of lettres
 
 # ──────────────────────────────────────────────
 # Confirmation prompts
 # ──────────────────────────────────────────────
 are_you_sure = Artow soor?
-confirm_delete = Woltow this wel doon away?
-confirm_overwrite = This alredy is. Shal I write over it?
-confirm_exit = Thou hast thinges nat saued. Wiltow gon algate?
-confirm_cancel = Casten away thy chaunges?
+confirm_delete = Wiltow do away?
+confirm_overwrite = It alredy is?
+confirm_exit = Unsaued. Go gon?
+confirm_cancel = Cast away chaung
 
 # ──────────────────────────────────────────────
 # Time / date
@@ -218,19 +218,19 @@ end = The ende
 # ──────────────────────────────────────────────
 profile = Thy shewynge
 account = Thy rekenynge
-admin = The lord of this place
-user = Oon that vsith this
+admin = The lord here
+user = Oon that vsith
 guest = A gest among vs
 role = Thy degre
-permissions = That which is leveful to thee
+permissions = leveful to thee
 logout_ = I wil out
 
 # ──────────────────────────────────────────────
 # Misc UI
 # ──────────────────────────────────────────────
-menu = The bord of choys
-toolbar = The shelue of tool
-sidebar = The syde of the place
+menu = Bord of choys
+toolbar = Shelue of tool
+sidebar = The syde place
 status_bar = The tydinge bar
 tooltip = A whispered note
 placeholder = A place to fylle
@@ -250,7 +250,7 @@ file_count = @count writing(s)
 user_count = @count soule(s)
 record_count = @count record(s)
 error_count = @count harm(s)
-warning_count = @count warning(s)
+warning_count = @count warn(s)
 page_count = @count page(s)
 comment_count = @count note(s)
 message_count = @count tydinge(s)

@@ -22,10 +22,10 @@ ok = Shoot
 cancel = Forget it
 yes = Yup
 no = Naw
-apply = Stick it on there
+apply = Slap it on
 close = Shut it
 save = Hang onto that
-save_as = Save it somewhere else
+save_as = Save it fresh
 dont_save = Leave it be
 discard = Toss it
 delete = Toss it out
@@ -36,8 +36,8 @@ paste = Slap it on
 cut = Chop it
 undo = Take that back
 redo = Do it over
-retry = Give it another go
-abort = Call the whole thing off
+retry = Have another go
+abort = Call it off
 ignore = Pay it no mind
 continue_ = Keep on truckin'
 finish = Put a bow on it
@@ -50,7 +50,7 @@ forward = Onward
 # File operations
 # ──────────────────────────────────────────────
 open = Crack it open
-new = Brand spankin' new
+new = Brand new
 create = Cook up
 import_ = Bring it in
 export = Send it on out
@@ -63,40 +63,40 @@ replace = Swap it out
 # ──────────────────────────────────────────────
 # Navigation
 # ──────────────────────────────────────────────
-home = Back to the house
+home = Head on home
 refresh = Give it a shake
-reload = Load her up again
-search = Look around for it
-help = I reckon I can help
+reload = Fire her up
+search = Dig for it
+help = Lend a hand
 about = About this thing
 preferences = How I like it
-settings = The way things are
+settings = The setup
 exit = I'm headin' out
 quit = I'm done
 
 # ──────────────────────────────────────────────
 # Form labels
 # ──────────────────────────────────────────────
-name = What they call ya
+name = What folks call
 email = Electronic mail
 password = Secret word
 username = Your handle
 subject = What it's about
-message = What you got to say
+message = What to say
 comment = Your two cents
 title = What it's called
 description = What's goin' on
 author = Who done it
 date = What day it is
 time = What time it is
-url = That there web address
+url = That web link
 phone = The telephone
 address = Where you live
 city = The town
 county = The county
 country = The nation
 postcode = The zip code
-notes = What I wrote down
+notes = What I wrote
 
 # ──────────────────────────────────────────────
 # Form actions
@@ -109,38 +109,38 @@ unsubscribe = Take me off that
 register = Put my name down
 login = Let me in
 logout = I'm headin' out
-sign_up = Put me on the list
-sign_in = Let me in the door
-forgot_password = I forgot my secret word
+sign_up = Put me on
+sign_in = Let me in
+forgot_password = Where's my word
 
 # ──────────────────────────────────────────────
 # Status messages
 # ──────────────────────────────────────────────
-success = Well would ya look at that
-error = Well that ain't right
+success = Hot diggity
+error = That ain't right
 warning = Hold your horses
 info = Just so ya know
 loading = Gimme a sec
 please_wait = Hold on now
 done = All done
 saved = Put away safe
-unsaved_changes = You got changes that ain't saved
-no_results = Couldn't find a thing
-empty = Ain't nothin' here
+unsaved_changes = Ain't saved yet
+no_results = Nothin' found
+empty = Ain't nothin'
 none = Not a one
 all = Every last one
-selected = The ones I picked
+selected = My picks
 
 # ──────────────────────────────────────────────
 # Data operations
 # ──────────────────────────────────────────────
 add = Throw it in
-update = Give it a fresh coat
+update = Spruce it up
 sort = Put 'em in order
 filter = Sift through it
 group = Put 'em together
 select_all = Grab it all
-deselect_all = Leave none of 'em
+deselect_all = Unpick 'em
 expand = Open her up
 collapse = Shut her down
 show = Show it off
@@ -169,10 +169,10 @@ no_data = Nothin' here
 # ──────────────────────────────────────────────
 zoom_in = Get up close
 zoom_out = Back on up
-full_screen = The whole shebang
+full_screen = Whole shebang
 minimise = Shrink it down
 maximise = Make it big
-restore = Put it back like it was
+restore = Put it back
 tabs = The tabs
 list_view = Line 'em up
 grid_view = Lay it out
@@ -184,22 +184,22 @@ preview = Take a peek
 # ──────────────────────────────────────────────
 bold = Make it bold
 italic = Make it fancy
-underline = Put a line under it
+underline = Line under it
 strikethrough = Scratch it out
 align_left = Line it up left
 align_centre = Center it up
 align_right = Line it up right
-font = The writing style
-font_size = How big the letters are
+font = Letter style
+font_size = Letter size
 
 # ──────────────────────────────────────────────
 # Confirmation prompts
 # ──────────────────────────────────────────────
-are_you_sure = You sure about that?
-confirm_delete = You really wanna get rid of this?
-confirm_overwrite = This file's already here. Overwrite it?
-confirm_exit = You got stuff that ain't saved. Leave anyway?
-confirm_cancel = Throw away your changes?
+are_you_sure = You sure?
+confirm_delete = Toss it out?
+confirm_overwrite = Stomp on it?
+confirm_exit = Leave anyway?
+confirm_cancel = Scrap it all?
 
 # ──────────────────────────────────────────────
 # Time / date
@@ -208,10 +208,10 @@ today = Today
 yesterday = Yesterday
 tomorrow = Tomorrow
 now = Right now
-never = Ain't never happenin'
-always = Every single time
+never = Ain't never
+always = Every time
 start = Get her started
-end = The end of the road
+end = The end
 
 # ──────────────────────────────────────────────
 # User / account
@@ -220,9 +220,9 @@ profile = Your page
 account = Your account
 admin = The boss
 user = A user
-guest = Just passin' through
+guest = Just visitin'
 role = Your job
-permissions = What you're allowed to do
+permissions = Your rights
 logout_ = Sign out
 
 # ──────────────────────────────────────────────
@@ -237,7 +237,7 @@ placeholder = Where you type
 label = The label
 button = The button
 link = The link
-icon = The little picture
+icon = Tiny pic
 image = The picture
 separator = The divider
 spacer = The empty spot

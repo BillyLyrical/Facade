@@ -25,20 +25,20 @@ no = Nay
 apply = Pray, apply this
 close = Close it, I say
 save = Pray, keep this
-save_as = Pray, keep it thus
+save_as = Keep it thus
 dont_save = I'll not keep it
 discard = Cast it hence
-delete = Forsooth, cast it out
+delete = Cast it out
 remove = Away with it
-edit = I would amend this
+edit = I would amend
 copy = Make a copy
 paste = Set it here
 cut = Hark, sever it
 undo = Undo this deed
 redo = Once more, I say
-retry = I prithee, try again
-abort = Hold! Cease this!
-ignore = I'll take no heed
+retry = Try again, sir
+abort = Hold! Cease!
+ignore = I'll not heed
 continue_ = Prithee, proceed
 finish = 'Tis done
 next = Onward
@@ -56,21 +56,21 @@ import_ = Bring hither
 export = Send hence
 upload = Raise it up
 download = Draw it down
-browse = Peruse at leisure
-find = Seek and ye shall find
-replace = Put another in its stead
+browse = Peruse freely
+find = Seek and find
+replace = Put another here
 
 # ──────────────────────────────────────────────
 # Navigation
 # ──────────────────────────────────────────────
-home = To mine own chambers
-refresh = Make it new again
-reload = Prithee, fetch once more
-search = Prithee, search for it
+home = To mine own room
+refresh = Make it anew
+reload = Fetch once more
+search = Prithee, search
 help = Aid me, I pray!
-about = Pray, tell me of this
-preferences = My goodly preferences
-settings = The settings of this place
+about = Tell me of this
+preferences = My preferences
+settings = Settings herein
 exit = I must hence
 quit = I take my leave
 
@@ -80,52 +80,52 @@ quit = I take my leave
 name = Thy name
 email = Thy missive
 password = Thy secret word
-username = Thy name in this place
-subject = The matter thereof
+username = Thy name herein
+subject = The matter
 message = Thy words
 comment = Thy annotation
-title = The name of the piece
-description = The telling thereof
+title = The piece's name
+description = The telling
 author = The writer
 date = The day and date
 time = The hour
-url = The address on the web
-phone = The speaking tube
-address = Thy dwelling place
+url = The web address
+phone = Speaking tube
+address = Dwelling place
 city = The goodly city
 county = The shire
 country = The realm
-postcode = Thy postal cipher
+postcode = Postal cipher
 notes = Thy notes
 
 # ──────────────────────────────────────────────
 # Form actions
 # ──────────────────────────────────────────────
-submit = Prithee, submit this
-reset = Restore it to its former state
+submit = Submit this
+reset = Restore it
 search_ = Search, I say
-subscribe = I would subscribe
-unsubscribe = I would unsubscribe
+subscribe = I'd subscribe
+unsubscribe = I would unsub
 register = Enrol my name
 login = Let me enter
 logout = I would depart
 sign_up = Put down my name
-sign_in = Let me enter, I say
-forgot_password = Alas, I have forgot my secret word
+sign_in = Let me enter
+forgot_password = My word is lost!
 
 # ──────────────────────────────────────────────
 # Status messages
 # ──────────────────────────────────────────────
 success = 'Tis well done
-error = Zounds! An error!
+error = Zounds! Error!
 warning = Hark!
 info = Mark this well
 loading = I prithee wait
-please_wait = Prithee, patience
-done = All is well that ends well
+please_wait = Prithee, wait
+done = All done at last
 saved = 'Tis safely kept
-unsaved_changes = There be changes unsaved
-no_results = Nothing doth appear
+unsaved_changes = Changes unsaved
+no_results = Naught appears
 empty = 'Tis barren
 none = Not a one
 all = Every last one
@@ -135,17 +135,17 @@ selected = Chosen
 # Data operations
 # ──────────────────────────────────────────────
 add = Put more unto it
-update = Revise this matter
-sort = Put these in order
-filter = Sort the wheat from the chaff
-group = Gather these together
+update = Revise it
+sort = Put in order
+filter = Sort the wheat
+group = Gather these
 select_all = Choose every one
 deselect_all = Release them all
 expand = Unfold it wide
 collapse = Fold it back
 show = Prithee, show it
 hide = Conceal it hence
-enable = Give it leave to act
+enable = Give it leave
 disable = Stay its hand
 
 # ──────────────────────────────────────────────
@@ -153,11 +153,11 @@ disable = Stay its hand
 # ──────────────────────────────────────────────
 row = Line across
 column = Line down
-first = First among these
+first = First of these
 last = The very last
 page = This page
 of = of
-total = The sum total
+total = Sum total
 count = The tally
 items = These matters
 rows = Lines across
@@ -167,15 +167,15 @@ no_data = Naught to show
 # ──────────────────────────────────────────────
 # View / layout
 # ──────────────────────────────────────────────
-zoom_in = Bring it nearer
-zoom_out = Push it farther off
+zoom_in = Bring it near
+zoom_out = Push it far off
 full_screen = The whole stage
 minimise = Make it small
 maximise = Make it grand
-restore = Return it as it was
-tabs = Several pages side by side
-list_view = A list for viewing
-grid_view = A grid for viewing
+restore = Return as it was
+tabs = Pages abutting
+list_view = A list view
+grid_view = A grid view
 details = The particulars
 preview = A foretaste
 
@@ -183,23 +183,23 @@ preview = A foretaste
 # Text formatting
 # ──────────────────────────────────────────────
 bold = Bold lettering
-italic = Slanted lettering
-underline = Lettering beneath a line
-strikethrough = Lettering struck through
-align_left = Flush to the left
-align_centre = Centre upon the page
-align_right = Flush to the right
-font = The lettering style
-font_size = The size of the letters
+italic = Slanted type
+underline = Type beneath
+strikethrough = Struck through
+align_left = Flush to left
+align_centre = Centre on page
+align_right = Flush to right
+font = The lettering
+font_size = The letter size
 
 # ──────────────────────────────────────────────
 # Confirmation prompts
 # ──────────────────────────────────────────────
-are_you_sure = Art thou certain?
-confirm_delete = Wouldst thou truly cast this out?
-confirm_overwrite = This doth already exist. Shall I overwrite it?
-confirm_exit = Thou hast unsaved changes. Wilt thou leave regardless?
-confirm_cancel = Cast aside thy changes?
+are_you_sure = Art thou sure?
+confirm_delete = Cast this out?
+confirm_overwrite = Overwrite it?
+confirm_exit = Unsaved. Leave?
+confirm_cancel = Cast aside?
 
 # ──────────────────────────────────────────────
 # Time / date
@@ -207,7 +207,7 @@ confirm_cancel = Cast aside thy changes?
 today = This present day
 yesterday = The day that was
 tomorrow = The morrow
-now = At this very moment
+now = This very moment
 never = Nevermore
 always = For all time
 start = The beginning
@@ -216,31 +216,31 @@ end = The ending
 # ──────────────────────────────────────────────
 # User / account
 # ──────────────────────────────────────────────
-profile = Thy portrait and particulars
+profile = Thy portrait
 account = Thy reckoning
-admin = The lord of this domain
-user = One who useth this
-guest = A visitor among us
+admin = The lord herein
+user = One who useth
+guest = A visitor here
 role = Thy station
-permissions = What thou art permitted
+permissions = What thou mayst
 logout_ = I would depart
 
 # ──────────────────────────────────────────────
 # Misc UI
 # ──────────────────────────────────────────────
-menu = The board of choices
-toolbar = The shelf of instruments
-sidebar = The wing of the stage
+menu = Board of choices
+toolbar = Instrument shelf
+sidebar = The side wing
 status_bar = The tidings bar
 tooltip = A whispered note
 placeholder = A space reserved
 label = An inscription
-button = A pressable device
+button = Pressable thing
 link = A tie connecting
 icon = A likeness
 image = A picture
 separator = A divider
-spacer = A breathing space
+spacer = Breathing space
 
 # ──────────────────────────────────────────────
 # Plurals
@@ -252,7 +252,7 @@ record_count = @count record(s)
 error_count = @count mishap(s)
 warning_count = @count caution(s)
 page_count = @count page(s)
-comment_count = @count annotation(s)
+comment_count = @count annot.(s)
 message_count = @count missive(s)
 notification_count = @count tidings(s)
 person_count = @count person

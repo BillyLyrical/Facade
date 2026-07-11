@@ -199,9 +199,9 @@ font_size = Font Size
 # Confirmation prompts
 # ──────────────────────────────────────────────
 are_you_sure = Are you sure?
-confirm_delete = Are you sure you want to delete this?
-confirm_overwrite = This file already exists. Overwrite?
-confirm_exit = You have unsaved changes. Quit anyway?
+confirm_delete = Delete this?
+confirm_overwrite = Overwrite it?
+confirm_exit = Quit anyway?
 confirm_cancel = Discard changes?
 
 # ──────────────────────────────────────────────

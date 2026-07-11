@@ -18,229 +18,229 @@ text_dir = ltr
 # ──────────────────────────────────────────────
 # Dialog buttons
 # ──────────────────────────────────────────────
-ok = Very well, Jenkins
-cancel = That will not do at all
+ok = Very well, sir
+cancel = That will not do
 yes = Indeed, sir
-no = Most certainly not
-apply = Have it applied at once, Jenkins
-close = Close it, Jenkins
-save = Have this put away at once, Jenkins
-save_as = File it elsewhere, Jenkins
-dont_save = We shall not trouble ourselves with saving it
-discard = Dispose of it, Jenkins
-delete = Dispose of this immediately, Jenkins
-remove = Remove it forthwith, Jenkins
-edit = Make the necessary amendments, Jenkins
-copy = Have a copy made, Jenkins
-paste = Insert it here, Jenkins
-cut = Sever it, Jenkins
-undo = Reverse this at once, Jenkins
-redo = Do it again, Jenkins
-retry = Try once more, Jenkins
-abort = Abandon this entirely, Jenkins
-ignore = Pay it no mind whatsoever
+no = Certainly not
+apply = At once, Jenkins
+close = Shut it, Jenkins
+save = Put it away, sir
+save_as = File elsewhere
+dont_save = Shall not save
+discard = Discard it, sir
+delete = Dispose at once
+remove = Remove forthwith
+edit = Make amendments
+copy = Copy it, Jenkins
+paste = Insert here, sir
+cut = Sever it, sir
+undo = Reverse at once
+redo = Do it again, sir
+retry = Try once more
+abort = Abandon at once
+ignore = Pay it no mind
 continue_ = Proceed, Jenkins
-finish = That will be all, Jenkins
-next = The next matter, Jenkins
-previous = The one prior, Jenkins
-back = Return to the previous matter, Jenkins
+finish = That is all, sir
+next = The next matter
+previous = The one prior
+back = Return, Jenkins
 forward = Onward, Jenkins
 
 # ──────────────────────────────────────────────
 # File operations
 # ──────────────────────────────────────────────
-open = Open it at once, Jenkins
-new = A new one is required, Jenkins
-create = Have one created, Jenkins
-import_ = Bring it in, Jenkins
-export = Send it out, Jenkins
-upload = Have it raised up, Jenkins
-download = Have it drawn down, Jenkins
-browse = Survey the contents, Jenkins
-find = Locate it, Jenkins
-replace = Put a suitable replacement in its place, Jenkins
+open = Open at once
+new = A new one, sir
+create = Create one, sir
+import_ = Bring it in, sir
+export = Send it out, sir
+upload = Raise it up, sir
+download = Draw down, sir
+browse = Peruse, Jenkins
+find = Locate it, sir
+replace = Replace, Jenkins
 
 # ──────────────────────────────────────────────
 # Navigation
 # ──────────────────────────────────────────────
-home = To my study, Jenkins
-refresh = Renew this immediately, Jenkins
-reload = Fetch it once more, Jenkins
-search = Search for it, Jenkins
-help = Jenkins, I require assistance
-about = Inform me of this matter, Jenkins
-preferences = My preferences, Jenkins
-settings = The settings, Jenkins
-exit = I shall be departing now
-quit = That is quite enough, Jenkins
+home = To my study, sir
+refresh = Refresh at once
+reload = Fetch again, sir
+search = Search, Jenkins
+help = Assist me, sir
+about = Tell me, Jenkins
+preferences = My preferences
+settings = The settings
+exit = I shall depart
+quit = That is enough
 
 # ──────────────────────────────────────────────
 # Form labels
 # ──────────────────────────────────────────────
 name = My good name
-email = My correspondence
-password = The secret word, Jenkins
-username = My name in this matter
-subject = The subject under discussion
+email = Correspondence
+password = Secret word, sir
+username = My designation
+subject = The subject
 message = My words
 comment = My annotation
-title = The title of the matter
-description = A thorough description, Jenkins
+title = The title
+description = A full account
 author = The author
 date = The present date
 time = The present hour
-url = The web address, Jenkins
-phone = The speaking apparatus
-address = My London address
-city = The city of London
+url = The web address
+phone = Speaking tube
+address = My address
+city = The city
 county = The county
-country = The British Empire
-postcode = The postal designation, Jenkins
-notes = My personal observations
+country = British Empire
+postcode = Post code
+notes = My observations
 
 # ──────────────────────────────────────────────
 # Form actions
 # ──────────────────────────────────────────────
-submit = Submit this at once, Jenkins
-reset = Restore it to its original state, Jenkins
+submit = Submit, Jenkins
+reset = Restore it, sir
 search_ = Search, Jenkins
-subscribe = I wish to subscribe
-unsubscribe = I wish to withdraw my subscription, Jenkins
-register = Put my name down, Jenkins
-login = I shall enter, Jenkins
-logout = I shall retire from this session, Jenkins
-sign_up = Enrol me immediately, Jenkins
-sign_in = Allow me entry, Jenkins
-forgot_password = Jenkins, I appear to have forgotten my secret word
+subscribe = Subscribe, sir
+unsubscribe = Unsubscribe, sir
+register = Enrol, Jenkins
+login = I shall enter
+logout = Retire, Jenkins
+sign_up = Enrol me, sir
+sign_in = Let me in, sir
+forgot_password = Forgot my word
 
 # ──────────────────────────────────────────────
 # Status messages
 # ──────────────────────────────────────────────
-success = Excellent work as always, Jenkins
-error = Jenkins! This is most irregular!
+success = Splendid, sir
+error = Most irregular!
 warning = I say!
-info = Mark this well, Jenkins
-loading = One moment, Jenkins
-please_wait = Kindly attend to this, Jenkins
-done = Excellent work as always, Jenkins
-saved = It has been put away, Jenkins
-unsaved_changes = Jenkins, certain matters remain unattended to
-no_results = Nothing to report, Jenkins
-empty = There is nothing here, Jenkins
+info = Mark this, sir
+loading = One moment, sir
+please_wait = Pray attend, sir
+done = Very good, sir
+saved = Put away, sir
+unsaved_changes = Unsaved matters
+no_results = Nothing, Jenkins
+empty = Quite empty, sir
 none = Not a single one
-all = Every last item, Jenkins
-selected = The chosen items, Jenkins
+all = Every item, sir
+selected = The chosen, sir
 
 # ──────────────────────────────────────────────
 # Data operations
 # ──────────────────────────────────────────────
-add = Add this to the collection, Jenkins
-update = Make the necessary revisions, Jenkins
-sort = Arrange these in proper order, Jenkins
-filter = Separate the wheat from the chaff, Jenkins
-group = Group these together sensibly, Jenkins
-select_all = Select every last one, Jenkins
-deselect_all = Release them all, Jenkins
-expand = Expand this fully, Jenkins
-collapse = Fold this back, Jenkins
-show = Make it visible at once, Jenkins
-hide = Conceal it from view, Jenkins
-enable = Allow this to function, Jenkins
-disable = Prevent this from functioning, Jenkins
+add = Add it, Jenkins
+update = Revise, Jenkins
+sort = Arrange, Jenkins
+filter = Separate, sir
+group = Group them, sir
+select_all = Select all, sir
+deselect_all = Release all, sir
+expand = Expand it, sir
+collapse = Fold back, sir
+show = Show it, Jenkins
+hide = Conceal it, sir
+enable = Allow it, sir
+disable = Forbid it, sir
 
 # ──────────────────────────────────────────────
 # Table / list
 # ──────────────────────────────────────────────
 row = The row
 column = The column
-first = The first entry, Jenkins
-last = The final entry, Jenkins
-page = The page, Jenkins
+first = The first, sir
+last = The last, sir
+page = The page, sir
 of = of
 total = The grand total
-count = The tally, Jenkins
+count = The tally, sir
 items = The items
 rows = The rows
 columns = The columns
-no_data = Nothing to display, Jenkins
+no_data = Nothing, Jenkins
 
 # ──────────────────────────────────────────────
 # View / layout
 # ──────────────────────────────────────────────
-zoom_in = Bring it closer, Jenkins
-zoom_out = Push it farther off, Jenkins
-full_screen = The entire screen, Jenkins
-minimise = Reduce it to a modest size, Jenkins
-maximise = Expand it to its fullest extent, Jenkins
-restore = Return it to its former state, Jenkins
-tabs = The various tabs, Jenkins
-list_view = The list view, Jenkins
-grid_view = The grid view, Jenkins
-details = The particulars, Jenkins
-preview = A preliminary survey, Jenkins
+zoom_in = Closer, Jenkins
+zoom_out = Farther, Jenkins
+full_screen = The full screen
+minimise = Minimise, sir
+maximise = Maximise, sir
+restore = Restore, Jenkins
+tabs = The tabs, sir
+list_view = The list view
+grid_view = The grid view
+details = The particulars
+preview = A foretaste, sir
 
 # ──────────────────────────────────────────────
 # Text formatting
 # ──────────────────────────────────────────────
-bold = The bold typeface, Jenkins
-italic = The italic typeface, Jenkins
-underline = The underlined text, Jenkins
-strikethrough = The struck-through text, Jenkins
-align_left = Flush left, Jenkins
-align_centre = Centred upon the page, Jenkins
-align_right = Flush right, Jenkins
-font = The typeface, Jenkins
-font_size = The size of the typeface, Jenkins
+bold = The bold text
+italic = The italic text
+underline = Underlined text
+strikethrough = Struck through
+align_left = Flush left, sir
+align_centre = Centred, Jenkins
+align_right = Flush right, sir
+font = The typeface
+font_size = Typeface size
 
 # ──────────────────────────────────────────────
 # Confirmation prompts
 # ──────────────────────────────────────────────
-are_you_sure = Jenkins, are you quite certain?
-confirm_delete = Jenkins, you cannot be serious about deleting this?
-confirm_overwrite = This file already exists, Jenkins. Shall I overwrite it?
-confirm_exit = There are unsaved changes, Jenkins. Shall I proceed regardless?
-confirm_cancel = You wish to discard these changes, Jenkins?
+are_you_sure = Quite certain?
+confirm_delete = You are certain?
+confirm_overwrite = Overwrite it?
+confirm_exit = Shall I proceed?
+confirm_cancel = Discard these?
 
 # ──────────────────────────────────────────────
 # Time / date
 # ──────────────────────────────────────────────
-today = This very day, Jenkins
-yesterday = The previous day, Jenkins
-tomorrow = The morrow, Jenkins
-now = At this precise moment, Jenkins
-never = Most assuredly never, Jenkins
-always = Without exception, Jenkins
-start = The commencement, Jenkins
-end = The conclusion, Jenkins
+today = This very day
+yesterday = The previous day
+tomorrow = The morrow, sir
+now = At once, Jenkins
+never = Never, Jenkins
+always = Without fail
+start = The commencement
+end = The conclusion
 
 # ──────────────────────────────────────────────
 # User / account
 # ──────────────────────────────────────────────
-profile = My profile, Jenkins
-account = My account, Jenkins
-admin = The administrator
+profile = My profile, sir
+account = My account, sir
+admin = The governor
 user = The user
 guest = A guest
-role = The position, Jenkins
-permissions = The authorities granted, Jenkins
-logout_ = I shall retire, Jenkins
+role = The position
+permissions = The authorities
+logout_ = I retire, sir
 
 # ──────────────────────────────────────────────
 # Misc UI
 # ──────────────────────────────────────────────
-menu = The menu, Jenkins
-toolbar = The toolbar, Jenkins
-sidebar = The sidebar, Jenkins
-status_bar = The status bar, Jenkins
-tooltip = A discreet notation, Jenkins
-placeholder = A temporary placeholder, Jenkins
-label = The label, Jenkins
-button = The button, Jenkins
-link = The hyperlink, Jenkins
-icon = The icon, Jenkins
-image = The image, Jenkins
-separator = The separator, Jenkins
-spacer = The spacer, Jenkins
+menu = The menu, sir
+toolbar = The toolbar, sir
+sidebar = The sidebar, sir
+status_bar = The status bar
+tooltip = A discreet note
+placeholder = A temporary hold
+label = The label, sir
+button = The button, sir
+link = The link, sir
+icon = The icon, sir
+image = The image, sir
+separator = A divider, sir
+spacer = The spacer, sir
 
 # ──────────────────────────────────────────────
 # Plurals
@@ -248,14 +248,14 @@ spacer = The spacer, Jenkins
 item_count = @count item(s), Jenkins
 file_count = @count file(s), Jenkins
 user_count = @count user(s), Jenkins
-record_count = @count record(s), Jenkins
-error_count = @count error(s), Jenkins
-warning_count = @count warning(s), Jenkins
+record_count = @count record(s), sir
+error_count = @count error(s), sir
+warning_count = @count warning(s), sir
 page_count = @count page(s), Jenkins
-comment_count = @count comment(s), Jenkins
-message_count = @count message(s), Jenkins
-notification_count = @count notification(s), Jenkins
+comment_count = @count comment(s), sir
+message_count = @count message(s), sir
+notification_count = @count notice(s), sir
 person_count = @count person, Jenkins
 person_count += @count people, Jenkins
 child_count = @count child, Jenkins
-child_count += @count children, Jenkins
+child_count += @count children

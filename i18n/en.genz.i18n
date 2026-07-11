@@ -19,228 +19,228 @@ text_dir = ltr
 # Dialog buttons
 # ──────────────────────────────────────────────
 ok = slay
-cancel = no cap that's a no
+cancel = nope
 yes = fr fr
 no = bruh
-apply = let's do the thing
-close = close it up bestie
-save = keep that ong
-save_as = save it somewhere else bestie
-dont_save = nah keep it moving
-discard = just toss it
+apply = do the thing
+close = close it
+save = keep it ong
+save_as = save it new
+dont_save = nah move on
+discard = toss it
 delete = yeet it
-remove = get rid of it bestie
+remove = get rid of it
 edit = fix it up
 copy = make a dupe
 paste = drop it in
 cut = snip snip
-undo = wait no take that back
-redo = do it again bestie
-retry = try that again
+undo = take that back
+redo = do it again
+retry = try again
 abort = abort mission
 ignore = hard pass
-continue_ = keep going bestie
-finish = we're done here
+continue_ = keep going
+finish = we're done
 next = next bestie
 previous = go back bestie
-back = go back bestie
-forward = keep moving bestie
+back = go back
+forward = keep moving
 
 # ──────────────────────────────────────────────
 # File operations
 # ──────────────────────────────────────────────
-open = open it up bestie
+open = open it
 new = fresh one
-create = cook something up
+create = cook it up
 import_ = bring it in
-export = send it out bestie
-upload = send it up bestie
+export = send it out
+upload = send it up
 download = bring it down
-browse = look around bestie
-find = find that bestie
-replace = swap it out bestie
+browse = look around
+find = find that
+replace = swap it out
 
 # ──────────────────────────────────────────────
 # Navigation
 # ──────────────────────────────────────────────
 home = home page
-refresh = refresh bestie
-reload = reload it bestie
-search = search for it bestie
-help = pls help I'm confused
-about = about this app bestie
+refresh = refresh
+reload = reload it
+search = search for it
+help = pls help
+about = about this app
 preferences = my vibe settings
-settings = the settings bestie
-exit = I'm gonna head out
+settings = the settings
+exit = gonna head out
 quit = it's giving quit
 
 # ──────────────────────────────────────────────
 # Form labels
 # ──────────────────────────────────────────────
-name = your name bestie
-email = your email bestie
-password = the secret password bestie
-username = your username bestie
-subject = what's this about bestie
-message = your message bestie
-comment = your comment bestie
-title = the title bestie
+name = your name
+email = your email
+password = secret password
+username = your username
+subject = what's this bout
+message = your message
+comment = your comment
+title = the title
 description = the vibe check
-author = who wrote this bestie
-date = the date bestie
-time = the time bestie
-url = that link bestie
-phone = your number bestie
-address = your addy bestie
-city = the city bestie
-county = the county bestie
-country = the country bestie
-postcode = the zip bestie
-notes = your notes bestie
+author = who wrote this
+date = the date
+time = the time
+url = that link
+phone = your number
+address = your addy
+city = the city
+county = the county
+country = the country
+postcode = the zip
+notes = your notes
 
 # ──────────────────────────────────────────────
 # Form actions
 # ──────────────────────────────────────────────
-submit = submit it bestie
-reset = reset it bestie
-search_ = search it bestie
-subscribe = count me in bestie
-unsubscribe = remove me bestie
-register = sign me up bestie
-login = let me in bestie
-logout = I'm logging out bestie
+submit = submit it
+reset = reset it
+search_ = search it
+subscribe = count me in
+unsubscribe = remove me
+register = sign me up
+login = let me in
+logout = logging out
 sign_up = sign up bestie
 sign_in = sign in bestie
-forgot_password = I forgot my password bestie
+forgot_password = forgot password
 
 # ──────────────────────────────────────────────
 # Status messages
 # ──────────────────────────────────────────────
-success = that ate no crumbs
-error = that's not it chief
+success = ate, no crumbs
+error = that's not it
 warning = hold up bestie
-info = just so you know bestie
+info = just so you know
 loading = vibing rn
-please_wait = hold on bestie
-done = we did it reddit
+please_wait = hold on
+done = we did it
 saved = saved bestie
-unsaved_changes = you have unsaved changes bestie
-no_results = nothing found bestie
-empty = it's giving empty bestie
-none = not a single one bestie
-all = all of them bestie
-selected = these are the ones bestie
+unsaved_changes = unsaved changes
+no_results = nothing found
+empty = giving empty
+none = not a single one
+all = all of them
+selected = these r the ones
 
 # ──────────────────────────────────────────────
 # Data operations
 # ──────────────────────────────────────────────
-add = add it bestie
-update = update it bestie
-sort = sort it bestie
-filter = filter it bestie
-group = group them bestie
-select_all = select all bestie
-deselect_all = deselect all bestie
-expand = expand it bestie
-collapse = collapse it bestie
-show = show it bestie
-hide = hide it bestie
-enable = turn it on bestie
-disable = turn it off bestie
+add = add it
+update = update it
+sort = sort it
+filter = filter it
+group = group them
+select_all = select all
+deselect_all = deselect all
+expand = expand it
+collapse = collapse it
+show = show it
+hide = hide it
+enable = turn it on
+disable = turn it off
 
 # ──────────────────────────────────────────────
 # Table / list
 # ──────────────────────────────────────────────
-row = row bestie
-column = column bestie
-first = the first one bestie
-last = the last one bestie
-page = page bestie
+row = row
+column = column
+first = the first one
+last = the last one
+page = page
 of = of
-total = the total bestie
-count = the count bestie
-items = items bestie
-rows = rows bestie
-columns = columns bestie
-no_data = no data bestie
+total = the total
+count = the count
+items = items
+rows = rows
+columns = columns
+no_data = no data
 
 # ──────────────────────────────────────────────
 # View / layout
 # ──────────────────────────────────────────────
-zoom_in = zoom in bestie
-zoom_out = zoom out bestie
-full_screen = full screen bestie
-minimise = minimize it bestie
-maximise = maximize it bestie
-restore = bring it back bestie
-tabs = tabs bestie
-list_view = list view bestie
-grid_view = grid view bestie
-details = the details bestie
-preview = take a peek bestie
+zoom_in = zoom in
+zoom_out = zoom out
+full_screen = full screen
+minimise = minimize it
+maximise = maximize it
+restore = bring it back
+tabs = tabs
+list_view = list view
+grid_view = grid view
+details = the details
+preview = take a peek
 
 # ──────────────────────────────────────────────
 # Text formatting
 # ──────────────────────────────────────────────
-bold = make it bold bestie
-italic = make it italic bestie
-underline = underline it bestie
-strikethrough = strike it through bestie
-align_left = align left bestie
-align_centre = center it bestie
-align_right = align right bestie
-font = the font bestie
-font_size = font size bestie
+bold = make it bold
+italic = make it italic
+underline = underline it
+strikethrough = strike through
+align_left = align left
+align_centre = center it
+align_right = align right
+font = the font
+font_size = font size
 
 # ──────────────────────────────────────────────
 # Confirmation prompts
 # ──────────────────────────────────────────────
-are_you_sure = are you sure about that bestie?
-confirm_delete = you really wanna delete this bestie?
-confirm_overwrite = this file already exists bestie. overwrite it?
-confirm_exit = you have unsaved changes bestie. head out anyway?
-confirm_cancel = throw away your changes bestie?
+are_you_sure = sure about that?
+confirm_delete = delete this?
+confirm_overwrite = overwrite it?
+confirm_exit = head out anyway?
+confirm_cancel = throw it away?
 
 # ──────────────────────────────────────────────
 # Time / date
 # ──────────────────────────────────────────────
-today = today bestie
-yesterday = yesterday bestie
-tomorrow = tomorrow bestie
-now = right now bestie
-never = never ever bestie
-always = always bestie
-start = start it bestie
-end = the end bestie
+today = today
+yesterday = yesterday
+tomorrow = tomorrow
+now = right now
+never = never ever
+always = always
+start = start it
+end = the end
 
 # ──────────────────────────────────────────────
 # User / account
 # ──────────────────────────────────────────────
-profile = your profile bestie
-account = your account bestie
-admin = the admin bestie
-user = a user bestie
-guest = a guest bestie
-role = your role bestie
-permissions = what you can do bestie
-logout_ = sign out bestie
+profile = your profile
+account = your account
+admin = the admin
+user = a user
+guest = a guest
+role = your role
+permissions = what you can do
+logout_ = sign out
 
 # ──────────────────────────────────────────────
 # Misc UI
 # ──────────────────────────────────────────────
-menu = the menu bestie
-toolbar = the toolbar bestie
-sidebar = the sidebar bestie
-status_bar = the status bar bestie
-tooltip = the tooltip bestie
-placeholder = placeholder bestie
-label = the label bestie
-button = the button bestie
-link = the link bestie
-icon = the icon bestie
-image = the image bestie
-separator = the separator bestie
-spacer = the spacer bestie
+menu = the menu
+toolbar = the toolbar
+sidebar = the sidebar
+status_bar = the status bar
+tooltip = the tooltip
+placeholder = placeholder
+label = the label
+button = the button
+link = the link
+icon = the icon
+image = the image
+separator = the separator
+spacer = the spacer
 
 # ──────────────────────────────────────────────
 # Plural examples
@@ -254,7 +254,7 @@ warning_count = @count warning(s)
 page_count = @count page(s)
 comment_count = @count comment(s)
 message_count = @count message(s)
-notification_count = @count notification(s)
+notification_count = @count notif(s)
 
 # ──────────────────────────────────────────────
 # Irregular plurals

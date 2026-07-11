@@ -1,0 +1,265 @@
+# en.apollo.i18n — 1960s NASA Apollo Programme dialect for Masque
+
+[locale]
+number_format = X,XXX.XX
+decimal_sep = .
+thousand_sep = ,
+date_format = MM/DD/YYYY
+time_format = HH:mm
+currency = $
+currency_pos = before
+list_sep = ,
+first_day_of_week = 0
+zero_is_plural = true
+text_dir = ltr
+
+[translations]
+
+# ──────────────────────────────────────────────
+# Dialog buttons
+# ──────────────────────────────────────────────
+ok = Roger
+cancel = Negative
+yes = Affirmative
+no = Negative, copy
+apply = Go for it
+close = Close hatch
+save = Log it
+save_as = Log it new
+dont_save = Skip it
+discard = Jettison
+delete = Scrub it
+remove = Pull it
+edit = Rework config
+copy = Duplicate
+paste = Insert data
+cut = Trim it
+undo = Rollback
+redo = Redo burn
+retry = Recycle
+abort = Abort, abort
+ignore = Stand down
+continue_ = Press on
+finish = Mission done
+next = Next step
+previous = Previous step
+back = Back it up
+forward = Advance
+
+# ──────────────────────────────────────────────
+# File operations
+# ──────────────────────────────────────────────
+open = Open file
+new = New file
+create = Spin up
+import_ = Bring in data
+export = Export data
+upload = Uplink
+download = Downlink
+browse = Survey files
+find = Locate file
+replace = Swap data
+
+# ──────────────────────────────────────────────
+# Navigation
+# ──────────────────────────────────────────────
+home = Base camp
+refresh = Refresh cycle
+reload = Reload data
+search = Scan for it
+help = Request assist
+about = Mission brief
+preferences = Crew prefs
+settings = Config panel
+exit = Egress
+quit = End mission
+
+# ──────────────────────────────────────────────
+# Form labels
+# ──────────────────────────────────────────────
+name = Crew name
+email = Comms address
+password = Access code
+username = Call sign
+subject = Subject line
+message = Comms text
+comment = Remarks
+title = Title
+description = Brief
+author = Originator
+date = Date stamp
+time = Time stamp
+url = Link address
+phone = Comms link
+address = Site address
+city = Site city
+county = Site county
+country = Site nation
+postcode = Postal code
+notes = Crew notes
+
+# ──────────────────────────────────────────────
+# Form actions
+# ──────────────────────────────────────────────
+submit = Transmit
+reset = Reset board
+search_ = Scan for it
+subscribe = Add to roster
+unsubscribe = Remove roster
+register = Log crew
+login = Authenticate
+logout = Sign off
+sign_up = Register crew
+sign_in = Authenticate
+forgot_password = Lost access code
+
+# ──────────────────────────────────────────────
+# Status messages
+# ──────────────────────────────────────────────
+success = nominal
+error = Fault detected
+warning = Caution flag
+info = Status update
+loading = Processing
+please_wait = Hold standby
+done = Mission complete
+saved = Data logged
+unsaved_changes = Data unsaved
+no_results = No contacts
+empty = Bay empty
+none = Nil
+all = Full roster
+selected = Confirmed
+
+# ──────────────────────────────────────────────
+# Data operations
+# ──────────────────────────────────────────────
+add = Add to board
+update = Refresh data
+sort = Sequence it
+filter = Screen data
+group = Cluster data
+select_all = Select all
+deselect_all = Clear all
+expand = Expand view
+collapse = Collapse view
+show = Display it
+hide = Hide panel
+enable = Activate
+disable = Deactivate
+
+# ──────────────────────────────────────────────
+# Table / list
+# ──────────────────────────────────────────────
+row = Row
+column = Column
+first = First entry
+last = Last entry
+page = Page
+of = of
+total = Total count
+count = Count
+items = Items
+rows = Rows
+columns = Columns
+no_data = No data
+
+# ──────────────────────────────────────────────
+# View / layout
+# ──────────────────────────────────────────────
+zoom_in = Magnify
+zoom_out = Reduce
+full_screen = Full display
+minimise = Minimise
+maximise = Maximise
+restore = Restore
+tabs = Tabs
+list_view = List view
+grid_view = Grid view
+details = Readout
+preview = Quick look
+
+# ──────────────────────────────────────────────
+# Text formatting
+# ──────────────────────────────────────────────
+bold = Bold text
+italic = Italic text
+underline = Underline
+strikethrough = Strikeout
+align_left = Left align
+align_centre = Centre align
+align_right = Right align
+font = Typeface
+font_size = Type size
+
+# ──────────────────────────────────────────────
+# Confirmation prompts
+# ──────────────────────────────────────────────
+are_you_sure = Confirm?
+confirm_delete = Scrub this?
+confirm_overwrite = Overwrite file?
+confirm_exit = Egress anyway?
+confirm_cancel = Discard changes?
+
+# ──────────────────────────────────────────────
+# Time / date
+# ──────────────────────────────────────────────
+today = Today
+yesterday = Prior day
+tomorrow = Next day
+now = Right now
+never = Not ever
+always = Always
+start = Commence
+end = Terminate
+
+# ──────────────────────────────────────────────
+# User / account
+# ──────────────────────────────────────────────
+profile = Crew profile
+account = Crew account
+admin = Flight lead
+user = Crew member
+guest = Visitor
+role = Crew role
+permissions = Access level
+logout_ = Sign off
+
+# ──────────────────────────────────────────────
+# Misc UI
+# ──────────────────────────────────────────────
+menu = Command list
+toolbar = Control bar
+sidebar = Side panel
+status_bar = Status strip
+tooltip = Quick readout
+placeholder = Entry field
+label = Tag
+button = Control
+link = Link
+icon = Emblem
+image = Photo
+separator = Divider
+spacer = Gap
+
+# ──────────────────────────────────────────────
+# Plural examples
+# ──────────────────────────────────────────────
+item_count = @count item(s)
+file_count = @count file(s)
+user_count = @count crew(s)
+record_count = @count record(s)
+error_count = @count fault(s)
+warning_count = @count caution(s)
+page_count = @count page(s)
+comment_count = @count remark(s)
+message_count = @count comm(s)
+notification_count = @count alert(s)
+
+# ──────────────────────────────────────────────
+# Irregular plurals
+# ──────────────────────────────────────────────
+person_count = @count person
+person_count += @count people
+child_count = @count cadet
+child_count += @count cadets

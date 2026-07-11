@@ -16,23 +16,23 @@ text_dir = ltr
 [translations]
 
 # Dialog buttons
-ok = Fuggedaboutit (it's good)
+ok = All good, aight
 cancel = Fuggedaboutit
 yes = Deadass
 no = Nah
 apply = Apply it
 close = Close it out
-save = Stick it in the cube
-save_as = Save it as something else
+save = Stash it
+save_as = Save elsewhere
 dont_save = Nah, forget it
-discard = Toss it in the East River
-delete = Yo that's garbage, toss it
-remove = Get it outta here
+discard = Just toss it
+delete = Yo, that's trash
+remove = Get it out
 edit = Fix it up
-copy = Make a copy, yeah
+copy = Make a copy
 paste = Slap it in
 cut = Chop it up
-undo = Nah wait, hold up
+undo = Hold up
 redo = Do it again
 retry = Try it again
 abort = Forget about it
@@ -52,17 +52,17 @@ import_ = Bring it in
 export = Ship it out
 upload = Send it up
 download = Bring it down
-browse = Take a look around
+browse = Look around
 find = Find it
 replace = Swap it out
 
 # Navigation
 home = Back home
-refresh = Give it a refresh
+refresh = Freshen it
 reload = Load it again
 search = Look it up
-help = Ayo I need a hand
-about = What's this about
+help = Ayo, help
+about = What's this?
 preferences = What you want
 settings = Settings
 exit = I'm walkin' here
@@ -101,7 +101,7 @@ login = Get in here
 logout = I'm out
 sign_up = Sign up
 sign_in = Sign in
-forgot_password = Forgot the password
+forgot_password = Forgot pass
 
 # Status messages
 success = We're golden
@@ -112,7 +112,7 @@ loading = Hold up
 please_wait = Hold up a sec
 done = We're golden
 saved = Done deal
-unsaved_changes = You got unsaved stuff
+unsaved_changes = Unsaved stuff
 no_results = Nothing here
 empty = Empty
 none = Nothin'
@@ -173,11 +173,11 @@ font = Font
 font_size = Font size
 
 # Confirmation prompts
-are_you_sure = You deadass sure?
-confirm_delete = You deadass wanna delete this?
-confirm_overwrite = This file already exists. Overwrite it?
-confirm_exit = You got unsaved changes. Still leaving?
-confirm_cancel = Toss the changes?
+are_you_sure = Deadass sure?
+confirm_delete = Delete it?
+confirm_overwrite = Overwrite?
+confirm_exit = Still leaving?
+confirm_cancel = Toss it?
 
 # Time / date
 today = Today

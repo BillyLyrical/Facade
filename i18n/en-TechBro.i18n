@@ -17,7 +17,7 @@ text_dir = ltr
 
 # Dialog buttons
 ok = Ship it
-cancel = Let's circle back
+cancel = Circle back
 yes = 100%
 no = Hard no
 apply = Deploy it
@@ -27,17 +27,17 @@ save_as = Fork it
 dont_save = Yolo, discard it
 discard = Deprecate
 delete = Deprecate that
-remove = Remove from the codebase
+remove = Remove
 edit = Refactor
 copy = Fork it
 paste = Merge it in
-cut = Cut from the pipeline
-undo = Revert that PR
-redo = Re-run the build
-retry = Retry the pipeline
+cut = Cut from pipe
+undo = Revert PR
+redo = Re-run build
+retry = Retry build
 abort = Kill the build
-ignore = Suppress the alert
-continue_ = Keep the pipeline going
+ignore = Suppress alert
+continue_ = Keep going
 finish = Donezo
 next = Next sprint
 previous = Previous sprint
@@ -46,23 +46,23 @@ forward = Push forward
 
 # File operations
 open = Open the repo
-new = Spin up a new one
+new = Spin up new
 create = Scaffold it
-import_ = Import the package
-export = Export the bundle
-upload = Push to the cloud
-download = Pull from the cloud
-browse = Browse the registry
-find = Query the index
+import_ = Import package
+export = Export bundle
+upload = Push to cloud
+download = Pull from cloud
+browse = Browse registry
+find = Query index
 replace = Patch it
 
 # Navigation
 home = Dashboard
-refresh = Reload the dashboard
+refresh = Reload dash
 reload = Hot reload
 search = Query
-help = File a ticket
-about = About the platform
+help = File ticket
+about = About
 preferences = User settings
 settings = Configuration
 exit = Log out
@@ -74,8 +74,8 @@ email = Email
 password = Auth token
 username = Handle
 subject = Subject line
-message = Message payload
-comment = Code review comment
+message = Payload
+comment = Code review
 title = Title
 description = Summary
 author = Author
@@ -94,25 +94,25 @@ notes = Notes
 submit = Submit PR
 reset = Reset state
 search_ = Search
-subscribe = Subscribe to updates
+subscribe = Subscribe
 unsubscribe = Unsubscribe
 register = Create account
 login = Authenticate
-logout = Terminate session
-sign_up = Create account
-sign_in = Authenticate
-forgot_password = Reset auth token
+logout = End session
+sign_up = Sign up
+sign_in = Sign in
+forgot_password = Reset token
 
 # Status messages
 success = 200 OK
-error = That's a P0
-warning = Deprecation notice
+error = P0 error
+warning = Deprecation
 info = FYI
 loading = Iterating
 please_wait = Building...
 done = MVP shipped
 saved = Persisted
-unsaved_changes = Dirty state detected
+unsaved_changes = Unsaved changes
 no_results = 404
 empty = Null set
 none = None
@@ -120,19 +120,19 @@ all = Full scope
 selected = Selected
 
 # Data operations
-add = Add to the stack
+add = Add to stack
 update = Patch
-sort = Sort the array
-filter = Filter the dataset
+sort = Sort array
+filter = Filter data
 group = Group by key
-select_all = Select all rows
+select_all = Select all
 deselect_all = Deselect all
-expand = Expand the tree
-collapse = Collapse the tree
+expand = Expand tree
+collapse = Collapse tree
 show = Render
 hide = Unmount
-enable = Enable feature flag
-disable = Disable feature flag
+enable = Enable flag
+disable = Disable flag
 
 # Table / list
 row = Record
@@ -173,18 +173,18 @@ font = Typeface
 font_size = Font size
 
 # Confirmation prompts
-are_you_sure = Are you sure about this PR?
-confirm_delete = This will nuke the resource. Proceed?
-confirm_overwrite = Conflict detected. Force merge?
-confirm_exit = You have unsaved changes. Force quit?
-confirm_cancel = Discard unsaved changes?
+are_you_sure = Sure about PR?
+confirm_delete = Delete resource?
+confirm_overwrite = Conflict? Merge?
+confirm_exit = Quit unsaved?
+confirm_cancel = Discard changes?
 
 # Time / date
 today = Today
 yesterday = Yesterday
 tomorrow = Tomorrow
 now = Real-time
-never = Never (deprecate later)
+never = Never
 always = Always
 start = Kick off
 end = Wrap up
@@ -196,8 +196,8 @@ admin = Admin
 user = User
 guest = Guest
 role = Role
-permissions = Access control
-logout_ = Terminate session
+permissions = Access ctrl
+logout_ = End session
 
 # Misc UI
 menu = Nav
@@ -220,11 +220,11 @@ file_count = @count file(s)
 user_count = @count user(s)
 record_count = @count record(s)
 error_count = @count error(s)
-warning_count = @count warning(s)
+warning_count = @count warn(s)
 page_count = @count page(s)
 comment_count = @count comment(s)
 message_count = @count message(s)
-notification_count = @count notification(s)
+notification_count = @count notif(s)
 
 # Irregular plurals
 person_count = @count person

@@ -196,9 +196,9 @@ font_size = Font Size
 # Confirmation prompts
 # ──────────────────────────────────────────────
 are_you_sure = Ye sure?
-confirm_delete = Ye sure ye want to delete this?
-confirm_overwrite = This file already exists. Overwrite?
-confirm_exit = Ye've unsaved changes. Quit awa'?
+confirm_delete = Delete this?
+confirm_overwrite = Overwrite it?
+confirm_exit = Quit awa'?
 confirm_cancel = Discard changes?
 
 # ──────────────────────────────────────────────

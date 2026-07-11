@@ -196,9 +196,9 @@ font_size = f0nt s1z3
 # Confirmation prompts
 # ──────────────────────────────────────────────
 are_you_sure = 4r3 y0u sur3?
-confirm_delete = 4r3 y0u sur3 y0u w4nt t0 d3l3t3 th1s?
-confirm_overwrite = Th1s f1l3 4lr34dy 3x1sts. 0v3rwr1t3 1t?
-confirm_exit = Y0u h4v3 uns4v3d ch4ng3s. Qu1t 4nyw4y?
+confirm_delete = d3l3t3 th1s?
+confirm_overwrite = 0v3rwr1t3 1t?
+confirm_exit = qu1t 4nyw4y?
 confirm_cancel = D1sc4rd ch4ng3s?
 
 # ──────────────────────────────────────────────
@@ -254,7 +254,7 @@ warning_count = @count w4rn1ng(s)
 page_count = @count p4g3(s)
 comment_count = @count c0mm3nt(s)
 message_count = @count m3ss4g3(s)
-notification_count = @count n0t1f1c4t10n(s)
+notification_count = @count n0t1fy(s)
 
 # ──────────────────────────────────────────────
 # Irregular plurals

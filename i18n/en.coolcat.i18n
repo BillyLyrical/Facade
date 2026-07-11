@@ -19,228 +19,228 @@ text_dir = ltr
 # Dialog buttons
 # ──────────────────────────────────────────────
 ok = Cool cat
-cancel = That's not happening, daddy-o
+cancel = Not happening
 yes = Solid
-no = Outta sight, nah
-apply = Lay it on the scene
+no = Nah, cat
+apply = Lay it on
 close = Fade out
-save = Dig it and stash it
-save_as = Dig it and stash it somewhere new
+save = Dig and stash
+save_as = Stash it new
 dont_save = Let it slide
-discard = Toss it, daddy-o
-delete = Scram, daddy-o
-remove = Cut it from the set
-edit = Rework the number
-copy = Lay down a copy, cat
-paste = Drop it in, daddy-o
+discard = Toss it
+delete = Scram
+remove = Cut it out
+edit = Rework
+copy = Lay a copy
+paste = Drop it in
 cut = Slice it out
-undo = Take it back, daddy-o
-redo = Run that number again
-retry = Take another crack at it
-abort = Kill the session, cat
-ignore = Leave it in the blue notes
+undo = Take it back
+redo = Run it again
+retry = Try again
+abort = Kill it, cat
+ignore = Blue notes
 continue_ = Keep swingin'
-finish = That's the last chord
-next = Hit the next number, cat
-previous = Back to the last number
-back = Flip it back, daddy-o
-forward = Keep it movin'
+finish = Last chord
+next = Next number
+previous = Last number
+back = Flip back
+forward = Keep movin'
 
 # ──────────────────────────────────────────────
 # File operations
 # ──────────────────────────────────────────────
-open = Crack the cover, daddy-o
+open = Crack open
 new = Brand new, cat
-create = Cook up something fresh
-import_ = Bring it onto the stage
-export = Send it out to the scene
-upload = Lift it up, daddy-o
-download = Bring it down, cat
-browse = Flip through the records
-find = Seek it out, daddy-o
-replace = Swap the record, cat
+create = Cook fresh
+import_ = Bring it in
+export = Send it out
+upload = Lift it up
+download = Bring it down
+browse = Flip through
+find = Seek it out
+replace = Swap it
 
 # ──────────────────────────────────────────────
 # Navigation
 # ──────────────────────────────────────────────
-home = Back to the pad
-refresh = Freshen up the scene
-reload = Drop the needle again
-search = Dig for it, daddy-o
-help = Give me a hand, cat
-about = Who's on the scene, daddy-o?
-preferences = Your personal vibe
-settings = Tune the setup, cat
-exit = I'm hitting the road
-quit = That's the end of the set, man
+home = Back to pad
+refresh = Freshen up
+reload = Drop needle
+search = Dig for it
+help = Give a hand, cat
+about = Who's on scene
+preferences = Your vibe
+settings = Tune setup
+exit = Hittin' road
+quit = End of set, man
 
 # ──────────────────────────────────────────────
 # Form labels
 # ──────────────────────────────────────────────
-name = What's your name, cat?
-email = Your mail on the scene
-password = The secret code, daddy-o
-username = Your handle on the scene
-subject = What's the subject, cat?
-message = Your message to the jam
-comment = Drop a note, daddy-o
-title = The title of the number
-description = Lay it out, cat
-author = The cat who wrote it
-date = What's the date, daddy-o?
-time = What's the time, cat?
-url = Your web address on the scene
-phone = Give me a buzz, daddy-o
-address = Where you're at, cat
-city = Your town, daddy-o
-county = Your county, cat
-country = Your country, daddy-o
-postcode = Your postal code, cat
-notes = Your notes on the side
+name = Your name, cat
+email = Mail on scene
+password = Secret code
+username = Your handle
+subject = What's it about
+message = Your message
+comment = Drop a note
+title = Title of number
+description = Lay it out
+author = Cat who wrote it
+date = Date on scene
+time = Time, cat?
+url = Web address, cat
+phone = Give me a buzz
+address = Where at, cat
+city = Your town
+county = Your county
+country = Your country
+postcode = Postal code
+notes = Notes on side
 
 # ──────────────────────────────────────────────
 # Form actions
 # ──────────────────────────────────────────────
-submit = Send it to the front of the stage
-reset = Start a fresh number
-search_ = Dig for it, daddy-o
-subscribe = Join the scene, cat
-unsubscribe = Leave the scene
-register = Sign up for the session
-login = Step into the club, daddy-o
+submit = Send to stage
+reset = Fresh number
+search_ = Dig for it
+subscribe = Join scene
+unsubscribe = Leave scene
+register = Sign up, cat
+login = Step inside
 logout = Fade out, cat
-sign_up = Join the cool crowd
-sign_in = Step inside, daddy-o
-forgot_password = Lost the secret code?
+sign_up = Join crowd
+sign_in = Step inside
+forgot_password = Lost code?
 
 # ──────────────────────────────────────────────
 # Status messages
 # ──────────────────────────────────────────────
-success = Cool cat, it worked
-error = That's a wrong note
-warning = Heads up, daddy-o
-info = The word on the street, cat
+success = Worked, cat
+error = Wrong note
+warning = Heads up, cat
+info = Word on street
 loading = Warming up
-please_wait = Hang tight, daddy-o
-done = That's the last chord
-saved = Stashed on the record, daddy-o
-unsaved_changes = Some numbers aren't on the record yet
-no_results = The club is empty, cat
-empty = Nothin' here, daddy-o
+please_wait = Hang tight
+done = Last chord
+saved = Stashed, cat
+unsaved_changes = Numbers unsaved
+no_results = Club's empty
+empty = Nothin' here
 none = Zero, cat
-all = Every last one on the set
-selected = You picked it, daddy-o
+all = Every last one
+selected = You picked it
 
 # ──────────────────────────────────────────────
 # Data operations
 # ──────────────────────────────────────────────
-add = Bring in another number, cat
-update = Refresh the set, daddy-o
-sort = Line them up, cat
-filter = Separate the cool from the square
-group = Gather the cats together, daddy-o
-select_all = Pick the whole set, cat
-deselect_all = Let the whole set go
-expand = Stretch it out, daddy-o
-collapse = Bring it tight, cat
-show = Drop the curtain, daddy-o
-hide = Put it in the shadows, cat
-enable = Turn it on, daddy-o
-disable = Turn it off, cat
+add = Bring it in, cat
+update = Refresh set
+sort = Line 'em up
+filter = Cool from square
+group = Gather cats
+select_all = Pick whole set
+deselect_all = Let set go
+expand = Stretch out
+collapse = Bring tight
+show = Drop curtain
+hide = In shadows
+enable = Turn on, daddy-o
+disable = Turn off, cat
 
 # ──────────────────────────────────────────────
 # Table / list
 # ──────────────────────────────────────────────
-row = A row on the set, daddy-o
-column = A column in the chart, cat
-first = The opening number
-last = The closer, daddy-o
-page = A page in the book, cat
+row = A row, cat
+column = A column, cat
+first = Opening number
+last = The closer
+page = Page in book
 of = of
-total = The whole count, daddy-o
+total = Whole count
 count = How many, cat?
-items = Numbers on the set, daddy-o
-rows = Rows in the chart
-columns = Columns in the chart
-no_data = The stage is bare, cat
+items = Numbers on set
+rows = Rows on chart
+columns = Columns on chart
+no_data = Stage is bare
 
 # ──────────────────────────────────────────────
 # View / layout
 # ──────────────────────────────────────────────
-zoom_in = Get close to the note, daddy-o
-zoom_out = See the whole stage, cat
-full_screen = See the whole show, daddy-o
-minimise = Tuck it away, cat
-maximise = Let it fill the stage, daddy-o
-restore = Bring it back, cat
-tabs = Tabs in the book, daddy-o
-list_view = Line it up, cat
-grid_view = Lay it in a grid, daddy-o
-details = The fine print, cat
-preview = A sneak peek, daddy-o
+zoom_in = Get close
+zoom_out = Whole stage
+full_screen = Whole show
+minimise = Tuck away
+maximise = Fill stage
+restore = Bring back
+tabs = Tabs, daddy-o
+list_view = Line it up
+grid_view = Lay in grid
+details = Fine print
+preview = Sneak peek
 
 # ──────────────────────────────────────────────
 # Text formatting
 # ──────────────────────────────────────────────
-bold = Bold note, daddy-o
-italic = Slanted groove, cat
-underline = Underline the note, daddy-o
-strikethrough = Cross it out, cat
-align_centre = Centre it on stage, daddy-o
-align_left = Left side of the stage, cat
-align_right = Right side of the stage, daddy-o
-font = The typeface, cat
-font_size = How big are the letters, daddy-o?
+bold = Bold note
+italic = Slanted groove
+underline = Underline it
+strikethrough = Cross it out
+align_centre = Centre it
+align_left = Left side
+align_right = Right side
+font = Typeface, cat
+font_size = Letter size
 
 # ──────────────────────────────────────────────
 # Confirmation prompts
 # ──────────────────────────────────────────────
-are_you_sure = You sure about this, cat?
-confirm_delete = That's a wrong note — you wanna cut it, daddy-o?
-confirm_overwrite = That number already exists, cat. Overwrite it?
-confirm_exit = You've got numbers on the table, daddy-o. Leave anyway?
-confirm_cancel = Toss the whole set?
+are_you_sure = Sure, cat?
+confirm_delete = Delete it?
+confirm_overwrite = Overwrite it?
+confirm_exit = Leave anyway?
+confirm_cancel = Toss whole set?
 
 # ──────────────────────────────────────────────
 # Time / date
 # ──────────────────────────────────────────────
-today = Tonight's the night, daddy-o
-yesterday = Last night's set, cat
-tomorrow = Tomorrow's gig, daddy-o
+today = Tonight's night
+yesterday = Last night's set
+tomorrow = Tomorrow's gig
 now = Right now, cat
-never = Never in a million sets, daddy-o
-always = Every set, every time, cat
-start = Kick off the number, daddy-o
-end = The final note, cat
+never = Never in sets
+always = Every set, cat
+start = Kick off number
+end = Final note
 
 # ──────────────────────────────────────────────
 # User / account
 # ──────────────────────────────────────────────
-profile = Your card on the scene, daddy-o
-account = Your tab at the club, cat
-admin = The head cat, daddy-o
-user = A cat on the scene
-guest = A drop-in, daddy-o
-role = Your part in the session, cat
-permissions = What you're allowed to play, daddy-o
+profile = Card on scene
+account = Tab at club
+admin = Head cat
+user = A cat on scene
+guest = A drop-in
+role = Part in session
+permissions = What you play
 logout_ = Fade out
 
 # ──────────────────────────────────────────────
 # Misc UI
 # ──────────────────────────────────────────────
-menu = The set list, daddy-o
-toolbar = The tool rack, cat
-sidebar = The side stage, daddy-o
-status_bar = The status on the scene
-tooltip = A quick note, cat
-placeholder = A space for your words, daddy-o
+menu = Set list
+toolbar = Tool rack
+sidebar = Side stage
+status_bar = Status scene
+tooltip = Quick note
+placeholder = Space for words
 label = A tag, cat
-button = A button to hit, daddy-o
-link = A link in the web, cat
-icon = A small symbol, daddy-o
-image = A picture on the wall, cat
-separator = A line between numbers
-spacer = Some room to breathe, daddy-o
+button = Button to hit
+link = Link in web
+icon = Small symbol
+image = Picture, cat
+separator = Line between
+spacer = Room to breathe
 
 # ──────────────────────────────────────────────
 # Plural examples
@@ -249,7 +249,7 @@ item_count = @count number(s)
 file_count = @count record(s)
 user_count = @count cat(s)
 record_count = @count entry(ies)
-error_count = @count wrong note(s)
+error_count = @count wrong(s)
 warning_count = @count heads-up(s)
 page_count = @count page(s)
 comment_count = @count note(s)

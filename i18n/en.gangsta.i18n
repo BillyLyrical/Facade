@@ -25,16 +25,16 @@ no = No cap
 apply = Run it
 close = Wrap it up
 save = Hold that
-save_as = Save it somewhere else
+save_as = Save it right
 dont_save = Leave it
 discard = Trash it
 delete = Yeet
-remove = Get that outta here
+remove = Get it out
 edit = Run it back
 copy = Make a dupe
 paste = Drop it in
 cut = Chop it
-undo = Hold up, take that back
+undo = Take it back
 redo = Do that again
 retry = Run it again
 abort = Kill it
@@ -51,7 +51,7 @@ forward = Move it forward
 # ──────────────────────────────────────────────
 open = Pop it open
 new = Fresh one
-create = Cook somethin' up
+create = Cook it up
 import_ = Pull it in
 export = Send it out
 upload = Push it up
@@ -81,7 +81,7 @@ name = Your name
 email = Your email
 password = Your passcode
 username = Your username
-subject = What's this about
+subject = What's this?
 message = Your message
 comment = Your comment
 title = The title
@@ -111,7 +111,7 @@ login = Let me in
 logout = I'm outtie
 sign_up = Put me on
 sign_in = Let me in
-forgot_password = I forgot my passcode
+forgot_password = Forgot my pass?
 
 # ──────────────────────────────────────────────
 # Status messages
@@ -124,7 +124,7 @@ loading = Hold up
 please_wait = Gimme a sec
 done = It's a wrap
 saved = It's saved
-unsaved_changes = You got unsaved changes
+unsaved_changes = Unsaved changes
 no_results = Nothing came up
 empty = Dead empty
 none = Not a single one
@@ -135,7 +135,7 @@ selected = We picked these
 # Data operations
 # ──────────────────────────────────────────────
 add = Toss it in
-update = Give it a refresh
+update = Give it a go
 sort = Organize it
 filter = Filter that
 group = Group these up
@@ -195,11 +195,11 @@ font_size = Font size
 # ──────────────────────────────────────────────
 # Confirmation prompts
 # ──────────────────────────────────────────────
-are_you_sure = You sure about that?
-confirm_delete = You really wanna delete this?
-confirm_overwrite = This file already exists. Overwrite it?
-confirm_exit = You got unsaved changes. Dip out anyway?
-confirm_cancel = Throw away the changes?
+are_you_sure = You sure?
+confirm_delete = For real delete?
+confirm_overwrite = Overwrite it?
+confirm_exit = Dip out unsaved?
+confirm_cancel = Throw it away?
 
 # ──────────────────────────────────────────────
 # Time / date

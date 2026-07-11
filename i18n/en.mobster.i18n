@@ -1,0 +1,265 @@
+# en.mobster.i18n — 1920s Mafia Mobster dialect for Masque
+
+[locale]
+number_format = X,XXX.XX
+decimal_sep = .
+thousand_sep = ,
+date_format = MM/DD/YYYY
+time_format = HH:mm
+currency = $
+currency_pos = before
+list_sep = ,
+first_day_of_week = 0
+zero_is_plural = true
+text_dir = ltr
+
+[translations]
+
+# ──────────────────────────────────────────────
+# Dialog buttons
+# ──────────────────────────────────────────────
+ok = Capisce
+cancel = Fuggedaboutit
+yes = Yeah, boss
+no = No way, see
+apply = Make it stick
+close = Shut it down
+save = Stash it
+save_as = Stash it new
+dont_save = Leave it
+discard = Toss it
+delete = Whack it
+remove = Get rid of it
+edit = Rework it
+copy = Make a copy
+paste = Drop it in
+cut = Chop it
+undo = Take it back
+redo = Run it again
+retry = Try again
+abort = Kill it
+ignore = Forget about it
+continue_ = Keep movin'
+finish = We're done
+next = Next one
+previous = The one before
+back = Back it up
+forward = Keep goin'
+
+# ──────────────────────────────────────────────
+# File operations
+# ──────────────────────────────────────────────
+open = Pop it open
+new = Fresh one
+create = Cook it up
+import_ = Bring it in
+export = Send it out
+upload = Push it up
+download = Pull it down
+browse = Look around
+find = Find that
+replace = Swap it out
+
+# ──────────────────────────────────────────────
+# Navigation
+# ──────────────────────────────────────────────
+home = Back to base
+refresh = Freshen it up
+reload = Load it up
+search = Look for it
+help = Gimme a hand
+about = About this joint
+preferences = Your setup
+settings = The setup
+exit = I'm outta here
+quit = I'm ghost
+
+# ──────────────────────────────────────────────
+# Form labels
+# ──────────────────────────────────────────────
+name = Your name
+email = Your email
+password = The password
+username = Your handle
+subject = What's it about
+message = Your message
+comment = Your comment
+title = The title
+description = The rundown
+author = Who wrote it
+date = The date
+time = The time
+url = That link
+phone = Your number
+address = Your addy
+city = The city
+county = The county
+country = The country
+postcode = The zip
+notes = Your notes
+
+# ──────────────────────────────────────────────
+# Form actions
+# ──────────────────────────────────────────────
+submit = Send it
+reset = Start over
+search_ = Look for it
+subscribe = Count me in
+unsubscribe = I'm out
+register = Sign me up
+login = Let me in
+logout = I'm outtie
+sign_up = Put me on
+sign_in = Let me in
+forgot_password = Lost my password
+
+# ──────────────────────────────────────────────
+# Status messages
+# ──────────────────────────────────────────────
+success = It's done, boss
+error = That's no good
+warning = Watch it, see
+info = Listen up
+loading = Hold on
+please_wait = Hang tight
+done = It's a wrap
+saved = Stashed it
+unsaved_changes = Unsaved stuff
+no_results = Nothin' here
+empty = Empty
+none = Zero
+all = Every last one
+selected = The picks
+
+# ──────────────────────────────────────────────
+# Data operations
+# ──────────────────────────────────────────────
+add = Toss it in
+update = Give it a spin
+sort = Line 'em up
+filter = Sort the good
+group = Group 'em up
+select_all = Grab it all
+deselect_all = Let 'em go
+expand = Open it up
+collapse = Shut it down
+show = Show it
+hide = Hide it
+enable = Fire it up
+disable = Shut it off
+
+# ──────────────────────────────────────────────
+# Table / list
+# ──────────────────────────────────────────────
+row = Row
+column = Column
+first = The first one
+last = The last one
+page = Page
+of = of
+total = The total
+count = The count
+items = Items
+rows = Rows
+columns = Columns
+no_data = Nothin' here
+
+# ──────────────────────────────────────────────
+# View / layout
+# ──────────────────────────────────────────────
+zoom_in = Zoom in
+zoom_out = Zoom out
+full_screen = Full screen
+minimise = Shrink it
+maximise = Make it big
+restore = Put it back
+tabs = Tabs
+list_view = List view
+grid_view = Grid view
+details = The details
+preview = Take a peek
+
+# ──────────────────────────────────────────────
+# Text formatting
+# ──────────────────────────────────────────────
+bold = Make it bold
+italic = Make it fancy
+underline = Underline it
+strikethrough = Cross it out
+align_left = Left align
+align_centre = Center it
+align_right = Right align
+font = The font
+font_size = Font size
+
+# ──────────────────────────────────────────────
+# Confirmation prompts
+# ──────────────────────────────────────────────
+are_you_sure = Sure about that?
+confirm_delete = Delete this?
+confirm_overwrite = Overwrite it?
+confirm_exit = Leave anyway?
+confirm_cancel = Throw it away?
+
+# ──────────────────────────────────────────────
+# Time / date
+# ──────────────────────────────────────────────
+today = Today
+yesterday = Yesterday
+tomorrow = Tomorrow
+now = Right now
+never = Not on your life
+always = Every time
+start = Get it started
+end = The end
+
+# ──────────────────────────────────────────────
+# User / account
+# ──────────────────────────────────────────────
+profile = Your profile
+account = Your account
+admin = The boss
+user = A user
+guest = A stranger
+role = Your role
+permissions = What you do
+logout_ = Sign out
+
+# ──────────────────────────────────────────────
+# Misc UI
+# ──────────────────────────────────────────────
+menu = The menu
+toolbar = The toolbar
+sidebar = The sidebar
+status_bar = The status bar
+tooltip = The tooltip
+placeholder = Placeholder
+label = The label
+button = The button
+link = The link
+icon = The icon
+image = The image
+separator = The divider
+spacer = The spacer
+
+# ──────────────────────────────────────────────
+# Plural examples
+# ──────────────────────────────────────────────
+item_count = @count item(s)
+file_count = @count file(s)
+user_count = @count guy(s)
+record_count = @count record(s)
+error_count = @count mistake(s)
+warning_count = @count warnin'(s)
+page_count = @count page(s)
+comment_count = @count word(s)
+message_count = @count message(s)
+notification_count = @count tip(s)
+
+# ──────────────────────────────────────────────
+# Irregular plurals
+# ──────────────────────────────────────────────
+person_count = @count guy
+person_count += @count guys
+child_count = @count kid
+child_count += @count kids
