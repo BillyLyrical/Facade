@@ -231,6 +231,8 @@ before deployment.
 - Font Types (from font_type.md) feed into texture font rendering
 - Title widget effects (flashing, marquee, drop_shadow) use texture pipeline
 - Hot reload: facade reconnects, broker replays cached textures
+- libmasque-texture links to libmasque-bind for IPC — sends rendered
+  bitmaps to facades over the existing BIND channel
 
 ## Implementation
 
