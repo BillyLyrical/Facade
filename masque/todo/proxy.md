@@ -177,7 +177,51 @@ Developer runs their app on a powerful build machine. Views the UI
 on their laptop. Hot reload to test different facades. No local
 install needed — just `--connect quic://buildmachine:4433`.
 
-### 3. Multi-machine music FX rack
+### 3. Hardware manufacturers — every device gets a UI
+
+Synth makers, mixer manufacturers, audio interface designers, industrial
+equipment builders — put a masqued app server in the hardware. One
+blueprint, every screen. No iOS app, no Android app, no Windows driver
+UI, no macOS-only software.
+
+```
+┌─────────────────────────────┐
+│  Moog Subsequent 37         │
+│  ┌───────────┐              │
+│  │ masqued   │←── QUIC ───→ User's phone (veneer)
+│  │ synth app │←── QUIC ───→ User's laptop (rapture)
+│  │ blueprint │←── QUIC ───→ Studio touchscreen (waxeye)
+│  └───────────┘              │
+│  knobs, oscillators, etc.   │
+└─────────────────────────────┘
+```
+
+The manufacturer ships hardware with masqued embedded. The synth's
+controls are a masque app — oscillators, filters, LFOs, envelope
+generators — all exposed as vars and signals. The blueprint describes
+the control panel. Users connect from any device.
+
+- **Manufacturer**: writes one blueprint, supports every platform.
+  No more "iOS app coming soon" or "Windows driver beta". The hardware
+  IS the app. The UI renders on whatever screen the user has.
+- **User**: `masque://synth@moog-sub37.local:4433/panel`. Opens on
+  phone, laptop, tablet, studio touchscreen. Same controls, same state,
+  same experience. Walk from studio to couch, UI follows.
+- **Multi-user**: multiple people connect to the same synth. One person
+  tweaks filters, another plays keys. Shared screen, source_id on every
+  signal.
+- **Preset management**: presets are var states. Save a preset = snapshot
+  all vars. Load a preset = replay vars. Share presets as var dumps.
+  Browse presets from any connected device.
+- **Firmware updates**: update the blueprint without replacing hardware.
+  New controls appear instantly on all connected facades. Hardware gets
+  better over time.
+
+This is the killer app for hardware manufacturers. Every device becomes
+network-addressable. Every screen becomes a control surface. Every user
+becomes a power user.
+
+### 4. Multi-machine music FX rack
 
 A synthesiser control app runs on a rack computer. The UI renders
 on a touchscreen in the studio. Effects process on a separate DSP
@@ -195,13 +239,13 @@ Touchscreen (veneer) ←→ QUIC ←→ masqued ←→ QUIC ←→ DSP machine
 masqued brokers signals between all three. The user patches a cable
 in the UI, a signal routes through masqued to the DSP, audio flows.
 
-### 4. Home automation
+### 5. Home automation
 
 Smart home app runs on a hub. UI renders on wall panels, phones,
 tablets. Temperature sensors, door locks, lights — all connected
 through masqued. QUIC ensures reliable communication even over WiFi.
 
-### 5. Shared screen — multiple users, one surface
+### 6. Shared screen — multiple users, one surface
 
 Multiple remote users view and interact with the same surface. masqued
 fans out the same widget tree to N facades. User inputs (signals) from
