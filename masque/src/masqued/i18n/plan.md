@@ -803,3 +803,53 @@ if (!is_valid_utf8(buf, len)) {
 ```
 
 This ensures Māori macrons (ā, ē, í, ō, ū), CJK characters, Arabic script, and all Unicode text passes through correctly.
+
+## Security: Blueprint Translate Blocks
+
+### Problem
+
+Blueprint `Translate` blocks can override DB translations within a session.
+A malicious Blueprint could change "Cancel" to "Confirm", tricking users
+into unintended actions. This is a UI redressing attack.
+
+### Current behavior (insecure)
+
+1. Blueprint defines `Translate[ @cancel("Confirm") ]`
+2. `translate.c` collects into in-memory TransMap
+3. TransMap overrides DB translations — "Cancel" becomes "Confirm"
+
+### Fix: Scoped translations
+
+Blueprint Translate blocks are DEFINITIONS, not OVERRIDES.
+
+**Translation priority (highest to lowest):**
+1. User's personal `.i18n` file (`~/.masque/i18n/`)
+2. Locale file (`en-GB.i18n`)
+3. DB translations (admin-loaded via `i18n_import`)
+4. Blueprint Translate block (lowest — only for new keys)
+
+**Implementation in `translate.c`:**
+```
+for each @key in tree:
+    1. Check store (DB + locale files) — if found, use it
+    2. Only if NOT in store, check Blueprint TransMap
+    3. If still not found, keep literal string
+```
+
+Blueprint Translate blocks can only define keys that DON'T exist in the
+store. They cannot overwrite system translations.
+
+### User customization
+
+User overrides live at `~/.masque/i18n/<locale>.i18n`.
+
+- User can override any translation, including system keys
+- User file takes highest priority (they chose it)
+- Apps cannot write to `~/.masque/i18n/` — only the user
+
+### Why this matters
+
+- System translations are curated by admins and translators
+- Blueprint translations are untrusted (app-provided)
+- User overrides are trusted (user chose them)
+- Security follows trust hierarchy: user > admin > app
