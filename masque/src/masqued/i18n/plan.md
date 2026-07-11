@@ -585,3 +585,82 @@ The engine checks `zero_is_plural` before applying suffix logic:
 Default: `true` (matches English, French, German — the most common case for MVP).
 
 Future CLDR integration would set this per-language automatically.
+
+## Updated: Fallback Chain (runtime extensible)
+
+The i18n module builds the SQL dynamically from the target language. No hardcoded fallback levels.
+
+### Default chain (derived from target)
+
+```
+fr-CA → [fr-CA, fr, en]
+de    → [de, en]
+ja    → [ja, en]
+en-US → [en-US, en]
+```
+
+Logic: strip region suffix to get base language, always append English.
+
+### Custom chain via [locale] config
+
+```
+[locale]
+fallback = fr, en-US, en
+```
+
+Overrides the auto-derived chain. Parsed into the SQL's `IN` clause.
+
+### Runtime SQL construction
+
+```c
+// Build IN clause from chain
+char in_clause[256];
+build_in_clause(in_clause, chain, chain_len);
+
+char sql[1024];
+snprintf(sql, sizeof(sql),
+    "SELECT output_string FROM i18n "
+    "WHERE symbol = ("
+    "  SELECT COALESCE("
+    "    (SELECT symbol FROM i18n WHERE symbol = ?1 || '+' "
+    "     AND language IN (%s)),"
+    "    ?1))"
+    "AND language IN (%s) "
+    "ORDER BY CASE language %s END "
+    "LIMIT 1",
+    in_clause, in_clause, order_cases);
+
+// Execute with ?1 = key
+```
+
+One query. SQL handles the fallback ordering. Engine gets one row back.
+
+### Adding fallback levels later
+
+No schema changes. Just update the `fallback` key in `[locale]`:
+- `fallback = en` → target + English (2 levels)
+- `fallback = fr, de, en` → target + French + German + English (4 levels)
+- Remove `fallback` → auto-derive from target language (default behavior)
+
+### Fallback cap
+
+Maximum 12 fallback levels. The `IN` clause and `CASE` expression scale linearly:
+
+```sql
+-- 12 levels: fr-CA, fr, de, es, it, pt, ja, ko, zh, ar, hi, en
+SELECT output_string FROM i18n
+WHERE symbol = (
+  SELECT COALESCE(
+    (SELECT symbol FROM i18n WHERE symbol = ?1 || '+'
+     AND language IN ('fr-CA','fr','de','es','it','pt','ja','ko','zh','ar','hi','en')),
+    ?1))
+AND language IN ('fr-CA','fr','de','es','it','pt','ja','ko','zh','ar','hi','en')
+ORDER BY CASE language
+  WHEN 'fr-CA' THEN 1 WHEN 'fr' THEN 2 WHEN 'de' THEN 3
+  WHEN 'es' THEN 4 WHEN 'it' THEN 5 WHEN 'pt' THEN 6
+  WHEN 'ja' THEN 7 WHEN 'ko' THEN 8 WHEN 'zh' THEN 9
+  WHEN 'ar' THEN 10 WHEN 'hi' THEN 11 WHEN 'en' THEN 12
+END LIMIT 1
+```
+
+12 levels is more than enough. Most users need 2-3 (target + base + English).
