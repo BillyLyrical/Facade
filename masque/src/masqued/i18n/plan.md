@@ -680,3 +680,68 @@ person_count += @count people     # irregular plural (+=)
 ```
 
 Parser: `=` stores as `key`. `+=` stores as `key+`. Simple, no tracking needed.
+
+## File Naming Convention
+
+### Three tiers, one separator
+
+| Tier | Format | Example | Meaning |
+|------|--------|---------|---------|
+| Base language | `xx` | `en` | Generic English (fallback) |
+| Regional variant | `xx-YY` | `en-GB` | British English (ISO standard) |
+| Unofficial variant | `xx.name` | `en.pirate` | Pirate English (dot-prefix) |
+
+### Why this works
+
+- ISO codes (`en-GB`, `fr-CA`, `zh-Hans`) unchanged — industry standard
+- Dot-prefix (`en.pirate`, `en.leet`) visually distinct from ISO hyphen
+- No collision: ISO never uses dots in language tags
+- Easy to type, sort, glob (`en.*` for all English variants)
+
+### Fallback chain
+
+```
+en.pirate → en → (end)
+en-GB → en → (end)
+fr-CA → fr → (end)
+en.john → en-GB → en
+```
+
+Informal variants fall back to base language. Personal overrides fall back through the formal chain.
+
+### File system layout
+
+```
+i18n/
+├── en.txt              # base English
+├── en-GB.txt           # British English
+├── en-US.txt           # American English
+├── en.pirate.txt       # Pirate English
+├── en.leet.txt         # Leetspeak
+├── en.zombie.txt       # Zombie
+├── fr.txt              # base French
+├── fr-CA.txt           # Canadian French
+└── en.john.txt         # Personal overrides
+```
+
+### .i18nz zip naming
+
+Zip filename uses same convention: `i18n-{locale}.i18nz`
+- `i18n-en-GB.i18nz`
+- `i18n-en.pirate.i18nz`
+- `i18n-fr-CA.i18nz`
+
+### DB storage
+
+Locale string stored as-is in `i18n` table. SQL matches on full string.
+No parsing — `en.pirate` is just a string key.
+
+### [locale] fallback for informal variants
+
+```
+[locale]
+fallback = en          # when en.pirate lacks a translation, try en
+```
+
+Without explicit fallback, informal variants have no fallback chain.
+This is usually what you want — pirates don't say "Submit".
