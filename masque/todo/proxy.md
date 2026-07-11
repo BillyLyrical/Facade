@@ -227,6 +227,68 @@ Use cases:
 - **Presentations**: presenter controls, audience sees on their screens
 - **Remote support**: helper sees user's screen, can click/interact
 
+### 7. Third-party services
+
+A bookings service runs masqued on a big server. Registers its app
+with a blueprint. Users connect via `masque://` URIs. They see the
+booking GUI on their screen. No browser, no HTML, no JavaScript. Just
+a native-feeling UI rendered by their local facade.
+
+```
+Flight company                    User
+┌─────────────────┐         ┌──────────────┐
+│  masqued        │←─QUIC──→│  masqued     │
+│  booking app    │         │  veneer      │
+│  10M sessions   │         │  local       │
+│  blueprint      │         │  facade      │
+└─────────────────┘         └──────────────┘
+```
+
+- **Service pays** for the server. **User pays nothing** — they open
+  a masque:// link. No app install, no browser, no account creation.
+- **Advantage over web**: native rendering. No DOM, no CSS wrestling,
+  no JavaScript frameworks. Blueprint describes UI, facade renders it.
+  Faster, lighter, more consistent.
+- **Advantage over native apps**: no app store. No platform-specific
+  builds. No update cycles. Service updates blueprint, every user sees
+  the change instantly.
+
+### 8. What else this buys us
+
+**Accessibility by default.** Every masque:// service renders natively
+on the user's device. The local facade handles screen readers, high
+contrast, font scaling. Web accessibility is a nightmare (ARIA, alt
+text, linter plugins). Masque facades enforce accessibility at the
+renderer level — the app can't opt out.
+
+**Bandwidth efficiency.** Blueprints are tiny text. Var updates are
+small deltas. A var update is 50 bytes. A web page refresh is 2MB.
+Masque only sends what changes.
+
+**Real-time by default.** Var updates push instantly via NNG. No
+polling, no WebSocket hacks, no Server-Sent Events. It's the native
+IPC model.
+
+**Composability.** Apps embed masque:// URIs as links. A dashboard
+app shows widgets from multiple remote services on one screen.
+Micro-frontends without the web complexity.
+
+**Edge computing.** Run the app on an edge server near the data,
+render on the user's device near the user. Processing and UI in
+different places, connected by masque.
+
+**IoT.** Sensors and actuators as masque services. A temperature
+sensor registers as an app, pushes var updates. A thermostat control
+is a facade. masqued brokers between them. No cloud dependency.
+
+**Legacy integration.** Wrap an old system in a masque app. Its GUI
+becomes a masque:// URI. Old system runs unchanged, new UI renders
+natively. Migration without replacement.
+
+**No vendor lock-in.** No browser vendor, no app store, no platform.
+Blueprints are plain text. Facades are open source. Anyone can build
+a facade for any platform.
+
 ## What Doesn't Change
 
 - **Wire protocol**: identical over UDS and QUIC
