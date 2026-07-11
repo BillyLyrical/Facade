@@ -183,3 +183,38 @@ Input: Checkbox(19), Radio(20), ComboBox(21), Slider(17), Stepper(16), FilePicke
 Feedback: ProgressBar(22), StatusBar(28), Separator(12)
 Navigation: Notebook(8), MenuBar(23), Menu(24), MenuItem(25), Toolbar(26), ToolItem(27)
 Windows: Dialog(31) — renders as a sub-window or overlay panel
+
+## Exiting
+
+When the user closes a window, the facade MUST send an `"exit"` signal to the
+app before disconnecting. The app owns the session lifecycle — not the facade.
+
+**Facade responsibility:**
+1. User closes window → toolkit destroy callback fires
+2. Facade sends `masque_face_send_signal_string(face, surface_id, "exit", NULL)`
+3. Facade calls toolkit shutdown (e.g. `gtk_main_quit`, `CloseWindow`)
+4. Facade calls `masque_face_disconnect(face)`
+
+**App responsibility:**
+1. App registers handler for `"exit"` signal
+2. App sets `g_running = 0` to break its main loop
+3. App cleans up and exits
+
+**Why:** The facade is a renderer, not an app. It must not decide when to quit
+the session. The app may have cleanup to do, other windows to manage, or may
+want to ignore the close. Sending a signal gives the app control.
+
+**What NOT to do:**
+- Facade must NOT call `exit()` or toolkit quit directly without sending the signal first
+- App must NOT assume the facade is dead after receiving `"exit"` — the facade still
+  needs to disconnect cleanly
+- Facade must NOT send `"exit"` when the app closes a single sub-window while other
+  windows remain open (only when the session is ending)
+
+**Existing facade behavior:**
+
+| Facade | Exit signal | Toolkit quit |
+|--------|-------------|-------------|
+| rapture | sends `"exit"` before `Clay_Raylib_Close()` | WindowShouldClose loop ends |
+| veneer | sends `"exit"` in destroy callback, then `gtk_main_quit()` | All windows destroyed |
+| waxeye | TODO | Exits without signal |

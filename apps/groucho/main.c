@@ -42,6 +42,9 @@ static char g_i18n_src[256] = "";
 static char g_i18n_dst[256] = "";
 static char g_i18n_lang[32] = "";
 
+static volatile int g_running = 1;
+static void sighandler(int sig) { (void)sig; g_running = 0; }
+
 /* --- Helpers --- */
 
 static char *read_file(const char *path) {
@@ -356,8 +359,10 @@ static void on_signal(masque_bind_t *b, const char *name,
 		}
 		masque_bind_cmd_add_translation(bind, "en", g_i18n_lang, g_i18n_src, g_i18n_dst);
 		status(b, "translation added");
+	} else if (strcmp(name, "exit") == 0) {
+		log_info("groucho: exit signal received");
+		g_running = 0;
 	} else {
-		log_info("groucho: unknown signal '%s'", name);
 	}
 }
 
@@ -366,6 +371,7 @@ static void on_signal(masque_bind_t *b, const char *name,
 static void on_face_crashed(masque_bind_t *b, void *ud) {
 	(void)b; (void)ud;
 	log_warn("groucho: FACE disconnected");
+	g_running = 0;
 }
 
 static void on_disconnected(masque_bind_t *b, void *ud) {
@@ -374,9 +380,6 @@ static void on_disconnected(masque_bind_t *b, void *ud) {
 }
 
 /* --- Main --- */
-
-static volatile int g_running = 1;
-static void sighandler(int sig) { (void)sig; g_running = 0; }
 
 int main(int argc, char **argv) {
 	const char *uri = NULL;
@@ -458,6 +461,7 @@ int main(int argc, char **argv) {
 	masque_bind_on_signal(bind, "i18n_dst", on_signal, NULL);
 	masque_bind_on_signal(bind, "i18n_lang", on_signal, NULL);
 	masque_bind_on_signal(bind, "i18n_add", on_signal, NULL);
+	masque_bind_on_signal(bind, "exit", on_signal, NULL);
 	masque_bind_on_face_crashed(bind, on_face_crashed, NULL);
 	masque_bind_on_disconnected(bind, on_disconnected, NULL);
 

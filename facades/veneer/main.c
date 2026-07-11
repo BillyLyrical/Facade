@@ -124,8 +124,11 @@ static void on_log(int level, const char *msg, void *ud) {
 static void on_window_destroy(GtkWidget *window, gpointer user_data) {
 	(void)user_data;
 	(void)window;
-	/* If all windows closed, exit gtk_main */
-	/* This is handled by the last window's destroy signal */
+	surface.window_count--;
+	if (surface.face && surface.surface_id)
+		masque_face_send_signal_string(surface.face, surface.surface_id, "exit", NULL);
+	if (surface.window_count <= 0)
+		gtk_main_quit();
 }
 
 static gboolean ipc_poll(gpointer data) {
@@ -176,6 +179,8 @@ int main(int argc, char **argv) {
 		log_error("failed to connect to %s", uri);
 		return 1;
 	}
+	surface.face = face;
+	surface.surface_id = g_surface_id;
 	log_info("connected to masqued");
 
 	masque_face_on_widget(face, on_widget, &surface);

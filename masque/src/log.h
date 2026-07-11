@@ -46,6 +46,7 @@
 
 #ifdef MASQUE_LOG_FILE
 extern FILE *masque_log_fp;
+extern int masque_log_stderr;
 
 static void masque_log_open(const char *path) {
 	if (!masque_log_fp) {
@@ -169,6 +170,14 @@ static void masque_log_write(int level, const char *file, int line,
 		vfprintf(masque_log_fp, fmt, ap);
 		va_end(ap);
 		fprintf(masque_log_fp, "\n");
+	}
+	if (masque_log_stderr) {
+		va_list ap2;
+		fprintf(stderr, "[%s] %s:%d: ", lname, file, line);
+		va_start(ap2, fmt);
+		vfprintf(stderr, fmt, ap2);
+		va_end(ap2);
+		fprintf(stderr, "\n");
 	}
 #endif
 }

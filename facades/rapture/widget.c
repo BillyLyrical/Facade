@@ -714,5 +714,6 @@ void render_loop(RaptureTree *tree, masque_face_conn_t *face, uint16_t surface_i
 		EndDrawing();
 	}
 
+	masque_face_send_signal_string(face, surface_id, "exit", NULL);
 	Clay_Raylib_Close();
 }

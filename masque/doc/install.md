@@ -110,6 +110,9 @@ systemctl --user restart masqued        # restart
 tools/logs.sh masqued                   # watch logs
 ```
 
+systemd user services don't inherit DISPLAY from the graphical session.  When masqued spawns a facade via posix_spawn, the child gets masqued's environment — no display → no window → silent death.
+Fixed with PassEnvironment=DISPLAY WAYLAND_DISPLAY XDG_RUNTIME_DIR in the service file.
+
 ## Facade Font Configuration
 
 The `[facade]` section passes font config to facades via the NEW_SURFACE

@@ -143,7 +143,8 @@ static char *read_file(const char *path, uint32_t *out_len) {
 
 static void usage(const char *prog) {
 	fprintf(stderr,
-		"usage: %s -f <facade> -b <blueprint.masque> [-l <logic>] [-s <style.masque-kv>] [-t <timeout_ms>] [-r] [-- <logic-args...>]\n",
+		"usage: %s -f <facade> -b <blueprint.masque> [-l <logic>] [-s <style.masque-kv>] [-t <timeout_ms>] [-r] [-v] [-- <logic-args...>]\n"
+		"  -v  verbose: show log output on stderr\n",
 		prog);
 }
 
@@ -168,6 +169,7 @@ int main(int argc, char **argv) {
 	const char *style_path = NULL;
 	int timeout_ms = -1;
 	int report = 0;
+	int verbose = 0;
 	int logic_argc = 0;
 	char **logic_argv = NULL;
 

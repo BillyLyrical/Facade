@@ -41,6 +41,8 @@ typedef struct {
 	GtkWidget *active_window;
 	VeneerTree tree;
 	GtkCssProvider *css_provider;
+	masque_face_conn_t *face;
+	uint16_t surface_id;
 } VeneerSurface;
 
 void veneer_tree_init(VeneerTree *tree);

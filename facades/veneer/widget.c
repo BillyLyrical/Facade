@@ -242,8 +242,6 @@ static GtkWidget *w_window(VeneerWidget *w, VeneerCtx *ctx) {
 	if (!veneer_get_bool(w, PROP_RESIZABLE, 1))
 		gtk_window_set_resizable(GTK_WINDOW(win), FALSE);
 
-	g_signal_connect(win, "destroy", G_CALLBACK(gtk_main_quit), NULL);
-
 	build_children(w, win, ctx);
 	apply_common(w, win);
 	return win;
