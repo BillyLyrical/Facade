@@ -358,7 +358,18 @@ int main(int argc, char **argv) {
 		if (argv[i][0] != '-') { cmd = argv[i]; break; }
 	}
 
-	if (!cmd || strcmp(cmd, "list") == 0) {
+	/* handle --help before anything else */
+	if (find_arg(argc, argv, "--help") > 0 || find_arg(argc, argv, "-h") > 0) {
+		usage();
+		return 0;
+	}
+
+	if (!cmd) {
+		usage();
+		return 1;
+	}
+
+	if (strcmp(cmd, "list") == 0) {
 		return cmd_list(i18n_dir);
 	}
 
