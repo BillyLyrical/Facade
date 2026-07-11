@@ -5,13 +5,13 @@
 
 ## What it is
 
-A facade-side library that renders themed textures from style definitions.
-masqued sends theme rules (colours, fonts, filter stacks). The facade
-renders bitmaps locally. Same theme, different output per toolkit.
+A facade-side library that renders named bitmaps from theme rules.
+masqued sends colour, gradient, and filter definitions. The facade
+renders bitmaps locally. A texture is just an image to blit onto a
+surface. It doesn't define a widget.
 
 ```
 masqued (broker)
-  Defines: themes, colours, fonts, filter stacks
   Sends theme data via MSG_CONFIG (type 35)
         │
         ▼
@@ -20,12 +20,11 @@ libmasque-face.so
         │
         ▼
 libmasque-texture.so  ← this library
-  Renders textures locally, caches bitmaps
-  Adapts to facade capabilities (GPU/terminal/whatever)
+  Renders named bitmaps, caches them
         │
         ▼
 Facade (rapture, veneer, waxeye, etc.)
-  Blits rendered bitmaps via native draw calls
+  Blits bitmaps via: draw_texture(x, y, texture_id)
 ```
 
 ## Why render on the facade side
@@ -125,7 +124,8 @@ plastic, rubber, paper_watercolor, glass_frosted, enamel_baked
 
 ### Composited textures (rendered)
 
-Built by combining primitives + materials + filters:
+Built by combining primitives + materials + filters. Named bitmaps,
+not widget definitions:
 
 ```
 button     = rounded_rect + gradient + drop_shadow
@@ -136,9 +136,9 @@ menu       = rounded_rect + material_glass_frosted + blur
 panel      = rounded_rect + material_brushed_metal + bevel
 ```
 
-One texture per name. The facade applies tint, opacity, and scale for
-hover/active/disabled states — cheap per-instance overlays, not separate
-textures. Textures are static. Interaction effects are transforms.
+The facade decides what to do with them. Blit onto a button background,
+use as a decorative element, tile across a surface. Texture doesn't know
+or care.
 
 ## Filter stack
 
@@ -188,7 +188,7 @@ Hash the params, check cache, return cached or render new.
 
 ```
 1. masque-face receives theme data from masqued
-2. masque_texture_load_theme() parses rules into internal state
+2. masque_texture_load_theme() parses recipes into internal state
 3. Facade requests texture: masque_texture_render(texture_key)
 4. Texture engine:
    a. Compute hash from (texture_key + rule_params)
@@ -199,7 +199,6 @@ Hash the params, check cache, return cached or render new.
    f. Composite layers with blend modes
    g. Store in cache, return texture_id
 5. Facade blits: draw_texture(x, y, texture_id)
-6. Facade applies per-instance transforms: tint, opacity, scale
 ```
 
 ## Offline preview
