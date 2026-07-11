@@ -315,6 +315,39 @@ static int cmd_import_interactive(masque_store_t *store, const char *dir) {
 	return 0;
 }
 
+/* --- Zip command --- */
+
+static int cmd_zip(const char *dir, const char *output) {
+	char paths[MAX_FILES][512];
+	int count = 0;
+	if (scan_dir(dir, paths, &count) < 0) {
+		fprintf(stderr, "error: cannot open %s\n", dir);
+		return 1;
+	}
+
+	if (count == 0) {
+		fprintf(stderr, "error: no .i18n files in %s\n", dir);
+		return 1;
+	}
+
+	/* build zip command */
+	char cmd[8192];
+	int pos = snprintf(cmd, sizeof(cmd), "cd '%s' && zip -j '%s'", dir, output);
+	for (int i = 0; i < count && pos < (int)sizeof(cmd) - 256; i++) {
+		const char *base = strrchr(paths[i], '/') + 1;
+		pos += snprintf(cmd + pos, sizeof(cmd) - pos, " '%s'", base);
+	}
+
+	fprintf(stdout, "Zipping %d files into %s\n", count, output);
+	int rc = system(cmd);
+	if (rc != 0) {
+		fprintf(stderr, "error: zip failed (is zip installed?)\n");
+		return 1;
+	}
+	fprintf(stdout, "Created %s\n", output);
+	return 0;
+}
+
 /* --- Main --- */
 
 static int find_arg(int argc, char **argv, const char *name) {
@@ -334,6 +367,8 @@ static void usage(void) {
 		"  import                    Interactive import — pick languages to install\n"
 		"  import --file <path>      Import a single .i18n file\n"
 		"  import --dir <path>       Import all .i18n files in a directory\n"
+		"  zip                       Zip all .i18n files into a .i18nz archive\n"
+		"  zip --out <file>          Zip into a specific file\n"
 		"\n"
 		"Options:\n"
 		"  --db <path>               Database (default: $MASQUE_HOME/db/masque.db)\n"
@@ -375,6 +410,14 @@ int main(int argc, char **argv) {
 
 	if (strcmp(cmd, "index") == 0) {
 		return cmd_index(i18n_dir);
+	}
+
+	if (strcmp(cmd, "zip") == 0) {
+		const char *output = "masque-i18n.i18nz";
+		int out_idx = find_arg(argc, argv, "--out");
+		if (out_idx > 0 && out_idx + 1 < argc)
+			output = argv[out_idx + 1];
+		return cmd_zip(i18n_dir, output);
 	}
 
 	if (strcmp(cmd, "import") == 0) {
