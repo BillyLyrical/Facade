@@ -23,9 +23,12 @@ app → bind library → masqued → face library → facade (GTK3/Clay/Raylib)
 | `masque/src/masqued/com/plan.md` | IPC lib (NNG wrapper), server/client API |
 | `masque/src/masqued/bind/plan.md` | Bind protocol, app→masqued messages |
 | `masque/src/masqued/face/plan.md` | Face protocol, facade→masqued messages, var bindings |
+| `masque/src/masqued/i18n/plan.md` | i18n design: import, pluralization, interpolation, fallback |
 | `masque/spec/plan.md` | Spec pipeline: how to add properties/widgets |
-| `masque/doc/blueprint.md` | Blueprint format, widget catalog, property table |
+| `masque/doc/blueprint.md` | Blueprint format, widget catalog, property table, i18n syntax |
 | `masque/doc/parser.md` | Parser internals, AST, emitter |
+| `masque/doc/translation.md` | User guide: writing .i18n translation files |
+| `masque/doc/ai_i18n.md` | AI guide: complete i18n key reference and format rules |
 | `bindings/c/masque/masque-bind.h` | App-facing C API (public) |
 | `bindings/c/masque/masque-face.h` | Facade-facing C API (public) |
 | `masque/src/bind/bind.h` | Bind internals (internal, not for apps) |

@@ -166,11 +166,37 @@ App sends blueprint text/name
 
 ## i18n
 
-Standalone module (`src/masqued/i18n/`) wraps store translations:
+Module at `src/masqued/i18n/`:
+
+| File | Purpose |
+|------|---------|
+| `i18n.h/c` | Translation engine — wraps store, provides lookup API |
+| `import.h/c` | Import/export `.i18n` files, UTF-8 validation |
+| `main.c` | CLI tool (`masque-i18n`) for batch import/export |
+
+### i18n.c — Translation engine
+
 - `i18n_create(store)` — create with store reference
 - `i18n_set_target_lang()` — set target language
 - `i18n_translate_tree()` — translate blueprint in-place
 - Lookup order: i18n symbols → direct translations → fallback to source
+- Plural: COALESCE query fetches both `key` and `key+` forms, engine picks by count
+
+### import.c — File import
+
+- `i18n_import_file(store, path, lang)` — parse `.i18n` file into store
+- `i18n_import_zip(store, path)` — extract and import from `.i18nz` archive
+- Section-aware: `[locale]` → `locale_config` table, `[translations]` → `i18n` table
+- UTF-8 validation on all input
+- `=` operator: plain translation (base/singular)
+- `+=` operator: irregular plural form (stored as `key+`)
+
+### File naming convention
+
+- Base language: `xx` (e.g., `en`)
+- Regional variant: `xx-YY` (e.g., `en-GB`, `fr-CA`)
+- Unofficial variant: `xx.name` (e.g., `en.pirate`, `ja.chainsaw`)
+- Extensions: `.i18n` (plain text), `.i18nz` (zipped archive)
 
 ## Admin
 
@@ -202,6 +228,9 @@ src/masqued/
 ├── admin.c            # CMD_* handlers
 ├── spawn.h/c          # FACE process spawning via posix_spawn
 ├── i18n/              # i18n translation module
+│   ├── i18n.h/c       # Translation engine
+│   ├── import.h/c     # .i18n file import/export
+│   └── main.c         # masque-i18n CLI tool
 ├── parse/             # Blueprint parser (already built)
 ├── store/             # SQLite store (already built)
 └── Makefile

@@ -193,7 +193,8 @@ Entry[
 
 ## i18n — Internationalisation
 
-Two ways to write translatable text:
+Masque translates its interface into your language automatically. Two ways to
+write translatable text:
 
 ### Literal strings (casual)
 
@@ -206,7 +207,7 @@ Label[ text("Quitter") ]
 
 ### Key references (professional)
 
-Use `@key` with a `Translate` block:
+Use `@key` to reference a translation. The Translate block defines mappings:
 
 ```
 Blueprint[
@@ -225,15 +226,58 @@ Blueprint[
 ]
 ```
 
+The `@` prefix tells the parser this is a translation key. The Translate block
+maps keys to source-language strings. The Broker's i18n engine then translates
+these to the user's target language at runtime.
+
+### Plurals
+
+Regular plurals use `(s)` suffix — the engine handles singular/plural:
+
+```
+Label[ text(@item_count) ]
+```
+
+The engine looks up `item_count` and applies the `(s)` suffix based on count.
+Irregular plurals (person→people) use `+=` in the translation file, not in
+the Blueprint.
+
+### Interpolation
+
+Use `@varname` to insert dynamic values into translated strings:
+
+```
+Label[ text(@welcome_message) ]
+```
+
+The translation file defines `welcome_message = Hello, @username` and the
+engine replaces `@username` with the actual value at display time.
+
 ### Fallback chain
 
 ```
-@contextual_key → @global_key → literal string
+user's locale → base language → English → original string
 ```
 
-1. Look up `@cancel` in the Blueprint's Translate block
-2. Not found? Look up `@global_cancel` in the Broker's table
-3. Not found? Use the literal string as written
+1. Look up `@cancel` in the user's locale (e.g., `fr-CA`)
+2. Not found? Try base language (e.g., `fr`)
+3. Not found? Try English (`en`)
+4. Not found? Use the literal string as written
+
+### Translation files
+
+Translations live in `.i18n` files (plain text) or `.i18nz` archives (zipped).
+See `doc/translation.md` for the user guide and `doc/ai_i18n.md` for the
+complete key reference.
+
+File naming:
+- `en-GB.i18n` — British English (ISO standard)
+- `fr.i18n` — French
+- `en.pirate.i18n` — Pirate English (dot-prefix for variants)
+- `ja.chainsaw.i18n` — Chainsaw Man Japanese
+
+Fallback: informal variants fall back to base language. Personal overrides
+fall back through the formal chain.
 
 ## Examples
 
