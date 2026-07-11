@@ -434,7 +434,7 @@ static int recv_one(masque_bind_t *b, ipc_client_t *src) {
 			b->state = BIND_DEAD;
 			if (b->on_face_crashed)
 				b->on_face_crashed(b, b->face_crashed_ud);
-			log_warn("bind: FACE crashed");
+			log_warn("bind: FACE disconnected");
 			break;
 		case MSG_CMD_ACK:
 			if (b->on_ack && payload_len >= 1) {

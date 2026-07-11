@@ -9,7 +9,7 @@
  * Compile-time control:
  *   MASQUE_LOG_LEVEL  0=off 1=error 2=warn 3=info 4=debug 5=trace
  *   MASQUE_LOG_COLOR  1=ANSI colors (default), 0=plain
- *   MASQUE_LOG_FILE   define to enable file logging
+ *   MASQUE_LOG_FILE   define to log to file only (no stderr)
  *   MASQUE_LOG_TIME   1=prepend microsecond timestamps
  *   MASQUE_LOG_IPC    1=enable log_ipc() messages (send/recv/drain)
  *   MASQUE_LOG_OPS    1=enable log_ops() messages (opcode emit/parse)
@@ -45,10 +45,13 @@
 /* --- Internal state --- */
 
 #ifdef MASQUE_LOG_FILE
-static FILE *masque_log_fp = NULL;
+extern FILE *masque_log_fp;
 
 static void masque_log_open(const char *path) {
-	if (!masque_log_fp) masque_log_fp = fopen(path, "a");
+	if (!masque_log_fp) {
+		masque_log_fp = fopen(path, "a");
+		if (masque_log_fp) setvbuf(masque_log_fp, NULL, _IOLBF, 0);
+	}
 }
 
 static void masque_log_close(void) {
@@ -63,67 +66,72 @@ static void masque_log_close(void) {
 static void masque_log_write(int level, const char *file, int line,
                              const char *fmt, ...) {
 	const char *lname;
+#ifndef MASQUE_LOG_FILE
 #if MASQUE_LOG_COLOR
 	const char *color;
+#endif
 #endif
 
 	switch (level) {
 	case MASQUE_LVL_ERROR:
 		lname = "ERR";
-#if MASQUE_LOG_COLOR
+#if MASQUE_LOG_COLOR && !defined(MASQUE_LOG_FILE)
 		color = "\033[31m";
 #endif
 		break;
 	case MASQUE_LVL_WARN:
 		lname = "WRN";
-#if MASQUE_LOG_COLOR
+#if MASQUE_LOG_COLOR && !defined(MASQUE_LOG_FILE)
 		color = "\033[33m";
 #endif
 		break;
 	case MASQUE_LVL_INFO:
 		lname = "INF";
-#if MASQUE_LOG_COLOR
+#if MASQUE_LOG_COLOR && !defined(MASQUE_LOG_FILE)
 		color = "\033[36m";
 #endif
 		break;
 	case MASQUE_LVL_DEBUG:
 		lname = "DBG";
-#if MASQUE_LOG_COLOR
+#if MASQUE_LOG_COLOR && !defined(MASQUE_LOG_FILE)
 		color = "\033[32m";
 #endif
 		break;
 	case MASQUE_LVL_TRACE:
 		lname = "TRC";
-#if MASQUE_LOG_COLOR
+#if MASQUE_LOG_COLOR && !defined(MASQUE_LOG_FILE)
 		color = "\033[90m";
 #endif
 		break;
 	case 6:
 		lname = "IPC";
-#if MASQUE_LOG_COLOR
+#if MASQUE_LOG_COLOR && !defined(MASQUE_LOG_FILE)
 		color = "\033[35m";
 #endif
 		break;
 	case 7:
 		lname = "OPS";
-#if MASQUE_LOG_COLOR
+#if MASQUE_LOG_COLOR && !defined(MASQUE_LOG_FILE)
 		color = "\033[36m";
 #endif
 		break;
 	case 8:
 		lname = "DB";
-#if MASQUE_LOG_COLOR
+#if MASQUE_LOG_COLOR && !defined(MASQUE_LOG_FILE)
 		color = "\033[33m";
 #endif
 		break;
 	default:
 		lname = "???";
-#if MASQUE_LOG_COLOR
+#if MASQUE_LOG_COLOR && !defined(MASQUE_LOG_FILE)
 		color = "";
 #endif
 		break;
 	}
 
+	va_list ap;
+
+#ifndef MASQUE_LOG_FILE
 #if MASQUE_LOG_COLOR
 #if MASQUE_LOG_TIME
 	struct timespec ts;
@@ -143,15 +151,11 @@ static void masque_log_write(int level, const char *file, int line,
 	fprintf(stderr, "[%s] %s:%d: ", lname, file, line);
 #endif
 #endif
-
-	va_list ap;
 	va_start(ap, fmt);
 	vfprintf(stderr, fmt, ap);
 	va_end(ap);
-
 	fprintf(stderr, "\n");
-
-#ifdef MASQUE_LOG_FILE
+#else
 	if (masque_log_fp) {
 #if MASQUE_LOG_TIME
 		struct timespec fts;

@@ -10,7 +10,7 @@ alternative is shipping icon assets (PNG/SVG/icon fonts), emojis replace them
 with universal Unicode glyphs that every system renders, scale with text, and
 cost zero bytes of asset.
 
-The user hates emojis. This is the one place they're the right tool.
+The dev hates emojis. This is the one place they're the right tool.
 
 ## Why Emojis Work as GUI Primitives
 
@@ -128,7 +128,7 @@ otherwise need to ship its own icon assets.
 ## Design Rule
 
 **Use Emoji widget where the alternative is an icon asset.** Don't use emojis for:
-- Decorative purposes (user hates them)
+- Decorative purposes (dev hates them)
 - Cases where a custom icon conveys specific meaning (company logo)
 - Cases where the toolkit provides a better default (dropdown arrow, scrollbar)
 

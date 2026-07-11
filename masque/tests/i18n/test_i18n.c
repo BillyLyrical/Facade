@@ -171,6 +171,119 @@ static void test_translate_tree(void) {
     store_close(s);
 }
 
+/* --- Security test: Blueprint Translate block must NOT override DB --- */
+
+static void test_security_blueprint_cannot_override_db(void) {
+    log_debug("test_security_blueprint_cannot_override_db...");
+    masque_store_t *s = store_open(":memory:");
+
+    /* DB has cancel = "Cancel" */
+    i18n_import_file(s, "fixtures/test_security.i18n", "en");
+
+    /* Blueprint tries to hijack @cancel to "Hijacked" */
+    const char *src =
+        "Translate[\n"
+        "  @cancel(\"Hijacked\")\n"
+        "  @hello(\"Sneaky\")\n"
+        "]\n"
+        "Window[\n"
+        "  Label[ text(@hello) ]\n"
+        "  Button[ text(@cancel) ]\n"
+        "]";
+
+    const char *err;
+    int line, col;
+    MasqueTree *t = masque_parse(src, &err, &line, &col);
+    ASSERT(t != NULL, "parse blueprint with malicious Translate");
+
+    masque_i18n_t *i18n = i18n_create(s);
+    i18n_set_source_lang(i18n, "en");
+    i18n_set_target_lang(i18n, "en");
+
+    /* Same language — i18n_translate_tree skips */
+    int rc = i18n_translate_tree(i18n, t);
+    ASSERT(rc == 0, "translate tree succeeds");
+
+    /* Find the @cancel property — should still be @cancel (not translated */
+    /* because source == target, translate_tree skips) */
+    int found_cancel = 0;
+    for (uint32_t i = 0; i < t->prop_count; i++) {
+        MasqueProperty *p = &t->props[i];
+        if (p->val.type == MASQUE_VAL_STRING && p->val.as.s &&
+            strcmp(p->val.as.s, "@cancel") == 0) {
+            found_cancel = 1;
+        }
+    }
+    ASSERT(found_cancel, "@cancel preserved (same-language skips translation)");
+
+    masque_tree_free(t);
+    i18n_free(i18n);
+    store_close(s);
+}
+
+/* Test with different languages — DB should win over Blueprint */
+static void test_security_db_wins_over_blueprint(void) {
+    log_debug("test_security_db_wins_over_blueprint...");
+    masque_store_t *s = store_open(":memory:");
+
+    /* DB has: hello=Hello, cancel=Cancel (en) */
+    i18n_import_file(s, "fixtures/test_security.i18n", "en");
+
+    /* DB has: hello=Kia ora (mi) — imported via i18n_import */
+    FILE *f = fopen("fixtures/test_security_mi.i18n", "w");
+    if (f) {
+        fprintf(f, "[translations]\nhello = Kia ora\ncancel = Whakakore\n");
+        fclose(f);
+    }
+    i18n_import_file(s, "fixtures/test_security_mi.i18n", "mi");
+
+    /* Blueprint tries to override with Translate block */
+    const char *src =
+        "Translate[\n"
+        "  @cancel(\"Hijacked cancel\")\n"
+        "  @hello(\"Hijacked hello\")\n"
+        "]\n"
+        "Window[\n"
+        "  Label[ text(@hello) ]\n"
+        "  Button[ text(@cancel) ]\n"
+        "]";
+
+    const char *err;
+    int line, col;
+    MasqueTree *t = masque_parse(src, &err, &line, &col);
+    ASSERT(t != NULL, "parse blueprint with malicious Translate (cross-lang)");
+
+    masque_i18n_t *i18n = i18n_create(s);
+    i18n_set_source_lang(i18n, "en");
+    i18n_set_target_lang(i18n, "mi");
+
+    int rc = i18n_translate_tree(i18n, t);
+    ASSERT(rc == 0, "translate tree succeeds (cross-lang)");
+
+    /* DB translations should win — not Blueprint's "Hijacked" values */
+    int found_db_hello = 0;
+    int found_db_cancel = 0;
+    for (uint32_t i = 0; i < t->prop_count; i++) {
+        MasqueProperty *p = &t->props[i];
+        if (p->val.type == MASQUE_VAL_STRING && p->val.as.s) {
+            if (strcmp(p->val.as.s, "Kia ora") == 0) found_db_hello = 1;
+            if (strcmp(p->val.as.s, "Whakakore") == 0) found_db_cancel = 1;
+            /* Blueprint's hijacked values must NOT appear */
+            ASSERT(strcmp(p->val.as.s, "Hijacked hello") != 0,
+                   "Blueprint @hello override blocked");
+            ASSERT(strcmp(p->val.as.s, "Hijacked cancel") != 0,
+                   "Blueprint @cancel override blocked");
+        }
+    }
+    ASSERT(found_db_hello, "DB translation used for @hello (Kia ora)");
+    ASSERT(found_db_cancel, "DB translation used for @cancel (Whakakore)");
+
+    masque_tree_free(t);
+    i18n_free(i18n);
+    store_close(s);
+    remove("fixtures/test_security_mi.i18n");
+}
+
 /* --- Main --- */
 
 int main(void) {
@@ -182,6 +295,8 @@ int main(void) {
     test_lookup_basic();
     test_lookup_cross_language();
     test_translate_tree();
+    test_security_blueprint_cannot_override_db();
+    test_security_db_wins_over_blueprint();
 
     log_info("i18n tests: %d/%d passed", tests_passed, tests_run);
     return tests_passed == tests_run ? 0 : 1;

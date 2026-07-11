@@ -230,7 +230,7 @@ int masqued_handle_disconnect(masqued_t *m, int handle) {
 	masque_session_t *s = session_find_by_handle(m, handle);
 	if (!s) return 0; /* already dead or unknown */
 
-	log_info("DISCONNECT: session %u app='%s' (crash or ungraceful exit)", s->id, s->app_name);
+	log_info("DISCONNECT: session %u app='%s' (exit or ungraceful disconnect)", s->id, s->app_name);
 
 	/* Send CLOSE_SURFACE to FACE if surface was created */
 	if (s->face_idx != UINT32_MAX && s->face_idx < m->face_count) {
@@ -277,7 +277,7 @@ int masqued_handle_face_disconnect(masqued_t *m, int handle) {
 		return 0;
 	}
 
-	log_info("FACE_DISCONNECT: face='%s' pid=%d (crash or exit)", f->face_type, f->face_pid);
+	log_info("FACE_DISCONNECT: face='%s' pid=%d (exit or disconnect)", f->face_type, f->face_pid);
 
 	/* Notify all sessions using this FACE */
 	for (uint32_t i = 0; i < m->session_count; i++) {

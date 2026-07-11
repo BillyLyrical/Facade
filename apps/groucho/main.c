@@ -37,6 +37,7 @@ static char g_logic_selected[128] = "";
 static char g_pref_font[512] = "";
 static char g_pref_font_size[32] = "";
 
+static char g_i18n_set_lang[256] = "";
 static char g_i18n_src[256] = "";
 static char g_i18n_dst[256] = "";
 static char g_i18n_lang[32] = "";
@@ -260,6 +261,11 @@ static void on_signal(masque_bind_t *b, const char *name,
 		memcpy(g_pref_font_size, val, n); g_pref_font_size[n] = '\0';
 		return;
 	}
+	if (strcmp(name, "i18n_set_lang") == 0 && val && type == TAG_STRING) {
+		int n = val_len < (int)sizeof(g_i18n_set_lang) - 1 ? val_len : (int)sizeof(g_i18n_set_lang) - 1;
+		memcpy(g_i18n_set_lang, val, n); g_i18n_set_lang[n] = '\0';
+		return;
+	}
 	if (strcmp(name, "i18n_src") == 0 && val && type == TAG_STRING) {
 		int n = val_len < (int)sizeof(g_i18n_src) - 1 ? val_len : (int)sizeof(g_i18n_src) - 1;
 		memcpy(g_i18n_src, val, n); g_i18n_src[n] = '\0';
@@ -338,6 +344,11 @@ static void on_signal(masque_bind_t *b, const char *name,
 		if (*g_pref_font_size)
 			masque_bind_cmd_set_pref(bind, g_fac_selected, "font_size", g_pref_font_size);
 		status(b, "font prefs applied");
+	} else if (strcmp(name, "i18n_set_lang_btn") == 0) {
+		if (!*g_i18n_set_lang) { status(b, "Enter a language code first"); return; }
+		if (!*g_fac_selected) { status(b, "Select a facade first"); return; }
+		masque_bind_cmd_set_language(bind, g_fac_selected, g_i18n_set_lang);
+		status(b, "language set");
 	} else if (strcmp(name, "i18n_add") == 0) {
 		if (!*g_i18n_src || !*g_i18n_dst || !*g_i18n_lang) {
 			status(b, "Fill source, translation, and lang first");
@@ -354,7 +365,7 @@ static void on_signal(masque_bind_t *b, const char *name,
 
 static void on_face_crashed(masque_bind_t *b, void *ud) {
 	(void)b; (void)ud;
-	log_warn("groucho: FACE crashed");
+	log_warn("groucho: FACE disconnected");
 }
 
 static void on_disconnected(masque_bind_t *b, void *ud) {
@@ -393,8 +404,14 @@ int main(int argc, char **argv) {
 	/* uri always set — defaults to ~/.masque/sock/masqued.sock */
 
 	char log_path[256];
-	const char *home = getenv("HOME");
-	snprintf(log_path, sizeof(log_path), "%s/dev/tmp/groucho.log", home);
+	const char *mh2 = getenv("MASQUE_HOME");
+	if (!mh2 || !*mh2) {
+		const char *h = getenv("HOME");
+		static char mbuf[512];
+		snprintf(mbuf, sizeof(mbuf), "%s/.masque", h ? h : "/tmp");
+		mh2 = mbuf;
+	}
+	snprintf(log_path, sizeof(log_path), "%s/log/groucho.log", mh2);
 	log_init(log_path);
 
 	signal(SIGINT, sighandler);
@@ -435,6 +452,8 @@ int main(int argc, char **argv) {
 	masque_bind_on_signal(bind, "pref_font", on_signal, NULL);
 	masque_bind_on_signal(bind, "pref_font_size", on_signal, NULL);
 	masque_bind_on_signal(bind, "pref_apply", on_signal, NULL);
+	masque_bind_on_signal(bind, "i18n_set_lang", on_signal, NULL);
+	masque_bind_on_signal(bind, "i18n_set_lang_btn", on_signal, NULL);
 	masque_bind_on_signal(bind, "i18n_src", on_signal, NULL);
 	masque_bind_on_signal(bind, "i18n_dst", on_signal, NULL);
 	masque_bind_on_signal(bind, "i18n_lang", on_signal, NULL);

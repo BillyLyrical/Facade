@@ -19,6 +19,10 @@ read masque/doc/ai_intro.md
 
 when you start a session note the codebases include files, so you have a rough idea of what hooks already exist.
 
+Comments are a Memory Aide.
+Use Comments to communicate Implied Intent to your future self.
+If solving a repeated AI bug, note in the comments that this is tricky, why it's tricky, and what solution was chosen to solve it.  
+
 always use ~/dev/tmp/ for temp files, not /tmp/
 always use a timeout when running pkill
 grep -ri (recursive and case insensitive) is a great way to find things.

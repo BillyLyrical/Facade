@@ -2,7 +2,7 @@ CC      ?= gcc
 CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2 -fPIC -fvisibility=hidden
 NNG_DIR ?= /home/masque/dev/nng
 
-CFLAGS  += -I.. -I$(NNG_DIR)/include -DMASQUE_LOG_IPC=1 -DMASQUE_LOG_OPS=1 -D_POSIX_C_SOURCE=199309L
+CFLAGS  += -I.. -I$(NNG_DIR)/include -DMASQUE_LOG_IPC=1 -DMASQUE_LOG_OPS=1 -DMASQUE_LOG_FILE -D_POSIX_C_SOURCE=199309L
 
 # PUBLIC API: face.h marks public funcs with MASQUE_API visibility("default").
 # CFLAGS has -fvisibility=hidden so only MASQUE_API funcs are exported.

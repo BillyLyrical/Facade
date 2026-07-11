@@ -1,33 +1,19 @@
 
 *~
 *.a
-bin/
-# Build artifacts
-.DS_Store
-# Editor files
-lookups.c
-masque/src/com/_planning/nng/deepseek/build/
-masque/src/com/_planning/nng/gemini/build/
-mock_face
-# NNG build
 *.o
-opcodes.h
-# OS files
 *.so
 *.so.*
 *.sock
-sock/
-# Socket files
 *.swo
 *.swp
+.DS_Store
+Thumbs.db
+bin/
+lookups.c
+opcodes.h
+mock_face
 test_bind_face
 test_cbind
 test_ipc
-Thumbs.db
-bin/waxeye
-# Dev tree
-tmp/
-*.o
-facades/rapture/rapture
-facades/waxeye/waxeye
-facades/veneer/veneer
+tests/tmp/
