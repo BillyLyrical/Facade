@@ -243,6 +243,25 @@ assets/
 
 12 textures to start. Expand later.
 
+## How textures get into the GUI
+
+Textures are called from stylesheets. The existing stylesheet system
+sends font and theme data via MSG_CONFIG. Textures would be additional
+keys in the stylesheet — or a new stylesheet section, or a separate
+stylesheet format. This is an ongoing design question.
+
+What's clear:
+- Textures are stylesheet-driven, not Blueprint-driven
+- masqued owns the stylesheet, sends it to facades
+- GUIs we write will be texturized. Older GUIs may not be.
+- Textures are optional — facade renders normally without them
+
+What's open:
+- Do textures go in the existing masque-kv stylesheet, or a new format?
+- Can apps override texture recipes per-blueprint (like Translate blocks)?
+- Is there a separate `.texture` file, or everything in `[facade]` config?
+- How does the texture explorer (groucho tab) browse and edit textures?
+
 ## Integration with masque architecture
 
 - Theme data arrives via MSG_CONFIG (type 35) as masque-kv text
