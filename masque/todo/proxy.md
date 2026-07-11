@@ -295,6 +295,11 @@ Relay:     App ──QUIC──→ Relay ──QUIC──→ Facade (firewall)
 WebSocket: App ──WSS──→ Proxy ──WSS──→ Facade   (corporate)
 ```
 
+NNG handles many protocols. Part of the proxy's job is adapting to
+complex routing — NNG will have useful solutions for most transport
+problems. Place proxies in the right places and the traffic gets through.
+Don't fight the transport layer. Work with it.
+
 QUIC connection migration handles network changes (WiFi → 4G) without
 reconnect. Connection ID is independent of IP address.
 
