@@ -1,0 +1,266 @@
+# yi.i18n — Yiddish phrases for Masque i18n
+# Yiddish (ייִדיש) uses Hebrew script and RTL text direction.
+
+[locale]
+number_format = X,XXX.XX
+decimal_sep = .
+thousand_sep = ,
+date_format = DD/MM/YYYY
+time_format = HH:mm
+currency = $
+currency_pos = before
+list_sep = ,
+first_day_of_week = 0
+zero_is_plural = true
+text_dir = rtl
+
+[translations]
+
+# ──────────────────────────────────────────────
+# Dialog buttons
+# ──────────────────────────────────────────────
+ok = אָKay
+cancel = ניִן
+yes = אָKay
+no = ניִן
+apply = אַנװענדען
+close = צומאַכען
+save = היטן
+save_as = היטן אַלס
+dont_save = נישט היטן
+discard = אויסװאַרפֿען
+delete = אויסהאַקן
+remove = אַוועקפֿאַרelize
+edit = רעדאַקטירן
+copy = קאָפּירן
+paste = אַרײַנפֿאַרelize
+cut = שניידן
+undo = אומקערען
+redo = נאַכמאַכן
+retry = נאַכמאַכן
+abort = אַברעכען
+ignore = אַהײַנטוישן
+continue_ = פֿאָרטזעצן
+finish = פֿאַרענדיקן
+next = ווײַטער
+previous = צוריק
+back = צוריק
+forward = פֿאָרווערטס
+
+# ──────────────────────────────────────────────
+# File operations
+# ──────────────────────────────────────────────
+open = עפֿענען
+new = נײַ
+create = שאַפֿען
+import_ = אַרײַנפֿאַרelize
+export = אַרויספֿאַרelize
+upload = אַרויפֿאַרelize
+download = אַראָפֿפֿאַרelize
+browse = דורכבלאַטערן
+find = געפֿינען
+replace = באַשטימען
+
+# ──────────────────────────────────────────────
+# Navigation
+# ──────────────────────────────────────────────
+home = היים
+refresh = אַפּдейטן
+reload = נאַsłuchאַד
+search = זוכען
+help = הילף
+about = אַריבער
+preferences = פֿאַרמאָג
+settings = אַרײַנשטעלונגען
+exit = אַרויסגאַן
+quit = אַוועקלייגן
+
+# ──────────────────────────────────────────────
+# Form labels
+# ──────────────────────────────────────────────
+name = נאָמען
+email = אימעיל
+password = פּאַראָל
+username = נוצערנאָמען
+subject = טעמאַ
+message = אָנזאָג
+comment = באַמערקונג
+title = טיטל
+description = באַשרײַבונג
+author = מחבר
+date = דאַatum
+time = צײַט
+url = URL
+phone = טעЛЕפֿאָן
+address = אַדרעסע
+city = שטאָט
+county = לאַנד
+country = לאַנד
+postcode = פּאָסטקאָדע
+notes = הערות
+
+# ──────────────────────────────────────────────
+# Form actions
+# ──────────────────────────────────────────────
+submit = אַרײַנשיקן
+reset = צוריקשטעלן
+search_ = זוכען
+subscribe = אַبאָנירן
+unsubscribe = אַב绝对
+register = אַנמאלדעם
+login = אַרײַנגיין
+logout = אַרויסגיין
+sign_up = אַנמאלדעם
+sign_in = אַרײַנגיין
+forgot_password = פֿאַרגעסען פּאַראָל
+
+# ──────────────────────────────────────────────
+# Status messages
+# ──────────────────────────────────────────────
+success = הצלחה
+error = אַההאַה
+warning = פֿאַרזיכטיק
+info = אינפֿאָרמאַציע
+loading = לאָדנט
+please_wait = ביטע האַלטן
+done = גוט
+saved = געהיטן
+unsaved_changes = נישט געשמועסטע אַנדערונגען
+no_results = קיין רעזולטאַטן
+empty = לײַדיק
+none = קיין
+all = אַלע
+selected = אויסגעקליבן
+
+# ──────────────────────────────────────────────
+# Data operations
+# ──────────────────────────────────────────────
+add = צוגעבן
+update = אַפּдейטן
+sort = סאָרטירן
+filter = פֿילטערן
+group = גרופּע
+select_all = אַלע אויסקליבן
+deselect_all = אַלע אַוועקליבלע
+expand = פֿאַרגרעסערן
+collapse = פֿאַרקלענערן
+show = באַווײַזן
+hide = פֿאַרבאַרגן
+enable = אַקטיבירן
+disable = דעאַקטיבירן
+
+# ──────────────────────────────────────────────
+# Table / list
+# ──────────────────────────────────────────────
+row = שורה
+column = זײַל
+first = ערשט
+last = לעצט
+page = בלאַט
+of = פֿון
+total = גאַנץ
+count = צאָל
+items = זאַכן
+rows = שורות
+columns = זײַלען
+no_data = קיין דאַטן
+
+# ──────────────────────────────────────────────
+# View / layout
+# ──────────────────────────────────────────────
+zoom_in = פֿאַרגרעסערן
+zoom_out = פֿאַרקלענערן
+full_screen = פֿולסקרין
+minimise = מינימיזירן
+maximise = מאַקסימיזירן
+restore = צוריקשטעלן
+tabs = טאַבוס
+list_view = ליסט פֿע
+grid_view = גריד פֿע
+details = דעטאַילס
+preview = פּריוו
+
+# ──────────────────────────────────────────────
+# Text formatting
+# ──────────────────────────────────────────────
+bold = פֿט
+italic = איטאַליק
+underline = אונטערשטראַיך
+strikethrough = דורכשטראַיך
+align_left = לינקס אַלײַן
+align_centre = אַלײַן
+align_right = רעכטס אַלײַן
+font = שריפֿט
+font_size = שריפֿטגרייס
+
+# ──────────────────────────────────────────────
+# Confirmation prompts
+# ──────────────────────────────────────────────
+are_you_sure = ביטע באַשטאַטיגן?
+confirm_delete = ביטע באַשטאַטיגן אויסלאָשען?
+confirm_overwrite = דאָס טעקע איז שוין דאָ. איבערשרײַבן?
+confirm_exit = איר האָט נישט געשמועסטע אַנדערונגען. אַוועקלייגן?
+confirm_cancel = אויסװאַרפֿען אַנדערונגען?
+
+# ──────────────────────────────────────────────
+# Time / date
+# ──────────────────────────────────────────────
+today = הײַנט
+yesterday = אָפּטער
+tomorrow = מאָרגן
+now = אַהאָר
+never = קיין מאָל
+always = שטענדיק
+start = אָנהייב
+end = סוף
+
+# ──────────────────────────────────────────────
+# User / account
+# ──────────────────────────────────────────────
+profile = פּראָפֿיל
+account = אַקאַונט
+admin = אַדמיניסטראַטאָר
+user = נוצער
+guest = גאַסט
+role = ראָלע
+permissions = דערלויבעניש
+logout_ = אַרויסגיין
+
+# ──────────────────────────────────────────────
+# Misc UI
+# ──────────────────────────────────────────────
+menu = מעניו
+toolbar = טולבאַר
+sidebar = זײַטבאַר
+status_bar = סטאַטוס באַר
+tooltip = טולטיפּ
+placeholder = פּלייסהאָלדער
+label = לאַבעל
+button = קנעפּל
+link = לינק
+icon = איקאָן
+image = בילד
+separator = אָפּטיילער
+spacer = אָפּרוים
+
+# ──────────────────────────────────────────────
+# Plural examples — regular plurals use plain = with (s) suffix
+# ──────────────────────────────────────────────
+item_count = @count זאַכן(s)
+file_count = @count טעקע(s)
+user_count = @count נוצער(s)
+record_count = @count רעקאָרד(s)
+error_count = @count אַההאַה(s)
+warning_count = @count פֿאַרזיכטיק(s)
+page_count = @count בלאַט(s)
+comment_count = @count באַמערקונג(s)
+message_count = @count אָנזאָג(s)
+notification_count = @count אָנזאָג(s)
+
+# ──────────────────────────────────────────────
+# Irregular plurals — = is base/singular, += is irregular plural
+# ──────────────────────────────────────────────
+person_count = @count מענטש
+person_count += @count מענטשן
+child_count = @count קינד
+child_count += @count קינדער

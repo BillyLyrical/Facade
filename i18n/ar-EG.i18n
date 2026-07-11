@@ -1,0 +1,266 @@
+# ar-EG.i18n — Egyptian Arabic phrases for Masque i18n
+# Egyptian Arabic (عامية مصرية) uses Arabic script and RTL text direction.
+
+[locale]
+number_format = X,XXX.XX
+decimal_sep = .
+thousand_sep = ,
+date_format = DD/MM/YYYY
+time_format = HH:mm
+currency = ج.م
+currency_pos = after
+list_sep = ,
+first_day_of_week = 6
+zero_is_plural = false
+text_dir = rtl
+
+[translations]
+
+# ──────────────────────────────────────────────
+# Dialog buttons
+# ──────────────────────────────────────────────
+ok = تمام
+cancel = لا
+yes = أيوا
+no = لأ
+apply = طبّق
+close = قفّل
+save = احفظ
+save_as = احفظ كـ
+dont_save = متحفظش
+discard = اتمسّكش
+delete = امسح
+remove = شيل
+edit = عدّل
+copy = انسخ
+paste = الصق
+cut = قصّ
+undo = رجّع
+redo = عملها تاني
+retry = جرّب تاني
+abort = لغّي
+ignore = متجاهلش
+continue_ = كمّل
+finish = خلّص
+next = الجاي
+previous = اللي فات
+back = رجوع
+forward = لقدام
+
+# ──────────────────────────────────────────────
+# File operations
+# ──────────────────────────────────────────────
+open = افتح
+new = جديد
+create = اعمل
+import_ = استورد
+export = صدّر
+upload = ارفع
+download = نزّل
+browse = تصفّح
+find = دور
+replace = غيّر
+
+# ──────────────────────────────────────────────
+# Navigation
+# ──────────────────────────────────────────────
+home = البيت
+refresh = حدّث
+reload = طلّع تاني
+search = دور
+help = مساعدة
+about = عن
+preferences = تفضيلات
+settings = إعدادات
+exit = اخرج
+quit = سيبها
+
+# ──────────────────────────────────────────────
+# Form labels
+# ──────────────────────────────────────────────
+name = اسم
+email = إيميل
+password = كلمة السر
+username = اسم المستخدم
+subject = الموضوع
+message = رسالة
+comment = تعليق
+title = عنوان
+description = وصف
+author = كاتب
+date = تاريخ
+time = وقت
+url = رابط
+phone = تليفون
+address = عنوان
+city = مدينة
+county = محافظة
+country = بلد
+postcode = بريد
+notes = ملاحظات
+
+# ──────────────────────────────────────────────
+# Form actions
+# ──────────────────────────────────────────────
+submit = ابعت
+reset = رجّع
+search_ = دور
+subscribe = اشترك
+unsubscribe = إلغِ الاشتراك
+register = سجّل
+login = ادخل
+logout = اطلع
+sign_up = سجّل
+sign_in = ادخل
+forgot_password = نسيت كلمة السر
+
+# ──────────────────────────────────────────────
+# Status messages
+# ──────────────────────────────────────────────
+success = نجاح
+error = غلط
+warning = انتبه
+info = معلومة
+loading = بيتحمّل
+please_wait = استنى شوية
+done = خلّص
+saved = اتحفظ
+unsaved_changes = تغييرات متحفظش
+no_results = مفيش نتايج
+empty = فاضي
+none = مفيش
+all = كلهم
+selected = مختار
+
+# ──────────────────────────────────────────────
+# Data operations
+# ──────────────────────────────────────────────
+add = زوّد
+update = حدّث
+sort = رتب
+filter = فلتر
+group = جمّع
+select_all = اختار كلهم
+deselect_all = إلغِ كلهم
+expand = وسّع
+collapse = ضيّق
+show = وري
+hide = استخبى
+enable = شغّل
+disable = عطّل
+
+# ──────────────────────────────────────────────
+# Table / list
+# ──────────────────────────────────────────────
+row = سطر
+column = عمود
+first = الأول
+last = الأخير
+page = صفحة
+of = من
+total = الإجمالي
+count = العدد
+items = أصناف
+rows = أسطر
+columns = أعمدة
+no_data = مفيش داتا
+
+# ──────────────────────────────────────────────
+# View / layout
+# ──────────────────────────────────────────────
+zoom_in = كبّر
+zoom_out = صغّر
+full_screen = شاشة كاملة
+minimise = أقلّص
+maximise = كبّر
+restore = رجّع
+tabs = تابات
+list_view = عرض قائمة
+grid_view = عرض شبكة
+details = تفاصيل
+preview = معاينة
+
+# ──────────────────────────────────────────────
+# Text formatting
+# ──────────────────────────────────────────────
+bold = عريض
+italic = مائل
+underline = تسطير
+strikethrough = ي-through
+align_left = محاذاة شمال
+align_centre = محاذاة وسط
+align_right = محاذاة شمال
+font = خط
+font_size = حجم الخط
+
+# ──────────────────────────────────────────────
+# Confirmation prompts
+# ──────────────────────────────────────────────
+are_you_sure = متأكد؟
+confirm_delete = متأكد تحذف ده؟
+confirm_overwrite = الملف ده موجود بالفعل. تكتبه؟
+confirm_exit = عندك تغييرات متحفظش. تطلع؟
+confirm_cancel = تلغي التغييرات؟
+
+# ──────────────────────────────────────────────
+# Time / date
+# ──────────────────────────────────────────────
+today = النهارده
+yesterday = إمبارح
+tomorrow = بكرة
+now = دلوقتي
+never = أبداً
+always = دايماً
+start = ابدأ
+end = خلّص
+
+# ──────────────────────────────────────────────
+# User / account
+# ──────────────────────────────────────────────
+profile = بريفيل
+account = حساب
+admin = مسؤول
+user = مستخدم
+guest = ضيف
+role = دور
+permissions = صلاحيات
+logout_ = اطلع
+
+# ──────────────────────────────────────────────
+# Misc UI
+# ──────────────────────────────────────────────
+menu = قائمة
+toolbar = شريط الأدوات
+sidebar = الشريط الجانبي
+status_bar = شريط الحالة
+tooltip = تلميح
+placeholder = نص توضيحي
+label = تسمية
+button = زر
+link = رابط
+icon = أيقونة
+image = صورة
+separator = فاصل
+spacer = مسافة
+
+# ──────────────────────────────────────────────
+# Plural examples — regular plurals use plain = with (s) suffix
+# ──────────────────────────────────────────────
+item_count = @count صنف
+file_count = @count ملف
+user_count = @count مستخدم
+record_count = @count سجل
+error_count = @count غلط
+warning_count = @count تحذير
+page_count = @count صفحة
+comment_count = @count تعليق
+message_count = @count رسالة
+notification_count = @count إشعار
+
+# ──────────────────────────────────────────────
+# Irregular plurals — = is base/singular, += is irregular plural
+# ──────────────────────────────────────────────
+person_count = @count شخص
+person_count += @count أشخاص
+child_count = @count طفل
+child_count += @count أطفال
