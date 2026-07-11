@@ -1,0 +1,265 @@
+# af.i18n — Afrikaans translations for Masque
+
+[locale]
+number_format = X,XXX.XX
+decimal_sep = ,
+thousand_sep =  
+date_format = DD/MM/YYYY
+time_format = HH:mm
+currency = R
+currency_pos = before
+list_sep = ,
+first_day_of_week = 0
+zero_is_plural = true
+text_dir = ltr
+
+[translations]
+
+# ──────────────────────────────────────────────
+# Dialog buttons
+# ──────────────────────────────────────────────
+ok = Goed
+cancel = Kanselleer
+yes = Ja
+no = Nee
+apply = Dien toe
+close = Maak toe
+save = Stoor
+save_as = Stoor as
+dont_save = Moenie stoor nie
+discard = Verwerp
+delete = Verwyder
+remove = Verwyder
+edit = Redigeer
+copy = Kopieer
+paste = Plak
+cut = Knip
+undo = Ongedaan maak
+redo = Herstel
+retry = Probeer weer
+abort = Staak
+ignore = Ignoreer
+continue_ = Gaan voort
+finish = Voltooi
+next = Volgende
+previous = Vorige
+back = Terug
+forward = Vorentoe
+
+# ──────────────────────────────────────────────
+# File operations
+# ──────────────────────────────────────────────
+open = Maak oop
+new = Nuut
+create = Skep
+import_ = Voer in
+export = Voer uit
+upload = Laai op
+download = Laai af
+browse = Deurblaai
+find = Soek
+replace = Vervang
+
+# ──────────────────────────────────────────────
+# Navigation
+# ──────────────────────────────────────────────
+home = Tuis
+refresh = Verver
+reload = Herlaai
+search = Soek
+help = Help
+about = Oor
+preferences = Voorkeure
+settings = Instellings
+exit = Sluit af
+quit = Sluit af
+
+# ──────────────────────────────────────────────
+# Form labels
+# ──────────────────────────────────────────────
+name = Naam
+email = E-pos
+password = Wagwoord
+username = Gebruikersnaam
+subject = Onderwerp
+message = Boodskap
+comment = Kommentaar
+title = Titel
+description = Beskrywing
+author = Outeur
+date = Datum
+time = Tyd
+url = URL
+phone = Telefoon
+address = Adres
+city = Stad
+county = Graafskap
+country = Land
+postcode = Poskode
+notes = Notas
+
+# ──────────────────────────────────────────────
+# Form actions
+# ──────────────────────────────────────────────
+submit = Dien in
+reset = Herstel
+search_ = Soek
+subscribe = Teken in
+unsubscribe = Meld af
+register = Registreer
+login = Meld aan
+logout = Meld af
+sign_up = Teken op
+sign_in = Meld aan
+forgot_password = Wagwoord vergeet
+
+# ──────────────────────────────────────────────
+# Status messages
+# ──────────────────────────────────────────────
+success = Sukses
+error = Fout
+warning = Waarskuwing
+info = Info
+loading = Laai tans
+please_wait = Wag asseblief
+done = Klaar
+saved = Gestoor
+unsaved_changes = Onstoorde veranderinge
+no_results = Geen resultate nie
+empty = Leeg
+none = Geen
+all = Almal
+selected = Gekies
+
+# ──────────────────────────────────────────────
+# Data operations
+# ──────────────────────────────────────────────
+add = Voeg by
+update = Dateer op
+sort = Sorteer
+filter = Filter
+group = Groepeer
+select_all = Kies alles
+deselect_all = Kies alles uit
+expand = Vou uit
+collapse = Vou in
+show = Wys
+hide = Versteek
+enable = Aktiveer
+disable = Deaktiveer
+
+# ──────────────────────────────────────────────
+# Table / list
+# ──────────────────────────────────────────────
+row = Ry
+column = Kolom
+first = Eerste
+last = Laaste
+page = Bladsy
+of = van
+total = Totaal
+count = Aantal
+items = Items
+rows = Rye
+columns = Kolomme
+no_data = Geen data nie
+
+# ──────────────────────────────────────────────
+# View / layout
+# ──────────────────────────────────────────────
+zoom_in = Zoum in
+zoom_out = Zoum uit
+full_screen = Volskerm
+minimise = Minimeer
+maximise = Maksimeer
+restore = Herstel
+tabs = Oortjies
+list_view = Lysaansig
+grid_view = Roosteraansig
+details = Besonderhede
+preview = Voorskou
+
+# ──────────────────────────────────────────────
+# Text formatting
+# ──────────────────────────────────────────────
+bold = Vet
+italic = Skuins
+underline = Onderstreep
+strikethrough = Deurhaal
+align_left = Links belyn
+align_centre = Sentreer
+align_right = Regs belyn
+font = Font
+font_size = Fontgrootte
+
+# ──────────────────────────────────────────────
+# Confirmation prompts
+# ──────────────────────────────────────────────
+are_you_sure = Is jy seker?
+confirm_delete = Is jy seker jy wil hierdie verwyder?
+confirm_overwrite = Hierdie lêer bestaan reeds. Oorskryf?
+confirm_exit = Jy het onstoorde veranderinge. Steeds sluit?
+confirm_cancel = Verwerp veranderinge?
+
+# ──────────────────────────────────────────────
+# Time / date
+# ──────────────────────────────────────────────
+today = Vandag
+yesterday = Gister
+tomorrow = More
+now = Nou
+never = Nooit
+always = Altyd
+start = Begin
+end = Einde
+
+# ──────────────────────────────────────────────
+# User / account
+# ──────────────────────────────────────────────
+profile = Profiel
+account = Rekening
+admin = Administrateur
+user = Gebruiker
+guest = Gas
+role = Rol
+permissions = Regte
+logout_ = Meld af
+
+# ──────────────────────────────────────────────
+# Misc UI
+# ──────────────────────────────────────────────
+menu = Kieslys
+toolbar = Nutsbalk
+sidebar = Sybalk
+status_bar = Statusbalk
+tooltip = Nutsgids
+placeholder = Plekhouer
+label = Etiket
+button = Knoppie
+link = Skakel
+icon = Ikoon
+image = Beeld
+separator = Skeier
+spacer = Spasieerder
+
+# ──────────────────────────────────────────────
+# Plural examples
+# ──────────────────────────────────────────────
+item_count = @count item(s)
+file_count = @count lêer(s)
+user_count = @count gebruiker(s)
+record_count = @count rekord(s)
+error_count = @count fout(s)
+warning_count = @count waarskuwing(s)
+page_count = @count bladsy(e)
+comment_count = @count kommentaar(e)
+message_count = @count boodskap(pe)
+notification_count = @count kennisgewing(s)
+
+# ──────────────────────────────────────────────
+# Irregular plurals
+# ──────────────────────────────────────────────
+person_count = @count persoon
+person_count += @count persone
+child_count = @count kind
+child_count += @count kinders

@@ -1,0 +1,265 @@
+# zu.i18n — isiZulu translations for Masque
+
+[locale]
+number_format = X,XXX.XX
+decimal_sep = ,
+thousand_sep =  
+date_format = DD/MM/YYYY
+time_format = HH:mm
+currency = R
+currency_pos = before
+list_sep = ,
+first_day_of_week = 0
+zero_is_plural = false
+text_dir = ltr
+
+[translations]
+
+# ──────────────────────────────────────────────
+# Dialog buttons
+# ──────────────────────────────────────────────
+ok = Kuhle
+cancel = Khansela
+yes = Yebo
+no = Cha
+apply = Faka
+close = Vala
+save = Gcina
+save_as = Gcina njenge
+dont_save = Ungagcini
+discard = Lahla
+delete = Susa
+remove = Susa
+edit = Lungisa
+copy = Kopisha
+paste = Namathisela
+cut = Sika
+undo = Yekela
+redo = Phinda wenze
+retry = Phinda uzame
+abort = Yekisa
+ignore = Shiya
+continue_ = Qhubeka
+finish = Qeda
+next = Elulandelayo
+previous = Edlulileyo
+back = Emuva
+forward = Phambili
+
+# ──────────────────────────────────────────────
+# File operations
+# ──────────────────────────────────────────────
+open = Vula
+new = Okusha
+create = Dala
+import_ = Ngenisa
+export = Khipha
+upload = Layisha phezulu
+download = Layisha
+browse = Bheka
+find = Thola
+replace = Shintsha
+
+# ──────────────────────────────────────────────
+# Navigation
+# ──────────────────────────────────────────────
+home = Ikhaya
+refresh = Buyisela
+reload = Phinda ulayishe
+search = Cinga
+help = Usizo
+about = Ngaphakathi
+preferences = Okukhethwayo
+settings = Izilungiselelo
+exit = Phuma
+quit = Phuma
+
+# ──────────────────────────────────────────────
+# Form labels
+# ──────────────────────────────────────────────
+name = Igama
+email = I-imeyili
+password = Iphasiwedi
+username = Igama lenkosi
+subject = Isihloko
+message = Umyalezo
+comment = Impendulo
+title = Isihloko
+description = Incazelo
+author = Umbhali
+date = Ilanga
+time = Isikhathi
+url = I-URL
+phone = Ikhompiyutha
+address = Ikheli
+city = Idolobha
+county = Ilayidi
+country = Ivellesi
+postcode = Ikhodi yeposi
+notes = Amanothi
+
+# ──────────────────────────────────────────────
+# Form actions
+# ──────────────────────────────────────────────
+submit = Thumela
+reset = Setha kabusha
+search_ = Cinga
+subscribe = Bhalisa
+unsubscribe = Yeka ukubhalisa
+register = Bhalisa
+login = Ngena
+logout = Phuma
+sign_up = Bhalisa
+sign_in = Ngena
+forgot_password = Ukhohliwe iphasiwedi
+
+# ──────────────────────────────────────────────
+# Status messages
+# ──────────────────────────────────────────────
+success = Impumelelo
+error = Iphutha
+warning = Qaphela
+info = Ulwazi
+loading = Iyalayishwa
+please_wait = Sicela ulinde
+done = Kwenziwe
+saved = Kugcinwe
+unsaved_changes = Izinguquko ezingagcinwanga
+no_results = Akukho iziphumelo
+empty = Ali
+none = Akukho
+all = Konke
+selected = Okukhethiwe
+
+# ──────────────────────────────────────────────
+# Data operations
+# ──────────────────────────────────────────────
+add = Ngeza
+update = Buyekeza
+sort = Hlela
+filter = Hluza
+group = Hlanganisa
+select_all = Khetha konke
+deselect_all = Sukuma konke
+expand = Nwetsha
+collapse = Qina
+show = Khombisa
+hide = Fihla
+enable = Nika amandla
+disable = Khipha amandla
+
+# ──────────────────────────────────────────────
+# Table / list
+# ──────────────────────────────────────────────
+row = Ilayini
+column = Ikholumu
+first = Okokuqala
+last = Okokugcina
+page = Ikhasi
+of = ye
+total = Isamba
+count = Inani
+items = Izinto
+rows = Ilayini
+columns = IziKholomu
+no_data = Akukho data
+
+# ──────────────────────────────────────────────
+# View / layout
+# ──────────────────────────────────────────────
+zoom_in = Khulisa
+zoom_out = Nciphisa
+full_screen = Iskrini esigcwele
+minimise = Nciphisa
+maximise = Khulisa
+restore = Buyisela
+tabs = AmaTab
+list_view = Ukuhlola uhlu
+grid_view = Ukuhlola igridi
+details = Imininingwane
+preview = Bheka ngaphambilini
+
+# ──────────────────────────────────────────────
+# Text formatting
+# ──────────────────────────────────────────────
+bold = Igqitshwe ngokumnyama
+italic = Etusiwe
+underline = Eqondwe
+strikethrough = Eqondwe ngokudabuka
+align_left = Balansa ngakwesokunxele
+align_centre = Balansa phakathi
+align_right = Balansa ngakwesokudla
+font = Ifonti
+font_size = Usayizi wefonti
+
+# ──────────────────────────────────────────────
+# Confirmation prompts
+# ──────────────────────────────────────────────
+are_you_sure = Uyaqinisekisa?
+confirm_delete = Uyaqinisekisa ukuthi ufuna ukususa lokhu?
+confirm_overwrite = Ifayela selikhona. Kubhalwe phezulu?
+confirm_exit = Unezinguquko ezingagcinwanga. Yeka noma kunjalo?
+confirm_cancel = Lahla izinguquko?
+
+# ──────────────────────────────────────────────
+# Time / date
+# ──────────────────────────────────────────────
+today = Namuhla
+yesterday = Izolo
+tomorrow = Kusasa
+now = Manje
+never = Awusoze
+always = Njalo
+start = Qala
+end = Phela
+
+# ──────────────────────────────────────────────
+# User / account
+# ──────────────────────────────────────────────
+profile = Iphrofayela
+account = I-akhawunti
+admin = Umphathi
+user = Umsebenzisi
+guest = Iphambi
+role = Indima
+permissions = Imvume
+logout_ = Phuma
+
+# ──────────────────────────────────────────────
+# Misc UI
+# ──────────────────────────────────────────────
+menu = Imenyu
+toolbar = Ibha yamathuluzi
+sidebar = Ibha eceleni
+status_bar = Ibha ye-status
+tooltip = Inkumbulo
+placeholder = Okuphakathi
+label = Ilebula
+button = Iphini
+link = Isixhumanisi
+icon = I-ayikhoni
+image = Isithombe
+separator = Isahlukanisi
+spacer = Isikhubamalo
+
+# ──────────────────────────────────────────────
+# Plural examples
+# ──────────────────────────────────────────────
+item_count = izinto @count
+file_count = amafayela @count
+user_count = abasebenzisi @count
+record_count = amarekhodi @count
+error_count = amaphutha @count
+warning_count = izixwayiso @count
+page_count = amakhasi @count
+comment_count = izimpendulo @count
+message_count = imiyalezo @count
+notification_count = izaziso @count
+
+# ──────────────────────────────────────────────
+# Irregular plurals
+# ──────────────────────────────────────────────
+person_count = umuntu @count
+person_count += abantu @count
+child_count = umntwana @count
+child_count += izingane @count
