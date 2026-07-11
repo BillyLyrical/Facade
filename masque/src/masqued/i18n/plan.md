@@ -664,3 +664,37 @@ END LIMIT 1
 ```
 
 12 levels is more than enough. Most users need 2-3 (target + base + English).
+
+## Updated: `+=` Operator — Both Lines Use `+=`
+
+Irregular plurals use `+=` on BOTH lines. Parser tracks seen keys:
+
+```
+person_count += @count person     # first += → base form, stored as "person_count"
+person_count += @count people     # second += → plural form, stored as "person_count+"
+```
+
+### Parser logic
+
+```
+seen = hash_set()
+
+for each line:
+    if line contains "+=":
+        key, value = split on "+="
+        if key in seen:
+            store_i18n(key + "+", lang, value)   # plural form
+        else:
+            store_i18n(key, lang, value)          # base form
+            seen.add(key)
+    else if line contains "=":
+        key, value = split on "="
+        store_i18n(key, lang, value)              # plain entry
+```
+
+### Why both `+=`
+
+- Translators don't need to think about which line gets `=`
+- `+=` means "this entry has special plural handling"
+- Parser deduplicates by tracking seen keys
+- First occurrence = base, second = plural form
