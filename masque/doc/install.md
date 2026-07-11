@@ -2,263 +2,170 @@
 
 ## Quick Setup
 
-Run `setup.sh` from the repo root to create `~/.masque/` with default config:
+```bash
+tools/setup.sh         # first-time: create dirs, config, DB, systemd service
+tools/update.sh        # build + install everything + restart
+```
+
+That's it. `update.sh` handles the full cycle: stop running processes, rebuild
+all binaries, install libs to `~/.masque/lib/`, install binaries to `~/bin/`,
+clean stale logs, and restart masqued.
+
+See `tools/about.md` for all available scripts.
+
+## Directory Layout
+
+```
+~/.masque/                 # MASQUE_HOME — all runtime state
+  config                  # INI config (preserved across updates)
+  db/masque.db            # SQLite database (preserved)
+  lib/                    # shared libs — refreshed by update.sh
+  log/                    # log files — cleaned by update.sh
+  sock/                   # IPC sockets (created at runtime)
+  blueprints/             # registered blueprints (preserved)
+  i18n/                   # imported translations (preserved)
+
+~/bin/                    # installed binaries — refreshed by update.sh
+  masqued                 # broker daemon
+  squiz                   # single-app dev runtime
+  polyglot                # i18n CLI tool
+  groucho                 # admin app
+  veneer                  # GTK3 facade
+  rapture                 # Clay/Raylib facade
+```
+
+**What update.sh refreshes:** `~/bin/*`, `~/.masque/lib/*`
+**What update.sh preserves:** config, DB, blueprints, i18n
+
+## Scripts
+
+| Script | Purpose |
+|--------|---------|
+| `tools/setup.sh` | First-time environment: dirs, config, DB schema, systemd |
+| `tools/update.sh` | Stop, rebuild, install, restart |
+| `tools/clean.sh` | Remove build artifacts and stale logs |
+| `tools/logs.sh` | View or clear log files |
+| `tools/i18n.sh` | Polyglot wrapper: index, list, import, zip |
+| `tools/test.sh` | Run test suites |
+| `tools/deploy.sh` | Deploy to remote machine via rsync/ssh |
+
+Full docs: `tools/about.md`
+
+## MASQUE_HOME
+
+All paths derive from `$MASQUE_HOME`. Defaults to `~/.masque`.
 
 ```bash
-./setup.sh
-```
-
-Or specify a custom home:
-
-```bash
-MASQUE_HOME=/path/to/my/.masque ./setup.sh
-```
-
-## Directory Structure
-
-Masque uses a `$MASQUE_HOME` directory for all runtime state. This keeps dev and production environments separate.
-
-```
-$MASQUE_HOME/
-  config          # INI configuration file
-  sock/           # Unix domain sockets
-    broker.sock   # BIND socket (apps connect here)
-    face.sock     # FACE socket (facades connect here)
-  db/             # SQLite database
-    broker.db     # Blueprint/facade registry
-  log/            # Log files
-    masqued.log   # Daemon log
-  lib/            # Shared libraries (optional)
-  blueprints/     # Blueprint files (optional)
-```
-
-## Environment Variable: MASQUE_HOME
-
-All paths derive from `MASQUE_HOME`. If not set, defaults to `~/.masque`.
-
-```bash
-# Development
-export MASQUE_HOME=/home/masque/dev/Masque/tmp/.masque
+# Dev mode
+export MASQUE_HOME=/home/masque/dev/Masque/tests/tmp/.masque
 
 # Production (default)
-unset MASQUE_HOME   # uses ~/.masque
-```
-
-### Switching Environments
-
-```bash
-# Start dev masqued
-export MASQUE_HOME=/home/masque/dev/Masque/tmp/.masque
-masqued
-
-# Start production masqued
 unset MASQUE_HOME
-masqued
-
-# Or explicitly
-MASQUE_HOME=/home/masque/.masque masqued
 ```
 
-### Shell Setup
+## Configuration
 
-Add to `~/.bashrc` or `~/.zshrc`:
-
-```bash
-# Masque dev environment
-alias masque-dev='export MASQUE_HOME=/home/masque/dev/Masque/tmp/.masque'
-alias masque-prod='unset MASQUE_HOME'
-```
-
-## Configuration File
-
-Location: `$MASQUE_HOME/config`
+`$MASQUE_HOME/config` — INI format. Created by `setup.sh` if missing.
 
 ```ini
 [broker]
-listen = unix:///path/to/broker.sock
-face_listen = unix:///path/to/face.sock
-db_path = /path/to/broker.db
-blueprint_dir = /path/to/blueprints
-
-[auth]
-login = admin
-password = secret
+listen = unix:///home/user/.masque/sock/masqued.sock
+face_listen = unix:///home/user/.masque/sock/face.sock
+db_path = /home/user/.masque/db/masque.db
+blueprint_dir = /home/user/.masque/blueprints
 
 [prefs]
-admin = app1, app2
+admin = groucho
 
 [facade]
+default = /home/user/bin/veneer
 font = /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
 font_size = 14
 ```
 
-### Sections
+Full reference: `masque/doc/config.md`
 
-| Section | Keys | Description |
-|---------|------|-------------|
-| `[broker]` | `listen`, `face_listen`, `db_path`, `blueprint_dir` | Socket and database paths |
-| `[auth]` | `login`, `password` | Authentication credentials |
-| `[prefs]` | `admin` | Comma-separated list of admin apps |
-| `[facade]` | `default`, `font`, `font_size` | Default facade and font settings |
-
-### Defaults
-
-If a key is not set, defaults are derived from `$MASQUE_HOME`:
-
-| Key | Default |
-|-----|---------|
-| `listen` | `unix://$MASQUE_HOME/sock/broker.sock` |
-| `face_listen` | `unix://$MASQUE_HOME/sock/face.sock` |
-| `db_path` | `$MASQUE_HOME/db/broker.db` |
-| `blueprint_dir` | `$MASQUE_HOME/blueprints` |
-| `font_size` | `14` |
-
-## Development Setup
-
-### 1. Create dev directory
+## Production Setup (Remote Machine)
 
 ```bash
-mkdir -p dev/Masque/tmp/.masque/{sock,db,log,lib}
+# From dev machine
+tools/update.sh                     # build locally first
+tools/deploy.sh user@remote-host    # ship binaries + libs
+
+# Or manual
+scp ~/bin/* user@remote:~/bin/
+scp ~/.masque/lib/libmasque-*.so user@remote:~/.masque/lib/
+ssh user@remote tools/setup.sh
+ssh user@remote tools/update.sh
 ```
 
-### 2. Create dev config
+## Systemd
 
-```ini
-# dev/Masque/tmp/.masque/config
-[broker]
-listen = unix:///home/masque/dev/Masque/tmp/.masque/sock/broker.sock
-face_listen = unix:///home/masque/dev/Masque/tmp/.masque/sock/face.sock
-db_path = /home/masque/dev/Masque/tmp/.masque/db/broker.db
-
-[facade]
-font = /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
-font_size = 14
-```
-
-### 3. Set environment
+`setup.sh` installs a user service:
 
 ```bash
-export MASQUE_HOME=/home/masque/dev/Masque/tmp/.masque
-```
-
-### 4. Build and run
-
-```bash
-cd dev/Masque/masque/src/masqued && make
-../../bin/masqued --facade ../../facades/veneer/veneer
-```
-
-Or use the dev config (which has `[facade] default` set):
-
-```bash
-export MASQUE_HOME=/home/masque/dev/Masque/tmp/.masque
-../../bin/masqued
-```
-
-## Production Setup
-
-### 1. Run setup.sh
-
-```bash
-./setup.sh
-```
-
-This creates `~/.masque/` with config, directories, DB schema, and installs libs.
-
-### 2. Install binaries
-
-```bash
-mkdir -p ~/bin
-cp bin/masqued ~/bin/
-cp facades/veneer/veneer ~/bin/
-cp facades/rapture/rapture ~/bin/
-cp apps/groucho/groucho ~/bin/
-cp masque/src/polyglot/polyglot ~/bin/
-cp apps/groucho/groucho-admin-v0.1.blueprint ~/.masque/blueprints/
-```
-
-Binaries use RPATH (`~/.masque/lib`) — no `LD_LIBRARY_PATH` needed.
-
-### 3. Import translations
-
-```bash
-polyglot index --i18n-dir ~/.masque/i18n/
-polyglot import --dir ~/.masque/i18n/
-```
-
-Or interactively pick languages:
-
-```bash
-polyglot import
-```
-
-### 3. Install systemd service
-
-```bash
-mkdir -p ~/.config/systemd/user
-cp masque/masqued.service ~/.config/systemd/user/
-systemctl --user daemon-reload
-systemctl --user enable --now masqued
-```
-
-To auto-start on boot (not just login):
-
-```bash
-loginctl enable-linger $USER
-```
-
-### 4. Manage the daemon
-
-```bash
-systemctl --user status masqued    # check status
-systemctl --user restart masqued   # restart
-systemctl --user stop masqued      # stop
-journalctl --user -u masqued       # view logs
-```
-
-### Manual start (alternative)
-
-```bash
-~/bin/masqued &
+systemctl --user enable --now masqued   # start + boot
+systemctl --user status masqued         # check
+systemctl --user restart masqued        # restart
+tools/logs.sh masqued                   # watch logs
 ```
 
 ## Facade Font Configuration
 
-Facades read the font path from the `[facade]` section of the config. The font is passed to the facade via the INIT message or read directly from config.
+The `[facade]` section passes font config to facades via the NEW_SURFACE
+message as a masque-kv stylesheet. Facades receive font settings automatically
+— they don't read the config file directly.
 
-### Supported Font Formats
+Supported formats: TrueType (.ttf), OpenType (.otf).
 
-- TrueType (.ttf)
-- OpenType (.otf)
-- Web fonts (.woff, .woff2) — via Raylib
+## Logging
 
-### Font Fallback
+All binaries with `MASQUE_LOG_FILE` defined log to file only (no stderr).
+Without it, logs go to stderr (useful for test binaries).
 
-If no font is configured or the path is invalid, facades fall back to the system default font.
+| Component | Log Location |
+|-----------|-------------|
+| masqued | `~/.masque/log/masqued.log` |
+| groucho | `~/.masque/log/groucho.log` |
+| veneer | `~/dev/tmp/veneer-*.log` (per-session) |
+| rapture | `~/dev/tmp/rapture-*.log` (per-session) |
+
+```bash
+tools/logs.sh              # show all logs
+tools/logs.sh masqued      # tail -f masqued
+tools/logs.sh --clear      # wipe all
+```
 
 ## Troubleshooting
 
 ### "address already in use"
 
-Sockets from a previous run may still exist. Clean up:
-
 ```bash
+systemctl --user stop masqued 2>/dev/null
+pkill -x masqued
 rm -f $MASQUE_HOME/sock/*.sock
 ```
 
 ### "database is locked"
 
-Another masqued instance may be running. Check:
+Another masqued instance may be running:
 
 ```bash
-ps aux | grep masqued
+pgrep -a masqued
 ```
 
-### Config not found
+### Facade won't connect
 
-Ensure `MASQUE_HOME` is set and the config file exists:
+Check masqued log for spawn errors:
 
 ```bash
-echo $MASQUE_HOME
-ls -la $MASQUE_HOME/config
+tools/logs.sh masqued
+```
+
+### Groucho shows "connection failed"
+
+masqued may not be running. Restart it:
+
+```bash
+tools/update.sh
 ```

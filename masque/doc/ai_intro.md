@@ -18,6 +18,7 @@ app → bind library → masqued → face library → facade (GTK3/Clay/Raylib)
 
 | File | Tags |
 |------|------|
+| `tools/about.md` | Tools directory: setup, update, clean, logs, i18n, test, deploy scripts |
 | `masque/doc/ipc_flow.md` | IPC protocol, wire format, message types, handoff sequence |
 | `masque/src/masqued/plan.md` | masqued architecture, session lifecycle, config |
 | `masque/src/masqued/com/plan.md` | IPC lib (NNG wrapper), server/client API |
@@ -29,6 +30,8 @@ app → bind library → masqued → face library → facade (GTK3/Clay/Raylib)
 | `masque/doc/parser.md` | Parser internals, AST, emitter |
 | `masque/doc/translation.md` | User guide: writing .i18n translation files |
 | `masque/doc/ai_i18n.md` | AI guide: complete i18n key reference and format rules |
+| `masque/doc/install.md` | Installation, configuration, directory layout |
+| `masque/doc/config.md` | Config file format, sections, CLI flags |
 | `bindings/c/masque/masque-bind.h` | App-facing C API (public) |
 | `bindings/c/masque/masque-face.h` | Facade-facing C API (public) |
 | `masque/src/bind/bind.h` | Bind internals (internal, not for apps) |
@@ -73,9 +76,13 @@ missing MASQUE_API, it compiles but fails at runtime (undefined symbol).
 **Never remove `-fvisibility=hidden` from the Makefiles.**
 **Never remove MASQUE_API from a public function declaration.**
 
-## Build Order
+## Build & Deploy
 
 ```bash
+# Quick rebuild + restart (the daily driver)
+tools/update.sh
+
+# Or manual build order
 cd masque/
 make -C src/com          # libipc.a (static, linked into everything)
 make -C src/bind         # libmasque-bind.so
@@ -84,14 +91,24 @@ make -C src/masqued      # masqued binary
 make -C src/squiz        # squiz binary
 make -C ../facades/veneer   # veneer (GTK3)
 make -C ../facades/rapture  # rapture (Raylib)
-```
 
-Install libs: `cp masque/lib/libmasque-*.so ~/.masque/lib/`
+# Clean everything
+tools/clean.sh
+```
 
 ## Running Tests
 
 ```bash
-# Calculator with squiz (simplest)
+# Run all test suites
+tools/test.sh
+
+# Or individually
+tools/test.sh parse       # parser tests
+tools/test.sh i18n        # i18n tests
+tools/test.sh python      # python bindings
+tools/test.sh go          # go bindings
+
+# Calculator with squiz (simplest demo)
 cd masque/
 LD_LIBRARY_PATH=masque/lib:masque/lib \
   ./masque/src/squiz/squiz \
@@ -99,15 +116,6 @@ LD_LIBRARY_PATH=masque/lib:masque/lib \
     -b tests/calculator/calculator.masque \
     -l tests/calculator/calculator \
     -t 10000 -- tests/calculator/calculator.masque
-
-# Python bindings
-cd tests/python && python3 test_bind.py
-
-# Go bindings
-cd tests/go && go test -v -count=1 .
-
-# Groucho admin app
-./tests/rapture-groucho/test_veneer_groucho.sh
 ```
 
 ## Common Gotchas

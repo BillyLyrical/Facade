@@ -45,17 +45,17 @@ Core daemon settings. All paths derive from `$MASQUE_HOME` if not set.
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|
-| `listen` | URI | `unix://$MASQUE_HOME/sock/broker.sock` | BIND socket — apps connect here |
+| `listen` | URI | `unix://$MASQUE_HOME/sock/masqued.sock` | BIND socket — apps connect here |
 | `face_listen` | URI | `unix://$MASQUE_HOME/sock/face.sock` | FACE socket — facades connect here |
-| `db_path` | path | `$MASQUE_HOME/db/broker.db` | SQLite database for blueprints/facades |
+| `db_path` | path | `$MASQUE_HOME/db/masque.db` | SQLite database for blueprints/facades |
 | `blueprint_dir` | path | `$MASQUE_HOME/blueprints` | Directory for blueprint files |
 
 **Example:**
 ```ini
 [broker]
-listen = unix:///home/user/.masque/sock/broker.sock
+listen = unix:///home/user/.masque/sock/masqued.sock
 face_listen = unix:///home/user/.masque/sock/face.sock
-db_path = /home/user/.masque/db/broker.db
+db_path = /home/user/.masque/db/masque.db
 blueprint_dir = /home/user/.masque/blueprints
 ```
 
@@ -134,9 +134,9 @@ The stylesheet arrives before the widget tree, so facades can apply styles durin
 # ~/.masque/config
 
 [broker]
-listen = unix:///home/user/.masque/sock/broker.sock
+listen = unix:///home/user/.masque/sock/masqued.sock
 face_listen = unix:///home/user/.masque/sock/face.sock
-db_path = /home/user/.masque/db/broker.db
+db_path = /home/user/.masque/db/masque.db
 
 [auth]
 login = admin
@@ -155,16 +155,16 @@ font_size = 14
 For development, set `MASQUE_HOME` to a separate directory:
 
 ```bash
-export MASQUE_HOME=/home/masque/dev/Masque/tmp/.masque
+export MASQUE_HOME=/home/masque/dev/Masque/tests/tmp/.masque
 ```
 
 Then create `$MASQUE_HOME/config`:
 
 ```ini
 [broker]
-listen = unix:///home/masque/dev/Masque/tmp/.masque/sock/broker.sock
-face_listen = unix:///home/masque/dev/Masque/tmp/.masque/sock/face.sock
-db_path = /home/masque/dev/Masque/tmp/.masque/db/broker.db
+listen = unix:///home/masque/dev/Masque/tests/tmp/.masque/sock/masqued.sock
+face_listen = unix:///home/masque/dev/Masque/tests/tmp/.masque/sock/face.sock
+db_path = /home/masque/dev/Masque/tests/tmp/.masque/db/masque.db
 
 [facade]
 font = /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
