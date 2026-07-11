@@ -89,6 +89,7 @@ systemctl --user start masqued 2>/dev/null || {
     LD_LIBRARY_PATH="$MASQUE_HOME/lib" setsid "$BIN_DIR/masqued" </dev/null >/dev/null 2>&1 &
     sleep 1
 }
+sleep 1
 if pgrep -u "$(id -u)" -x masqued >/dev/null 2>&1; then
     echo "  masqued running (pid $(pgrep -u "$(id -u)" -x masqued))"
 else
