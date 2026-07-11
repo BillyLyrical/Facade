@@ -230,13 +230,43 @@ masque-texture --theme mytheme.json --widget button --state hover --preview
 Same rendering engine as runtime. Designers preview theme packs
 before deployment.
 
-## Connection to masque architecture
+## Texture explorer
+
+A GUI tool (groucho tab or standalone) for browsing and editing textures.
+Shows the 20 material textures, geometric primitives, composites, and
+filter stacks. Live preview. Drag and drop into themes.
+
+## v0.1 texture set
+
+Small tiling reference textures shipped with the library. Minimal set
+to prove the pipeline works:
+
+```
+assets/
+  solid_white.png          16x16
+  solid_black.png          16x16
+  checkerboard.png         16x16
+  gradient_h.png           16x16
+  gradient_v.png           16x16
+  circle.png               32x32
+  rounded_rect.png         32x32
+  drop_shadow.png          16x16
+  brushed_metal.png        64x64  (tileable)
+  wood_oak.png             64x64  (tileable)
+  stone_slate.png          64x64  (tileable)
+  fabric_linen.png         64x64  (tileable)
+```
+
+12 textures to start. Expand later.
+
+## Integration with masque architecture
 
 - Theme data arrives via MSG_CONFIG (type 35) — already exists
 - Stylesheet system sends font/theme data — extend with texture rules
 - Font Types (from font_type.md) feed into texture font rendering
 - Title widget effects (flashing, marquee, drop_shadow) use texture pipeline
 - Hot reload: facade reconnects, replays cached textures from theme rules
+- libmasque-face calls and caches libmasque-texture
 
 ## Implementation
 
