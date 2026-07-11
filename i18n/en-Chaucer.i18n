@@ -1,0 +1,261 @@
+# en-Chaucer.i18n — Middle English (Chaucerian, ~1390) translations for Masque
+
+[locale]
+number_format = X,XXX.XX
+decimal_sep = .
+thousand_sep = ,
+date_format = DD/MM/YYYY
+time_format = HH:mm
+currency = £
+currency_pos = before
+list_sep = ,
+first_day_of_week = 1
+zero_is_plural = true
+text_dir = ltr
+
+[translations]
+
+# ──────────────────────────────────────────────
+# Dialog buttons
+# ──────────────────────────────────────────────
+ok = Certes
+cancel = Nay
+yes = Yis
+no = Nay
+apply = Apply it
+close = Clooseth it
+save = Kepe this
+save_as = Kepe it as this
+dont_save = I nil it kepe
+discard = caste it awey
+delete = Do away
+remove = Remue it
+edit = Amende this
+copy = Copye it
+paste = Sette it here
+cut = Cleave it
+undo = Undo this
+redo = Do it ones agayn
+retry = Assaye it agayn
+abort = Leve this
+ignore = I nil take kepe
+continue_ = Forth withal
+finish = It is doon
+next = Forthward
+previous = Biforn this
+back = Abakward
+forward = Foreward
+
+# ──────────────────────────────────────────────
+# File operations
+# ──────────────────────────────────────────────
+open = Open it
+new = Newe
+create = Bigge
+import_ = Bring in
+export = Send out
+upload = Heve it up
+download = Draw it down
+browse = Loke aboute
+find = Finde it
+replace = Sette anothir in its stede
+
+# ──────────────────────────────────────────────
+# Navigation
+# ──────────────────────────────────────────────
+home = To myn hous
+refresh = Make it newe
+reload = Lode it agayn
+search = Serche it
+help = Helpeth me!
+about = Of this
+preferences = My choys
+settings = The ordenaunce of this place
+exit = I moot goon
+quit = I departe
+
+# ──────────────────────────────────────────────
+# Form labels
+# ──────────────────────────────────────────────
+name = Thy name
+email = Thy letter
+password = Thy secrete word
+username = Thy name in this place
+subject = The matere
+message = Thy wordes
+comment = Thy note
+title = The name of this writing
+description = The telleing
+author = The writere
+date = The day
+time = The houre
+url = The address on the web
+phone = The speking tube
+address = Thy dwellyng
+city = The goodly citee
+county = The shire
+country = The lond
+postcode = Thy code for the posts
+notes = Thy notes
+
+# ──────────────────────────────────────────────
+# Form actions
+# ──────────────────────────────────────────────
+submit = Submitten it
+reset = Restoire it
+search_ = Serche
+subscribe = I wil subscriven
+unsubscribe = I wil unsobscriven
+register = Enrollen my name
+login = Lat me come in
+logout = I wil out
+sign_up = Writen my name
+sign_in = Lat me come in
+forgot_password = Allas, I haue forgoten my secrete word
+
+# ──────────────────────────────────────────────
+# Status messages
+# ──────────────────────────────────────────────
+success = It is weel doon
+error = Wo is me!
+warning = Harke!
+info = Marketh this wel
+loading = Abideth
+please_wait = I yow preye, haue pacience
+done = It is doon
+saved = It is sauf keped
+unsaved_changes = Ther ben chaunges nat saued
+no_results = Naught appeereth
+empty = It is voide
+none = Nat a oon
+all = Everich oon
+selected = Chosen
+
+# ──────────────────────────────────────────────
+# Data operations
+# ──────────────────────────────────────────────
+add = Putte more thereto
+update = Amende this
+sort = Setten in ordre
+filter = Trien the chaff fro the corn
+group = Gaderen togider
+select_all = Chesen everich oon
+deselect_all = Leesen hem alle
+expand = Spreden it wyde
+collapse = Folde it agayn
+show = Sheweth it
+hide = Hyden it
+enable = Lat it worche
+disable = Leten it been
+
+# ──────────────────────────────────────────────
+# Table / list
+# ──────────────────────────────────────────────
+row = A rowe
+column = A colymne
+first = The ferst
+last = The laste
+page = The page
+of = of
+total = The totale
+count = The noumbre
+items = Thinges
+rows = Rowes
+columns = Colymnes
+no_data = Naught to shewe
+
+# ──────────────────────────────────────────────
+# View / layout
+# ──────────────────────────────────────────────
+zoom_in = Bring it nerer
+zoom_out = Putte it ferther
+full_screen = Al the screne
+minimise = Make it smal
+maximise = Make it greet
+restore = Restoire it as it was
+tabs = Dyuerse pages besiden
+list_view = A list to loke on
+grid_view = A gryd to loke on
+details = The poyntes
+preview = A foretaste
+
+# ──────────────────────────────────────────────
+# Text formatting
+# ──────────────────────────────────────────────
+bold = Strengthe of lettere
+italic = Leenynge lettere
+underline = Undrelyned lettere
+strikethrough = Smeten thurgh lettere
+align_left = At the lefte side
+align_centre = In the mydle
+align_right = At the righte side
+font = The manere of letters
+font_size = The grete of the letters
+
+# ──────────────────────────────────────────────
+# Confirmation prompts
+# ──────────────────────────────────────────────
+are_you_sure = Artow soor?
+confirm_delete = Woltow this wel doon away?
+confirm_overwrite = This alredy is. Shal I write over it?
+confirm_exit = Thou hast thinges nat saued. Wiltow gon algate?
+confirm_cancel = Casten away thy chaunges?
+
+# ──────────────────────────────────────────────
+# Time / date
+# ──────────────────────────────────────────────
+today = This day
+yesterday = The day bigon
+tomorow = The morwe
+now = Right now
+never = Nat ones
+always = Alwey
+start = The bigynnynge
+end = The ende
+
+# ──────────────────────────────────────────────
+# User / account
+# ──────────────────────────────────────────────
+profile = Thy shewynge
+account = Thy rekenynge
+admin = The lord of this place
+user = Oon that vsith this
+guest = A gest among vs
+role = Thy degre
+permissions = That which is leveful to thee
+logout_ = I wil out
+
+# ──────────────────────────────────────────────
+# Misc UI
+# ──────────────────────────────────────────────
+menu = The bord of choys
+toolbar = The shelue of tool
+sidebar = The syde of the place
+status_bar = The tydinge bar
+tooltip = A whispered note
+placeholder = A place to fylle
+label = A writynge
+button = A presse
+link = A bond
+icon = A likenesse
+image = A peynture
+separator = A deuyder
+spacer = A brethyng space
+
+# ──────────────────────────────────────────────
+# Plurals
+# ──────────────────────────────────────────────
+item_count = @count thing(s)
+file_count = @count writing(s)
+user_count = @count soule(s)
+record_count = @count record(s)
+error_count = @count harm(s)
+warning_count = @count warning(s)
+page_count = @count page(s)
+comment_count = @count note(s)
+message_count = @count tydinge(s)
+notification_count = @count tydinge(s)
+person_count = @count man
+person_count += @count men
+child_count = @count child
+child_count += @count children

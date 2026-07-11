@@ -1,0 +1,233 @@
+# en-DrEvil.i18n — Mike Myers' Dr Evil from Austin Powers
+
+[locale]
+number_format = X,XXX.XX
+decimal_sep = .
+thousand_sep = ,
+date_format = DD/MM/YYYY
+time_format = HH:mm
+currency = $
+currency_pos = before
+list_sep = ,
+first_day_of_week = 1
+zero_is_plural = true
+text_dir = ltr
+
+[translations]
+
+# Dialog buttons
+ok = Throw me a bone here
+cancel = How about no, Scott
+yes = Throw me a bone
+no = How about no
+apply = Do it
+close = Zip it
+save = Store it. One million dollars!
+save_as = Store it somewhere new. One million dollars!
+dont_save = I don't care about this, Scott
+discard = Kill it
+delete = Kill it, kill it with fire
+remove = Get rid of it
+edit = Tweak it
+copy = Clone it
+paste = Paste it with my laser
+cut = Cut it with my laser
+undo = Undo that! Do it now!
+redo = Do it again!
+retry = Try again, you boneheads!
+abort = Abort! Abort!
+ignore = I'm going to pretend I didn't hear that
+continue_ = Continue. I have lasers.
+finish = We're done here
+next = Next! Move it along!
+previous = Go back. Now!
+back = Zip it back
+forward = Move forward. With lasers.
+
+# File operations
+open = Open it. With my laser.
+new = Create something new. With my laser.
+create = Make it. I have lasers.
+import_ = Bring it in. From space.
+export = Send it to space. With my laser.
+upload = Launch it into space. With my laser.
+download = Bring it down from space.
+browse = Look around. I have lasers.
+find = Find it. I have lasers.
+replace = Swap it out. With my laser.
+
+# Navigation
+home = Take me to the volcano lair
+refresh = Refresh it. With my laser.
+reload = Reload. Now, Scott.
+search = Search for it. I have lasers.
+help = Throw me a bone here
+about = Tell me about this thing
+preferences = I have very particular preferences
+settings = Adjust things. With my laser.
+exit = I'm going to go find a beach somewhere
+quit = Zip it! I'm done!
+
+# Form labels
+name = Name. Not that I care.
+email = Electronic mail. I have lasers.
+password = The secret password. Don't make me say it twice.
+username = Your designation, Scott
+subject = The subject. Not that it matters.
+message = The message. One million dollars.
+comment = My thoughts. One million dollars' worth.
+title = Title. One million dollars.
+description = The full rundown. With lasers.
+author = Me. Obviously.
+date = The date. One million dollars.
+time = The time. One million dollars.
+url = The web address. I have lasers.
+phone = The phone. I have lasers.
+address = The volcano lair address
+city = The city. One million dollars.
+county = The county. One million dollars.
+country = The country. One million dollars.
+postcode = The postal code. One million dollars.
+notes = My notes. Very important. One million dollars.
+
+# Form actions
+submit = Submit it. One million dollars.
+reset = Reset everything. Now, Scott.
+search_ = Search for it. I have lasers.
+subscribe = Sign me up. One million dollars.
+unsubscribe = I'm out. Zip it.
+register = Register. One million dollars.
+login = Let me in. I have lasers.
+logout = I'm leaving. Zip it.
+sign_up = Sign me up. One million dollars.
+sign_in = Let me in. Now, Scott.
+forgot_password = I forgot the password. Zip it.
+
+# Status messages
+success = It worked. Throw me a bone.
+error = You just don't get it, do you?
+warning = Zip it!
+info = One million dollars' worth of information.
+loading = One moment, I'm charging my laser
+please_wait = Wait for it. One million dollars.
+done = Shall we shag now, or shall we shag later?
+saved = It's saved. One million dollars.
+unsaved_changes = There are unsaved changes. Zip it.
+no_results = Nothing. Zip. One million dollars.
+empty = Empty. Like my soul. Zip it.
+none = Not a single one. Zip it.
+all = Every single one. One million dollars.
+selected = Selected. One million dollars.
+
+# Data operations
+add = Add it. One million dollars.
+update = Update it. One million dollars.
+sort = Sort it out, Scott. One million dollars.
+filter = Filter it. With my laser.
+group = Group them. One million dollars.
+select_all = Select them all. One million dollars.
+deselect_all = Deselect them all. Zip it.
+expand = Expand it. One million dollars.
+collapse = Collapse it. Zip it.
+show = Show me. One million dollars.
+hide = Hide it. Zip it.
+enable = Enable it. With my laser.
+disable = Disable it. Zip it.
+
+# Table / list
+row = A row. One million dollars.
+column = A column. One million dollars.
+first = The first one. One million dollars.
+last = The last one. One million dollars.
+page = A page. One million dollars.
+of = of
+total = The total. One million dollars.
+count = The count. One million dollars.
+items = The items. One million dollars.
+rows = Rows. One million dollars.
+columns = Columns. One million dollars.
+no_data = No data. Zip. One million dollars.
+
+# View / layout
+zoom_in = Zoom in. With my laser.
+zoom_out = Zoom out. Zip it.
+full_screen = Full screen. One million dollars.
+minimise = Minimise it. Zip it.
+maximise = Maximise it. One million dollars.
+restore = Restore it. One million dollars.
+tabs = The tabs. One million dollars.
+list_view = List view. Zip it.
+grid_view = Grid view. One million dollars.
+details = The details. One million dollars.
+preview = Preview it. With my laser.
+
+# Text formatting
+bold = BOLD. One million dollars.
+italic = Italic. Zip it.
+underline = Underline. Zip it.
+strikethrough = Strikethrough. Zip it.
+align_left = Left align. Zip it.
+align_centre = Centre align. One million dollars.
+align_right = Right align. Zip it.
+font = The font. One million dollars.
+font_size = Font size. One million dollars.
+
+# Confirmation prompts
+are_you_sure = Are you sure? One million dollars.
+confirm_delete = Are you sure you want to delete this? One million dollars.
+confirm_overwrite = This file already exists. Overwrite? One million dollars.
+confirm_exit = You have unsaved changes. Quit anyway? Zip it.
+confirm_cancel = Discard changes? One million dollars.
+
+# Time / date
+today = Today. One million dollars.
+yesterday = Yesterday. Zip it.
+tomorrow = Tomorrow. One million dollars.
+now = Now. Zip it.
+never = Never. Zip it.
+always = Always. One million dollars.
+start = Start. One million dollars.
+end = End. Zip it.
+
+# User / account
+profile = My profile. One million dollars.
+account = My account. One million dollars.
+admin = The boss. That's me. One million dollars.
+user = A user. Zip it.
+guest = A guest. One million dollars.
+role = The role. One million dollars.
+permissions = The permissions. One million dollars.
+logout_ = I'm out. Zip it.
+
+# Misc UI
+menu = The menu. One million dollars.
+toolbar = The toolbar. One million dollars.
+sidebar = The sidebar. Zip it.
+status_bar = The status bar. One million dollars.
+tooltip = The tooltip. Zip it.
+placeholder = The placeholder. Zip it.
+label = The label. One million dollars.
+button = The button. One million dollars.
+link = The link. Zip it.
+icon = The icon. One million dollars.
+image = The image. One million dollars.
+separator = The separator. Zip it.
+spacer = The spacer. Zip it.
+
+# Plural examples
+item_count = @count item(s). One million dollars.
+file_count = @count file(s). One million dollars.
+user_count = @count user(s). Zip it.
+record_count = @count record(s). One million dollars.
+error_count = @count error(s). Zip it.
+warning_count = @count warning(s). Zip it.
+page_count = @count page(s). One million dollars.
+comment_count = @count comment(s). One million dollars.
+message_count = @count message(s). Zip it.
+notification_count = @count notification(s). One million dollars.
+
+# Irregular plurals
+person_count = @count person
+person_count += @count people
+child_count = @count child
+child_count += @count children

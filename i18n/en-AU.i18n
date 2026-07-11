@@ -1,0 +1,233 @@
+# en-AU.i18n — Australian Slang (Ocker)
+
+[locale]
+number_format = X,XXX.XX
+decimal_sep = .
+thousand_sep = ,
+date_format = DD/MM/YYYY
+time_format = HH:mm
+currency = $
+currency_pos = before
+list_sep = ,
+first_day_of_week = 1
+zero_is_plural = true
+text_dir = ltr
+
+[translations]
+
+# Dialog buttons
+ok = No worries
+cancel = Yeah nah
+yes = Yeh, nah yeh
+no = Yeh nah
+apply = Chuck it on
+close = Shut it, mate
+save = Chuck it in
+save_as = Chuck it in somewhere else
+dont_save = Nah, stuff it
+discard = Chuck it out
+delete = Chuck it out
+remove = Get rid of it, mate
+edit = Tweak it
+copy = Chuck a copy
+paste = Chuck it in here
+cut = Chop it out
+undo = Nah, take that back
+redo = Chuck it back on
+retry = Give it another crack
+abort = Strewth, abort!
+ignore = Nah, leave it
+continue_ = Keep going, mate
+finish = She'll be right, she's done
+next = Righto, next
+previous = Go back a tick
+back = Chuck a U-ey
+forward = On ya bike, forward
+
+# File operations
+open = Crack it open, mate
+new = Start fresh, no worries
+create = Chuck one together
+import_ = Bring it in from overseas, mate
+export = Send it overseas, mate
+upload = Chuck it up on the net
+download = Pull it down off the net
+browse = Have a squiz through
+find = Suss it out
+replace = Swap it round
+
+# Navigation
+home = Back to base, mate
+refresh = Give it a freshen up
+reload = Chuck it in again
+search = Have a look-see
+help = Give us a hand
+about = Tell us about this thing, mate
+preferences = Sort out your preferences
+settings = Tweak the settings, mate
+exit = I'm off, chuck
+quit = Strewth, I'm done
+
+# Form labels
+name = What ya called, mate
+email = The electronic mail thingy
+password = The secret word, mate
+username = Your handle, mate
+subject = The subject, no worries
+message = The message
+comment = Chuck in a comment, mate
+title = What it's called
+description = What it's all about
+author = Who done it
+date = The date
+time = The time
+url = The web address
+phone = The phone, mate
+address = Where ya live
+city = The city
+county = The shire
+country = The country
+postcode = The postcode
+notes = Some notes, mate
+
+# Form actions
+submit = Chuck it in, mate
+reset = Start from scratch
+search_ = Have a look-see
+subscribe = Sign us up, mate
+unsubscribe = Nah, we're done with that
+register = Put ya name down
+login = Let us in, mate
+logout = I'm off
+sign_up = Chuck ya name on the list
+sign_in = Let us in, mate
+forgot_password = I've forgotten the secret word, mate
+
+# Status messages
+success = Too easy
+error = Bloody hell
+warning = Watch it, mate
+info = Just so ya know
+loading = Hang on a tick
+please_wait = Hang tight, mate
+done = Too easy, mate
+saved = Chucked in, no worries
+unsaved_changes = There's stuff that ain't saved yet
+no_results = Nada, mate
+empty = Bugger all here
+none = Not a sausage
+all = Every last one
+selected = These ones are picked, mate
+
+# Data operations
+add = Chuck it in
+update = Give it an update, mate
+sort = Chuck it in order
+filter = Sift through it, mate
+group = Chuck these in groups
+select_all = Grab the lot
+deselect_all = Let go of the lot, mate
+expand = Spread it out
+collapse = Squish it back together
+show = Chuck it on screen
+hide = Chuck it outta sight
+enable = Turn it on, mate
+disable = Turn it off, mate
+
+# Table / list
+row = A row
+column = A column
+first = The first one
+last = The last one, mate
+page = A page
+of = of
+total = The total
+count = The count
+items = The bits and pieces
+rows = Rows
+columns = Columns
+no_data = Bugger all here
+
+# View / layout
+zoom_in = Chuck it in closer
+zoom_out = Pull it back a bit
+full_screen = Full screen, mate
+minimise = Squish it down
+maximise = Make it full size, mate
+restore = Chuck it back how it was
+tabs = The tabs
+list_view = List view, mate
+grid_view = Grid view, mate
+details = The full story
+preview = Have a quick squiz
+
+# Text formatting
+bold = Make it bold, mate
+italic = Make it slanty
+underline = Underline it, mate
+strikethrough = Chuck a line through it
+align_left = Left-align it, mate
+align_centre = Chuck it in the middle
+align_right = Right-align it, mate
+font = The font
+font_size = How big the letters are
+
+# Confirmation prompts
+are_you_sure = Ya reckon, mate?
+confirm_delete = Ya wanna chuck this out for real?
+confirm_overwrite = This file's already there. Overwrite it?
+confirm_exit = Ya still got stuff that ain't saved. Bugger off anyway?
+confirm_cancel = Chuck the changes out?
+
+# Time / date
+today = Today, mate
+yesterday = Yesterday
+tomorrow = Tomorrow
+now = Right now, mate
+never = Nah, never
+always = Always, mate
+start = Kick off
+end = Wrap it up
+
+# User / account
+profile = Ya profile, mate
+account = Ya account
+admin = The boss
+user = A user, mate
+guest = A visitor, mate
+role = What ya do around here
+permissions = What ya can and can't do
+logout_ = I'm off
+
+# Misc UI
+menu = The menu
+toolbar = The toolbar
+sidebar = The side bit
+status_bar = The status bar
+tooltip = A helpful tip
+placeholder = A placeholder, mate
+label = A label
+button = A button, mate
+link = A link
+icon = An icon
+image = A picture, mate
+separator = A divider
+spacer = A gap
+
+# Plural examples
+item_count = @count bit(s) and piece(s)
+file_count = @count file(s)
+user_count = @count user(s)
+record_count = @count record(s)
+error_count = @count error(s)
+warning_count = @count warning(s)
+page_count = @count page(s)
+comment_count = @count comment(s)
+message_count = @count message(s)
+notification_count = @count notification(s)
+
+# Irregular plurals
+person_count = @count bloke
+person_count += @count blokes
+child_count = @count young fella
+child_count += @count young fellas

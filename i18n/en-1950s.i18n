@@ -1,0 +1,233 @@
+# en-1950s.i18n — 1930s Pulp Sci-Fi English (Flash Gordon / Buck Rogers Style)
+
+[locale]
+number_format = X,XXX.XX
+decimal_sep = .
+thousand_sep = ,
+date_format = DD/MM/YYYY
+time_format = HH:mm
+currency = $
+currency_pos = before
+list_sep = ,
+first_day_of_week = 1
+zero_is_plural = true
+text_dir = ltr
+
+[translations]
+
+# Dialog buttons
+ok = Top hole!
+cancel = I say, nay!
+yes = Indeed, sir!
+no = By Jove, no!
+apply = Put it into action, men!
+close = Seal the rocket hatch!
+save = Secure this in the log!
+save_as = File this under a new heading!
+dont_save = Let it be lost to the void!
+discard = Jettison the cargo!
+delete = Blast it to atoms!
+remove = Beam it off the rocket!
+edit = Make corrections to the charts!
+copy = Duplicate the transmission!
+paste = Paste the transmission here!
+cut = Sever it clean!
+undo = Reverse the rocket thrusters!
+redo = Fire the thrusters once more!
+retry = Try the maneuver again, men!
+abort = Abandon the mission!
+ignore = Pay no heed to that!
+continue_ = Press onward, men!
+finish = Stupendous! The mission is done!
+next = Onward to the next objective!
+previous = Return to the previous objective!
+back = Retreat to the previous position!
+forward = Press forward, men!
+
+# File operations
+open = Open the rocket hatch!
+new = Fabricate a new rocket!
+create = Bring it into existence!
+import_ = Receive transmission from the far reaches!
+export = Transmit across the starways!
+upload = Launch it into orbit!
+download = Bring it down from the ether!
+browse = Scan the star charts!
+find = Locate it in the cosmos!
+replace = Swap out the rocket components!
+
+# Navigation
+home = Return to base camp!
+refresh = Recalibrate the sensors!
+reload = Reload the rocket fuel!
+search = Scan the sector for hostiles!
+help = Send a distress signal to Central Command!
+about = An intelligence report on this installation!
+preferences = Adjust the control panel settings!
+settings = Configure the rocket console!
+exit = Egress from the rocket at once!
+quit = I take my leave of this venture!
+
+# Form labels
+name = Your proper name, citizen
+email = Your wireless transmission frequency
+password = The secret rocket code
+username = Your citizen designation
+subject = The matter under discussion
+message = Your encoded dispatch
+comment = A notation in the log
+title = The designation of this dossier
+description = A thorough description of the matter
+author = The chief scientist of the expedition
+date = The present stellar date
+time = The present galactic hour
+url = The coordinates in the space-net
+phone = The rocket-phone frequency
+address = Your planetary coordinates
+city = The nearest space colony
+county = The galactic sector
+country = Your planet of origin
+postcode = The orbital code
+notes = Observations in the log book
+
+# Form actions
+submit = Transmit to Central Command at once!
+reset = Restore the original settings!
+search_ = Scan the ether!
+subscribe = Enlist in the space patrol!
+unsubscribe = Withdraw from the space patrol!
+register = Enlist as a citizen of the empire!
+login = Authenticate at the rocket gate!
+logout = Power down the rocket and log out!
+sign_up = Enlist in the space patrol immediately!
+sign_in = Authenticate at the rocket gate!
+forgot_password = Great Scott! I've forgotten the rocket code!
+
+# Status messages
+success = Mission accomplished! Stupendous!
+error = Red alert! Malfunction detected!
+warning = Hark! Danger approaches!
+info = An intelligence bulletin for your attention
+loading = Powering up the rocket engines
+please_wait = Stand by, citizen!
+done = The mission is accomplished!
+saved = Data secured in the memory vault
+unsaved_changes = Unstored data remains in the buffer
+no_results = No signals detected in this sector
+empty = The void stares back at you
+none = Not a single one detected
+all = Every last citizen in the empire
+selected = Marked for action
+
+# Data operations
+add = Introduce this to the rocket manifest!
+update = Recalibrate the instruments!
+sort = Arrange in proper galactic order!
+filter = Screen through the radar signals!
+group = Assemble into battle squadrons!
+select_all = Select every citizen at once!
+deselect_all = Release every citizen!
+expand = Extend the rocket fins to full span!
+collapse = Retract the rocket fins!
+show = Reveal on the radar screen!
+hide = Conceal from the radar sweep!
+enable = Throw the atomic switch!
+disable = Cut the atomic switch!
+
+# Table / list
+row = Galactic row
+column = Star column
+first = The first rocket in line
+last = The final rocket in line
+page = Star chart page
+of = of
+total = Grand total, men!
+count = The census count
+items = Rocket units
+rows = Galactic rows
+columns = Star columns
+no_data = No transmissions received!
+
+# View / layout
+zoom_in = Magnify the radar display!
+zoom_out = Widen the radar sweep!
+full_screen = The full viewport!
+minimise = Shrink to pocket size!
+maximise = Expand to full rocket size!
+restore = Restore the rocket console!
+tabs = Console panels
+list_view = Star chart list view
+grid_view = Galactic grid view
+details = The full dossier
+preview = A radar preview
+
+# Text formatting
+bold = Bold typeface
+italic = Slanted typeface
+underline = Underlined typeface
+strikethrough = Scratched out typeface
+align_left = Left-align the star charts
+align_centre = Centre-align the star charts
+align_right = Right-align the star charts
+font = The typeface
+font_size = The size of the typeface
+
+# Confirmation prompts
+are_you_sure = Is this your final transmission, citizen?
+confirm_delete = Are you certain you wish to blast this to atoms, citizen?
+confirm_overwrite = This memory vault is already occupied. Overwrite the data?
+confirm_exit = You have unsaved data in the buffer. Abandon the mission anyway?
+confirm_cancel = Jettison all changes into the void?
+
+# Time / date
+today = This present day
+yesterday = The previous day
+tomorrow = The morrow
+now = At this very instant!
+never = Never in a million light-years!
+always = Always and forever!
+start = The launch!
+end = Mission's end!
+
+# User / account
+profile = Your citizen dossier
+account = Your citizen account
+admin = The Central Command officer
+user = A citizen of the empire
+guest = A visiting citizen from the outer worlds
+role = Your mission role
+permissions = Your security clearance level
+logout_ = Power down and log out
+
+# Misc UI
+menu = The command console
+toolbar = The control toolbar
+sidebar = The side rocket panel
+status_bar = The rocket status indicator
+tooltip = A radar hint
+placeholder = Placeholder text
+label = The designation tag
+button = The atomic switch
+link = A transmission link
+icon = A rocket emblem
+image = A space photograph
+separator = A hull divider
+spacer = A rocket gap
+
+# Plural examples
+item_count = @count rocket unit(s)
+file_count = @count memory bank(s)
+user_count = @count citizen(s)
+record_count = @count log entr(y/ies)
+error_count = @count malfunction(s)
+warning_count = @count danger signal(s)
+page_count = @count star chart page(s)
+comment_count = @count log entr(y/ies)
+message_count = @count transmission(s)
+notification_count = @count signal(s)
+
+# Irregular plurals
+person_count = @count citizen
+person_count += @count citizens
+child_count = @count young space cadet
+child_count += @count young space cadets

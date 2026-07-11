@@ -1,0 +1,265 @@
+# el.i18n — Greek translations for Masque
+
+[locale]
+number_format = X.XXX,XX
+decimal_sep = ,
+thousand_sep = .
+date_format = DD/MM/YYYY
+time_format = HH:mm
+currency = €
+currency_pos = after
+list_sep = ,
+first_day_of_week = 1
+zero_is_plural = false
+text_dir = ltr
+
+[translations]
+
+# ──────────────────────────────────────────────
+# Dialog buttons
+# ──────────────────────────────────────────────
+ok = OK
+cancel = Ακύρωση
+yes = Ναι
+no = Όχι
+apply = Εφαρμογή
+close = Κλείσιμο
+save = Αποθήκευση
+save_as = Αποθήκευση ως
+dont_save = Μην αποθηκεύσεις
+discard = Απόρριψη
+delete = Διαγραφή
+remove = Αφαίρεση
+edit = Επεξεργασία
+copy = Αντιγραφή
+paste = Επικόλληση
+cut = Αποκοπή
+undo = Αναίρεση
+redo = Επανάληψη
+retry = Ξαναδοκιμάστε
+abort = Ακύρωση
+ignore = Αγνόηση
+continue_ = Συνέχεια
+finish = Τέλος
+next = Επόμενο
+previous = Προηγούμενο
+back = Πίσω
+forward = Μπροστά
+
+# ──────────────────────────────────────────────
+# File operations
+# ──────────────────────────────────────────────
+open = Άνοιγμα
+new = Νέο
+create = Δημιουργία
+import_ = Εισαγωγή
+export = Εξαγωγή
+upload = Μεταφόρτωση
+download = Λήψη
+browse = Περιήγηση
+find = Εύρεση
+replace = Αντικατάσταση
+
+# ──────────────────────────────────────────────
+# Navigation
+# ──────────────────────────────────────────────
+home = Αρχική
+refresh = Ανανέωση
+reload = Επαναφόρτωση
+search = Αναζήτηση
+help = Βοήθεια
+about = Σχετικά
+preferences = Προτιμήσεις
+settings = Ρυθμίσεις
+exit = Έξοδος
+quit = Έξοδος
+
+# ──────────────────────────────────────────────
+# Form labels
+# ──────────────────────────────────────────────
+name = Όνομα
+email = Email
+password = Κωδικός πρόσβασης
+username = Όνομα χρήστη
+subject = Θέμα
+message = Μήνυμα
+comment = Σχόλιο
+title = Τίτλος
+description = Περιγραφή
+author = Συγγραφέας
+date = Ημερομηνία
+time = Ώρα
+url = URL
+phone = Τηλέφωνο
+address = Διεύθυνση
+city = Πόλη
+county = Περιφέρεια
+country = Χώρα
+postcode = Ταχυδρομικός κωδικός
+notes = Σημειώσεις
+
+# ──────────────────────────────────────────────
+# Form actions
+# ──────────────────────────────────────────────
+submit = Υποβολή
+reset = Επαναφορά
+search_ = Αναζήτηση
+subscribe = Εγγραφή
+unsubscribe = Απεγγραφή
+register = Εγγραφή
+login = Σύνδεση
+logout = Αποσύνδεση
+sign_up = Εγγραφή
+sign_in = Σύνδεση
+forgot_password = Ξεχάσατε τον κωδικό;
+
+# ──────────────────────────────────────────────
+# Status messages
+# ──────────────────────────────────────────────
+success = Επιτυχία
+error = Σφάλμα
+warning = Προειδοποίηση
+info = Πληροφορία
+loading = Φόρτωση
+please_wait = Περιμένετε
+done = Ολοκληρώθηκε
+saved = Αποθηκεύτηκε
+unsaved_changes = Μη αποθηκευμένες αλλαγές
+no_results = Δεν υπάρχουν αποτελέσματα
+empty = Κενό
+none = Κανένα
+all = Όλα
+selected = Επιλεγμένα
+
+# ──────────────────────────────────────────────
+# Data operations
+# ──────────────────────────────────────────────
+add = Προσθήκη
+update = Ενημέρωση
+sort = Ταξινόμηση
+filter = Φίλτρο
+group = Ομαδοποίηση
+select_all = Επιλογή όλων
+deselect_all = Αποεπιλογή όλων
+expand = Επέκταση
+collapse = Σύμπτυξη
+show = Εμφάνιση
+hide = Απόκρυψη
+enable = Ενεργοποίηση
+disable = Απενεργοποίηση
+
+# ──────────────────────────────────────────────
+# Table / list
+# ──────────────────────────────────────────────
+row = Γραμμή
+column = Στήλη
+first = Πρώτο
+last = Τελευταίο
+page = Σελίδα
+of = από
+total = Σύνολο
+count = Πλήθος
+items = Στοιχεία
+rows = Γραμμές
+columns = Στήλες
+no_data = Δεν υπάρχουν δεδομένα
+
+# ──────────────────────────────────────────────
+# View / layout
+# ──────────────────────────────────────────────
+zoom_in = Εστίαση
+zoom_out = Εκτόξευση
+full_screen = Πλήρης οθόνη
+minimise = Ελαχιστοποίηση
+maximise = Μεγιστοποίηση
+restore = Επαναφορά
+tabs = Καρτέλες
+list_view = Προβολή λίστας
+grid_view = Προβολή πλέγματος
+details = Λεπτομέρειες
+preview = Προεπισκόπηση
+
+# ──────────────────────────────────────────────
+# Text formatting
+# ──────────────────────────────────────────────
+bold = Έντονο
+italic = Πλάγιο
+underline = Υπογράμμιση
+strikethrough = Διαγράμμιση
+align_left = Στοίχιση αριστερά
+align_centre = Στοίχιση κέντρο
+align_right = Στοίχιση δεξιά
+font = Γραμματοσειρά
+font_size = Μέγεθος γραμματοσειράς
+
+# ──────────────────────────────────────────────
+# Confirmation prompts
+# ──────────────────────────────────────────────
+are_you_sure = Είστε σίγουροι;
+confirm_delete = Είστε σίγουροι ότι θέλετε να διαγράψετε αυτό;
+confirm_overwrite = Αυτό το αρχείο υπάρχει ήδη. Να αντικατασταθεί;
+confirm_exit = Έχετε μη αποθηκευμένες αλλαγές. Να γίνει έξοδος ούτως ή άλλως;
+confirm_cancel = Να απορριφθούν οι αλλαγές;
+
+# ──────────────────────────────────────────────
+# Time / date
+# ──────────────────────────────────────────────
+today = Σήμερα
+yesterday = Χθες
+tomorrow = Αύριο
+now = Τώρα
+never = Ποτέ
+always = Πάντα
+start = Έναρξη
+end = Τέλος
+
+# ──────────────────────────────────────────────
+# User / account
+# ──────────────────────────────────────────────
+profile = Προφίλ
+account = Λογαριασμός
+admin = Διαχειριστής
+user = Χρήστης
+guest = Επισκέπτης
+role = Ρόλος
+permissions = Δικαιώματα
+logout_ = Αποσύνδεση
+
+# ──────────────────────────────────────────────
+# Misc UI
+# ──────────────────────────────────────────────
+menu = Μενού
+toolbar = Γραμμή εργαλείων
+sidebar = Πλαϊνή μπάρα
+status_bar = Γραμμή κατάστασης
+tooltip = Υπόδειξη
+placeholder = Θέση κράτησης
+label = Ετικέτα
+button = Κουμπί
+link = Σύνδεσμος
+icon = Εικονίδιο
+image = Εικόνα
+separator = Διαχωριστής
+spacer = Κενό
+
+# ──────────────────────────────────────────────
+# Plural examples — regular plurals use plain = with (s) suffix
+# ──────────────────────────────────────────────
+item_count = @count στοιχείο(α)
+file_count = @count αρχείο(α)
+user_count = @count χρήστη(ες)
+record_count = @count εγγραφή(ές)
+error_count = @count σφάλμα(τα)
+warning_count = @count προειδοποίηση(εις)
+page_count = @count σελίδα(ες)
+comment_count = @count σχόλιο(α)
+message_count = @count μήνυμα(τα)
+notification_count = @count ειδοποίηση(εις)
+
+# ──────────────────────────────────────────────
+# Irregular plurals — = is base/singular, += is irregular plural
+# ──────────────────────────────────────────────
+person_count = @count άτομο
+person_count += @count άτομα
+child_count = @count παιδί
+child_count += @count παιδιά

@@ -1,0 +1,261 @@
+# en-Shakespeare.i18n — Shakespearean English (Early Modern) translations for Masque
+
+[locale]
+number_format = X,XXX.XX
+decimal_sep = .
+thousand_sep = ,
+date_format = DD/MM/YYYY
+time_format = HH:mm
+currency = £
+currency_pos = before
+list_sep = ,
+first_day_of_week = 1
+zero_is_plural = true
+text_dir = ltr
+
+[translations]
+
+# ──────────────────────────────────────────────
+# Dialog buttons
+# ──────────────────────────────────────────────
+ok = Very good
+cancel = Nay
+yes = Verily
+no = Nay
+apply = Pray, apply this
+close = Close it, I say
+save = Pray, keep this
+save_as = Pray, keep it thus
+dont_save = I'll not keep it
+discard = Cast it hence
+delete = Forsooth, cast it out
+remove = Away with it
+edit = I would amend this
+copy = Make a copy
+paste = Set it here
+cut = Hark, sever it
+undo = Undo this deed
+redo = Once more, I say
+retry = I prithee, try again
+abort = Hold! Cease this!
+ignore = I'll take no heed
+continue_ = Prithee, proceed
+finish = 'Tis done
+next = Onward
+previous = Ere this
+back = Retreat
+forward = To the fore
+
+# ──────────────────────────────────────────────
+# File operations
+# ──────────────────────────────────────────────
+open = Unfurl this
+new = A fresh thing
+create = Bring forth
+import_ = Bring hither
+export = Send hence
+upload = Raise it up
+download = Draw it down
+browse = Peruse at leisure
+find = Seek and ye shall find
+replace = Put another in its stead
+
+# ──────────────────────────────────────────────
+# Navigation
+# ──────────────────────────────────────────────
+home = To mine own chambers
+refresh = Make it new again
+reload = Prithee, fetch once more
+search = Prithee, search for it
+help = Aid me, I pray!
+about = Pray, tell me of this
+preferences = My goodly preferences
+settings = The settings of this place
+exit = I must hence
+quit = I take my leave
+
+# ──────────────────────────────────────────────
+# Form labels
+# ──────────────────────────────────────────────
+name = Thy name
+email = Thy missive
+password = Thy secret word
+username = Thy name in this place
+subject = The matter thereof
+message = Thy words
+comment = Thy annotation
+title = The name of the piece
+description = The telling thereof
+author = The writer
+date = The day and date
+time = The hour
+url = The address on the web
+phone = The speaking tube
+address = Thy dwelling place
+city = The goodly city
+county = The shire
+country = The realm
+postcode = Thy postal cipher
+notes = Thy notes
+
+# ──────────────────────────────────────────────
+# Form actions
+# ──────────────────────────────────────────────
+submit = Prithee, submit this
+reset = Restore it to its former state
+search_ = Search, I say
+subscribe = I would subscribe
+unsubscribe = I would unsubscribe
+register = Enrol my name
+login = Let me enter
+logout = I would depart
+sign_up = Put down my name
+sign_in = Let me enter, I say
+forgot_password = Alas, I have forgot my secret word
+
+# ──────────────────────────────────────────────
+# Status messages
+# ──────────────────────────────────────────────
+success = 'Tis well done
+error = Zounds! An error!
+warning = Hark!
+info = Mark this well
+loading = I prithee wait
+please_wait = Prithee, patience
+done = All is well that ends well
+saved = 'Tis safely kept
+unsaved_changes = There be changes unsaved
+no_results = Nothing doth appear
+empty = 'Tis barren
+none = Not a one
+all = Every last one
+selected = Chosen
+
+# ──────────────────────────────────────────────
+# Data operations
+# ──────────────────────────────────────────────
+add = Put more unto it
+update = Revise this matter
+sort = Put these in order
+filter = Sort the wheat from the chaff
+group = Gather these together
+select_all = Choose every one
+deselect_all = Release them all
+expand = Unfold it wide
+collapse = Fold it back
+show = Prithee, show it
+hide = Conceal it hence
+enable = Give it leave to act
+disable = Stay its hand
+
+# ──────────────────────────────────────────────
+# Table / list
+# ──────────────────────────────────────────────
+row = Line across
+column = Line down
+first = First among these
+last = The very last
+page = This page
+of = of
+total = The sum total
+count = The tally
+items = These matters
+rows = Lines across
+columns = Lines down
+no_data = Naught to show
+
+# ──────────────────────────────────────────────
+# View / layout
+# ──────────────────────────────────────────────
+zoom_in = Bring it nearer
+zoom_out = Push it farther off
+full_screen = The whole stage
+minimise = Make it small
+maximise = Make it grand
+restore = Return it as it was
+tabs = Several pages side by side
+list_view = A list for viewing
+grid_view = A grid for viewing
+details = The particulars
+preview = A foretaste
+
+# ──────────────────────────────────────────────
+# Text formatting
+# ──────────────────────────────────────────────
+bold = Bold lettering
+italic = Slanted lettering
+underline = Lettering beneath a line
+strikethrough = Lettering struck through
+align_left = Flush to the left
+align_centre = Centre upon the page
+align_right = Flush to the right
+font = The lettering style
+font_size = The size of the letters
+
+# ──────────────────────────────────────────────
+# Confirmation prompts
+# ──────────────────────────────────────────────
+are_you_sure = Art thou certain?
+confirm_delete = Wouldst thou truly cast this out?
+confirm_overwrite = This doth already exist. Shall I overwrite it?
+confirm_exit = Thou hast unsaved changes. Wilt thou leave regardless?
+confirm_cancel = Cast aside thy changes?
+
+# ──────────────────────────────────────────────
+# Time / date
+# ──────────────────────────────────────────────
+today = This present day
+yesterday = The day that was
+tomorrow = The morrow
+now = At this very moment
+never = Nevermore
+always = For all time
+start = The beginning
+end = The ending
+
+# ──────────────────────────────────────────────
+# User / account
+# ──────────────────────────────────────────────
+profile = Thy portrait and particulars
+account = Thy reckoning
+admin = The lord of this domain
+user = One who useth this
+guest = A visitor among us
+role = Thy station
+permissions = What thou art permitted
+logout_ = I would depart
+
+# ──────────────────────────────────────────────
+# Misc UI
+# ──────────────────────────────────────────────
+menu = The board of choices
+toolbar = The shelf of instruments
+sidebar = The wing of the stage
+status_bar = The tidings bar
+tooltip = A whispered note
+placeholder = A space reserved
+label = An inscription
+button = A pressable device
+link = A tie connecting
+icon = A likeness
+image = A picture
+separator = A divider
+spacer = A breathing space
+
+# ──────────────────────────────────────────────
+# Plurals
+# ──────────────────────────────────────────────
+item_count = @count thing(s)
+file_count = @count scroll(s)
+user_count = @count soul(s)
+record_count = @count record(s)
+error_count = @count mishap(s)
+warning_count = @count caution(s)
+page_count = @count page(s)
+comment_count = @count annotation(s)
+message_count = @count missive(s)
+notification_count = @count tidings(s)
+person_count = @count person
+person_count += @count folk
+child_count = @count child
+child_count += @count children

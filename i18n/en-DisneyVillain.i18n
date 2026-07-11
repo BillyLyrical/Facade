@@ -1,0 +1,233 @@
+# en-DisneyVillain.i18n — Disney Evil King Addressing His Minions
+
+[locale]
+number_format = X,XXX.XX
+decimal_sep = .
+thousand_sep = ,
+date_format = DD/MM/YYYY
+time_format = HH:mm
+currency = $
+currency_pos = before
+list_sep = ,
+first_day_of_week = 1
+zero_is_plural = true
+text_dir = ltr
+
+[translations]
+
+# Dialog buttons
+ok = Excellent
+cancel = Silence!
+yes = Good
+no = NO! How dare you!
+apply = Do as I command!
+close = Seal the chamber!
+save = Keep this in the vault
+save_as = Keep this in a new vault
+dont_save = Leave it to rot!
+discard = Toss it into the abyss!
+delete = DESTROY it!
+remove = Remove it from my sight!
+edit = Alter it to my specifications!
+copy = Forge a duplicate!
+paste = Inscribe it here!
+cut = Sever it in two!
+undo = Reverse that at once!
+redo = Do it again, correctly this time!
+retry = Try again, you fools!
+abort = ABORT! Now!
+ignore = I shall ignore your foolishness!
+continue_ = Proceed, if you value your life!
+finish = FINISH IT!
+next = Onward to the next matter!
+previous = Return to what came before!
+back = Retreat!
+forward = Press onward, minions!
+
+# File operations
+open = Open the sacred scroll!
+new = Forge a new document!
+create = Create it, NOW!
+import_ = Receive the foreign document!
+export = Dispatch it to the outer reaches!
+upload = Send it to the clouds of doom!
+download = Retrieve it from the heavens!
+browse = Peruse my collection, minion!
+find = Locate the document, you fools!
+replace = Substitute it with what I command!
+
+# Navigation
+home = Return to my throne!
+refresh = Refresh my view of the kingdom!
+reload = Reload the enchanted pages!
+search = Search the forbidden archives!
+help = You fools, assist me!
+about = Hear my tale of conquest!
+preferences = Adjust my royal preferences!
+settings = Configure the dungeon settings!
+exit = I shall retreat to my tower!
+quit = ENOUGH! I am done!
+
+# Form labels
+name = What is this creature called?
+email = The raven's address
+password = The secret incantation
+username = Your designation, minion
+subject = The matter at hand
+message = The dark proclamation
+comment = Your humble observation
+title = The royal title
+description = The full account of my brilliance
+author = The supreme architect
+date = The fateful day
+time = The destined hour
+url = The location in the digital realm
+phone = The crystal communication device
+address = The fortress coordinates
+city = The conquered city
+county = The conquered territory
+country = The conquered kingdom
+postcode = The royal postal code
+notes = My sinister notes
+
+# Form actions
+submit = Present it before me!
+reset = Restore everything to my original design!
+search_ = Search the forbidden archives!
+subscribe = Join my legion of darkness!
+unsubscribe = You dare leave my legion?
+register = Inscribe your name in the book of servitude!
+login = Prove your worth to enter!
+logout = Begone from my presence!
+sign_up = Swear your allegiance!
+sign_in = Present yourself before me!
+forgot_password = You have forgotten the secret incantation? Pathetic!
+
+# Status messages
+success = Magnificent! Victory is mine!
+error = You have FAILED me!
+warning = Beware my wrath!
+info = Hear me, minions!
+loading = My plan is unfolding...
+please_wait = WAIT, you fools!
+done = At last! Everything is mine!
+saved = The dark vault holds it now
+unsaved_changes = There are unsecured plans! Guard them!
+no_results = Nothing! There is NOTHING!
+empty = The void, as I command it
+none = Not a single one!
+all = Every last one belongs to me!
+selected = These are marked for my purposes
+
+# Data operations
+add = Add it to my collection!
+update = Alter it to my design!
+sort = Arrange them as I see fit!
+filter = Screen the unworthy from my view!
+group = Assemble them into my formations!
+select_all = Seize them ALL!
+deselect_all = Release your pitiful grip!
+expand = Extend my dominion!
+collapse = Compress them into submission!
+show = Reveal what I command!
+hide = Conceal it from the unworthy!
+enable = UNLEASH this power!
+disable = SILENCE this power!
+
+# Table / list
+row = A row of my subjects
+column = A column of my empire
+first = The first among many
+last = The final straggler
+page = A page of my chronicle
+of = of
+total = The grand total
+count = My census of subjects
+items = My possessions
+rows = Rows of subjects
+columns = Columns of my army
+no_data = NOTHING! There is nothing!
+
+# View / layout
+zoom_in = ENLARGE it so I may see!
+zoom_out = SHRINK it from my sight!
+full_screen = The full panorama of my domain!
+minimise = Minimise it, minion!
+maximise = MAGNIFY it for my royal eyes!
+restore = Restore it to its former glory!
+tabs = The panels of my command centre
+list_view = A list, minion!
+grid_view = A grid of my dominion!
+details = Show me EVERYTHING!
+preview = Let me see what you have done!
+
+# Text formatting
+bold = BOLD, as my decree!
+italic = An elegant斜体 flourish
+underline = UNDERLINE my authority!
+strikethrough = STRIKE IT THROUGH! It is unworthy!
+align_left = Left-align it!
+align_centre = CENTRE it before me!
+align_right = Right-align it!
+font = The royal typeface
+font_size = Make it LARGER, so all may read my words!
+
+# Confirmation prompts
+are_you_sure = Are you certain of this? Speak carefully!
+confirm_delete = Do you dare DESTROY what is mine?
+confirm_overwrite = This scroll already exists! You would overwrite MY work?
+confirm_exit = You have unserved plans! Abandon them?!
+confirm_cancel = You would DARE discard my changes?!
+
+# Time / date
+today = This day, which belongs to ME
+yesterday = Yesterday, when I was already victorious
+tomorrow = Tomorrow, when my triumph continues
+now = NOW, you fools!
+never NEVER, so long as I draw breath!
+always = ALWAYS, as it should be
+start = The beginning of my reign
+end = There is no end to my power!
+
+# User / account
+profile = My royal dossier
+account = My royal account
+admin = The SUPREME ruler
+user = A humble servant
+guest = A trespasser!
+role = One's station in my kingdom
+permissions = The privileges I bestow
+logout_ = Begone from my digital realm!
+
+# Misc UI
+menu = My list of dark commands
+toolbar = The instruments of my control
+sidebar = The side chamber of power
+status_bar = The status of my empire
+tooltip = A hint from your king
+placeholder = A temporary placeholder
+label = A royal designation
+button = A switch of power
+link = A connection between my dominions
+icon = My royal emblem
+image = A portrait of my magnificence
+separator = A dividing wall in my fortress
+spacer = A gap in my dominion
+
+# Plural examples
+item_count = @count possession(s)
+file_count = @count scroll(s)
+user_count = @count servant(s)
+record_count = @count record(s)
+error_count = @count failure(s)
+warning_count = @count warning(s)
+page_count = @count page(s) of my chronicle
+comment_count = @count observation(s)
+message_count = @count proclamation(s)
+notification_count = @count signal(s)
+
+# Irregular plurals
+person_count = @count subject
+person_count += @count subjects
+child_count = @count young minion
+child_count += @count young minions

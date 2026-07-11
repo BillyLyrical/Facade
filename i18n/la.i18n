@@ -1,0 +1,261 @@
+# la.i18n — Classical Latin (Roman) translations for Masque
+
+[locale]
+number_format = X,XXX.XX
+decimal_sep = .
+thousand_sep = ,
+date_format = DD/MM/YYYY
+time_format = HH:mm
+currency = denārius
+currency_pos = after
+list_sep = ,
+first_day_of_week = 1
+zero_is_plural = false
+text_dir = ltr
+
+[translations]
+
+# ──────────────────────────────────────────────
+# Dialog buttons
+# ──────────────────────────────────────────────
+ok = optime
+cancel = nōlō
+yes = itā
+no = nōn
+apply = applicō
+close = claudō
+save = servō
+save_as = servō quāsī
+dont_save = nōn servō
+discard = ēiciō
+delete = deleō
+remove = removē
+edit = corrigō
+copy = cōpiō
+paste =粘贴
+cut = incidō
+undo = revocō
+redo = rursus faciō
+retry = iterum cōnor
+abort = dēsinō
+ignore = neglegō
+continue_ = perge
+finish = perficiō
+next = proximus
+previous = superior
+back = retrō
+forward = porro
+
+# ──────────────────────────────────────────────
+# File operations
+# ──────────────────────────────────────────────
+open = aperiō
+new = novus
+create = creō
+import_ = importō
+export = exportō
+upload = ascendō
+download = descendō
+browse = circumspiciō
+find = inveniō
+replace = supplantō
+
+# ──────────────────────────────────────────────
+# Navigation
+# ──────────────────────────────────────────────
+home = domus
+refresh = renovō
+reload = rursus onerō
+search = quaerō
+help = auxilium
+about = dē
+preferences = praeferentia
+settings = constitūta
+exit = exeō
+quit = discēdō
+
+# ──────────────────────────────────────────────
+# Form labels
+# ──────────────────────────────────────────────
+name = nōmen
+email = epistula
+password = clāvis
+username = nōmen ūsōris
+subject = caput
+message = nūntius
+comment = annotātiō
+title = tītulus
+description = dēscrīptiō
+author = auctor
+date = diēs
+time = hōra
+url = nexus
+phone = tēlephonium
+address = domicilium
+city = urbs
+county = regiō
+country = nātiō
+postcode = signum postāle
+notes = nōtae
+
+# ──────────────────────────────────────────────
+# Form actions
+# ──────────────────────────────────────────────
+submit = submittō
+reset = restituō
+search_ = quaerō
+subscribe = subscribō
+unsubscribe = dēserō
+register = ēnūntiō
+login = intrō
+logout = exeō
+sign_up = nōmen dō
+sign_in = intrō
+forgot_password = oblītus clāvis
+
+# ──────────────────────────────────────────────
+# Status messages
+# ──────────────────────────────────────────────
+success = prosperum
+error = error
+warning = admonitiō
+info = nōtitia
+loading = onerō
+please_wait = exspectā, quaesō
+done = perfectum est
+saved = servātum est
+unsaved_changes = mūtātiōnēs nōn servātae
+no_results = nihil inventum
+empty = vācuum
+none = nihil
+all = omnia
+selected = selectum
+
+# ──────────────────────────────────────────────
+# Data operations
+# ──────────────────────────────────────────────
+add = adiciō
+update = ēmendō
+sort = ōrdinō
+filter = colō
+group = cōgō
+select_all = omnia eligō
+deselect_all = omnia ēiciō
+expand = dūcō
+collapse = contrahō
+show = ostendō
+hide = abscōndō
+enable = faciō
+disable = impediō
+
+# ──────────────────────────────────────────────
+# Table / list
+# ──────────────────────────────────────────────
+row = versus
+column = columna
+first = prīmus
+last = ultimus
+page = pagina
+of = dē
+total = summus
+count = numerus
+items = rēs
+rows = versus
+columns = columnae
+no_data = nihil datum
+
+# ──────────────────────────────────────────────
+# View / layout
+# ──────────────────────────────────────────────
+zoom_in = appropinquō
+zoom_out = Longius recēdō
+full_screen = tōtum ēnuntiātiōnem
+minimise = minuō
+maximise = māximē
+restore = restituō
+tabs = cartellae
+list_view = ēnūntiātiō libellī
+grid_view = ēnūntiātiō reticulī
+details = explānātiō
+preview = praevisiō
+
+# ──────────────────────────────────────────────
+# Text formatting
+# ──────────────────────────────────────────────
+bold = crāssum
+italic = tenue
+underline = sublīneātum
+strikethrough = trānscissum
+align_left = ad sinistram
+align_centre = ad medium
+align_right = ad dextram
+font = littera
+font_size = māgnitūdō litterārum
+
+# ──────────────────────────────────────────────
+# Confirmation prompts
+# ──────────────────────────────────────────────
+are_you_sure = certus es?
+confirm_delete = certus es tē velle hoc dēlēre?
+confirm_overwrite = haec epistula iam exsistit. superscribō?
+confirm_exit = mūtātiōnēs nōn servātae habēs. tamen exeō?
+confirm_cancel = mūtātiōnēs ēiciō?
+
+# ──────────────────────────────────────────────
+# Time / date
+# ──────────────────────────────────────────────
+today = hodiē
+yesterday = herī
+tomorrow = crās
+now = nunc
+never = numquam
+always = semper
+start = initium
+end = fīnis
+
+# ──────────────────────────────────────────────
+# User / account
+# ──────────────────────────────────────────────
+profile = prōfessiō
+account = ratiō
+admin = administrator
+user = ūsor
+guest = hospes
+role = officium
+permissions = potestātēs
+logout_ = exeō
+
+# ──────────────────────────────────────────────
+# Misc UI
+# ──────────────────────────────────────────────
+menu = cartella
+toolbar = cartella instrumentōrum
+sidebar = latus
+status_bar = cartella condiciōnis
+tooltip = nōta
+placeholder = locus
+label = inscriptiō
+button = pūgillō
+link = nexus
+icon = signum
+image = imāgō
+separator = dīvīsor
+spacer = spatium
+
+# ──────────────────────────────────────────────
+# Plurals
+# ──────────────────────────────────────────────
+item_count = @count rēs
+file_count = @count epistula(e)
+user_count = @count ūsor
+record_count = @count īnsēnsis
+error_count = @count error
+warning_count = @count admonitiōnēs
+page_count = @count pagina(e)
+comment_count = @count annotātiōnēs
+message_count = @count nūntiī
+notification_count = @count admonitiōnēs
+person_count = @count homō
+person_count += @count hominēs
+child_count = @count liberi
+child_count += @count liberi

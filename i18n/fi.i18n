@@ -1,0 +1,265 @@
+# fi.i18n — Finnish translations for Masque
+
+[locale]
+number_format = X XXX,XX
+decimal_sep = ,
+thousand_sep =  
+date_format = DD.MM.YYYY
+time_format = HH:mm
+currency = €
+currency_pos = after
+list_sep = ,
+first_day_of_week = 1
+zero_is_plural = false
+text_dir = ltr
+
+[translations]
+
+# ──────────────────────────────────────────────
+# Dialog buttons
+# ──────────────────────────────────────────────
+ok = OK
+cancel = Peruuta
+yes = Kyllä
+no = Ei
+apply = Käytä
+close = Sulje
+save = Tallenna
+save_as = Tallenna nimellä
+dont_save = Älä tallenna
+discard = Hylkää
+delete = Poista
+remove = Poista
+edit = Muokkaa
+copy = Kopioi
+paste = Liitä
+cut = Leikkaa
+undo = Kumoa
+redo = Tee uudelleen
+retry = Yritä uudelleen
+abort = Keskeytä
+ignore = Ohita
+continue_ = Jatka
+finish = Valmis
+next = Seuraava
+previous = Edellinen
+back = Takaisin
+forward = Eteenpäin
+
+# ──────────────────────────────────────────────
+# File operations
+# ──────────────────────────────────────────────
+open = Avaa
+new = Uusi
+create = Luo
+import_ = Tuo
+export = Vie
+upload = Lataa ylös
+download = Lataa alas
+browse = Selaa
+find = Etsi
+replace = Korvaa
+
+# ──────────────────────────────────────────────
+# Navigation
+# ──────────────────────────────────────────────
+home = Koti
+refresh = Päivitä
+reload = Lataa uudelleen
+search = Haku
+help = Ohje
+about = Tietoja
+preferences = Asetukset
+settings = Asetukset
+exit = Lopeta
+quit = Lopeta
+
+# ──────────────────────────────────────────────
+# Form labels
+# ──────────────────────────────────────────────
+name = Nimi
+email = Sähköposti
+password = Salasana
+username = Käyttäjänimi
+subject = Aihe
+message = Viesti
+comment = Kommentti
+title = Otsikko
+description = Kuvaus
+author = Tekijä
+date = Päivämäärä
+time = Aika
+url = URL
+phone = Puhelin
+address = Osoite
+city = Kaupunki
+county = Lääni
+country = Maa
+postcode = Postinumero
+notes = Muistiinpanot
+
+# ──────────────────────────────────────────────
+# Form actions
+# ──────────────────────────────────────────────
+submit = Lähetä
+reset = Nollaa
+search_ = Haku
+subscribe = Tilaan
+unsubscribe = Peru tilaus
+register = Rekisteröidy
+login = Kirjaudu sisään
+logout = Kirjaudu ulos
+sign_up = Rekisteröidy
+sign_in = Kirjaudu sisään
+forgot_password = Unohtuiko salasana
+
+# ──────────────────────────────────────────────
+# Status messages
+# ──────────────────────────────────────────────
+success = Onnistui
+error = Virhe
+warning = Varoitus
+info = Tiedot
+loading = Ladataan
+please_wait = Odota hetki
+done = Valmis
+saved = Tallennettu
+unsaved_changes = Tallentamattomia muutoksia
+no_results = Ei tuloksia
+empty = Tyhjä
+none = Ei mitään
+all = Kaikki
+selected = Valitut
+
+# ──────────────────────────────────────────────
+# Data operations
+# ──────────────────────────────────────────────
+add = Lisää
+update = Päivitä
+sort = Järjestä
+filter = Suodata
+group = Ryhmitä
+select_all = Valitse kaikki
+deselect_all = Poista valinnat
+expand = Laajenna
+collapse = Pienennä
+show = Näytä
+hide = Piilota
+enable = Ota käyttöön
+disable = Poista käytöstä
+
+# ──────────────────────────────────────────────
+# Table / list
+# ──────────────────────────────────────────────
+row = Rivi
+column = Sarake
+first = Ensimmäinen
+last = Viimeinen
+page = Sivu
+of = /
+total = Yhteensä
+count = Määrä
+items = Kohteet
+rows = Rivit
+columns = Sarakkeet
+no_data = Ei tietoja
+
+# ──────────────────────────────────────────────
+# View / layout
+# ──────────────────────────────────────────────
+zoom_in = Zoomaa sisään
+zoom_out = Zoomaa ulos
+full_screen = Koko näyttö
+minimise = Pienennä
+maximise = Suurenna
+restore = Palauta
+tabs = Välilehdet
+list_view = Listanäkymä
+grid_view = Ruudukkonäkymä
+details = Yksityiskohdat
+preview = Esikatselu
+
+# ──────────────────────────────────────────────
+# Text formatting
+# ──────────────────────────────────────────────
+bold = Lihavoitu
+italic = Kursivoitu
+underline = Alleviivattu
+strikethrough = Yliviivattu
+align_left = Vasemmalle
+align_centre = Keskelle
+align_right = Oikealle
+font = Fontti
+font_size = Fonttikoko
+
+# ──────────────────────────────────────────────
+# Confirmation prompts
+# ──────────────────────────────────────────────
+are_you_sure = Oletko varma?
+confirm_delete = Haluatko varmasti poistaa tämän?
+confirm_overwrite = Tiedosto on jo olemassa. Ylikirjoittaa?
+confirm_exit = Sinulla on tallentamattomia muutoksia. Lopeta silti?
+confirm_cancel = Hylätäänkö muutokset?
+
+# ──────────────────────────────────────────────
+# Time / date
+# ──────────────────────────────────────────────
+today = Tänään
+yesterday = Eilen
+tomorrow = Huomenna
+now = Nyt
+never = Ei koskaan
+always = Aina
+start = Alku
+end = Loppu
+
+# ──────────────────────────────────────────────
+# User / account
+# ──────────────────────────────────────────────
+profile = Profiili
+account = Tili
+admin = Ylläpitäjä
+user = Käyttäjä
+guest = Vieras
+role = Rooli
+permissions = Käyttöoikeudet
+logout_ = Kirjaudu ulos
+
+# ──────────────────────────────────────────────
+# Misc UI
+# ──────────────────────────────────────────────
+menu = Valikko
+toolbar = Työkalurivi
+sidebar = Sivupalkki
+status_bar = Tilarivi
+tooltip = Vihje
+placeholder = Paikkamerkki
+label = Nimike
+button = Painike
+link = Linkki
+icon = Kuvake
+image = Kuva
+separator = Erotin
+spacer = Väli
+
+# ──────────────────────────────────────────────
+# Plural examples — Finnish has no plural forms
+# ──────────────────────────────────────────────
+item_count = @count kohde(tta)
+file_count = @count tiedosto(a)
+user_count = @count käyttäjää
+record_count = @count tietue(tta)
+error_count = @count virhe(tä)
+warning_count = @count varoitus(ta)
+page_count = @count sivu(a)
+comment_count = @count kommentti(a)
+message_count = @count viesti(ä)
+notification_count = @count ilmoitus(ta)
+
+# ──────────────────────────────────────────────
+# Irregular plurals — = is base/singular, += is irregular plural
+# ──────────────────────────────────────────────
+person_count = @count ihminen
+person_count += @count ihmiset
+child_count = @count lapsi
+child_count += @count lapset

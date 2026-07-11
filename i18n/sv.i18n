@@ -1,0 +1,265 @@
+# sv.i18n — Swedish translations for Masque
+
+[locale]
+number_format = X XXX,XX
+decimal_sep = ,
+thousand_sep =  
+date_format = YYYY-MM-DD
+time_format = HH:mm
+currency = kr
+currency_pos = after
+list_sep = ,
+first_day_of_week = 1
+zero_is_plural = false
+text_dir = ltr
+
+[translations]
+
+# ──────────────────────────────────────────────
+# Dialog buttons
+# ──────────────────────────────────────────────
+ok = OK
+cancel = Avbryt
+yes = Ja
+no = Nej
+apply = Tillämpa
+close = Stäng
+save = Spara
+save_as = Spara som
+dont_save = Spara inte
+discard = Forkasta
+delete = Ta bort
+remove = Ta bort
+edit = Redigera
+copy = Kopiera
+paste = Klistra in
+cut = Klipp ut
+undo = Ångra
+redo = Gör om
+retry = Försök igen
+abort = Avbryt
+ignore = Ignorera
+continue_ = Fortsätt
+finish = Slutför
+next = Nästa
+previous = Föregående
+back = Tillbaka
+forward = Framåt
+
+# ──────────────────────────────────────────────
+# File operations
+# ──────────────────────────────────────────────
+open = Öppna
+new = Ny
+create = Skapa
+import_ = Importera
+export = Exportera
+upload = Ladda upp
+download = Ladda ned
+browse = Bläddra
+find = Sök
+replace = Ersätt
+
+# ──────────────────────────────────────────────
+# Navigation
+# ──────────────────────────────────────────────
+home = Hem
+refresh = Uppdatera
+reload = Ladda om
+search = Sök
+help = Hjälp
+about = Om
+preferences = Inställningar
+settings = Inställningar
+exit = Avsluta
+quit = Avsluta
+
+# ──────────────────────────────────────────────
+# Form labels
+# ──────────────────────────────────────────────
+name = Namn
+email = E-post
+password = Lösenord
+username = Användarnamn
+subject = Ämne
+message = Meddelande
+comment = Kommentar
+title = Titel
+description = Beskrivning
+author = Författare
+date = Datum
+time = Tid
+url = URL
+phone = Telefon
+address = Adress
+city = Stad
+county = Län
+country = Land
+postcode = Postnummer
+notes = Anteckningar
+
+# ──────────────────────────────────────────────
+# Form actions
+# ──────────────────────────────────────────────
+submit = Skicka
+reset = Återställ
+search_ = Sök
+subscribe = Prenumerera
+unsubscribe = Avprenumerera
+register = Registrera
+login = Logga in
+logout = Logga ut
+sign_up = Registrera dig
+sign_in = Logga in
+forgot_password = Glömt lösenord
+
+# ──────────────────────────────────────────────
+# Status messages
+# ──────────────────────────────────────────────
+success = Lyckades
+error = Fel
+warning = Varning
+info = Info
+loading = Läser in
+please_wait = Vänta
+done = Klart
+saved = Sparat
+unsaved_changes = Osparade ändringar
+no_results = Inga resultat
+empty = Tom
+none = Inget
+all = Alla
+selected = Valda
+
+# ──────────────────────────────────────────────
+# Data operations
+# ──────────────────────────────────────────────
+add = Lägg till
+update = Uppdatera
+sort = Sortera
+filter = Filtrera
+group = Gruppera
+select_all = Markera alla
+deselect_all = Avmarkera alla
+expand = Utvidga
+collapse = Minimera
+show = Visa
+hide = Dölj
+enable = Aktivera
+disable = Inaktivera
+
+# ──────────────────────────────────────────────
+# Table / list
+# ──────────────────────────────────────────────
+row = Rad
+column = Kolumn
+first = Första
+last = Sista
+page = Sida
+of = av
+total = Totalt
+count = Antal
+items = Objekt
+rows = Rader
+columns = Kolumner
+no_data = Inga data
+
+# ──────────────────────────────────────────────
+# View / layout
+# ──────────────────────────────────────────────
+zoom_in = Zooma in
+zoom_out = Zooma ut
+full_screen = Helskärm
+minimise = Minimera
+maximise = Maximera
+restore = Återställ
+tabs = Flikar
+list_view = Listvy
+grid_view = Rutnätsvy
+details = Detaljer
+preview = Förhandsgranskning
+
+# ──────────────────────────────────────────────
+# Text formatting
+# ──────────────────────────────────────────────
+bold = Fet
+italic = Kursiv
+underline = Understrykning
+strikethrough = Genomstrykning
+align_left = Vänsterställ
+align_centre = Centrera
+align_right = Högerställ
+font = Teckensnitt
+font_size = Teckenstorlek
+
+# ──────────────────────────────────────────────
+# Confirmation prompts
+# ──────────────────────────────────────────────
+are_you_sure = Är du säker?
+confirm_delete = Är du säker på att du vill ta bort detta?
+confirm_overwrite = Den här filen finns redan. Skriva över?
+confirm_exit = Du har osparade ändringar. Avsluta ändå?
+confirm_cancel = Forkasta ändringar?
+
+# ──────────────────────────────────────────────
+# Time / date
+# ──────────────────────────────────────────────
+today = Idag
+yesterday = Igår
+tomorrow = Imorgon
+now = Nu
+never = Aldrig
+always = Alltid
+start = Start
+end = Slut
+
+# ──────────────────────────────────────────────
+# User / account
+# ──────────────────────────────────────────────
+profile = Profil
+account = Konto
+admin = Administratör
+user = Användare
+guest = Gäst
+role = Roll
+permissions = Behörigheter
+logout_ = Logga ut
+
+# ──────────────────────────────────────────────
+# Misc UI
+# ──────────────────────────────────────────────
+menu = Meny
+toolbar = Verktygsfält
+sidebar = Sidopanel
+status_bar = Statusfält
+tooltip = Verktygsruta
+placeholder = Platshållare
+label = Etikett
+button = Knapp
+link = Länk
+icon = Ikon
+image = Bild
+separator = Avgränsare
+spacer = Mellanrum
+
+# ──────────────────────────────────────────────
+# Plural examples — regular plurals use plain = with (s) suffix
+# ──────────────────────────────────────────────
+item_count = @count objekt
+file_count = @count fil(er)
+user_count = @count användar(e)
+record_count = @count post(er)
+error_count = @count fel
+warning_count = @count varning(ar)
+page_count = @count si(da/or)
+comment_count = @count kommentar(er)
+message_count = @count meddelande(n)
+notification_count = @count avisering(ar)
+
+# ──────────────────────────────────────────────
+# Irregular plurals — = is base/singular, += is irregular plural
+# ──────────────────────────────────────────────
+person_count = @count människa
+person_count += @count människor
+child_count = @count barn
+child_count += @count barn

@@ -1,0 +1,261 @@
+# en-Victorian.i18n — Pompous Victorian Lord addressing his butler Jenkins
+
+[locale]
+number_format = X,XXX.XX
+decimal_sep = .
+thousand_sep = ,
+date_format = DD/MM/YYYY
+time_format = HH:mm
+currency = £
+currency_pos = before
+list_sep = ,
+first_day_of_week = 1
+zero_is_plural = true
+text_dir = ltr
+
+[translations]
+
+# ──────────────────────────────────────────────
+# Dialog buttons
+# ──────────────────────────────────────────────
+ok = Very well, Jenkins
+cancel = That will not do at all
+yes = Indeed, sir
+no = Most certainly not
+apply = Have it applied at once, Jenkins
+close = Close it, Jenkins
+save = Have this put away at once, Jenkins
+save_as = File it elsewhere, Jenkins
+dont_save = We shall not trouble ourselves with saving it
+discard = Dispose of it, Jenkins
+delete = Dispose of this immediately, Jenkins
+remove = Remove it forthwith, Jenkins
+edit = Make the necessary amendments, Jenkins
+copy = Have a copy made, Jenkins
+paste = Insert it here, Jenkins
+cut = Sever it, Jenkins
+undo = Reverse this at once, Jenkins
+redo = Do it again, Jenkins
+retry = Try once more, Jenkins
+abort = Abandon this entirely, Jenkins
+ignore = Pay it no mind whatsoever
+continue_ = Proceed, Jenkins
+finish = That will be all, Jenkins
+next = The next matter, Jenkins
+previous = The one prior, Jenkins
+back = Return to the previous matter, Jenkins
+forward = Onward, Jenkins
+
+# ──────────────────────────────────────────────
+# File operations
+# ──────────────────────────────────────────────
+open = Open it at once, Jenkins
+new = A new one is required, Jenkins
+create = Have one created, Jenkins
+import_ = Bring it in, Jenkins
+export = Send it out, Jenkins
+upload = Have it raised up, Jenkins
+download = Have it drawn down, Jenkins
+browse = Survey the contents, Jenkins
+find = Locate it, Jenkins
+replace = Put a suitable replacement in its place, Jenkins
+
+# ──────────────────────────────────────────────
+# Navigation
+# ──────────────────────────────────────────────
+home = To my study, Jenkins
+refresh = Renew this immediately, Jenkins
+reload = Fetch it once more, Jenkins
+search = Search for it, Jenkins
+help = Jenkins, I require assistance
+about = Inform me of this matter, Jenkins
+preferences = My preferences, Jenkins
+settings = The settings, Jenkins
+exit = I shall be departing now
+quit = That is quite enough, Jenkins
+
+# ──────────────────────────────────────────────
+# Form labels
+# ──────────────────────────────────────────────
+name = My good name
+email = My correspondence
+password = The secret word, Jenkins
+username = My name in this matter
+subject = The subject under discussion
+message = My words
+comment = My annotation
+title = The title of the matter
+description = A thorough description, Jenkins
+author = The author
+date = The present date
+time = The present hour
+url = The web address, Jenkins
+phone = The speaking apparatus
+address = My London address
+city = The city of London
+county = The county
+country = The British Empire
+postcode = The postal designation, Jenkins
+notes = My personal observations
+
+# ──────────────────────────────────────────────
+# Form actions
+# ──────────────────────────────────────────────
+submit = Submit this at once, Jenkins
+reset = Restore it to its original state, Jenkins
+search_ = Search, Jenkins
+subscribe = I wish to subscribe
+unsubscribe = I wish to withdraw my subscription, Jenkins
+register = Put my name down, Jenkins
+login = I shall enter, Jenkins
+logout = I shall retire from this session, Jenkins
+sign_up = Enrol me immediately, Jenkins
+sign_in = Allow me entry, Jenkins
+forgot_password = Jenkins, I appear to have forgotten my secret word
+
+# ──────────────────────────────────────────────
+# Status messages
+# ──────────────────────────────────────────────
+success = Excellent work as always, Jenkins
+error = Jenkins! This is most irregular!
+warning = I say!
+info = Mark this well, Jenkins
+loading = One moment, Jenkins
+please_wait = Kindly attend to this, Jenkins
+done = Excellent work as always, Jenkins
+saved = It has been妥善 put away, Jenkins
+unsaved_changes = Jenkins, certain matters remain unattended to
+no_results = Nothing to report, Jenkins
+empty = There is nothing here, Jenkins
+none = Not a single one
+all = Every last item, Jenkins
+selected = The chosen items, Jenkins
+
+# ──────────────────────────────────────────────
+# Data operations
+# ──────────────────────────────────────────────
+add = Add this to the collection, Jenkins
+update = Make the necessary revisions, Jenkins
+sort = Arrange these in proper order, Jenkins
+filter = Separate the wheat from the chaff, Jenkins
+group = Group these together sensibly, Jenkins
+select_all = Select every last one, Jenkins
+deselect_all = Release them all, Jenkins
+expand = Expand this fully, Jenkins
+collapse = Fold this back, Jenkins
+show = Make it visible at once, Jenkins
+hide = Conceal it from view, Jenkins
+enable = Allow this to function, Jenkins
+disable = Prevent this from functioning, Jenkins
+
+# ──────────────────────────────────────────────
+# Table / list
+# ──────────────────────────────────────────────
+row = The row
+column = The column
+first = The first entry, Jenkins
+last = The final entry, Jenkins
+page = The page, Jenkins
+of = of
+total = The grand total
+count = The tally, Jenkins
+items = The items
+rows = The rows
+columns = The columns
+no_data = Nothing to display, Jenkins
+
+# ──────────────────────────────────────────────
+# View / layout
+# ──────────────────────────────────────────────
+zoom_in = Bring it closer, Jenkins
+zoom_out = Push it farther off, Jenkins
+full_screen = The entire screen, Jenkins
+minimise = Reduce it to a modest size, Jenkins
+maximise = Expand it to its fullest extent, Jenkins
+restore = Return it to its former state, Jenkins
+tabs = The various tabs, Jenkins
+list_view = The list view, Jenkins
+grid_view = The grid view, Jenkins
+details = The particulars, Jenkins
+preview = A preliminary survey, Jenkins
+
+# ──────────────────────────────────────────────
+# Text formatting
+# ──────────────────────────────────────────────
+bold = The bold typeface, Jenkins
+italic = The italic typeface, Jenkins
+underline = The underlined text, Jenkins
+strikethrough = The struck-through text, Jenkins
+align_left = Flush left, Jenkins
+align_centre = Centred upon the page, Jenkins
+align_right = Flush right, Jenkins
+font = The typeface, Jenkins
+font_size = The size of the typeface, Jenkins
+
+# ──────────────────────────────────────────────
+# Confirmation prompts
+# ──────────────────────────────────────────────
+are_you_sure = Jenkins, are you quite certain?
+confirm_delete = Jenkins, you cannot be serious about deleting this?
+confirm_overwrite = This file already exists, Jenkins. Shall I overwrite it?
+confirm_exit = There are unsaved changes, Jenkins. Shall I proceed regardless?
+confirm_cancel = You wish to discard these changes, Jenkins?
+
+# ──────────────────────────────────────────────
+# Time / date
+# ──────────────────────────────────────────────
+today = This very day, Jenkins
+yesterday = The previous day, Jenkins
+tomorrow = The morrow, Jenkins
+now = At this precise moment, Jenkins
+never = Most assuredly never, Jenkins
+always = Without exception, Jenkins
+start = The commencement, Jenkins
+end = The conclusion, Jenkins
+
+# ──────────────────────────────────────────────
+# User / account
+# ──────────────────────────────────────────────
+profile = My profile, Jenkins
+account = My account, Jenkins
+admin = The administrator
+user = The user
+guest = A guest
+role = The position, Jenkins
+permissions = The authorities granted, Jenkins
+logout_ = I shall retire, Jenkins
+
+# ──────────────────────────────────────────────
+# Misc UI
+# ──────────────────────────────────────────────
+menu = The menu, Jenkins
+toolbar = The toolbar, Jenkins
+sidebar = The sidebar, Jenkins
+status_bar = The status bar, Jenkins
+tooltip = A discreet notation, Jenkins
+placeholder = A temporary placeholder, Jenkins
+label = The label, Jenkins
+button = The button, Jenkins
+link = The hyperlink, Jenkins
+icon = The icon, Jenkins
+image = The image, Jenkins
+separator = The separator, Jenkins
+spacer = The spacer, Jenkins
+
+# ──────────────────────────────────────────────
+# Plurals
+# ──────────────────────────────────────────────
+item_count = @count item(s), Jenkins
+file_count = @count file(s), Jenkins
+user_count = @count user(s), Jenkins
+record_count = @count record(s), Jenkins
+error_count = @count error(s), Jenkins
+warning_count = @count warning(s), Jenkins
+page_count = @count page(s), Jenkins
+comment_count = @count comment(s), Jenkins
+message_count = @count message(s), Jenkins
+notification_count = @count notification(s), Jenkins
+person_count = @count person, Jenkins
+person_count += @count people, Jenkins
+child_count = @count child, Jenkins
+child_count += @count children, Jenkins

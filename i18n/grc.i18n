@@ -1,0 +1,261 @@
+# grc.i18n — Ancient Greek (Classical Attic) translations for Masque
+
+[locale]
+number_format = X,XXX.XX
+decimal_sep = .
+thousand_sep = ,
+date_format = DD/MM/YYYY
+time_format = HH:mm
+currency = δραχμή
+currency_pos = after
+list_sep = ,
+first_day_of_week = 1
+zero_is_plural = true
+text_dir = ltr
+
+[translations]
+
+# ──────────────────────────────────────────────
+# Dialog buttons
+# ──────────────────────────────────────────────
+ok = εὖ
+cancel = μή
+yes = ναί
+no = οὔ
+apply = προσάγω
+close = κλείω
+save = σῴζω
+save_as = ὡς σῴζω
+dont_save = μὴ σῴζω
+discard = ἀποβάλλω
+delete = ἀφαιρέω
+remove = αἴρω
+edit = διορθόω
+copy = μεταγράφω
+paste = προσκολλάω
+cut = τέμνω
+undo = ἀνατρέπω
+redo = πάλιν ποιέω
+retry = πάλιν πειράομαι
+abort = λήγω
+ignore = ἀμελέω
+continue_ = προβαίνω
+finish = τελέω
+next = ἐπί
+previous = πρότερος
+back = ὀπίσω
+forward = πρόσω
+
+# ──────────────────────────────────────────────
+# File operations
+# ──────────────────────────────────────────────
+open = ἀνοίγω
+new = καινός
+create = ποιέω
+import_ = εἰσάγω
+export = ἐξάγω
+upload = ἀναβαίνω
+download = καταβαίνω
+browse = περιέρχομαι
+find = εὑρίσκω
+replace = ἀντικαθίστημι
+
+# ──────────────────────────────────────────────
+# Navigation
+# ──────────────────────────────────────────────
+home = οἶκος
+refresh = ἀνανεόω
+reload = πάλιν φορτόω
+search = ζητέω
+help = βοήθεια
+about = περί
+preferences = προτίμησις
+settings = διαταγή
+exit = ἔξειμι
+quit = ἀφίστημι
+
+# ──────────────────────────────────────────────
+# Form labels
+# ──────────────────────────────────────────────
+name = ὄνομα
+email = ἐπιστολή
+password = κωδικός
+username = ὄνομα χρήστου
+subject = κεφάλαιον
+message = ἀγγελία
+comment = σχόλιον
+title = τίτλος
+description = ἐξήγησις
+author = συγγραφεύς
+date = ἡμέρα
+time = ὥρα
+url = δεσμός
+phone = τηλέφωνον
+address = διεύθυνσις
+city = πόλις
+county = χώρα
+country = ἔθνος
+postcode = ταχυδρομικὸς κώδικας
+notes = σημειώσεις
+
+# ──────────────────────────────────────────────
+# Form actions
+# ──────────────────────────────────────────────
+submit = ὑποβάλλω
+reset = ἀνατρέπω
+search_ = ζητέω
+subscribe = συγγράφομαι
+unsubscribe = ἀποσυγγράφομαι
+register = κατατάσσω
+login = εἰσέρχομαι
+logout = ἐξέρχομαι
+sign_up = ἐγγράφομαι
+sign_in = εἰσέρχομαι
+forgot_password = ἐπιλανθάνομαι κωδικοῦ
+
+# ──────────────────────────────────────────────
+# Status messages
+# ──────────────────────────────────────────────
+success = εὐτυχία
+error = ἁμαρτία
+warning = προειδοποίησις
+info = γνῶσις
+loading = φορτόω
+please_wait = μείνατε παρακαλῶ
+done = τετέλεσται
+saved = σέσῳσται
+unsaved_changes = μὴ σῳσθεῖσαι μεταβολαί
+no_results = οὐδεμία εὕρεσις
+empty = κενόν
+none = οὐδέν
+all = πάντα
+selected = ἐκλεκτόν
+
+# ──────────────────────────────────────────────
+# Data operations
+# ──────────────────────────────────────────────
+add = προστίθημι
+update = ἀνανεόω
+sort = τάσσω
+filter = διηθέω
+group = συνάγω
+select_all = πάντα ἐκλέγω
+deselect_all = πάντα ἀφαιρέω
+expand = ἐκτείνω
+collapse = συνάγω
+show = δείκνυμι
+hide = κρύπτω
+enable = ἐνεργέω
+disable = ἀποσβέννυμι
+
+# ──────────────────────────────────────────────
+# Table / list
+# ──────────────────────────────────────────────
+row = γραμμή
+column = στήλη
+first = πρῶτος
+last = ἔσχατος
+page = σελίς
+of = ἐκ
+total = σύμπαν
+count = ἀριθμός
+items = πράγματα
+rows = γραμμαί
+columns = στῆλαι
+no_data = οὐδεμία δεδομένα
+
+# ──────────────────────────────────────────────
+# View / layout
+# ──────────────────────────────────────────────
+zoom_in = ἐγγύτερον
+zoom_out = πόρρω
+full_screen = πᾶν τὸ πρόσωπον
+minimise = ἐλαχίστως
+maximise = μεγίστως
+restore = ἀποκαθίστημι
+tabs = καρτέλλαι
+list_view = κατάλογος
+grid_view = δίκτυον
+details = λεπτομέρειαι
+preview = πρόοψις
+
+# ──────────────────────────────────────────────
+# Text formatting
+# ──────────────────────────────────────────────
+bold = ἰσχυρόν
+italic = λεπτόν
+underline = ὑπογραμμή
+strikethrough = διαγεγραμμένον
+align_left = ἀριστερά
+align_centre = μέσον
+align_right = δεξιά
+font = γραμματοσειρά
+font_size = μέγεθος γραμματοσειρᾶς
+
+# ──────────────────────────────────────────────
+# Confirmation prompts
+# ──────────────────────────────────────────────
+are_you_sure = βεβαίως;
+confirm_delete = βεβαίως θέλετε τοῦτο ἀφελεῖν;
+confirm_overwrite = τοῦτο τὸ γράμμα ἤδη ὑπάρχει. ἀντικαθιστῶ;
+confirm_exit = μεταβολὰς μὴ σεσῳσμένας ἔχετε. ὅμως ἐξέρχεσθε;
+confirm_cancel = τὰς μεταβολὰς ἀποβάλλετε;
+
+# ──────────────────────────────────────────────
+# Time / date
+# ──────────────────────────────────────────────
+today = σήμερον
+yesterday = χθές
+tomorrow = αὔριον
+now = νῦν
+never = οὔποτε
+always = ἀεί
+start = ἀρχή
+end = τέλος
+
+# ──────────────────────────────────────────────
+# User / account
+# ──────────────────────────────────────────────
+profile = προφίλ
+account = λογισμός
+admin = ἄρχων
+user = χρήστης
+guest = ξένος
+role = τάξις
+permissions = ἐξουσίαι
+logout_ = ἐξέρχομαι
+
+# ──────────────────────────────────────────────
+# Misc UI
+# ──────────────────────────────────────────────
+menu = κατάλογος
+toolbar = γραμμὴ ἐργαλείων
+sidebar = πλευρά
+status_bar = γραμμὴ καταστάσεως
+tooltip = σημείωσις
+placeholder = τόπος
+label = ἐπιγραφή
+button = κουμπί
+link = δεσμός
+icon = εἰκών
+image = εἰκόν
+separator = διαχωριστής
+spacer = διάστημα
+
+# ──────────────────────────────────────────────
+# Plurals
+# ──────────────────────────────────────────────
+item_count = @count πρᾶγμα/πράγματα
+file_count = @count γράμμα/γράμματα
+user_count = @count χρήστης/χρῆσται
+record_count = @count καταγραφή/καταγραφαί
+error_count = @count ἁμαρτία/ἁμαρτίαι
+warning_count = @count προειδοποίησις/προειδοποιήσεις
+page_count = @count σελίς/σελίδες
+comment_count = @count σχόλιον/σχόλια
+message_count = @count ἀγγελία/ἀγγελίαι
+notification_count = @count προειδοποίησις/προειδοποιήσεις
+person_count = @count ἄνθρωπος
+person_count += @count ἄνθρωποι
+child_count = @count τέκνον
+child_count += @count τέκνα

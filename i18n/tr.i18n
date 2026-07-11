@@ -1,0 +1,265 @@
+# tr.i18n — Turkish translations for Masque
+
+[locale]
+number_format = X.XXX,XX
+decimal_sep = ,
+thousand_sep = .
+date_format = DD.MM.YYYY
+time_format = HH:mm
+currency = ₺
+currency_pos = after
+list_sep = ,
+first_day_of_week = 1
+zero_is_plural = false
+text_dir = ltr
+
+[translations]
+
+# ──────────────────────────────────────────────
+# Dialog buttons
+# ──────────────────────────────────────────────
+ok = Tamam
+cancel = İptal
+yes = Evet
+no = Hayır
+apply = Uygula
+close = Kapat
+save = Kaydet
+save_as = Farklı kaydet
+dont_save = Kaydetme
+discard = At
+delete = Sil
+remove = Kaldır
+edit = Düzenle
+copy = Kopyala
+paste = Yapıştır
+cut = Kes
+undo = Geri al
+redo = Yinele
+retry = Tekrar dene
+abort = İptal et
+ignore = Yoksay
+continue_ = Devam et
+finish = Bitir
+next = İleri
+previous = Geri
+back = Geri
+forward = İleri
+
+# ──────────────────────────────────────────────
+# File operations
+# ──────────────────────────────────────────────
+open = Aç
+new = Yeni
+create = Oluştur
+import_ = İçe aktar
+export = Dışa aktar
+upload = Yükle
+download = İndir
+browse = Gözat
+find = Bul
+replace = Değiştir
+
+# ──────────────────────────────────────────────
+# Navigation
+# ──────────────────────────────────────────────
+home = Ana sayfa
+refresh = Yenile
+reload = Yeniden yükle
+search = Ara
+help = Yardım
+about = Hakkında
+preferences = Tercihler
+settings = Ayarlar
+exit = Çıkış
+quit = Çık
+
+# ──────────────────────────────────────────────
+# Form labels
+# ──────────────────────────────────────────────
+name = Ad
+email = E-posta
+password = Şifre
+username = Kullanıcı adı
+subject = Konu
+message = Mesaj
+comment = Yorum
+title = Başlık
+description = Açıklama
+author = Yazar
+date = Tarih
+time = Saat
+url = URL
+phone = Telefon
+address = Adres
+city = Şehir
+county = İlçe
+country = Ülke
+postcode = Posta kodu
+notes = Notlar
+
+# ──────────────────────────────────────────────
+# Form actions
+# ──────────────────────────────────────────────
+submit = Gönder
+reset = Sıfırla
+search_ = Ara
+subscribe = Abone ol
+unsubscribe = Aboneliği iptal et
+register = Kayıt ol
+login = Giriş yap
+logout = Çıkış yap
+sign_up = Kayıt ol
+sign_in = Giriş yap
+forgot_password = Şifremi unuttum
+
+# ──────────────────────────────────────────────
+# Status messages
+# ──────────────────────────────────────────────
+success = Başarılı
+error = Hata
+warning = Uyarı
+info = Bilgi
+loading = Yükleniyor
+please_wait = Lütfen bekleyin
+done = Tamamlandı
+saved = Kaydedildi
+unsaved_changes = Kaydedilmemiş değişiklikler
+no_results = Sonuç yok
+empty = Boş
+none = Hiçbiri
+all = Tümü
+selected = Seçili
+
+# ──────────────────────────────────────────────
+# Data operations
+# ──────────────────────────────────────────────
+add = Ekle
+update = Güncelle
+sort = Sırala
+filter = Filtrele
+group = Grupla
+select_all = Tümünü seç
+deselect_all = Tümünü kaldır
+expand = Genişlet
+collapse = Daralt
+show = Göster
+hide = Gizle
+enable = Etkinleştir
+disable = Devre dışı bırak
+
+# ──────────────────────────────────────────────
+# Table / list
+# ──────────────────────────────────────────────
+row = Satır
+column = Sütun
+first = İlk
+last = Son
+page = Sayfa
+of = /
+total = Toplam
+count = Sayı
+items = Öğeler
+rows = Satırlar
+columns = Sütunlar
+no_data = Veri yok
+
+# ──────────────────────────────────────────────
+# View / layout
+# ──────────────────────────────────────────────
+zoom_in = Yakınlaştır
+zoom_out = Uzaklaştır
+full_screen = Tam ekran
+minimise = Küçült
+maximise = Büyüt
+restore = Geri yükle
+tabs = Sekmeler
+list_view = Liste görünümü
+grid_view = Izgara görünümü
+details = Ayrıntılar
+preview = Önizleme
+
+# ──────────────────────────────────────────────
+# Text formatting
+# ──────────────────────────────────────────────
+bold = Kalın
+italic = İtalik
+underline = Altı çizili
+strikethrough = Üstü çizili
+align_left = Sola hizala
+align_centre = Ortala
+align_right = Sağa hizala
+font = Yazı tipi
+font_size = Yazı tipi boyutu
+
+# ──────────────────────────────────────────────
+# Confirmation prompts
+# ──────────────────────────────────────────────
+are_you_sure = Emin misiniz?
+confirm_delete = Bunu silmek istediğinizden emin misiniz?
+confirm_overwrite = Bu dosya zaten var. Üzerine yazılsın mı?
+confirm_exit = Kaydedilmemiş değişiklikleriniz var. Yine de çıksın mı?
+confirm_cancel = Değişiklikler atılsın mı?
+
+# ──────────────────────────────────────────────
+# Time / date
+# ──────────────────────────────────────────────
+today = Bugün
+yesterday = Dün
+tomorrow = Yarın
+now = Şimdi
+never = Asla
+always = Her zaman
+start = Başlangıç
+end = Bitiş
+
+# ──────────────────────────────────────────────
+# User / account
+# ──────────────────────────────────────────────
+profile = Profil
+account = Hesap
+admin = Yönetici
+user = Kullanıcı
+guest = Misafir
+role = Rol
+permissions = İzinler
+logout_ = Çıkış yap
+
+# ──────────────────────────────────────────────
+# Misc UI
+# ──────────────────────────────────────────────
+menu = Menü
+toolbar = Araç çubuğu
+sidebar = Kenar çubuğu
+status_bar = Durum çubuğu
+tooltip = Araç ipucu
+placeholder = Yer tutucu
+label = Etiket
+button = Düğme
+link = Bağlantı
+icon = Simge
+image = Görüntü
+separator = Ayırıcı
+spacer = Boşluk
+
+# ──────────────────────────────────────────────
+# Plural examples — regular plurals use plain = with (s) suffix
+# ──────────────────────────────────────────────
+item_count = @count öğe
+file_count = @count dosya
+user_count = @count kullanıcı
+record_count = @count kayıt
+error_count = @count hata
+warning_count = @count uyarı
+page_count = @count sayfa
+comment_count = @count yorum
+message_count = @count mesaj
+notification_count = @count bildirim
+
+# ──────────────────────────────────────────────
+# Irregular plurals — = is base/singular, += is irregular plural
+# ──────────────────────────────────────────────
+person_count = @count kişi
+person_count += @count kişiler
+child_count = @count çocuk
+child_count += @count çocuklar

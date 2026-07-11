@@ -1,0 +1,265 @@
+# no.i18n — Norwegian (Bokmål) translations for Masque
+
+[locale]
+number_format = X XXX,XX
+decimal_sep = ,
+thousand_sep =  
+date_format = DD.MM.YYYY
+time_format = HH:mm
+currency = kr
+currency_pos = after
+list_sep = ,
+first_day_of_week = 1
+zero_is_plural = false
+text_dir = ltr
+
+[translations]
+
+# ──────────────────────────────────────────────
+# Dialog buttons
+# ──────────────────────────────────────────────
+ok = OK
+cancel = Avbryt
+yes = Ja
+no = Nei
+apply = Bruk
+close = Lukk
+save = Lagre
+save_as = Lagre som
+dont_save = Ikke lagre
+discard = Forkast
+delete = Slett
+remove = Fjern
+edit = Rediger
+copy = Kopier
+paste = Lim inn
+cut = Klipp ut
+undo = Angre
+redo = Gjør om
+retry = Prøv igjen
+abort = Avbryt
+ignore = Ignorer
+continue_ = Fortsett
+finish = Fullfør
+next = Neste
+previous = Forrige
+back = Tilbake
+forward = Fremover
+
+# ──────────────────────────────────────────────
+# File operations
+# ──────────────────────────────────────────────
+open = Åpne
+new = Ny
+create = Opprett
+import_ = Importer
+export = Eksporter
+upload = Last opp
+download = Last ned
+browse = Bla gjennom
+find = Finn
+replace = Erstatt
+
+# ──────────────────────────────────────────────
+# Navigation
+# ──────────────────────────────────────────────
+home = Hjem
+refresh = Oppdater
+reload = Last på nytt
+search = Søk
+help = Hjelp
+about = Om
+preferences = Innstillinger
+settings = Innstillinger
+exit = Avslutt
+quit = Avslutt
+
+# ──────────────────────────────────────────────
+# Form labels
+# ──────────────────────────────────────────────
+name = Navn
+email = E-post
+password = Passord
+username = Brukernavn
+subject = Emne
+message = Melding
+comment = Kommentar
+title = Tittel
+description = Beskrivelse
+author = Forfatter
+date = Dato
+time = Tid
+url = URL
+phone = Telefon
+address = Adresse
+city = By
+county = Fylke
+country = Land
+postcode = Postnummer
+notes = Notater
+
+# ──────────────────────────────────────────────
+# Form actions
+# ──────────────────────────────────────────────
+submit = Send inn
+reset = Tilbakestill
+search_ = Søk
+subscribe = Abonner
+unsubscribe = Meld av
+register = Registrer
+login = Logg inn
+logout = Logg ut
+sign_up = Registrer deg
+sign_in = Logg inn
+forgot_password = Glemt passord
+
+# ──────────────────────────────────────────────
+# Status messages
+# ──────────────────────────────────────────────
+success = Suksess
+error = Feil
+warning = Advarsel
+info = Info
+loading = Laster
+please_wait = Vennligst vent
+done = Ferdig
+saved = Lagret
+unsaved_changes = Ulagrede endringer
+no_results = Ingen resultater
+empty = Tom
+none = Ingen
+all = Alle
+selected = Valgt
+
+# ──────────────────────────────────────────────
+# Data operations
+# ──────────────────────────────────────────────
+add = Legg til
+update = Oppdater
+sort = Sorter
+filter = Filtrer
+group = Grupper
+select_all = Velg alle
+deselect_all = Velg ingen
+expand = Utvid
+collapse = Slå sammen
+show = Vis
+hide = Skjul
+enable = Aktiver
+disable = Deaktiver
+
+# ──────────────────────────────────────────────
+# Table / list
+# ──────────────────────────────────────────────
+row = Rad
+column = Kolonne
+first = Første
+last = Siste
+page = Side
+of = av
+total = Totalt
+count = Antall
+items = Elementer
+rows = Rader
+columns = Kolonner
+no_data = Ingen data
+
+# ──────────────────────────────────────────────
+# View / layout
+# ──────────────────────────────────────────────
+zoom_in = Zoom inn
+zoom_out = Zoom ut
+full_screen = Fullskjerm
+minimise = Minimer
+maximise = Maksimer
+restore = Gjenopprett
+tabs = Faner
+list_view = Listevennlig
+grid_view = Rutenettvisning
+details = Detaljer
+preview = Forhåndsvisning
+
+# ──────────────────────────────────────────────
+# Text formatting
+# ──────────────────────────────────────────────
+bold = Fet
+italic = Kursiv
+underline = Understreking
+strikethrough = Gjennomstreking
+align_left = Venstrejuster
+align_centre = Midtstill
+align_right = Høyrejuster
+font = Skrift
+font_size = Skriftstørrelse
+
+# ──────────────────────────────────────────────
+# Confirmation prompts
+# ──────────────────────────────────────────────
+are_you_sure = Er du sikker?
+confirm_delete = Er du sikker på at du vil slette dette?
+confirm_overwrite = Denne filen finnes allerede. Overskrive?
+confirm_exit = Du har ulagrede endringer. Avslutte likevel?
+confirm_cancel = Forkaste endringer?
+
+# ──────────────────────────────────────────────
+# Time / date
+# ──────────────────────────────────────────────
+today = I dag
+yesterday = I går
+tomorrow = I morgen
+now = Nå
+never = Aldri
+always = Alltid
+start = Start
+end = Slutt
+
+# ──────────────────────────────────────────────
+# User / account
+# ──────────────────────────────────────────────
+profile = Profil
+account = Konto
+admin = Administrator
+user = Bruker
+guest = Gjest
+role = Rolle
+permissions = Tillatelser
+logout_ = Logg ut
+
+# ──────────────────────────────────────────────
+# Misc UI
+# ──────────────────────────────────────────────
+menu = Meny
+toolbar = Verktøylinje
+sidebar = Sidepanel
+status_bar = Statuslinje
+tooltip = Verktøytips
+placeholder = Plassholder
+label = Etikett
+button = Knapp
+link = Lenke
+icon = Ikon
+image = Bilde
+separator = Skillelinje
+spacer = Mellomrom
+
+# ──────────────────────────────────────────────
+# Plural examples — regular plurals use plain = with (s) suffix
+# ──────────────────────────────────────────────
+item_count = @count element(er)
+file_count = @count fil(er)
+user_count = @count bruker(e)
+record_count = @count post(er)
+error_count = @count feil
+warning_count = @count advarsel(er)
+page_count = @count side(r)
+comment_count = @count kommentar(er)
+message_count = @count melding(er)
+notification_count = @count varsel
+
+# ──────────────────────────────────────────────
+# Irregular plurals — = is base/singular, += is irregular plural
+# ──────────────────────────────────────────────
+person_count = @count menneske
+person_count += @count mennesker
+child_count = @count barn
+child_count += @count barn
