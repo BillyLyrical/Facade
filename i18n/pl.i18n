@@ -1,6 +1,10 @@
 # pl.i18n — Polish translations for Masque
 
 [locale]
+[about]
+title = Polish
+description = West Slavic language
+
 number_format = X XXX,XX
 decimal_sep = ,
 thousand_sep = \u00A0

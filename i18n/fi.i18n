@@ -1,6 +1,10 @@
 # fi.i18n — Finnish translations for Masque
 
 [locale]
+[about]
+title = Finnish
+description = Uralic language
+
 number_format = X XXX,XX
 decimal_sep = ,
 thousand_sep =  

@@ -1,6 +1,10 @@
 # en.apollo.i18n — 1960s NASA Apollo Programme dialect for Masque
 
 [locale]
+[about]
+title = 1960s NASA
+description = Right stuff astronaut clipped speech
+
 number_format = X,XXX.XX
 decimal_sep = .
 thousand_sep = ,

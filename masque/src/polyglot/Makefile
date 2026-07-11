@@ -1,0 +1,24 @@
+CC      ?= gcc
+CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2
+SRC_DIR = ../masqued
+
+CFLAGS  += -I$(SRC_DIR)
+
+.PHONY: all clean
+
+all: polyglot
+
+polyglot: main.o $(SRC_DIR)/i18n/import.o $(SRC_DIR)/store/store.o
+	$(CC) $(CFLAGS) -o $@ $^ -lsqlite3
+
+main.o: main.c $(SRC_DIR)/store/store.h $(SRC_DIR)/i18n/import.h
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(SRC_DIR)/i18n/import.o: $(SRC_DIR)/i18n/import.c $(SRC_DIR)/i18n/import.h
+	$(CC) $(CFLAGS) -c $< -o $@
+
+$(SRC_DIR)/store/store.o: $(SRC_DIR)/store/store.c $(SRC_DIR)/store/store.h
+	$(CC) $(CFLAGS) -c $< -o $@
+
+clean:
+	rm -f polyglot main.o

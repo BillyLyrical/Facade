@@ -1,6 +1,10 @@
 # la.i18n — Classical Latin (Roman) translations for Masque
 
 [locale]
+[about]
+title = Latin
+description = Classical language
+
 number_format = X,XXX.XX
 decimal_sep = .
 thousand_sep = ,

@@ -2,6 +2,10 @@
 # Yiddish (ייִדיש) uses Hebrew script and RTL text direction.
 
 [locale]
+[about]
+title = Yiddish
+description = Germanic language
+
 number_format = X,XXX.XX
 decimal_sep = .
 thousand_sep = ,

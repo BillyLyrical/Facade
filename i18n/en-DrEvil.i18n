@@ -1,6 +1,10 @@
 # en-DrEvil.i18n — Mike Myers' Dr Evil from Austin Powers
 
 [locale]
+[about]
+title = Dr Evil
+description = Austin Powers villain comedy
+
 number_format = X,XXX.XX
 decimal_sep = .
 thousand_sep = ,

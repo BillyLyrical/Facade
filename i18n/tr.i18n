@@ -1,6 +1,10 @@
 # tr.i18n — Turkish translations for Masque
 
 [locale]
+[about]
+title = Turkish
+description = Turkic language
+
 number_format = X.XXX,XX
 decimal_sep = ,
 thousand_sep = .

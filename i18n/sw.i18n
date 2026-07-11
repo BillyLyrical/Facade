@@ -1,6 +1,10 @@
 # sw.i18n — Kiswahili (Swahili) translations for Masque
 
 [locale]
+[about]
+title = Swahili
+description = Bantu language of East Africa
+
 number_format = X,XXX.XX
 decimal_sep = .
 thousand_sep = ,

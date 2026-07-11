@@ -1,6 +1,10 @@
 # tlh.i18n — Klingon (tlhIngan Hol) translations for Masque
 
 [locale]
+[about]
+title = Klingon
+description = Constructed alien language from Star Trek
+
 number_format = X,XXX.XX
 decimal_sep = .
 thousand_sep = ,

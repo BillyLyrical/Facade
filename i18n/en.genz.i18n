@@ -1,6 +1,10 @@
 # en.genz.i18n — Gen Z / Millennial Internet Slang translations for Masque
 
 [locale]
+[about]
+title = Gen Z
+description = Millennial internet slang
+
 number_format = X,XXX.XX
 decimal_sep = .
 thousand_sep = ,

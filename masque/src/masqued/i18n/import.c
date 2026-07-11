@@ -165,6 +165,57 @@ int i18n_import_file(masque_store_t *store, const char *path,
 	return count;
 }
 
+/* --- Read [about] metadata --- */
+
+int i18n_read_about(const char *path, char *title, int title_cap,
+                    char *desc, int desc_cap) {
+	title[0] = '\0';
+	desc[0] = '\0';
+
+	FILE *f = fopen(path, "rb");
+	if (!f) return -1;
+
+	char line[MAX_LINE];
+	int in_about = 0;
+
+	while (fgets(line, sizeof(line), f)) {
+		char *p = line;
+		while (*p && isspace((unsigned char)*p)) p++;
+		if (*p == '\0' || *p == '#') continue;
+
+		if (*p == '[') {
+			if (strstr(p, "[about]")) { in_about = 1; continue; }
+			if (*p == '[' && in_about) break;
+		}
+
+		if (!in_about) continue;
+
+		char *eq = strchr(p, '=');
+		if (!eq) continue;
+
+		int klen = (int)(eq - p);
+		while (klen > 0 && isspace((unsigned char)p[klen - 1])) klen--;
+
+		const char *val = eq + 1;
+		while (*val && isspace((unsigned char)*val)) val++;
+		int vlen = (int)strlen(val);
+		while (vlen > 0 && (val[vlen-1] == '\n' || val[vlen-1] == '\r' || isspace((unsigned char)val[vlen-1]))) vlen--;
+
+		if (klen == 5 && memcmp(p, "title", 5) == 0) {
+			int c = vlen < title_cap - 1 ? vlen : title_cap - 1;
+			memcpy(title, val, c);
+			title[c] = '\0';
+		} else if (klen == 11 && memcmp(p, "description", 11) == 0) {
+			int c = vlen < desc_cap - 1 ? vlen : desc_cap - 1;
+			memcpy(desc, val, c);
+			desc[c] = '\0';
+		}
+	}
+
+	fclose(f);
+	return (title[0] || desc[0]) ? 0 : -1;
+}
+
 /* --- Export --- */
 
 static void export_i18n_cb(const char *symbol, const char *lang,

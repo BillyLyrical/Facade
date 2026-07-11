@@ -1,6 +1,10 @@
 # tl.i18n — Tagalog/Filipino translations for Masque
 
 [locale]
+[about]
+title = Tagalog
+description = Austronesian language of the Philippines
+
 number_format = X,XXX.XX
 decimal_sep = .
 thousand_sep = ,

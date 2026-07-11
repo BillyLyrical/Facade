@@ -1,6 +1,10 @@
 # ja.i18n — 日本語翻訳 for Masque
 
 [locale]
+[about]
+title = Japanese
+description = East Asian language
+
 number_format = X,XXX.XX
 decimal_sep = .
 thousand_sep = ,

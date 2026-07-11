@@ -1,6 +1,10 @@
 # ar.i18n — Arabic translations for Masque
 
 [locale]
+[about]
+title = Arabic
+description = Right-to-left Semitic language
+
 number_format = X,XXX.XX
 decimal_sep = .
 thousand_sep = ,

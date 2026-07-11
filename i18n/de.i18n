@@ -1,6 +1,10 @@
 # de.i18n — German translations for Masque
 
 [locale]
+[about]
+title = German
+description = West Germanic language
+
 number_format = X.XXX,XX
 decimal_sep = ,
 thousand_sep = .

@@ -1,6 +1,10 @@
 # en.redneck.i18n — Redneck / Southern US English translations for Masque
 
 [locale]
+[about]
+title = Redneck
+description = Southern US dialect
+
 number_format = X,XXX.XX
 decimal_sep = .
 thousand_sep = ,

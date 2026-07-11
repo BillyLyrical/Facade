@@ -1,6 +1,10 @@
 # ja.chainsaw.i18n — 日本語チェンソーマン風翻訳ファイル
 # デンジ、パワー、早見アキが運営するソフト会社。混沌、暴力、でも somehow 愛らしい。
 
+[about]
+title = Chainsaw Man Japanese
+description = 日本語チェンソーマン風 — chaotic anime dialect
+
 [locale]
 number_format = X,XXX.XX
 decimal_sep = .

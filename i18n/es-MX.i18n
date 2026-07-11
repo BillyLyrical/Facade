@@ -1,6 +1,10 @@
 # es-MX.i18n — Mexican Spanish phrases for Masque i18n
 
 [locale]
+[about]
+title = Mexican Spanish
+description = Latin American Spanish
+
 number_format = X,XXX.XX
 decimal_sep = .
 thousand_sep = ,

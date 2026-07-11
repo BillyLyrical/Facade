@@ -1,6 +1,10 @@
 # no.i18n — Norwegian (Bokmål) translations for Masque
 
 [locale]
+[about]
+title = Norwegian
+description = North Germanic language
+
 number_format = X XXX,XX
 decimal_sep = ,
 thousand_sep =  

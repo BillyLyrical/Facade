@@ -1,6 +1,10 @@
 # en.mobster.i18n — 1920s Mafia Mobster dialect for Masque
 
 [locale]
+[about]
+title = 1920s Mobster
+description = Prohibition-era mafia dialect
+
 number_format = X,XXX.XX
 decimal_sep = .
 thousand_sep = ,

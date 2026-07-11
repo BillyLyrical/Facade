@@ -1,6 +1,10 @@
 # ru.i18n — Russian translations for Masque
 
 [locale]
+[about]
+title = Russian
+description = East Slavic language
+
 number_format = X XXX,XX
 decimal_sep = ,
 thousand_sep = '

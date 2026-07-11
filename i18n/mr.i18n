@@ -1,6 +1,10 @@
 # mr.i18n — Marathi (मराठी) translations for Masque
 
 [locale]
+[about]
+title = Marathi
+description = Indo-Aryan language
+
 number_format = X,XXX.XX
 decimal_sep = .
 thousand_sep = ,

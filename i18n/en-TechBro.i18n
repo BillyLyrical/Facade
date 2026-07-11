@@ -1,6 +1,10 @@
 # en-TechBro.i18n — Silicon Valley tech bro slang for Masque i18n
 
 [locale]
+[about]
+title = Tech Bro English
+description = Silicon Valley startup speak
+
 number_format = X,XXX.XX
 decimal_sep = .
 thousand_sep = ,

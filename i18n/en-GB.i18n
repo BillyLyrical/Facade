@@ -4,6 +4,10 @@
 # in your .i18nz zip.
 
 [locale]
+[about]
+title = British English
+description = Standard British English
+
 number_format = X,XXX.XX
 decimal_sep = .
 thousand_sep = ,

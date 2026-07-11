@@ -1,6 +1,10 @@
 # en-NZ.i18n — New Zealand Kiwi English phrases for Masque i18n
 
 [locale]
+[about]
+title = New Zealand English
+description = Kiwi dialect of English
+
 number_format = X,XXX.XX
 decimal_sep = .
 thousand_sep = ,

@@ -1,6 +1,10 @@
 # grc.i18n — Ancient Greek (Classical Attic) translations for Masque
 
 [locale]
+[about]
+title = Ancient Greek
+description = Classical Greek
+
 number_format = X,XXX.XX
 decimal_sep = .
 thousand_sep = ,

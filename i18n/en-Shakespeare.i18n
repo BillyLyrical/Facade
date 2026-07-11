@@ -1,6 +1,10 @@
 # en-Shakespeare.i18n — Shakespearean English (Early Modern) translations for Masque
 
 [locale]
+[about]
+title = Shakespearean English
+description = Early Modern English drama
+
 number_format = X,XXX.XX
 decimal_sep = .
 thousand_sep = ,

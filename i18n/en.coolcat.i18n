@@ -1,6 +1,10 @@
 # en.coolcat.i18n — Cool Cat Jazz / Beatnik dialect for Masque i18n
 
 [locale]
+[about]
+title = Cool Cat Jazz
+description = Beatnik jazz dialect
+
 number_format = X,XXX.XX
 decimal_sep = .
 thousand_sep = ,

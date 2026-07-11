@@ -1,6 +1,10 @@
 # el.i18n — Greek translations for Masque
 
 [locale]
+[about]
+title = Greek
+description = Hellenic language
+
 number_format = X.XXX,XX
 decimal_sep = ,
 thousand_sep = .

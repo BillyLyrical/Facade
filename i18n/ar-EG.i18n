@@ -2,6 +2,10 @@
 # Egyptian Arabic (عامية مصرية) uses Arabic script and RTL text direction.
 
 [locale]
+[about]
+title = Egyptian Arabic
+description = Arabic as spoken in Egypt
+
 number_format = X,XXX.XX
 decimal_sep = .
 thousand_sep = ,

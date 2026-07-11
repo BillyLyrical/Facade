@@ -1,6 +1,10 @@
 # en-Austen.i18n — Jane Austen's Pride and Prejudice Style (~1813)
 
 [locale]
+[about]
+title = Jane Austen English
+description = Regency-era formal prose
+
 number_format = X,XXX.XX
 decimal_sep = .
 thousand_sep = ,
