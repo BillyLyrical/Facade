@@ -1,0 +1,346 @@
+# mi.i18n — Māori (te reo Māori) phrases for Masque i18n
+# Aotearoa New Zealand
+# Note: some translations need verification by a fluent speaker
+
+[locale]
+number_format = X,XXX.XX
+decimal_sep = .
+thousand_sep = ,
+date_format = DD/MM/YYYY
+time_format = HH:mm
+currency = $
+currency_pos = before
+list_sep = ,
+first_day_of_week = 1
+zero_is_plural = true
+text_dir = ltr
+
+[translations]
+
+# ──────────────────────────────────────────────
+# Dialog buttons
+# ──────────────────────────────────────────────
+ok = Āe
+cancel = Whakakore
+yes = Āe
+no = Kāore
+apply = Whakamahi
+close = Kati
+save = Tiaki
+save_as = Tiaki He Whakaritenga
+dont_save = Kaua e Tiaki
+discard = Whakarerea
+delete = Muku
+remove = Tangohia
+edit = Whakatika
+copy = Tārua
+paste = Whakapiri
+cut = Tapahi
+undo = Whakakore
+redo = Mahi anō
+retry = Ngana anō
+abort = Whakamutua
+ignore = Ūpoko
+continue_ = Haere tonu
+finish = Whakamutunga
+next = Whakamua
+previous = O mua
+back = Hoki
+forward = Haere whakamua
+
+# ──────────────────────────────────────────────
+# File operations
+# ──────────────────────────────────────────────
+open = Tuwhera
+new = Hou
+create = Hanga
+import_ = Tāuta
+export = Tukuatu
+upload = Tukuatu
+download = Tikiake
+browse = Tūhono
+find = Kimi
+replace = Whakakapi
+
+# ──────────────────────────────────────────────
+# Navigation
+# ──────────────────────────────────────────────
+home = Kāinga
+refresh = Houanō
+reload = Tāuta anō
+search = Rapu
+help = Āwhina
+about = Mō
+preferences = Ngā manakohanga
+settings = Tautuhinga
+exit = Putanga
+quit = Mutu
+
+# ──────────────────────────────────────────────
+# Form labels
+# ──────────────────────────────────────────────
+name = Ingoa
+email = Īmēra
+password = Kupuhipa
+username = Ingoa kaiwhakamahi
+subject = Kaupapa
+message = Pūrongo
+comment = Tuhipoka
+title = Taitara
+description = Whakaahu
+author = Kaituhi
+date = Rā
+time = Wā
+url = URL
+phone = Waea
+address = Wāhitau
+city = Tāone
+county = Rohe
+country = Country
+postcode = Wāhi
+notes = Tuhipoka
+
+# ──────────────────────────────────────────────
+# Form actions
+# ──────────────────────────────────────────────
+submit = Tuku
+reset = Tautu
+search_ = Rapu
+subscribe = Rēhita
+unsubscribe = Whakamutua te rēhita
+register = Rēhita
+login = Takiuru
+logout = Putanga
+sign_up = Rēhita
+sign_in = Takiuru
+forgot_password = Ngaro te kupuhipa
+
+# ──────────────────────────────────────────────
+# Status messages
+# ──────────────────────────────────────────────
+success = Angitu
+error = Hapa
+warning = Whakamōhio
+info = Mōhio
+loading = Uta
+please_wait = Tēnā tatū
+done = Kua oti
+saved = Kua tiakina
+unsaved_changes = Ngā huringa kāore anō ki te tiaki
+no_results = Kāore he hua
+empty = Kāore he mea
+none = Kāore
+all = Katoa
+selected = Kua tīpakohia
+
+# ──────────────────────────────────────────────
+# Data operations
+# ──────────────────────────────────────────────
+add = Tāpiri
+update = Whakahōu
+sort = Tāurunga
+filter = Tāmaunga
+group = Rōpū
+select_all = Tīpakohia katoa
+deselect_all = Whakakore te tīpako
+expand = Whakawhanui
+collapse = Whakiti
+show = Whakaatu
+hide = Huna
+enable = Whakanonoi
+disable = Whakaweto
+
+# ──────────────────────────────────────────────
+# Table / list
+# ──────────────────────────────────────────────
+row = Rārangi
+column = Pou
+first = Tuatahi
+last = Whakamutunga
+page = Whārangi
+of = o
+total = Katoa
+count = Tau
+items = Mea
+rows = Ngā rārangi
+columns = Ngā pou
+no_data = Kāore he raraunga
+
+# ──────────────────────────────────────────────
+# View / layout
+# ──────────────────────────────────────────────
+zoom_in = Whakanuia
+zoom_out = Whakaiti
+full_screen = Mata katoa
+minimise = Whakaiti
+maximise = Whakawhanui
+restore = Whakahokia
+tabs = Ripa
+list_view = Tirohanga rārangi
+grid_view = Tirohanga tukutae
+details = Taipitopito
+preview = Tirohanga
+
+# ──────────────────────────────────────────────
+# Text formatting
+# ──────────────────────────────────────────────
+bold = Pango
+italic = Tapatahi
+underline = Rārangi
+strikethrough = Tapahi rārangi
+align_left = Tīaho mauī
+align_centre = Tīaho pūtahi
+align_right = Tīaho matau
+font = Pātiki
+font_size = Rahi pātiki
+
+# ──────────────────────────────────────────────
+# Confirmation prompts
+# ──────────────────────────────────────────────
+are_you_sure = E tū pūmau ana koe?
+confirm_delete = E tū pūmau ana koe ki te muku i tēnei?
+confirm_overwrite = Kua tēnei kōnae. Kei te hiahia koe ki te tuhura?
+confirm_exit = He huringa kāore anō ki te tiaki. Kei te hiahia koe ki te mutu?
+confirm_cancel = Whakarerea ngā huringa?
+
+# ──────────────────────────────────────────────
+# Time / date
+# ──────────────────────────────────────────────
+today = Āianei
+yesterday = Inanahi
+tomorrow = Āpōpō
+now = Ināianei
+never = Kāore
+always = I ngā wā katoa
+start = Tīmatanga
+end = Whakamutunga
+
+# ──────────────────────────────────────────────
+# User / account
+# ──────────────────────────────────────────────
+profile = Pūkōrero
+account = Puka
+admin = Kaiwhakahaere
+user = Kaiwhakamahi
+guest = Manuhiri
+role = Tūranga
+permissions = Rangatiratanga
+logout_ = Putanga
+
+# ──────────────────────────────────────────────
+# Misc UI
+# ──────────────────────────────────────────────
+menu = Rārangi
+toolbar = Paeutauta
+sidebar = Paetaha
+status_bar = Pae mana
+tooltip = Kōrero āta
+placeholder = Kōhua
+label = Taitara
+button = Pātene
+link = Hononga
+icon = Tohu
+image = Whakaahua
+separator = Whakawātea
+spacer = Kaspace
+
+# ──────────────────────────────────────────────
+# Extra phrases from user's list
+# ──────────────────────────────────────────────
+config = Whirihoranga
+db = DB
+log = Takiuru
+startup = Tīmatanga
+return = Hoki
+try_again = Ngana anō
+click = Pāwhiri
+view = Tirohanga
+format = Hōputu
+fetch = Tiki
+install = Tāuta
+uninstall = Wetetāuta
+build = Hanga
+rebuild = Hanga anō
+do = Mahi
+again = Anō
+test = Whakamātautau
+pass = Pāhi
+fail = Rahua
+commit = Mahi hē
+rollback = Whakamuri
+status = Mana
+push = Pei
+pull = Kume
+dismiss = Pana
+dictionary = Papakupu
+translate = Whakamāori
+images = Ngā whakaahua
+documents = Ngā tuhinga
+tools = Ngā taputapu
+tab = Ripa
+history = Hītori
+volume = Haruru
+quiet = Marino
+silent = Wahangu
+bass = Pātere
+treble = Toru
+mid = Waenganui
+on = Runga
+off = Whakaweto
+path = Ara
+disc = Kōpae
+screen = Mata
+screenshot = Hopu mata
+brightness = Kanapa
+red = Whero
+green = Kakariki
+blue = Kikorangi
+yellow = Kōwhai
+white = Mā
+black = Mangu
+grey = Hina
+left = Maui
+right = Matau
+up = Ake
+down = Iho
+center = Pūtahi
+top = Tihi
+bottom = Raro
+data = Raraunga
+code = Waehere
+program = Kaupapa
+app = Taupānga
+window = Matapihi
+key = Kī
+lock = Raka
+website = Paetukutuku
+webpage = Whārangi tukutuku
+home_page = Whārangi kāinga
+popup = Pakūake
+notification = Whakamōhiotanga
+bookmark = Tohuwāhi
+scale = Tauine
+client = Kiritaki
+server = Tūmau
+
+# ──────────────────────────────────────────────
+# Plural examples — regular plurals use plain = with (s) suffix
+# ──────────────────────────────────────────────
+item_count = @count mea
+file_count = @count kōnae
+user_count = @count kaiwhakamahi
+record_count = @count tuhinga
+error_count = @count hapa
+warning_count = @count whakamōhiotanga
+page_count = @count whārangi
+comment_count = @count tuhipoka
+message_count = @count pūrongo
+notification_count = @count whakamōhiotanga
+
+# ──────────────────────────────────────────────
+# Irregular plurals — = is base/singular, += is irregular plural
+# ──────────────────────────────────────────────
+person_count = @count tangata
+person_count += @count tāngata
+child_count = @count tamaiti
+child_count += @count tamariki

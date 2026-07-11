@@ -789,3 +789,17 @@ int i18n_export(masque_store_t *store, const char *path,
 
 - Single language → writes `.i18n`
 - Multiple languages → writes `.i18nz`
+
+### UTF-8 requirement
+
+All `.i18n` files MUST be UTF-8 encoded. The import parser validates encoding and rejects files with invalid UTF-8 sequences.
+
+```
+# Validation in import.c
+if (!is_valid_utf8(buf, len)) {
+    log_error("invalid UTF-8 in %s", path);
+    return -1;
+}
+```
+
+This ensures Māori macrons (ā, ē, í, ō, ū), CJK characters, Arabic script, and all Unicode text passes through correctly.
