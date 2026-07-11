@@ -760,3 +760,32 @@ Examples:
 
 The `.i18n` extension can be associated with text editors.
 The `.i18nz` extension triggers the import tool.
+
+### Import tool handles both extensions
+
+| Extension | Import behavior |
+|-----------|----------------|
+| `.i18n` | Single file, single language — import directly |
+| `.i18nz` | Zipped archive — extract, import each `.i18n` file inside |
+
+```c
+int i18n_import(masque_store_t *store, const char *path);
+```
+
+Auto-detects by extension:
+- `.i18n` → parse as single translations file
+- `.i18nz` → unzip, find `.i18n` files, import each
+
+Language code derived from filename:
+- `en-GB.i18n` → language = `en-GB`
+- `fr.i18n` → language = `fr`
+- `en.pirate.i18n` → language = `en.pirate`
+
+Export also uses the right extension:
+```c
+int i18n_export(masque_store_t *store, const char *path,
+                const char *lang);
+```
+
+- Single language → writes `.i18n`
+- Multiple languages → writes `.i18nz`
