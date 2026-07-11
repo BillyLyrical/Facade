@@ -1,0 +1,265 @@
+# th.i18n — Thai (ไทย) translations for Masque
+
+[locale]
+number_format = X,XXX.XX
+decimal_sep = .
+thousand_sep = ,
+date_format = DD/MM/YYYY
+time_format = HH:mm
+currency = ฿
+currency_pos = before
+list_sep = ,
+first_day_of_week = 0
+zero_is_plural = false
+text_dir = ltr
+
+[translations]
+
+# ──────────────────────────────────────────────
+# Dialog buttons
+# ──────────────────────────────────────────────
+ok = ตกลง
+cancel = ยกเลิก
+yes = ใช่
+no = ไม่
+apply = นำไปใช้
+close = ปิด
+save = บันทึก
+save_as = บันทึกเป็น
+dont_save = ไม่บันทึก
+discard = ละทิ้ง
+delete = ลบ
+remove = ลบออก
+edit = แก้ไข
+copy = คัดลอก
+paste = วาง
+cut = ตัด
+undo = เลิกทำ
+redo = ทำซ้ำ
+retry = ลองอีกครั้ง
+abort = ยกเลิก
+ignore = ละเว้น
+continue_ = ดำเนินการต่อ
+finish = เสร็จสิ้น
+next = ถัดไป
+previous = ก่อนหน้า
+back = ย้อนกลับ
+forward = ไปข้างหน้า
+
+# ──────────────────────────────────────────────
+# File operations
+# ──────────────────────────────────────────────
+open = เปิด
+new = ใหม่
+create = สร้าง
+import_ = นำเข้า
+export = ส่งออก
+upload = อัปโหลด
+download = ดาวน์โหลด
+browse = เรียกดู
+find = ค้นหา
+replace = แทนที่
+
+# ──────────────────────────────────────────────
+# Navigation
+# ──────────────────────────────────────────────
+home = หน้าหลัก
+refresh = รีเฟรช
+reload = โหลดใหม่
+search = ค้นหา
+help = ช่วยเหลือ
+about = เกี่ยวกับ
+preferences = การตั้งค่า
+settings = การตั้งค่า
+exit = ออก
+quit = หยุด
+
+# ──────────────────────────────────────────────
+# Form labels
+# ──────────────────────────────────────────────
+name = ชื่อ
+email = อีเมล
+password = รหัสผ่าน
+username = ชื่อผู้ใช้
+subject = หัวข้อ
+message = ข้อความ
+comment = ความคิดเห็น
+title = ชื่อเรื่อง
+description = คำอธิบาย
+author = ผู้เขียน
+date = วันที่
+time = เวลา
+url = URL
+phone = โทรศัพท์
+address = ที่อยู่
+city = เมือง
+county = อำเภอ
+country = ประเทศ
+postcode = รหัสไปรษณีย์
+notes = บันทึก
+
+# ──────────────────────────────────────────────
+# Form actions
+# ──────────────────────────────────────────────
+submit = ส่ง
+reset = รีเซ็ต
+search_ = ค้นหา
+subscribe = สมัครรับข้อมูล
+unsubscribe = ยกเลิกการสมัคร
+register = ลงทะเบียน
+login = เข้าสู่ระบบ
+logout = ออกจากระบบ
+sign_up = สมัครสมาชิก
+sign_in = เข้าสู่ระบบ
+forgot_password = ลืมรหัสผ่าน
+
+# ──────────────────────────────────────────────
+# Status messages
+# ──────────────────────────────────────────────
+success = สำเร็จ
+error = ข้อผิดพลาด
+warning = คำเตือน
+info = ข้อมูล
+loading = กำลังโหลด
+please_wait = กรุณารอ
+done = เสร็จ
+saved = บันทึกแล้ว
+unsaved_changes = มีการเปลี่ยนแปลงที่ยังไม่ได้บันทึก
+no_results = ไม่มีผลลัพธ์
+empty = ว่าง
+none = ไม่มี
+all = ทั้งหมด
+selected = ที่เลือก
+
+# ──────────────────────────────────────────────
+# Data operations
+# ──────────────────────────────────────────────
+add = เพิ่ม
+update = อัปเดต
+sort = เรียงลำดับ
+filter = กรอง
+group = จัดกลุ่ม
+select_all = เลือกทั้งหมด
+deselect_all = ยกเลิกการเลือกทั้งหมด
+expand = ขยาย
+collapse = ย่อ
+show = แสดง
+hide = ซ่อน
+enable = เปิดใช้งาน
+disable = ปิดใช้งาน
+
+# ──────────────────────────────────────────────
+# Table / list
+# ──────────────────────────────────────────────
+row = แถว
+column = คอลัมน์
+first = แรก
+last = สุดท้าย
+page = หน้า
+of = จาก
+total = ทั้งหมด
+count = จำนวน
+items = รายการ
+rows = แถว
+columns = คอลัมน์
+no_data = ไม่มีข้อมูล
+
+# ──────────────────────────────────────────────
+# View / layout
+# ──────────────────────────────────────────────
+zoom_in = ขยาย
+zoom_out = ย่อ
+full_screen = หน้าจอเต็ม
+minimise = ย่อเล็กสุด
+maximise = ขยายใหญ่สุด
+restore = กู้คืน
+tabs = แท็บ
+list_view = มุมมองรายการ
+grid_view = มุมมองตาราง
+details = รายละเอียด
+preview = ตัวอย่าง
+
+# ──────────────────────────────────────────────
+# Text formatting
+# ──────────────────────────────────────────────
+bold = ตัวหนา
+italic = ตัวเอียง
+underline = ขีดเส้นใต้
+strikethrough = ขีดฆ่า
+align_left = จัดชิดซ้าย
+align_centre = จัดกลาง
+align_right = จัดชิดขวา
+font = แบบอักษร
+font_size = ขนาดแบบอักษร
+
+# ──────────────────────────────────────────────
+# Confirmation prompts
+# ──────────────────────────────────────────────
+are_you_sure = คุณแน่ใจหรือไม่?
+confirm_delete = คุณแน่ใจว่าต้องการลบสิ่งนี้?
+confirm_overwrite = ไฟล์นี้มีอยู่แล้ว เขียนทับ?
+confirm_exit = คุณมีการเปลี่ยนแปลงที่ยังไม่ได้บันทึก ยังจะออก?
+confirm_cancel = ละทิ้งการเปลี่ยนแปลง?
+
+# ──────────────────────────────────────────────
+# Time / date
+# ──────────────────────────────────────────────
+today = วันนี้
+yesterday = เมื่อวาน
+tomorrow = พรุ่งนี้
+now = ตอนนี้
+never = ไม่เคย
+always = เสมอ
+start = เริ่ม
+end = สิ้นสุด
+
+# ──────────────────────────────────────────────
+# User / account
+# ──────────────────────────────────────────────
+profile = โปรไฟล์
+account = บัญชี
+admin = ผู้ดูแล
+user = ผู้ใช้
+guest = ผู้เข้าชม
+role = บทบาท
+permissions = สิทธิ์
+logout_ = ออกจากระบบ
+
+# ──────────────────────────────────────────────
+# Misc UI
+# ──────────────────────────────────────────────
+menu = เมนู
+toolbar = แถบเครื่องมือ
+sidebar = แถบด้านข้าง
+status_bar = แถบสถานะ
+tooltip = คำแนะนำ
+placeholder = ข้อความตัวอย่าง
+label = ป้ายข้อความ
+button = ปุ่ม
+link = ลิงก์
+icon = ไอคอน
+image = รูปภาพ
+separator = ตัวคั่น
+spacer = ตัวเว้นวรรค
+
+# ──────────────────────────────────────────────
+# Plural examples
+# ──────────────────────────────────────────────
+item_count = @count รายการ
+file_count = @count ไฟล์
+user_count = @count ผู้ใช้
+record_count = @count รายการบันทึก
+error_count = @count ข้อผิดพลาด
+warning_count = @count คำเตือน
+page_count = @count หน้า
+comment_count = @count ความคิดเห็น
+message_count = @count ข้อความ
+notification_count = @count การแจ้งเตือน
+
+# ──────────────────────────────────────────────
+# Irregular plurals
+# ──────────────────────────────────────────────
+person_count = @count คน
+person_count += @count คน
+child_count = @count คน
+child_count += @count คน

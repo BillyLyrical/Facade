@@ -1,0 +1,265 @@
+# tl.i18n — Tagalog/Filipino translations for Masque
+
+[locale]
+number_format = X,XXX.XX
+decimal_sep = .
+thousand_sep = ,
+date_format = MM/DD/YYYY
+time_format = HH:mm
+currency = ₱
+currency_pos = before
+list_sep = ,
+first_day_of_week = 0
+zero_is_plural = false
+text_dir = ltr
+
+[translations]
+
+# ──────────────────────────────────────────────
+# Dialog buttons
+# ──────────────────────────────────────────────
+ok = Sige
+cancel = Kanselahin
+yes = Oo
+no = Hindi
+apply = Ilapat
+close = Isara
+save = I-save
+save_as = I-save Bilang
+dont_save = Huwag I-save
+discard = Iwaksi
+delete = Burahin
+remove = Alisin
+edit = I-edit
+copy = Kopyahin
+paste = I-paste
+cut = I-cut
+undo = I-undo
+redo = I-redo
+retry = Subukan Ulit
+abort = I-abort
+ignore = Huwag Pansinin
+continue_ = Magpatuloy
+finish = Taposin
+next = Susunod
+previous = Nakaraan
+back = Bumalik
+forward = Sumunod
+
+# ──────────────────────────────────────────────
+# File operations
+# ──────────────────────────────────────────────
+open = Buksan
+new = Bago
+create = Lumikha
+import_ = Mag-import
+export = Mag-export
+upload = Mag-upload
+download = Mag-download
+browse = Mag-browse
+find = Humanap
+replace = Palitan
+
+# ──────────────────────────────────────────────
+# Navigation
+# ──────────────────────────────────────────────
+home = Tahanan
+refresh = I-refresh
+reload = I-reload
+search = Hanapin
+help = Tulong
+about = Tungkol sa
+preferences = Mga Kagustuhan
+settings = Mga Setting
+exit = Lumabas
+quit = Itigil
+
+# ──────────────────────────────────────────────
+# Form labels
+# ──────────────────────────────────────────────
+name = Pangalan
+email = Email
+password = Password
+username = Username
+subject = Paksa
+message = Mensahe
+comment = Punla
+title = Pamagat
+description = Paglalarawan
+author = May-akda
+date = Petsa
+time = Oras
+url = URL
+phone = Telepono
+address = Address
+city = Lungsod
+county = Probinsya
+country = Bansa
+postcode = Postal Code
+notes = Mga Tala
+
+# ──────────────────────────────────────────────
+# Form actions
+# ──────────────────────────────────────────────
+submit = Isumite
+reset = I-reset
+search_ = Hanapin
+subscribe = Mag-subscribe
+unsubscribe = Mag-unsubscribe
+register = Magrehistro
+login = Mag-login
+logout = Mag-logout
+sign_up = Mag-sign Up
+sign_in = Mag-sign In
+forgot_password = Nakalimutan ang Password
+
+# ──────────────────────────────────────────────
+# Status messages
+# ──────────────────────────────────────────────
+success = Tagumpay
+error = Error
+warning = Babala
+info = Impormasyon
+loading = Naglo-load
+please_wait = Mangyaring Maghintay
+done = Tapos
+saved = Na-save
+unsaved_changes = May Hindi Na-save na Pagbabago
+no_results = Walang Resulta
+empty = Walang Laman
+none = Wala
+all = Lahat
+selected = Napili
+
+# ──────────────────────────────────────────────
+# Data operations
+# ──────────────────────────────────────────────
+add = Dagdagan
+update = I-update
+sort = Ayusin
+filter = Salain
+group = Pagkatipunin
+select_all = Piliin Lahat
+deselect_all = Alisin ang Pagpili sa Lahat
+expand = Palawakin
+collapse = I-collapse
+show = Ipakita
+hide = Itago
+enable = paganahin
+disable = huwag paganahin
+
+# ──────────────────────────────────────────────
+# Table / list
+# ──────────────────────────────────────────────
+row = Hilera
+column = Kolom
+first = Una
+last = Huli
+page = Pahina
+of = ng
+total = Kabuuan
+count = Bilang
+items = Mga Item
+rows = Mga Hilera
+columns = Mga Kolom
+no_data = Walang Datos
+
+# ──────────────────────────────────────────────
+# View / layout
+# ──────────────────────────────────────────────
+zoom_in = I-zoom In
+zoom_out = I-zoom Out
+full_screen = Buong Screen
+minimise = I-minimise
+maximise = I-maximise
+restore = I-restore
+tabs = Mga Tab
+list_view = List View
+grid_view = Grid View
+details = Mga Detalye
+preview = Preview
+
+# ──────────────────────────────────────────────
+# Text formatting
+# ──────────────────────────────────────────────
+bold = Bold
+italic = Italic
+underline = Underline
+strikethrough = Strikethrough
+align_left = Align Left
+align_centre = Align Centre
+align_right = Align Right
+font = Font
+font_size = Laki ng Font
+
+# ──────────────────────────────────────────────
+# Confirmation prompts
+# ──────────────────────────────────────────────
+are_you_sure = Sigurado ka ba?
+confirm_delete = Sigurado ka bang gusto mong burahin ito?
+confirm_overwrite = Ang file na ito ay mayroon na. I-overwrite?
+confirm_exit = May mga hindi na-save na pagbabago. Ituloy ang pag-alis?
+confirm_cancel = Iwaksi ang mga pagbabago?
+
+# ──────────────────────────────────────────────
+# Time / date
+# ──────────────────────────────────────────────
+today = Ngayon
+yesterday = Kahapon
+tomorrow = Bukas
+now = Ngayon
+never = Kailanman
+always = Laging
+start = Simulan
+end = Tapusin
+
+# ──────────────────────────────────────────────
+# User / account
+# ──────────────────────────────────────────────
+profile = Profile
+account = Account
+admin = Admin
+user = Gumagamit
+guest = Bisita
+role = Papel
+permissions = Mga Pahintulot
+logout_ = Mag-logout
+
+# ──────────────────────────────────────────────
+# Misc UI
+# ──────────────────────────────────────────────
+menu = Menu
+toolbar = Toolbar
+sidebar = Sidebar
+status_bar = Status Bar
+tooltip = Tooltip
+placeholder = Placeholder
+label = Label
+button = Button
+link = Link
+icon = Icon
+image = Larawan
+separator = Separator
+spacer = Spacer
+
+# ──────────────────────────────────────────────
+# Plural examples
+# ──────────────────────────────────────────────
+item_count = @count item(s)
+file_count = @count file(s)
+user_count = @count gumagamit
+record_count = @count record(s)
+error_count = @count error(s)
+warning_count = @count babala
+page_count = @count pahina
+comment_count = @count punla
+message_count = @count mensahe
+notification_count = @count abiso
+
+# ──────────────────────────────────────────────
+# Irregular plurals
+# ──────────────────────────────────────────────
+person_count = @count tao
+person_count += @count tao
+child_count = @count bata
+child_count += @count bata

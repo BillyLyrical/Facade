@@ -1,0 +1,265 @@
+# sjn.i18n — Sindarin (Tolkien's Elvish) translations for Masque
+
+[locale]
+number_format = X,XXX.XX
+decimal_sep = .
+thousand_sep = ,
+date_format = DD/MM/YYYY
+time_format = HH:mm
+currency = ☽
+currency_pos = before
+list_sep = ,
+first_day_of_week = 1
+zero_is_plural = true
+text_dir = ltr
+
+[translations]
+
+# ──────────────────────────────────────────────
+# Dialog buttons
+# ──────────────────────────────────────────────
+ok = le
+cancel = ú-
+yes = ae
+no = ú-
+apply = pedo
+close = pedo
+save = pedo
+save_as = pedo
+dont_save = ú-pedo
+discard = erya
+delete = erya
+remove = erya
+edit = adtoltha
+copy = adtoltha
+paste = adtoltha
+cut = erya
+undo = adtoltha
+redo = adtoltha
+retry = adtoltha
+abort = ú-
+ignore = ú-lint
+continue_ = lelya
+finish = fae
+next = adan
+previous = or
+back = or
+forward = adan
+
+# ──────────────────────────────────────────────
+# File operations
+# ──────────────────────────────────────────────
+open = pedo
+new =ain
+create = gortho
+import_ = adtoltha
+export = adtoltha
+upload = adtoltha
+download = adtoltha
+browse = lint
+find = hiria
+replace = adtoltha
+
+# ──────────────────────────────────────────────
+# Navigation
+# ──────────────────────────────────────────────
+home = amon
+refresh = adtoltha
+reload = adtoltha
+search = hiria
+help = estel
+about = pedin
+preferences = estel
+settings = estel
+exit = lelya
+quit = lelya
+
+# ──────────────────────────────────────────────
+# Form labels
+# ──────────────────────────────────────────────
+name = eneth
+email = iâdh
+password = rûg
+username = eneth
+subject = lû
+message = Pede
+comment = pede
+title = eneth
+description = pedin
+author = eneth
+date = ré
+time = lû
+url = iâdh
+phone = iâdh
+address = amon
+city = gond
+county = taur
+country = aear
+postcode = rûg
+notes = pede
+
+# ──────────────────────────────────────────────
+# Form actions
+# ──────────────────────────────────────────────
+submit = adtoltha
+reset = adtoltha
+search_ = hiria
+subscribe = pedo
+unsubscribe = ú-pedo
+register = adtoltha
+login = adtoltha
+logout = adtoltha
+sign_up = adtoltha
+sign_in = adtoltha
+forgot_password = rûg ú-hiria
+
+# ──────────────────────────────────────────────
+# Status messages
+# ──────────────────────────────────────────────
+success = fae
+error = ú-
+warning = gerth
+info = pedin
+loading = ephel
+please_wait = pedo
+done = fae
+saved = pedo
+unsaved_changes = ú-pedo
+no_results = ú-hiria
+empty = ú-
+none = ú-
+all = nîf
+selected = híra
+
+# ──────────────────────────────────────────────
+# Data operations
+# ──────────────────────────────────────────────
+add = adtoltha
+update = adtoltha
+sort = adtoltha
+filter = adtoltha
+group = adtoltha
+select_all = nîf
+deselect_all = ú-nîf
+expand = adtoltha
+collapse = adtoltha
+show = pedo
+hide = ú-pedo
+enable = pedo
+disable = ú-pedo
+
+# ──────────────────────────────────────────────
+# Table / list
+# ──────────────────────────────────────────────
+row = lîw
+column = lîw
+first = mîn
+last = diw
+page = lîn
+of = o
+total = nîf
+count = nîf
+items = nîf
+rows = lîw
+columns = lîw
+no_data = ú-pede
+
+# ──────────────────────────────────────────────
+# View / layout
+# ──────────────────────────────────────────────
+zoom_in = adtoltha
+zoom_out = adtoltha
+full_screen = taw
+minimise = adtoltha
+maximise = adtoltha
+restore = adtoltha
+tabs = lîn
+list_view = lîn
+grid_view = lîn
+details = pedin
+preview = adtoltha
+
+# ──────────────────────────────────────────────
+# Text formatting
+# ──────────────────────────────────────────────
+bold = tâf
+italic = lîr
+underline = tâf
+strikethrough = tâf
+align_left = tâf
+align_centre = tâf
+align_right = tâf
+font = tâf
+font_size = tâf
+
+# ──────────────────────────────────────────────
+# Confirmation prompts
+# ──────────────────────────────────────────────
+are_you_sure = ae?
+confirm_delete = ae erya?
+confirm_overwrite = ae adtoltha?
+confirm_exit = ae ú-pedo?
+confirm_cancel = ae erya?
+
+# ──────────────────────────────────────────────
+# Time / date
+# ──────────────────────────────────────────────
+today = ré
+yesterday = ré
+tomorrow = ré
+now = lû
+never = ú-
+always = nîf
+start = mîn
+end = diw
+
+# ──────────────────────────────────────────────
+# User / account
+# ──────────────────────────────────────────────
+profile = eneth
+account = eneth
+admin = eneth
+user = eneth
+guest = eneth
+role = lû
+permissions = lû
+logout_ = adtoltha
+
+# ──────────────────────────────────────────────
+# Misc UI
+# ──────────────────────────────────────────────
+menu = lîn
+toolbar = lîn
+sidebar = lîn
+status_bar = lîn
+tooltip = pedin
+placeholder = pedin
+label = eneth
+button = amon
+link = adtoltha
+icon = tâf
+image = tâf
+separator = lîn
+spacer = lîn
+
+# ──────────────────────────────────────────────
+# Plural examples — regular plurals use plain = with (s) suffix
+# ──────────────────────────────────────────────
+item_count = @count item(s)
+file_count = @count file(s)
+user_count = @count user(s)
+record_count = @count record(s)
+error_count = @count error(s)
+warning_count = @count warning(s)
+page_count = @count page(s)
+comment_count = @count comment(s)
+message_count = @count message(s)
+notification_count = @count notification(s)
+
+# ──────────────────────────────────────────────
+# Irregular plurals — = is base/singular, += is irregular plural
+# ──────────────────────────────────────────────
+person_count = @count person
+person_count += @count people
+child_count = @count child
+child_count += @count children

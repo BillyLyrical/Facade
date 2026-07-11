@@ -1,0 +1,233 @@
+# sw.i18n — Kiswahili (Swahili) translations for Masque
+
+[locale]
+number_format = X,XXX.XX
+decimal_sep = .
+thousand_sep = ,
+date_format = DD/MM/YYYY
+time_format = HH:mm
+currency = TSh
+currency_pos = before
+list_sep = ,
+first_day_of_week = 1
+zero_is_plural = false
+text_dir = ltr
+
+[translations]
+
+# Dialog buttons
+ok = Sawa
+cancel = Ghairi
+yes = Ndiyo
+no = Hapana
+apply = Tumia
+close = Funga
+save = Hifadhi
+save_as = Hifadhi Kama
+dont_save = Usihifadhi
+discard = Tupa
+delete = Futa
+remove = Ondoa
+edit = Hariri
+copy = Nakili
+paste = Bandika
+cut = Kata
+undo = Tendua
+redo = Fanya tena
+retry = Jaribu tena
+abort = Katisha
+ignore = Puuza
+continue_ = Endelea
+finish = Maliza
+next = Ifuatayo
+previous = Iliyotangulia
+back = Nyuma
+forward = Mbele
+
+# File operations
+open = Fungua
+new = Mpya
+create = Unda
+import_ = Ingiza
+export = Hamisha
+upload = Pakia
+download = Pakua
+browse = Vinjari
+find = Tafuta
+replace = Badilisha
+
+# Navigation
+home = Nyumbani
+refresh = Sasisha
+reload = Pakia upya
+search = Tafuta
+help = Msaada
+about = Kuhusu
+preferences = Mapendeleo
+settings = Mipangilio
+exit = Ondoka
+quit = Acha
+
+# Form labels
+name = Jina
+email = Barua pepe
+password = Nenosiri
+username = Jina la mtumiaji
+subject = Somo
+message = Ujumbe
+comment = Maoni
+title = Kichwa
+description = Maelezo
+author = Mwandishi
+date = Tarehe
+time = Saa
+url = URL
+phone = Simu
+address = Anwani
+city = Jiji
+county = County
+country = Nchi
+postcode = Nambari ya posta
+notes = Viandikishi
+
+# Form actions
+submit = Wasilisha
+reset = Weka upya
+search_ = Tafuta
+subscribe = Jiandikishe
+unsubscribe = Jiondoe
+register = Jiandikisha
+login = Ingia
+logout = Ondoka
+sign_up = Jisajili
+sign_in = Ingia
+forgot_password = Umesahau nenosiri
+
+# Status messages
+success = Imefanikiwa
+error = Hitilafu
+warning = Onyo
+info = Taarifa
+loading = Inapakia
+please_wait = Tafadhali subiri
+done = Imekamilika
+saved = Imehifadhiwa
+unsaved_changes = Mabadiliko ambayo hayajahifadhiwa
+no_results = Hakuna matokeo
+empty = Tupu
+none = Hakuna
+all = Yote
+selected = Imechaguliwa
+
+# Data operations
+add = Ongeza
+update = Sasisha
+sort = Panga
+filter = Chuja
+group = Vikundi
+select_all = Chagua yote
+deselect_all = Ondoa uteuzi wote
+expand = Panua
+collapse = Funka
+show = Onyesha
+hide = Ficha
+enable = Wezesha
+disable = Alemisha
+
+# Table / list
+row = Safu
+column =列目
+first = Kwanza
+last = Mwisho
+page = Ukurasa
+of = kati ya
+total = Jumla
+count = idadi
+items = vitu
+rows = mistari
+columns = nguzo
+no_data = Hakuna data
+
+# View / layout
+zoom_in = Kuza ndani
+zoom_out = Kuza nje
+full_screen = Skrini nzima
+minimise = Punguza
+maximise = Kubalisha
+restore = Rejesha
+tabs = Tabo
+list_view = Mandhari ya orodha
+grid_view = Mandhari ya gridi
+details = Maelezo
+preview = Hakiki
+
+# Text formatting
+bold = Coarse
+italic = Kiandishi
+underline = Mstari chini
+strikethrough = Mstari katikati
+align_left = Panga upande wa kushoto
+align_centre = Panga katikati
+align_right = Panga upande wa kulia
+font = Fonti
+font_size = Ukubwa wa fonti
+
+# Confirmation prompts
+are_you_sure = Una uhakika?
+confirm_delete = Una uhakika unataka kufuta hii?
+confirm_overwrite = Faili hili tayari lipo. Uandike upya?
+confirm_exit = Una mabadiliko ambayo hayajahifadhiwa. Ondoka bila kuhifadhi?
+confirm_cancel = Tupa mabadiliko?
+
+# Time / date
+today = Leo
+yesterday = Jana
+tomorrow = Kesho
+now = Sasa
+never = Kamwe
+always = Daima
+start = Anza
+end = Maliza
+
+# User / account
+profile = Wasifu
+account = Akaunti
+admin = Msimamizi
+user = Mtumiaji
+guest = Mgeni
+role = Jukumu
+permissions = Ruhusa
+logout_ = Ondoka
+
+# Misc UI
+menu = Menyu
+toolbar = Bara ya zana
+sidebar = Upande
+status_bar = Bara ya hali
+tooltip = Kidokezo
+placeholder = Nafasi ya kikomo
+label = Lebo
+button = Bofya
+link = Kiungo
+icon = Ikoni
+image = Picha
+separator = Kigawanyaji
+spacer = Nafasi
+
+# Plural examples
+item_count = @count kitu(vitu)
+file_count = @count faili(faili)
+user_count = @count mtumiaji(watumiaji)
+record_count = @count rekodi(rekodi)
+error_count = @count hitilafu(hitilafu)
+warning_count = @count onyo(onyo)
+page_count = @count ukurasa(ukurasa)
+comment_count = @count maoni(maoni)
+message_count = @count ujumbe(ujumbe)
+notification_count = @count arifa(arifa)
+
+# Irregular plurals
+person_count = @count mtu
+person_count += @count watu
+child_count = @count mtoto
+child_count += @count watoto

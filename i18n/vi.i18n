@@ -1,0 +1,265 @@
+# vi.i18n — Vietnamese (Tiếng Việt) translations for Masque
+
+[locale]
+number_format = X.XXX,XX
+decimal_sep = ,
+thousand_sep = .
+date_format = DD/MM/YYYY
+time_format = HH:mm
+currency = ₫
+currency_pos = after
+list_sep = ,
+first_day_of_week = 1
+zero_is_plural = false
+text_dir = ltr
+
+[translations]
+
+# ──────────────────────────────────────────────
+# Dialog buttons
+# ──────────────────────────────────────────────
+ok = OK
+cancel = Hủy bỏ
+yes = Có
+no = Không
+apply = Áp dụng
+close = Đóng
+save = Lưu
+save_as = Lưu dưới dạng
+dont_save = Không lưu
+discard = Bỏ
+delete = Xóa
+remove = Gỡ bỏ
+edit = Chỉnh sửa
+copy = Sao chép
+paste = Dán
+cut = Cắt
+undo = Hoàn tác
+redo = Làm lại
+retry = Thử lại
+abort = Hủy bỏ
+ignore = Bỏ qua
+continue_ = Tiếp tục
+finish = Hoàn thành
+next = Tiếp theo
+previous = Trước đó
+back = Quay lại
+forward = Tiến lên
+
+# ──────────────────────────────────────────────
+# File operations
+# ──────────────────────────────────────────────
+open = Mở
+new = Mới
+create = Tạo
+import_ = Nhập
+export = Xuất
+upload = Tải lên
+download = Tải xuống
+browse = Duyệt
+find = Tìm kiếm
+replace = Thay thế
+
+# ──────────────────────────────────────────────
+# Navigation
+# ──────────────────────────────────────────────
+home = Trang chủ
+refresh = Làm mới
+reload = Tải lại
+search = Tìm kiếm
+help = Trợ giúp
+about = Giới thiệu
+preferences = Tùy chọn
+settings = Cài đặt
+exit = Thoát
+quit = Thoát
+
+# ──────────────────────────────────────────────
+# Form labels
+# ──────────────────────────────────────────────
+name = Tên
+email = Email
+password = Mật khẩu
+username = Tên người dùng
+subject = Chủ đề
+message = Tin nhắn
+comment = Bình luận
+title = Tiêu đề
+description = Mô tả
+author = Tác giả
+date = Ngày
+time = Thời gian
+url = URL
+phone = Điện thoại
+address = Địa chỉ
+city = Thành phố
+county = Quận
+country = Quốc gia
+postcode = Mã bưu điện
+notes = Ghi chú
+
+# ──────────────────────────────────────────────
+# Form actions
+# ──────────────────────────────────────────────
+submit = Gửi
+reset = Đặt lại
+search_ = Tìm kiếm
+subscribe = Đăng ký nhận
+unsubscribe = Hủy đăng ký
+register = Đăng ký tài khoản
+login = Đăng nhập
+logout = Đăng xuất
+sign_up = Đăng ký
+sign_in = Đăng nhập
+forgot_password = Quên mật khẩu
+
+# ──────────────────────────────────────────────
+# Status messages
+# ──────────────────────────────────────────────
+success = Thành công
+error = Lỗi
+warning = Cảnh báo
+info = Thông tin
+loading = Đang tải
+please_wait = Vui lòng đợi
+done = Xong
+saved = Đã lưu
+unsaved_changes = Có thay đổi chưa lưu
+no_results = Không có kết quả
+empty = Trống
+none = Không có
+all = Tất cả
+selected = Đã chọn
+
+# ──────────────────────────────────────────────
+# Data operations
+# ──────────────────────────────────────────────
+add = Thêm
+update = Cập nhật
+sort = Sắp xếp
+filter = Lọc
+group = Nhóm
+select_all = Chọn tất cả
+deselect_all = Bỏ chọn tất cả
+expand = Mở rộng
+collapse = Thu gọn
+show = Hiển thị
+hide = Ẩn
+enable = Bật
+disable = Tắt
+
+# ──────────────────────────────────────────────
+# Table / list
+# ──────────────────────────────────────────────
+row = Hàng
+column = Cột
+first = Đầu tiên
+last = Cuối cùng
+page = Trang
+of = của
+total = Tổng cộng
+count = Số lượng
+items = Mục
+rows = Hàng
+columns = Cột
+no_data = Không có dữ liệu
+
+# ──────────────────────────────────────────────
+# View / layout
+# ──────────────────────────────────────────────
+zoom_in = Phóng to
+zoom_out = Thu nhỏ
+full_screen = Toàn màn hình
+minimise = Thu nhỏ
+maximise = Phóng to
+restore = Khôi phục
+tabs = Tab
+list_view = Chế độ danh sách
+grid_view = Chế độ lưới
+details = Chi tiết
+preview = Xem trước
+
+# ──────────────────────────────────────────────
+# Text formatting
+# ──────────────────────────────────────────────
+bold = Đậm
+italic = Nghiêng
+underline = Gạch chân
+strikethrough = Gạch ngang
+align_left = Căn trái
+align_centre = Căn giữa
+align_right = Căn phải
+font = Phông chữ
+font_size = Kích thước phông
+
+# ──────────────────────────────────────────────
+# Confirmation prompts
+# ──────────────────────────────────────────────
+are_you_sure = Bạn có chắc không?
+confirm_delete = Bạn có chắc chắn muốn xóa mục này?
+confirm_overwrite = File này đã tồn tại. Ghi đè?
+confirm_exit = Bạn có thay đổi chưa lưu. Vẫn thoát?
+confirm_cancel = Bỏ thay đổi?
+
+# ──────────────────────────────────────────────
+# Time / date
+# ──────────────────────────────────────────────
+today = Hôm nay
+yesterday = Hôm qua
+tomorrow = Ngày mai
+now = Bây giờ
+never = Không bao giờ
+always = Luôn luôn
+start = Bắt đầu
+end = Kết thúc
+
+# ──────────────────────────────────────────────
+# User / account
+# ──────────────────────────────────────────────
+profile = Hồ sơ
+account = Tài khoản
+admin = Quản trị viên
+user = Người dùng
+guest = Khách
+role = Vai trò
+permissions = Quyền hạn
+logout_ = Đăng xuất
+
+# ──────────────────────────────────────────────
+# Misc UI
+# ──────────────────────────────────────────────
+menu = Menu
+toolbar = Thanh công cụ
+sidebar = Thanh bên
+status_bar = Thanh trạng thái
+tooltip = Chú giải
+placeholder = Chữ giữ chỗ
+label = Nhãn
+button = Nút
+link = Liên kết
+icon = Biểu tượng
+image = Hình ảnh
+separator = Đường phân cách
+spacer = Khoảng cách
+
+# ──────────────────────────────────────────────
+# Plural examples
+# ──────────────────────────────────────────────
+item_count = @count mục
+file_count = @count file
+user_count = @count người dùng
+record_count = @count bản ghi
+error_count = @count lỗi
+warning_count = @count cảnh báo
+page_count = @count trang
+comment_count = @count bình luận
+message_count = @count tin nhắn
+notification_count = @count thông báo
+
+# ──────────────────────────────────────────────
+# Irregular plurals
+# ──────────────────────────────────────────────
+person_count = @count người
+person_count += @count người
+child_count = @count trẻ em
+child_count += @count trẻ em

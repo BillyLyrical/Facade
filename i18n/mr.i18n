@@ -1,0 +1,233 @@
+# mr.i18n — Marathi (मराठी) translations for Masque
+
+[locale]
+number_format = X,XXX.XX
+decimal_sep = .
+thousand_sep = ,
+date_format = DD/MM/YYYY
+time_format = HH:mm
+currency = ₹
+currency_pos = before
+list_sep = ,
+first_day_of_week = 0
+zero_is_plural = false
+text_dir = ltr
+
+[translations]
+
+# Dialog buttons
+ok = ठीक आहे
+cancel = रद्द करा
+yes = हो
+no = नाही
+apply = लागू करा
+close = बंद करा
+save = जतन करा
+save_as = म्हणून जतन करा
+dont_save = जतन करू नका
+discard = टाकून द्या
+delete = हटवा
+remove = काढा
+edit = संपादित करा
+copy = कॉपी करा
+paste = पेस्ट करा
+cut = कट करा
+undo = मागे घ्या
+redo = पुन्हा करा
+retry = पुन्हा प्रयत्न करा
+abort = थांबवा
+ignore = दुर्लक्ष करा
+continue_ = सुरू ठेवा
+finish = संपवा
+next = पुढचा
+previous = मागचा
+back = मागे
+forward = पुढे
+
+# File operations
+open = उघडा
+new = नवीन
+create = तयार करा
+import_ = आयात करा
+export = निर्यात करा
+upload = अपलोड करा
+download = डाउनलोड करा
+browse = ब्राउझ करा
+find = शोधा
+replace = बदला
+
+# Navigation
+home = मुख्यपृष्ठ
+refresh = रिफ्रेश करा
+reload = पुन्हा लोड करा
+search = शोधा
+help = मदत
+about = बद्दल
+preferences = प्राधान्ये
+settings = सेटिंग्ज
+exit = बाहेर पडा
+quit = थांबवा
+
+# Form labels
+name = नाव
+email = ईमेल
+password = पासवर्ड
+username = वापरकर्ता नाव
+subject = विषय
+message = संदेश
+comment = टिप्पणी
+title = शीर्षक
+description = वर्णन
+author = लेखक
+date = तारीख
+time = वेळ
+url = URL
+phone = फोन
+address = पत्ता
+city = शहर
+county = जिल्हा
+country = देश
+postcode = पिन कोड
+notes = टिपा
+
+# Form actions
+submit = सबमिट करा
+reset = रीसेट करा
+search_ = शोधा
+subscribe = सदस्यत्व घ्या
+unsubscribe = सदस्यत्व रद्द करा
+register = नोंदणी करा
+login = लॉगिन करा
+logout = लॉगआउट करा
+sign_up = साइन अप करा
+sign_in = साइन इन करा
+forgot_password = पासवर्ड विसरलात
+
+# Status messages
+success = यशस्वी
+error = त्रुटी
+warning = चेतावणी
+info = माहिती
+loading = लोड होत आहे
+please_wait = कृपया थांबा
+done = पूर्ण झाले
+saved = जतन झाले
+unsaved_changes = जतन न केलेले बदल
+no_results = कोणतेही परिणाम नाहीत
+empty = रिकामे
+none = काही नाही
+all = सर्व
+selected = निवडलेले
+
+# Data operations
+add = जोडा
+update = अद्ययावत करा
+sort = क्रमवारी लावा
+filter = फिल्टर करा
+group = गट बनवा
+select_all = सर्व निवडा
+deselect_all = सर्व निवड काढा
+expand = विस्तारित करा
+collapse = संक्षिप्त करा
+show = दाखवा
+hide = लपवा
+enable = सक्षम करा
+disable = अक्षम करा
+
+# Table / list
+row = पंक्ती
+column = स्तंभ
+first = पहिला
+last = शेवटचा
+page = पृष्ठ
+of = मधून
+total = एकूण
+count = संख्या
+items = वस्तू
+rows = पंक्त्या
+columns = स्तंभ
+no_data = डेटा नाही
+
+# View / layout
+zoom_in = झूम इन
+zoom_out = झूम आउट
+full_screen = पूर्ण स्क्रीन
+minimise = किमान करा
+maximise = कमाल करा
+restore = पुनर्संचयित करा
+tabs = टॅब्स
+list_view = यादी दृश्य
+grid_view = ग्रिड दृश्य
+details = तपशील
+preview = पूर्वावलोकन
+
+# Text formatting
+bold = मोठे
+italic = तिरछे
+underline = रेषा खाली
+strikethrough = रेषा खाली
+align_left = डावीकडे संरेषित करा
+align_centre = मध्यभागी संरेषित करा
+align_right = उजवीकडे संरेषित करा
+font = फॉन्ट
+font_size = फॉन्ट आकार
+
+# Confirmation prompts
+are_you_sure = तुम्हाला खात्री आहे?
+confirm_delete = तुम्हाला खात्री आहे की तुम्ही हे हटवू इच्छिता?
+confirm_overwrite = हा फाइल आधीपासून अस्तित्वात आहे. ओव्हरराइट करायचे?
+confirm_exit = तुमचे जतन न केलेले बदल आहेत. तरीही बाहेर पडायचे?
+confirm_cancel = बदल टाकून द्यायचे?
+
+# Time / date
+today = आज
+yesterday = काल
+tomorrow = उद्या
+now = आत्ता
+never = कधी नाही
+always = नेहमी
+start = सुरू
+end = संपवा
+
+# User / account
+profile = प्रोफाइल
+account = खाते
+admin = प्रशासक
+user = वापरकर्ता
+guest = पाहुणा
+role = भूमिका
+permissions = परवानग्या
+logout_ = लॉगआउट
+
+# Misc UI
+menu = मेनू
+toolbar = टूलबार
+sidebar = बाजूपट्टी
+status_bar = स्थिती पट्टी
+tooltip = टूलटिप
+placeholder = प्लेसहोल्डर
+label = लेबल
+button = बटण
+link = लिंक
+icon = आयकॉन
+image = प्रतिमा
+separator = विभाजक
+spacer = स्पेसर
+
+# Plural examples
+item_count = @count वस्तू
+file_count = @count फाइल(फाइली)
+user_count = @count वापरकर्ता(वापरकर्ते)
+record_count = @count रेकॉर्ड(रेकॉर्ड्स)
+error_count = @count त्रुटी(त्रुट्या)
+warning_count = @count चेतावणी(चेतावण्या)
+page_count = @count पृष्ठ(पृष्ठे)
+comment_count = @count टिप्पणी(टिप्पण्या)
+message_count = @count संदेश(संदेश)
+notification_count = @count सूचना(सूचना)
+
+# Irregular plurals
+person_count = @count व्यक्ती
+person_count += @count व्यक्ती
+child_count = @count मुलगा
+child_count += @count मुले

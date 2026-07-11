@@ -1,0 +1,265 @@
+# tlh.i18n — Klingon (tlhIngan Hol) translations for Masque
+
+[locale]
+number_format = X,XXX.XX
+decimal_sep = .
+thousand_sep = ,
+date_format = DD/MM/YYYY
+time_format = HH:mm
+currency = §
+currency_pos = before
+list_sep = ,
+first_day_of_week = 1
+zero_is_plural = true
+text_dir = ltr
+
+[translations]
+
+# ──────────────────────────────────────────────
+# Dialog buttons
+# ──────────────────────────────────────────────
+ok = lu'
+cancel = qIl
+yes = HID
+no = ghobe'
+apply = lo'
+close = SoQ
+save = qIp
+save_as = qIp 'av
+dont_save = yIqIpQo'
+discard = yIparHa'
+delete = HoH
+remove = yItev
+edit = yIchoH
+copy = yIchenmoH
+paste = yIchen
+cut = yItev
+undo = yIchoHchoH
+redo = yIchenmoHchen
+retry = yIchID
+abort = yIStop
+ignore = yIlaDQo'
+continue_ = yItlhIj
+finish = baH
+next = nIH
+previous = latlh
+back = porgh
+forward = 'utlh
+
+# ──────────────────────────────────────────────
+# File operations
+# ──────────────────────────────────────────────
+open = yIpoS
+new = chu'
+create = yIchu'moH
+import_ = yItlhIj
+export = yI'el
+upload = yI'el
+download = yIlugh
+browse = yIlul
+find = yISeH
+replace = yIchenmoH
+
+# ──────────────────────────────────────────────
+# Navigation
+# ──────────────────────────────────────────────
+home = qach
+refresh = yIchu'moH
+reload = yIchu'moH
+search = yISeH
+help = QaH
+about = 'av
+preferences = yIlo'
+settings = yIlo'
+exit = tlhIngan
+quit = bom
+
+# ──────────────────────────────────────────────
+# Form labels
+# ──────────────────────────────────────────────
+name = pong
+email = 'Iw pon
+password = pongwIj
+username = 'avwIj
+subject = chut
+message = mu'
+comment = mu'
+title = pong
+description = mu'
+author = pongwIj
+date = jIS
+time = poH
+url = 'Iw
+phone = 'Iw
+address = qach
+city = qach
+county = chut
+country = tlhIngan
+postcode = 'Iw
+notes = mu'
+
+# ──────────────────────────────────────────────
+# Form actions
+# ──────────────────────────────────────────────
+submit = yIchen
+reset = yIchu'moH
+search_ = yISeH
+subscribe = yItlhIj
+unsubscribe = yItev
+register = yIchen
+login = yIchen
+logout = yItev
+sign_up = yIchen
+sign_in = yIchen
+forgot_password = pongwIj yIlaDQo'
+
+# ──────────────────────────────────────────────
+# Status messages
+# ──────────────────────────────────────────────
+success = baH
+error = jIt
+warning = nuqneH
+info = mu'
+loading = bom
+please_wait = yIbaH
+done = baH
+saved = qIp
+unsaved_changes = qIpQo'
+no_results = mu' tu'
+empty = nIH
+none = nIH
+all = nIH
+selected = nIH
+
+# ──────────────────────────────────────────────
+# Data operations
+# ──────────────────────────────────────────────
+add = yIchen
+update = yIchenmoH
+sort = yIchu'moH
+filter = yIchu'moH
+group = yIchu'moH
+select_all = yIchen
+deselect_all = yItev
+expand = yIchu'moH
+collapse = yIchu'moH
+show = yIchen
+hide = yIlaD
+enable = yIchen
+disable = yIlaD
+
+# ──────────────────────────────────────────────
+# Table / list
+# ──────────────────────────────────────────────
+row = row
+column = column
+first = nIH
+last = latlh
+page = page
+of = of
+total = nIH
+count = nIH
+items = nIH
+rows = rows
+columns = columns
+no_data = mu' tu'
+
+# ──────────────────────────────────────────────
+# View / layout
+# ──────────────────────────────────────────────
+zoom_in = yIchu'moH
+zoom_out = yIchu'moH
+full_screen = yIchen
+minimise = yIchenmoH
+maximise = yIchenmoH
+restore = yIchu'moH
+tabs = tabs
+list_view = list view
+grid_view = grid view
+details = mu'
+preview = yIchen
+
+# ──────────────────────────────────────────────
+# Text formatting
+# ──────────────────────────────────────────────
+bold = bold
+italic = italic
+underline = underline
+strikethrough = strikethrough
+align_left = align left
+align_centre = align centre
+align_right = align right
+font = font
+font_size = font size
+
+# ──────────────────────────────────────────────
+# Confirmation prompts
+# ──────────────────────────────────────────────
+are_you_sure = yIchen?
+confirm_delete = yIchen HoH?
+confirm_overwrite = yIchen chenmoH?
+confirm_exit = yIchen qIpQo'?
+confirm_cancel = yIchen parHa'?
+
+# ──────────────────────────────────────────────
+# Time / date
+# ──────────────────────────────────────────────
+today = jIS
+yesterday = jIS
+tomorrow = jIS
+now = poH
+never = nIH
+always = nIH
+start = nIH
+end = nIH
+
+# ──────────────────────────────────────────────
+# User / account
+# ──────────────────────────────────────────────
+profile = pong
+account = 'av
+admin = 'av
+user = 'av
+guest = 'av
+role = chut
+permissions = chut
+logout_ = yItev
+
+# ──────────────────────────────────────────────
+# Misc UI
+# ──────────────────────────────────────────────
+menu = menu
+toolbar = toolbar
+sidebar = sidebar
+status_bar = status bar
+tooltip = tooltip
+placeholder = placeholder
+label = label
+button = button
+link = link
+icon = icon
+image = image
+separator = separator
+spacer = spacer
+
+# ──────────────────────────────────────────────
+# Plural examples — regular plurals use plain = with (s) suffix
+# ──────────────────────────────────────────────
+item_count = @count item(s)
+file_count = @count file(s)
+user_count = @count user(s)
+record_count = @count record(s)
+error_count = @count error(s)
+warning_count = @count warning(s)
+page_count = @count page(s)
+comment_count = @count comment(s)
+message_count = @count message(s)
+notification_count = @count notification(s)
+
+# ──────────────────────────────────────────────
+# Irregular plurals — = is base/singular, += is irregular plural
+# ──────────────────────────────────────────────
+person_count = @count person
+person_count += @count people
+child_count = @count child
+child_count += @count children

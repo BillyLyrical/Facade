@@ -1,0 +1,265 @@
+# bn.i18n — Bengali (বাংলা) translations for Masque
+
+[locale]
+number_format = X,XXX.XX
+decimal_sep = .
+thousand_sep = ,
+date_format = DD/MM/YYYY
+time_format = HH:mm
+currency = ৳
+currency_pos = before
+list_sep = ,
+first_day_of_week = 0
+zero_is_plural = false
+text_dir = ltr
+
+[translations]
+
+# ──────────────────────────────────────────────
+# Dialog buttons
+# ──────────────────────────────────────────────
+ok = ঠিক আছে
+cancel = বাতিল
+yes = হ্যাঁ
+no = না
+apply = প্রয়োগ করুন
+close = বন্ধ করুন
+save = সংরক্ষণ
+save_as = হিসাবে সংরক্ষণ
+dont_save = সংরক্ষণ করবেন না
+discard = বর্জন করুন
+delete = মুছুন
+remove = সরান
+edit = সম্পাদনা
+copy = কপি
+paste = পেস্ট
+cut = কাটুন
+undo = পূর্বাবস্থায় ফেরান
+redo = পুনরায় করুন
+retry = পুনরায় চেষ্টা করুন
+abort = বাতিল করুন
+ignore = উপেক্ষা করুন
+continue_ = চালিয়ে যান
+finish = সমাপ্ত
+next = পরবর্তী
+previous = পূর্ববর্তী
+back = পিছনে
+forward = সামনে
+
+# ──────────────────────────────────────────────
+# File operations
+# ──────────────────────────────────────────────
+open = খুলুন
+new = নতুন
+create = তৈরি করুন
+import_ = আমদানি
+export = রপ্তানি
+upload = আপলোড
+download = ডাউনলোড
+browse = ব্রাউজ
+find = খুঁজুন
+replace = প্রতিস্থাপন
+
+# ──────────────────────────────────────────────
+# Navigation
+# ──────────────────────────────────────────────
+home = হোম
+refresh = রিফ্রেশ
+reload = পুনরায় লোড
+search = অনুসন্ধান
+help = সাহায্য
+about = সম্পর্কে
+preferences = পছন্দ
+settings = সেটিংস
+exit = বেরিয়ে যান
+quit = বন্ধ করুন
+
+# ──────────────────────────────────────────────
+# Form labels
+# ──────────────────────────────────────────────
+name = নাম
+email = ইমেইল
+password = পাসওয়ার্ড
+username = ব্যবহারকারীর নাম
+subject = বিষয়
+message = বার্তা
+comment = মন্তব্য
+title = শিরোনাম
+description = বিবরণ
+author = লেখক
+date = তারিখ
+time = সময়
+url = ইউআরএল
+phone = ফোন
+address = ঠিকানা
+city = শহর
+county = কাউন্টি
+country = দেশ
+postcode = পোস্টকোড
+notes = নোট
+
+# ──────────────────────────────────────────────
+# Form actions
+# ──────────────────────────────────────────────
+submit = জমা দিন
+reset = রিসেট
+search_ = অনুসন্ধান
+subscribe = সাবস্ক্রাইব
+unsubscribe = আনসাবস্ক্রাইব
+register = নিবন্ধন
+login = লগইন
+logout = লগআউট
+sign_up = সাইন আপ
+sign_in = সাইন ইন
+forgot_password = পাসওয়ার্ড ভুলে গেছেন
+
+# ──────────────────────────────────────────────
+# Status messages
+# ──────────────────────────────────────────────
+success = সফল
+error = ত্রুটি
+warning = সতর্কতা
+info = তথ্য
+loading = লোড হচ্ছে
+please_wait = অনুগ্রহ করে অপেক্ষা করুন
+done = সম্পন্ন
+saved = সংরক্ষিত
+unsaved_changes = সংরক্ষিত হয়নি এমন পরিবর্তন
+no_results = কোনো ফলাফল নেই
+empty = খালি
+none = কোনোটি নয়
+all = সব
+selected = নির্বাচিত
+
+# ──────────────────────────────────────────────
+# Data operations
+# ──────────────────────────────────────────────
+add = যোগ করুন
+update = আপডেট
+sort = সাজান
+filter = ফিল্টার
+group = গ্রুপ
+select_all = সব নির্বাচন করুন
+deselect_all = সব নির্বাচন বাতিল করুন
+expand = প্রসারিত করুন
+collapse = সংকুচিত করুন
+show = দেখান
+hide = লুকান
+enable = সক্রিয় করুন
+disable = নিষ্ক্রিয় করুন
+
+# ──────────────────────────────────────────────
+# Table / list
+# ──────────────────────────────────────────────
+row = সারি
+column = কলাম
+first = প্রথম
+last = শেষ
+page = পৃষ্ঠা
+of = এর
+total = মোট
+count = গণনা
+items = আইটেম
+rows = সারি
+columns = কলাম
+no_data = কোনো তথ্য নেই
+
+# ──────────────────────────────────────────────
+# View / layout
+# ──────────────────────────────────────────────
+zoom_in = জুম ইন
+zoom_out = জুম আউট
+full_screen = পূর্ণ পর্দা
+minimise = ছোট করুন
+maximise = বড় করুন
+restore = পুনরুদ্ধার
+tabs = ট্যাব
+list_view = তালিকা দৃশ্য
+grid_view = গ্রিড দৃশ্য
+details = বিবরণ
+preview = পূর্বরূপ
+
+# ──────────────────────────────────────────────
+# Text formatting
+# ──────────────────────────────────────────────
+bold = বোল্ড
+italic = ইটালিক
+underline = আন্ডারলাইন
+strikethrough = স্ট্রাইকথ্রু
+align_left = বামে সারিবদ্ধ
+align_centre = কেন্দ্রে সারিবদ্ধ
+align_right = ডানে সারিবদ্ধ
+font = ফন্ট
+font_size = ফন্টের আকার
+
+# ──────────────────────────────────────────────
+# Confirmation prompts
+# ──────────────────────────────────────────────
+are_you_sure = আপনি কি নিশ্চিত?
+confirm_delete = আপনি কি নিশ্চিত এটি মুছতে চান?
+confirm_overwrite = এই ফাইলটি ইতিমধ্যে আছে। ওভাররাইট করবেন?
+confirm_exit = আপনার অসংরক্ষিত পরিবর্তন আছে। তবুও বন্ধ করবেন?
+confirm_cancel = পরিবর্তন বর্জন করবেন?
+
+# ──────────────────────────────────────────────
+# Time / date
+# ──────────────────────────────────────────────
+today = আজ
+yesterday = গতকাল
+tomorrow = আগামীকাল
+now = এখন
+never = কখনো নয়
+always = সবসময়
+start = শুরু
+end = শেষ
+
+# ──────────────────────────────────────────────
+# User / account
+# ──────────────────────────────────────────────
+profile = প্রোফাইল
+account = অ্যাকাউন্ট
+admin = প্রশাসক
+user = ব্যবহারকারী
+guest = অতিথি
+role = ভূমিকা
+permissions = অনুমতি
+logout_ = লগ আউট
+
+# ──────────────────────────────────────────────
+# Misc UI
+# ──────────────────────────────────────────────
+menu = মেনু
+toolbar = টুলবার
+sidebar = সাইডবার
+status_bar = স্ট্যাটাস বার
+tooltip = টুলটিপ
+placeholder = প্লেসহোল্ডার
+label = লেবেল
+button = বাটন
+link = লিঙ্ক
+icon = আইকন
+image = ছবি
+separator = বিভাজক
+spacer = স্পেসার
+
+# ──────────────────────────────────────────────
+# Plural examples
+# ──────────────────────────────────────────────
+item_count = @count আইটেম
+file_count = @count ফাইল
+user_count = @count ব্যবহারকারী
+record_count = @count রেকর্ড
+error_count = @count ত্রুটি
+warning_count = @count সতর্কতা
+page_count = @count পৃষ্ঠা
+comment_count = @count মন্তব্য
+message_count = @count বার্তা
+notification_count = @count বিজ্ঞপ্তি
+
+# ──────────────────────────────────────────────
+# Irregular plurals
+# ──────────────────────────────────────────────
+person_count = @count ব্যক্তি
+person_count += @count ব্যক্তি
+child_count = @count শিশু
+child_count += @count শিশু
