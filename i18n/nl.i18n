@@ -1,0 +1,261 @@
+# nl.i18n — Dutch (Nederlands) translations for Masque
+
+[locale]
+number_format = X.XXX,XX
+decimal_sep = ,
+thousand_sep = .
+date_format = DD-MM-YYYY
+time_format = HH:mm
+currency = €
+currency_pos = after
+list_sep = ,
+first_day_of_week = 1
+zero_is_plural = true
+text_dir = ltr
+
+[translations]
+
+# ──────────────────────────────────────────────
+# Dialog buttons
+# ──────────────────────────────────────────────
+ok = Oké
+cancel = Annuleren
+yes = Ja
+no = Nee
+apply = Toepassen
+close = Sluiten
+save = Opslaan
+save_as = Opslaan als
+dont_save = Niet opslaan
+discard = Verwerpen
+delete = Verwijderen
+remove = Verwijderen
+edit = Bewerken
+copy = Kopiëren
+paste = Plakken
+cut = Knippen
+undo = Ongedaan maken
+redo = Opnieuw
+retry = Opnieuw proberen
+abort = Afbreken
+ignore = Negeren
+continue_ = Doorgaan
+finish = Afronden
+next = Volgende
+previous = Vorige
+back = Terug
+forward = Vooruit
+
+# ──────────────────────────────────────────────
+# File operations
+# ──────────────────────────────────────────────
+open = Openen
+new = Nieuw
+create = Aanmaken
+import_ = Importeren
+export = Exporteren
+upload = Uploaden
+download = Downloaden
+browse = Bladeren
+find = Zoeken
+replace = Vervangen
+
+# ──────────────────────────────────────────────
+# Navigation
+# ──────────────────────────────────────────────
+home = Start
+refresh = Vernieuwen
+reload = Herladen
+search = Zoeken
+help = Help
+about = Over
+preferences = Voorkeuren
+settings = Instellingen
+exit = Afsluiten
+quit = Stoppen
+
+# ──────────────────────────────────────────────
+# Form labels
+# ──────────────────────────────────────────────
+name = Naam
+email = E-mail
+password = Wachtwoord
+username = Gebruikersnaam
+subject = Onderwerp
+message = Bericht
+comment = Reactie
+title = Titel
+description = Beschrijving
+author = Auteur
+date = Datum
+time = Tijd
+url = URL
+phone = Telefoon
+address = Adres
+city = Stad
+county = Provincie
+country = Land
+postcode = Postcode
+notes = Notities
+
+# ──────────────────────────────────────────────
+# Form actions
+# ──────────────────────────────────────────────
+submit = Verzenden
+reset = Herstellen
+search_ = Zoeken
+subscribe = Abonneren
+unsubscribe = Afmelden
+register = Registreren
+login = Inloggen
+logout = Uitloggen
+sign_up = Aanmelden
+sign_in = Inloggen
+forgot_password = Wachtwoord vergeten
+
+# ──────────────────────────────────────────────
+# Status messages
+# ──────────────────────────────────────────────
+success = Succes
+error = Fout
+warning = Waarschuwing
+info = Informatie
+loading = Laden
+please_wait = Even geduld
+done = Gereed
+saved = Opgeslagen
+unsaved_changes = Niet-opgeslagen wijzigingen
+no_results = Geen resultaten
+empty = Leeg
+none = Geen
+all = Alles
+selected = Geselecteerd
+
+# ──────────────────────────────────────────────
+# Data operations
+# ──────────────────────────────────────────────
+add = Toevoegen
+update = Bijwerken
+sort = Sorteren
+filter = Filteren
+group = Groeperen
+select_all = Alles selecteren
+deselect_all = Alles deselecteren
+expand = Uitvouwen
+collapse = Invouwen
+show = Weergeven
+hide = Verbergen
+enable = Inschakelen
+disable = Uitschakelen
+
+# ──────────────────────────────────────────────
+# Table / list
+# ──────────────────────────────────────────────
+row = Rij
+column = Kolom
+first = Eerste
+last = Laatste
+page = Pagina
+of = van
+total = Totaal
+count = Aantal
+items = Items
+rows = Rijen
+columns = Kolommen
+no_data = Geen gegevens
+
+# ──────────────────────────────────────────────
+# View / layout
+# ──────────────────────────────────────────────
+zoom_in = Inzoomen
+zoom_out = Uitzoomen
+full_screen = Volledig scherm
+minimise = Minimaliseren
+maximise = Maximiseren
+restore = Herstellen
+tabs = Tabbladen
+list_view = Lijstweergave
+grid_view = Rasterweergave
+details = Details
+preview = Voorvertoning
+
+# ──────────────────────────────────────────────
+# Text formatting
+# ──────────────────────────────────────────────
+bold = Vetgedrukt
+italic = Cursief
+underline = Onderstrepen
+strikethrough = Doorhalen
+align_left = Links uitlijnen
+align_centre = Centreren
+align_right = Rechts uitlijnen
+font = Lettertype
+font_size = Lettergrootte
+
+# ──────────────────────────────────────────────
+# Confirmation prompts
+# ──────────────────────────────────────────────
+are_you_sure = Weet u het zeker?
+confirm_delete = Weet u zeker dat u dit wilt verwijderen?
+confirm_overwrite = Dit bestand bestaat al. Overschrijven?
+confirm_exit = U heeft niet-opgeslagen wijzigingen. Toch afsluiten?
+confirm_cancel = Wijzigingen verwerpen?
+
+# ──────────────────────────────────────────────
+# Time / date
+# ──────────────────────────────────────────────
+today = Vandaag
+yesterday = Gisteren
+tomorrow = Morgen
+now = Nu
+never = Nooit
+always = Altijd
+start = Begin
+end = Einde
+
+# ──────────────────────────────────────────────
+# User / account
+# ──────────────────────────────────────────────
+profile = Profiel
+account = Account
+admin = Beheerder
+user = Gebruiker
+guest = Gast
+role = Rol
+permissions = Machtigingen
+logout_ = Uitloggen
+
+# ──────────────────────────────────────────────
+# Misc UI
+# ──────────────────────────────────────────────
+menu = Menu
+toolbar = Werkbalk
+sidebar = Zijbalk
+status_bar = Statusbalk
+tooltip = Tooltip
+placeholder = Tijdelijke aanduiding
+label = Etiket
+button = Knop
+link = Koppeling
+icon = Pictogram
+image = Afbeelding
+separator = Scheidingsteken
+spacer = Ruimte
+
+# ──────────────────────────────────────────────
+# Plurals
+# ──────────────────────────────────────────────
+item_count = @count item(s)
+file_count = @count bestand(en)
+user_count = @count gebruiker(s)
+record_count = @count record(s)
+error_count = @count fout(en)
+warning_count = @count waarschuwing(en)
+page_count = @count pagina('s)
+comment_count = @count reactie(s)
+message_count = @count bericht(en)
+notification_count = @count melding(en)
+person_count = @count persoon
+person_count += @count personen
+child_count = @count kind
+child_count += @count kinderen

@@ -1,0 +1,283 @@
+# cs.i18n — Czech (Čeština) translations for Masque
+
+[locale]
+number_format = X XXX,XX
+decimal_sep = ,
+thousand_sep = ' '
+date_format = DD.MM.YYYY
+time_format = HH:mm
+currency = Kč
+currency_pos = after
+list_sep = ,
+first_day_of_week = 1
+zero_is_plural = false
+text_dir = ltr
+
+[translations]
+
+# ──────────────────────────────────────────────
+# Dialog buttons
+# ──────────────────────────────────────────────
+ok = OK
+cancel = Zrušit
+yes = Ano
+no = Ne
+apply = Použít
+close = Zavřít
+save = Uložit
+save_as = Uložit jako
+dont_save = Neukládat
+discard = Zahodit
+delete = Odstranit
+remove = Odebrat
+edit = Upravit
+copy = Kopírovat
+paste = Vložit
+cut = Vyjmout
+undo = Zpět
+redo = Znovu
+retry = Zkusit znovu
+abort = Přerušit
+ignore = Ignorovat
+continue_ = Pokračovat
+finish = Dokončit
+next = Další
+previous = Předchozí
+back = Zpět
+forward = Vpřed
+
+# ──────────────────────────────────────────────
+# File operations
+# ──────────────────────────────────────────────
+open = Otevřít
+new = Nový
+create = Vytvořit
+import_ = Importovat
+export = Exportovat
+upload = Nahrát
+download = Stáhnout
+browse = Procházet
+find = Najít
+replace = Nahradit
+
+# ──────────────────────────────────────────────
+# Navigation
+# ──────────────────────────────────────────────
+home = Domů
+refresh = Obnovit
+reload = Znovu načíst
+search = Hledat
+help = Pomoc
+about = O aplikaci
+preferences = Předvolby
+settings = Nastavení
+exit = Odejít
+quit = Ukončit
+
+# ──────────────────────────────────────────────
+# Form labels
+# ──────────────────────────────────────────────
+name = Jméno
+email = E-mail
+password = Heslo
+username = Uživatelské jméno
+subject = Předmět
+message = Zpráva
+comment = Komentář
+title = Název
+description = Popis
+author = Autor
+date = Datum
+time = Čas
+url = URL
+phone = Telefon
+address = Adresa
+city = Město
+county = Kraj
+country = Země
+postcode = PSČ
+notes = Poznámky
+
+# ──────────────────────────────────────────────
+# Form actions
+# ──────────────────────────────────────────────
+submit = Odeslat
+reset = Resetovat
+search_ = Hledat
+subscribe = Přihlásit se k odběru
+unsubscribe = Odhlásit odběr
+register = Registrovat
+login = Přihlásit se
+logout = Odhlásit se
+sign_up = Zaregistrovat se
+sign_in = Přihlásit se
+forgot_password = Zapomenuté heslo
+
+# ──────────────────────────────────────────────
+# Status messages
+# ──────────────────────────────────────────────
+success = Úspěch
+error = Chyba
+warning = Varování
+info = Informace
+loading = Načítání
+please_wait = Počkejte prosím
+done = Hotovo
+saved = Uloženo
+unsaved_changes = Neuložené změny
+no_results = Žádné výsledky
+empty = Prázdné
+none = Žádné
+all = Vše
+selected = Vybráno
+
+# ──────────────────────────────────────────────
+# Data operations
+# ──────────────────────────────────────────────
+add = Přidat
+update = Aktualizovat
+sort = Řadit
+filter = Filtrovat
+group = Skupina
+select_all = Vybrat vše
+deselect_all = Odznačit vše
+expand = Rozbalit
+collapse = Sbalit
+show = Zobrazit
+hide = Skrýt
+enable = Povolit
+disable = Zakázat
+
+# ──────────────────────────────────────────────
+# Table / list
+# ──────────────────────────────────────────────
+row = Řádek
+column = Sloupec
+first = První
+last = Poslední
+page = Stránka
+of = z
+total = Celkem
+count = Počet
+items = Položky
+rows = Řádky
+columns = Sloupce
+no_data = Žádná data
+
+# ──────────────────────────────────────────────
+# View / layout
+# ──────────────────────────────────────────────
+zoom_in = Přiblížit
+zoom_out = Oddálit
+full_screen = Celá obrazovka
+minimise = Minimalizovat
+maximise = Maximalizovat
+restore = Obnovit
+tabs = Karty
+list_view = Zobrazit jako seznam
+grid_view = Zobrazit jako mřížku
+details = Podrobnosti
+preview = Náhled
+
+# ──────────────────────────────────────────────
+# Text formatting
+# ──────────────────────────────────────────────
+bold = Tučné
+italic = Kurzíva
+underline = Podtržení
+strikethrough = Přeškrtnutí
+align_left = Zarovnat vlevo
+align_centre = Zarovnat na střed
+align_right = Zarovnat vpravo
+font = Písmo
+font_size = Velikost písma
+
+# ──────────────────────────────────────────────
+# Confirmation prompts
+# ──────────────────────────────────────────────
+are_you_sure = Jste si jisti?
+confirm_delete = Opravdu chcete toto odstranit?
+confirm_overwrite = Tento soubor již existuje. Přepsat?
+confirm_exit = Máte neuložené změny. Přesto odejít?
+confirm_cancel = Zahodit změny?
+
+# ──────────────────────────────────────────────
+# Time / date
+# ──────────────────────────────────────────────
+today = Dnes
+yesterday = Včera
+tomorrow = Zítra
+now = Nyní
+never = Nikdy
+always = Vždy
+start = Začátek
+end = Konec
+
+# ──────────────────────────────────────────────
+# User / account
+# ──────────────────────────────────────────────
+profile = Profil
+account = Účet
+admin = Správce
+user = Uživatel
+guest = Host
+role = Role
+permissions = Oprávnění
+logout_ = Odhlásit se
+
+# ──────────────────────────────────────────────
+# Misc UI
+# ──────────────────────────────────────────────
+menu = Nabídka
+toolbar = Panel nástrojů
+sidebar = Boční panel
+status_bar = Stavový řádek
+tooltip = Nápověda
+placeholder = Zástupný text
+label = Štítek
+button = Tlačítko
+link = Odkaz
+icon = Ikona
+image = Obrázek
+separator = Oddělovač
+spacer = Mezera
+
+# ──────────────────────────────────────────────
+# Plurals — Czech has 3 forms: one, few, many
+# ──────────────────────────────────────────────
+item_count = @count položka
+item_count += @count položky
+item_count += @count položek
+file_count = @count soubor
+file_count += @count soubory
+file_count += @count souborů
+user_count = @count uživatel
+user_count += @count uživatelé
+user_count += @count uživatelů
+record_count = @count záznam
+record_count += @count záznamy
+record_count += @count záznamů
+error_count = @count chyba
+error_count += @count chyby
+error_count += @count chyb
+warning_count = @count varování
+warning_count += @count varování
+warning_count += @count varování
+page_count = @count stránka
+page_count += @count stránky
+page_count += @count stránek
+comment_count = @count komentář
+comment_count += @count komentáře
+comment_count += @count komentářů
+message_count = @count zpráva
+message_count += @count zprávy
+message_count += @count zpráv
+notification_count = @count oznámení
+notification_count += @count oznámení
+notification_count += @count oznámení
+person_count = @count osoba
+person_count += @count osoby
+person_count += @count osob
+child_count = @count dítě
+child_count += @count děti
+child_count += @count dětí

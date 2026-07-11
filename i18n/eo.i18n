@@ -1,0 +1,271 @@
+# eo.i18n — Esperanto translations for Masque
+
+[locale]
+number_format = X.XXX,XX
+decimal_sep = ,
+thousand_sep = .
+date_format = YYYY-MM-DD
+time_format = HH:mm
+currency = €
+currency_pos = after
+list_sep = ,
+first_day_of_week = 1
+zero_is_plural = true
+text_dir = ltr
+
+[translations]
+
+# ──────────────────────────────────────────────
+# Dialog buttons
+# ──────────────────────────────────────────────
+ok = Bone
+cancel = Nuligi
+yes = Jes
+no = Ne
+apply = Uzegi
+close = Fermi
+save = Konservi
+save_as = Konservi kiel
+dont_save = Ne konservi
+discard = Forĵeti
+delete = Forigi
+remove = Forigi
+edit = Redakti
+copy = Kopii
+paste = Glui
+cut = Tranĉi
+undo = Malfari
+redo = Refari
+retry = Reprovi
+abort = Haltigi
+ignore = Ignori
+continue_ = Daŭrigi
+finish = Fini
+next = Sekva
+previous = Antaŭa
+back = Reen
+forward = Antaŭen
+
+# ──────────────────────────────────────────────
+# File operations
+# ──────────────────────────────────────────────
+open = Malfermi
+new = Nova
+create = Krei
+import_ = Enporti
+export = Eksporti
+upload = Alŝuti
+download = Elŝuti
+browse = Foliumi
+find = Trovi
+replace = Anstataŭigi
+
+# ──────────────────────────────────────────────
+# Navigation
+# ──────────────────────────────────────────────
+home = Hejmo
+refresh = Ŝarĝi denove
+reload = Reŝarĝi
+search = Serĉi
+help = Helpi
+about = Pri
+preferences = Preferoj
+settings = Agordoj
+exit = Eliri
+quit = Ĉesi
+
+# ──────────────────────────────────────────────
+# Form labels
+# ──────────────────────────────────────────────
+name = Nomo
+email = Retpoŝto
+password = Pasvorto
+username = Uzantnomo
+subject = Subjekto
+message = Mesaĝo
+comment = Komento
+title = Titolo
+description = Priskribo
+author = Aŭtoro
+date = Dato
+time = Horo
+url = URL
+phone = Telefono
+address = Adreso
+city = Urbo
+county = Provinco
+country = Lando
+postcode = Poŝtkodo
+notes = Notoj
+
+# ──────────────────────────────────────────────
+# Form actions
+# ──────────────────────────────────────────────
+submit = Sendi
+reset = Restarigi
+search_ = Serĉi
+subscribe = Abonii
+unsubscribe = Malebonii
+register = Registri
+login = Ensaluti
+logout = Elsaluti
+sign_up = Aliĝi
+sign_in = Ensaluti
+forgot_password = Pasvorto forgesita
+
+# ──────────────────────────────────────────────
+# Status messages
+# ──────────────────────────────────────────────
+success = Sukceso
+error = Eraro
+warning = Averto
+info = Informo
+loading = Ŝarĝanta
+please_wait = Bonvolu atendi
+done = Farita
+saved = Konservita
+unsaved_changes = Nekonservitaj ŝanĝoj
+no_results = Neniu rezulto
+empty = Malplena
+none = Neniu
+all = Ĉiuj
+selected = Elektitaj
+
+# ──────────────────────────────────────────────
+# Data operations
+# ──────────────────────────────────────────────
+add = Aldoni
+update = Ĝisdatigi
+sort = Ordigi
+filter = Filtri
+group = Grupigi
+select_all = Elekti ĉiujn
+deselect_all = Malelekti ĉiujn
+expand = Etendi
+collapse = Kunfaldi
+show = Montri
+hide = Kaŝi
+enable = Ebligi
+disable = Malebligi
+
+# ──────────────────────────────────────────────
+# Table / list
+# ──────────────────────────────────────────────
+row = Vico
+column = Kolumno
+first = Unua
+last = Lasta
+page = Paĝo
+of = el
+total = Sumo
+count = Nombro
+items = Eroj
+rows = Vicoj
+columns = Kolumnoj
+no_data = Neniu datumo
+
+# ──────────────────────────────────────────────
+# View / layout
+# ──────────────────────────────────────────────
+zoom_in = Pligrandigi
+zoom_out = Malpligrandigi
+full_screen = Tuta ekrano
+minimise = Minimumigi
+maximise = Maksimumigi
+restore = Restarigi
+tabs = Langetoj
+list_view = Lista vido
+grid_view = Krado vido
+details = Detaloj
+preview = Antaŭrigardo
+
+# ──────────────────────────────────────────────
+# Text formatting
+# ──────────────────────────────────────────────
+bold = Dika
+italic = Oblika
+underline = Substreko
+strikethrough = Trastreko
+align_left = Maldesktre
+align_centre = Centrigi
+align_right = Desktre
+font = Tiparo
+font_size = Tipara grando
+
+# ──────────────────────────────────────────────
+# Confirmation prompts
+# ──────────────────────────────────────────────
+are_you_sure = Ĉu vi certas?
+confirm_delete = Ĉu vi certas, ke vi volas forigi ĉi tion?
+confirm_overwrite = Ĉi tiu dosiero jam ekzistas. Ĉu anstataŭigi?
+confirm_exit = Vi havas nekonservitajn ŝanĝojn. Ĉu tamen eliri?
+confirm_cancel = Ĉu forĵeti ŝanĝojn?
+
+# ──────────────────────────────────────────────
+# Time / date
+# ──────────────────────────────────────────────
+today = Hodiaŭ
+yesterday = Hieraŭ
+tomorrow = Morgaŭ
+now = Nun
+never = Neniam
+always = Ĉiam
+start = Komenco
+end = Fino
+
+# ──────────────────────────────────────────────
+# User / account
+# ──────────────────────────────────────────────
+profile = Profilo
+account = Konto
+admin = Administranto
+user = Uzanto
+guest = Gasto
+role = Rolo
+permissions = Permesoj
+logout_ = Elsaluti
+
+# ──────────────────────────────────────────────
+# Misc UI
+# ──────────────────────────────────────────────
+menu = Menuo
+toolbar = Ilbreto
+sidebar = Flanka panelo
+status_bar = Statobreto
+tooltip = Konsileto
+placeholder = Anstataŭa teksto
+label = Etikedo
+button = Butono
+link = Ligilo
+icon = Piktogramo
+image = Bildo
+separator = Apartigilo
+spacer = Spacigilo
+
+# ──────────────────────────────────────────────
+# Plurals — Esperanto uses -j for plural
+# ──────────────────────────────────────────────
+item_count = @count eron
+item_count += @count erojn
+file_count = @count dosieron
+file_count += @count dosierojn
+user_count = @count uzanton
+user_count += @count uzantojn
+record_count = @count rikordon
+record_count += @count rikordojn
+error_count = @count eraron
+error_count += @count erarojn
+warning_count = @count averton
+warning_count += @count avertojn
+page_count = @count paĝon
+page_count += @count paĝojn
+comment_count = @count komenton
+comment_count += @count komentojn
+message_count = @count mesaĝon
+message_count += @count mesaĝojn
+notification_count = @count sciigon
+notification_count += @count sciigojn
+person_count = @count personon
+person_count += @count personojn
+child_count = @count infanon
+child_count += @count infanojn

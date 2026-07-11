@@ -1,0 +1,265 @@
+# en.coolcat.i18n — Cool Cat Jazz / Beatnik dialect for Masque i18n
+
+[locale]
+number_format = X,XXX.XX
+decimal_sep = .
+thousand_sep = ,
+date_format = DD/MM/YYYY
+time_format = HH:mm
+currency = $
+currency_pos = before
+list_sep = ,
+first_day_of_week = 0
+zero_is_plural = true
+text_dir = ltr
+
+[translations]
+
+# ──────────────────────────────────────────────
+# Dialog buttons
+# ──────────────────────────────────────────────
+ok = Cool cat
+cancel = That's not happening, daddy-o
+yes = Solid
+no = Outta sight, nah
+apply = Lay it on the scene
+close = Fade out
+save = Dig it and stash it
+save_as = Dig it and stash it somewhere new
+dont_save = Let it slide
+discard = Toss it, daddy-o
+delete = Scram, daddy-o
+remove = Cut it from the set
+edit = Rework the number
+copy = Lay down a copy, cat
+paste = Drop it in, daddy-o
+cut = Slice it out
+undo = Take it back, daddy-o
+redo = Run that number again
+retry = Take another crack at it
+abort = Kill the session, cat
+ignore = Leave it in the blue notes
+continue_ = Keep swingin'
+finish = That's the last chord
+next = Hit the next number, cat
+previous = Back to the last number
+back = Flip it back, daddy-o
+forward = Keep it movin'
+
+# ──────────────────────────────────────────────
+# File operations
+# ──────────────────────────────────────────────
+open = Crack the cover, daddy-o
+new = Brand new, cat
+create = Cook up something fresh
+import_ = Bring it onto the stage
+export = Send it out to the scene
+upload = Lift it up, daddy-o
+download = Bring it down, cat
+browse = Flip through the records
+find = Seek it out, daddy-o
+replace = Swap the record, cat
+
+# ──────────────────────────────────────────────
+# Navigation
+# ──────────────────────────────────────────────
+home = Back to the pad
+refresh = Freshen up the scene
+reload = Drop the needle again
+search = Dig for it, daddy-o
+help = Give me a hand, cat
+about = Who's on the scene, daddy-o?
+preferences = Your personal vibe
+settings = Tune the setup, cat
+exit = I'm hitting the road
+quit = That's the end of the set, man
+
+# ──────────────────────────────────────────────
+# Form labels
+# ──────────────────────────────────────────────
+name = What's your name, cat?
+email = Your mail on the scene
+password = The secret code, daddy-o
+username = Your handle on the scene
+subject = What's the subject, cat?
+message = Your message to the jam
+comment = Drop a note, daddy-o
+title = The title of the number
+description = Lay it out, cat
+author = The cat who wrote it
+date = What's the date, daddy-o?
+time = What's the time, cat?
+url = Your web address on the scene
+phone = Give me a buzz, daddy-o
+address = Where you're at, cat
+city = Your town, daddy-o
+county = Your county, cat
+country = Your country, daddy-o
+postcode = Your postal code, cat
+notes = Your notes on the side
+
+# ──────────────────────────────────────────────
+# Form actions
+# ──────────────────────────────────────────────
+submit = Send it to the front of the stage
+reset = Start a fresh number
+search_ = Dig for it, daddy-o
+subscribe = Join the scene, cat
+unsubscribe = Leave the scene
+register = Sign up for the session
+login = Step into the club, daddy-o
+logout = Fade out, cat
+sign_up = Join the cool crowd
+sign_in = Step inside, daddy-o
+forgot_password = Lost the secret code?
+
+# ──────────────────────────────────────────────
+# Status messages
+# ──────────────────────────────────────────────
+success = Cool cat, it worked
+error = That's a wrong note
+warning = Heads up, daddy-o
+info = The word on the street, cat
+loading = Warming up
+please_wait = Hang tight, daddy-o
+done = That's the last chord
+saved = Stashed on the record, daddy-o
+unsaved_changes = Some numbers aren't on the record yet
+no_results = The club is empty, cat
+empty = Nothin' here, daddy-o
+none = Zero, cat
+all = Every last one on the set
+selected = You picked it, daddy-o
+
+# ──────────────────────────────────────────────
+# Data operations
+# ──────────────────────────────────────────────
+add = Bring in another number, cat
+update = Refresh the set, daddy-o
+sort = Line them up, cat
+filter = Separate the cool from the square
+group = Gather the cats together, daddy-o
+select_all = Pick the whole set, cat
+deselect_all = Let the whole set go
+expand = Stretch it out, daddy-o
+collapse = Bring it tight, cat
+show = Drop the curtain, daddy-o
+hide = Put it in the shadows, cat
+enable = Turn it on, daddy-o
+disable = Turn it off, cat
+
+# ──────────────────────────────────────────────
+# Table / list
+# ──────────────────────────────────────────────
+row = A row on the set, daddy-o
+column = A column in the chart, cat
+first = The opening number
+last = The closer, daddy-o
+page = A page in the book, cat
+of = of
+total = The whole count, daddy-o
+count = How many, cat?
+items = Numbers on the set, daddy-o
+rows = Rows in the chart
+columns = Columns in the chart
+no_data = The stage is bare, cat
+
+# ──────────────────────────────────────────────
+# View / layout
+# ──────────────────────────────────────────────
+zoom_in = Get close to the note, daddy-o
+zoom_out = See the whole stage, cat
+full_screen = See the whole show, daddy-o
+minimise = Tuck it away, cat
+maximise = Let it fill the stage, daddy-o
+restore = Bring it back, cat
+tabs = Tabs in the book, daddy-o
+list_view = Line it up, cat
+grid_view = Lay it in a grid, daddy-o
+details = The fine print, cat
+preview = A sneak peek, daddy-o
+
+# ──────────────────────────────────────────────
+# Text formatting
+# ──────────────────────────────────────────────
+bold = Bold note, daddy-o
+italic = Slanted groove, cat
+underline = Underline the note, daddy-o
+strikethrough = Cross it out, cat
+align_centre = Centre it on stage, daddy-o
+align_left = Left side of the stage, cat
+align_right = Right side of the stage, daddy-o
+font = The typeface, cat
+font_size = How big are the letters, daddy-o?
+
+# ──────────────────────────────────────────────
+# Confirmation prompts
+# ──────────────────────────────────────────────
+are_you_sure = You sure about this, cat?
+confirm_delete = That's a wrong note — you wanna cut it, daddy-o?
+confirm_overwrite = That number already exists, cat. Overwrite it?
+confirm_exit = You've got numbers on the table, daddy-o. Leave anyway?
+confirm_cancel = Toss the whole set?
+
+# ──────────────────────────────────────────────
+# Time / date
+# ──────────────────────────────────────────────
+today = Tonight's the night, daddy-o
+yesterday = Last night's set, cat
+tomorrow = Tomorrow's gig, daddy-o
+now = Right now, cat
+never = Never in a million sets, daddy-o
+always = Every set, every time, cat
+start = Kick off the number, daddy-o
+end = The final note, cat
+
+# ──────────────────────────────────────────────
+# User / account
+# ──────────────────────────────────────────────
+profile = Your card on the scene, daddy-o
+account = Your tab at the club, cat
+admin = The head cat, daddy-o
+user = A cat on the scene
+guest = A drop-in, daddy-o
+role = Your part in the session, cat
+permissions = What you're allowed to play, daddy-o
+logout_ = Fade out
+
+# ──────────────────────────────────────────────
+# Misc UI
+# ──────────────────────────────────────────────
+menu = The set list, daddy-o
+toolbar = The tool rack, cat
+sidebar = The side stage, daddy-o
+status_bar = The status on the scene
+tooltip = A quick note, cat
+placeholder = A space for your words, daddy-o
+label = A tag, cat
+button = A button to hit, daddy-o
+link = A link in the web, cat
+icon = A small symbol, daddy-o
+image = A picture on the wall, cat
+separator = A line between numbers
+spacer = Some room to breathe, daddy-o
+
+# ──────────────────────────────────────────────
+# Plural examples
+# ──────────────────────────────────────────────
+item_count = @count number(s)
+file_count = @count record(s)
+user_count = @count cat(s)
+record_count = @count entry(ies)
+error_count = @count wrong note(s)
+warning_count = @count heads-up(s)
+page_count = @count page(s)
+comment_count = @count note(s)
+message_count = @count message(s)
+notification_count = @count ping(s)
+
+# ──────────────────────────────────────────────
+# Irregular plurals
+# ──────────────────────────────────────────────
+person_count = @count cat
+person_count += @count cool cats
+child_count = @count young buck
+child_count += @count young bucks

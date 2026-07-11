@@ -1,0 +1,265 @@
+# en.hippy.i18n — Hippy / Peace & Love dialect for Masque i18n
+
+[locale]
+number_format = X,XXX.XX
+decimal_sep = .
+thousand_sep = ,
+date_format = DD/MM/YYYY
+time_format = HH:mm
+currency = $
+currency_pos = before
+list_sep = ,
+first_day_of_week = 0
+zero_is_plural = true
+text_dir = ltr
+
+[translations]
+
+# ──────────────────────────────────────────────
+# Dialog buttons
+# ──────────────────────────────────────────────
+ok = Far out
+cancel = That's a bummer
+yes = Right on
+no = No way, man
+apply = Lay it on me
+close = Peace out
+save = Keep it safe, baby
+save_as = Keep it safe as something new
+dont_save = Let it slip away
+discard = Let it go
+delete = Let it go, man
+remove = Pull it out
+edit = Tune it up
+copy = Make a copy, man
+paste = Stick it down
+cut = Snip it
+undo = Turn back the vibes
+redo = Run that groove again
+retry = Give it another whirl
+abort = Kill the vibe
+ignore = Leave it be, man
+continue_ = Keep on flowing
+finish = It's all good
+next = Onward, brother
+previous = Back to the groove
+back = Take it back
+forward = Move on ahead
+
+# ──────────────────────────────────────────────
+# File operations
+# ──────────────────────────────────────────────
+open = Crack it open
+new = Brand new, baby
+create = Create some magic
+import_ = Bring it in
+export = Send it out into the universe
+upload = Lift it up
+download = Bring it down
+browse = Wander through
+find = Seek and you shall find, man
+replace = Swap it out
+
+# ──────────────────────────────────────────────
+# Navigation
+# ──────────────────────────────────────────────
+home = Back to the commune
+refresh = Refresh the astral plane
+reload = Reload the vinyl
+search = Seek the wisdom
+help = Can you dig it?
+about = Who are we, man?
+preferences = Your cosmic vibes
+settings = Tune your setup
+exit = I'm splitting
+quit = I'm outta here, man
+
+# ──────────────────────────────────────────────
+# Form labels
+# ──────────────────────────────────────────────
+name = What's your name, brother?
+email = Your cosmic mail
+password = The secret word, man
+username = Your handle, brother
+subject = What's it about, man?
+message = Your message to the world
+comment = Drop some wisdom
+title = The title, man
+description = Lay it out, brother
+author = The wise one who wrote it
+date = What day is it, man?
+time = What time is it, brother?
+url = Your web address in the astral plane
+phone = Give me a ring, man
+address = Where you're at, brother
+city = Your town, man
+county = Your county
+country = Your country, brother
+postcode = Your postal code, man
+notes = Your notes, man
+
+# ──────────────────────────────────────────────
+# Form actions
+# ──────────────────────────────────────────────
+submit = Send it out there
+reset = Start fresh, man
+search_ = Seek the truth
+subscribe = Join the commune, man
+unsubscribe = Leave the commune
+register = Join the family
+login = Come on in, brother
+logout = Peace out, man
+sign_up = Sign up for the good vibes
+sign_in = Step inside, man
+forgot_password = Can't remember the secret word?
+
+# ──────────────────────────────────────────────
+# Status messages
+# ──────────────────────────────────────────────
+success = Far out, it worked!
+error = That's heavy, man
+warning = Hey man, watch out
+info = Here's the word, man
+loading = Give me a minute, man
+please_wait = Hang tight, brother
+done = It's all good
+saved = Kept safe, baby
+unsaved_changes = Some vibes aren't saved yet
+no_results = The universe is empty, man
+empty = Nothing here, man
+none = Nothin', brother
+all = Every last one, man
+selected = You picked it, brother
+
+# ──────────────────────────────────────────────
+# Data operations
+# ──────────────────────────────────────────────
+add = Bring more in, man
+update = Refresh the groove
+sort = Lay it all out, brother
+filter = Separate the wheat from the chaff
+group = Gather it together, man
+select_all = Pick 'em all, brother
+deselect_all = Let 'em all go
+expand = Expand the consciousness, man
+collapse = Bring it down to earth
+show = Lay it bare, brother
+hide = Put it in the mist
+enable = Turn it on, man
+disable = Turn it off, brother
+
+# ──────────────────────────────────────────────
+# Table / list
+# ──────────────────────────────────────────────
+row = A row of vibes
+column = A column of energy
+first = The first one, man
+last = The last one, brother
+page = A page in the cosmic book
+of = of
+total = All together now
+count = How many, man?
+items = Things, man
+rows = Rows of good vibes
+columns = Columns of energy
+no_data = The universe is empty, brother
+
+# ──────────────────────────────────────────────
+# View / layout
+# ──────────────────────────────────────────────
+zoom_in = Get closer to the vibes
+zoom_out = See the big picture, man
+full_screen = See it all, brother
+minimise = Make it small, man
+maximise = Let it grow, brother
+restore = Bring it back, man
+tabs = Tabs, man
+list_view = Lay it in a line
+grid_view = Lay it in a pattern, brother
+details = The deep details, man
+preview = A glimpse of what's coming
+
+# ──────────────────────────────────────────────
+# Text formatting
+# ──────────────────────────────────────────────
+bold = Bold vibes, man
+italic = Groovy slant, brother
+underline = Draw a line under it, man
+strikethrough = Cross it out, brother
+align_centre = Centre the energy, man
+align_left = Left-aligned, brother
+align_right = Right-aligned, man
+font = The typeface, brother
+font_size = How big are the letters, man?
+
+# ──────────────────────────────────────────────
+# Confirmation prompts
+# ──────────────────────────────────────────────
+are_you_sure = You sure about this, brother?
+confirm_delete = This is heavy, man — you wanna let it go?
+confirm_overwrite = This one already exists, man. Overwrite it?
+confirm_exit = You've got unsaved vibes, man. Leave anyway?
+confirm_cancel = Let it all go?
+
+# ──────────────────────────────────────────────
+# Time / date
+# ──────────────────────────────────────────────
+today = Right now, today, man
+yesterday = Back in yesterday's vibes
+tomorrow = Tomorrow's groovy day
+now = Right here, right now
+never = Never in this lifetime, man
+always = Always and forever, brother
+start = Kick it off, man
+end = The end of the road, brother
+
+# ──────────────────────────────────────────────
+# User / account
+# ──────────────────────────────────────────────
+profile = Your cosmic profile, man
+account = Your account at the commune
+admin = The head guru
+user = A fellow traveller, man
+guest = A passing stranger, brother
+role = Your role in the commune, man
+permissions = What you're allowed to do, brother
+logout_ = Peace out
+
+# ──────────────────────────────────────────────
+# Misc UI
+# ──────────────────────────────────────────────
+menu = The menu of vibes
+toolbar = The toolbar of peace
+sidebar = The side panel, man
+status_bar = The status bar of the commune
+tooltip = A little wisdom popup, man
+placeholder = A space for your words, brother
+label = A label, man
+button = A button to press, brother
+link = A link in the astral web
+icon = A groovy icon, man
+image = A picture, brother
+separator = A line of separation
+spacer = Some breathing room, man
+
+# ──────────────────────────────────────────────
+# Plural examples
+# ──────────────────────────────────────────────
+item_count = @count thing(s)
+file_count = @count file(s)
+user_count = @count fellow traveller(s)
+record_count = @count record(s)
+error_count = @count bummer(s)
+warning_count = @count heads-up(s)
+page_count = @count page(s)
+comment_count = @count piece(s) of wisdom
+message_count = @count message(s)
+notification_count = @count cosmic ping(s)
+
+# ──────────────────────────────────────────────
+# Irregular plurals
+# ──────────────────────────────────────────────
+person_count = @count soul
+person_count += @count beautiful souls
+child_count = @count little one
+child_count += @count little ones
