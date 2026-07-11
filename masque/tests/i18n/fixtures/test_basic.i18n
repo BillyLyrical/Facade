@@ -1,0 +1,15 @@
+# test_basic.i18n — basic key=value translations
+[locale]
+number_format = X,XXX.XX
+decimal_sep = .
+currency = £
+
+[translations]
+hello = Hello
+cancel = Cancel
+ok = OK
+item_count = @count item(s)
+person_count = @count person
+person_count += @count people
+child_count = @count child
+child_count += @count children

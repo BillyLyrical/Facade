@@ -1,0 +1,192 @@
+/* import.c */
+/* Parse .i18n files (key=value format) and load into SQLite store */
+
+#define _POSIX_C_SOURCE 200809L
+#include "import.h"
+#include "../../log.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <ctype.h>
+
+#define MAX_LINE 4096
+#define MAX_KEY  256
+#define MAX_VAL  2048
+
+/* --- UTF-8 validation --- */
+
+int i18n_validate_utf8(const char *buf, int len) {
+	const unsigned char *s = (const unsigned char *)buf;
+	int i = 0;
+	while (i < len) {
+		if (s[i] <= 0x7F) {
+			i++;
+		} else if ((s[i] & 0xE0) == 0xC0) {
+			if (i + 1 >= len || (s[i+1] & 0xC0) != 0x80) return -1;
+			i += 2;
+		} else if ((s[i] & 0xF0) == 0xE0) {
+			if (i + 2 >= len || (s[i+1] & 0xC0) != 0x80 || (s[i+2] & 0xC0) != 0x80) return -1;
+			i += 3;
+		} else if ((s[i] & 0xF8) == 0xF0) {
+			if (i + 3 >= len || (s[i+1] & 0xC0) != 0x80 || (s[i+2] & 0xC0) != 0x80 || (s[i+3] & 0xC0) != 0x80) return -1;
+			i += 4;
+		} else {
+			return -1;
+		}
+	}
+	return 0;
+}
+
+/* --- Line parsing --- */
+
+static char *trim(char *s) {
+	while (*s && isspace((unsigned char)*s)) s++;
+	char *end = s + strlen(s);
+	while (end > s && isspace((unsigned char)end[-1])) end--;
+	*end = '\0';
+	return s;
+}
+
+static int parse_line(const char *line, char *key_out, char *val_out, int *section) {
+	/* Skip blank lines and comments */
+	const char *p = line;
+	while (*p && isspace((unsigned char)*p)) p++;
+	if (*p == '\0' || *p == '#') return 0;
+
+	/* Section headers [locale] [translations] */
+	if (*p == '[') {
+		if (strstr(p, "[locale]")) *section = 0;
+		else if (strstr(p, "[translations]")) *section = 1;
+		return 0;
+	}
+
+	/* Only parse translations section */
+	if (*section != 1) return 0;
+
+	/* Find += first (irregular plural), then = (plain) */
+	const char *op = NULL;
+	int is_plural = 0;
+
+	const char *plus_eq = strstr(p, "+=");
+	const char *eq = strchr(p, '=');
+
+	if (plus_eq && (!eq || plus_eq < eq)) {
+		op = plus_eq;
+		is_plural = 1;
+	} else if (eq) {
+		op = eq;
+		is_plural = 0;
+	} else {
+		return -1;  /* no = found */
+	}
+
+	/* Extract key (trim whitespace) */
+	int klen = (int)(op - p);
+	while (klen > 0 && isspace((unsigned char)p[klen - 1])) klen--;
+	if (klen <= 0 || klen >= MAX_KEY) return -1;
+	memcpy(key_out, p, klen);
+	key_out[klen] = '\0';
+
+	/* Skip operator */
+	const char *val_start = op + (is_plural ? 2 : 1);
+
+	/* Extract value (trim whitespace, strip trailing newline) */
+	val_start = trim((char *)val_start);
+	int vlen = (int)strlen(val_start);
+	while (vlen > 0 && (val_start[vlen-1] == '\n' || val_start[vlen-1] == '\r')) vlen--;
+	if (vlen <= 0 || vlen >= MAX_VAL) return -1;
+	memcpy(val_out, val_start, vlen);
+	val_out[vlen] = '\0';
+
+	/* If plural (+=), append + to key for storage */
+	if (is_plural) {
+		int klen2 = klen;
+		key_out[klen2] = '+';
+		key_out[klen2 + 1] = '\0';
+	}
+
+	return 1;
+}
+
+/* --- Import --- */
+
+int i18n_import_file(masque_store_t *store, const char *path,
+                     const char *lang) {
+	FILE *f = fopen(path, "rb");
+	if (!f) {
+		log_error("i18n_import: cannot open %s", path);
+		return -1;
+	}
+
+	/* Read entire file for UTF-8 validation */
+	fseek(f, 0, SEEK_END);
+	long flen = ftell(f);
+	fseek(f, 0, SEEK_SET);
+	char *buf = malloc(flen + 1);
+	if (!buf) { fclose(f); return -1; }
+	fread(buf, 1, flen, f);
+	buf[flen] = '\0';
+	fclose(f);
+
+	/* Validate UTF-8 */
+	if (i18n_validate_utf8(buf, (int)flen) != 0) {
+		log_error("i18n_import: invalid UTF-8 in %s", path);
+		free(buf);
+		return -1;
+	}
+
+	/* Parse line by line */
+	int count = 0;
+	int section = -1;  /* -1 = before any section, 0 = locale, 1 = translations */
+	char key[MAX_KEY];
+	char val[MAX_VAL];
+	char *line = buf;
+	char *nl;
+
+	while (line && *line) {
+		nl = strchr(line, '\n');
+		if (nl) *nl = '\0';
+
+		int rc = parse_line(line, key, val, &section);
+		if (rc == 1) {
+			if (store_i18n_add(store, key, lang, val) == 0)
+				count++;
+			else
+				log_warn("i18n_import: failed to store %s = %s", key, val);
+		} else if (rc == -1) {
+			log_warn("i18n_import: malformed line: %s", line);
+		}
+
+		line = nl ? nl + 1 : NULL;
+	}
+
+	free(buf);
+	log_info("i18n_import: imported %d entries from %s", count, path);
+	return count;
+}
+
+/* --- Export --- */
+
+static void export_i18n_cb(const char *symbol, const char *lang,
+                           const char *output, void *ud) {
+	FILE *f = (FILE *)ud;
+	/* Check if this is a + form (irregular plural) */
+	int slen = (int)strlen(symbol);
+	if (slen > 0 && symbol[slen - 1] == '+') {
+		/* Strip trailing + for display */
+		fprintf(f, "%.*s += %s\n", slen - 1, symbol, output);
+	} else {
+		fprintf(f, "%s = %s\n", symbol, output);
+	}
+}
+
+int i18n_export_file(masque_store_t *store, const char *path,
+                     const char *lang) {
+	(void)store;
+	(void)lang;
+	(void)export_i18n_cb;
+
+	/* TODO: iterate i18n table for lang, write to file */
+	log_error("i18n_export: not yet implemented");
+	return -1;
+}

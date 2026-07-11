@@ -1,0 +1,10 @@
+# test_comments.i18n — tests comment and blank line handling
+
+[translations]
+# This is a comment
+hello = Hello
+
+# Another comment
+
+
+cancel = Cancel
