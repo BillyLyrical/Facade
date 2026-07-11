@@ -8,7 +8,7 @@
 A facade-side library that renders named bitmaps from theme rules.
 masqued sends colour, gradient, and filter definitions. The facade
 renders bitmaps locally. A texture is just an image to blit onto a
-surface. It doesn't define a widget.
+surface.
 
 ```
 masqued (broker)
@@ -124,8 +124,7 @@ plastic, rubber, paper_watercolor, glass_frosted, enamel_baked
 
 ### Composited textures (rendered)
 
-Built by combining primitives + materials + filters. Named bitmaps,
-not widget definitions:
+Built by combining primitives + materials + filters. Named bitmaps:
 
 ```
 button     = rounded_rect + gradient + drop_shadow
@@ -207,7 +206,7 @@ CLI for theme designers:
 
 ```bash
 masque-texture --theme mytheme.json --output textures/
-masque-texture --theme mytheme.json --widget button --state hover --preview
+masque-texture --theme mytheme.json --texture button --preview
 ```
 
 Same rendering engine as runtime. Designers preview theme packs
@@ -291,7 +290,7 @@ What's open:
 9. Load material textures from shipped assets (stb_image)
 10. Material + primitive compositing
 
-### Phase 4: Widget integration
+### Phase 4: Facade integration
 
 11. Integration with rapture and veneer
 12. Capability adaptation (GPU vs terminal)
