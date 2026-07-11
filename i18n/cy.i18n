@@ -1,0 +1,277 @@
+# cy.i18n — Cymraeg (Welsh) translations for Masque
+# This is the Welsh locale file (cy).
+
+[locale]
+number_format = X,XXX.XX
+decimal_sep = .
+thousand_sep = ,
+date_format = DD/MM/YYYY
+time_format = HH:mm
+currency = £
+currency_pos = before
+list_sep = ,
+first_day_of_week = 1
+zero_is_plural = false
+text_dir = ltr
+
+[translations]
+
+# ──────────────────────────────────────────────
+# Dialog buttons
+# ──────────────────────────────────────────────
+ok = Iawn
+cancel = Canslo
+yes = Ie
+no = Nac
+apply = Gweithredu
+close = Cau
+save = Cadw
+save_as = Cadw Fel
+dont_save = Peidio Cadw
+discard = Gwaredu
+delete = Dileu
+remove = Tynnu
+edit = Golygu
+copy = Copïo
+paste = Gludo
+cut = Torri
+undo = Dadwneud
+redo = Ailwneud
+retry = Ail-geisio
+abort = Terfynu
+ignore = Anwybyddu
+continue_ = Parhau
+finish = Gorffen
+next = Nesaf
+previous = Blaenorol
+back = Yn ôl
+forward = Ymlaen
+
+# ──────────────────────────────────────────────
+# File operations
+# ──────────────────────────────────────────────
+open = Agor
+new = Newydd
+create = Creu
+import_ = Mewnforio
+export = Allforio
+upload = Uwchlwytho
+download = Llwytho i lawr
+browse = Pori
+find = Canfod
+replace = Amnewid
+
+# ──────────────────────────────────────────────
+# Navigation
+# ──────────────────────────────────────────────
+home = Cartref
+refresh = Adnewyddu
+reload = Ail-lwytho
+search = Chwilio
+help = Cymorth
+about = Ynghylch
+preferences = Dewisiadau
+settings = Gosodiadau
+exit = Allan
+quit = Gorffen
+
+# ──────────────────────────────────────────────
+# Form labels
+# ──────────────────────────────────────────────
+name = Enw
+email = E-bost
+password = Cyfrinair
+username = Enw defnyddiwr
+subject = Pwnc
+message = Neges
+comment = Sylw
+title = Teitl
+description = Disgrifiad
+author = Awdur
+date = Dyddiad
+time = Amser
+url = URL
+phone = Ffôn
+address = Cyfeiriad
+city = Dinas
+county = Sir
+country = Gwlad
+postcode = Cod post
+notes = Nodiadau
+
+# ──────────────────────────────────────────────
+# Form actions
+# ──────────────────────────────────────────────
+submit = Cyflwyno
+reset = Ailosod
+search_ = Chwilio
+subscribe = Tanysgrifio
+unsubscribe = Dad-danysgrifio
+register = Cofrestru
+login = Mewngofnodi
+logout = Allgofnodi
+sign_up = Cofrestru
+sign_in = Mewngofnodi
+forgot_password = Wedi anghofio cyfrinair
+
+# ──────────────────────────────────────────────
+# Status messages
+# ──────────────────────────────────────────────
+success = Llwyddiant
+error = Gwall
+warning = Rhybudd
+info = Gwybodaeth
+loading = Llwytho
+please_wait = Arhoswch os gwelwch yn dda
+done = Wedi gorffen
+saved = Cadwyd
+unsaved_changes = Newidiadau heb eu cadw
+no_results = Dim canlyniadau
+empty = Gwag
+none = Dim
+all = Y cyfan
+selected = Wedi eu dewis
+
+# ──────────────────────────────────────────────
+# Data operations
+# ──────────────────────────────────────────────
+add = Ychwanegu
+update = Diweddaru
+sort = Trefnu
+filter = Hidlo
+group = Grwpio
+select_all = Dewis y cyfan
+deselect_all = Diddewis y cyfan
+expand = Ehangu
+collapse = Cwympo
+show = Dangos
+hide = Cuddio
+enable = Galluogi
+disable = Analluogi
+
+# ──────────────────────────────────────────────
+# Table / list
+# ──────────────────────────────────────────────
+row = Rhes
+column = Colofn
+first = Cyntaf
+last = Olaf
+page = Tudalen
+of = o
+total = Cyfanswm
+count = Cyfrif
+items = Eitemau
+rows = Rhesi
+columns = Colofnau
+no_data = Dim data
+
+# ──────────────────────────────────────────────
+# View / layout
+# ──────────────────────────────────────────────
+zoom_in = Chwyddo i mewn
+zoom_out = Chwyddo allan
+full_screen = Sgrin lawn
+minimise = Lleihau
+maximise = Mwyhau
+restore = Adfer
+tabs = Tabiau
+list_view = Golwg rhestr
+grid_view = Golwg grid
+details = Manylion
+preview = Rhagolwg
+
+# ──────────────────────────────────────────────
+# Text formatting
+# ──────────────────────────────────────────────
+bold = Trwm
+italic = Italeg
+underline = Tanlinellu
+strikethrough = Trwynlinellu
+align_left = Alinio i'r chwith
+align_centre = Alinio i'r canol
+align_right = Alinio i'r dde
+font = Ffont
+font_size = Maint y ffont
+
+# ──────────────────────────────────────────────
+# Confirmation prompts
+# ──────────────────────────────────────────────
+are_you_sure = Ydych chi'n siŵr?
+confirm_delete = Ydych chi'n siŵr eich bod am ddileu hyn?
+confirm_overwrite = Mae'r ffeil hon eisoes yn bodoli. Ysgrifennu drosodd?
+confirm_exit = Mae gennych chi newidiadau heb eu cadw. Gorffen beth bynnag?
+confirm_cancel = Gwaredu newidiadau?
+
+# ──────────────────────────────────────────────
+# Time / date
+# ──────────────────────────────────────────────
+today = Heddiw
+yesterday = Ddoe
+tomorrow = Yfory
+now = Nawr
+never = Byth
+always = Bob amser
+start = Dechrau
+end = Diwedd
+
+# ──────────────────────────────────────────────
+# User / account
+# ──────────────────────────────────────────────
+profile = Proffil
+account = Cyfrif
+admin = Gweinydd
+user = Defnyddiwr
+guest = Gwestai
+role = Rôl
+permissions = Caniatâu
+logout_ = Allgofnodi
+
+# ──────────────────────────────────────────────
+# Misc UI
+# ──────────────────────────────────────────────
+menu = Dewislen
+toolbar = Bar offer
+sidebar = Bar ochr
+status_bar = Bar statws
+tooltip = Crynodeb
+placeholder = Daliwr lle
+label = Label
+button = Botwm
+link = Cyswllt
+icon = Eicon
+image = Delwedd
+separator = Gwahanydd
+spacer = Gwahanwr gofod
+
+# ──────────────────────────────────────────────
+# Plural examples — Welsh uses singular after
+# numerals, so singular = plural for count nouns
+# ──────────────────────────────────────────────
+item_count = @count eitem
+item_count += @count eitem
+file_count = @count ffeil
+file_count += @count ffeil
+user_count = @count defnyddiwr
+user_count += @count defnyddiwr
+record_count = @count cofnod
+record_count += @count cofnod
+error_count = @count gwall
+error_count += @count gwall
+warning_count = @count rhybudd
+warning_count += @count rhybudd
+page_count = @count tudalen
+page_count += @count tudalen
+comment_count = @count sylw
+comment_count += @count sylw
+message_count = @count neges
+message_count += @count neges
+notification_count = @count hysbysiad
+notification_count += @count hysbysiad
+
+# ──────────────────────────────────────────────
+# Irregular plurals — = is base/singular, += is plural
+# ──────────────────────────────────────────────
+person_count = @count person
+person_count += @count person
+child_count = @count plentyn
+child_count += @count plentyn
