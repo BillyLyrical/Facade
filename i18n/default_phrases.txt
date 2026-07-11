@@ -260,9 +260,9 @@ message_count = @count message(s)
 notification_count = @count notification(s)
 
 # ──────────────────────────────────────────────
-# Irregular plurals — both use +=, parser stores first as base, second as key+
+# Irregular plurals — = is base/singular, += is irregular plural
 # ──────────────────────────────────────────────
-person_count += @count person
+person_count = @count person
 person_count += @count people
-child_count += @count child
+child_count = @count child
 child_count += @count children
