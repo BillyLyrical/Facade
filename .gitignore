@@ -17,3 +17,9 @@ test_bind_face
 test_cbind
 test_ipc
 tests/tmp/
+
+# Test binaries
+masque/tests/**/*_test
+masque/tests/**/test_*
+masque/src/polyglot/polyglot
+masque/src/config/config_test
