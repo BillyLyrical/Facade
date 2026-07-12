@@ -58,6 +58,7 @@
 #define STYLE_DIALECT_MASQUE_KV 1
 #define STYLE_DIALECT_CSS       2
 #define STYLE_DIALECT_QSS       3
+#define STYLE_DIALECT_COUNT     4
 
 /* --- Admin commands (BIND socket, admin-only) --- */
 #define MSG_CMD_ADD_BLUEPRINT      50

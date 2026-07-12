@@ -162,6 +162,12 @@ int masque_face_hello(masque_face_conn_t *f, const char *listen_uri) {
 
 	if (append_str(&extra, &extra_len, listen_uri) < 0) { free(extra); return MASQUE_FACE_ERR_NOMEM; }
 
+	/* Append style dialect priorities */
+	if (append_u8(&extra, &extra_len, f->style_dialect_count) < 0) { free(extra); return MASQUE_FACE_ERR_NOMEM; }
+	for (uint8_t i = 0; i < f->style_dialect_count; i++) {
+		if (append_u8(&extra, &extra_len, f->style_dialects[i]) < 0) { free(extra); return MASQUE_FACE_ERR_NOMEM; }
+	}
+
 	uint32_t msg_len = 0;
 	uint8_t *msg = build_msg(MSG_FACE_HELLO, 0, extra, extra_len, &msg_len);
 	free(extra);
@@ -217,6 +223,20 @@ int masque_face_set_capabilities(masque_face_conn_t *f,
 	f->cap_props = prop_count > 0 ? malloc(prop_count * sizeof(uint32_t)) : NULL;
 	if (prop_count > 0 && !f->cap_props) return MASQUE_FACE_ERR_NOMEM;
 	if (f->cap_props) memcpy(f->cap_props, props, prop_count * sizeof(uint32_t));
+
+	return 0;
+}
+
+/* --- Style dialect priorities --- */
+
+int masque_face_set_style_dialects(masque_face_conn_t *f,
+                                   const uint8_t *dialects, uint8_t count) {
+	if (!f) return MASQUE_FACE_ERR_CONN;
+	if (count > STYLE_DIALECT_COUNT) count = STYLE_DIALECT_COUNT;
+
+	f->style_dialect_count = count;
+	for (uint8_t i = 0; i < count; i++)
+		f->style_dialects[i] = dialects[i];
 
 	return 0;
 }

@@ -53,6 +53,10 @@ struct masque_face_client {
 	uint32_t *cap_props;
 	uint32_t  cap_prop_count;
 
+	/* Style dialect priorities (highest first) */
+	uint8_t   style_dialects[STYLE_DIALECT_COUNT];
+	uint8_t   style_dialect_count;
+
 	face_surface_t surfaces[FACE_MAX_SURFACES];
 	uint32_t surface_count;
 	face_surface_t *surface_hash[FACE_SURFACE_HASH_SIZE];

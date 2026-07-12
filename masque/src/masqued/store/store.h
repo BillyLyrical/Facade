@@ -92,6 +92,14 @@ void store_pref_foreach(masque_store_t *s, const char *facade_id,
 
 int store_facade_set_default(masque_store_t *s, const char *id);
 
+/* Style preferences */
+int store_style_set(masque_store_t *s, const char *facade_id,
+                    const char *app_identity, const char *stylesheet_path);
+int store_style_get(masque_store_t *s, const char *facade_id,
+                    const char *app_identity, char *path_out, int path_cap);
+int store_style_remove(masque_store_t *s, const char *facade_id,
+                       const char *app_identity);
+
 typedef void (*language_foreach_fn)(const char *lang, void *ud);
 void store_language_foreach(masque_store_t *s, language_foreach_fn fn, void *ud);
 

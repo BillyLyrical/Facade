@@ -411,16 +411,23 @@ static int resolve_and_send_surface(masqued_t *m, masque_session_t *s,
 	/* Assign surface ID */
 	s->surface_id = m->next_surface_id++;
 
-	/* Build masque-kv stylesheet from config */
+	/* Resolve stylesheet: DB style_prefs → global masque-kv fallback */
 	int has_style = 0;
 	uint8_t style_dialect = STYLE_DIALECT_NONE;
 	char *style_text = NULL;
 	uint32_t style_len = 0;
 
-	if (m->config && m->config->facade_style && m->config->facade_style[0]) {
-		style_text = strdup(m->config->facade_style);
+	const char *bp_dir = m->config ? m->config->blueprint_dir : NULL;
+	const char *global_style = (m->config && m->config->facade_style &&
+	                            m->config->facade_style[0]) ? m->config->facade_style : NULL;
+
+	style_text = bp_resolve_stylesheet(m->store, s->app_identity,
+	                                    f->face_type,
+	                                    f->style_dialects, f->style_dialect_count,
+	                                    global_style, &style_dialect);
+
+	if (style_text && style_text[0]) {
 		style_len = (uint32_t)strlen(style_text);
-		style_dialect = STYLE_DIALECT_MASQUE_KV;
 		has_style = 1;
 	}
 
@@ -496,6 +503,17 @@ int masqued_handle_face_hello(masqued_t *m, int handle,
 	f->face_handle = handle;
 	f->face_uri = strdup(uri);
 	f->ref_count++;
+
+	/* Parse style dialect priorities (optional, after URI) */
+	if (off + 1 <= len) {
+		f->style_dialect_count = payload[off++];
+		if (f->style_dialect_count > 4) f->style_dialect_count = 4;
+		for (uint8_t i = 0; i < f->style_dialect_count && off < len; i++)
+			f->style_dialects[i] = payload[off++];
+		log_debug("FACE_HELLO: session %u face dialects [%d,%d,%d,%d] count=%d",
+		          s->id, f->style_dialects[0], f->style_dialects[1],
+		          f->style_dialects[2], f->style_dialects[3], f->style_dialect_count);
+	}
 
 	s->face_idx = (uint32_t)(f - m->faces);
 

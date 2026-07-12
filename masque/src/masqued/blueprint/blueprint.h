@@ -60,4 +60,14 @@ const char *bp_pref_get(const char *blueprint_dir, const char *app_identity,
                         masque_store_t *store, const char *facade_id,
                         const char *key);
 
+/* Resolve stylesheet for a session.
+ * Checks style_prefs DB, reads file, determines dialect from extension.
+ * Returns malloc'd style text (caller frees), or NULL.
+ * dialect_out receives the style dialect constant. */
+char *bp_resolve_stylesheet(masque_store_t *store, const char *app_identity,
+                            const char *facade_type,
+                            const uint8_t *facade_dialects, uint8_t dialect_count,
+                            const char *global_style,
+                            uint8_t *dialect_out);
+
 #endif /* MASQUE_BLUEPRINT_H */

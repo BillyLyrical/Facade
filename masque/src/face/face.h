@@ -48,6 +48,13 @@ MASQUE_API int masque_face_set_capabilities(masque_face_conn_t *f,
                                    const uint32_t *widgets, uint32_t widget_count,
                                    const uint32_t *props, uint32_t prop_count);
 
+/* --- Style dialect priorities --- */
+/* Set preferred style dialects in priority order (highest first).
+ * Example: masque_face_set_style_dialects(f, [STYLE_DIALECT_CSS, STYLE_DIALECT_MASQUE_KV], 2)
+ * means "give me CSS if available, else masque-kv". */
+MASQUE_API int masque_face_set_style_dialects(masque_face_conn_t *f,
+                                   const uint8_t *dialects, uint8_t count);
+
 /* --- Surface info --- */
 MASQUE_API void *masque_face_surface_data(const masque_face_conn_t *f, uint16_t surface_id);
 MASQUE_API int   masque_face_surface_active(const masque_face_conn_t *f, uint16_t surface_id);

@@ -195,6 +195,14 @@ masque_store_t *store_open(const char *db_path) {
 		")");
 
 	exec_sql(s->db,
+		"CREATE TABLE IF NOT EXISTS style_prefs ("
+		"  facade_id TEXT NOT NULL,"
+		"  app_identity TEXT,"
+		"  stylesheet_path TEXT NOT NULL,"
+		"  PRIMARY KEY (facade_id, app_identity)"
+		")");
+
+	exec_sql(s->db,
 		"CREATE TABLE IF NOT EXISTS broker_config ("
 		"  key TEXT PRIMARY KEY,"
 		"  value TEXT NOT NULL"
@@ -799,6 +807,60 @@ int store_facade_set_default(masque_store_t *s, const char *id) {
 		"UPDATE facades SET is_default = 1 WHERE id = ?", -1, &stmt, NULL);
 	if (rc != SQLITE_OK) return -1;
 	sqlite3_bind_text(stmt, 1, id, -1, SQLITE_STATIC);
+	rc = sqlite3_step(stmt);
+	sqlite3_finalize(stmt);
+	return rc == SQLITE_DONE ? 0 : -1;
+}
+
+/* --- Style preferences --- */
+
+int store_style_set(masque_store_t *s, const char *facade_id,
+                    const char *app_identity, const char *stylesheet_path) {
+	sqlite3_stmt *stmt;
+	int rc = sqlite3_prepare_v2(s->db,
+		"INSERT OR REPLACE INTO style_prefs "
+		"(facade_id, app_identity, stylesheet_path) VALUES (?, ?, ?)",
+		-1, &stmt, NULL);
+	if (rc != SQLITE_OK) return -1;
+	sqlite3_bind_text(stmt, 1, facade_id, -1, SQLITE_STATIC);
+	sqlite3_bind_text(stmt, 2, app_identity, -1, SQLITE_STATIC);
+	sqlite3_bind_text(stmt, 3, stylesheet_path, -1, SQLITE_STATIC);
+	rc = sqlite3_step(stmt);
+	sqlite3_finalize(stmt);
+	return rc == SQLITE_DONE ? 0 : -1;
+}
+
+int store_style_get(masque_store_t *s, const char *facade_id,
+                    const char *app_identity, char *path_out, int path_cap) {
+	sqlite3_stmt *stmt;
+	/* Try app-specific first, then global (NULL identity) */
+	int rc = sqlite3_prepare_v2(s->db,
+		"SELECT stylesheet_path FROM style_prefs "
+		"WHERE facade_id = ? AND (app_identity = ? OR app_identity IS NULL) "
+		"ORDER BY app_identity DESC NULLS LAST LIMIT 1",
+		-1, &stmt, NULL);
+	if (rc != SQLITE_OK) return -1;
+	sqlite3_bind_text(stmt, 1, facade_id, -1, SQLITE_STATIC);
+	sqlite3_bind_text(stmt, 2, app_identity, -1, SQLITE_STATIC);
+	int found = 0;
+	if (sqlite3_step(stmt) == SQLITE_ROW) {
+		const char *path = (const char *)sqlite3_column_text(stmt, 0);
+		if (path && path_out) { strncpy(path_out, path, path_cap - 1); path_out[path_cap - 1] = '\0'; }
+		found = 1;
+	}
+	sqlite3_finalize(stmt);
+	return found;
+}
+
+int store_style_remove(masque_store_t *s, const char *facade_id,
+                       const char *app_identity) {
+	sqlite3_stmt *stmt;
+	int rc = sqlite3_prepare_v2(s->db,
+		"DELETE FROM style_prefs WHERE facade_id = ? AND app_identity = ?",
+		-1, &stmt, NULL);
+	if (rc != SQLITE_OK) return -1;
+	sqlite3_bind_text(stmt, 1, facade_id, -1, SQLITE_STATIC);
+	sqlite3_bind_text(stmt, 2, app_identity, -1, SQLITE_STATIC);
 	rc = sqlite3_step(stmt);
 	sqlite3_finalize(stmt);
 	return rc == SQLITE_DONE ? 0 : -1;

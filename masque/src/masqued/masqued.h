@@ -51,6 +51,8 @@ struct masque_face {
 	int             face_handle;    /* ipc_server client handle on FACE socket */
 	char           *face_uri;       /* FACE's UDS path */
 	uint32_t        ref_count;      /* sessions using this FACE */
+	uint8_t         style_dialects[4]; /* preferred style dialects, highest first */
+	uint8_t         style_dialect_count;
 };
 
 /* --- Masqued (daemon state) --- */

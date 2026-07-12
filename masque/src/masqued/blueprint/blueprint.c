@@ -283,3 +283,68 @@ const char *bp_pref_get(const char *blueprint_dir, const char *app_identity,
 
 	return NULL;
 }
+
+/* --- Stylesheet resolution --- */
+
+static uint8_t dialect_from_ext(const char *path) {
+	const char *ext = strrchr(path, '.');
+	if (!ext) return STYLE_DIALECT_NONE;
+	if (strcmp(ext, ".css") == 0) return STYLE_DIALECT_CSS;
+	if (strcmp(ext, ".qss") == 0) return STYLE_DIALECT_QSS;
+	if (strcmp(ext, ".mkv") == 0) return STYLE_DIALECT_MASQUE_KV;
+	return STYLE_DIALECT_NONE;
+}
+
+static int dialect_in_list(uint8_t dialect, const uint8_t *list, uint8_t count) {
+	for (uint8_t i = 0; i < count; i++) {
+		if (list[i] == dialect) return 1;
+	}
+	return 0;
+}
+
+char *bp_resolve_stylesheet(masque_store_t *store, const char *app_identity,
+                            const char *facade_type,
+                            const uint8_t *facade_dialects, uint8_t dialect_count,
+                            const char *global_style,
+                            uint8_t *dialect_out) {
+	if (dialect_out) *dialect_out = STYLE_DIALECT_NONE;
+
+	/* 1. Check style_prefs DB (app-specific, then global) */
+	char path[1024] = {0};
+	if (store && facade_type) {
+		if (store_style_get(store, facade_type, app_identity, path, sizeof(path)) == 0 && path[0]) {
+			uint8_t dialect = dialect_from_ext(path);
+			if (dialect_count == 0 || dialect_in_list(dialect, facade_dialects, dialect_count)) {
+				FILE *f = fopen(path, "r");
+				if (f) {
+					fseek(f, 0, SEEK_END);
+					long fsize = ftell(f);
+					fseek(f, 0, SEEK_SET);
+					if (fsize > 0) {
+						char *text = malloc(fsize + 1);
+						if (text) {
+							size_t n = fread(text, 1, fsize, f);
+							text[n] = '\0';
+							fclose(f);
+							if (dialect_out) *dialect_out = dialect;
+							log_debug("BLUEPRINT: stylesheet from DB: %s (dialect=%d)", path, dialect);
+							return text;
+						}
+					}
+					fclose(f);
+				}
+			}
+			log_debug("BLUEPRINT: DB stylesheet dialect %d not in facade priority list", dialect);
+		}
+	}
+
+	/* 2. Fall back to global masque-kv style */
+	if (global_style && global_style[0]) {
+		if (dialect_count == 0 || dialect_in_list(STYLE_DIALECT_MASQUE_KV, facade_dialects, dialect_count)) {
+			if (dialect_out) *dialect_out = STYLE_DIALECT_MASQUE_KV;
+			return strdup(global_style);
+		}
+	}
+
+	return NULL;
+}
