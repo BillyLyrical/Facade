@@ -23,12 +23,16 @@ Every app gets a directory under `~/.masque/` keyed by its computed identity:
 │   │   ├── i18n/
 │   │   │   ├── app.i18n           # developer's translations (multi-lang)
 │   │   │   └── my_very_own.i18n   # user's personal overrides for this app
-│   │   ├── styles/           # per-app masque-kv stylesheets
 │   │   └── cache/            # parsed trees, compiled styles
 │   ├── chieftan=56423/
 │   │   └── ...
 │   └── calculator=abc12/
 │       └── ...
+├── style/                    # central stylesheet repository (by type)
+│   ├── masque-kv/            # generic key=value
+│   ├── gtk3/                 # GTK CSS
+│   ├── qt/                   # Qt Style Sheets
+│   └── css/                  # HTML/CSS
 ├── i18n/                     # personal/global translation overrides
 │   └── my_very_own.i18n      # user's own translations (all languages)
 ├── db/
@@ -128,7 +132,6 @@ The app directory holds **per-app, file-oriented, versionable** data:
 | `config` | Per-app key-value overrides | Editable by user, versionable |
 | `i18n/app.i18n` | App translation source (multi-lang) | Developer-authored, portable |
 | `i18n/my_very_own.i18n` | Personal overrides for this app | User-authored, app-scoped |
-| `styles/` | Per-app masque-kv stylesheets | App-local styling |
 | `cache/` | Parsed trees, compiled styles | Regenerable, disposable |
 
 ### Personal Overrides (`~/.masque/i18n/`)
@@ -210,11 +213,38 @@ Lookup: `SELECT output_string FROM i18n_resolved WHERE symbol=? AND language=? A
 
 ### Styles
 
+Stylesheets are stored centrally by type, not per-app:
+
 ```
-1. App styles (apps/{identity}/styles/)
-2. Global [facade] config (~/.masque/config)
-3. Built-in defaults
+~/.masque/style/
+├── masque-kv/           # generic key=value stylesheets
+│   ├── default.mkv
+│   └── modern.mkv
+├── gtk3/                # GTK CSS stylesheets
+│   ├── dark.css
+│   └── light.css
+├── qt/                  # Qt Style Sheets
+│   └── fusion.qss
+└── css/                 # HTML/CSS stylesheets
+    └── minimal.css
 ```
+
+The user chooses which stylesheet goes with which facade (+ optionally which app).
+This mapping is stored in the DB `style_prefs` table:
+
+```sql
+CREATE TABLE style_prefs (
+    facade_id TEXT NOT NULL,
+    app_identity TEXT,          -- NULL = global (all apps), otherwise app-specific
+    stylesheet_path TEXT NOT NULL,
+    PRIMARY KEY (facade_id, app_identity)
+);
+```
+
+Resolution order:
+1. Per-app style for this facade (app_identity set)
+2. Global style for this facade (app_identity IS NULL)
+3. Facade's built-in default
 
 ## Config Format
 

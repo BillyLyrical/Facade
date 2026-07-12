@@ -36,45 +36,6 @@ char *bp_compute_identity(const char *app_name, int app_pid) {
 		log_warn("BLUEPRINT: cannot read /proc/%d/exe", app_pid);
 	return NULL;
 }
-
-/* --- App styles --- */
-
-char *bp_read_app_styles(const char *blueprint_dir, const char *app_identity,
-                         const char *global_style) {
-	if (!blueprint_dir || !app_identity) return NULL;
-
-	char path[1024];
-	snprintf(path, sizeof(path), "%s/%s/styles/app.mkv", blueprint_dir, app_identity);
-
-	FILE *f = fopen(path, "r");
-	if (!f) return NULL;
-
-	fseek(f, 0, SEEK_END);
-	long fsize = ftell(f);
-	fseek(f, 0, SEEK_SET);
-	if (fsize <= 0) { fclose(f); return NULL; }
-
-	/* App styles come first (higher priority), global styles after */
-	int g_len = global_style ? strlen(global_style) : 0;
-	int total = fsize + g_len + 1;
-	char *merged = malloc(total);
-	if (!merged) { fclose(f); return NULL; }
-
-	/* Read app styles into beginning */
-	size_t n = fread(merged, 1, fsize, f);
-	fclose(f);
-	merged[n] = '\0';
-
-	/* Append global styles after */
-	if (g_len > 0) {
-		memcpy(merged + n, global_style, g_len);
-		merged[n + g_len] = '\0';
-	}
-
-	log_debug("BLUEPRINT: loaded app styles from %s (%ld bytes, merged with %d bytes global)",
-	          path, fsize, g_len);
-	return merged;
-}
 	real_path[n] = '\0';
 
 	/* Hash the path and format as "name=hash[0:8]" */
