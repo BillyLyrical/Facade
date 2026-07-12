@@ -1,13 +1,13 @@
 /* session.c */
 /* Session lifecycle: create, track, destroy */
 
-#include "masqued.h"
-#include "internal.h"
-#include "spawn.h"
-#include "blueprint/blueprint.h"
-#include "../log.h"
-#include "../masqued/parse/parser.h"
-#include "i18n/i18n.h"
+#include "../masqued.h"
+#include "../internal.h"
+#include "../spawn.h"
+#include "../blueprint/blueprint.h"
+#include "../../log.h"
+#include "../parse/parser.h"
+#include "../i18n/i18n.h"
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>

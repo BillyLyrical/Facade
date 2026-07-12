@@ -27,14 +27,4 @@ int       msg_send(ipc_server_t *srv, int handle, msg_buf_t *m);
 /* String reader from payload */
 const char *read_str(const uint8_t *payload, uint16_t len, uint16_t *offset);
 
-/* Session management (session.c) */
-masque_session_t *session_alloc(masqued_t *m);
-masque_session_t *session_find(masqued_t *m, uint32_t id);
-masque_session_t *session_find_by_handle(masqued_t *m, int handle);
-void              session_free(masque_session_t *s);
-
-/* FACE management (session.c) */
-masque_face_t *face_find(masqued_t *m, const char *face_type);
-masque_face_t *face_alloc(masqued_t *m);
-
 #endif /* MASQUED_INTERNAL_H */

@@ -3,6 +3,7 @@
 
 #include "masqued.h"
 #include "internal.h"
+#include "session/session.h"
 #include "admin/admin.h"
 #include "../log.h"
 #include <stdlib.h>

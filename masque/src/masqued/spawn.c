@@ -4,6 +4,7 @@
 #define _POSIX_C_SOURCE 199309L
 #include "spawn.h"
 #include "internal.h"
+#include "session/session.h"
 #include "../log.h"
 #include <stdlib.h>
 #include <string.h>
