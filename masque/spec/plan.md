@@ -233,7 +233,7 @@ italic, strikethrough, muted, heft) is one batch: map each to its
 Pango/Qt/wxWidgets equivalent. In veneer, each property is a handler
 function + one jump table entry. Half a day's work.
 
-### Hints are for things that don't matter
+### Hints are for things that aren't important
 
 Hints remain useful for **facade-specific cosmetic tokens** that don't
 map to universal semantics: `"flat"`, `"toolbar"`, `"panel-dark"`,
