@@ -382,3 +382,15 @@ Window[
   ]
 ]
 ```
+
+## Adding Widgets and Properties
+
+Widget and property definitions live in `masque/spec/Widgets.d/` and `masque/spec/properties.d/`. The generated files (`widgets.master`, `properties.master`, `opcodes.h`, `lookups.c`) are derived — **never edit them directly**.
+
+```bash
+cd masque/
+perl tools/make_master_spec.pl   # regenerates .master and .gperf from .d/ dirs
+perl tools/compile_spec.pl       # regenerates opcodes.h and lookups.c
+```
+
+See `masque/spec/plan.md` for the full pipeline documentation.

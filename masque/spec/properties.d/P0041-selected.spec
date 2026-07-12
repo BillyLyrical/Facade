@@ -7,4 +7,4 @@ Property(
 
 ### About
 
-Currently selected value for ComboBox.
+Currently selected value. For ComboBox, the selected option index. For Notebook, the active page index (0-based).

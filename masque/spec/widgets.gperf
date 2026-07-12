@@ -36,3 +36,5 @@ toolbar, 26
 toolitem, 27
 statusbar, 28
 grid, 29
+filepicker, 30
+dialog, 31

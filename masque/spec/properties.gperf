@@ -57,3 +57,5 @@ expandable, 39
 tab_position, 40
 selected, 41
 margin, 42
+filter, 46
+send_mode, 47
