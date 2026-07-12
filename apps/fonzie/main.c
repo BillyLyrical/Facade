@@ -8,6 +8,9 @@
 #include <signal.h>
 #include <unistd.h>
 #include <poll.h>
+#include <dirent.h>
+#include <strings.h>
+#include <fontconfig/fontconfig.h>
 
 #include "../../masque/src/bind/bind.h"
 #include "../../masque/src/com/wire.h"
@@ -22,6 +25,165 @@ static const char *FONT_TYPES[] = {
     "cursive", "led", "pixel", "system"
 };
 #define FONT_TYPE_COUNT 9
+
+/* Font info */
+typedef struct {
+    char path[512];
+    char family[128];
+    char style[64];
+} font_info_t;
+
+typedef struct {
+    font_info_t *items;
+    int count;
+    int capacity;
+} font_list_t;
+
+static void font_list_grow(font_list_t *list) {
+    if (list->count < list->capacity) return;
+    int cap = list->capacity ? list->capacity * 2 : 64;
+    list->items = realloc(list->items, cap * sizeof(font_info_t));
+    list->capacity = cap;
+}
+
+static void font_list_free(font_list_t *list) {
+    if (list) { free(list->items); free(list); }
+}
+
+static char *get_font_dirs_path(void);
+
+static int has_ext(const char *name, const char *ext) {
+    size_t nlen = strlen(name);
+    size_t elen = strlen(ext);
+    if (nlen <= elen) return 0;
+    return strcasecmp(name + nlen - elen, ext) == 0;
+}
+
+static void font_list_scan_system(font_list_t *list) {
+    FcInit();
+    FcPattern *pattern = FcPatternCreate();
+    FcObjectSet *os = FcObjectSetBuild(FC_FILE, FC_FAMILY, FC_STYLE, NULL);
+    FcFontSet *fs = FcFontList(NULL, pattern, os);
+
+    if (fs) {
+        for (int i = 0; i < fs->nfont; i++) {
+            FcChar8 *file = NULL;
+            FcChar8 *family = NULL;
+            FcChar8 *style = NULL;
+            FcPatternGetString(fs->fonts[i], FC_FILE, 0, &file);
+            FcPatternGetString(fs->fonts[i], FC_FAMILY, 0, &family);
+            FcPatternGetString(fs->fonts[i], FC_STYLE, 0, &style);
+            if (!file) continue;
+
+            font_list_grow(list);
+            font_info_t *f = &list->items[list->count];
+            snprintf(f->path, sizeof(f->path), "%s", file);
+            snprintf(f->family, sizeof(f->family), "%s", family ? (const char *)family : "Unknown");
+            snprintf(f->style, sizeof(f->style), "%s", style ? (const char *)style : "Regular");
+            list->count++;
+        }
+        FcFontSetDestroy(fs);
+    }
+    FcPatternDestroy(pattern);
+    FcObjectSetDestroy(os);
+}
+
+static void font_list_scan_dir(font_list_t *list, const char *dir) {
+    DIR *d = opendir(dir);
+    if (!d) return;
+    struct dirent *ent;
+    while ((ent = readdir(d)) != NULL) {
+        if (!has_ext(ent->d_name, ".ttf") && !has_ext(ent->d_name, ".otf"))
+            continue;
+        char path[512];
+        snprintf(path, sizeof(path), "%s/%s", dir, ent->d_name);
+        font_list_grow(list);
+        font_info_t *f = &list->items[list->count];
+        snprintf(f->path, sizeof(f->path), "%s", path);
+        snprintf(f->family, sizeof(f->family), "%s", ent->d_name);
+        f->style[0] = '\0';
+        list->count++;
+    }
+    closedir(d);
+}
+
+static int name_contains(const char *haystack, const char *needle) {
+    return strcasestr(haystack, needle) != NULL;
+}
+
+static const char *font_classify(const char *family, const char *style) {
+    char buf[256];
+    snprintf(buf, sizeof(buf), "%s %s", family ? family : "", style ? style : "");
+    if (name_contains(buf, "Mono") || name_contains(buf, "Console") || name_contains(buf, "Code"))
+        return "mono";
+    if (name_contains(buf, "LCD") || name_contains(buf, "LED") || name_contains(buf, "Segment"))
+        return "led";
+    if (name_contains(buf, "Pixel") || name_contains(buf, "Bitmap") || name_contains(buf, "8x8"))
+        return "pixel";
+    if (name_contains(buf, "Script") || name_contains(buf, "Cursive") || name_contains(buf, "Hand"))
+        return "cursive";
+    if (name_contains(buf, "Small") || name_contains(buf, "Compact") || name_contains(buf, "Thin"))
+        return "small";
+    if (name_contains(buf, "Serif"))
+        return "serif";
+    return "sans";
+}
+
+static void do_font_scan(void) {
+    font_list_t *list = calloc(1, sizeof(*list));
+    if (!list) return;
+
+    /* Scan system fonts */
+    font_list_scan_system(list);
+    log_info("fonzie: scanned %d system fonts", list->count);
+
+    /* Scan user font directories */
+    char *path = get_font_dirs_path();
+    FILE *f = fopen(path, "r");
+    if (f) {
+        char line[512];
+        while (fgets(line, sizeof(line), f)) {
+            size_t len = strlen(line);
+            while (len > 0 && (line[len-1] == '\n' || line[len-1] == '\r'))
+                line[--len] = '\0';
+            if (len == 0) continue;
+            font_list_scan_dir(list, line);
+        }
+        fclose(f);
+    }
+    log_info("fonzie: total %d fonts after user dirs", list->count);
+
+    /* Group by type and send to UI */
+    for (int t = 0; t < FONT_TYPE_COUNT; t++) {
+        const char *type = FONT_TYPES[t];
+        char opts[4096];
+        int pos = 0;
+
+        for (int i = 0; i < list->count; i++) {
+            const char *classified = font_classify(list->items[i].family, list->items[i].style);
+            if (strcmp(classified, type) != 0) continue;
+
+            /* Format: "Family (Style)" */
+            char label[256];
+            if (list->items[i].style[0])
+                snprintf(label, sizeof(label), "%s (%s)", list->items[i].family, list->items[i].style);
+            else
+                snprintf(label, sizeof(label), "%s", list->items[i].family);
+
+            int w = snprintf(opts + pos, sizeof(opts) - pos, "%s,", label);
+            if (w > 0 && pos + w < (int)sizeof(opts)) pos += w;
+        }
+
+        if (pos > 0) opts[--pos] = '\0';
+
+        char vname[64];
+        snprintf(vname, sizeof(vname), "font_%s", type);
+        if (g_surface_id && bind)
+            masque_bind_send_var_string(bind, vname, opts);
+    }
+
+    font_list_free(list);
+}
 
 /* Current selections (from ComboBox signals) */
 static char g_selected_type[32] = "";
@@ -209,7 +371,8 @@ static void on_signal(masque_bind_t *b, const char *name,
 		g_font_dir_selected[0] = '\0';
 		if (g_surface_id && bind) masque_bind_send_var_string(b, "status", "directory removed");
 	} else if (strcmp(name, "font_rescan") == 0) {
-		if (g_surface_id && bind) masque_bind_send_var_string(b, "status", "rescan not yet implemented");
+		do_font_scan();
+		if (g_surface_id && bind) masque_bind_send_var_string(b, "status", "fonts scanned");
 	} else if (strcmp(name, "font_apply") == 0) {
 		if (g_surface_id && bind) masque_bind_send_var_string(b, "status", "apply not yet implemented — need font scan");
 	} else if (strcmp(name, "font_reset") == 0) {
@@ -344,6 +507,7 @@ int main(int argc, char **argv) {
 			if (g_surface_id) {
 				log_info("fonzie: surface %u ready", g_surface_id);
 				load_font_dirs();
+				do_font_scan();
 			}
 		}
 	}
