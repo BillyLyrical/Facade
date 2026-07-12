@@ -8,6 +8,7 @@
 #include "../../masque/src/log.h"
 #include <stdio.h>
 #include <stdlib.h>
+#include <sys/stat.h>
 #include <string.h>
 #include <signal.h>
 #include <unistd.h>
@@ -91,7 +92,11 @@ static void on_var(uint16_t sid, uint32_t nid, int32_t pkey,
 		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(w->gtk),
 		                             strcmp(str, "true") == 0);
 	} else if (pkey == PROP_URI && GTK_IS_IMAGE(w->gtk)) {
-		gtk_image_set_from_file(GTK_IMAGE(w->gtk), str);
+		if (str && str[0]) {
+			struct stat st;
+			if (stat(str, &st) == 0 && st.st_size > 0)
+				gtk_image_set_from_file(GTK_IMAGE(w->gtk), str);
+		}
 	} else if (pkey == PROP_TITLE && GTK_IS_WINDOW(w->gtk)) {
 		gtk_window_set_title(GTK_WINDOW(w->gtk), str);
 	} else if (pkey == PROP_OPTIONS && GTK_IS_COMBO_BOX(w->gtk)) {

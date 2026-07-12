@@ -76,7 +76,7 @@ App[ Window[ title("fonzie — Font Selector") width(700) height(500) Box[ orien
       Label[ name("picker_current") text("") Var[ bind("picker_current") ] ]
       Separator[]
 
-      Entry[ name("dlg_search") placeholder("Search fonts...") onchange("dlg_search") ]
+      Entry[ name("dlg_search") placeholder("Search fonts...") onchange("dlg_search") tooltip("Type to filter font list") ]
       Separator[]
 
       ComboBox[ name("dlg_combo") options("") onchange("dlg_select") tooltip("Filtered font list") Var[ bind("dlg_combo") ] ]
