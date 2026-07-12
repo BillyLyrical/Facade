@@ -1,40 +1,70 @@
 App[ Window[ title("Groucho") width(750) height(600) Box[ orientation("vertical")
 
+  Label[ text("Groucho v0.3") ]
+
   Notebook[
 
-    Box[ text("System") orientation("vertical")
-      Label[ text("Global defaults — applied when no per-facade override exists") ]
+    Box[ text("Setup") orientation("vertical")
+      Label[ text("First-time configuration wizard") ]
       Separator[]
-      Label[ text("Default facade") ]
-      ComboBox[ name("fac_select") options("") tooltip("System-wide default facade for rendering") ]
-      Separator[]
-      Label[ text("Default font") ]
+      Label[ text("Step 1: Discover facades") ]
+      Label[ text("Scan ~/bin for installed facade renderers") ]
       Box[ orientation("horizontal")
+        Button[ text("Scan") onclick("fac_scan") tooltip("Search ~/bin for veneer, rapture, waxeye and register any found") ]
+        Button[ text("Refresh") onclick("fac_refresh") tooltip("Reload the facade list after scanning") ]
+      ]
+      ComboBox[ name("fac_select") options("") tooltip("Facades found so far — select to set as default below") Var[ bind("fac_select") ] ]
+      Separator[]
+      Label[ text("Step 2: Pick default facade") ]
+      Label[ text("This is the renderer used when an app doesn't specify one") ]
+      Box[ orientation("horizontal")
+        Button[ text("Set Default") onclick("fac_default") tooltip("Make the selected facade the system default") ]
+      ]
+      Separator[]
+      Label[ text("Step 3: Language and font") ]
+      ComboBox[ name("i18n_lang_select") options("") tooltip("Known languages from the database") Var[ bind("i18n_lang_select") ] ]
+      Box[ orientation("horizontal")
+        Label[ text("Language") ]
+        Entry[ name("i18n_lang") onchange("i18n_lang") placeholder("en-GB") tooltip("Primary display language (e.g. en-GB, fr, de)") ]
+      ]
+      Box[ orientation("horizontal")
+        Label[ text("Fallback") ]
+        Entry[ name("pref_fallback") onchange("pref_fallback") placeholder("en-GB, en, en-US") tooltip("Comma-separated fallback chain, tried in order when translation missing") ]
+      ]
+      Box[ orientation("horizontal")
+        Label[ text("Font path") ]
         Entry[ name("pref_font") onchange("pref_font") placeholder("/usr/share/fonts/...") tooltip("Absolute path to a TTF or OTF font file") ]
       ]
       Box[ orientation("horizontal")
         Label[ text("Font size") ]
         Entry[ name("pref_font_size") onchange("pref_font_size") placeholder("14") tooltip("Font size in points (default: 14)") ]
       ]
+      Box[ orientation("horizontal")
+        Button[ text("Apply Defaults") onclick("pref_apply") tooltip("Save language, font, and fallback settings") ]
+      ]
       Separator[]
-      Label[ text("Default language and fallback chain") ]
-      ComboBox[ name("i18n_lang_select") options("") tooltip("Primary display language for all facades") ]
+      Label[ text("Step 4: Register an app (optional)") ]
+      Label[ text("Bind an app's blueprint to a facade so it can render") ]
       Box[ orientation("horizontal")
-        Entry[ name("i18n_lang") onchange("i18n_lang") placeholder("en-GB") tooltip("Language code (e.g. en-GB, fr, de-ja)") ]
+        Label[ text("App") ]
+        Entry[ name("logic_name") onchange("logic_name") placeholder("app name") tooltip("Logic name — must match the app's HELLO name") ]
       ]
       Box[ orientation("horizontal")
-        Label[ text("Fallback") ]
-        Entry[ name("pref_fallback") onchange("pref_fallback") placeholder("en-GB, en, en-US") tooltip("Comma-separated fallback chain. Tried in order when a translation is missing.") ]
+        Label[ text("Blueprint") ]
+        Entry[ name("logic_bp") onchange("logic_bp") placeholder("blueprint name or path") tooltip("Blueprint identifier or file path") ]
       ]
       Box[ orientation("horizontal")
-        Button[ text("Apply") onclick("pref_apply") tooltip("Save all system defaults") ]
-        Button[ text("Refresh") onclick("fac_refresh") tooltip("Reload facade list") ]
+        Label[ text("Facade") ]
+        Entry[ name("logic_fac") onchange("logic_fac") placeholder("veneer") tooltip("Facade to render this app") ]
+      ]
+      Box[ orientation("horizontal")
+        Button[ text("Register") onclick("logic_register") tooltip("Bind app to blueprint and facade") ]
       ]
     ]
 
     Box[ text("Facades") orientation("vertical")
       Label[ text("Installed facades — renderers that display masque UIs") ]
-      ComboBox[ name("fac_list") options("") tooltip("Select a registered facade to view or manage") ]
+      ComboBox[ name("fac_list") options("") tooltip("Select a registered facade to view or manage") Var[ bind("fac_list") ] ]
       Separator[]
       Label[ text("Register new facade") ]
       Box[ orientation("horizontal")
@@ -60,7 +90,7 @@ App[ Window[ title("Groucho") width(750) height(600) Box[ orientation("vertical"
 
     Box[ text("Apps") orientation("vertical")
       Label[ text("Blueprints — app layouts registered with masqued") ]
-      ComboBox[ name("bp_select") options("") tooltip("Select a registered blueprint") ]
+      ComboBox[ name("bp_select") options("") tooltip("Select a registered blueprint") Var[ bind("bp_select") ] ]
       Separator[]
       Label[ text("Register new blueprint") ]
       Box[ orientation("horizontal")
@@ -82,18 +112,18 @@ App[ Window[ title("Groucho") width(750) height(600) Box[ orientation("vertical"
       ]
       Separator[]
       Label[ text("Logic — bind blueprints to facades") ]
-      ComboBox[ name("logic_select") options("") tooltip("Select an existing logic binding") ]
+      ComboBox[ name("logic_select") options("") tooltip("Select an existing logic binding") Var[ bind("logic_select") ] ]
       Box[ orientation("horizontal")
         Label[ text("Logic") ]
-        Entry[ name("logic_name") onchange("logic_name") placeholder("app name") tooltip("Logic name (must match blueprint logic)") ]
+        Entry[ name("logic_name2") onchange("logic_name") placeholder("app name") tooltip("Logic name (must match blueprint logic)") ]
       ]
       Box[ orientation("horizontal")
         Label[ text("Blueprint") ]
-        Entry[ name("logic_bp") onchange("logic_bp") placeholder("blueprint name") tooltip("Blueprint this logic renders") ]
+        Entry[ name("logic_bp2") onchange("logic_bp") placeholder("blueprint name") tooltip("Blueprint this logic renders") ]
       ]
       Box[ orientation("horizontal")
         Label[ text("Facade") ]
-        Entry[ name("logic_fac") onchange("logic_fac") placeholder("facade id") tooltip("Facade to render this blueprint") ]
+        Entry[ name("logic_fac2") onchange("logic_fac") placeholder("facade id") tooltip("Facade to render this blueprint") ]
       ]
       Box[ orientation("horizontal")
         Button[ text("Register") onclick("logic_register") tooltip("Bind blueprint to facade") ]
@@ -104,7 +134,7 @@ App[ Window[ title("Groucho") width(750) height(600) Box[ orientation("vertical"
 
     Box[ text("Translations") orientation("vertical")
       Label[ text("Translation entries — text displayed in masque UIs") ]
-      ComboBox[ name("trans_list") options("") tooltip("Existing translations, filtered by language") ]
+      ComboBox[ name("trans_list") options("") tooltip("Existing translations, filtered by language") Var[ bind("trans_list") ] ]
       Separator[]
       Label[ text("Add translation") ]
       Box[ orientation("horizontal")
@@ -115,7 +145,7 @@ App[ Window[ title("Groucho") width(750) height(600) Box[ orientation("vertical"
         Label[ text("Translation") ]
         Entry[ name("i18n_dst") onchange("i18n_dst") placeholder("Annuler") tooltip("Translated text in the target language") ]
       ]
-      ComboBox[ name("i18n_lang_select2") options("") tooltip("Target language for this translation") ]
+      ComboBox[ name("i18n_lang_select2") options("") tooltip("Target language for this translation") Var[ bind("i18n_lang_select2") ] ]
       Box[ orientation("horizontal")
         Entry[ name("i18n_lang") onchange("i18n_lang") placeholder("fr") tooltip("ISO language code (e.g. fr, de, ja)") ]
         Button[ text("Add") onclick("i18n_add") tooltip("Add translation entry") ]
@@ -125,6 +155,6 @@ App[ Window[ title("Groucho") width(750) height(600) Box[ orientation("vertical"
 
   ]
 
-  StatusBar[ name("description") text("") ]
-  StatusBar[ name("status") text("Ready") ]
+  StatusBar[ name("description") text("Start with the Setup tab to configure facades, language, and font") Var[ bind("description") ] ]
+  StatusBar[ name("status") text("Ready") Var[ bind("status") ] ]
 ] ] ]

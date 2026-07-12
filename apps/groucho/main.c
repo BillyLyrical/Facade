@@ -282,6 +282,23 @@ static void on_signal(masque_bind_t *b, const char *name,
 		refresh_blueprints();
 	} else if (strcmp(name, "fac_refresh") == 0) {
 		refresh_facades();
+	} else if (strcmp(name, "fac_scan") == 0) {
+		const char *home = getenv("HOME");
+		if (!home) { status(b, "HOME not set"); return; }
+		char path[1024];
+		int found = 0;
+		static const char *known[] = {"veneer", "rapture", "waxeye", NULL};
+		for (int i = 0; known[i]; i++) {
+			snprintf(path, sizeof(path), "%s/bin/%s", home, known[i]);
+			if (access(path, X_OK) == 0) {
+				masque_bind_cmd_add_facade(bind, known[i], path, known[i]);
+				found++;
+			}
+		}
+		char msg[128];
+		snprintf(msg, sizeof(msg), "found %d facade%s in ~/bin", found, found != 1 ? "s" : "");
+		status(b, msg);
+		refresh_facades();
 	} else if (strcmp(name, "fac_add") == 0) {
 		if (!*g_fac_id || !*g_fac_path) {
 			status(b, "Fill id and path first");
@@ -429,6 +446,7 @@ int main(int argc, char **argv) {
 	masque_bind_on_signal(bind, "i18n_lang_select2", on_signal, NULL);
 
 	/* Button click signals */
+	masque_bind_on_signal(bind, "fac_scan", on_signal, NULL);
 	masque_bind_on_signal(bind, "bp_refresh", on_signal, NULL);
 	masque_bind_on_signal(bind, "bp_add", on_signal, NULL);
 	masque_bind_on_signal(bind, "bp_remove", on_signal, NULL);

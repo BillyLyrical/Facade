@@ -7,7 +7,24 @@ Widget(
 
 ### About
 
-Non-rendering binding between a Facade property and a Logic variable. Nested child of the widget whose property it binds. The parser extracts bind/default, maps var_name to (node_id, prop_key), and strips Var before the Facade sees it.
+Non-rendering binding between a Facade property and a Logic variable. Nested child of the widget whose property it binds. Var never renders — it only declares a data connection.
+
+### Binding resolution
+
+Var is a child widget in the tree (opcode 4), but it does not get its own renderable node. During tree parsing, the face library detects Var children and registers the binding on the **parent** widget's node_id. The prop_key defaults to the parent widget's primary update property:
+
+| Parent widget | Bound prop_key |
+|---------------|---------------|
+| Label         | PROP_TEXT (2)  |
+| Entry         | PROP_TEXT (2)  |
+| Button        | PROP_TEXT (2)  |
+| ComboBox      | PROP_OPTIONS (24) |
+| Slider        | PROP_VALUE (23) |
+| Checkbox      | PROP_CHECKED (22) |
+| ProgressBar   | PROP_VALUE (23) |
+| StatusBar     | PROP_TEXT (2)  |
+
+When the app pushes a var update, the facade receives on_var(sid, parent_node_id, prop_key, ...) and updates the parent widget accordingly.
 
 ### Properties
 
@@ -18,4 +35,8 @@ Non-rendering binding between a Facade property and a Logic variable. Nested chi
 
 Label(
     Var[ bind("status_text") default("Ready") ]
+)
+
+ComboBox(options("") onchange("on_lang_change")
+    Var[ bind("language_options") ]
 )

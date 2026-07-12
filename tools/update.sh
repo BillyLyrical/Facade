@@ -56,6 +56,10 @@ make -C facades/rapture clean 2>/dev/null >/dev/null
 make -C facades/rapture          >/dev/null 2>&1
 echo "  rapture"
 
+make -C apps/groucho clean 2>/dev/null >/dev/null
+make -C apps/groucho              >/dev/null 2>&1
+echo "  groucho"
+
 # --- install libs ---
 echo "installing libs..."
 cp masque/lib/libmasque-bind.so "$MASQUE_HOME/lib/"

@@ -69,6 +69,7 @@ static void on_var(uint16_t sid, uint32_t nid, int32_t pkey,
 	(void)sid; (void)len;
 	VeneerSurface *surf = ud;
 	VeneerWidget *w = veneer_find(&surf->tree, nid);
+	fprintf(stderr, "veneer on_var: nid=%u pkey=%d type=%d gtk=%p\n", nid, pkey, type, w ? (void*)w->gtk : NULL);
 	if (!w || !w->gtk) return;
 
 	if (type != TAG_STRING || !val) return;
@@ -93,6 +94,18 @@ static void on_var(uint16_t sid, uint32_t nid, int32_t pkey,
 		gtk_image_set_from_file(GTK_IMAGE(w->gtk), str);
 	} else if (pkey == PROP_TITLE && GTK_IS_WINDOW(w->gtk)) {
 		gtk_window_set_title(GTK_WINDOW(w->gtk), str);
+	} else if (pkey == PROP_OPTIONS && GTK_IS_COMBO_BOX(w->gtk)) {
+		GtkComboBoxText *combo = GTK_COMBO_BOX_TEXT(w->gtk);
+		gtk_combo_box_text_remove_all(combo);
+		char *buf = g_strdup(str);
+		char *tok = strtok(buf, ",");
+		while (tok) {
+			while (*tok == ' ') tok++;
+			gtk_combo_box_text_append_text(combo, tok);
+			tok = strtok(NULL, ",");
+		}
+		g_free(buf);
+		gtk_combo_box_set_active(GTK_COMBO_BOX(combo), 0);
 	}
 }
 

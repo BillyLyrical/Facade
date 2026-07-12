@@ -3,6 +3,7 @@
 /* Pass 1: syntax only. No validation, no macro expansion. */
 
 #include "parser.h"
+#include "opcodes.h"
 #include "../../log.h"
 #include <stdlib.h>
 #include <string.h>
@@ -327,7 +328,17 @@ static int parse_property(Parser *p, uint32_t node_idx) {
 	prop->col = col;
 	prop->node_idx = node_idx;
 
+	/* Var[ bind("name") ] — convert string to binding type */
 	MasqueNode *node = &p->tree.nodes[node_idx];
+	if (node->opcode == WIDGET_VAR && key == PROP_BIND &&
+	    val.type == MASQUE_VAL_STRING && val.as.s) {
+		prop->val.type = MASQUE_VAL_BINDING;
+		strncpy(prop->val.as.binding.var_name, val.as.s,
+		        sizeof(prop->val.as.binding.var_name) - 1);
+		prop->val.as.binding.var_name[sizeof(prop->val.as.binding.var_name) - 1] = '\0';
+		prop->val.as.binding.has_default = 0;
+	}
+
 	if (node->prop_count == 0)
 		node->prop_start = pidx;
 	node->prop_count++;

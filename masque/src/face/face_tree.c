@@ -7,12 +7,41 @@
 #include <string.h>
 #include <stdio.h>
 
+/* Prop opcodes (mirrors opcodes.h) */
+#define PROP_TEXT      2
+#define PROP_OPTIONS   24
+#define PROP_VALUE     23
+#define PROP_CHECKED   22
+
+/* Widget opcodes (mirrors opcodes.h) */
+#define WIDGET_VAR     4
+#define WIDGET_ENTRY   14
+#define WIDGET_SLIDER  17
+#define WIDGET_BUTTON  18
+#define WIDGET_CHECKBOX 19
+#define WIDGET_COMBOBOX 21
+#define WIDGET_PROGRESSBAR 22
+#define WIDGET_STATUSBAR 28
+
+/* Map parent widget type to its primary update property.
+   Used when a Var child binds to the parent's "main" property. */
+static int32_t default_bind_prop(int32_t wtype) {
+	switch (wtype) {
+	case WIDGET_COMBOBOX:   return PROP_OPTIONS;
+	case WIDGET_SLIDER:
+	case WIDGET_PROGRESSBAR: return PROP_VALUE;
+	case WIDGET_CHECKBOX:   return PROP_CHECKED;
+	default:                return PROP_TEXT;
+	}
+}
+
 #define FACE_MAX_NODES 512
 #define FACE_MAX_PROPS_PER_NODE 32
 
 typedef struct {
 	int32_t  widget_type;
 	uint32_t node_id;
+	uint32_t parent_id;
 	uint32_t surface_id;
 
 	int32_t  prop_keys[FACE_MAX_PROPS_PER_NODE];
@@ -94,7 +123,7 @@ static double read_f64(const uint8_t *p) {
 
 static int parse_node(staged_tree_t *tree, const uint8_t *data,
                       uint32_t data_len, uint32_t *offset,
-                      uint32_t depth) {
+                      uint32_t depth, uint32_t parent_id) {
 	if (depth > 64 || *offset + 4 > data_len) return -1;
 	if (tree->node_count >= FACE_MAX_NODES) return -1;
 
@@ -107,6 +136,7 @@ static int parse_node(staged_tree_t *tree, const uint8_t *data,
 	memset(node, 0, sizeof(*node));
 	node->widget_type = wopcode;
 	node->node_id = tree->node_count;
+	node->parent_id = parent_id;
 	node->surface_id = tree->surface_id;
 	uint32_t my_idx = tree->node_count;
 	tree->node_count++;
@@ -250,7 +280,7 @@ static int parse_node(staged_tree_t *tree, const uint8_t *data,
 
 		uint32_t child_start = tree->node_count;
 		log_ops_parse_child(my_idx, wopcode, node->child_count, child_start);
-		if (parse_node(tree, data, data_len, offset, depth + 1) < 0)
+		if (parse_node(tree, data, data_len, offset, depth + 1, my_idx) < 0)
 			return -1;
 		node->child_ids[node->child_count++] = child_start;
 	}
@@ -272,7 +302,7 @@ int face_parse_tree(masque_face_conn_t *f, uint16_t surface_id,
 	log_ops("Parse start surface=%u len=%u", surface_id, len);
 
 	uint32_t offset = 0;
-	if (parse_node(&g_staged, data, len, &offset, 0) < 0) {
+	if (parse_node(&g_staged, data, len, &offset, 0, UINT32_MAX) < 0) {
 		log_error("face: tree parse failed");
 		return MASQUE_FACE_ERR_TREE;
 	}
@@ -298,20 +328,32 @@ int face_parse_tree(masque_face_conn_t *f, uint16_t surface_id,
 				/* For bindings, prop_vals points to the var name string */
 				const char *var_name = (const char *)node->prop_vals[p];
 
+				/* Var is non-rendering — bind to the parent widget instead */
+				uint32_t bind_node_id = node->node_id;
+				int32_t  bind_prop_key = key;
+				if (node->widget_type == WIDGET_VAR &&
+				    node->parent_id < g_staged.node_count) {
+					staged_node_t *parent = &g_staged.nodes[node->parent_id];
+					bind_node_id = parent->node_id;
+					bind_prop_key = default_bind_prop(parent->widget_type);
+				}
+
 				face_surface_t *s = face_surface_lookup(f, surface_id);
 				if (s && s->binding_count < FACE_MAX_BINDINGS) {
 					uint32_t bi = s->binding_count;
 					strncpy(s->bindings[bi].var_name, var_name, 63);
 					s->bindings[bi].var_name[63] = '\0';
-					s->bindings[bi].node_id = node->node_id;
-					s->bindings[bi].prop_key = key;
+					s->bindings[bi].node_id = bind_node_id;
+					s->bindings[bi].prop_key = bind_prop_key;
 					s->bindings[bi].val_type = (uint8_t)(type < 0 ? -type : type);
 					s->binding_count++;
 					face_var_hash_insert(s, bi);
+					log_ops("BIND: var='%s' node_id=%u prop_key=%d",
+					         var_name, bind_node_id, bind_prop_key);
 				}
 
 				if (f->on_bind)
-					f->on_bind(surface_id, node->node_id, key, type,
+					f->on_bind(surface_id, bind_node_id, bind_prop_key, type,
 					           var_name, f->bind_ud);
 				continue;
 			}

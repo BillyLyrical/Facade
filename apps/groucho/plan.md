@@ -4,8 +4,9 @@
 
 groucho is a masque app that manages the system. It connects as admin,
 registers its own blueprint, and uses the rendered UI to let users manage
-blueprints, facades, logics, and preferences. Whatever facade the user
-prefers renders groucho's UI — it's just another masque app.
+facades, blueprints, logic registrations, preferences, and translations.
+Whatever facade the user prefers renders groucho's UI — it's just another
+masque app.
 
 ## Architecture
 
@@ -20,76 +21,49 @@ groucho ──BIND──▶ masqued ──admin/──▶ store (DB)
 groucho doesn't own any UI. It defines a blueprint. The facade renders it.
 groucho handles signals from the facade and translates them to admin commands.
 
-## UI blueprint
+## Setup wizard
 
-```
-App[ Window[ title("Groucho") width(500) height(350) Box[ orientation("vertical")
-  Box[ orientation("horizontal")
-    Label[ text("Blueprints:") ]
-    ComboBox[ name("bp_select") options("") ]
-    Button[ text("Refresh") onclick("bp_refresh") ]
-  ]
-  Box[ orientation("horizontal")
-    Entry[ name("bp_logic") placeholder("logic") ]
-    Entry[ name("bp_name") placeholder("name") ]
-    Entry[ name("bp_path") placeholder("path") ]
-    Button[ text("Add") onclick("bp_add") ]
-    Button[ text("Remove") onclick("bp_remove") ]
-  ]
-  Separator[]
-  Box[ orientation("horizontal")
-    Label[ text("Facades:") ]
-    ComboBox[ name("fac_select") options("") ]
-    Button[ text("Refresh") onclick("fac_refresh") ]
-  ]
-  Box[ orientation("horizontal")
-    Entry[ name("fac_id") placeholder("id") ]
-    Entry[ name("fac_path") placeholder("path") ]
-    Entry[ name("fac_name") placeholder("name") ]
-    Button[ text("Add") onclick("fac_add") ]
-    Button[ text("Remove") onclick("fac_remove") ]
-    Button[ text("Default") onclick("fac_default") ]
-  ]
-  Separator[]
-  StatusBar[ name("status") text("Ready") ]
-] ] ]
-```
+groucho guides first-time users through setup on the **Setup tab**:
+
+1. **Scan** — discovers facades in `~/bin/` (veneer, rapture, waxeye), registers them
+2. **Set Default** — picks the default facade from the populated ComboBox
+3. **Language & Font** — sets language, fallback chain, font path, font size
+4. **Register app (optional)** — binds an app's blueprint to a facade
+
+The description StatusBar at the bottom shows context for what to do next.
+
+## Tab layout (v0.2)
+
+| Tab | Purpose |
+|-----|---------|
+| Setup | First-time wizard: scan facades, set defaults, register apps |
+| Facades | List/add/remove facades, set default |
+| Apps | Blueprints + logic registrations (app → blueprint → facade) |
+| Translations | View/add translation entries, language management |
+
+Plus: description StatusBar (context help) + status StatusBar (feedback).
 
 ## Signal flow
 
 1. groucho starts, connects as admin (`is_admin=1`)
 2. Registers blueprint, waits for tree (via veneer or preferred facade)
-3. surface_id obtained → sends STATE_BLUEPRINTS and STATE_FACADES queries
-4. on_state callback fires → extracts names → sends var updates to populate ComboBox options
-5. User selects item + clicks action button
-6. Signal fires → groucho handler sends CMD_* command
-7. on_ack callback fires → updates status bar → re-queries state to refresh UI
+3. surface_id obtained → sends STATE_BLUEPRINTS, STATE_FACADES, STATE_LOGICS, STATE_LANGUAGES, STATE_TRANSLATIONS
+4. on_state callback fires → extracts data → sends var updates to populate ComboBoxes
+5. User interacts → signal fires → groucho handler sends CMD_* command
+6. on_ack callback fires → updates status bar → re-queries state to refresh UI
 
 ## Files
 
 ```
 apps/groucho/
 ├── plan.md
-├── main.c          # Entry: connect, register, poll, handle signals
+├── main.c                      # Entry: connect, register, poll, handle signals
 ├── Makefile
-└── groucho-admin-v0.1.blueprint  # UI layout (loaded at runtime)
+└── groucho-admin-v0.1.blueprint # UI layout (loaded at runtime)
 ```
 
-Single .c file is fine for v0.1. groucho is a thin signal↔command bridge.
+Single .c file. groucho is a thin signal↔command bridge.
 Blueprint lives in a separate file so it can be edited without recompiling.
-
-## main.c structure
-
-```c
-// GROUCHO_BP: inline blueprint text
-// handle_state_blueprints(): parse STATE_BLUEPRINTS → build options → send var
-// handle_state_facades(): parse STATE_FACADES → build options → send var
-// on_state(): dispatch by msg_type to handler
-// on_ack(): update status bar
-// on_signal("bp_add/bp_remove/fac_add/fac_remove/fac_default"): log + status
-// on_signal("bp_refresh/fac_refresh"): re-query state
-// main: connect as admin, register blueprint, poll loop
-```
 
 ## Build
 
@@ -99,6 +73,7 @@ LDFLAGS += -L../../masque/lib -lmasque-bind -L../../masque/src/com -lipc \
 ```
 
 Same as any masque app. Links libmasque-bind.so from masque/lib/.
+Built by `tools/update.sh` (added to build chain).
 
 ## Entry in config
 
@@ -109,12 +84,32 @@ admin = groucho
 
 masqued only allows admin commands from apps listed here.
 
+## Wire protocol
+
+| MSG type | Purpose | Response |
+|----------|---------|----------|
+| MSG_STATE_BLUEPRINTS (70) | Query blueprints | List of (logic, name, path) |
+| MSG_STATE_FACADES (71) | Query facades | List of (id, path, name, is_default) |
+| MSG_STATE_LOGICS (72) | Query logic registrations | List of (logic, bp, facade, auto_launch) |
+| MSG_STATE_LANGUAGES (76) | Query distinct languages | List of language codes |
+| MSG_STATE_TRANSLATIONS (77) | Query translations | List of (src_lang, dst_lang, src, dst) |
+
+## Backend gaps (known)
+
+- `store_pref_get/set` now generic key-value (user_prefs schema migrated)
+- `store_translation_foreach` exists but no per-language filtering
+- No per-app override table yet (deferred)
+- Label widget has no `name` property — description area uses StatusBar
+- No `onhover` property — description bar not hover-wired yet
+
 ## Status
 
-v0.1 complete:
-- ✅ Blueprint with ComboBox, Entry, Button widgets
-- ✅ on_state parses STATE_BLUEPRINTS and STATE_FACADES responses
-- ✅ on_ack updates status bar
-- ✅ Signal handlers for all buttons
-- ✅ Poll loop with dual-socket (BIND + FACE) awareness
-- ✅ Links against libmasque-bind.so, clean build
+v0.2:
+- ✅ 4-tab blueprint: Setup, Facades, Apps, Translations
+- ✅ Setup wizard: scan facades, set defaults, register apps
+- ✅ fac_scan: discovers veneer/rapture/waxeye in ~/bin/
+- ✅ STATE_LANGUAGES + STATE_TRANSLATIONS wired
+- ✅ All ComboBoxes populated via var updates
+- ✅ Generic key-value prefs (font, font_size, language, fallback)
+- ✅ Description + status StatusBars
+- ✅ Built by tools/update.sh

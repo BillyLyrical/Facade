@@ -19,7 +19,7 @@ db_path = $MASQUE_HOME/db/masque.db
 blueprint_dir = $MASQUE_HOME/blueprints
 
 [prefs]
-admin =
+admin = groucho
 
 [facade]
 default =
@@ -60,7 +60,8 @@ CREATE TABLE IF NOT EXISTS logic_registrations (
   created_at TEXT DEFAULT (datetime('now'))
 );
 CREATE TABLE IF NOT EXISTS user_prefs (
-  facade_id TEXT, language TEXT DEFAULT 'en', PRIMARY KEY (facade_id)
+  facade_id TEXT NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL,
+  PRIMARY KEY (facade_id, key)
 );
 CREATE TABLE IF NOT EXISTS translations (
   source_lang TEXT NOT NULL, target_lang TEXT NOT NULL,
@@ -86,6 +87,31 @@ SQL
 	echo "initialized $DB"
 else
 	echo "$DB already exists, skipping init"
+fi
+
+# Seed facades from ~/bin if table is empty
+BIN_DIR="$HOME/bin"
+if [ -d "$BIN_DIR" ]; then
+	EXISTING=$(sqlite3 "$DB" "SELECT COUNT(*) FROM facades;" 2>/dev/null || echo "0")
+	if [ "$EXISTING" = "0" ]; then
+		for fac in veneer rapture; do
+			if [ -x "$BIN_DIR/$fac" ]; then
+				sqlite3 "$DB" "INSERT INTO facades (id, path, name, is_default) VALUES ('$fac', '$BIN_DIR/$fac', '$fac', $( [ "$fac" = "veneer" ] && echo 1 || echo 0 ));"
+			fi
+		done
+		# Set default facade in config
+		DEFAULT_FAC=""
+		for fac in veneer rapture; do
+			if [ -x "$BIN_DIR/$fac" ]; then
+				DEFAULT_FAC="$BIN_DIR/$fac"
+				break
+			fi
+		done
+		if [ -n "$DEFAULT_FAC" ] && [ -f "$MASQUE_HOME/config" ]; then
+			sed -i "s|^default =.*|default = $DEFAULT_FAC|" "$MASQUE_HOME/config"
+		fi
+		echo "seeded facades from $BIN_DIR"
+	fi
 fi
 
 # Install libs to $MASQUE_HOME/lib (RPATH on binaries points here)
