@@ -40,6 +40,7 @@ static char g_pref_fallback[512] = "";
 static char g_i18n_src[256] = "";
 static char g_i18n_dst[256] = "";
 static char g_i18n_lang[32] = "";
+static char g_i18n_app_select[256] = "";
 
 static volatile int g_running = 1;
 static void sighandler(int sig) { (void)sig; g_running = 0; }
@@ -242,6 +243,7 @@ static void on_signal(masque_bind_t *b, const char *name,
 	CAPTURE("i18n_src",    g_i18n_src);
 	CAPTURE("i18n_dst",    g_i18n_dst);
 	CAPTURE("i18n_lang",   g_i18n_lang);
+	CAPTURE("i18n_app_select", g_i18n_app_select);
 
 	#undef CAPTURE
 
@@ -353,6 +355,20 @@ static void on_signal(masque_bind_t *b, const char *name,
 		refresh_translations();
 	} else if (strcmp(name, "trans_refresh") == 0) {
 		refresh_translations();
+	} else if (strcmp(name, "i18n_reimport") == 0) {
+		if (!*g_i18n_app_select) {
+			status(b, "Select an app identity first");
+			return;
+		}
+		masque_bind_cmd_import_i18n(bind, g_i18n_app_select);
+		status(b, "reimporting i18n...");
+	} else if (strcmp(name, "i18n_clear_cache") == 0) {
+		if (!*g_i18n_app_select) {
+			status(b, "Select an app identity first");
+			return;
+		}
+		masque_bind_cmd_clear_cache(bind, g_i18n_app_select);
+		status(b, "cache cleared");
 	} else if (strcmp(name, "exit") == 0) {
 		log_info("groucho: exit signal received");
 		g_running = 0;
@@ -444,6 +460,7 @@ int main(int argc, char **argv) {
 	masque_bind_on_signal(bind, "i18n_lang", on_signal, NULL);
 	masque_bind_on_signal(bind, "i18n_lang_select", on_signal, NULL);
 	masque_bind_on_signal(bind, "i18n_lang_select2", on_signal, NULL);
+	masque_bind_on_signal(bind, "i18n_app_select", on_signal, NULL);
 
 	/* Button click signals */
 	masque_bind_on_signal(bind, "fac_scan", on_signal, NULL);
@@ -459,6 +476,8 @@ int main(int argc, char **argv) {
 	masque_bind_on_signal(bind, "logic_remove", on_signal, NULL);
 	masque_bind_on_signal(bind, "pref_apply", on_signal, NULL);
 	masque_bind_on_signal(bind, "i18n_add", on_signal, NULL);
+	masque_bind_on_signal(bind, "i18n_reimport", on_signal, NULL);
+	masque_bind_on_signal(bind, "i18n_clear_cache", on_signal, NULL);
 	masque_bind_on_signal(bind, "trans_refresh", on_signal, NULL);
 	masque_bind_on_signal(bind, "exit", on_signal, NULL);
 

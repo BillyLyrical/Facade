@@ -187,6 +187,14 @@ App[ Window[ title("Groucho") width(750) height(600) Box[ orientation("vertical"
         Button[ text("Add") onclick("i18n_add") tooltip("Add translation entry") ]
         Button[ text("Refresh") onclick("trans_refresh") tooltip("Reload translations list") ]
       ]
+      Separator[]
+      Label[ text("Import from .i18n files") ]
+      Label[ text("Reimport translations from app.i18n and my_very_own.i18n into the database") ]
+      ComboBox[ name("i18n_app_select") options("") tooltip("App identity to reimport (e.g. groucho=a3f2b)") Var[ bind("i18n_app_select") ] ]
+      Box[ orientation("horizontal")
+        Button[ text("Reimport → DB") onclick("i18n_reimport") tooltip("Reimport all i18n sources for the selected app into the database") ]
+        Button[ text("Clear Cache") onclick("i18n_clear_cache") tooltip("Clear compiled cache for the selected app") ]
+      ]
     ]
 
   ]
