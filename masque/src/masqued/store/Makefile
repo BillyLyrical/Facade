@@ -1,7 +1,7 @@
 CC = gcc
 CFLAGS = -std=c99 -Wall -Wextra -pedantic -O2 -I../..
 
-all: store.o blueprint.o facade.o i18n.o cache.o
+all: store.o blueprint.o facade.o i18n.o cache.o font.o
 
 store.o: store.c store.h ../../log.h
 	$(CC) $(CFLAGS) -c $< -o $@
@@ -16,6 +16,9 @@ i18n.o: i18n.c store.h ../../log.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 cache.o: cache.c store.h ../../log.h
+	$(CC) $(CFLAGS) -c $< -o $@
+
+font.o: font.c store.h ../../log.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:

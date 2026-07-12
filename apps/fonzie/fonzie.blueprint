@@ -1,0 +1,94 @@
+App[ Window[ title("fonzie — Font Selector") width(800) height(600) Box[ orientation("vertical")
+
+  Label[ text("fonzie v0.1") ]
+
+  Notebook[
+
+    Box[ text("Fonts") orientation("vertical")
+      Label[ text("Assign a font to each standard type") ]
+
+      # Font directory management
+      Separator[]
+      Label[ text("Font Directories") ]
+      ComboBox[ name("font_dir_list") options("") tooltip("Configured font directories to scan") Var[ bind("font_dir_list") ] ]
+      Box[ orientation("horizontal")
+        Entry[ name("font_dir_add") placeholder("/path/to/fonts") tooltip("Directory containing .ttf/.otf files") ]
+        Button[ text("Add") onclick("font_dir_add") tooltip("Add this directory to the scan list") ]
+        Button[ text("Remove") onclick("font_dir_remove") tooltip("Remove selected directory") ]
+        Button[ text("Rescan") onclick("font_rescan") tooltip("Re-scan all font directories") ]
+      ]
+      Separator[]
+
+      # Font type list
+      ScrolledViewport[
+        Box[ orientation("vertical")
+
+          Box[ orientation("horizontal")
+            Label[ text("sans") width(60) ]
+            Label[ text("Clean, modern") width(200) ]
+            ComboBox[ name("font_sans") options("") tooltip("Select a sans font") Var[ bind("font_sans") ] ]
+          ]
+          Box[ orientation("horizontal")
+            Label[ text("serif") width(60) ]
+            Label[ text("Formal, documents") width(200) ]
+            ComboBox[ name("font_serif") options("") tooltip("Select a serif font") Var[ bind("font_serif") ] ]
+          ]
+          Box[ orientation("horizontal")
+            Label[ text("mono") width(60) ]
+            Label[ text("Monospace, code") width(200) ]
+            ComboBox[ name("font_mono") options("") tooltip("Select a monospace font") Var[ bind("font_mono") ] ]
+          ]
+          Box[ orientation("horizontal")
+            Label[ text("display") width(60) ]
+            Label[ text("Headlines, titles") width(200) ]
+            ComboBox[ name("font_display") options("") tooltip("Select a display font") Var[ bind("font_display") ] ]
+          ]
+          Box[ orientation("horizontal")
+            Label[ text("small") width(60) ]
+            Label[ text("Footnotes, captions") width(200) ]
+            ComboBox[ name("font_small") options("") tooltip("Select a small font") Var[ bind("font_small") ] ]
+          ]
+          Box[ orientation("horizontal")
+            Label[ text("cursive") width(60) ]
+            Label[ text("Script, handwriting") width(200) ]
+            ComboBox[ name("font_cursive") options("") tooltip("Select a cursive font") Var[ bind("font_cursive") ] ]
+          ]
+          Box[ orientation("horizontal")
+            Label[ text("led") width(60) ]
+            Label[ text("Digital displays") width(200) ]
+            ComboBox[ name("font_led") options("") tooltip("Select an LED font") Var[ bind("font_led") ] ]
+          ]
+          Box[ orientation("horizontal")
+            Label[ text("pixel") width(60) ]
+            Label[ text("Bitmap, retro") width(200) ]
+            ComboBox[ name("font_pixel") options("") tooltip("Select a pixel font") Var[ bind("font_pixel") ] ]
+          ]
+          Box[ orientation("horizontal")
+            Label[ text("system") width(60) ]
+            Label[ text("Platform default") width(200) ]
+            ComboBox[ name("font_system") options("") tooltip("Select a system font") Var[ bind("font_system") ] ]
+          ]
+
+        ]
+      ]
+
+      Separator[]
+      Label[ text("Preview") ]
+      Label[ text("Select a font type above to see its preview") ]
+      Box[ orientation("horizontal")
+        Label[ text("Font:") width(50) ]
+        Label[ name("preview_name") text("") width(300) Var[ bind("preview_name") ] ]
+      ]
+      Label[ text("AaBbCcDdEeFfGg 0123456789") width(400) Var[ bind("preview_text") ] ]
+
+      Separator[]
+      Box[ orientation("horizontal")
+        Button[ text("Apply") onclick("font_apply") tooltip("Save all font type assignments") ]
+        Button[ text("Reset") onclick("font_reset") tooltip("Reload from database") ]
+      ]
+    ]
+
+  ]
+
+  StatusBar[ name("status") text("Ready") Var[ bind("status") ] ]
+] ] ]

@@ -33,6 +33,7 @@ void schema_blueprints(sqlite3 *db);
 void schema_facades(sqlite3 *db);
 void schema_i18n(sqlite3 *db);
 void schema_cache(sqlite3 *db);
+void schema_font(sqlite3 *db);
 
 masque_store_t *store_open(const char *db_path) {
 	masque_store_t *s = calloc(1, sizeof(*s));
@@ -53,6 +54,7 @@ masque_store_t *store_open(const char *db_path) {
 	schema_facades(s->db);
 	schema_i18n(s->db);
 	schema_cache(s->db);
+	schema_font(s->db);
 
 	log_info("store: opened %s", db_path);
 	return s;

@@ -128,4 +128,15 @@ int store_cache_remove(masque_store_t *s, const char *app_identity,
                        const char *source_path);
 int store_cache_clear(masque_store_t *s, const char *app_identity);
 
+/* Font types */
+int store_font_set(masque_store_t *s, const char *facade,
+                   const char *theme, const char *app,
+                   const char *type, const char *font_path,
+                   const char *font_name);
+int store_font_get(masque_store_t *s, const char *type,
+                   char *path_out, int path_cap,
+                   char *name_out, int name_cap);
+int store_font_remove(masque_store_t *s, const char *type);
+int store_font_get_all(masque_store_t *s, char *buf, int buf_cap);
+
 #endif /* MASQUE_STORE_H */

@@ -457,6 +457,136 @@ This is a complete app. It connects, registers a blueprint, handles two
 signals, and updates a bound variable. There are no draw calls, no event
 loops, no platform code. The facade does the rest.
 
+## Real App Patterns
+
+The minimal example shows the core mechanics. Real apps need a few more
+patterns that aren't obvious from the API alone.
+
+### CLI Socket Discovery
+
+Apps accept `--masqued-socket <uri>` and fall back to `MASQUE_HOME`:
+
+```c
+const char *uri = NULL;
+for (int i = 1; i < argc; i++) {
+    if (strcmp(argv[i], "--masqued-socket") == 0 && i + 1 < argc)
+        uri = argv[++i];
+    else if (!uri)
+        uri = argv[i];
+}
+if (!uri) {
+    const char *mh = getenv("MASQUE_HOME");
+    if (!mh || !*mh) {
+        const char *h = getenv("HOME");
+        static char mbuf[512];
+        snprintf(mbuf, sizeof(mbuf), "%s/.masque", h ? h : "/tmp");
+        mh = mbuf;
+    }
+    static char buf[512];
+    snprintf(buf, sizeof(buf), "unix://%s/sock/masqued.sock", mh);
+    uri = buf;
+}
+```
+
+### File Logging
+
+Admin apps log to file, not stderr:
+
+```c
+#define MASQUE_LOG_FILE
+#include "log.h"
+
+char log_path[256];
+const char *mh = getenv("MASQUE_HOME");
+snprintf(log_path, sizeof(log_path), "%s/log/myapp.log", mh);
+log_init(log_path);
+
+// ... app runs ...
+
+log_close();
+```
+
+### Surface ID Wait
+
+The surface ID isn't available until the facade sends it. Wait in
+the event loop:
+
+```c
+static uint16_t g_surface_id = 0;
+
+while (running) {
+    masque_bind_poll(b, 100);
+
+    if (g_surface_id == 0) {
+        g_surface_id = masque_bind_surface_id(b);
+        if (g_surface_id) {
+            // Facade is ready — send initial state
+            refresh_all();
+        }
+    }
+}
+```
+
+### Entry Values
+
+Entry widgets fire `onchange` signals on every keystroke. Capture the
+value in your signal handler:
+
+```c
+static char g_search[256] = "";
+
+void on_signal(masque_bind_t *b, const char *name,
+               uint8_t type, const void *val,
+               uint16_t val_len, void *ud) {
+    if (strcmp(name, "search") == 0 && val && type == TAG_STRING) {
+        int n = val_len < (int)sizeof(g_search) - 1 ? val_len : (int)sizeof(g_search) - 1;
+        memcpy(g_search, val, n);
+        g_search[n] = '\0';
+        return;
+    }
+    // ... handle button clicks ...
+}
+```
+
+A macro simplifies this:
+
+```c
+#define CAPTURE(n, buf) do { \
+    if (strcmp(name, n) == 0 && val && type == TAG_STRING) { \
+        int _n = val_len < (int)sizeof(buf) - 1 ? val_len : (int)sizeof(buf) - 1; \
+        memcpy(buf, val, _n); buf[_n] = '\0'; return; \
+    } \
+} while(0)
+
+// Usage:
+CAPTURE("search", g_search);
+CAPTURE("email", g_email);
+```
+
+### ComboBox Options
+
+ComboBoxes accept a comma-separated string of options:
+
+```c
+masque_bind_send_var_string(b, "my_combo", "option1,option2,option3");
+```
+
+The facade renders these as a dropdown. When the user selects one,
+the `onchange` signal fires with the selected value.
+
+### Admin Apps
+
+Admin apps pass `is_admin=1` in HELLO. They must be listed in the
+config's `[prefs] admin` field (comma-separated):
+
+```ini
+[prefs]
+admin = groucho, fonzie
+```
+
+Admin apps can send `CMD_*` messages to modify database state.
+Regular apps are rejected.
+
 ## Testing
 
 Masque apps are tested with plain C binaries. No framework, no assertions

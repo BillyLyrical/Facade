@@ -19,7 +19,7 @@ db_path = $MASQUE_HOME/db/masque.db
 blueprint_dir = $MASQUE_HOME/apps
 
 [prefs]
-admin = groucho
+admin = groucho, fonzie
 
 [facade]
 default =

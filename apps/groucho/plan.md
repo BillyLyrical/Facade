@@ -32,7 +32,7 @@ groucho guides first-time users through setup on the **Setup tab**:
 
 The description StatusBar at the bottom shows context for what to do next.
 
-## Tab layout (v0.2)
+## Tab layout (v0.4)
 
 | Tab | Purpose |
 |-----|---------|
@@ -40,6 +40,7 @@ The description StatusBar at the bottom shows context for what to do next.
 | Facades | List/add/remove facades, set default |
 | Apps | Blueprints + logic registrations (app → blueprint → facade) |
 | Translations | View/add translation entries, language management |
+| Fonts | Browse, preview, assign fonts to 9 standard Font Types |
 
 Plus: description StatusBar (context help) + status StatusBar (feedback).
 
@@ -115,3 +116,10 @@ v0.3:
 - ✅ Built by tools/update.sh
 - ✅ Blueprint versioning: pin blueprints to specific files
 - ✅ Per-app facade mapping via logic_registrations
+
+v0.4 (planned):
+- [ ] Fonts tab: browse, preview, assign fonts to 9 Font Types
+- [ ] Font scanning: fontconfig + user directories
+- [ ] Preview rendering: ImageMagick "AaBbCc.." to PNG
+- [ ] Font directory management: add/remove dirs
+- [ ] DB schema: font_types table
