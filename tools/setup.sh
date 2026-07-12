@@ -7,7 +7,7 @@ MASQUE_HOME="${MASQUE_HOME:-$HOME/.masque}"
 
 echo "setting up $MASQUE_HOME"
 
-mkdir -p "$MASQUE_HOME"/{sock,db,log,lib,apps}
+mkdir -p "$MASQUE_HOME"/{sock,db,log,lib,apps,styles}
 
 # Only write config if it doesn't already exist
 if [ ! -f "$MASQUE_HOME/config" ]; then

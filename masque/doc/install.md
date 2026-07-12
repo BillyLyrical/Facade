@@ -22,6 +22,7 @@ See `tools/about.md` for all available scripts.
   lib/                    # shared libs — refreshed by update.sh
   log/                    # log files — cleaned by update.sh
   sock/                   # IPC sockets (created at runtime)
+  styles/                 # GTK3/CSS stylesheets for facades
   apps/                   # per-app identity directories
     {name}={hash}/        # e.g. groucho=4d77c/
       blueprints/         # versioned .masque files (preserved)
@@ -30,14 +31,6 @@ See `tools/about.md` for all available scripts.
       styles/             # per-app stylesheets (future)
       cache/              # regenerable artifacts (future)
   i18n/                   # personal translation overrides (preserved)
-
-~/bin/                    # installed binaries — refreshed by update.sh
-  masqued                 # broker daemon
-  squiz                   # single-app dev runtime
-  polyglot                # i18n CLI tool
-  groucho                 # admin app
-  veneer                  # GTK3 facade
-  rapture                 # Clay/Raylib facade
 ```
 
 **What update.sh refreshes:** `~/bin/*`, `~/.masque/lib/*`
