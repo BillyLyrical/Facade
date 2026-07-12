@@ -60,4 +60,10 @@ const char *bp_pref_get(const char *blueprint_dir, const char *app_identity,
                         masque_store_t *store, const char *facade_id,
                         const char *key);
 
+/* Read app styles from apps/{identity}/styles/app.mkv.
+ * Returns malloc'd masque-kv text (caller frees), or NULL if not found.
+ * Merges app styles on top of global styles (app wins). */
+char *bp_read_app_styles(const char *blueprint_dir, const char *app_identity,
+                         const char *global_style);
+
 #endif /* MASQUE_BLUEPRINT_H */
