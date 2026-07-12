@@ -302,6 +302,27 @@ ipc_event_t *ipc_server_read_event(const ipc_server_t *srv)
 	return evt;
 }
 
+int ipc_server_get_peer_pid(ipc_server_t *srv, int client_handle, int *pid_out)
+{
+	if (!srv || !pid_out)
+		return -1;
+
+	nng_mtx_lock(srv->map_lock);
+	nng_pipe pipe = handle_map_find_pipe(srv, client_handle);
+	nng_mtx_unlock(srv->map_lock);
+
+	if (pipe.id == 0)
+		return -1;
+
+	int pid = 0;
+	int rv = nng_pipe_get_int(pipe, NNG_OPT_PEER_PID, &pid);
+	if (rv != 0)
+		return -1;
+
+	*pid_out = pid;
+	return 0;
+}
+
 void ipc_server_destroy(ipc_server_t *srv)
 {
 	if (!srv)

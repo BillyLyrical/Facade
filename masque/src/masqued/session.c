@@ -4,6 +4,7 @@
 #include "masqued.h"
 #include "internal.h"
 #include "spawn.h"
+#include "blueprint/blueprint.h"
 #include "../log.h"
 #include "../masqued/parse/parser.h"
 #include "i18n/i18n.h"
@@ -49,9 +50,11 @@ masque_session_t *session_find_by_handle(masqued_t *m, int handle) {
 
 void session_free(masque_session_t *s) {
 	free(s->app_name);
+	free(s->app_identity);
 	free(s->bp_name);
 	free(s->bp_text);
 	free(s->bp_path);
+	free(s->face_type);
 	memset(s, 0, sizeof(*s));
 	s->state = SESSION_DEAD;
 	s->face_idx = UINT32_MAX;
@@ -117,6 +120,19 @@ int masqued_handle_hello(masqued_t *m, int handle,
 	s->app_name = (char *)name;
 	s->is_admin = (flags & HELLO_FLAG_ADMIN) ? 1 : 0;
 
+	/* Get peer PID and compute identity for anti-spoofing */
+	int pid = 0;
+	if (ipc_server_get_peer_pid(m->bind_srv, handle, &pid) == 0 && pid > 0) {
+		s->app_pid = pid;
+		s->app_identity = bp_compute_identity(s->app_name, pid);
+	}
+	if (!s->app_identity) {
+		/* Fallback: use app name only (less secure, but functional) */
+		s->app_identity = strdup(s->app_name);
+		log_warn("HELLO: no PID for session %u, using name-only identity '%s'",
+		         s->id, s->app_identity);
+	}
+
 	/* Validate admin */
 	if (s->is_admin && m->config) {
 		if (!config_admin_allowed(m->config, s->app_name)) {
@@ -126,7 +142,8 @@ int masqued_handle_hello(masqued_t *m, int handle,
 	}
 
 	s->state = SESSION_WAITING_FACE;
-	log_info("HELLO: session %u app='%s' admin=%d", s->id, s->app_name, s->is_admin);
+	log_info("HELLO: session %u app='%s' identity='%s' admin=%d pid=%d",
+	         s->id, s->app_name, s->app_identity, s->is_admin, s->app_pid);
 
 	/* Send OK_GET_READY */
 	msg_buf_t msg = msg_begin(MSG_OK_GET_READY, 0);
@@ -168,8 +185,16 @@ int masqued_handle_register(masqued_t *m, int handle,
 	log_debug("REGISTER: session %u blueprint='%s'",
 	          s->id, s->bp_name ? s->bp_name : "(text)");
 
-	/* Spawn FACE using default facade */
+	/* Determine facade: check logic_registrations for this app, else default */
 	const char *face_type = m->default_facade;
+	char *logic_facade = bp_app_facade(m->store, s->app_name);
+	if (logic_facade) {
+		face_type = logic_facade;
+		log_debug("REGISTER: session %u using per-app facade '%s'", s->id, face_type);
+	}
+	s->face_type = strdup(face_type);
+	free(logic_facade);
+
 	if (!face_find(m, face_type)) {
 		if (masque_spawn_face(m, s) < 0) {
 			log_error("REGISTER: failed to spawn FACE");
@@ -330,8 +355,8 @@ int masqued_handle_face_hello(masqued_t *m, int handle,
 	s->face_handle = handle;
 	s->state = SESSION_WAITING_READY;
 
-	/* Find or create face entry */
-	const char *face_type = m->default_facade;
+	/* Find or create face entry using the session's facade type */
+	const char *face_type = s->face_type ? s->face_type : m->default_facade;
 	masque_face_t *f = face_find(m, face_type);
 	if (!f) {
 		f = face_alloc(m);
@@ -350,30 +375,13 @@ int masqued_handle_face_hello(masqued_t *m, int handle,
 
 	/* --- Blueprint pipeline --- */
 
-	/* Resolve blueprint text */
-	const char *bp_text = s->bp_text;
-	char *bp_from_db = NULL;
-	log_info("BLUEPRINT: session %u resolving text=%p db=%p", s->id, (void*)bp_text, (void*)bp_from_db);
+	/* Resolve blueprint text via pipeline: inline → DB pin → filesystem */
+	const char *bp_dir = m->config ? m->config->blueprint_dir : NULL;
+	char *bp_resolved = bp_resolve(m->store, bp_dir,
+	                               s->app_identity, s->bp_name, s->bp_text);
 
-	if (!bp_text && s->bp_name) {
-		/* Look up in DB */
-		bp_from_db = malloc(4096);
-		if (bp_from_db) {
-			if (store_blueprint_get(m->store, s->app_name, s->bp_name,
-			                        bp_from_db, 4096) == 0) {
-				/* bp_from_db is now the path — read the file */
-				/* TODO: read file contents */
-				log_debug("BLUEPRINT: resolved '%s' from DB", s->bp_name);
-			} else {
-				free(bp_from_db);
-				bp_from_db = NULL;
-			}
-		}
-	}
-
-	if (!bp_text && !bp_from_db) {
+	if (!bp_resolved) {
 		log_error("BLUEPRINT: no blueprint for session %u", s->id);
-		/* Send ERROR to app */
 		msg_buf_t err = msg_begin(MSG_ERROR, 0);
 		msg_append_str(&err, "no blueprint configured");
 		msg_send(m->bind_srv, s->app_handle, &err);
@@ -383,9 +391,9 @@ int masqued_handle_face_hello(masqued_t *m, int handle,
 	/* Parse */
 	const char *parse_err = NULL;
 	int parse_line = 0, parse_col = 0;
-	MasqueTree *tree = masque_parse(bp_text ? bp_text : bp_from_db,
+	MasqueTree *tree = masque_parse(bp_resolved,
 	                                &parse_err, &parse_line, &parse_col);
-	free(bp_from_db);
+	free(bp_resolved);
 
 	if (!tree) {
 		log_error("PARSE: %s at %d:%d", parse_err ? parse_err : "unknown",

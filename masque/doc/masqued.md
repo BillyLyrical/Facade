@@ -245,3 +245,6 @@ tests/facebind/        # Integration test (masqued ↔ mock_face ↔ app)
 ├── mock_face.c        # Minimal face process (posix_spawn'd by masqued)
 └── Makefile
 ```
+
+
+

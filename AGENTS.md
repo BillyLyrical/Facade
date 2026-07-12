@@ -11,19 +11,26 @@ Compose small, tight, single-purpose functions. Prefer composable abstractions o
 
 When planning, reason exclusively about systemic semantics, not language syntax. Define the topology of data transformations, the explicit input-to-output value mappings, and the clear isolation of state. Do not outline specific code blocks, function signatures, or syntax mechanics during the planning phase.
 
-Don't jump to solutions too quickly, instead   step back to consider the big picture and how everything should fit together to make a cohesive whole.
+Don't jump to solutions too quickly, instead step back to consider the big picture and how everything should fit together to make a cohesive whole.
 
 A complex system that works is invariably found to have evolved from a simple system that worked.
-
-read masque/doc/ai_intro.md
 
 when you start a session note the codebases include files, so you have a rough idea of what hooks already exist.
 
 Comments are a Memory Aide.
 Use Comments to communicate Implied Intent to your future self.
 If solving a repeated AI bug, note in the comments that this is tricky, why it's tricky, and what solution was chosen to solve it.  
+Each code directory should has a plan.md file where you explain this directory and it's files, and write your plans in.
 
-always use ~/dev/tmp/ for temp files, not /tmp/
-always use a timeout when running pkill
+assume ~/dev/Masque as your base directory
+read masque/doc/ai_intro.md
+use tests/tmp/ for temp files
+use tests/tmp/.masque/ as your test home dir
+clear tests/tmp/.masque/log/ before every test
+
+masque/todo/new_widgets.md is a place to append widget & properties requests and suggestions,
+so we can revisit these ideas when you're not busy.
+
+always use a timeout when running pkill and other long commands that may hang
 grep -ri (recursive and case insensitive) is a great way to find things.
 

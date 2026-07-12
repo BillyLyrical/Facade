@@ -12,6 +12,9 @@ int           ipc_server_broadcast(ipc_server_t *srv, const void *data,
     size_t len);
 int           ipc_server_get_event_fd(const ipc_server_t *srv);
 ipc_event_t  *ipc_server_read_event(const ipc_server_t *srv);
+/* Get peer PID for a connected client (via SO_PEERCRED). Returns 0 on success. */
+int           ipc_server_get_peer_pid(ipc_server_t *srv, int client_handle,
+    int *pid_out);
 void          ipc_server_destroy(ipc_server_t *srv);
 
 #endif

@@ -25,12 +25,14 @@ struct masque_session {
 	uint32_t        id;
 	int             app_handle;     /* ipc_server client handle */
 	char           *app_name;       /* from HELLO */
+	char           *app_identity;   /* "name=hash[0:8]" from /proc/pid/exe */
 	pid_t           app_pid;        /* from SO_PEERCRED */
 	int             is_admin;
 
 	/* FACE info */
 	uint32_t        face_idx;       /* index into masqued.faces, or UINT32_MAX */
 	int             face_handle;    /* ipc_server client handle on FACE socket */
+	char           *face_type;      /* facade type for this session */
 	uint16_t        surface_id;
 
 	/* Blueprint */

@@ -1,0 +1,15 @@
+CC      ?= gcc
+CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2
+NNG_DIR ?= /home/masque/dev/nng
+
+CFLAGS  += -I../.. -I$(NNG_DIR)/include
+
+.PHONY: all clean
+
+all: blueprint.o
+
+blueprint.o: blueprint.c blueprint.h ../store/store.h
+	$(CC) $(CFLAGS) -c $< -o $@
+
+clean:
+	rm -f *.o

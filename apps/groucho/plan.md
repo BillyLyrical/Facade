@@ -104,7 +104,7 @@ masqued only allows admin commands from apps listed here.
 
 ## Status
 
-v0.2:
+v0.3:
 - ✅ 4-tab blueprint: Setup, Facades, Apps, Translations
 - ✅ Setup wizard: scan facades, set defaults, register apps
 - ✅ fac_scan: discovers veneer/rapture/waxeye in ~/bin/
@@ -113,3 +113,5 @@ v0.2:
 - ✅ Generic key-value prefs (font, font_size, language, fallback)
 - ✅ Description + status StatusBars
 - ✅ Built by tools/update.sh
+- ✅ Blueprint versioning: pin blueprints to specific files
+- ✅ Per-app facade mapping via logic_registrations

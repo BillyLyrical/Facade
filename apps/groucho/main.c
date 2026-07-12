@@ -1,5 +1,5 @@
 /* main.c */
-/* groucho — masque admin app, v0.2 */
+/* groucho — masque admin app, v0.3 */
 
 #define _DEFAULT_SOURCE
 #define MASQUE_LOG_FILE

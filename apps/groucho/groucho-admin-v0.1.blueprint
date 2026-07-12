@@ -1,6 +1,6 @@
 App[ Window[ title("Groucho") width(750) height(600) Box[ orientation("vertical")
 
-  Label[ text("Groucho v0.3") ]
+  Label[ text("Groucho v0.4") ]
 
   Notebook[
 
@@ -89,14 +89,50 @@ App[ Window[ title("Groucho") width(750) height(600) Box[ orientation("vertical"
     ]
 
     Box[ text("Apps") orientation("vertical")
-      Label[ text("Blueprints — app layouts registered with masqued") ]
-      ComboBox[ name("bp_select") options("") tooltip("Select a registered blueprint") Var[ bind("bp_select") ] ]
+      Label[ text("Blueprints — register and pin versions for apps") ]
+      ComboBox[ name("bp_select") options("") tooltip("Select a registered blueprint (app/name)") Var[ bind("bp_select") ] ]
       Separator[]
-      Label[ text("Register new blueprint") ]
+      Label[ text("Pin blueprint version") ]
+      Label[ text("Register a blueprint name and pin it to a specific file on disk") ]
       Box[ orientation("horizontal")
-        Label[ text("Logic") ]
-        Entry[ name("bp_logic") onchange("bp_logic") placeholder("app name") tooltip("Logic module that handles this blueprint") ]
+        Label[ text("App") ]
+        Entry[ name("bp_logic") onchange("bp_logic") placeholder("app name") tooltip("App that owns this blueprint (must match HELLO name)") ]
       ]
+      Box[ orientation("horizontal")
+        Label[ text("Name") ]
+        Entry[ name("bp_name") onchange("bp_name") placeholder("blueprint name") tooltip("Logical blueprint name (e.g. main, admin)") ]
+      ]
+      Box[ orientation("horizontal")
+        Label[ text("Path") ]
+        Entry[ name("bp_path") onchange("bp_path") placeholder("~/.masque/blueprints/app/main=v1.0.masque") tooltip("Full path to the .masque file to pin") ]
+      ]
+      Box[ orientation("horizontal")
+        Button[ text("Pin") onclick("bp_add") tooltip("Pin this blueprint name to the specified file path") ]
+        Button[ text("Remove") onclick("bp_remove") tooltip("Remove the selected blueprint pin") ]
+        Button[ text("Refresh") onclick("bp_refresh") tooltip("Reload the blueprint list") ]
+      ]
+      Separator[]
+      Label[ text("Map app to facade") ]
+      Label[ text("Choose which facade renders each app's blueprints") ]
+      ComboBox[ name("logic_select") options("") tooltip("Existing app-to-facade mappings") Var[ bind("logic_select") ] ]
+      Box[ orientation("horizontal")
+        Label[ text("App") ]
+        Entry[ name("logic_name2") onchange("logic_name") placeholder("app name") tooltip("App to map (must match HELLO name)") ]
+      ]
+      Box[ orientation("horizontal")
+        Label[ text("Blueprint") ]
+        Entry[ name("logic_bp2") onchange("logic_bp") placeholder("blueprint name") tooltip("Blueprint this app uses") ]
+      ]
+      Box[ orientation("horizontal")
+        Label[ text("Facade") ]
+        Entry[ name("logic_fac2") onchange("logic_fac") placeholder("veneer") tooltip("Facade to render this app (leave empty for default)") ]
+      ]
+      Box[ orientation("horizontal")
+        Button[ text("Map") onclick("logic_register") tooltip("Map app to blueprint and facade") ]
+        Button[ text("Remove") onclick("logic_remove") tooltip("Remove the selected mapping") ]
+        Button[ text("Refresh") onclick("logic_refresh") tooltip("Reload mapping list") ]
+      ]
+    ]
       Box[ orientation("horizontal")
         Label[ text("Name") ]
         Entry[ name("bp_name") onchange("bp_name") placeholder("blueprint name") tooltip("Unique blueprint identifier") ]

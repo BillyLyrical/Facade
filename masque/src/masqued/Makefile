@@ -6,7 +6,7 @@ CFLAGS  += -I.. -I$(NNG_DIR)/include -DMASQUE_LOG_IPC=1 -DMASQUE_LOG_OPS=1 -DMAS
 LDFLAGS += -L../com -lipc -L$(NNG_DIR)/build -lnng -lpthread
 LDFLAGS += -Wl,-rpath,$(HOME)/.masque/lib
 
-OBJS = masqued.o session.o admin/admin_cmd.o admin/admin_state.o spawn.o i18n/i18n.o main.o
+OBJS = masqued.o session.o admin/admin_cmd.o admin/admin_state.o spawn.o blueprint/blueprint.o i18n/i18n.o main.o
 BIN  = masqued
 
 .PHONY: all clean
@@ -19,7 +19,7 @@ $(BIN): $(OBJS) ../config/config.o store/store.o parse/parser.o parse/validate.o
 masqued.o: masqued.c masqued.h internal.h ../log.h ../config/config.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
-session.o: session.c masqued.h internal.h ../log.h ../masqued/parse/parser.h i18n/i18n.h
+session.o: session.c masqued.h internal.h ../log.h ../masqued/parse/parser.h i18n/i18n.h blueprint/blueprint.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 admin/admin_cmd.o: admin/admin_cmd.c admin/admin.h masqued.h internal.h ../log.h
@@ -34,6 +34,9 @@ spawn.o: spawn.c spawn.h masqued.h internal.h ../log.h
 i18n/i18n.o:
 	$(MAKE) -C i18n
 
+blueprint/blueprint.o:
+	$(MAKE) -C blueprint
+
 main.o: main.c masqued.h ../log.h ../config/config.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
@@ -47,4 +50,4 @@ parse/parser.o parse/validate.o parse/emitter.o parse/translate.o parse/lookups.
 	$(MAKE) -C parse
 
 clean:
-	rm -f *.o i18n/*.o ../config/*.o store/*.o parse/*.o $(BIN)
+	rm -f *.o i18n/*.o blueprint/*.o ../config/*.o store/*.o parse/*.o $(BIN)

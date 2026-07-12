@@ -16,26 +16,26 @@ extern char **environ;
 
 /* --- Resolve FACE binary path --- */
 
-static char *resolve_face_path(masqued_t *m) {
-	if (!m->default_facade || !*m->default_facade) return NULL;
+static char *resolve_face_path(masqued_t *m, const char *face_type) {
+	if (!face_type || !*face_type) return NULL;
 
 	/* If it's a valid path, use it directly */
-	if (m->default_facade[0] == '/' ||
-	    strncmp(m->default_facade, "./", 2) == 0 ||
-	    strncmp(m->default_facade, "../", 3) == 0) {
-		if (access(m->default_facade, X_OK) == 0)
-			return strdup(m->default_facade);
+	if (face_type[0] == '/' ||
+	    strncmp(face_type, "./", 2) == 0 ||
+	    strncmp(face_type, "../", 3) == 0) {
+		if (access(face_type, X_OK) == 0)
+			return strdup(face_type);
 	}
 
 	/* Try DB lookup (facade registered by name) */
 	char path[1024] = {0};
-	if (m->store && store_facade_get(m->store, m->default_facade, path, sizeof(path)) == 0) {
+	if (m->store && store_facade_get(m->store, face_type, path, sizeof(path)) == 0) {
 		if (path[0] && access(path, X_OK) == 0)
 			return strdup(path);
 	}
 
 	/* Not found — error */
-	log_error("SPAWN: facade '%s' not found (not a path, not in DB)", m->default_facade);
+	log_error("SPAWN: facade '%s' not found (not a path, not in DB)", face_type);
 	return NULL;
 }
 
@@ -73,8 +73,11 @@ static void free_argv(char **argv) {
 int masque_spawn_face(masqued_t *m, masque_session_t *session) {
 	if (!m || !session) return -1;
 
-	/* Resolve FACE binary path from default_facade */
-	char *face_path = resolve_face_path(m);
+	/* Use session's facade type, fall back to default */
+	const char *face_type = session->face_type ? session->face_type : m->default_facade;
+
+	/* Resolve FACE binary path */
+	char *face_path = resolve_face_path(m, face_type);
 	if (!face_path) {
 		log_error("SPAWN: cannot resolve FACE path");
 		return -1;
@@ -94,7 +97,6 @@ int masque_spawn_face(masqued_t *m, masque_session_t *session) {
 	if (!argv) return -1;
 
 	/* Find or create face entry */
-	const char *face_type = m->default_facade;
 	masque_face_t *f = face_find(m, face_type);
 	if (!f) {
 		f = face_alloc(m);
