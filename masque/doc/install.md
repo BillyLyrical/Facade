@@ -23,6 +23,8 @@ See `tools/about.md` for all available scripts.
   log/                    # log files — cleaned by update.sh
   sock/                   # IPC sockets (created at runtime)
   styles/                 # GTK3/CSS stylesheets for facades
+    masque-kv/            # generic key=value stylesheets
+    gtk3/                 # GTK CSS stylesheets
   apps/                   # per-app identity directories
     {name}={hash}/        # e.g. groucho=4d77c/
       blueprints/         # versioned .masque files (preserved)
