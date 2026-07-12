@@ -3,6 +3,8 @@
 
 #include "admin.h"
 #include "../internal.h"
+#include "../i18n/i18n.h"
+#include "../i18n/import.h"
 #include "../../log.h"
 #include "../../sha256.h"
 #include <stdlib.h>
@@ -358,6 +360,46 @@ static int handle_clear_cache(masqued_t *m, int handle,
 	return 0;
 }
 
+/* --- CMD_IMPORT_I18N --- */
+
+static int handle_import_i18n(masqued_t *m, int handle,
+                              const uint8_t *payload, uint16_t len) {
+	uint16_t off = 0;
+	const char *identity = read_str(payload, len, &off);
+
+	/* NULL identity = import for all apps */
+	const char *bp_dir = m->config ? m->config->blueprint_dir : NULL;
+
+	if (identity) {
+		/* Import for specific app */
+		char global_i18n[1024] = {0};
+		if (bp_dir) {
+			/* Derive global i18n dir from blueprint_dir */
+			snprintf(global_i18n, sizeof(global_i18n), "%s/../i18n", bp_dir);
+		}
+
+		int n = i18n_import_app_sources(m->store, bp_dir, identity, global_i18n);
+		free((char *)identity);
+
+		if (n < 0) {
+			send_ack(m, handle, 0, "failed to import i18n");
+			return -1;
+		}
+
+		char msg[128];
+		snprintf(msg, sizeof(msg), "imported %d entries", n);
+		log_info("CMD_IMPORT_I18N: OK (%s)", msg);
+		send_ack(m, handle, 1, msg);
+	} else {
+		/* TODO: import for all registered apps */
+		free((char *)identity);
+		send_ack(m, handle, 0, "import for all apps not yet implemented");
+		return -1;
+	}
+
+	return 0;
+}
+
 /* --- Dispatch --- */
 
 int admin_state_handle(masqued_t *m, int handle, uint8_t msg_type,
@@ -384,6 +426,7 @@ int admin_handle(masqued_t *m, int handle, uint8_t msg_type,
 	case MSG_CMD_ADD_TRANSLATION:    return handle_add_translation(m, handle, payload, len);
 	case MSG_CMD_SET_LANGUAGE:       return handle_set_language(m, handle, payload, len);
 	case MSG_CMD_CLEAR_CACHE:        return handle_clear_cache(m, handle, payload, len);
+	case MSG_CMD_IMPORT_I18N:        return handle_import_i18n(m, handle, payload, len);
 	default:
 		return admin_state_handle(m, handle, msg_type, payload, len);
 	}

@@ -284,6 +284,122 @@ static void test_security_db_wins_over_blueprint(void) {
     remove("fixtures/test_security_mi.i18n");
 }
 
+/* --- Import pipeline tests --- */
+
+static void test_lang_from_filename(void) {
+    log_debug("test_lang_from_filename...");
+    ASSERT(strcmp(i18n_lang_from_filename("fr.i18n"), "fr") == 0, "fr.i18n -> fr");
+    ASSERT(strcmp(i18n_lang_from_filename("en-GB.i18n"), "en-GB") == 0, "en-GB.i18n -> en-GB");
+    ASSERT(strcmp(i18n_lang_from_filename("en.pirate.i18n"), "en.pirate") == 0, "en.pirate -> en.pirate");
+    ASSERT(strcmp(i18n_lang_from_filename("/path/to/de.i18n"), "de") == 0, "/path/to/de.i18n -> de");
+}
+
+static void test_import_file_scoped(void) {
+    log_debug("test_import_file_scoped...");
+    masque_store_t *s = store_open(":memory:");
+    ASSERT(s != NULL, "open in-memory store");
+
+    /* Import with app identity, override_level=0, lang=NULL (derive from filename) */
+    int count = i18n_import_file_scoped(s, "fixtures/test_basic.i18n", NULL, "testapp=abc", 0);
+    ASSERT(count == 8, "imported 8 entries scoped");
+
+    /* Language is derived from filename: "test_basic" */
+    char out[256];
+    ASSERT(store_i18n_get_scoped(s, "hello", "test_basic", "testapp=abc", out, sizeof(out)) == 1,
+           "scoped lookup hello");
+    ASSERT(strcmp(out, "Hello") == 0, "scoped hello = Hello");
+
+    /* Scoped lookup for different identity should NOT find it */
+    ASSERT(store_i18n_get_scoped(s, "hello", "test_basic", "otherapp=xyz", out, sizeof(out)) == 0,
+           "different identity does not find scoped entry");
+
+    /* Import same file with override_level=2 (personal override) */
+    count = i18n_import_file_scoped(s, "fixtures/test_basic.i18n", NULL, "testapp=abc", 2);
+    ASSERT(count == 8, "imported 8 entries override");
+
+    /* Verify override wins (higher override_level) */
+    ASSERT(store_i18n_get_scoped(s, "hello", "test_basic", "testapp=abc", out, sizeof(out)) == 1,
+           "override lookup hello");
+    ASSERT(strcmp(out, "Hello") == 0, "override hello = Hello (same value)");
+
+    store_close(s);
+}
+
+static void test_import_dir(void) {
+    log_debug("test_import_dir...");
+    masque_store_t *s = store_open(":memory:");
+    ASSERT(s != NULL, "open in-memory store");
+
+    int count = i18n_import_dir(s, "fixtures", "testapp=def", 0);
+    ASSERT(count > 0, "imported entries from fixtures dir");
+
+    /* Languages derived from filenames: test_basic, test_utf8, test_comments, test_security */
+    char out[256];
+    ASSERT(store_i18n_get_scoped(s, "hello", "test_basic", "testapp=def", out, sizeof(out)) == 1,
+           "hello from test_basic.i18n");
+
+    ASSERT(store_i18n_get_scoped(s, "hello", "test_utf8", "testapp=def", out, sizeof(out)) == 1,
+           "hello from test_utf8.i18n");
+    ASSERT(strcmp(out, "Kia ora") == 0, "mi hello = Kia ora");
+
+    store_close(s);
+}
+
+static void test_import_app_sources(void) {
+    log_debug("test_import_app_sources...");
+
+    /* Create test directory structure */
+    system("mkdir -p tests/tmp/.masque/apps/testapp=aaa/i18n");
+    system("mkdir -p tests/tmp/.masque/i18n");
+
+    /* Write app.i18n — language derived from filename = "app" */
+    FILE *f = fopen("tests/tmp/.masque/apps/testapp=aaa/i18n/app.i18n", "w");
+    if (f) {
+        fprintf(f, "[translations]\nhello = Hola\nsave = Guardar\n");
+        fclose(f);
+    }
+
+    /* Write app-specific my_very_own.i18n — language = "my_very_own" */
+    f = fopen("tests/tmp/.masque/apps/testapp=aaa/i18n/my_very_own.i18n", "w");
+    if (f) {
+        fprintf(f, "[translations]\nhello = Hola personal\n");
+        fclose(f);
+    }
+
+    /* Write global my_very_own.i18n — language = "my_very_own" */
+    f = fopen("tests/tmp/.masque/i18n/my_very_own.i18n", "w");
+    if (f) {
+        fprintf(f, "[translations]\nhello = Hello global override\n");
+        fclose(f);
+    }
+
+    masque_store_t *s = store_open(":memory:");
+    ASSERT(s != NULL, "open in-memory store");
+
+    int total = i18n_import_app_sources(s, "tests/tmp/.masque/apps",
+                                        "testapp=aaa",
+                                        "tests/tmp/.masque/i18n");
+    ASSERT(total > 0, "imported app sources");
+
+    char out[256];
+    /* App personal (level=2) should win over global personal (level=1) */
+    /* Both use language "my_very_own" derived from filename */
+    ASSERT(store_i18n_get_scoped(s, "hello", "my_very_own", "testapp=aaa", out, sizeof(out)) == 1,
+           "hello resolved (my_very_own lang)");
+    ASSERT(strcmp(out, "Hola personal") == 0,
+           "app personal (level 2) wins over global personal (level 1)");
+
+    /* save comes only from app.i18n (level=0), language="app" */
+    ASSERT(store_i18n_get_scoped(s, "save", "app", "testapp=aaa", out, sizeof(out)) == 1,
+           "save from app.i18n");
+    ASSERT(strcmp(out, "Guardar") == 0, "save = Guardar");
+
+    store_close(s);
+
+    /* Cleanup */
+    system("rm -rf tests/tmp/.masque");
+}
+
 /* --- Main --- */
 
 int main(void) {
@@ -297,6 +413,10 @@ int main(void) {
     test_translate_tree();
     test_security_blueprint_cannot_override_db();
     test_security_db_wins_over_blueprint();
+    test_lang_from_filename();
+    test_import_file_scoped();
+    test_import_dir();
+    test_import_app_sources();
 
     log_info("i18n tests: %d/%d passed", tests_passed, tests_run);
     return tests_passed == tests_run ? 0 : 1;

@@ -1,0 +1,5 @@
+# test_security.i18n — translations that a Blueprint would try to override
+[translations]
+hello = Hello
+cancel = Cancel
+ok = OK

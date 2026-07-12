@@ -73,6 +73,7 @@
 #define MSG_CMD_ADD_TRANSLATION    59
 #define MSG_CMD_SET_LANGUAGE       60
 #define MSG_CMD_CLEAR_CACHE        61
+#define MSG_CMD_IMPORT_I18N        62
 
 /* --- Admin responses (BIND socket) --- */
 #define MSG_STATE_BLUEPRINTS  70

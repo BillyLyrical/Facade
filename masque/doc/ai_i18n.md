@@ -249,6 +249,96 @@ Before committing an `.i18n` file, verify:
 - [ ] `@` variables in values match what apps send (check `@count`, `@name`, etc.)
 - [ ] Locale values are appropriate for the language/region
 
+## Import Pipeline
+
+Masque imports `.i18n` files into the SQLite database at registration time
+and on explicit reimport. The pipeline handles scoped storage with
+`app_identity` and `override_level` for precedence.
+
+### Pipeline functions
+
+```c
+/* Import a single .i18n file with scoped storage */
+int i18n_import_file_scoped(masque_store_t *store, const char *path,
+                            const char *lang,       /* NULL = derive from filename */
+                            const char *app_identity,
+                            int override_level);
+
+/* Import all .i18n files from a directory */
+int i18n_import_dir(masque_store_t *store, const char *dir,
+                    const char *app_identity, int override_level);
+
+/* Extract .i18nz zip and import each .i18n file */
+int i18n_import_zip(masque_store_t *store, const char *zip_path,
+                    const char *app_identity, int override_level);
+
+/* Import all i18n sources for an app (pipeline orchestration) */
+int i18n_import_app_sources(masque_store_t *store, const char *blueprint_dir,
+                            const char *app_identity,
+                            const char *global_i18n_dir);
+```
+
+### Language derivation
+
+When `lang` is NULL, the language is derived from the filename:
+
+| Filename | Language |
+|----------|----------|
+| `fr.i18n` | `fr` |
+| `en-GB.i18n` | `en-GB` |
+| `en.pirate.i18n` | `en.pirate` |
+| `app.i18n` | `app` |
+| `my_very_own.i18n` | `my_very_own` |
+
+### Override levels
+
+| Level | Source | Description |
+|-------|--------|-------------|
+| 0 | `apps/{id}/i18n/app.i18n` | App developer's translations |
+| 1 | `~/.masque/i18n/my_very_own.i18n` | User's global personal overrides |
+| 2 | `apps/{id}/i18n/my_very_own.i18n` | User's app-specific personal overrides |
+
+Higher override level wins. The `i18n_resolved` VIEW picks the winner per
+(symbol, language, app_identity).
+
+### Admin command
+
+`MSG_CMD_IMPORT_I18N` (opcode 62) triggers reimport for a specific app:
+
+```
+Wire format:
+[uint8 msg_type=62]
+[uint16 surface_id=0]
+[string app_identity]     # NULL = import for all apps (future)
+```
+
+Groucho sends this when the user clicks "Reimport → DB".
+
+### Schema
+
+```sql
+CREATE TABLE i18n (
+    symbol TEXT NOT NULL,
+    language TEXT NOT NULL,
+    output_string TEXT NOT NULL,
+    app_identity TEXT,
+    override_level INT DEFAULT 0,
+    PRIMARY KEY (symbol, language, app_identity, override_level)
+);
+
+CREATE VIEW i18n_resolved AS
+SELECT i.symbol, i.language, i.output_string, i.app_identity
+FROM i18n i
+INNER JOIN (
+    SELECT symbol, language, app_identity, MAX(override_level) as lvl
+    FROM i18n
+    GROUP BY symbol, language, app_identity
+) best ON i.symbol = best.symbol
+      AND i.language = best.language
+      AND i.app_identity = best.app_identity
+      AND i.override_level = best.lvl;
+```
+
 ## Example: Complete File
 
 ```i18n

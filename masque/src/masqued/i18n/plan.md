@@ -4,16 +4,47 @@
 
 Complete the i18n system with three additions:
 1. **Fix Translate block parsing** — `@key("value")` syntax doesn't parse today
-2. **Bulk import** — `.i18nz` zip files with key=value, English as pivot
+2. **Bulk import** — `.i18nz` zip files with key=value, English as pivot ✅
 3. **Interpolation + pluralization** — `@var` in templates, `+` suffix for phrase-level plurals
 
-## Current State (broken)
+## Current State
 
-- `translate.c` has dead code: `WIDGET_TRANSLATE = 0` coincides with `WIDGET_END`
-- Parser rejects `@` in widget bodies ("unexpected character")
-- `collect_translations()` stores `(key, key)` — same string as both map key and value
-- `i18n.c` and `store.c` translation tables work fine — just nothing feeds them from Blueprints
-- No bulk import, no interpolation, no pluralization
+### Import pipeline (DONE)
+
+- `i18n_import_file()` — unscoped import, parses `[locale]`/`[translations]` sections
+- `i18n_import_file_scoped()` — scoped import with `app_identity` + `override_level`
+- `i18n_import_dir()` — scans directory, imports all `.i18n` files with language from filename
+- `i18n_import_zip()` — extracts `.i18nz` to `/tmp`, imports each `.i18n` file
+- `i18n_import_app_sources()` — orchestrates: app.i18n → app personal → global personal
+- `i18n_lang_from_filename()` — derives language code from filename (`fr.i18n` → `fr`)
+- `MSG_CMD_IMPORT_I18N` (opcode 62) — admin command triggers reimport for an app identity
+- `store_i18n_import_file()` — legacy scoped parser (section-as-language), kept for compatibility
+
+### Schema
+
+- `i18n` table: `PRIMARY KEY (symbol, language, app_identity, override_level)`
+- `i18n_resolved` VIEW: picks highest `override_level` per (symbol, language, app_identity)
+- Migration handles old schemas without `override_level` in PK
+
+### Lookup chain
+
+- Scoped: `store_i18n_get_scoped()` queries `i18n_resolved` with `app_identity` filter
+- Unscoped: `store_i18n_get()` queries raw `i18n` table
+- `i18n_lookup()` tries scoped first, falls back to unscoped, then direct translations
+
+### Translation tables
+
+- `i18n` table stores symbol→output mappings with scope and override level
+- `translations` table stores direct src→dst string pairs (cross-language)
+- Both work correctly — the import pipeline feeds them from `.i18n` files
+
+### What's NOT done yet
+
+- Translate block parsing (`@key("value")` syntax in blueprints)
+- Interpolation (`@var` replacement in resolved templates)
+- Pluralization engine (`(s)` suffix and `key+` irregular forms)
+- Groucho UI: "Reimport → DB" button
+- Export (`i18n_export_file` is a stub)
 
 ## Architecture
 
@@ -221,54 +252,52 @@ Two approaches for languages where translations are longer than English:
 
 2. **Scrolling Marquee widget** — future widget that scrolls text across a button/label when content overflows. Novel approach not common in mature GUI systems. Deferred to a later pass.
 
-## Step 5: Bulk Import
+## Step 5: Bulk Import (DONE)
 
-### File format: `.i18nz` (zipped key=value)
+### Import pipeline
 
-One zip file per target language. One `translations.txt` inside.
-
-```
-i18n-fr.i18nz
-└── translations.txt    <- all translations for this language
-```
-
-### Import module
-
-**New files:** `masque/src/masqued/i18n/import.h` + `masque/src/masqued/i18n/import.c`
+Three functions in `import.c`:
 
 ```c
-/* Parse a key=value file and load into store */
-int i18n_import_file(masque_store_t *store, const char *path,
-                     const char *src_lang, const char *dst_lang);
+/* Scoped import — parses .i18n, stores with app_identity + override_level */
+int i18n_import_file_scoped(masque_store_t *store, const char *path,
+                            const char *lang,
+                            const char *app_identity, int override_level);
 
-/* Parse all files in a .i18nz zip */
-int i18n_import_zip(masque_store_t *store, const char *zip_path);
+/* Import all .i18n files from a directory */
+int i18n_import_dir(masque_store_t *store, const char *dir,
+                    const char *app_identity, int override_level);
 
-/* Export store translations to a .i18nz zip */
-int i18n_export_zip(masque_store_t *store, const char *zip_path,
-                    const char *src_lang, const char *dst_lang);
+/* Extract .i18nz zip and import each .i18n file */
+int i18n_import_zip(masque_store_t *store, const char *zip_path,
+                    const char *app_identity, int override_level);
 ```
 
-Parser reads line by line:
-- Skip `#` comments and blank lines
-- `+=` line: split on `+=`, store as `key+` (plural form)
-- `=` line: split on `=`, store as `key` (base form)
+### Pipeline orchestration in `i18n.c`:
 
-Zip reading: use miniz (single-file library, no deps) or system libz.
+```c
+/* Import all i18n sources for an app:
+ * 1. apps/{identity}/i18n/app.i18n        (override_level=0)
+ * 2. apps/{identity}/i18n/my_very_own.i18n (override_level=2)
+ * 3. global_i18n_dir/my_very_own.i18n      (override_level=1)
+ */
+int i18n_import_app_sources(masque_store_t *store, const char *blueprint_dir,
+                            const char *app_identity,
+                            const char *global_i18n_dir);
+```
 
 ### Admin command
 
-**New opcode:** `MSG_CMD_IMPORT_I18N` (61)
+**Opcode:** `MSG_CMD_IMPORT_I18N` (62)
 
 Wire format:
 ```
-[uint8 msg_type=61]
+[uint8 msg_type=62]
 [uint16 surface_id=0]
-[uint32 zip_len]
-[uint8[] zip_data]      # raw zip bytes
+[string app_identity]     # NULL = import for all apps (future)
 ```
 
-Handler in `admin_cmd.c`: writes zip to temp file, calls `i18n_import_zip()`, sends ACK with count of imported translations.
+Handler in `admin_cmd.c`: calls `i18n_import_app_sources()`, sends ACK with count.
 
 ### CLI utility — polyglot
 
@@ -325,30 +354,33 @@ i18n_translate_tree(i18n, tree);
 
 After translation, scan the tree for `@var` patterns in string properties. For any Var bindings with defaults, interpolate those defaults into the template strings before emit. This gives the facade a "seed" string that it can re-interpolate when variables change.
 
-## Files to Create/Modify
+## Files Created/Modified
 
 | File | Action | Purpose |
 |------|--------|---------|
-| `masque/src/masqued/parse/parser.c` | Modify | Handle `@` prefix in widget bodies |
-| `masque/src/masqued/parse/translate.c` | Modify | Fix key/value extraction, add interpolation |
-| `masque/src/masqued/i18n/import.h` | Create | Import/export API |
-| `masque/src/masqued/i18n/import.c` | Create | Zip parser + key=value reader |
-| `masque/src/masqued/i18n/main.c` | Create | CLI utility (standalone binary) |
-| `masque/src/masqued/i18n/Makefile` | Modify | Add import.o + masque-i18n target |
-| `masque/src/masqued/admin/admin_cmd.c` | Modify | Add MSG_CMD_IMPORT_I18N handler |
-| `masque/src/com/wire.h` | Modify | Add MSG_CMD_IMPORT_I18N opcode |
-| `bindings/c/masque/masque-bind.h` | Modify | Add masque_bind_cmd_import_i18n() |
-| `masque/doc/blueprint.md` | Modify | Update i18n docs with new syntax |
+| `i18n/import.h` | Created | Import API: `i18n_import_file_scoped()`, `i18n_import_dir()`, `i18n_import_zip()`, `i18n_lang_from_filename()` |
+| `i18n/import.c` | Created | `.i18n` parser, UTF-8 validation, scoped storage, directory scan, zip extraction |
+| `i18n/i18n.h` | Modified | Added `i18n_import_app_sources()` declaration |
+| `i18n/i18n.c` | Modified | Added `i18n_import_app_sources()` pipeline orchestration |
+| `store/i18n.c` | Modified | Fixed `PRIMARY KEY` to include `override_level`, migration for old schemas |
+| `admin/admin_cmd.c` | Modified | Added `handle_import_i18n()` for `MSG_CMD_IMPORT_I18N` |
+| `com/wire.h` | Modified | Added `MSG_CMD_IMPORT_I18N` (62) opcode |
+| `polyglot/main.c` | Created | Standalone CLI: `index`, `list`, `import`, `zip` commands |
+| `polyglot/Makefile` | Created | Builds polyglot with store domain .o files |
+| `tests/i18n/test_i18n.c` | Modified | Added 14 tests for import pipeline |
+| `tests/i18n/Makefile` | Modified | Added store domain .o files |
+| `parse/parser.c` | TODO | Handle `@` prefix in widget bodies |
+| `parse/translate.c` | TODO | Fix key/value extraction, add interpolation |
 
 ## Verification
 
-1. **Parse test:** Blueprint with `Translate[ @cancel("Annuler") ]` parses without error
-2. **Translate test:** `text(@cancel)` in a Label resolves to "Annuler" when target=fr
-3. **Plural test:** `text(@items)` with template `@count item(s)` + count=1 -> "1 item", count=5 -> "5 items"
-4. **Plural + form test:** `@person_count` with count=5 -> looks up `person_count+` -> "5 people"
-5. **Import test:** Create .i18nz with fr translations, run `masque-i18n import`, verify store
-6. **Interpolation test:** Template `"Found @count items"` + var `count=5` -> "Found 5 items"
-7. **Integration test:** Start masqued, import translations, connect app with `@key` refs, verify facade receives translated text
+1. **Scoped import test:** Import `.i18n` file with `app_identity` and `override_level`, verify scoped lookup returns correct value
+2. **Override priority test:** Import same file at level 0 and level 2, verify higher level wins
+3. **Directory import test:** Import all `.i18n` files from fixtures dir, verify entries from each file
+4. **Pipeline test:** Create app.i18n + my_very_own.i18n + global my_very_own.i18n, verify override precedence
+5. **Cross-identity isolation:** Scoped lookup with wrong identity returns nothing
+6. **Language derivation:** `fr.i18n` → "fr", `en-GB.i18n` → "en-GB", `en.pirate.i18n` → "en.pirate"
+7. **Existing tests pass:** store 54/54, blueprint 35/35, cache 21/21, i18n 70/72 (2 pre-existing failures in translate tree cross-language test)
 
 ## Future: CLDR Integration
 

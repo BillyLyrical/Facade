@@ -3,9 +3,12 @@
 
 #define _POSIX_C_SOURCE 200809L
 #include "i18n.h"
+#include "import.h"
 #include "../../log.h"
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 
 #define MAX_TRANSLATION 512
 
@@ -129,4 +132,52 @@ int i18n_translate_tree(masque_i18n_t *i18n, MasqueTree *tree) {
 const char *i18n_translate(masque_i18n_t *i18n, const char *src) {
 	if (!i18n || !src || !src[0]) return src;
 	return i18n_lookup(i18n->source_lang, i18n->target_lang, src, i18n);
+}
+
+/* --- Import pipeline --- */
+
+static int file_exists(const char *path) {
+	struct stat st;
+	return stat(path, &st) == 0 && S_ISREG(st.st_mode);
+}
+
+int i18n_import_app_sources(masque_store_t *store, const char *blueprint_dir,
+                            const char *app_identity,
+                            const char *global_i18n_dir) {
+	if (!store || !app_identity) return -1;
+
+	int total = 0;
+	char path[1024];
+
+	/* 1. App source: apps/{identity}/i18n/app.i18n (override_level=0) */
+	snprintf(path, sizeof(path), "%s/%s/i18n/app.i18n",
+	         blueprint_dir ? blueprint_dir : "", app_identity);
+	if (file_exists(path)) {
+		int n = i18n_import_file_scoped(store, path, NULL, app_identity, 0);
+		if (n > 0) total += n;
+		log_info("i18n: imported app.i18n for %s: %d entries", app_identity, n);
+	}
+
+	/* 2. App personal: apps/{identity}/i18n/my_very_own.i18n (override_level=2) */
+	snprintf(path, sizeof(path), "%s/%s/i18n/my_very_own.i18n",
+	         blueprint_dir ? blueprint_dir : "", app_identity);
+	if (file_exists(path)) {
+		int n = i18n_import_file_scoped(store, path, NULL, app_identity, 2);
+		if (n > 0) total += n;
+		log_info("i18n: imported app my_very_own.i18n for %s: %d entries", app_identity, n);
+	}
+
+	/* 3. Global personal: {global_i18n_dir}/my_very_own.i18n (override_level=1) */
+	if (global_i18n_dir) {
+		snprintf(path, sizeof(path), "%s/my_very_own.i18n", global_i18n_dir);
+		if (file_exists(path)) {
+			int n = i18n_import_file_scoped(store, path, NULL, app_identity, 1);
+			if (n > 0) total += n;
+			log_info("i18n: imported global my_very_own.i18n for %s: %d entries",
+			         app_identity, n);
+		}
+	}
+
+	log_info("i18n: total imported %d entries for %s", total, app_identity);
+	return total;
 }

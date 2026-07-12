@@ -29,24 +29,27 @@ void schema_i18n(sqlite3 *db) {
 		"  output_string TEXT NOT NULL,"
 		"  app_identity TEXT,"
 		"  override_level INT DEFAULT 0,"
-		"  PRIMARY KEY (symbol, language, app_identity)"
+		"  PRIMARY KEY (symbol, language, app_identity, override_level)"
 		")");
 
-	/* Migrate old i18n table: add app_identity and override_level columns */
+	/* Migrate old i18n table: add app_identity and override_level columns,
+	 * and fix PRIMARY KEY if it doesn't include override_level */
 	{
 		sqlite3_stmt *chk;
 		int has_old = 0;
 		if (sqlite3_prepare_v2(db,
 			"PRAGMA table_info(i18n)", -1, &chk, NULL) == SQLITE_OK) {
+			int col_count = 0;
 			while (sqlite3_step(chk) == SQLITE_ROW) {
 				const char *col = (const char *)sqlite3_column_text(chk, 1);
+				col_count++;
 				if (col && strcmp(col, "app_identity") == 0) has_old = 1;
 			}
 			sqlite3_finalize(chk);
+			/* If table has 5 columns, PK doesn't include override_level */
+			if (has_old && col_count <= 5) has_old = 2;
 		}
-		if (!has_old) {
-			store_exec(db, "ALTER TABLE i18n ADD COLUMN app_identity TEXT");
-			store_exec(db, "ALTER TABLE i18n ADD COLUMN override_level INT DEFAULT 0");
+		if (has_old) {
 			store_exec(db,
 				"CREATE TABLE IF NOT EXISTS _i18n_new ("
 				"  symbol TEXT NOT NULL,"
@@ -54,12 +57,14 @@ void schema_i18n(sqlite3 *db) {
 				"  output_string TEXT NOT NULL,"
 				"  app_identity TEXT,"
 				"  override_level INT DEFAULT 0,"
-				"  PRIMARY KEY (symbol, language, app_identity)"
+				"  PRIMARY KEY (symbol, language, app_identity, override_level)"
 				")");
 			store_exec(db,
 				"INSERT OR REPLACE INTO _i18n_new "
 				"(symbol, language, output_string, app_identity, override_level) "
-				"SELECT symbol, language, output_string, NULL, 0 FROM i18n");
+				"SELECT symbol, language, output_string, "
+				"  COALESCE(app_identity, NULL), "
+				"  COALESCE(override_level, 0) FROM i18n");
 			store_exec(db, "DROP TABLE i18n");
 			store_exec(db, "ALTER TABLE _i18n_new RENAME TO i18n");
 		}

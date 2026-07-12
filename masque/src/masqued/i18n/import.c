@@ -8,6 +8,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <ctype.h>
+#include <dirent.h>
+#include <sys/stat.h>
+#include <unistd.h>
 
 #define MAX_LINE 4096
 #define MAX_KEY  256
@@ -163,6 +166,138 @@ int i18n_import_file(masque_store_t *store, const char *path,
 	free(buf);
 	log_info("i18n_import: imported %d entries from %s", count, path);
 	return count;
+}
+
+/* --- Language from filename --- */
+
+const char *i18n_lang_from_filename(const char *path) {
+	const char *base = strrchr(path, '/');
+	base = base ? base + 1 : path;
+	static char lang[128];
+	strncpy(lang, base, sizeof(lang) - 1);
+	lang[sizeof(lang) - 1] = '\0';
+	char *ext = strstr(lang, ".i18n");
+	if (ext) *ext = '\0';
+	return lang;
+}
+
+/* --- Import (scoped) --- */
+
+static int ends_with_i18n(const char *name) {
+	const char *ext = strrchr(name, '.');
+	return ext && strcmp(ext, ".i18n") == 0;
+}
+
+int i18n_import_file_scoped(masque_store_t *store, const char *path,
+                            const char *lang,
+                            const char *app_identity, int override_level) {
+	if (!lang || !lang[0])
+		lang = i18n_lang_from_filename(path);
+
+	FILE *f = fopen(path, "rb");
+	if (!f) {
+		log_error("i18n_import_scoped: cannot open %s", path);
+		return -1;
+	}
+
+	fseek(f, 0, SEEK_END);
+	long flen = ftell(f);
+	fseek(f, 0, SEEK_SET);
+	char *buf = malloc(flen + 1);
+	if (!buf) { fclose(f); return -1; }
+	fread(buf, 1, flen, f);
+	buf[flen] = '\0';
+	fclose(f);
+
+	if (i18n_validate_utf8(buf, (int)flen) != 0) {
+		log_error("i18n_import_scoped: invalid UTF-8 in %s", path);
+		free(buf);
+		return -1;
+	}
+
+	int count = 0;
+	int section = -1;
+	char key[MAX_KEY];
+	char val[MAX_VAL];
+	char *line = buf;
+	char *nl;
+
+	while (line && *line) {
+		nl = strchr(line, '\n');
+		if (nl) *nl = '\0';
+
+		int rc = parse_line(line, key, val, &section);
+		if (rc == 1) {
+			if (store_i18n_add_scoped(store, key, lang, val,
+			                          app_identity, override_level) == 0)
+				count++;
+			else
+				log_warn("i18n_import_scoped: failed to store %s = %s", key, val);
+		} else if (rc == -1) {
+			log_warn("i18n_import_scoped: malformed line: %s", line);
+		}
+
+		line = nl ? nl + 1 : NULL;
+	}
+
+	free(buf);
+	log_info("i18n_import_scoped: imported %d entries from %s (identity=%s, level=%d)",
+	         count, path, app_identity ? app_identity : "global", override_level);
+	return count;
+}
+
+/* --- Import directory --- */
+
+int i18n_import_dir(masque_store_t *store, const char *dir,
+                    const char *app_identity, int override_level) {
+	DIR *d = opendir(dir);
+	if (!d) return -1;
+
+	int total = 0;
+	struct dirent *ent;
+	char path[1024];
+
+	while ((ent = readdir(d)) != NULL) {
+		if (!ends_with_i18n(ent->d_name)) continue;
+		snprintf(path, sizeof(path), "%s/%s", dir, ent->d_name);
+		const char *lang = i18n_lang_from_filename(path);
+		int n = i18n_import_file_scoped(store, path, lang,
+		                               app_identity, override_level);
+		if (n > 0) total += n;
+	}
+
+	closedir(d);
+	log_info("i18n_import_dir: imported %d entries from %s", total, dir);
+	return total;
+}
+
+/* --- Import zip --- */
+
+int i18n_import_zip(masque_store_t *store, const char *zip_path,
+                    const char *app_identity, int override_level) {
+	char tmpdir[] = "/tmp/masque-i18n-XXXXXX";
+	char *result = mkdtemp(tmpdir);
+	if (!result) {
+		log_error("i18n_import_zip: cannot create temp dir");
+		return -1;
+	}
+
+	char cmd[2048];
+	snprintf(cmd, sizeof(cmd), "unzip -o '%s' -d '%s' > /dev/null 2>&1", zip_path, tmpdir);
+	int rc = system(cmd);
+	if (rc != 0) {
+		log_error("i18n_import_zip: unzip failed for %s", zip_path);
+		rmdir(tmpdir);
+		return -1;
+	}
+
+	int total = i18n_import_dir(store, tmpdir, app_identity, override_level);
+
+	/* Clean up temp files */
+	snprintf(cmd, sizeof(cmd), "rm -rf '%s'", tmpdir);
+	system(cmd);
+
+	return total;
 }
 
 /* --- Read [about] metadata --- */

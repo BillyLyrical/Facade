@@ -133,6 +133,70 @@ polyglot> pirate    # import Pirate English
 polyglot> q         # quit
 ```
 
+### Personal overrides with my_very_own.i18n
+
+You can override translations without creating a full language file. Masque
+looks for `my_very_own.i18n` in two places:
+
+| Location | Scope | Override level |
+|----------|-------|----------------|
+| `~/.masque/i18n/my_very_own.i18n` | Global (all apps) | 1 |
+| `apps/{identity}/i18n/my_very_own.i18n` | Per-app | 2 |
+
+Example — override "Cancel" globally:
+
+```
+# ~/.masque/i18n/my_very_own.i18n
+
+[translations]
+cancel = Ne pas annuler
+```
+
+Example — override "Cancel" for one app:
+
+```
+# apps/groucho=a3f2b/i18n/my_very_own.i18n
+
+[translations]
+cancel = Fermer
+```
+
+App-specific overrides (level 2) win over global overrides (level 1).
+Both win over the app developer's translations (level 0).
+
+### App source translations
+
+Apps ship their translations in `apps/{identity}/i18n/app.i18n`. This file
+is imported at override level 0 (lowest priority). Users can override any
+entry via `my_very_own.i18n`.
+
+### Import pipeline
+
+Masque automatically imports translations when an app registers:
+
+1. `apps/{identity}/i18n/app.i18n` — app source (level 0)
+2. `apps/{identity}/i18n/my_very_own.i18n` — app personal (level 2)
+3. `~/.masque/i18n/my_very_own.i18n` — global personal (level 1)
+
+All entries land in the `i18n` database table with `app_identity` scoping.
+The `i18n_resolved` VIEW picks the winner per (symbol, language, scope).
+
+To trigger a manual reimport, use the admin command or wait for the next
+app registration.
+
+### .i18nz zip archives
+
+For distributing multiple languages, package `.i18n` files into a `.i18nz`
+zip archive:
+
+```
+polyglot zip                              # creates masque-i18n.i18nz
+polyglot zip --out my-languages.i18nz     # custom filename
+```
+
+Masque extracts the zip and imports each `.i18n` file inside. The language
+for each file is derived from its filename (`fr.i18n` → language `fr`).
+
 ## Customising Without Rewriting
 
 You don't need to translate everything. Masque has a **fallback chain** — if
