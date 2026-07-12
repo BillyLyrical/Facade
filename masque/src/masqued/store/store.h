@@ -53,8 +53,16 @@ int store_translation_get(masque_store_t *s, const char *src_lang,
 /* I18n symbols */
 int store_i18n_add(masque_store_t *s, const char *symbol,
                    const char *lang, const char *output);
+int store_i18n_add_scoped(masque_store_t *s, const char *symbol,
+                          const char *lang, const char *output,
+                          const char *app_identity, int override_level);
 int store_i18n_get(masque_store_t *s, const char *symbol,
                    const char *lang, char *output_out, int output_cap);
+int store_i18n_get_scoped(masque_store_t *s, const char *symbol,
+                          const char *lang, const char *app_identity,
+                          char *output_out, int output_cap);
+int store_i18n_import_file(masque_store_t *s, const char *path,
+                           const char *app_identity, int override_level);
 
 /* Config (broker_config table) */
 int store_config_get(masque_store_t *s, const char *key, char *val_out, int val_cap);

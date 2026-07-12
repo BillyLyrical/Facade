@@ -391,6 +391,7 @@ static int resolve_and_send_surface(masqued_t *m, masque_session_t *s,
 		if (lang && lang[0]) {
 			i18n_set_target_lang(i18n, lang);
 		}
+		i18n_set_app_identity(i18n, s->app_identity);
 		i18n_translate_tree(i18n, tree);
 		i18n_free(i18n);
 	}

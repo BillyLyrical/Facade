@@ -130,8 +130,59 @@ masque_store_t *store_open(const char *db_path) {
 		"  symbol TEXT NOT NULL,"
 		"  language TEXT NOT NULL,"
 		"  output_string TEXT NOT NULL,"
-		"  PRIMARY KEY (symbol, language)"
+		"  app_identity TEXT,"
+		"  override_level INT DEFAULT 0,"
+		"  PRIMARY KEY (symbol, language, app_identity)"
 		")");
+
+	/* Migrate old i18n table: add app_identity and override_level columns */
+	{
+		sqlite3_stmt *chk;
+		int has_old = 0;
+		if (sqlite3_prepare_v2(s->db,
+			"PRAGMA table_info(i18n)", -1, &chk, NULL) == SQLITE_OK) {
+			while (sqlite3_step(chk) == SQLITE_ROW) {
+				const char *col = (const char *)sqlite3_column_text(chk, 1);
+				if (col && strcmp(col, "app_identity") == 0) has_old = 1;
+			}
+			sqlite3_finalize(chk);
+		}
+		/* If has_old is still 0, the column doesn't exist — need migration */
+		if (!has_old) {
+			exec_sql(s->db, "ALTER TABLE i18n ADD COLUMN app_identity TEXT");
+			exec_sql(s->db, "ALTER TABLE i18n ADD COLUMN override_level INT DEFAULT 0");
+			/* Rebuild primary key by recreating the table */
+			exec_sql(s->db,
+				"CREATE TABLE IF NOT EXISTS _i18n_new ("
+				"  symbol TEXT NOT NULL,"
+				"  language TEXT NOT NULL,"
+				"  output_string TEXT NOT NULL,"
+				"  app_identity TEXT,"
+				"  override_level INT DEFAULT 0,"
+				"  PRIMARY KEY (symbol, language, app_identity)"
+				")");
+			exec_sql(s->db,
+				"INSERT OR REPLACE INTO _i18n_new "
+				"(symbol, language, output_string, app_identity, override_level) "
+				"SELECT symbol, language, output_string, NULL, 0 FROM i18n");
+			exec_sql(s->db, "DROP TABLE i18n");
+			exec_sql(s->db, "ALTER TABLE _i18n_new RENAME TO i18n");
+		}
+	}
+
+	/* Create i18n_resolved VIEW: picks highest override_level per scope */
+	exec_sql(s->db,
+		"CREATE VIEW IF NOT EXISTS i18n_resolved AS "
+		"SELECT i.symbol, i.language, i.output_string, i.app_identity "
+		"FROM i18n i "
+		"INNER JOIN ("
+		"  SELECT symbol, language, app_identity, MAX(override_level) as lvl "
+		"  FROM i18n "
+		"  GROUP BY symbol, language, app_identity"
+		") best ON i.symbol = best.symbol "
+		"      AND i.language = best.language "
+		"      AND i.app_identity = best.app_identity "
+		"      AND i.override_level = best.lvl");
 
 	exec_sql(s->db,
 		"CREATE TABLE IF NOT EXISTS surfaces ("
@@ -495,6 +546,108 @@ int store_i18n_get(masque_store_t *s, const char *symbol,
 	}
 	sqlite3_finalize(stmt);
 	return found;
+}
+
+int store_i18n_add_scoped(masque_store_t *s, const char *symbol,
+                          const char *lang, const char *output,
+                          const char *app_identity, int override_level) {
+	sqlite3_stmt *stmt;
+	int rc = sqlite3_prepare_v2(s->db,
+		"INSERT OR REPLACE INTO i18n "
+		"(symbol, language, output_string, app_identity, override_level) "
+		"VALUES (?, ?, ?, ?, ?)", -1, &stmt, NULL);
+	if (rc != SQLITE_OK) return -1;
+	sqlite3_bind_text(stmt, 1, symbol, -1, SQLITE_STATIC);
+	sqlite3_bind_text(stmt, 2, lang, -1, SQLITE_STATIC);
+	sqlite3_bind_text(stmt, 3, output, -1, SQLITE_STATIC);
+	sqlite3_bind_text(stmt, 4, app_identity, -1, SQLITE_STATIC);
+	sqlite3_bind_int(stmt, 5, override_level);
+	rc = sqlite3_step(stmt);
+	sqlite3_finalize(stmt);
+	return rc == SQLITE_DONE ? 0 : -1;
+}
+
+int store_i18n_get_scoped(masque_store_t *s, const char *symbol,
+                          const char *lang, const char *app_identity,
+                          char *output_out, int output_cap) {
+	sqlite3_stmt *stmt;
+	int rc = sqlite3_prepare_v2(s->db,
+		"SELECT output_string FROM i18n_resolved "
+		"WHERE symbol = ? AND language = ? "
+		"AND (app_identity = ? OR app_identity IS NULL) "
+		"ORDER BY app_identity DESC NULLS LAST "
+		"LIMIT 1", -1, &stmt, NULL);
+	if (rc != SQLITE_OK) return -1;
+	sqlite3_bind_text(stmt, 1, symbol, -1, SQLITE_STATIC);
+	sqlite3_bind_text(stmt, 2, lang, -1, SQLITE_STATIC);
+	sqlite3_bind_text(stmt, 3, app_identity, -1, SQLITE_STATIC);
+	int found = 0;
+	if (sqlite3_step(stmt) == SQLITE_ROW) {
+		const char *val = (const char *)sqlite3_column_text(stmt, 0);
+		if (val && output_out) { strncpy(output_out, val, output_cap - 1); output_out[output_cap - 1] = '\0'; }
+		found = 1;
+	}
+	sqlite3_finalize(stmt);
+	return found;
+}
+
+int store_i18n_import_file(masque_store_t *s, const char *path,
+                           const char *app_identity, int override_level) {
+	FILE *f = fopen(path, "r");
+	if (!f) return -1;
+
+	char line[2048];
+	char section[64] = "";
+	int count = 0;
+
+	while (fgets(line, sizeof(line), f)) {
+		/* Trim leading whitespace */
+		char *s = line;
+		while (*s && (*s == ' ' || *s == '\t')) s++;
+		if (*s == '\0' || *s == '#') continue;
+
+		/* Section header [lang] */
+		if (*s == '[') {
+			char *end = strchr(s, ']');
+			if (end) {
+				*end = '\0';
+				strncpy(section, s + 1, sizeof(section) - 1);
+			}
+			continue;
+		}
+
+		/* Skip if no section */
+		if (!section[0]) continue;
+
+		/* key = value */
+		char *eq = strchr(s, '=');
+		if (!eq) continue;
+
+		*eq = '\0';
+		char *key = s;
+		char *val = eq + 1;
+
+		/* Trim key */
+		char *kend = key + strlen(key);
+		while (kend > key && (*(kend-1) == ' ' || *(kend-1) == '\t' || *(kend-1) == '\n'))
+			*(--kend) = '\0';
+
+		/* Trim value */
+		while (*val == ' ' || *val == '\t') val++;
+		char *vend = val + strlen(val);
+		while (vend > val && (*(vend-1) == ' ' || *(vend-1) == '\t' || *(vend-1) == '\n'))
+			*(--vend) = '\0';
+
+		if (key[0] && val[0]) {
+			store_i18n_add_scoped(s, key, section, val, app_identity, override_level);
+			count++;
+		}
+	}
+
+	fclose(f);
+	log_info("i18n: imported %d entries from %s (identity=%s, level=%d)",
+	         count, path, app_identity ? app_identity : "global", override_level);
+	return count;
 }
 
 /* --- Config (broker_config) --- */

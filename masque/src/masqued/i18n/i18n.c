@@ -13,6 +13,7 @@ struct masque_i18n {
 	masque_store_t *store;
 	char           *source_lang;
 	char           *target_lang;
+	char           *app_identity;
 };
 
 /* --- Lifecycle --- */
@@ -30,6 +31,7 @@ void i18n_free(masque_i18n_t *i18n) {
 	if (!i18n) return;
 	free(i18n->source_lang);
 	free(i18n->target_lang);
+	free(i18n->app_identity);
 	free(i18n);
 }
 
@@ -45,6 +47,12 @@ void i18n_set_target_lang(masque_i18n_t *i18n, const char *lang) {
 	if (!i18n || !lang) return;
 	free(i18n->target_lang);
 	i18n->target_lang = strdup(lang);
+}
+
+void i18n_set_app_identity(masque_i18n_t *i18n, const char *identity) {
+	if (!i18n) return;
+	free(i18n->app_identity);
+	i18n->app_identity = identity ? strdup(identity) : NULL;
 }
 
 const char *i18n_source_lang(const masque_i18n_t *i18n) {
@@ -71,7 +79,15 @@ const char *i18n_lookup(const char *source_lang, const char *target_lang,
 
 	const char *tgt = target_lang ? target_lang : i18n->target_lang;
 
-	/* Try i18n symbols first (symbol → translated string) */
+	/* Try scoped i18n lookup (app identity + global, via VIEW) */
+	if (i18n->app_identity) {
+		if (store_i18n_get_scoped(i18n->store, string, tgt, i18n->app_identity,
+		                           g_translation_buf, MAX_TRANSLATION) == 0) {
+			return g_translation_buf;
+		}
+	}
+
+	/* Fall back to unscoped i18n symbols */
 	if (store_i18n_get(i18n->store, string, tgt,
 	                   g_translation_buf, MAX_TRANSLATION) == 0) {
 		return g_translation_buf;

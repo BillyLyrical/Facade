@@ -16,6 +16,9 @@ void i18n_set_target_lang(masque_i18n_t *i18n, const char *lang);
 const char *i18n_source_lang(const masque_i18n_t *i18n);
 const char *i18n_target_lang(const masque_i18n_t *i18n);
 
+/* Set app identity for scoped lookups */
+void i18n_set_app_identity(masque_i18n_t *i18n, const char *identity);
+
 /* Translation lookup — used as TranslationLookupFn callback */
 const char *i18n_lookup(const char *source_lang, const char *target_lang,
                         const char *string, void *ud);
