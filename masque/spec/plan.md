@@ -233,12 +233,14 @@ italic, strikethrough, muted, heft) is one batch: map each to its
 Pango/Qt/wxWidgets equivalent. In veneer, each property is a handler
 function + one jump table entry. Half a day's work.
 
-### Hints are for facade-specific tokens
+### Hints are for things that don't matter
 
 Hints remain useful for **facade-specific cosmetic tokens** that don't
 map to universal semantics: `"flat"`, `"toolbar"`, `"panel-dark"`,
 `"search-icon"`, `"editable"`. These are implementation details the
-blueprint architect uses knowing they're facade-dependent.
+blueprint architect uses knowing they're facade-dependent — and knowing
+that if a facade ignores them, nothing breaks. If it matters, it's a
+property. If it doesn't, it's a hint.
 
 The rule: if a concept has a universal meaning across all facades
 (bold text, italic text, strikethrough), use a **property**. If it's
