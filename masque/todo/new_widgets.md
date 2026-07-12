@@ -13,13 +13,6 @@ TreeView — for the translations list (currently ComboBox with comma-sep
 does Label[] need a name() ?  why?
 
 
-Label bold(true) — fonzie wants to make type names bold. Currently no
-way to set font weight on a Label from blueprint. Add bold/weight
-property to Label, or a more general font_style property that maps to
-Pango attributes (bold, italic, size, etc).
-Labels have to map to new Font Types, also small & large sizes
-
-
 ## Traffic throttle policy (groucho-configurable)
 
 masqued should rate-limit var updates and message sizes per-app.

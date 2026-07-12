@@ -32,5 +32,12 @@ masque/todo/new_widgets.md is a place to append widget & properties requests and
 so we can revisit these ideas when you're not busy.
 
 always use a timeout when running pkill and other long commands that may hang
-grep -ri (recursive and case insensitive) is a great way to find things.
+
+`grep -ri` (recursive and case insensitive) is a great way to find things.
+
+$! stores the PID of the most recent background command 
+`setsid cmd </dev/null >/dev/null 2>&1 & echo "PID: $!"` then check with `kill -0 $PID`
+
+search *.md files 
+`find ./ -type f -name "*.md" -exec grep -H "SEARCH TERM" {} +`
 

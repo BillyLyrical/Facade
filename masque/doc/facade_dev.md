@@ -345,7 +345,7 @@ if (n < 0) {
 
 ### Thread Safety
 
-`libmasque-face` is not thread-safe. Use from a single thread.
+`libmasque-face` is not thread-safe yet. Use from a single thread.
 For multi-threaded facades, wrap the handle in a mutex.
 
 ### Multiple Facades
