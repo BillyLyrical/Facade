@@ -66,11 +66,28 @@ char *bp_app_facade(masque_store_t *store, const char *app_name);
 
 ```
 blueprint/
-├── blueprint.h    # Public API
-├── blueprint.c    # Resolution pipeline + filesystem scan
+├── blueprint.h    # Public API — resolution, identity, config, stylesheets
+├── blueprint.c    # Resolution pipeline + filesystem scan + SHA256 verify
+├── cache.h        # Cache API — get-or-regenerate, clear
+├── cache.c        # Checksum-based cache invalidation
 ├── Makefile
 └── plan.md        # This file
 ```
+
+## Cache
+
+Checksum-based invalidation. Cache key = SHA256 of source content (8 hex chars).
+Entries stored as files: `cache/{key}/{key}.{type}`.
+
+`cache_get_or_regenerate()`:
+1. Compute SHA256 of source file
+2. Look up entry in DB `cache_entries` table
+3. If checksum matches → return cached file contents (cache hit)
+4. If no entry or mismatch → call `regenerate_cb`, store result (cache miss)
+
+`cache_clear()`: removes all cache entries for an app (files + DB rows), or all apps if identity is NULL.
+
+Admin command: `MSG_CMD_CLEAR_CACHE` (opcode 61) — clears cache via groucho.
 
 ## Integration
 

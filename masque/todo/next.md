@@ -76,9 +76,9 @@
 - [ ] Groucho UI: stylesheet picker (assign file to facade+app)
 
 ### Cache
-- [ ] Define cache invalidation rules (checksum-based, mtime-based)
-- [ ] Add `apps/{identity}/cache/` directory management
-- [ ] Cache clear command in groucho
+- [x] Define cache invalidation rules (checksum-based: SHA256 of source)
+- [x] Add `apps/{identity}/cache/` directory management
+- [x] Cache clear command in groucho (MSG_CMD_CLEAR_CACHE, opcode 61)
 
 ### Groucho: App Config tab
 - [ ] Show per-app config (font, language, fallback)

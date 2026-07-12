@@ -337,6 +337,27 @@ static int handle_set_language(masqued_t *m, int handle,
 	return 0;
 }
 
+/* --- CMD_CLEAR_CACHE --- */
+
+static int handle_clear_cache(masqued_t *m, int handle,
+                              const uint8_t *payload, uint16_t len) {
+	uint16_t off = 0;
+	const char *identity = read_str(payload, len, &off);
+
+	/* NULL identity = clear all apps */
+	int rc = store_cache_clear(m->store, identity);
+	free((char *)identity);
+
+	if (rc != 0) {
+		send_ack(m, handle, 0, "failed to clear cache");
+		return -1;
+	}
+
+	log_info("CMD_CLEAR_CACHE: OK");
+	send_ack(m, handle, 1, "ok");
+	return 0;
+}
+
 /* --- Dispatch --- */
 
 int admin_state_handle(masqued_t *m, int handle, uint8_t msg_type,
@@ -362,6 +383,7 @@ int admin_handle(masqued_t *m, int handle, uint8_t msg_type,
 	case MSG_CMD_REMOVE_LOGIC:       return handle_remove_logic(m, handle, payload, len);
 	case MSG_CMD_ADD_TRANSLATION:    return handle_add_translation(m, handle, payload, len);
 	case MSG_CMD_SET_LANGUAGE:       return handle_set_language(m, handle, payload, len);
+	case MSG_CMD_CLEAR_CACHE:        return handle_clear_cache(m, handle, payload, len);
 	default:
 		return admin_state_handle(m, handle, msg_type, payload, len);
 	}

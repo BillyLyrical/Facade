@@ -6,7 +6,7 @@ CFLAGS  += -I.. -I$(NNG_DIR)/include -DMASQUE_LOG_IPC=1 -DMASQUE_LOG_OPS=1 -DMAS
 LDFLAGS += -L../com -lipc -L$(NNG_DIR)/build -lnng -lpthread
 LDFLAGS += -Wl,-rpath,$(HOME)/.masque/lib
 
-OBJS = masqued.o session/session.o admin/admin_cmd.o admin/admin_state.o spawn.o blueprint/blueprint.o i18n/i18n.o main.o
+OBJS = masqued.o session/session.o admin/admin_cmd.o admin/admin_state.o spawn.o blueprint/blueprint.o blueprint/cache.o i18n/i18n.o main.o
 BIN  = masqued
 
 .PHONY: all clean
