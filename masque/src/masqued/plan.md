@@ -73,10 +73,15 @@ src/masqued/
 ├── masqued.c          # Main daemon: listen, BIND/FACE sockets, event dispatch
 ├── main.c             # Entry point: config, log file, signal handling, event loop
 ├── internal.h         # Shared utilities: pack/unpack, msg builder, session/face mgmt
-├── session.c          # Session lifecycle, FACE management, blueprint pipeline
+├── session.c          # Session lifecycle, FACE management, calls into blueprint module
 ├── admin.c            # CMD_* handlers (admin-only)
 ├── spawn.h            # FACE spawning API
-├── spawn.c            # posix_spawn FACE process, resolve binary path
+├── spawn.c            # posix_spawn FACE process, resolve binary path per session
+├── blueprint/
+│   ├── blueprint.h    # Blueprint resolution API (bp_resolve, bp_compute_identity)
+│   ├── blueprint.c    # Identity computation, DB/filesystem pipeline, file I/O
+│   ├── Makefile
+│   └── plan.md
 ├── i18n/
 │   ├── i18n.h         # i18n module API
 │   ├── i18n.c         # Store-backed translation lookup

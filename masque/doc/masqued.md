@@ -224,9 +224,13 @@ src/masqued/
 ├── masqued.c          # Main loop, BIND/FACE sockets, event dispatch
 ├── main.c             # Entry point, config, signal handling, log file
 ├── internal.h         # Shared utilities
-├── session.c          # Session lifecycle, FACE mgmt, blueprint pipeline
+├── session.c          # Session lifecycle, FACE mgmt, calls blueprint module
 ├── admin.c            # CMD_* handlers
 ├── spawn.h/c          # FACE process spawning via posix_spawn
+├── blueprint/         # Blueprint resolution module
+│   ├── blueprint.h    # bp_resolve(), bp_compute_identity(), bp_app_facade()
+│   ├── blueprint.c    # Identity hash, DB/filesystem pipeline, file I/O
+│   └── plan.md
 ├── i18n/              # i18n translation module
 │   ├── i18n.h/c       # Translation engine
 │   ├── import.h/c     # .i18n file import/export

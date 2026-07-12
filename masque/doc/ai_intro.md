@@ -21,12 +21,14 @@ app → bind library → masqued → face library → facade (GTK3/Clay/Raylib)
 | `tools/about.md` | Tools directory: setup, update, clean, logs, i18n, test, deploy scripts |
 | `masque/doc/ipc_flow.md` | IPC protocol, wire format, message types, handoff sequence |
 | `masque/src/masqued/plan.md` | masqued architecture, session lifecycle, config |
+| `masque/src/masqued/blueprint/plan.md` | Blueprint resolution: identity computation, DB/filesystem pipeline |
 | `masque/src/masqued/com/plan.md` | IPC lib (NNG wrapper), server/client API |
 | `masque/src/masqued/bind/plan.md` | Bind protocol, app→masqued messages |
 | `masque/src/masqued/face/plan.md` | Face protocol, facade→masqued messages, var bindings |
 | `masque/src/masqued/i18n/plan.md` | i18n design: import, pluralization, interpolation, fallback |
 | `masque/spec/plan.md` | Spec pipeline: how to add properties/widgets |
 | `masque/doc/blueprint.md` | Blueprint format, widget catalog, property table, i18n syntax |
+| `masque/doc/blueprint_versioning.md` | Blueprint resolution pipeline, identity scheme, storage layout |
 | `masque/doc/parser.md` | Parser internals, AST, emitter |
 | `masque/doc/translation.md` | User guide: writing .i18n translation files |
 | `masque/doc/ai_i18n.md` | AI guide: complete i18n key reference and format rules |
@@ -130,18 +132,24 @@ LD_LIBRARY_PATH=masque/lib:masque/lib \
 - **masqued drops sessions without facade** — if no FACE_HELLO arrives, session is killed
 - **send_mode property on Entry** — `"change"` (every keystroke), `"enter"`, `"submit"`
 - **Config `[facade]` passthrough** — all key=value pairs become raw stylesheet text
+- **App identity** — computed from `/proc/{pid}/exe` at HELLO time, format `name=hash[0:8]`. Anti-spoofing: masqued trusts the path, not the app's self-reported name
+- **Blueprint resolution** — pipeline: inline text → DB pin → filesystem scan → error. Code in `blueprint/` module, not session.c
 
 ## Key Processes in a Working Session
 
 ```
 1. masqued starts, listens on broker.sock + face.sock
-2. App connects to broker.sock, sends HELLO → OK_GET_READY
-3. App sends REGISTER (blueprint text) → masqued spawns facade
+2. App connects to broker.sock, sends HELLO
+   → masqued gets PID via SO_PEERCRED, computes identity (name=hash)
+3. App sends REGISTER (blueprint name) → masqued spawns facade
+   → per-app facade from logic_registrations, else default
 4. Facade connects to face.sock, sends FACE_HELLO (with app server URI)
-5. masqued sends NEW_SURFACE (tree + style) to facade
-6. masqued sends OK_SURFACE (facade URI) to app
-7. App connects directly to facade's app server
-8. App ↔ Facade communicate directly — masqued is out of the path
+5. masqued resolves blueprint: bp_resolve(identity, name) → DB/filesystem/inline
+6. masqued parses, validates, i18n translates, emits widget tree
+7. masqued sends NEW_SURFACE (tree + style) to facade
+8. masqued sends OK_SURFACE (facade URI) to app
+9. App connects directly to facade's app server
+10. App ↔ Facade communicate directly — masqued is out of the path
 ```
 
 ## Spec Pipeline (Adding Properties/Widgets)
