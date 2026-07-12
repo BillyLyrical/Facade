@@ -18,7 +18,7 @@ cat > "$MASQUE_HOME/config.ini" <<EOF
 listen = unix://$MASQUE_HOME/sock/masqued.sock
 face_listen = unix://$MASQUE_HOME/sock/face.sock
 db_path = $MASQUE_HOME/db/masque.db
-blueprint_dir = $MASQUE_HOME/blueprints
+blueprint_dir = $MASQUE_HOME/apps
 
 [prefs]
 admin = groucho

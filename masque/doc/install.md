@@ -22,8 +22,14 @@ See `tools/about.md` for all available scripts.
   lib/                    # shared libs — refreshed by update.sh
   log/                    # log files — cleaned by update.sh
   sock/                   # IPC sockets (created at runtime)
-  blueprints/             # registered blueprints (preserved)
-  i18n/                   # imported translations (preserved)
+  apps/                   # per-app identity directories
+    {name}={hash}/        # e.g. groucho=4d77c/
+      blueprints/         # versioned .masque files (preserved)
+      config              # per-app key-value overrides (future)
+      i18n/               # app translation source (future)
+      styles/             # per-app stylesheets (future)
+      cache/              # regenerable artifacts (future)
+  i18n/                   # personal translation overrides (preserved)
 
 ~/bin/                    # installed binaries — refreshed by update.sh
   masqued                 # broker daemon

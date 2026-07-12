@@ -21,7 +21,7 @@ cat > "$CONFIG" <<EOF
 listen = $BIND_URI
 face_listen = $FACE_URI
 db_path = $DB_PATH
-blueprint_dir = $TMP_DIR/blueprints
+blueprint_dir = $TMP_DIR/apps
 
 [facade]
 default = $FACADE

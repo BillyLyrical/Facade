@@ -24,7 +24,7 @@ GROUCHO_PID_FILE="$HARNESS/groucho.pid"
 setup() {
     echo "=== test harness setup ==="
 
-    mkdir -p "$HARNESS"/{sock,db,log,blueprints,i18n,lib}
+    mkdir -p "$HARNESS"/{sock,db,log,apps,i18n,lib}
 
     echo "installing libs..."
     cp "$REPO/masque/lib/libmasque-bind.so" "$HARNESS/lib/" 2>/dev/null || true
@@ -36,7 +36,7 @@ setup() {
 listen = unix://$HARNESS/sock/masqued.sock
 face_listen = unix://$HARNESS/sock/face.sock
 db_path = $HARNESS/db/masque.db
-blueprint_dir = $HARNESS/blueprints
+blueprint_dir = $HARNESS/apps
 
 [facade]
 default = $FACADES/veneer/veneer

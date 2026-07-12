@@ -49,17 +49,17 @@ non-Linux systems), masqued falls back to name-only identity with a warning.
 ## Storage Layout (REQUIRED)
 
 ```
-~/.masque/blueprints/{identity}/{bp_name}={version}.masque
+~/.masque/apps/{identity}/blueprints/{bp_name}={version}.masque
 ```
 
 Example:
 ```
-~/.masque/blueprints/groucho=a3f2b/admin=v0.1.masque
-~/.masque/blueprints/groucho=a3f2b/main=v2.0.masque
-~/.masque/blueprints/chieftan=56423/main=v1.0.0.masque
+~/.masque/apps/groucho=4d77c/blueprints/admin=v0.1.masque
+~/.masque/apps/groucho=4d77c/blueprints/main=v2.0.masque
+~/.masque/apps/chieftan=56423/blueprints/main=v1.0.0.masque
 ```
 
-Users find blueprints by app name: `ls ~/.masque/blueprints/groucho=*`
+Users find blueprints by app name: `ls ~/.masque/apps/groucho=*/blueprints/`
 
 The identity directory is **mandatory**. Blueprints stored outside the
 identity directory are not discovered by the filesystem fallback.
@@ -108,7 +108,7 @@ When an app sends REGISTER with a blueprint name:
    → If found: use pinned file_path, verify checksum
    → If checksum mismatch: re-read file, update checksum
 3. If not in DB: scan filesystem
-   → ~/.masque/blueprints/{identity}/{bp_name}=*.masque
+   → ~/.masque/apps/{identity}/blueprints/{bp_name}=*.masque
    → Lexicographic sort, last wins (highest version number)
 4. If nothing found and app sent inline text: use text directly
 5. If none of the above: error — no blueprint configured
@@ -128,7 +128,7 @@ User always wins. DB is the mechanism.
 ## Cache Ownership
 
 Masqued owns the blueprint cache. The cache IS the filesystem at
-`~/.masque/blueprints/`. There is no separate cache layer — the
+`~/.masque/apps/{identity}/blueprints/`. There is no separate cache layer — the
 directory is both storage and cache.
 
 ### Invalidation
@@ -178,7 +178,7 @@ exception, not the norm.
 
 If the app sends a path, masqued does NOT open that path. The path is
 only used as a hint for DB/filesystem lookup. The actual file reading
-happens within `~/.masque/blueprints/` — a directory masqued owns.
+happens within `~/.masque/apps/{identity}/blueprints/` — a directory masqued owns.
 
 If the app sends inline text, masqued stores it in the cache directory
 under the app's identity. The app never controls where files are written.

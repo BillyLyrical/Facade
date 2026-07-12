@@ -7,7 +7,7 @@ MASQUE_HOME="${MASQUE_HOME:-$HOME/.masque}"
 
 echo "setting up $MASQUE_HOME"
 
-mkdir -p "$MASQUE_HOME"/{sock,db,log,lib,blueprints}
+mkdir -p "$MASQUE_HOME"/{sock,db,log,lib,apps}
 
 # Only write config if it doesn't already exist
 if [ ! -f "$MASQUE_HOME/config" ]; then
@@ -16,7 +16,7 @@ if [ ! -f "$MASQUE_HOME/config" ]; then
 listen = unix://$MASQUE_HOME/sock/masqued.sock
 face_listen = unix://$MASQUE_HOME/sock/face.sock
 db_path = $MASQUE_HOME/db/masque.db
-blueprint_dir = $MASQUE_HOME/blueprints
+blueprint_dir = $MASQUE_HOME/apps
 
 [prefs]
 admin = groucho

@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 #include <sqlite3.h>
 
 struct masque_store {
@@ -233,8 +234,14 @@ int store_blueprint_get(masque_store_t *s, const char *logic_name,
 
 int store_blueprint_save(masque_store_t *s, const char *logic_name,
                          const char *name, const char *text, const char *bp_dir) {
+	char dir[512];
+	snprintf(dir, sizeof(dir), "%s/%s/blueprints", bp_dir, logic_name);
+
+	/* Create directory if it doesn't exist */
+	mkdir(dir, 0755);
+
 	char path[512];
-	snprintf(path, sizeof(path), "%s/%s/%s.masque", bp_dir, logic_name, name);
+	snprintf(path, sizeof(path), "%s/%s.masque", dir, name);
 
 	FILE *f = fopen(path, "r");
 	if (f) {

@@ -44,7 +44,7 @@ masque_config_t *config_load(const char *path) {
 	snprintf(buf, sizeof(buf), "%s/db/broker.db", home);
 	cfg->db_path = strdup(buf);
 
-	snprintf(buf, sizeof(buf), "%s/blueprints", home);
+	snprintf(buf, sizeof(buf), "%s/apps", home);
 	cfg->blueprint_dir = strdup(buf);
 
 	cfg->admin_list = strdup("");

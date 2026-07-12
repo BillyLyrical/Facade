@@ -50,10 +50,10 @@ char *bp_compute_identity(const char *app_name, int app_pid) {
 
 /* --- Filesystem helpers --- */
 
-static char *bp_dir_for_app(const char *blueprint_dir, const char *app_name) {
-	if (!blueprint_dir || !app_name) return NULL;
+static char *bp_dir_for_app(const char *blueprint_dir, const char *identity) {
+	if (!blueprint_dir || !identity) return NULL;
 	char path[1024];
-	snprintf(path, sizeof(path), "%s/%s", blueprint_dir, app_name);
+	snprintf(path, sizeof(path), "%s/%s/blueprints", blueprint_dir, identity);
 	DIR *d = opendir(path);
 	if (!d) return NULL;
 	closedir(d);

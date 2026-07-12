@@ -129,8 +129,8 @@ tools/deploy.sh user@other-host    # ship it
   lib/            # shared libraries (refreshed by update.sh)
   log/            # log files (cleaned by update.sh)
   sock/           # IPC sockets (created at runtime)
-  blueprints/     # registered blueprints (preserved)
-  i18n/           # imported translations (preserved)
+  apps/           # per-app identity directories (preserved)
+  i18n/           # personal translation overrides (preserved)
 
 ~/bin/
   masqued         # broker daemon

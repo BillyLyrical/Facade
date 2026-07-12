@@ -48,7 +48,7 @@ Core daemon settings. All paths derive from `$MASQUE_HOME` if not set.
 | `listen` | URI | `unix://$MASQUE_HOME/sock/masqued.sock` | BIND socket — apps connect here |
 | `face_listen` | URI | `unix://$MASQUE_HOME/sock/face.sock` | FACE socket — facades connect here |
 | `db_path` | path | `$MASQUE_HOME/db/masque.db` | SQLite database for blueprints/facades |
-| `blueprint_dir` | path | `$MASQUE_HOME/blueprints` | Directory for blueprint files |
+| `blueprint_dir` | path | `$MASQUE_HOME/apps` | Base directory for per-app identity dirs |
 
 **Example:**
 ```ini
@@ -56,7 +56,7 @@ Core daemon settings. All paths derive from `$MASQUE_HOME` if not set.
 listen = unix:///home/user/.masque/sock/masqued.sock
 face_listen = unix:///home/user/.masque/sock/face.sock
 db_path = /home/user/.masque/db/masque.db
-blueprint_dir = /home/user/.masque/blueprints
+blueprint_dir = /home/user/.masque/apps
 ```
 
 ### `[auth]`
