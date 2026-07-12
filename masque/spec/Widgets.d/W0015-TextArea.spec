@@ -1,7 +1,7 @@
 Widget(
 	id(15)
 	name(TextArea)
-	properties(text placeholder alignment wrap onchange tooltip hint alt_text)
+	properties(text placeholder alignment wrap onchange muted tooltip hint alt_text)
 )
 ------------------------------------------------------------------------
 
@@ -16,6 +16,7 @@ Multiline text input. Vertical scrollbar when content exceeds height.
 - alignment: "left", "center", "right". Default "left".
 - wrap: Bool. Word-boundary wrapping. Default true.
 - onchange: Event slot on change.
+- muted: Bool. De-emphasize. Facade dims opacity or secondary color.
 - tooltip: Hover text.
 - hint: Cosmetic tokens. "monospace", "readonly", "code".
 - alt_text: Accessibility.

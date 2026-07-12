@@ -60,3 +60,8 @@ selected, 41
 margin, 42
 filter, 46
 send_mode, 47
+bold, 48
+italic, 49
+strikethrough, 50
+muted, 51
+heft, 52

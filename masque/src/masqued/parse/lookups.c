@@ -88,7 +88,9 @@ int32_t masque_lookup_property(const char *str, size_t len) {
 
         case 4:
             if (strncmp(str, "bind", 4) == 0) return PROP_BIND;
+            if (strncmp(str, "bold", 4) == 0) return PROP_BOLD;
             if (strncmp(str, "date", 4) == 0) return PROP_DATE;
+            if (strncmp(str, "heft", 4) == 0) return PROP_HEFT;
             if (strncmp(str, "hint", 4) == 0) return PROP_HINT;
             if (strncmp(str, "icon", 4) == 0) return PROP_ICON;
             if (strncmp(str, "mode", 4) == 0) return PROP_MODE;
@@ -100,6 +102,7 @@ int32_t masque_lookup_property(const char *str, size_t len) {
         break;
 
         case 5:
+            if (strncmp(str, "muted", 5) == 0) return PROP_MUTED;
             if (strncmp(str, "title", 5) == 0) return PROP_TITLE;
             if (strncmp(str, "value", 5) == 0) return PROP_VALUE;
             if (strncmp(str, "width", 5) == 0) return PROP_WIDTH;
@@ -109,6 +112,7 @@ int32_t masque_lookup_property(const char *str, size_t len) {
             if (strncmp(str, "author", 6) == 0) return PROP_AUTHOR;
             if (strncmp(str, "filter", 6) == 0) return PROP_FILTER;
             if (strncmp(str, "height", 6) == 0) return PROP_HEIGHT;
+            if (strncmp(str, "italic", 6) == 0) return PROP_ITALIC;
             if (strncmp(str, "margin", 6) == 0) return PROP_MARGIN;
             if (strncmp(str, "signal", 6) == 0) return PROP_SIGNAL;
             if (strncmp(str, "source", 6) == 0) return PROP_SOURCE;
@@ -162,6 +166,7 @@ int32_t masque_lookup_property(const char *str, size_t len) {
         break;
 
         case 13:
+            if (strncmp(str, "strikethrough", 13) == 0) return PROP_STRIKETHROUGH;
             if (strncmp(str, "translate_key", 13) == 0) return PROP_TRANSLATE_KEY;
         break;
         default: break;

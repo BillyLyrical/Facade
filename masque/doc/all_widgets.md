@@ -193,6 +193,20 @@ is restricted to its specific meta widget. They're stripped during emission.
 | InfoBar/Toast | Notification bar | Low |
 | LevelBar | Battery/signal meter | Low |
 
+## Text Formatting Properties
+
+Universal properties for text display widgets. Applied via Pango attributes.
+
+| Property | Type | Widgets | Description |
+|----------|------|---------|-------------|
+| bold | bool | Label, Button, MenuItem, ToolItem, Checkbox, Radio, StatusBar | Bold text weight |
+| italic | bool | Label, Button, MenuItem, ToolItem, Checkbox, Radio, StatusBar | Italic text style |
+| strikethrough | bool | Label, Button, MenuItem, ToolItem, Checkbox, Radio | Strikethrough decoration |
+| muted | bool | Label, Button, MenuItem, ToolItem, Checkbox, Radio, StatusBar, Entry, TextArea, ComboBox | De-emphasize (dims opacity or secondary color) |
+| heft | string | Label, Button, MenuItem, ToolItem, Checkbox, Radio, StatusBar | Quantized visual weight: "small" (0.8x), "large" (1.2x) |
+
+Facade implementation: veneer maps these to Pango attributes. Other facades implement equivalent rendering.
+
 ## Design Considerations
 
 ### What Masque gets for free from facades

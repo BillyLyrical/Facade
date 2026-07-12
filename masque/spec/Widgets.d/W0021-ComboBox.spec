@@ -1,7 +1,7 @@
 Widget(
 	id(21)
 	name(ComboBox)
-	properties(options selected alignment onchange tooltip hint alt_text)
+	properties(options selected alignment onchange muted tooltip hint alt_text)
 )
 ------------------------------------------------------------------------
 
@@ -15,6 +15,7 @@ Dropdown selection. Opens popup on click.
 - selected: Currently selected value.
 - alignment: Text alignment when closed: "left", "center", "right". Default "left".
 - onchange: Event slot on selection.
+- muted: Bool. De-emphasize. Facade dims opacity or secondary color.
 - tooltip: Hover text.
 - hint: Cosmetic tokens. "editable" = allow typed filtering, "search" = search dropdown.
 - alt_text: Accessibility.

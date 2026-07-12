@@ -1,7 +1,7 @@
 Widget(
 	id(27)
 	name(ToolItem)
-	properties(text signal icon hint alt_text)
+	properties(text signal icon bold italic strikethrough muted heft hint alt_text)
 )
 ------------------------------------------------------------------------
 
@@ -14,6 +14,11 @@ Child of Toolbar. Action item with icon and signal.
 - text: Label text.
 - signal: Event slot name dispatched to Logic.
 - icon: Icon identifier.
+- bold: Bool. Bold text weight.
+- italic: Bool. Italic text style.
+- strikethrough: Bool. Strikethrough decoration.
+- muted: Bool. De-emphasize.
+- heft: Quantized visual weight. "small" (0.8x), "large" (1.2x).
 - hint: Cosmetic tokens.
 - alt_text: Accessibility.
 

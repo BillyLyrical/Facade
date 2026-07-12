@@ -16,7 +16,7 @@
 
 #define PROP_BITMAP_OFFSET 9
 #define PROP_BITMAP_WORDS  1
-#define PROP_BITMAP_BITS   57
+#define PROP_BITMAP_BITS   62
 
 static const uint64_t allowed_bits[][PROP_BITMAP_WORDS] = {
 	/*  -3 = Translate            */ { 0x0000000000000001ULL },
@@ -28,7 +28,7 @@ static const uint64_t allowed_bits[][PROP_BITMAP_WORDS] = {
 	/*   3 = Window               */ { 0x000000000003f000ULL },
 	/*   4 = Var                  */ { 0x00000000000c0000ULL },
 	/*   5 = Box                  */ { 0x0008000000703000ULL },
-	/*   6 = Label                */ { 0x0000000001e01c00ULL },
+	/*   6 = Label                */ { 0x3e00000001e01c00ULL },
 	/*   7 = ScrolledViewport     */ { 0x0000c00000401000ULL },
 	/*   8 = Notebook             */ { 0x0006000001401000ULL },
 	/*   9 = HSpacer              */ { 0x0001000000408000ULL },
@@ -36,21 +36,21 @@ static const uint64_t allowed_bits[][PROP_BITMAP_WORDS] = {
 	/*  11 = Image                */ { 0x0000380002401400ULL },
 	/*  12 = Separator            */ { 0x0000000000501000ULL },
 	/*  13 = Link                 */ { 0x0000000040000800ULL },
-	/*  14 = Entry                */ { 0x010000003d401800ULL },
-	/*  15 = TextArea             */ { 0x0000000025e01800ULL },
+	/*  14 = Entry                */ { 0x110000003d401800ULL },
+	/*  15 = TextArea             */ { 0x1000000025e01800ULL },
 	/*  16 = Stepper              */ { 0x0070000111401000ULL },
 	/*  17 = Slider               */ { 0x0030000101501000ULL },
-	/*  18 = Button               */ { 0x0000000003401800ULL },
-	/*  19 = Checkbox             */ { 0x00000000a1601800ULL },
-	/*  20 = Radio                */ { 0x00000001a1601800ULL },
-	/*  21 = ComboBox             */ { 0x0004000221601000ULL },
+	/*  18 = Button               */ { 0x3e00000003401800ULL },
+	/*  19 = Checkbox             */ { 0x3e000000a1601800ULL },
+	/*  20 = Radio                */ { 0x3e000001a1601800ULL },
+	/*  21 = ComboBox             */ { 0x1004000221601000ULL },
 	/*  22 = ProgressBar          */ { 0x0000000101501800ULL },
 	/*  23 = MenuBar              */ { 0x0000000000401000ULL },
 	/*  24 = Menu                 */ { 0x0000000000401800ULL },
-	/*  25 = MenuItem             */ { 0x0000041080401800ULL },
+	/*  25 = MenuItem             */ { 0x3e00041080401800ULL },
 	/*  26 = Toolbar              */ { 0x0000000000401000ULL },
-	/*  27 = ToolItem             */ { 0x0000041000401800ULL },
-	/*  28 = StatusBar            */ { 0x0000002001401800ULL },
+	/*  27 = ToolItem             */ { 0x3e00041000401800ULL },
+	/*  28 = StatusBar            */ { 0x3e00002001401800ULL },
 	/*  29 = Grid                 */ { 0x0000000c00401000ULL },
 	/*  30 = FilePicker           */ { 0x0080200021401c00ULL },
 	/*  31 = Dialog               */ { 0x000000000043b400ULL },

@@ -98,6 +98,11 @@
 #define PROP_MARGIN                      42
 #define PROP_FILTER                      46
 #define PROP_SEND_MODE                   47
+#define PROP_BOLD                        48
+#define PROP_ITALIC                      49
+#define PROP_STRIKETHROUGH               50
+#define PROP_MUTED                       51
+#define PROP_HEFT                        52
 
 /* Value type tags — signed int8. Positive: literal, negative: Var binding */
 #define TAG_END          0

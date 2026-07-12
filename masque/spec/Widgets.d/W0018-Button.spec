@@ -1,7 +1,7 @@
 Widget(
 	id(18)
 	name(Button)
-	properties(text onclick tooltip hint alt_text)
+	properties(text onclick bold italic strikethrough muted heft tooltip hint alt_text)
 )
 ------------------------------------------------------------------------
 
@@ -15,6 +15,11 @@ Interactive: participates in tab-focus loop. Space/Enter triggers click. Visual 
 
 - text: Label text on button face.
 - onclick: Event slot name dispatched to Logic.
+- bold: Bool. Bold text weight.
+- italic: Bool. Italic text style.
+- strikethrough: Bool. Strikethrough decoration.
+- muted: Bool. De-emphasize.
+- heft: Quantized visual weight. "small" (0.8x), "large" (1.2x).
 - tooltip: Hover text.
 - hint: Cosmetic tokens. "default" = primary accent, "flat" = minimal borders, "danger" = destructive warning.
 - alt_text: Accessibility.

@@ -141,6 +141,20 @@ That is the entire UI definition. No layout calculations, no draw calls,
 no event loop plumbing. The facade handles rendering, layout, input, and
 platform integration.
 
+### Text Formatting
+
+Labels and other text widgets support formatting properties:
+
+```
+Label[ text("Important") bold(true) heft("large") ]
+Label[ text("Deleted") strikethrough(true) muted(true) ]
+Button[ text("Submit") bold(true) ]
+```
+
+Available properties: `bold`, `italic`, `strikethrough`, `muted`, `heft`.
+These map to Pango attributes in veneer. Other facades implement equivalent
+rendering. `heft` accepts "small" (0.8x) or "large" (1.2x).
+
 ## Connecting to Masqued
 
 ```c

@@ -1,7 +1,7 @@
 Widget(
 	id(19)
 	name(Checkbox)
-	properties(text checked alignment onchange tooltip hint alt_text)
+	properties(text checked alignment onchange bold italic strikethrough muted heft tooltip hint alt_text)
 )
 ------------------------------------------------------------------------
 
@@ -15,6 +15,11 @@ Binary toggle with label. Spacebar/Enter toggles when focused.
 - checked: Bool. Current state. Default false.
 - alignment: Label position: "left", "right". Default "left".
 - onchange: Event slot on toggle.
+- bold: Bool. Bold text weight.
+- italic: Bool. Italic text style.
+- strikethrough: Bool. Strikethrough decoration.
+- muted: Bool. De-emphasize.
+- heft: Quantized visual weight. "small" (0.8x), "large" (1.2x).
 - tooltip: Hover text.
 - hint: Cosmetic tokens. "bold", "danger".
 - alt_text: Accessibility.
