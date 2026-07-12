@@ -96,6 +96,8 @@ static void on_var(uint16_t sid, uint32_t nid, int32_t pkey,
 		gtk_window_set_title(GTK_WINDOW(w->gtk), str);
 	} else if (pkey == PROP_OPTIONS && GTK_IS_COMBO_BOX(w->gtk)) {
 		GtkComboBoxText *combo = GTK_COMBO_BOX_TEXT(w->gtk);
+		GtkWidget *toplevel = gtk_widget_get_toplevel(w->gtk);
+		if (toplevel) gdk_window_freeze_updates(gtk_widget_get_window(toplevel));
 		gtk_combo_box_text_remove_all(combo);
 		char *buf = g_strdup(str);
 		char *tok = strtok(buf, ",");
@@ -106,6 +108,12 @@ static void on_var(uint16_t sid, uint32_t nid, int32_t pkey,
 		}
 		g_free(buf);
 		gtk_combo_box_set_active(GTK_COMBO_BOX(combo), 0);
+		if (toplevel) gdk_window_thaw_updates(gtk_widget_get_window(toplevel));
+	} else if (pkey == PROP_SELECTED && GTK_IS_NOTEBOOK(w->gtk)) {
+		int page = atoi(str);
+		int n_pages = gtk_notebook_get_n_pages(GTK_NOTEBOOK(w->gtk));
+		if (page >= 0 && page < n_pages)
+			gtk_notebook_set_current_page(GTK_NOTEBOOK(w->gtk), page);
 	}
 }
 

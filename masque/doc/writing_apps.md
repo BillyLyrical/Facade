@@ -715,3 +715,64 @@ yourself — the harness wipes this directory between runs.
 Fixture files (`.masque`, `.i18n`) live in `fixtures/` subdirectories.
 Write them with `write_file()` helpers, not hardcoded strings, so
 you can inspect what went wrong.
+
+## Common Error Patterns
+
+These are real bugs that have been hit. If your app misbehaves, check
+these first.
+
+### EINTR kills the event loop
+
+`poll()` returns `-1` with `errno=4` (EINTR) when a signal is delivered
+during the wait. If `masque_bind_poll()` returns this raw, the app sees
+it as a fatal connection error and exits.
+
+**Symptom**: App connects, receives initial vars, then immediately exits
+with "poll error: connection failed". The log shows
+`poll returned -1 errno=4 (Interrupted system call)`.
+
+**Cause**: `masque_bind_poll()` returns `poll()`'s raw `-1`, which
+maps to `MASQUE_BIND_ERR_CONN`. The signal comes from `SIGTERM`/`SIGINT`
+handlers, child process reaping, or even X11 events.
+
+**Fix**: The bind library now retries on EINTR (returns 0). If you
+implement your own event loop using `masque_bind_fd()` + `poll()`,
+always check for EINTR:
+
+```c
+int n = poll(&pfd, 1, timeout_ms);
+if (n < 0) {
+    if (errno == EINTR) continue;
+    /* real error */
+    break;
+}
+```
+
+### Veneer starts twice (test scripts)
+
+Test scripts that manually start veneer AND let masqued spawn one end up
+with two veneer processes fighting over the same socket path
+(`/tmp/veneer-{id}.sock`).
+
+**Symptom**: First veneer gets `FACE_HELLO: unknown session`, second
+veneer connects but the first one disrupts session state.
+
+**Fix**: Don't start veneer manually in test scripts. Configure
+`[facade] default = /path/to/veneer` in the config and let masqued
+spawn it after the app registers.
+
+### Brace expansion doesn't work in test scripts
+
+`#!/bin/sh` (dash) doesn't support `{a,b,c}` brace expansion. Test
+scripts using `mkdir -p $DIR/{sub1,sub2,sub3}` silently create a
+single directory literally named `{sub1,sub2,sub3}`.
+
+**Symptom**: Subdirectories not created, file copies fail with
+"Not a directory".
+
+**Fix**: List directories explicitly:
+```sh
+mkdir -p "$DIR/sub1" "$DIR/sub2" "$DIR/sub3"
+```
+
+Or use `#!/bin/bash` if brace expansion is needed.

@@ -16,6 +16,7 @@ store/
 ├── facade.c      # facades + logic_registrations + user_prefs + style_prefs + surfaces + broker_config + recent_apps
 ├── i18n.c        # i18n + translations + i18n_resolved VIEW
 ├── cache.c       # cache_entries
+├── font.c        # font type assignments
 ├── Makefile
 └── plan.md
 ```
@@ -33,6 +34,7 @@ masque_store_t *store_open(const char *db_path) {
     schema_facades(db);      /* facade.c */
     schema_i18n(db);         /* i18n.c */
     schema_cache(db);        /* cache.c */
+    schema_font(db);         /* font.c */
     return s;
 }
 ```
@@ -85,6 +87,14 @@ Domain modules use `store_db(s)` — they never touch the struct directly.
 | Table | PK | Notes |
 |-------|----|----|
 | `cache_entries` | `(app_identity, source_path)` | Checksum-based invalidation |
+
+### font.c
+
+| Table | PK | Notes |
+|-------|----|----|
+| `font_types` | `(facade, theme, app, type)` | Global defaults use NULL for facade/theme/app |
+
+Maps the 9 standard font types (sans, serif, mono, display, small, cursive, led, pixel, system) to font file paths. Apps like fonzie read/write these via admin commands. Per-facade and per-app overrides are schema-ready but not yet used — current queries filter on `facade IS NULL AND theme IS NULL AND app IS NULL` for global defaults.
 
 ## Implementation Notes
 

@@ -595,6 +595,7 @@ static GtkWidget *w_dialog(VeneerWidget *w, VeneerCtx *ctx) {
 	}
 
 	apply_common(w, dialog);
+	gtk_widget_show_all(dialog);
 	return dialog;
 }
 

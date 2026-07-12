@@ -7,7 +7,7 @@ COM_DIR ?= ../../src/com
 
 LIBS = $(I18N_DIR)/import.o $(I18N_DIR)/i18n.o $(STORE_DIR)/store.o \
        $(STORE_DIR)/blueprint.o $(STORE_DIR)/facade.o $(STORE_DIR)/i18n.o \
-       $(STORE_DIR)/cache.o \
+       $(STORE_DIR)/cache.o $(STORE_DIR)/font.o \
        $(PARSE_DIR)/parser.o $(PARSE_DIR)/validate.o $(PARSE_DIR)/emitter.o \
        $(PARSE_DIR)/lookups.o $(PARSE_DIR)/translate.o $(COM_DIR)/libipc.a
 

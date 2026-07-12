@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <poll.h>
+#include <errno.h>
 
 /* --- Pack/unpack --- */
 
@@ -816,18 +817,22 @@ int masque_bind_poll(masque_bind_t *b, int timeout_ms) {
 	}
 
 	int n = poll(fds, nfds, timeout_ms);
-	if (n <= 0) return n;
+	if (n < 0) {
+		if (errno == EINTR) return 0;
+		return MASQUE_BIND_ERR_RECV;
+	}
+	if (n == 0) return 0;
 
 	int result = 0;
 
 	/* Process BIND events */
-	if (fds[0].revents & POLLIN) {
+	if (fds[0].revents & (POLLIN | POLLHUP | POLLERR)) {
 		int rc = recv_one(b, b->conn);
 		if (rc < 0) result = rc;
 	}
 
 	/* Process FACE events */
-	if (nfds > 1 && (fds[1].revents & POLLIN)) {
+	if (nfds > 1 && (fds[1].revents & (POLLIN | POLLHUP | POLLERR))) {
 		int rc = recv_one(b, b->face_conn);
 		if (rc < 0) result = rc;
 	}

@@ -12,15 +12,19 @@
 #define PROP_OPTIONS   24
 #define PROP_VALUE     23
 #define PROP_CHECKED   22
+#define PROP_URI       34
+#define PROP_SELECTED  41
 
 /* Widget opcodes (mirrors opcodes.h) */
 #define WIDGET_VAR     4
+#define WIDGET_IMAGE   11
 #define WIDGET_ENTRY   14
 #define WIDGET_SLIDER  17
 #define WIDGET_BUTTON  18
 #define WIDGET_CHECKBOX 19
 #define WIDGET_COMBOBOX 21
 #define WIDGET_PROGRESSBAR 22
+#define WIDGET_NOTEBOOK 8
 #define WIDGET_STATUSBAR 28
 
 /* Map parent widget type to its primary update property.
@@ -31,6 +35,8 @@ static int32_t default_bind_prop(int32_t wtype) {
 	case WIDGET_SLIDER:
 	case WIDGET_PROGRESSBAR: return PROP_VALUE;
 	case WIDGET_CHECKBOX:   return PROP_CHECKED;
+	case WIDGET_IMAGE:      return PROP_URI;
+	case WIDGET_NOTEBOOK:   return PROP_SELECTED;
 	default:                return PROP_TEXT;
 	}
 }

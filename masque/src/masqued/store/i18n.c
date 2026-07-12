@@ -48,8 +48,11 @@ void schema_i18n(sqlite3 *db) {
 			sqlite3_finalize(chk);
 			/* If table has 5 columns, PK doesn't include override_level */
 			if (has_old && col_count <= 5) has_old = 2;
+			/* If table has < 5 columns, missing app_identity entirely */
+			if (!has_old && col_count < 5) has_old = 3;
 		}
 		if (has_old) {
+			store_exec(db, "DROP VIEW IF EXISTS i18n_resolved");
 			store_exec(db,
 				"CREATE TABLE IF NOT EXISTS _i18n_new ("
 				"  symbol TEXT NOT NULL,"
@@ -59,18 +62,27 @@ void schema_i18n(sqlite3 *db) {
 				"  override_level INT DEFAULT 0,"
 				"  PRIMARY KEY (symbol, language, app_identity, override_level)"
 				")");
-			store_exec(db,
-				"INSERT OR REPLACE INTO _i18n_new "
-				"(symbol, language, output_string, app_identity, override_level) "
-				"SELECT symbol, language, output_string, "
-				"  COALESCE(app_identity, NULL), "
-				"  COALESCE(override_level, 0) FROM i18n");
+			if (has_old == 3) {
+				/* Old table has no app_identity/override_level — add defaults */
+				store_exec(db,
+					"INSERT OR REPLACE INTO _i18n_new "
+					"(symbol, language, output_string, app_identity, override_level) "
+					"SELECT symbol, language, output_string, NULL, 0 FROM i18n");
+			} else {
+				store_exec(db,
+					"INSERT OR REPLACE INTO _i18n_new "
+					"(symbol, language, output_string, app_identity, override_level) "
+					"SELECT symbol, language, output_string, "
+					"  COALESCE(app_identity, NULL), "
+					"  COALESCE(override_level, 0) FROM i18n");
+			}
 			store_exec(db, "DROP TABLE i18n");
 			store_exec(db, "ALTER TABLE _i18n_new RENAME TO i18n");
 		}
 	}
 
 	/* Create i18n_resolved VIEW: picks highest override_level per scope */
+	store_exec(db, "DROP VIEW IF EXISTS i18n_resolved");
 	store_exec(db,
 		"CREATE VIEW IF NOT EXISTS i18n_resolved AS "
 		"SELECT i.symbol, i.language, i.output_string, i.app_identity "

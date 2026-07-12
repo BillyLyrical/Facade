@@ -71,6 +71,8 @@ static void dispatch_app(masque_face_conn_t *f, int client_handle,
 				}
 				idx = s->var_hash_next[idx];
 			}
+			log_debug("face: var '%s' not bound (surface=%u, bindings=%u)",
+			          name, surface_id, s->binding_count);
 			break;
 		}
 		break;
