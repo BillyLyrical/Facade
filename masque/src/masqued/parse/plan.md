@@ -2,9 +2,35 @@
 
 ## Overview
 
-Three-pass pipeline: parse `.masque` text into a flat-array AST, validate structure, and emit a compact binary stream. Plus an i18n translation pass between validate and emit.
+Four-pass pipeline: parse `.masque` text into a flat-array AST, validate structure, translate i18n keys, and emit a compact binary stream.
 
 Internal library — only `masqued` consumes it. No shared lib, no public install.
+
+## Meta Widgets & Properties
+
+Masque uses negative opcodes for compile-time directives:
+
+**Meta widgets** (negative opcodes): stripped by emitter, never reach facade
+- Blueprint (-1): metadata container — emitter skips it, emits its children
+- Macro (-2): inline expansion at parse time — doesn't exist at emission
+- Translate (-3): i18n translation entries — emitter strips entirely
+
+**Meta properties** (negative opcodes): metadata on specific meta widgets
+- Blueprint properties: version (-1), author (-2), language (-3), url (-5), source (-6), date (-7), description (-8)
+- Translate properties: translate_key (-9)
+- NOT allowed on runtime widgets — validator rejects them
+
+**Pipeline behaviour**:
+1. Parse creates AST with both runtime and meta nodes
+2. Validate checks properties against generated bitmap schema (allowed_props.h)
+3. Translate finds Translate blocks, collects @key entries, replaces references
+4. Emit strips all negative opcodes, writes only runtime widgets/properties
+
+**Wire format encoding**: properties are negated on the wire (`-prop->opcode`),
+so sign distinguishes widgets (positive) from properties (negative). This is
+separate from the basic opcode encoding where sign distinguishes meta from runtime.
+
+## Files
 
 ## Files to Create
 
@@ -15,7 +41,8 @@ All in `masque/src/parse/`. Headers are internal.
 | `parser.h` | Types: MasqueTree, MasqueNode, MasqueProperty, MasqueValue, MasqueStream, MasqueErrorList |
 | `scanner.c` | Character scanner with line/col tracking — `#include`d into parser.c |
 | `parser.c` | Pass 1: recursive descent parser → flat-array AST |
-| `validate.c` | Pass 2: semantic validation (property-per-widget schema check) |
+| `validate.c` | Pass 2: semantic validation (uses generated allowed_props.h) |
+| `allowed_props.h` | Generated: bitmap schema of allowed properties per widget |
 | `emitter.c` | Pass 3: binary wire format emission |
 | `translate.c` | i18n translation pass (between validate and emit) |
 | `test_parse.c` | Test driver: parse → validate → emit → hexdump |
@@ -134,12 +161,13 @@ void         masque_stream_free(MasqueStream stream);
 1. **`parser.h`** — all types, forward declarations
 2. **`scanner.c`** — character scanner
 3. **`parser.c`** — recursive descent parser (includes scanner.c)
-4. **`validate.c`** — schema validation
-5. **`emitter.c`** — binary emission
-6. **`translate.c`** — i18n translation
-7. **`test_parse.c`** — test driver
-8. **`Makefile`** — build rules (generate opcodes.h/lookups.c, compile all .c files)
-9. **Verify**: `make -C masque/src/parse` compiles clean, test_parse runs
+4. **`allowed_props.h`** — generated bitmap schema (via `tools/make_validate.pl`)
+5. **`validate.c`** — schema validation (includes allowed_props.h)
+6. **`emitter.c`** — binary emission
+7. **`translate.c`** — i18n translation
+8. **`test_parse.c`** — test driver
+9. **`Makefile`** — build rules (generate opcodes.h/lookups.c/allowed_props.h, compile all .c files)
+10. **Verify**: `make -C masque/src/parse` compiles clean, test_parse runs
 
 ## Verification
 

@@ -222,6 +222,7 @@ static char g_search_filter[256] = "";
 
 /* Dialog state */
 static int g_picking_type = -1;
+static char g_prev_selection[512] = "";
 static char g_dlg_search[256] = "";
 
 static void send_dlg_options(void) {
@@ -666,6 +667,8 @@ static void on_signal(masque_bind_t *b, const char *name,
 		snprintf(pname, sizeof(pname), "pick_%s", FONT_TYPES[i]);
 		if (strcmp(name, pname) == 0) {
 			g_picking_type = i;
+			strncpy(g_prev_selection, g_font_selections[i], sizeof(g_prev_selection) - 1);
+			g_prev_selection[sizeof(g_prev_selection) - 1] = '\0';
 			g_dlg_search[0] = '\0';
 			log_info("fonzie: pick_%s (type=%d surface=%u bind=%p)",
 			         FONT_TYPES[i], i, g_surface_id, (void*)bind);
@@ -739,6 +742,22 @@ static void on_signal(masque_bind_t *b, const char *name,
 				         g_font_selections[g_picking_type][0] ?
 				         g_font_selections[g_picking_type] : "--");
 				masque_bind_send_var_string(bind, "status", msg);
+			}
+		}
+		return;
+	}
+
+	/* Cancel picking — revert to previous selection */
+	if (strcmp(name, "pick_cancel") == 0) {
+		if (g_picking_type >= 0) {
+			strncpy(g_font_selections[g_picking_type], g_prev_selection,
+			         sizeof(g_font_selections[g_picking_type]) - 1);
+			g_font_selections[g_picking_type][sizeof(g_font_selections[g_picking_type]) - 1] = '\0';
+			if (g_surface_id && bind) {
+				char vname[64];
+				snprintf(vname, sizeof(vname), "sel_%s", FONT_TYPES[g_picking_type]);
+				masque_bind_send_var_string(bind, vname, g_font_selections[g_picking_type]);
+				masque_bind_send_var_string(bind, "notebook_page", "0");
 			}
 		}
 		return;
@@ -931,6 +950,7 @@ int main(int argc, char **argv) {
 		masque_bind_on_signal(bind, pname, on_signal, NULL);
 	}
 	masque_bind_on_signal(bind, "pick_done", on_signal, NULL);
+	masque_bind_on_signal(bind, "pick_cancel", on_signal, NULL);
 	masque_bind_on_signal(bind, "dlg_search", on_signal, NULL);
 	masque_bind_on_signal(bind, "dlg_select", on_signal, NULL);
 	masque_bind_on_signal(bind, "exit", on_signal, NULL);

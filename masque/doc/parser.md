@@ -17,7 +17,61 @@ Four passes, each independent:
 | Translate | `translate.c` | i18n `@key` replacement |
 | Emit | `emitter.c` | AST → compact binary stream |
 
-## API
+## Meta Widgets & Meta Properties
+
+Masque has two classes of opcodes:
+
+**Runtime** (positive opcodes): Widgets and properties that are sent to
+the facade. The facade renders widgets and applies properties.
+
+**Meta** (negative opcodes): Compile-time directives that are stripped
+before emission. They exist only in the parser's AST.
+
+| Class | Widgets | Properties |
+|-------|---------|------------|
+| Runtime (positive) | Window(3), Box(5), Label(6), ... | name(1), text(2), onclick(16), ... |
+| Meta (negative) | Blueprint(-1), Macro(-2), Translate(-3) | version(-1), author(-2), language(-3), ... |
+
+Meta widgets are valid in the AST — the validator accepts them. The
+emitter skips negative opcodes entirely, emitting their children directly.
+The facade never sees meta widgets or meta properties.
+
+### Pipeline behaviour
+
+1. **Parse**: Creates AST with both runtime and meta nodes
+2. **Validate**: Allows negative opcodes on any widget (meta properties
+   are universal). Runtime properties are checked against widget schema.
+3. **Translate**: Finds Translate blocks (opcode -3), collects @key
+   entries (opcode -9), replaces `@key` references in string properties
+4. **Emit**: Strips all negative opcodes (meta widgets + their properties),
+   writes only runtime widgets and properties to the wire format
+
+## Wire Format
+
+Binary stream emitted by `masque_emit()`:
+
+```
+[widget_opcode:i32] [properties...] [children...] [0:i32]
+```
+
+Each property:
+```
+[-property_opcode:i32] [tag:u8] [value...]
+```
+
+The emitter negates property opcodes on the wire (`-prop->opcode`),
+so the wire format uses sign to distinguish widgets (positive) from
+properties (negative). This is separate from the basic opcode encoding
+where sign distinguishes meta from runtime.
+
+| Tag | Type | Encoding |
+|-----|------|----------|
+| 1 | string | UTF-8, null-terminated |
+| 2 | integer | i64 little-endian |
+| 3 | float | f64 little-endian |
+| 4 | boolean | single byte (0 or 1) |
+| -1 | binding | var_name + optional default |
+| 0 | end | terminator |
 
 ```c
 /* Pass 1: Parse */

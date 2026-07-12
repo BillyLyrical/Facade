@@ -200,9 +200,31 @@ perl tools/compile_spec.pl        # → src/masqued/parse/opcodes.h, src/masqued
 
 | Namespace | Positive | Negative | Zero |
 |-----------|----------|----------|------|
-| Widgets | Runtime (Facade sees) | Parser directives (Blueprint, Macro, Error) | Terminator |
-| Properties | Runtime | Metadata (version, author, language, etc.) | Terminator |
+| Widgets | Runtime (Facade sees) | Meta/compile-time (Blueprint, Macro, Translate) | Terminator |
+| Properties | Runtime | Metadata (version, author, language, translate_key, etc.) | Terminator |
 | Value tags | Literal types (1-4) | Var binding types (-1 to -4) | End |
+
+### Meta Widgets & Properties
+
+Meta widgets (negative opcodes) are compile-time directives:
+- **Blueprint** (-1): metadata container for .masque files
+- **Macro** (-2): inline expansion at parse time
+- **Translate** (-3): i18n translation key-value entries
+
+Meta properties (negative opcodes) are metadata:
+- **version** (-1), **author** (-2), **language** (-3), etc.
+- **translate_key** (-9): translation entries in Translate blocks
+
+Meta widgets/properties are valid in the AST but stripped by the emitter.
+The facade never sees them. The validator allows negative opcodes on any
+widget (meta properties are universal).
+
+### Wire Format Encoding
+
+The emitter negates property opcodes on the wire (`-prop->opcode`),
+so the wire format uses sign to distinguish widgets (positive) from
+properties (negative). This is separate from the basic opcode encoding
+where sign distinguishes meta from runtime.
 
 ## Quick Reference
 

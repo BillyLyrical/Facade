@@ -347,7 +347,11 @@ static int parse_property(Parser *p, uint32_t node_idx) {
 }
 
 /* --- Translate property parsing --- */
-/* @key("value") — stores as compound string "key\0value" */
+/* @key("value") — stores as compound string "key\0value" with PROP_TRANSLATE_KEY (-9).
+ * Translate is a meta widget (opcode -3), its @key entries are meta properties.
+ * The translate pass (stage 3) collects these into a map and replaces @key
+ * references in other string properties. The emitter strips Translate blocks
+ * (negative opcode) and their properties before emission. */
 
 static int parse_translate_property(Parser *p, uint32_t node_idx) {
 	int line = p->scanner.line;
@@ -404,7 +408,7 @@ static int parse_translate_property(Parser *p, uint32_t node_idx) {
 	uint32_t pidx = tree_add_prop(p);
 	if (pidx == UINT32_MAX) { free(compound); return 0; }
 	MasqueProperty *prop = &p->tree.props[pidx];
-	prop->opcode = 0;  /* unused for Translate blocks */
+	prop->opcode = PROP_TRANSLATE_KEY;  /* meta-property, stripped by emitter */
 	prop->val.type = MASQUE_VAL_STRING;
 	prop->val.as.s = compound;
 	prop->line = line;
@@ -438,10 +442,6 @@ static uint32_t parse_widget(Parser *p) {
 	name_buf[len] = '\0';
 
 	int32_t wopcode = resolve_widget(name_buf, len);
-
-	/* Special case: Translate is not a spec widget, use opcode 32 */
-	if (wopcode == 0 && len == 9 && strcmp(name_buf, "Translate") == 0)
-		wopcode = 32;
 
 	if (wopcode == 0) {
 		parser_error(p, "unknown widget");

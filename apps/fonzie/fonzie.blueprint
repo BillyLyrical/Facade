@@ -4,82 +4,100 @@ App[ Window[ title("fonzie — Font Selector") width(700) height(500) Box[ orien
 
     Box[ text("Font Types") orientation("vertical") margin(10)
 
-      Label[ text("Assign a font to each standard type") ]
+      Label[ text(@assign_font) ]
       Separator[]
 
-      Box[ orientation("horizontal")
+      Box[ orientation("vertical")
         Label[ text("sans") ]
-        Label[ text("Clean, modern") ]
         Label[ name("sel_sans") text("--") Var[ bind("sel_sans") ] ]
-        Button[ text("Select") onclick("pick_sans") ]
+        Box[ orientation("horizontal")
+          Label[ text(@sans_desc) ]
+          Button[ text(@select) onclick("pick_sans") tooltip(@pick_sans_tip) ]
+        ]
       ]
-      Box[ orientation("horizontal")
+      Box[ orientation("vertical")
         Label[ text("serif") ]
-        Label[ text("Formal, documents") ]
         Label[ name("sel_serif") text("--") Var[ bind("sel_serif") ] ]
-        Button[ text("Select") onclick("pick_serif") ]
+        Box[ orientation("horizontal")
+          Label[ text(@serif_desc) ]
+          Button[ text(@select) onclick("pick_serif") tooltip(@pick_serif_tip) ]
+        ]
       ]
-      Box[ orientation("horizontal")
+      Box[ orientation("vertical")
         Label[ text("mono") ]
-        Label[ text("Monospace, code") ]
         Label[ name("sel_mono") text("--") Var[ bind("sel_mono") ] ]
-        Button[ text("Select") onclick("pick_mono") ]
+        Box[ orientation("horizontal")
+          Label[ text(@mono_desc) ]
+          Button[ text(@select) onclick("pick_mono") tooltip(@pick_mono_tip) ]
+        ]
       ]
-      Box[ orientation("horizontal")
+      Box[ orientation("vertical")
         Label[ text("display") ]
-        Label[ text("Headlines, titles") ]
         Label[ name("sel_display") text("--") Var[ bind("sel_display") ] ]
-        Button[ text("Select") onclick("pick_display") ]
+        Box[ orientation("horizontal")
+          Label[ text(@display_desc) ]
+          Button[ text(@select) onclick("pick_display") tooltip(@pick_display_tip) ]
+        ]
       ]
-      Box[ orientation("horizontal")
+      Box[ orientation("vertical")
         Label[ text("small") ]
-        Label[ text("Footnotes, captions") ]
         Label[ name("sel_small") text("--") Var[ bind("sel_small") ] ]
-        Button[ text("Select") onclick("pick_small") ]
+        Box[ orientation("horizontal")
+          Label[ text(@small_desc) ]
+          Button[ text(@select) onclick("pick_small") tooltip(@pick_small_tip) ]
+        ]
       ]
-      Box[ orientation("horizontal")
+      Box[ orientation("vertical")
         Label[ text("cursive") ]
-        Label[ text("Script, handwriting") ]
         Label[ name("sel_cursive") text("--") Var[ bind("sel_cursive") ] ]
-        Button[ text("Select") onclick("pick_cursive") ]
+        Box[ orientation("horizontal")
+          Label[ text(@cursive_desc) ]
+          Button[ text(@select) onclick("pick_cursive") tooltip(@pick_cursive_tip) ]
+        ]
       ]
-      Box[ orientation("horizontal")
+      Box[ orientation("vertical")
         Label[ text("led") ]
-        Label[ text("Digital displays") ]
         Label[ name("sel_led") text("--") Var[ bind("sel_led") ] ]
-        Button[ text("Select") onclick("pick_led") ]
+        Box[ orientation("horizontal")
+          Label[ text(@led_desc) ]
+          Button[ text(@select) onclick("pick_led") tooltip(@pick_led_tip) ]
+        ]
       ]
-      Box[ orientation("horizontal")
+      Box[ orientation("vertical")
         Label[ text("pixel") ]
-        Label[ text("Bitmap, retro") ]
         Label[ name("sel_pixel") text("--") Var[ bind("sel_pixel") ] ]
-        Button[ text("Select") onclick("pick_pixel") ]
+        Box[ orientation("horizontal")
+          Label[ text(@pixel_desc) ]
+          Button[ text(@select) onclick("pick_pixel") tooltip(@pick_pixel_tip) ]
+        ]
       ]
-      Box[ orientation("horizontal")
+      Box[ orientation("vertical")
         Label[ text("system") ]
-        Label[ text("Platform default") ]
         Label[ name("sel_system") text("--") Var[ bind("sel_system") ] ]
-        Button[ text("Select") onclick("pick_system") ]
+        Box[ orientation("horizontal")
+          Label[ text(@system_desc) ]
+          Button[ text(@select) onclick("pick_system") tooltip(@pick_system_tip) ]
+        ]
       ]
 
       Separator[]
       Box[ orientation("horizontal")
-        Button[ text("Apply") onclick("font_apply") tooltip("Save all font type assignments") ]
-        Button[ text("Reset") onclick("font_reset") tooltip("Reload from database") ]
+        Button[ text(@apply) onclick("font_apply") tooltip(@apply_tip) ]
+        Button[ text(@reset) onclick("font_reset") tooltip(@reset_tip) ]
       ]
 
     ]
 
     Box[ text("Font Picker") orientation("vertical") margin(10)
 
-      Label[ name("picker_title") text("Select a font") Var[ bind("picker_title") ] ]
-      Label[ name("picker_current") text("") Var[ bind("picker_current") ] ]
+      Label[ name("picker_title") text(@select_font) Var[ bind("picker_title") ] tooltip(@picker_title_tip) ]
+      Label[ name("picker_current") text("") Var[ bind("picker_current") ] tooltip(@current_font_tip) ]
       Separator[]
 
-      Entry[ name("dlg_search") placeholder("Search fonts...") onchange("dlg_search") tooltip("Type to filter font list") ]
+      Entry[ name("dlg_search") placeholder(@search_ph) onchange("dlg_search") tooltip(@search_tip) ]
       Separator[]
 
-      ComboBox[ name("dlg_combo") options("") onchange("dlg_select") tooltip("Filtered font list") Var[ bind("dlg_combo") ] ]
+      ComboBox[ name("dlg_combo") options("") onchange("dlg_select") tooltip(@combo_tip) Var[ bind("dlg_combo") ] ]
 
       Separator[]
       Label[ name("dlg_preview_name") text("") Var[ bind("dlg_preview_name") ] ]
@@ -87,7 +105,8 @@ App[ Window[ title("fonzie — Font Selector") width(700) height(500) Box[ orien
 
       Separator[]
       Box[ orientation("horizontal")
-        Button[ text("Done") onclick("pick_done") ]
+        Button[ text(@select) onclick("pick_done") tooltip(@select_tip) ]
+        Button[ text(@cancel) onclick("pick_cancel") tooltip(@cancel_tip) ]
       ]
 
     ]
@@ -95,4 +114,40 @@ App[ Window[ title("fonzie — Font Selector") width(700) height(500) Box[ orien
   ]
 
   StatusBar[ name("status") text("Ready") Var[ bind("status") ] ]
+
+  Translate[
+    @assign_font("Assign a font to each standard type")
+    @sans_desc("Clean, modern")
+    @serif_desc("Formal, documents")
+    @mono_desc("Monospace, code")
+    @display_desc("Headlines, titles")
+    @small_desc("Footnotes, captions")
+    @cursive_desc("Script, handwriting")
+    @led_desc("Digital displays")
+    @pixel_desc("Bitmap, retro")
+    @system_desc("Platform default")
+    @select("Select")
+    @cancel("Cancel")
+    @apply("Apply")
+    @reset("Reset")
+    @select_font("Select a font")
+    @search_ph("Search fonts...")
+    @pick_sans_tip("Choose a sans-serif font")
+    @pick_serif_tip("Choose a serif font")
+    @pick_mono_tip("Choose a monospace font")
+    @pick_display_tip("Choose a display font")
+    @pick_small_tip("Choose a small font")
+    @pick_cursive_tip("Choose a cursive font")
+    @pick_led_tip("Choose an LED font")
+    @pick_pixel_tip("Choose a pixel font")
+    @pick_system_tip("Choose a system font")
+    @apply_tip("Save all font type assignments to database")
+    @reset_tip("Reload font assignments from database")
+    @picker_title_tip("Currently editing this font type")
+    @current_font_tip("Currently selected font")
+    @search_tip("Type to filter the font list")
+    @combo_tip("Select a font from the filtered list")
+    @select_tip("Confirm font selection")
+    @cancel_tip("Discard selection and return")
+  ]
 ] ] ]

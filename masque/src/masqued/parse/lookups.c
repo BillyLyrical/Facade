@@ -55,6 +55,7 @@ int32_t masque_lookup_widget(const char *str, size_t len) {
             if (strncmp(str, "Blueprint", 9) == 0) return WIDGET_BLUEPRINT;
             if (strncmp(str, "Separator", 9) == 0) return WIDGET_SEPARATOR;
             if (strncmp(str, "StatusBar", 9) == 0) return WIDGET_STATUSBAR;
+            if (strncmp(str, "Translate", 9) == 0) return WIDGET_TRANSLATE;
         break;
 
         case 10:
@@ -158,6 +159,10 @@ int32_t masque_lookup_property(const char *str, size_t len) {
 
         case 12:
             if (strncmp(str, "tab_position", 12) == 0) return PROP_TAB_POSITION;
+        break;
+
+        case 13:
+            if (strncmp(str, "translate_key", 13) == 0) return PROP_TRANSLATE_KEY;
         break;
         default: break;
     }

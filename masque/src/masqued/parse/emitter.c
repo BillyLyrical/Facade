@@ -193,9 +193,14 @@ static void write_property(Buf *b, const MasqueProperty *prop) {
 static void write_node(Buf *b, const MasqueTree *tree, uint32_t node_idx, uint32_t depth) {
 	const MasqueNode *node = &tree->nodes[node_idx];
 
-	/* Blueprint is compile-time only — skip it, emit children */
-	if (node->opcode == WIDGET_BLUEPRINT) {
-		log_ops("Emit [%u] BLUEPRINT depth=%u (skip, emit %u children)", node_idx, depth, node->child_count);
+	/* Meta widgets have different emission semantics:
+	 * - Blueprint (-1): skip node, emit children (runtime widgets only)
+	 * - Macro (-2): should not exist at emission (resolved at parse time)
+	 * - Translate (-3): skip entirely (properties collected by translate pass)
+	 * In practice, all negative opcodes are stripped — emit children for safety.
+	 */
+	if (node->opcode < 0) {
+		log_ops("Emit [%u] META(%d) depth=%u (skip, emit %u children)", node_idx, node->opcode, depth, node->child_count);
 		for (uint32_t i = 0; i < node->child_count; i++)
 			write_node(b, tree, tree->children[node->child_start + i], depth + 1);
 		return;

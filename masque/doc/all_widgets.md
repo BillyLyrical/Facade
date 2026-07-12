@@ -3,7 +3,51 @@
 Widget availability across Masque, GTK3/4, Qt, wxWidgets, and FLTK.
 Sorted by utility (most universally useful first).
 
-## Masque Widgets (current)
+## Opcode Encoding
+
+Masque uses two encoding layers:
+
+**Basic opcodes** (opcodes.h) — compile-time classification:
+- Positive widgets: runtime (sent to facade)
+- Negative widgets: meta/compile-time (stripped before emission)
+- Positive properties: runtime (sent to facade)
+- Negative properties: metadata (stripped before emission)
+- Opcode 0: terminator
+
+**Wire opcodes** (emitted binary) — runtime encoding:
+- Widgets: written as-is (positive)
+- Properties: written negated (positive basic → negative on wire)
+- Opcode 0: terminator `]`
+- On the wire, sign distinguishes widget from property
+
+Meta widgets and properties survive validation but are stripped by the emitter.
+The facade never sees them.
+
+## Meta Widgets (negative opcodes, compile-time only)
+
+| Opcode | Widget | Behaviour |
+|--------|--------|-----------|
+| -1 | Blueprint | Emitter skips it, emits its children (runtime widgets). Meta properties (author, version, etc.) are NOT sent. |
+| -2 | Macro | Resolved at parse time (inline expansion). Does not exist in the AST at emission. |
+| -3 | Translate | Emitter strips it entirely. @key properties collected by translate pass, not emitted. |
+
+## Meta Properties (negative opcodes, parser-only)
+
+| Opcode | Property | Allowed On |
+|--------|----------|------------|
+| -1 | version | Blueprint only |
+| -2 | author | Blueprint only |
+| -3 | language | Blueprint only |
+| -5 | url | Blueprint only |
+| -6 | source | Blueprint only |
+| -7 | date | Blueprint only |
+| -8 | description | Blueprint only |
+| -9 | translate_key | Translate only |
+
+Meta properties are NOT allowed on runtime widgets. Each meta property
+is restricted to its specific meta widget. They're stripped during emission.
+
+## Runtime Widgets (positive opcodes, sent to facade)
 
 | # | Widget | Opcode | Status | Notes |
 |---|--------|--------|--------|-------|
