@@ -97,6 +97,7 @@ MASQUE_API int masque_bind_cmd_query_blueprints(masque_bind_t *b);
 MASQUE_API int masque_bind_cmd_query_facades(masque_bind_t *b);
 MASQUE_API int masque_bind_cmd_query_logics(masque_bind_t *b);
 MASQUE_API int masque_bind_cmd_query_prefs(masque_bind_t *b, const char *facade);
+MASQUE_API int masque_bind_cmd_query_languages(masque_bind_t *b);
 MASQUE_API int masque_bind_cmd_refresh(masque_bind_t *b);
 
 /* --- Shutdown request (for testing harness) --- */

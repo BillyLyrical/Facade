@@ -84,4 +84,7 @@ void store_pref_foreach(masque_store_t *s, const char *facade_id,
 
 int store_facade_set_default(masque_store_t *s, const char *id);
 
+typedef void (*language_foreach_fn)(const char *lang, void *ud);
+void store_language_foreach(masque_store_t *s, language_foreach_fn fn, void *ud);
+
 #endif /* MASQUE_STORE_H */

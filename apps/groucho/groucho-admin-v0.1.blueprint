@@ -80,11 +80,12 @@ App[ Window[ title("Groucho") width(750) height(550) Box[ orientation("vertical"
         Label[ text("Translation") ]
         Entry[ name("i18n_dst") onchange("i18n_dst") placeholder("translated text") tooltip("Translated text in the target language") ]
       ]
+      Label[ text("Language") ]
+      ComboBox[ name("i18n_lang_select") options("") tooltip("Select a known language from the database") ]
       Box[ orientation("horizontal")
-        Label[ text("Language") ]
-        Entry[ name("i18n_lang") onchange("i18n_lang") placeholder("fr, de, ja...") tooltip("ISO language code (e.g. fr, de, ja, es)") ]
+        Entry[ name("i18n_lang") onchange("i18n_lang") placeholder("or type code") tooltip("ISO language code (e.g. fr, de, ja). Select above or type here") ]
+        Button[ text("Add") onclick("i18n_add") tooltip("Register a new translation entry with masqued") ]
       ]
-      Button[ text("Add") onclick("i18n_add") tooltip("Register a new translation entry with masqued") ]
     ]
 
   ]

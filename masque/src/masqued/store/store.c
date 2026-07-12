@@ -606,3 +606,28 @@ int store_facade_set_default(masque_store_t *s, const char *id) {
 	sqlite3_finalize(stmt);
 	return rc == SQLITE_DONE ? 0 : -1;
 }
+
+/* --- Languages --- */
+
+struct lang_ctx { language_foreach_fn fn; void *ud; };
+static int lang_cb(void *arg, int argc, char **argv, char **col) {
+	(void)argc; (void)col;
+	struct lang_ctx *ctx = arg;
+	if (argv[0] && argv[0][0])
+		ctx->fn(argv[0], ctx->ud);
+	return 0;
+}
+
+void store_language_foreach(masque_store_t *s, language_foreach_fn fn, void *ud) {
+	struct lang_ctx ctx = { .fn = fn, .ud = ud };
+	char *err = NULL;
+	sqlite3_exec(s->db,
+		"SELECT DISTINCT language FROM i18n "
+		"UNION "
+		"SELECT DISTINCT source_lang FROM translations "
+		"UNION "
+		"SELECT DISTINCT target_lang FROM translations "
+		"ORDER BY 1",
+		lang_cb, &ctx, &err);
+	if (err) { log_error("store: language_foreach: %s", err); sqlite3_free(err); }
+}

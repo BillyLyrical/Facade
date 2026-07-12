@@ -132,6 +132,20 @@ static void handle_state_logics(const uint8_t *payload, uint16_t len) {
 	if (g_surface_id && bind) masque_bind_send_var_string(bind, "logic_select", options);
 }
 
+static void handle_state_languages(const uint8_t *payload, uint16_t len) {
+	if (len < 2) return;
+	uint16_t count = (uint16_t)payload[0] | ((uint16_t)payload[1] << 8);
+	char options[4096]; int pos = 0; uint16_t off = 2;
+	for (uint16_t i = 0; i < count && off < len; i++) {
+		char lang[128];
+		if (read_wire_str(payload, len, &off, lang, sizeof(lang)) < 0) break;
+		int w = snprintf(options + pos, sizeof(options) - pos, "%s,", lang);
+		if (w > 0 && pos + w < (int)sizeof(options)) pos += w;
+	}
+	if (pos > 0) options[--pos] = '\0';
+	if (g_surface_id && bind) masque_bind_send_var_string(bind, "i18n_lang_select", options);
+}
+
 static void on_state(masque_bind_t *b, uint8_t msg_type,
                      const uint8_t *payload, uint16_t len, void *ud) {
 	(void)b; (void)ud;
@@ -139,6 +153,7 @@ static void on_state(masque_bind_t *b, uint8_t msg_type,
 	case MSG_STATE_BLUEPRINTS: handle_state_blueprints(payload, len); break;
 	case MSG_STATE_FACADES:    handle_state_facades(payload, len);    break;
 	case MSG_STATE_LOGICS:     handle_state_logics(payload, len);     break;
+	case MSG_STATE_LANGUAGES:  handle_state_languages(payload, len);  break;
 	default: break;
 	}
 }
@@ -156,11 +171,13 @@ static void on_ack(masque_bind_t *b, int ok, const char *msg, void *ud) {
 static void refresh_blueprints(void) { if (bind) masque_bind_cmd_query_blueprints(bind); }
 static void refresh_facades(void)    { if (bind) masque_bind_cmd_query_facades(bind); }
 static void refresh_logics(void)     { if (bind) masque_bind_cmd_query_logics(bind); }
+static void refresh_languages(void)  { if (bind) masque_bind_cmd_query_languages(bind); }
 
 static void refresh_all(void) {
 	refresh_blueprints();
 	refresh_facades();
 	refresh_logics();
+	refresh_languages();
 }
 
 /* --- Blueprint edit in $EDITOR --- */
@@ -282,6 +299,12 @@ static void on_signal(masque_bind_t *b, const char *name,
 	if (strcmp(name, "i18n_lang") == 0 && val && type == TAG_STRING) {
 		int n = val_len < (int)sizeof(g_i18n_lang) - 1 ? val_len : (int)sizeof(g_i18n_lang) - 1;
 		memcpy(g_i18n_lang, val, n); g_i18n_lang[n] = '\0';
+		return;
+	}
+	if (strcmp(name, "i18n_lang_select") == 0 && val && type == TAG_STRING) {
+		int n = val_len < (int)sizeof(g_i18n_lang) - 1 ? val_len : (int)sizeof(g_i18n_lang) - 1;
+		memcpy(g_i18n_lang, val, n); g_i18n_lang[n] = '\0';
+		if (g_surface_id && bind) masque_bind_send_var_string(bind, "i18n_lang", g_i18n_lang);
 		return;
 	}
 
@@ -460,6 +483,7 @@ int main(int argc, char **argv) {
 	masque_bind_on_signal(bind, "i18n_src", on_signal, NULL);
 	masque_bind_on_signal(bind, "i18n_dst", on_signal, NULL);
 	masque_bind_on_signal(bind, "i18n_lang", on_signal, NULL);
+	masque_bind_on_signal(bind, "i18n_lang_select", on_signal, NULL);
 	masque_bind_on_signal(bind, "i18n_add", on_signal, NULL);
 	masque_bind_on_signal(bind, "exit", on_signal, NULL);
 	masque_bind_on_face_crashed(bind, on_face_crashed, NULL);

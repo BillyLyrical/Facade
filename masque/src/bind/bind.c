@@ -463,6 +463,7 @@ static int recv_one(masque_bind_t *b, ipc_client_t *src) {
 		case MSG_STATE_FACADES:
 		case MSG_STATE_LOGICS:
 		case MSG_STATE_PREFS:
+		case MSG_STATE_LANGUAGES:
 			if (b->on_state)
 				b->on_state(b, msg_type, payload, payload_len, b->state_ud);
 			break;
@@ -733,6 +734,10 @@ int masque_bind_cmd_query_prefs(masque_bind_t *b, const char *facade) {
 	int rc = send_admin_cmd(b, MSG_STATE_PREFS, extra, len);
 	free(extra);
 	return rc;
+}
+
+int masque_bind_cmd_query_languages(masque_bind_t *b) {
+	return send_admin_cmd(b, MSG_STATE_LANGUAGES, NULL, 0);
 }
 
 int masque_bind_cmd_refresh(masque_bind_t *b) {
