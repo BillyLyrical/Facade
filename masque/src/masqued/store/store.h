@@ -1,13 +1,19 @@
+/* store.h */
 #ifndef MASQUE_STORE_H
 #define MASQUE_STORE_H
 
 #include <stdint.h>
+#include <sqlite3.h>
 
 typedef struct masque_store masque_store_t;
 
 /* Lifecycle */
 masque_store_t *store_open(const char *db_path);
 void            store_close(masque_store_t *s);
+
+/* Internal accessors (used by domain modules) */
+sqlite3 *store_db(masque_store_t *s);
+int      store_exec(sqlite3 *db, const char *sql);
 
 /* Blueprints */
 int store_blueprint_add(masque_store_t *s, const char *app_identity,
