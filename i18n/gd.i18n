@@ -249,21 +249,21 @@ spacer = Spàisear
 # ──────────────────────────────────────────────
 # Plural examples
 # ──────────────────────────────────────────────
-item_count = @count nì
-file_count = @count faidhlig
-user_count = @count cleachdaiche
-record_count = @count reicord
-error_count = @count mì-rath
-warning_count = @count rabhadh
-page_count = @count duilleag
-comment_count = @count beachd
-message_count = @count teachdaireachd
-notification_count = @count brìgh
+item_count = @COUNT nì
+file_count = @COUNT faidhlig
+user_count = @COUNT cleachdaiche
+record_count = @COUNT reicord
+error_count = @COUNT mì-rath
+warning_count = @COUNT rabhadh
+page_count = @COUNT duilleag
+comment_count = @COUNT beachd
+message_count = @COUNT teachdaireachd
+notification_count = @COUNT brìgh
 
 # ──────────────────────────────────────────────
 # Irregular plurals
 # ──────────────────────────────────────────────
-person_count = @count duine
-person_count += @count daoine
-child_count = @count leanabh
-child_count += @count cloinn
+person_count = @COUNT duine
+person_count += @COUNT daoine
+child_count = @COUNT leanabh
+child_count += @COUNT cloinn

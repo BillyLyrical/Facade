@@ -249,21 +249,21 @@ spacer = The spacer
 # ──────────────────────────────────────────────
 # Plural examples
 # ──────────────────────────────────────────────
-item_count = @count item(s)
-file_count = @count file(s)
-user_count = @count guy(s)
-record_count = @count record(s)
-error_count = @count mistake(s)
-warning_count = @count warnin'(s)
-page_count = @count page(s)
-comment_count = @count word(s)
-message_count = @count message(s)
-notification_count = @count tip(s)
+item_count = @COUNT item(s)
+file_count = @COUNT file(s)
+user_count = @COUNT guy(s)
+record_count = @COUNT record(s)
+error_count = @COUNT mistake(s)
+warning_count = @COUNT warnin'(s)
+page_count = @COUNT page(s)
+comment_count = @COUNT word(s)
+message_count = @COUNT message(s)
+notification_count = @COUNT tip(s)
 
 # ──────────────────────────────────────────────
 # Irregular plurals
 # ──────────────────────────────────────────────
-person_count = @count guy
-person_count += @count guys
-child_count = @count kid
-child_count += @count kids
+person_count = @COUNT guy
+person_count += @COUNT guys
+child_count = @COUNT kid
+child_count += @COUNT kids

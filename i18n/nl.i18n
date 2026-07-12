@@ -249,17 +249,17 @@ spacer = Ruimte
 # ──────────────────────────────────────────────
 # Plurals
 # ──────────────────────────────────────────────
-item_count = @count item(s)
-file_count = @count bestand(en)
-user_count = @count gebruiker(s)
-record_count = @count record(s)
-error_count = @count fout(en)
-warning_count = @count waarschuwing(en)
-page_count = @count pagina('s)
-comment_count = @count reactie(s)
-message_count = @count bericht(en)
-notification_count = @count melding(en)
-person_count = @count persoon
-person_count += @count personen
-child_count = @count kind
-child_count += @count kinderen
+item_count = @COUNT item(s)
+file_count = @COUNT bestand(en)
+user_count = @COUNT gebruiker(s)
+record_count = @COUNT record(s)
+error_count = @COUNT fout(en)
+warning_count = @COUNT waarschuwing(en)
+page_count = @COUNT pagina('s)
+comment_count = @COUNT reactie(s)
+message_count = @COUNT bericht(en)
+notification_count = @COUNT melding(en)
+person_count = @COUNT persoon
+person_count += @COUNT personen
+child_count = @COUNT kind
+child_count += @COUNT kinderen

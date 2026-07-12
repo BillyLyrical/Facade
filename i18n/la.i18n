@@ -249,17 +249,17 @@ spacer = spatium
 # ──────────────────────────────────────────────
 # Plurals
 # ──────────────────────────────────────────────
-item_count = @count rēs
-file_count = @count epistula(e)
-user_count = @count ūsor
-record_count = @count īnsēnsis
-error_count = @count error
-warning_count = @count admonitiōnēs
-page_count = @count pagina(e)
-comment_count = @count annotātiōnēs
-message_count = @count nūntiī
-notification_count = @count admonitiōnēs
-person_count = @count homō
-person_count += @count hominēs
-child_count = @count liberi
-child_count += @count liberi
+item_count = @COUNT rēs
+file_count = @COUNT epistula(e)
+user_count = @COUNT ūsor
+record_count = @COUNT īnsēnsis
+error_count = @COUNT error
+warning_count = @COUNT admonitiōnēs
+page_count = @COUNT pagina(e)
+comment_count = @COUNT annotātiōnēs
+message_count = @COUNT nūntiī
+notification_count = @COUNT admonitiōnēs
+person_count = @COUNT homō
+person_count += @COUNT hominēs
+child_count = @COUNT liberi
+child_count += @COUNT liberi

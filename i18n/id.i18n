@@ -249,21 +249,21 @@ spacer = Spasi
 # ──────────────────────────────────────────────
 # Bentuk jamak — Bahasa Indonesia tidak memiliki bentuk jamak
 # ──────────────────────────────────────────────
-item_count = @count item
-file_count = @count berkas
-user_count = @count pengguna
-record_count = @count catatan
-error_count = @count galat
-warning_count = @count peringatan
-page_count = @count halaman
-comment_count = @count komentar
-message_count = @count pesan
-notification_count = @count notifikasi
+item_count = @COUNT item
+file_count = @COUNT berkas
+user_count = @COUNT pengguna
+record_count = @COUNT catatan
+error_count = @COUNT galat
+warning_count = @COUNT peringatan
+page_count = @COUNT halaman
+comment_count = @COUNT komentar
+message_count = @COUNT pesan
+notification_count = @COUNT notifikasi
 
 # ──────────────────────────────────────────────
 # Bentuk jamak tidak beraturan
 # ──────────────────────────────────────────────
-person_count = @count orang
-person_count += @count orang
-child_count = @count anak
-child_count += @count anak
+person_count = @COUNT orang
+person_count += @COUNT orang
+child_count = @COUNT anak
+child_count += @COUNT anak

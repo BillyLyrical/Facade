@@ -249,21 +249,21 @@ spacer = ตัวเว้นวรรค
 # ──────────────────────────────────────────────
 # Plural examples
 # ──────────────────────────────────────────────
-item_count = @count รายการ
-file_count = @count ไฟล์
-user_count = @count ผู้ใช้
-record_count = @count รายการบันทึก
-error_count = @count ข้อผิดพลาด
-warning_count = @count คำเตือน
-page_count = @count หน้า
-comment_count = @count ความคิดเห็น
-message_count = @count ข้อความ
-notification_count = @count การแจ้งเตือน
+item_count = @COUNT รายการ
+file_count = @COUNT ไฟล์
+user_count = @COUNT ผู้ใช้
+record_count = @COUNT รายการบันทึก
+error_count = @COUNT ข้อผิดพลาด
+warning_count = @COUNT คำเตือน
+page_count = @COUNT หน้า
+comment_count = @COUNT ความคิดเห็น
+message_count = @COUNT ข้อความ
+notification_count = @COUNT การแจ้งเตือน
 
 # ──────────────────────────────────────────────
 # Irregular plurals
 # ──────────────────────────────────────────────
-person_count = @count คน
-person_count += @count คน
-child_count = @count คน
-child_count += @count คน
+person_count = @COUNT คน
+person_count += @COUNT คน
+child_count = @COUNT คน
+child_count += @COUNT คน

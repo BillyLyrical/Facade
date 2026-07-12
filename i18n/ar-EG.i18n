@@ -250,21 +250,21 @@ spacer = مسافة
 # ──────────────────────────────────────────────
 # Plural examples — regular plurals use plain = with (s) suffix
 # ──────────────────────────────────────────────
-item_count = @count صنف
-file_count = @count ملف
-user_count = @count مستخدم
-record_count = @count سجل
-error_count = @count غلط
-warning_count = @count تحذير
-page_count = @count صفحة
-comment_count = @count تعليق
-message_count = @count رسالة
-notification_count = @count إشعار
+item_count = @COUNT صنف
+file_count = @COUNT ملف
+user_count = @COUNT مستخدم
+record_count = @COUNT سجل
+error_count = @COUNT غلط
+warning_count = @COUNT تحذير
+page_count = @COUNT صفحة
+comment_count = @COUNT تعليق
+message_count = @COUNT رسالة
+notification_count = @COUNT إشعار
 
 # ──────────────────────────────────────────────
 # Irregular plurals — = is base/singular, += is irregular plural
 # ──────────────────────────────────────────────
-person_count = @count شخص
-person_count += @count أشخاص
-child_count = @count طفل
-child_count += @count أطفال
+person_count = @COUNT شخص
+person_count += @COUNT أشخاص
+child_count = @COUNT طفل
+child_count += @COUNT أطفال

@@ -249,17 +249,17 @@ spacer = A brethyng space
 # ──────────────────────────────────────────────
 # Plurals
 # ──────────────────────────────────────────────
-item_count = @count thing(s)
-file_count = @count writing(s)
-user_count = @count soule(s)
-record_count = @count record(s)
-error_count = @count harm(s)
-warning_count = @count warn(s)
-page_count = @count page(s)
-comment_count = @count note(s)
-message_count = @count tydinge(s)
-notification_count = @count tydinge(s)
-person_count = @count man
-person_count += @count men
-child_count = @count child
-child_count += @count children
+item_count = @COUNT thing(s)
+file_count = @COUNT writing(s)
+user_count = @COUNT soule(s)
+record_count = @COUNT record(s)
+error_count = @COUNT harm(s)
+warning_count = @COUNT warn(s)
+page_count = @COUNT page(s)
+comment_count = @COUNT note(s)
+message_count = @COUNT tydinge(s)
+notification_count = @COUNT tydinge(s)
+person_count = @COUNT man
+person_count += @COUNT men
+child_count = @COUNT child
+child_count += @COUNT children

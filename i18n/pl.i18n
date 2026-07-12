@@ -250,21 +250,21 @@ spacer = Odstęp
 # Plural examples — Polish has complex plural rules
 # (s) works for many common nouns
 # ──────────────────────────────────────────────
-item_count = @count element(ów)
-file_count = @count plik(ów)
-user_count = @count użytkownik(ów)
-record_count = @count rekord(ów)
-error_count = @count błąd(ów)
-warning_count = @count ostrzeżeń
-page_count = @count stron(a)
-comment_count = @count komentarz(e)
-message_count = @count wiadomośc(i)
-notification_count = @count powiadomień
+item_count = @COUNT element(ów)
+file_count = @COUNT plik(ów)
+user_count = @COUNT użytkownik(ów)
+record_count = @COUNT rekord(ów)
+error_count = @COUNT błąd(ów)
+warning_count = @COUNT ostrzeżeń
+page_count = @COUNT stron(a)
+comment_count = @COUNT komentarz(e)
+message_count = @COUNT wiadomośc(i)
+notification_count = @COUNT powiadomień
 
 # ──────────────────────────────────────────────
 # Irregular plurals
 # ──────────────────────────────────────────────
-person_count = @count osoba
-person_count += @count osób
-child_count = @count dziecko
-child_count += @count dzieci
+person_count = @COUNT osoba
+person_count += @COUNT osób
+child_count = @COUNT dziecko
+child_count += @COUNT dzieci

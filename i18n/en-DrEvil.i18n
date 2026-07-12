@@ -219,19 +219,19 @@ separator = Separator. Zip
 spacer = Spacer. Zip
 
 # Plural examples
-item_count = @count item(s). $1M!
-file_count = @count file(s). $1M!
-user_count = @count user(s). Zip it.
-record_count = @count record(s). $1M
-error_count = @count error(s). Zip!
-warning_count = @count warning(s). Zip
-page_count = @count page(s). $1M!
-comment_count = @count comment(s). $1M
-message_count = @count message(s). Zip
-notification_count = @count notify(s). $1M!
+item_count = @COUNT item(s). $1M!
+file_count = @COUNT file(s). $1M!
+user_count = @COUNT user(s). Zip it.
+record_count = @COUNT record(s). $1M
+error_count = @COUNT error(s). Zip!
+warning_count = @COUNT warning(s). Zip
+page_count = @COUNT page(s). $1M!
+comment_count = @COUNT comment(s). $1M
+message_count = @COUNT message(s). Zip
+notification_count = @COUNT notify(s). $1M!
 
 # Irregular plurals
-person_count = @count person
-person_count += @count people
-child_count = @count child
-child_count += @count children
+person_count = @COUNT person
+person_count += @COUNT people
+child_count = @COUNT child
+child_count += @COUNT children

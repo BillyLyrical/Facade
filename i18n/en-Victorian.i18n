@@ -249,17 +249,17 @@ spacer = The spacer, sir
 # ──────────────────────────────────────────────
 # Plurals
 # ──────────────────────────────────────────────
-item_count = @count item(s), Jenkins
-file_count = @count file(s), Jenkins
-user_count = @count user(s), Jenkins
-record_count = @count record(s), sir
-error_count = @count error(s), sir
-warning_count = @count warning(s), sir
-page_count = @count page(s), Jenkins
-comment_count = @count comment(s), sir
-message_count = @count message(s), sir
-notification_count = @count notice(s), sir
-person_count = @count person, Jenkins
-person_count += @count people, Jenkins
-child_count = @count child, Jenkins
-child_count += @count children
+item_count = @COUNT item(s), Jenkins
+file_count = @COUNT file(s), Jenkins
+user_count = @COUNT user(s), Jenkins
+record_count = @COUNT record(s), sir
+error_count = @COUNT error(s), sir
+warning_count = @COUNT warning(s), sir
+page_count = @COUNT page(s), Jenkins
+comment_count = @COUNT comment(s), sir
+message_count = @COUNT message(s), sir
+notification_count = @COUNT notice(s), sir
+person_count = @COUNT person, Jenkins
+person_count += @COUNT people, Jenkins
+child_count = @COUNT child, Jenkins
+child_count += @COUNT children

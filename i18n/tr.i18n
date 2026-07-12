@@ -249,21 +249,21 @@ spacer = Boşluk
 # ──────────────────────────────────────────────
 # Plural examples — regular plurals use plain = with (s) suffix
 # ──────────────────────────────────────────────
-item_count = @count öğe
-file_count = @count dosya
-user_count = @count kullanıcı
-record_count = @count kayıt
-error_count = @count hata
-warning_count = @count uyarı
-page_count = @count sayfa
-comment_count = @count yorum
-message_count = @count mesaj
-notification_count = @count bildirim
+item_count = @COUNT öğe
+file_count = @COUNT dosya
+user_count = @COUNT kullanıcı
+record_count = @COUNT kayıt
+error_count = @COUNT hata
+warning_count = @COUNT uyarı
+page_count = @COUNT sayfa
+comment_count = @COUNT yorum
+message_count = @COUNT mesaj
+notification_count = @COUNT bildirim
 
 # ──────────────────────────────────────────────
 # Irregular plurals — = is base/singular, += is irregular plural
 # ──────────────────────────────────────────────
-person_count = @count kişi
-person_count += @count kişiler
-child_count = @count çocuk
-child_count += @count çocuklar
+person_count = @COUNT kişi
+person_count += @COUNT kişiler
+child_count = @COUNT çocuk
+child_count += @COUNT çocuklar

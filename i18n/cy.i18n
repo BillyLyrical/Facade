@@ -251,31 +251,31 @@ spacer = Gwahanwr gofod
 # Plural examples — Welsh uses singular after
 # numerals, so singular = plural for count nouns
 # ──────────────────────────────────────────────
-item_count = @count eitem
-item_count += @count eitem
-file_count = @count ffeil
-file_count += @count ffeil
-user_count = @count defnyddiwr
-user_count += @count defnyddiwr
-record_count = @count cofnod
-record_count += @count cofnod
-error_count = @count gwall
-error_count += @count gwall
-warning_count = @count rhybudd
-warning_count += @count rhybudd
-page_count = @count tudalen
-page_count += @count tudalen
-comment_count = @count sylw
-comment_count += @count sylw
-message_count = @count neges
-message_count += @count neges
-notification_count = @count hysbysiad
-notification_count += @count hysbysiad
+item_count = @COUNT eitem
+item_count += @COUNT eitem
+file_count = @COUNT ffeil
+file_count += @COUNT ffeil
+user_count = @COUNT defnyddiwr
+user_count += @COUNT defnyddiwr
+record_count = @COUNT cofnod
+record_count += @COUNT cofnod
+error_count = @COUNT gwall
+error_count += @COUNT gwall
+warning_count = @COUNT rhybudd
+warning_count += @COUNT rhybudd
+page_count = @COUNT tudalen
+page_count += @COUNT tudalen
+comment_count = @COUNT sylw
+comment_count += @COUNT sylw
+message_count = @COUNT neges
+message_count += @COUNT neges
+notification_count = @COUNT hysbysiad
+notification_count += @COUNT hysbysiad
 
 # ──────────────────────────────────────────────
 # Irregular plurals — = is base/singular, += is plural
 # ──────────────────────────────────────────────
-person_count = @count person
-person_count += @count person
-child_count = @count plentyn
-child_count += @count plentyn
+person_count = @COUNT person
+person_count += @COUNT person
+child_count = @COUNT plentyn
+child_count += @COUNT plentyn

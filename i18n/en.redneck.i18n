@@ -249,21 +249,21 @@ spacer = The empty spot
 # ──────────────────────────────────────────────
 # Plural examples
 # ──────────────────────────────────────────────
-item_count = @count thing(s)
-file_count = @count file(s)
-user_count = @count fella(s)
-record_count = @count record(s)
-error_count = @count problem(s)
-warning_count = @count heads up
-page_count = @count page(s)
-comment_count = @count comment(s)
-message_count = @count message(s)
-notification_count = @count notificatio(n)
+item_count = @COUNT thing(s)
+file_count = @COUNT file(s)
+user_count = @COUNT fella(s)
+record_count = @COUNT record(s)
+error_count = @COUNT problem(s)
+warning_count = @COUNT heads up
+page_count = @COUNT page(s)
+comment_count = @COUNT comment(s)
+message_count = @COUNT message(s)
+notification_count = @COUNT notificatio(n)
 
 # ──────────────────────────────────────────────
 # Irregular plurals
 # ──────────────────────────────────────────────
-person_count = @count fella
-person_count += @count fellas
-child_count = @count young'un
-child_count += @count young'uns
+person_count = @COUNT fella
+person_count += @COUNT fellas
+child_count = @COUNT young'un
+child_count += @COUNT young'uns

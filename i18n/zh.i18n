@@ -249,21 +249,21 @@ spacer = 间隔
 # ──────────────────────────────────────────────
 # 复数 — 规则复数使用 (s) 后缀
 # ──────────────────────────────────────────────
-item_count = @count 个项目
-file_count = @count 个文件
-user_count = @count 个用户
-record_count = @count 条记录
-error_count = @count 个错误
-warning_count = @count 个警告
-page_count = @count 页
-comment_count = @count 条评论
-message_count = @count 条消息
-notification_count = @count 条通知
+item_count = @COUNT 个项目
+file_count = @COUNT 个文件
+user_count = @COUNT 个用户
+record_count = @COUNT 条记录
+error_count = @COUNT 个错误
+warning_count = @COUNT 个警告
+page_count = @COUNT 页
+comment_count = @COUNT 条评论
+message_count = @COUNT 条消息
+notification_count = @COUNT 条通知
 
 # ──────────────────────────────────────────────
 # 不规则复数
 # ──────────────────────────────────────────────
-person_count = @count 人
-person_count += @count 人
-child_count = @count 个孩子
-child_count += @count 个孩子
+person_count = @COUNT 人
+person_count += @COUNT 人
+child_count = @COUNT 个孩子
+child_count += @COUNT 个孩子

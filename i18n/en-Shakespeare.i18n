@@ -249,17 +249,17 @@ spacer = Breathing space
 # ──────────────────────────────────────────────
 # Plurals
 # ──────────────────────────────────────────────
-item_count = @count thing(s)
-file_count = @count scroll(s)
-user_count = @count soul(s)
-record_count = @count record(s)
-error_count = @count mishap(s)
-warning_count = @count caution(s)
-page_count = @count page(s)
-comment_count = @count annot.(s)
-message_count = @count missive(s)
-notification_count = @count tidings(s)
-person_count = @count person
-person_count += @count folk
-child_count = @count child
-child_count += @count children
+item_count = @COUNT thing(s)
+file_count = @COUNT scroll(s)
+user_count = @COUNT soul(s)
+record_count = @COUNT record(s)
+error_count = @COUNT mishap(s)
+warning_count = @COUNT caution(s)
+page_count = @COUNT page(s)
+comment_count = @COUNT annot.(s)
+message_count = @COUNT missive(s)
+notification_count = @COUNT tidings(s)
+person_count = @COUNT person
+person_count += @COUNT folk
+child_count = @COUNT child
+child_count += @COUNT children

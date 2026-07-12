@@ -219,19 +219,19 @@ separator = Fortress wall
 spacer = A dominion gap
 
 # Plural examples
-item_count = @count possession(s)
-file_count = @count scroll(s)
-user_count = @count servant(s)
-record_count = @count record(s)
-error_count = @count failure(s)
-warning_count = @count warning(s)
-page_count = @count page(s)
-comment_count = @count observation(s)
-message_count = @count proclamation(s)
-notification_count = @count signal(s)
+item_count = @COUNT possession(s)
+file_count = @COUNT scroll(s)
+user_count = @COUNT servant(s)
+record_count = @COUNT record(s)
+error_count = @COUNT failure(s)
+warning_count = @COUNT warning(s)
+page_count = @COUNT page(s)
+comment_count = @COUNT observation(s)
+message_count = @COUNT proclamation(s)
+notification_count = @COUNT signal(s)
 
 # Irregular plurals
-person_count = @count subject
-person_count += @count subjects
-child_count = @count young minion
-child_count += @count young minions
+person_count = @COUNT subject
+person_count += @COUNT subjects
+child_count = @COUNT young minion
+child_count += @COUNT young minions

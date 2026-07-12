@@ -219,19 +219,19 @@ separator = A divider
 spacer = A gap
 
 # Plural examples
-item_count = @count items
-file_count = @count file(s)
-user_count = @count user(s)
-record_count = @count record(s)
-error_count = @count error(s)
-warning_count = @count warning(s)
-page_count = @count page(s)
-comment_count = @count comment(s)
-message_count = @count message(s)
-notification_count = @count notification(s)
+item_count = @COUNT items
+file_count = @COUNT file(s)
+user_count = @COUNT user(s)
+record_count = @COUNT record(s)
+error_count = @COUNT error(s)
+warning_count = @COUNT warning(s)
+page_count = @COUNT page(s)
+comment_count = @COUNT comment(s)
+message_count = @COUNT message(s)
+notification_count = @COUNT notification(s)
 
 # Irregular plurals
-person_count = @count bloke
-person_count += @count blokes
-child_count = @count young fella
-child_count += @count young fellas
+person_count = @COUNT bloke
+person_count += @COUNT blokes
+child_count = @COUNT young fella
+child_count += @COUNT young fellas

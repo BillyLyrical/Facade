@@ -250,17 +250,17 @@ spacer = 間隔
 # ──────────────────────────────────────────────
 # プラural（日本語は複数形なし）
 # ──────────────────────────────────────────────
-item_count = @count 個のやつ
-file_count = @count 個のファイル
-user_count = @count 人のユーザー
-record_count = @count 件の記録
-error_count = @count 個のエラー
-warning_count = @count 件の警告
-page_count = @count ページ
-comment_count = @count 件のコメント
-message_count = @count 件のメッセージ
-notification_count = @count 件の通知
-person_count = @count 人
-person_count += @count 人
-child_count = @count 人のガキ
-child_count += @count 人のガキども
+item_count = @COUNT 個のやつ
+file_count = @COUNT 個のファイル
+user_count = @COUNT 人のユーザー
+record_count = @COUNT 件の記録
+error_count = @COUNT 個のエラー
+warning_count = @COUNT 件の警告
+page_count = @COUNT ページ
+comment_count = @COUNT 件のコメント
+message_count = @COUNT 件のメッセージ
+notification_count = @COUNT 件の通知
+person_count = @COUNT 人
+person_count += @COUNT 人
+child_count = @COUNT 人のガキ
+child_count += @COUNT 人のガキども

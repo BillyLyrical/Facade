@@ -249,21 +249,21 @@ spacer = 간격
 # ──────────────────────────────────────────────
 # 복수형 — 한국어에는 복수형이 없으므로 단일 형태 사용
 # ──────────────────────────────────────────────
-item_count = @count 개의 항목
-file_count = @count 개의 파일
-user_count = @count 명의 사용자
-record_count = @count 개의 레코드
-error_count = @count 개의 오류
-warning_count = @count 개의 경고
-page_count = @count 페이지
-comment_count = @count 개의 코멘트
-message_count = @count 개의 메시지
-notification_count = @count 개의 알림
+item_count = @COUNT 개의 항목
+file_count = @COUNT 개의 파일
+user_count = @COUNT 명의 사용자
+record_count = @COUNT 개의 레코드
+error_count = @COUNT 개의 오류
+warning_count = @COUNT 개의 경고
+page_count = @COUNT 페이지
+comment_count = @COUNT 개의 코멘트
+message_count = @COUNT 개의 메시지
+notification_count = @COUNT 개의 알림
 
 # ──────────────────────────────────────────────
 # 불규칙 복수형
 # ──────────────────────────────────────────────
-person_count = @count 명
-person_count += @count 명
-child_count = @count 명의 어린이
-child_count += @count 명의 어린이
+person_count = @COUNT 명
+person_count += @COUNT 명
+child_count = @COUNT 명의 어린이
+child_count += @COUNT 명의 어린이

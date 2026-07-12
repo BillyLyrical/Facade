@@ -219,19 +219,19 @@ separator = विभाजक
 spacer = स्पेसर
 
 # Plural examples
-item_count = @count वस्तू
-file_count = @count फाइल(फाइली)
-user_count = @count वापरकर्ता(वापरकर्ते)
-record_count = @count रेकॉर्ड(रेकॉर्ड्स)
-error_count = @count त्रुटी(त्रुट्या)
-warning_count = @count चेतावणी(चेतावण्या)
-page_count = @count पृष्ठ(पृष्ठे)
-comment_count = @count टिप्पणी(टिप्पण्या)
-message_count = @count संदेश(संदेश)
-notification_count = @count सूचना(सूचना)
+item_count = @COUNT वस्तू
+file_count = @COUNT फाइल(फाइली)
+user_count = @COUNT वापरकर्ता(वापरकर्ते)
+record_count = @COUNT रेकॉर्ड(रेकॉर्ड्स)
+error_count = @COUNT त्रुटी(त्रुट्या)
+warning_count = @COUNT चेतावणी(चेतावण्या)
+page_count = @COUNT पृष्ठ(पृष्ठे)
+comment_count = @COUNT टिप्पणी(टिप्पण्या)
+message_count = @COUNT संदेश(संदेश)
+notification_count = @COUNT सूचना(सूचना)
 
 # Irregular plurals
-person_count = @count व्यक्ती
-person_count += @count व्यक्ती
-child_count = @count मुलगा
-child_count += @count मुले
+person_count = @COUNT व्यक्ती
+person_count += @COUNT व्यक्ती
+child_count = @COUNT मुलगा
+child_count += @COUNT मुले

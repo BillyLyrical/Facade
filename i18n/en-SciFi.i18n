@@ -219,19 +219,19 @@ separator = Hull divider
 spacer = Rocket gap
 
 # Plural examples
-item_count = @count unit(s)
-file_count = @count bank(s)
-user_count = @count citizen(s)
-record_count = @count entr(y/ies)
-error_count = @count fault(s)
-warning_count = @count signal(s)
-page_count = @count page(s)
-comment_count = @count entr(y/ies)
-message_count = @count msg(s)
-notification_count = @count alert(s)
+item_count = @COUNT unit(s)
+file_count = @COUNT bank(s)
+user_count = @COUNT citizen(s)
+record_count = @COUNT entr(y/ies)
+error_count = @COUNT fault(s)
+warning_count = @COUNT signal(s)
+page_count = @COUNT page(s)
+comment_count = @COUNT entr(y/ies)
+message_count = @COUNT msg(s)
+notification_count = @COUNT alert(s)
 
 # Irregular plurals
-person_count = @count citizen
-person_count += @count citizens
-child_count = @count space cadet
-child_count += @count cadets
+person_count = @COUNT citizen
+person_count += @COUNT citizens
+child_count = @COUNT space cadet
+child_count += @COUNT cadets

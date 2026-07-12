@@ -330,21 +330,21 @@ server = Tūmau
 # ──────────────────────────────────────────────
 # Plural examples — regular plurals use plain = with (s) suffix
 # ──────────────────────────────────────────────
-item_count = @count mea
-file_count = @count kōnae
-user_count = @count kaiwhakamahi
-record_count = @count tuhinga
-error_count = @count hapa
-warning_count = @count whakamōhiotanga
-page_count = @count whārangi
-comment_count = @count tuhipoka
-message_count = @count pūrongo
-notification_count = @count whakamōhiotanga
+item_count = @COUNT mea
+file_count = @COUNT kōnae
+user_count = @COUNT kaiwhakamahi
+record_count = @COUNT tuhinga
+error_count = @COUNT hapa
+warning_count = @COUNT whakamōhiotanga
+page_count = @COUNT whārangi
+comment_count = @COUNT tuhipoka
+message_count = @COUNT pūrongo
+notification_count = @COUNT whakamōhiotanga
 
 # ──────────────────────────────────────────────
 # Irregular plurals — = is base/singular, += is irregular plural
 # ──────────────────────────────────────────────
-person_count = @count tangata
-person_count += @count tāngata
-child_count = @count tamaiti
-child_count += @count tamariki
+person_count = @COUNT tangata
+person_count += @COUNT tāngata
+child_count = @COUNT tamaiti
+child_count += @COUNT tamariki

@@ -249,17 +249,17 @@ spacer = διάστημα
 # ──────────────────────────────────────────────
 # Plurals
 # ──────────────────────────────────────────────
-item_count = @count πρᾶγμα/πράγματα
-file_count = @count γράμμα/γράμματα
-user_count = @count χρήστης/χρῆσται
-record_count = @count καταγραφή/καταγραφαί
-error_count = @count ἁμαρτία/ἁμαρτίαι
-warning_count = @count προειδοποίησις/προειδοποιήσεις
-page_count = @count σελίς/σελίδες
-comment_count = @count σχόλιον/σχόλια
-message_count = @count ἀγγελία/ἀγγελίαι
-notification_count = @count προειδοποίησις/προειδοποιήσεις
-person_count = @count ἄνθρωπος
-person_count += @count ἄνθρωποι
-child_count = @count τέκνον
-child_count += @count τέκνα
+item_count = @COUNT πρᾶγμα/πράγματα
+file_count = @COUNT γράμμα/γράμματα
+user_count = @COUNT χρήστης/χρῆσται
+record_count = @COUNT καταγραφή/καταγραφαί
+error_count = @COUNT ἁμαρτία/ἁμαρτίαι
+warning_count = @COUNT προειδοποίησις/προειδοποιήσεις
+page_count = @COUNT σελίς/σελίδες
+comment_count = @COUNT σχόλιον/σχόλια
+message_count = @COUNT ἀγγελία/ἀγγελίαι
+notification_count = @COUNT προειδοποίησις/προειδοποιήσεις
+person_count = @COUNT ἄνθρωπος
+person_count += @COUNT ἄνθρωποι
+child_count = @COUNT τέκνον
+child_count += @COUNT τέκνα

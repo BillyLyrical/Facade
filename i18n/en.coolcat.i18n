@@ -249,21 +249,21 @@ spacer = Room to breathe
 # ──────────────────────────────────────────────
 # Plural examples
 # ──────────────────────────────────────────────
-item_count = @count number(s)
-file_count = @count record(s)
-user_count = @count cat(s)
-record_count = @count entry(ies)
-error_count = @count wrong(s)
-warning_count = @count heads-up(s)
-page_count = @count page(s)
-comment_count = @count note(s)
-message_count = @count message(s)
-notification_count = @count ping(s)
+item_count = @COUNT number(s)
+file_count = @COUNT record(s)
+user_count = @COUNT cat(s)
+record_count = @COUNT entry(ies)
+error_count = @COUNT wrong(s)
+warning_count = @COUNT heads-up(s)
+page_count = @COUNT page(s)
+comment_count = @COUNT note(s)
+message_count = @COUNT message(s)
+notification_count = @COUNT ping(s)
 
 # ──────────────────────────────────────────────
 # Irregular plurals
 # ──────────────────────────────────────────────
-person_count = @count cat
-person_count += @count cool cats
-child_count = @count young buck
-child_count += @count young bucks
+person_count = @COUNT cat
+person_count += @COUNT cool cats
+child_count = @COUNT young buck
+child_count += @COUNT young bucks

@@ -249,21 +249,21 @@ spacer = Breathing room
 # ──────────────────────────────────────────────
 # Plural examples
 # ──────────────────────────────────────────────
-item_count = @count thing(s)
-file_count = @count file(s)
-user_count = @count traveller(s)
-record_count = @count record(s)
-error_count = @count bummer(s)
-warning_count = @count heads-up(s)
-page_count = @count page(s)
-comment_count = @count wisdom(s)
-message_count = @count message(s)
-notification_count = @count ping(s)
+item_count = @COUNT thing(s)
+file_count = @COUNT file(s)
+user_count = @COUNT traveller(s)
+record_count = @COUNT record(s)
+error_count = @COUNT bummer(s)
+warning_count = @COUNT heads-up(s)
+page_count = @COUNT page(s)
+comment_count = @COUNT wisdom(s)
+message_count = @COUNT message(s)
+notification_count = @COUNT ping(s)
 
 # ──────────────────────────────────────────────
 # Irregular plurals
 # ──────────────────────────────────────────────
-person_count = @count soul
-person_count += @count souls
-child_count = @count little one
-child_count += @count little ones
+person_count = @COUNT soul
+person_count += @COUNT souls
+child_count = @COUNT little one
+child_count += @COUNT little ones

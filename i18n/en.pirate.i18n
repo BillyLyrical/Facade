@@ -248,21 +248,21 @@ spacer = The empty space
 # ──────────────────────────────────────────────
 # Plural examples
 # ──────────────────────────────────────────────
-item_count = @count item(s)
-file_count = @count scroll(s)
-user_count = @count sailor(s)
-record_count = @count log(s)
-error_count = @count boo-boo(s)
-warning_count = @count peril(s)
-page_count = @count page(s)
-comment_count = @count remark(s)
-message_count = @count note(s)
-notification_count = @count horn(s)
+item_count = @COUNT item(s)
+file_count = @COUNT scroll(s)
+user_count = @COUNT sailor(s)
+record_count = @COUNT log(s)
+error_count = @COUNT boo-boo(s)
+warning_count = @COUNT peril(s)
+page_count = @COUNT page(s)
+comment_count = @COUNT remark(s)
+message_count = @COUNT note(s)
+notification_count = @COUNT horn(s)
 
 # ──────────────────────────────────────────────
 # Irregular plurals
 # ──────────────────────────────────────────────
-person_count = @count buccaneer
-person_count += @count buccaneers
-child_count = @count swabbie
-child_count += @count swabbies
+person_count = @COUNT buccaneer
+person_count += @COUNT buccaneers
+child_count = @COUNT swabbie
+child_count += @COUNT swabbies

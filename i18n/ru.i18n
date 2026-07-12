@@ -249,21 +249,21 @@ spacer = Пробел
 # ──────────────────────────────────────────────
 # Plural examples — Russian has 3 plural forms
 # ──────────────────────────────────────────────
-item_count = @count элемент(s)
-file_count = @count файл(s)
-user_count = @count пользовател(s)
-record_count = @count запис(s)
-error_count = @count ошибк(s)
-warning_count = @count предупреждени(s)
-page_count = @count страниц(s)
-comment_count = @count комментари(s)
-message_count = @count сообщени(s)
-notification_count = @count уведомлени(s)
+item_count = @COUNT элемент(s)
+file_count = @COUNT файл(s)
+user_count = @COUNT пользовател(s)
+record_count = @COUNT запис(s)
+error_count = @COUNT ошибк(s)
+warning_count = @COUNT предупреждени(s)
+page_count = @COUNT страниц(s)
+comment_count = @COUNT комментари(s)
+message_count = @COUNT сообщени(s)
+notification_count = @COUNT уведомлени(s)
 
 # ──────────────────────────────────────────────
 # Irregular plurals — person → человек/люди, child → ребёнок/дети
 # ──────────────────────────────────────────────
-person_count = @count человек
-person_count += @count людей
-child_count = @count ребёнок
-child_count += @count детей
+person_count = @COUNT человек
+person_count += @COUNT людей
+child_count = @COUNT ребёнок
+child_count += @COUNT детей

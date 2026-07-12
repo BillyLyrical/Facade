@@ -250,21 +250,21 @@ spacer = אָפּרוים
 # ──────────────────────────────────────────────
 # Plural examples — regular plurals use plain = with (s) suffix
 # ──────────────────────────────────────────────
-item_count = @count זאַכן(s)
-file_count = @count טעקע(s)
-user_count = @count נוצער(s)
-record_count = @count רעקאָרד(s)
-error_count = @count אַההאַה(s)
-warning_count = @count פֿאַרזיכטיק(s)
-page_count = @count בלאַט(s)
-comment_count = @count באַמערקונג(s)
-message_count = @count אָנזאָג(s)
-notification_count = @count אָנזאָג(s)
+item_count = @COUNT זאַכן(s)
+file_count = @COUNT טעקע(s)
+user_count = @COUNT נוצער(s)
+record_count = @COUNT רעקאָרד(s)
+error_count = @COUNT אַההאַה(s)
+warning_count = @COUNT פֿאַרזיכטיק(s)
+page_count = @COUNT בלאַט(s)
+comment_count = @COUNT באַמערקונג(s)
+message_count = @COUNT אָנזאָג(s)
+notification_count = @COUNT אָנזאָג(s)
 
 # ──────────────────────────────────────────────
 # Irregular plurals — = is base/singular, += is irregular plural
 # ──────────────────────────────────────────────
-person_count = @count מענטש
-person_count += @count מענטשן
-child_count = @count קינד
-child_count += @count קינדער
+person_count = @COUNT מענטש
+person_count += @COUNT מענטשן
+child_count = @COUNT קינד
+child_count += @COUNT קינדער

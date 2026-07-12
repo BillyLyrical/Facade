@@ -249,21 +249,21 @@ spacer = Espaçador
 # ──────────────────────────────────────────────
 # Plural examples — regular plurals use plain = with (s) suffix
 # ──────────────────────────────────────────────
-item_count = @count item(ns)
-file_count = @count ficheiro(s)
-user_count = @count utilizador(es)
-record_count = @count registo(s)
-error_count = @count erro(s)
-warning_count = @count aviso(s)
-page_count = @count página(s)
-comment_count = @count comentário(s)
-message_count = @count mensagem(ns)
-notification_count = @count notificação(ões)
+item_count = @COUNT item(ns)
+file_count = @COUNT ficheiro(s)
+user_count = @COUNT utilizador(es)
+record_count = @COUNT registo(s)
+error_count = @COUNT erro(s)
+warning_count = @COUNT aviso(s)
+page_count = @COUNT página(s)
+comment_count = @COUNT comentário(s)
+message_count = @COUNT mensagem(ns)
+notification_count = @COUNT notificação(ões)
 
 # ──────────────────────────────────────────────
 # Irregular plurals — = is base/singular, += is irregular plural
 # ──────────────────────────────────────────────
-person_count = @count pessoa
-person_count += @count pessoas
-child_count = @count criança
-child_count += @count crianças
+person_count = @COUNT pessoa
+person_count += @COUNT pessoas
+child_count = @COUNT criança
+child_count += @COUNT crianças

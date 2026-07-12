@@ -219,19 +219,19 @@ separator = பிரிப்பான்
 spacer = இடைவெளி
 
 # Plural examples
-item_count = @count உருப்படி(கள்)
-file_count = @count கோப்பு(கள்)
-user_count = @count பயனர்(கள்)
-record_count = @count பதிவு(கள்)
-error_count = @count பிழை(கள்)
-warning_count = @count எச்சரிக்கை(கள்)
-page_count = @count பக்கம்(கள்)
-comment_count = @count கருத்து(கள்)
-message_count = @count செய்தி(கள்)
-notification_count = @count அறிவிப்பு(கள்)
+item_count = @COUNT உருப்படி(கள்)
+file_count = @COUNT கோப்பு(கள்)
+user_count = @COUNT பயனர்(கள்)
+record_count = @COUNT பதிவு(கள்)
+error_count = @COUNT பிழை(கள்)
+warning_count = @COUNT எச்சரிக்கை(கள்)
+page_count = @COUNT பக்கம்(கள்)
+comment_count = @COUNT கருத்து(கள்)
+message_count = @COUNT செய்தி(கள்)
+notification_count = @COUNT அறிவிப்பு(கள்)
 
 # Irregular plurals
-person_count = @count நபர்
-person_count += @count நபர்கள்
-child_count = @count குழந்தை
-child_count += @count குழந்தைகள்
+person_count = @COUNT நபர்
+person_count += @COUNT நபர்கள்
+child_count = @COUNT குழந்தை
+child_count += @COUNT குழந்தைகள்

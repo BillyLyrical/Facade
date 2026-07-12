@@ -249,21 +249,21 @@ spacer = sp4c3r
 # ──────────────────────────────────────────────
 # Plural examples
 # ──────────────────────────────────────────────
-item_count = @count 1t3m(s)
-file_count = @count f1l3(s)
-user_count = @count us3r(s)
-record_count = @count r3c0rd(s)
-error_count = @count 3rr0r(s)
-warning_count = @count w4rn1ng(s)
-page_count = @count p4g3(s)
-comment_count = @count c0mm3nt(s)
-message_count = @count m3ss4g3(s)
-notification_count = @count n0t1fy(s)
+item_count = @COUNT 1t3m(s)
+file_count = @COUNT f1l3(s)
+user_count = @COUNT us3r(s)
+record_count = @COUNT r3c0rd(s)
+error_count = @COUNT 3rr0r(s)
+warning_count = @COUNT w4rn1ng(s)
+page_count = @COUNT p4g3(s)
+comment_count = @COUNT c0mm3nt(s)
+message_count = @COUNT m3ss4g3(s)
+notification_count = @COUNT n0t1fy(s)
 
 # ──────────────────────────────────────────────
 # Irregular plurals
 # ──────────────────────────────────────────────
-person_count = @count p3rs0n
-person_count += @count p30pl3
-child_count = @count ch1ld
-child_count += @count ch1ldr3n
+person_count = @COUNT p3rs0n
+person_count += @COUNT p30pl3
+child_count = @COUNT ch1ld
+child_count += @COUNT ch1ldr3n

@@ -249,21 +249,21 @@ spacer = স্পেসার
 # ──────────────────────────────────────────────
 # Plural examples
 # ──────────────────────────────────────────────
-item_count = @count আইটেম
-file_count = @count ফাইল
-user_count = @count ব্যবহারকারী
-record_count = @count রেকর্ড
-error_count = @count ত্রুটি
-warning_count = @count সতর্কতা
-page_count = @count পৃষ্ঠা
-comment_count = @count মন্তব্য
-message_count = @count বার্তা
-notification_count = @count বিজ্ঞপ্তি
+item_count = @COUNT আইটেম
+file_count = @COUNT ফাইল
+user_count = @COUNT ব্যবহারকারী
+record_count = @COUNT রেকর্ড
+error_count = @COUNT ত্রুটি
+warning_count = @COUNT সতর্কতা
+page_count = @COUNT পৃষ্ঠা
+comment_count = @COUNT মন্তব্য
+message_count = @COUNT বার্তা
+notification_count = @COUNT বিজ্ঞপ্তি
 
 # ──────────────────────────────────────────────
 # Irregular plurals
 # ──────────────────────────────────────────────
-person_count = @count ব্যক্তি
-person_count += @count ব্যক্তি
-child_count = @count শিশু
-child_count += @count শিশু
+person_count = @COUNT ব্যক্তি
+person_count += @COUNT ব্যক্তি
+child_count = @COUNT শিশু
+child_count += @COUNT শিশু

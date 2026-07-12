@@ -249,21 +249,21 @@ spacer = Spasieerder
 # ──────────────────────────────────────────────
 # Plural examples
 # ──────────────────────────────────────────────
-item_count = @count item(s)
-file_count = @count lêer(s)
-user_count = @count gebruiker(s)
-record_count = @count rekord(s)
-error_count = @count fout(s)
-warning_count = @count waarskuwing(s)
-page_count = @count bladsy(e)
-comment_count = @count kommentaar(e)
-message_count = @count boodskap(pe)
-notification_count = @count kennisgewing(s)
+item_count = @COUNT item(s)
+file_count = @COUNT lêer(s)
+user_count = @COUNT gebruiker(s)
+record_count = @COUNT rekord(s)
+error_count = @COUNT fout(s)
+warning_count = @COUNT waarskuwing(s)
+page_count = @COUNT bladsy(e)
+comment_count = @COUNT kommentaar(e)
+message_count = @COUNT boodskap(pe)
+notification_count = @COUNT kennisgewing(s)
 
 # ──────────────────────────────────────────────
 # Irregular plurals
 # ──────────────────────────────────────────────
-person_count = @count persoon
-person_count += @count persone
-child_count = @count kind
-child_count += @count kinders
+person_count = @COUNT persoon
+person_count += @COUNT persone
+child_count = @COUNT kind
+child_count += @COUNT kinders

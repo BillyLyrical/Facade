@@ -249,21 +249,21 @@ spacer = Abstandshalter
 # ──────────────────────────────────────────────
 # Plural examples
 # ──────────────────────────────────────────────
-item_count = @count Element(e)
-file_count = @count Datei(en)
-user_count = @count Benutzer
-record_count = @count Datensatz/(-)
-error_count = @count Fehler
-warning_count = @count Warnung(en)
-page_count = @count Seite(n)
-comment_count = @count Kommentar(e)
-message_count = @count Nachricht(en)
-notification_count = @count Benachrichtigung(en)
+item_count = @COUNT Element(e)
+file_count = @COUNT Datei(en)
+user_count = @COUNT Benutzer
+record_count = @COUNT Datensatz/(-)
+error_count = @COUNT Fehler
+warning_count = @COUNT Warnung(en)
+page_count = @COUNT Seite(n)
+comment_count = @COUNT Kommentar(e)
+message_count = @COUNT Nachricht(en)
+notification_count = @COUNT Benachrichtigung(en)
 
 # ──────────────────────────────────────────────
 # Irregular plurals
 # ──────────────────────────────────────────────
-person_count = @count Person
-person_count += @count Personen
-child_count = @count Kind
-child_count += @count Kinder
+person_count = @COUNT Person
+person_count += @COUNT Personen
+child_count = @COUNT Kind
+child_count += @COUNT Kinder

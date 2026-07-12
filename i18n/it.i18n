@@ -249,21 +249,21 @@ spacer = Spaziatore
 # ──────────────────────────────────────────────
 # Plural examples
 # ──────────────────────────────────────────────
-item_count = @count elemento(i)
-file_count = @count file
-user_count = @count utente(i)
-record_count = @count record
-error_count = @count errore(i)
-warning_count = @count avviso(i)
-page_count = @count pagina(e)
-comment_count = @count commento(i)
-message_count = @count messaggio(i)
-notification_count = @count notifica(e)
+item_count = @COUNT elemento(i)
+file_count = @COUNT file
+user_count = @COUNT utente(i)
+record_count = @COUNT record
+error_count = @COUNT errore(i)
+warning_count = @COUNT avviso(i)
+page_count = @COUNT pagina(e)
+comment_count = @COUNT commento(i)
+message_count = @COUNT messaggio(i)
+notification_count = @COUNT notifica(e)
 
 # ──────────────────────────────────────────────
 # Irregular plurals
 # ──────────────────────────────────────────────
-person_count = @count persona
-person_count += @count persone
-child_count = @count bambino
-child_count += @count bambini
+person_count = @COUNT persona
+person_count += @COUNT persone
+child_count = @COUNT bambino
+child_count += @COUNT bambini

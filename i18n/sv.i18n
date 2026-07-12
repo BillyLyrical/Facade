@@ -249,21 +249,21 @@ spacer = Mellanrum
 # ──────────────────────────────────────────────
 # Plural examples — regular plurals use plain = with (s) suffix
 # ──────────────────────────────────────────────
-item_count = @count objekt
-file_count = @count fil(er)
-user_count = @count användar(e)
-record_count = @count post(er)
-error_count = @count fel
-warning_count = @count varning(ar)
-page_count = @count si(da/or)
-comment_count = @count kommentar(er)
-message_count = @count meddelande(n)
-notification_count = @count avisering(ar)
+item_count = @COUNT objekt
+file_count = @COUNT fil(er)
+user_count = @COUNT användar(e)
+record_count = @COUNT post(er)
+error_count = @COUNT fel
+warning_count = @COUNT varning(ar)
+page_count = @COUNT si(da/or)
+comment_count = @COUNT kommentar(er)
+message_count = @COUNT meddelande(n)
+notification_count = @COUNT avisering(ar)
 
 # ──────────────────────────────────────────────
 # Irregular plurals — = is base/singular, += is irregular plural
 # ──────────────────────────────────────────────
-person_count = @count människa
-person_count += @count människor
-child_count = @count barn
-child_count += @count barn
+person_count = @COUNT människa
+person_count += @COUNT människor
+child_count = @COUNT barn
+child_count += @COUNT barn

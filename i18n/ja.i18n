@@ -249,21 +249,21 @@ spacer = スペーサー
 # ──────────────────────────────────────────────
 # 複数形 — 日本語には複数形がないため、単一形式を使用
 # ──────────────────────────────────────────────
-item_count = @count アイテム
-file_count = @count ファイル
-user_count = @count ユーザー
-record_count = @count 件のレコード
-error_count = @count 件のエラー
-warning_count = @count 件の警告
-page_count = @count ページ
-comment_count = @count 件のコメント
-message_count = @count 件のメッセージ
-notification_count = @count 件の通知
+item_count = @COUNT アイテム
+file_count = @COUNT ファイル
+user_count = @COUNT ユーザー
+record_count = @COUNT 件のレコード
+error_count = @COUNT 件のエラー
+warning_count = @COUNT 件の警告
+page_count = @COUNT ページ
+comment_count = @COUNT 件のコメント
+message_count = @COUNT 件のメッセージ
+notification_count = @COUNT 件の通知
 
 # ──────────────────────────────────────────────
 # 不規則複数形
 # ──────────────────────────────────────────────
-person_count = @count 人
-person_count += @count 人
-child_count = @count 人の子供
-child_count += @count 人の子供
+person_count = @COUNT 人
+person_count += @COUNT 人
+child_count = @COUNT 人の子供
+child_count += @COUNT 人の子供

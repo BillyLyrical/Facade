@@ -249,21 +249,21 @@ spacer = Spacer
 # ──────────────────────────────────────────────
 # Plural examples
 # ──────────────────────────────────────────────
-item_count = @count item(s)
-file_count = @count file(s)
-user_count = @count gumagamit
-record_count = @count record(s)
-error_count = @count error(s)
-warning_count = @count babala
-page_count = @count pahina
-comment_count = @count punla
-message_count = @count mensahe
-notification_count = @count abiso
+item_count = @COUNT item(s)
+file_count = @COUNT file(s)
+user_count = @COUNT gumagamit
+record_count = @COUNT record(s)
+error_count = @COUNT error(s)
+warning_count = @COUNT babala
+page_count = @COUNT pahina
+comment_count = @COUNT punla
+message_count = @COUNT mensahe
+notification_count = @COUNT abiso
 
 # ──────────────────────────────────────────────
 # Irregular plurals
 # ──────────────────────────────────────────────
-person_count = @count tao
-person_count += @count tao
-child_count = @count bata
-child_count += @count bata
+person_count = @COUNT tao
+person_count += @COUNT tao
+child_count = @COUNT bata
+child_count += @COUNT bata

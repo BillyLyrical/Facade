@@ -249,21 +249,21 @@ spacer = Isikhubamalo
 # ──────────────────────────────────────────────
 # Plural examples
 # ──────────────────────────────────────────────
-item_count = izinto @count
-file_count = amafayela @count
-user_count = abasebenzisi @count
-record_count = amarekhodi @count
-error_count = amaphutha @count
-warning_count = izixwayiso @count
-page_count = amakhasi @count
-comment_count = izimpendulo @count
-message_count = imiyalezo @count
-notification_count = izaziso @count
+item_count = izinto @COUNT
+file_count = amafayela @COUNT
+user_count = abasebenzisi @COUNT
+record_count = amarekhodi @COUNT
+error_count = amaphutha @COUNT
+warning_count = izixwayiso @COUNT
+page_count = amakhasi @COUNT
+comment_count = izimpendulo @COUNT
+message_count = imiyalezo @COUNT
+notification_count = izaziso @COUNT
 
 # ──────────────────────────────────────────────
 # Irregular plurals
 # ──────────────────────────────────────────────
-person_count = umuntu @count
-person_count += abantu @count
-child_count = umntwana @count
-child_count += izingane @count
+person_count = umuntu @COUNT
+person_count += abantu @COUNT
+child_count = umntwana @COUNT
+child_count += izingane @COUNT

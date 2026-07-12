@@ -249,21 +249,21 @@ spacer = Κενό
 # ──────────────────────────────────────────────
 # Plural examples — regular plurals use plain = with (s) suffix
 # ──────────────────────────────────────────────
-item_count = @count στοιχείο(α)
-file_count = @count αρχείο(α)
-user_count = @count χρήστη(ες)
-record_count = @count εγγραφή(ές)
-error_count = @count σφάλμα(τα)
-warning_count = @count προειδοποίηση(εις)
-page_count = @count σελίδα(ες)
-comment_count = @count σχόλιο(α)
-message_count = @count μήνυμα(τα)
-notification_count = @count ειδοποίηση(εις)
+item_count = @COUNT στοιχείο(α)
+file_count = @COUNT αρχείο(α)
+user_count = @COUNT χρήστη(ες)
+record_count = @COUNT εγγραφή(ές)
+error_count = @COUNT σφάλμα(τα)
+warning_count = @COUNT προειδοποίηση(εις)
+page_count = @COUNT σελίδα(ες)
+comment_count = @COUNT σχόλιο(α)
+message_count = @COUNT μήνυμα(τα)
+notification_count = @COUNT ειδοποίηση(εις)
 
 # ──────────────────────────────────────────────
 # Irregular plurals — = is base/singular, += is irregular plural
 # ──────────────────────────────────────────────
-person_count = @count άτομο
-person_count += @count άτομα
-child_count = @count παιδί
-child_count += @count παιδιά
+person_count = @COUNT άτομο
+person_count += @COUNT άτομα
+child_count = @COUNT παιδί
+child_count += @COUNT παιδιά

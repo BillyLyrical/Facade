@@ -249,21 +249,21 @@ spacer = فاصله‌گذار
 # ──────────────────────────────────────────────
 # Plural examples
 # ──────────────────────────────────────────────
-item_count = @count مورد
-file_count = @count فایل
-user_count = @count کاربر
-record_count = @count رکورد
-error_count = @count خطا
-warning_count = @count هشدار
-page_count = @count صفحه
-comment_count = @count نظر
-message_count = @count پیام
-notification_count = @count اعلان
+item_count = @COUNT مورد
+file_count = @COUNT فایل
+user_count = @COUNT کاربر
+record_count = @COUNT رکورد
+error_count = @COUNT خطا
+warning_count = @COUNT هشدار
+page_count = @COUNT صفحه
+comment_count = @COUNT نظر
+message_count = @COUNT پیام
+notification_count = @COUNT اعلان
 
 # ──────────────────────────────────────────────
 # Irregular plurals
 # ──────────────────────────────────────────────
-person_count = @count نفر
-person_count += @count نفر
-child_count = @count کودک
-child_count += @count کودک
+person_count = @COUNT نفر
+person_count += @COUNT نفر
+child_count = @COUNT کودک
+child_count += @COUNT کودک

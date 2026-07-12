@@ -249,21 +249,21 @@ spacer = Khoảng cách
 # ──────────────────────────────────────────────
 # Plural examples
 # ──────────────────────────────────────────────
-item_count = @count mục
-file_count = @count file
-user_count = @count người dùng
-record_count = @count bản ghi
-error_count = @count lỗi
-warning_count = @count cảnh báo
-page_count = @count trang
-comment_count = @count bình luận
-message_count = @count tin nhắn
-notification_count = @count thông báo
+item_count = @COUNT mục
+file_count = @COUNT file
+user_count = @COUNT người dùng
+record_count = @COUNT bản ghi
+error_count = @COUNT lỗi
+warning_count = @COUNT cảnh báo
+page_count = @COUNT trang
+comment_count = @COUNT bình luận
+message_count = @COUNT tin nhắn
+notification_count = @COUNT thông báo
 
 # ──────────────────────────────────────────────
 # Irregular plurals
 # ──────────────────────────────────────────────
-person_count = @count người
-person_count += @count người
-child_count = @count trẻ em
-child_count += @count trẻ em
+person_count = @COUNT người
+person_count += @COUNT người
+child_count = @COUNT trẻ em
+child_count += @COUNT trẻ em

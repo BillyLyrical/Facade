@@ -249,21 +249,21 @@ spacer = स्पेसर
 # ──────────────────────────────────────────────
 # बहुवचन — हिन्दी में तीन बहुवचन रूप हैं: one, few, many, other
 # ──────────────────────────────────────────────
-item_count = @count आइटम
-file_count = @count फ़ाइलें
-user_count = @count उपयोगकर्ता
-record_count = @count रिकॉर्ड
-error_count = @count त्रुटियाँ
-warning_count = @count चेतावनियाँ
-page_count = @count पृष्ठ
-comment_count = @count टिप्पणियाँ
-message_count = @count संदेश
-notification_count = @count सूचनाएँ
+item_count = @COUNT आइटम
+file_count = @COUNT फ़ाइलें
+user_count = @COUNT उपयोगकर्ता
+record_count = @COUNT रिकॉर्ड
+error_count = @COUNT त्रुटियाँ
+warning_count = @COUNT चेतावनियाँ
+page_count = @COUNT पृष्ठ
+comment_count = @COUNT टिप्पणियाँ
+message_count = @COUNT संदेश
+notification_count = @COUNT सूचनाएँ
 
 # ──────────────────────────────────────────────
 # अनियमित बहुवचन
 # ──────────────────────────────────────────────
-person_count = @count व्यक्ति
-person_count += @count लोग
-child_count = @count बच्चा
-child_count += @count बच्चे
+person_count = @COUNT व्यक्ति
+person_count += @COUNT लोग
+child_count = @COUNT बच्चा
+child_count += @COUNT बच्चे

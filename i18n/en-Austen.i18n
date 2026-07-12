@@ -219,19 +219,19 @@ separator = A dividing line
 spacer = A space between
 
 # Plural examples
-item_count = @count article(s)
-file_count = @count document(s)
-user_count = @count resident(s)
-record_count = @count record(s)
-error_count = @count error(s)
-warning_count = @count warning(s)
-page_count = @count page(s)
-comment_count = @count remark(s)
-message_count = @count letter(s)
-notification_count = @count notice(s)
+item_count = @COUNT article(s)
+file_count = @COUNT document(s)
+user_count = @COUNT resident(s)
+record_count = @COUNT record(s)
+error_count = @COUNT error(s)
+warning_count = @COUNT warning(s)
+page_count = @COUNT page(s)
+comment_count = @COUNT remark(s)
+message_count = @COUNT letter(s)
+notification_count = @COUNT notice(s)
 
 # Irregular plurals
-person_count = @count person
-person_count += @count people
-child_count = @count child
-child_count += @count children
+person_count = @COUNT person
+person_count += @COUNT people
+child_count = @COUNT child
+child_count += @COUNT children
