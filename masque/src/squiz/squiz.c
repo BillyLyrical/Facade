@@ -7,6 +7,7 @@
 #include "../com/ipc_server.h"
 #include "../com/wire.h"
 #include "../masqued/parse/parser.h"
+#include "../masqued/parse/lint.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -168,6 +169,7 @@ int main(int argc, char **argv) {
 	const char *logic_path = NULL;
 	const char *style_path = NULL;
 	int timeout_ms = -1;
+	int lint_only = 0;
 	int report = 0;
 	int verbose = 0;
 	int logic_argc = 0;
@@ -193,6 +195,8 @@ int main(int argc, char **argv) {
 			timeout_ms = atoi(argv[++i]);
 		} else if (strcmp(argv[i], "-r") == 0) {
 			report = 1;
+		} else if (strcmp(argv[i], "--lint") == 0) {
+			lint_only = 1;
 		} else if (strcmp(argv[i], "--") == 0) {
 			logic_sep = 1;
 		} else if (strcmp(argv[i], "-h") == 0 || strcmp(argv[i], "--help") == 0) {
@@ -231,8 +235,8 @@ int main(int argc, char **argv) {
 	const char *parse_err = NULL;
 	int parse_line = 0, parse_col = 0;
 	MasqueTree *tree = masque_parse(bp_text, &parse_err, &parse_line, &parse_col);
-	free(bp_text);
 	if (!tree) {
+		free(bp_text);
 		log_error("parse: %s at %d:%d", parse_err ? parse_err : "unknown",
 		          parse_line, parse_col);
 		return 1;
@@ -245,9 +249,30 @@ int main(int argc, char **argv) {
 		          errors.errors[0].line, errors.errors[0].col);
 		masque_error_free(errors);
 		masque_tree_free(tree);
+		free(bp_text);
 		return 1;
 	}
 	masque_error_free(errors);
+
+	/* Lint */
+	MasqueErrorList warnings = masque_lint(tree, bp_text);
+	free(bp_text);
+	if (warnings.count > 0) {
+		for (uint32_t i = 0; i < warnings.count; i++) {
+			if (warnings.errors[i].line > 0)
+				fprintf(stderr, "WARN %d:%d: %s\n",
+				        warnings.errors[i].line, warnings.errors[i].col,
+				        warnings.errors[i].msg);
+			else
+				fprintf(stderr, "WARN: %s\n", warnings.errors[i].msg);
+		}
+		if (lint_only) {
+			masque_error_free(warnings);
+			masque_tree_free(tree);
+			return warnings.count > 0 ? 1 : 0;
+		}
+	}
+	masque_error_free(warnings);
 
 	/* Emit */
 	MasqueStream stream = masque_emit(tree);
