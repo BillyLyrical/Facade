@@ -750,9 +750,13 @@ static void on_signal(masque_bind_t *b, const char *name,
 	/* Cancel picking — revert to previous selection */
 	if (strcmp(name, "pick_cancel") == 0) {
 		if (g_picking_type >= 0) {
-			strncpy(g_font_selections[g_picking_type], g_prev_selection,
-			         sizeof(g_font_selections[g_picking_type]) - 1);
-			g_font_selections[g_picking_type][sizeof(g_font_selections[g_picking_type]) - 1] = '\0';
+			{
+				size_t slen = strlen(g_prev_selection);
+				if (slen >= sizeof(g_font_selections[g_picking_type]))
+					slen = sizeof(g_font_selections[g_picking_type]) - 1;
+				memcpy(g_font_selections[g_picking_type], g_prev_selection, slen);
+				g_font_selections[g_picking_type][slen] = '\0';
+			}
 			if (g_surface_id && bind) {
 				char vname[64];
 				snprintf(vname, sizeof(vname), "sel_%s", FONT_TYPES[g_picking_type]);
@@ -837,8 +841,14 @@ static void handle_state_fonts(const uint8_t *payload, uint16_t len) {
 		/* Find the type index and update selection */
 		for (int t = 0; t < FONT_TYPE_COUNT; t++) {
 			if (strcmp(FONT_TYPES[t], type) != 0) continue;
-			strncpy(g_font_selections[t], font_name[0] ? font_name : font_path,
-			        sizeof(g_font_selections[t]) - 1);
+			{
+				const char *src = font_name[0] ? font_name : font_path;
+				size_t slen = strlen(src);
+				if (slen >= sizeof(g_font_selections[t]))
+					slen = sizeof(g_font_selections[t]) - 1;
+				memcpy(g_font_selections[t], src, slen);
+				g_font_selections[t][slen] = '\0';
+			}
 
 			/* Update main window label */
 			char vname[64];
@@ -899,12 +909,12 @@ int main(int argc, char **argv) {
 			snprintf(mbuf, sizeof(mbuf), "%s/.masque", h ? h : "/tmp");
 			mh = mbuf;
 		}
-		static char buf[512];
+		static char buf[1024];
 		snprintf(buf, sizeof(buf), "unix://%s/sock/masqued.sock", mh);
 		uri = buf;
 	}
 
-	char log_path[256];
+	char log_path[1024];
 	const char *mh2 = getenv("MASQUE_HOME");
 	if (!mh2 || !*mh2) {
 		const char *h = getenv("HOME");
@@ -962,7 +972,7 @@ int main(int argc, char **argv) {
 		return 1;
 	}
 
-	char bp_path[512];
+	char bp_path[1024];
 	const char *bp_file = "fonzie.blueprint";
 	const char *mh3 = getenv("MASQUE_HOME");
 	if (!mh3 || !*mh3) {
