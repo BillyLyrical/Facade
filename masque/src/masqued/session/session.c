@@ -385,11 +385,10 @@ static int resolve_and_send_surface(masqued_t *m, masque_session_t *s,
 	/* i18n translate */
 	masque_i18n_t *i18n = i18n_create(m->store);
 	if (i18n) {
-		char lang[16] = {0};
-		if (f->face_type) {
-			store_pref_get(m->store, f->face_type, "language", lang, sizeof(lang));
-		}
-		if (lang[0]) {
+		const char *bp_dir = m->config ? m->config->blueprint_dir : NULL;
+		const char *lang = bp_pref_get(bp_dir, s->app_identity,
+		                               m->store, f->face_type, "language");
+		if (lang && lang[0]) {
 			i18n_set_target_lang(i18n, lang);
 		}
 		i18n_translate_tree(i18n, tree);

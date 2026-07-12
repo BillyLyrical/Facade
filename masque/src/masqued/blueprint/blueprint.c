@@ -9,6 +9,7 @@
 #include <string.h>
 #include <dirent.h>
 #include <unistd.h>
+#include <ctype.h>
 
 /* --- Identity computation --- */
 
@@ -157,5 +158,128 @@ char *bp_app_facade(masque_store_t *store, const char *app_name) {
 		log_debug("BLUEPRINT: per-app facade for '%s' is '%s'", app_name, facade);
 		return strdup(facade);
 	}
+	return NULL;
+}
+
+/* --- Per-app config --- */
+
+static char *cfg_trim(char *s) {
+	while (*s && isspace((unsigned char)*s)) s++;
+	char *end = s + strlen(s);
+	while (end > s && isspace((unsigned char)end[-1])) end--;
+	*end = '\0';
+	return s;
+}
+
+bp_app_config_t *bp_read_app_config(const char *blueprint_dir,
+                                    const char *app_identity) {
+	if (!blueprint_dir || !app_identity) return NULL;
+
+	char path[1024];
+	snprintf(path, sizeof(path), "%s/%s/config", blueprint_dir, app_identity);
+
+	FILE *f = fopen(path, "r");
+	if (!f) return NULL;
+
+	bp_app_config_t *cfg = calloc(1, sizeof(*cfg));
+	if (!cfg) { fclose(f); return NULL; }
+
+	int cap = 16;
+	cfg->entries = malloc(cap * sizeof(bp_config_entry_t));
+	if (!cfg->entries) { fclose(f); free(cfg); return NULL; }
+
+	char line[1024];
+	int in_prefs = 0;
+
+	while (fgets(line, sizeof(line), f)) {
+		char *s = cfg_trim(line);
+		if (*s == '\0' || *s == '#') continue;
+
+		if (*s == '[') {
+			char *end = strchr(s, ']');
+			if (end) {
+				*end = '\0';
+				in_prefs = (strcmp(s + 1, "prefs") == 0);
+			}
+			continue;
+		}
+
+		if (!in_prefs) continue;
+
+		char *eq = strchr(s, '=');
+		if (!eq) continue;
+
+		*eq = '\0';
+		char *key = cfg_trim(s);
+		char *val = cfg_trim(eq + 1);
+
+		if (cfg->count >= cap) {
+			cap *= 2;
+			cfg->entries = realloc(cfg->entries, cap * sizeof(bp_config_entry_t));
+		}
+
+		cfg->entries[cfg->count].key = strdup(key);
+		cfg->entries[cfg->count].val = strdup(val);
+		cfg->count++;
+	}
+
+	fclose(f);
+	log_debug("BLUEPRINT: loaded %d prefs from %s", cfg->count, path);
+	return cfg;
+}
+
+void bp_app_config_free(bp_app_config_t *cfg) {
+	if (!cfg) return;
+	for (int i = 0; i < cfg->count; i++) {
+		free(cfg->entries[i].key);
+		free(cfg->entries[i].val);
+	}
+	free(cfg->entries);
+	free(cfg);
+}
+
+const char *bp_app_config_get(const bp_app_config_t *cfg, const char *key) {
+	if (!cfg || !key) return NULL;
+	for (int i = 0; i < cfg->count; i++) {
+		if (strcmp(cfg->entries[i].key, key) == 0)
+			return cfg->entries[i].val;
+	}
+	return NULL;
+}
+
+/* --- Per-app pref resolution --- */
+
+/* Static buffer for returned value — valid until next bp_pref_get call */
+static char g_pref_buf[1024];
+
+const char *bp_pref_get(const char *blueprint_dir, const char *app_identity,
+                        masque_store_t *store, const char *facade_id,
+                        const char *key) {
+	g_pref_buf[0] = '\0';
+
+	/* 1. Per-app config file (highest priority) */
+	if (blueprint_dir && app_identity && key) {
+		bp_app_config_t *cfg = bp_read_app_config(blueprint_dir, app_identity);
+		if (cfg) {
+			const char *val = bp_app_config_get(cfg, key);
+			if (val) {
+				strncpy(g_pref_buf, val, sizeof(g_pref_buf) - 1);
+				bp_app_config_free(cfg);
+				log_debug("BLUEPRINT: pref '%s'='%s' from per-app config", key, g_pref_buf);
+				return g_pref_buf;
+			}
+			bp_app_config_free(cfg);
+		}
+	}
+
+	/* 2. DB user_prefs table */
+	if (store && facade_id && key) {
+		if (store_pref_get(store, facade_id, key, g_pref_buf, sizeof(g_pref_buf)) == 0
+		    && g_pref_buf[0]) {
+			log_debug("BLUEPRINT: pref '%s'='%s' from DB", key, g_pref_buf);
+			return g_pref_buf;
+		}
+	}
+
 	return NULL;
 }

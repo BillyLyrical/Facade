@@ -13,9 +13,9 @@ char *bp_compute_identity(const char *app_name, int app_pid);
  * Pipeline (in priority order):
  *   1. Inline text from app (bp_inline) — used as-is
  *   2. DB pin — (identity, bp_name) → file path → read file
- *   3. Filesystem scan — {blueprint_dir}/{identity}/{bp_name}=*.masque, last lex wins
+ *   3. Filesystem scan — {blueprint_dir}/{identity}/blueprints/{bp_name}=*.masque, last lex wins
  *
- * identity is "app_name=hash[0:8]" format.
+ * identity is "app_name=hash[0:5]" format.
  * Returns malloc'd text (caller frees), or NULL if not found. */
 char *bp_resolve(masque_store_t *store, const char *blueprint_dir,
                  const char *app_identity, const char *bp_name,
@@ -24,5 +24,40 @@ char *bp_resolve(masque_store_t *store, const char *blueprint_dir,
 /* Get per-app facade from logic_registrations.
  * Returns malloc'd facade name (caller frees), or NULL if not registered. */
 char *bp_app_facade(masque_store_t *store, const char *app_name);
+
+/* Per-app config key-value pair */
+typedef struct {
+	char *key;
+	char *val;
+} bp_config_entry_t;
+
+/* Per-app config result */
+typedef struct {
+	bp_config_entry_t *entries;
+	int count;
+} bp_app_config_t;
+
+/* Read per-app config from apps/{identity}/config.
+ * Parses [prefs] section only. Returns NULL if file doesn't exist.
+ * Caller frees with bp_app_config_free(). */
+bp_app_config_t *bp_read_app_config(const char *blueprint_dir,
+                                    const char *app_identity);
+
+/* Free per-app config. */
+void bp_app_config_free(bp_app_config_t *cfg);
+
+/* Look up a value in per-app config. Returns value or NULL. */
+const char *bp_app_config_get(const bp_app_config_t *cfg, const char *key);
+
+/* Get a preference value with per-app override.
+ * Resolution: per-app config → DB user_prefs → NULL.
+ * blueprint_dir is the base dir (e.g. ~/.masque/apps).
+ * app_identity is "name=hash[0:5]".
+ * facade_id is the facade to check in DB prefs.
+ * key is the preference key (e.g. "font", "language").
+ * Returns value string (do not free) or NULL. */
+const char *bp_pref_get(const char *blueprint_dir, const char *app_identity,
+                        masque_store_t *store, const char *facade_id,
+                        const char *key);
 
 #endif /* MASQUE_BLUEPRINT_H */
