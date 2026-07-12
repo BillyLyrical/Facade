@@ -80,6 +80,7 @@
 #define MSG_CMD_ACK           74
 #define MSG_STATE_REFRESH     75
 #define MSG_STATE_LANGUAGES   76
+#define MSG_STATE_TRANSLATIONS 77
 
 /* --- Flags --- */
 #define HELLO_FLAG_ADMIN  0x01

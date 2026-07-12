@@ -1,5 +1,5 @@
 /* main.c */
-/* groucho — masque admin app */
+/* groucho — masque admin app, v0.2 */
 
 #define _DEFAULT_SOURCE
 #define MASQUE_LOG_FILE
@@ -9,7 +9,6 @@
 #include <signal.h>
 #include <unistd.h>
 #include <poll.h>
-#include <sys/wait.h>
 
 #include "../../masque/src/bind/bind.h"
 #include "../../masque/src/com/wire.h"
@@ -36,8 +35,8 @@ static char g_logic_selected[128] = "";
 
 static char g_pref_font[512] = "";
 static char g_pref_font_size[32] = "";
+static char g_pref_fallback[512] = "";
 
-static char g_i18n_set_lang[256] = "";
 static char g_i18n_src[256] = "";
 static char g_i18n_dst[256] = "";
 static char g_i18n_lang[32] = "";
@@ -112,7 +111,10 @@ static void handle_state_facades(const uint8_t *payload, uint16_t len) {
 		if (w > 0 && pos + w < (int)sizeof(options)) pos += w;
 	}
 	if (pos > 0) options[--pos] = '\0';
-	if (g_surface_id && bind) masque_bind_send_var_string(bind, "fac_select", options);
+	if (g_surface_id && bind) {
+		masque_bind_send_var_string(bind, "fac_select", options);
+		masque_bind_send_var_string(bind, "fac_list", options);
+	}
 }
 
 static void handle_state_logics(const uint8_t *payload, uint16_t len) {
@@ -143,17 +145,40 @@ static void handle_state_languages(const uint8_t *payload, uint16_t len) {
 		if (w > 0 && pos + w < (int)sizeof(options)) pos += w;
 	}
 	if (pos > 0) options[--pos] = '\0';
-	if (g_surface_id && bind) masque_bind_send_var_string(bind, "i18n_lang_select", options);
+	if (g_surface_id && bind) {
+		masque_bind_send_var_string(bind, "i18n_lang_select", options);
+		masque_bind_send_var_string(bind, "i18n_lang_select2", options);
+	}
+}
+
+static void handle_state_translations(const uint8_t *payload, uint16_t len) {
+	if (len < 2) return;
+	uint16_t count = (uint16_t)payload[0] | ((uint16_t)payload[1] << 8);
+	char options[8192]; int pos = 0; uint16_t off = 2;
+	for (uint16_t i = 0; i < count && off < len; i++) {
+		char src_lang[128], dst_lang[128], src[256], dst[256];
+		if (read_wire_str(payload, len, &off, src_lang, sizeof(src_lang)) < 0) break;
+		if (read_wire_str(payload, len, &off, dst_lang, sizeof(dst_lang)) < 0) break;
+		if (read_wire_str(payload, len, &off, src, sizeof(src)) < 0) break;
+		if (read_wire_str(payload, len, &off, dst, sizeof(dst)) < 0) break;
+		int w = snprintf(options + pos, sizeof(options) - pos,
+		                 "[%s→%s] %s = %s,",
+		                 src_lang, dst_lang, src, dst);
+		if (w > 0 && pos + w < (int)sizeof(options)) pos += w;
+	}
+	if (pos > 0) options[--pos] = '\0';
+	if (g_surface_id && bind) masque_bind_send_var_string(bind, "trans_list", options);
 }
 
 static void on_state(masque_bind_t *b, uint8_t msg_type,
                      const uint8_t *payload, uint16_t len, void *ud) {
 	(void)b; (void)ud;
 	switch (msg_type) {
-	case MSG_STATE_BLUEPRINTS: handle_state_blueprints(payload, len); break;
-	case MSG_STATE_FACADES:    handle_state_facades(payload, len);    break;
-	case MSG_STATE_LOGICS:     handle_state_logics(payload, len);     break;
-	case MSG_STATE_LANGUAGES:  handle_state_languages(payload, len);  break;
+	case MSG_STATE_BLUEPRINTS:   handle_state_blueprints(payload, len);   break;
+	case MSG_STATE_FACADES:      handle_state_facades(payload, len);      break;
+	case MSG_STATE_LOGICS:       handle_state_logics(payload, len);       break;
+	case MSG_STATE_LANGUAGES:    handle_state_languages(payload, len);    break;
+	case MSG_STATE_TRANSLATIONS: handle_state_translations(payload, len); break;
 	default: break;
 	}
 }
@@ -168,36 +193,18 @@ static void on_ack(masque_bind_t *b, int ok, const char *msg, void *ud) {
 
 /* --- Refresh --- */
 
-static void refresh_blueprints(void) { if (bind) masque_bind_cmd_query_blueprints(bind); }
-static void refresh_facades(void)    { if (bind) masque_bind_cmd_query_facades(bind); }
-static void refresh_logics(void)     { if (bind) masque_bind_cmd_query_logics(bind); }
-static void refresh_languages(void)  { if (bind) masque_bind_cmd_query_languages(bind); }
+static void refresh_blueprints(void)   { if (bind) masque_bind_cmd_query_blueprints(bind); }
+static void refresh_facades(void)      { if (bind) masque_bind_cmd_query_facades(bind); }
+static void refresh_logics(void)       { if (bind) masque_bind_cmd_query_logics(bind); }
+static void refresh_languages(void)    { if (bind) masque_bind_cmd_query_languages(bind); }
+static void refresh_translations(void) { if (bind) masque_bind_cmd_query_translations(bind); }
 
 static void refresh_all(void) {
 	refresh_blueprints();
 	refresh_facades();
 	refresh_logics();
 	refresh_languages();
-}
-
-/* --- Blueprint edit in $EDITOR --- */
-
-static void edit_blueprint(const char *logic, const char *name) {
-	char path[1024];
-	snprintf(path, sizeof(path), "%s/blueprints/%s/%s.masque",
-	         getenv("HOME"), logic, name);
-
-	const char *editor = getenv("EDITOR");
-	if (!editor || !*editor) editor = "vi";
-
-	pid_t pid = fork();
-	if (pid == 0) {
-		execlp(editor, editor, path, (char *)NULL);
-		_exit(1);
-	} else if (pid > 0) {
-		int status;
-		waitpid(pid, &status, 0);
-	}
+	refresh_translations();
 }
 
 /* --- Signal handler --- */
@@ -208,100 +215,44 @@ static void on_signal(masque_bind_t *b, const char *name,
 	(void)type; (void)ud;
 
 	/* --- Entry onchange: capture values --- */
-	if (strcmp(name, "bp_logic") == 0 && val && type == TAG_STRING) {
-		int n = val_len < (int)sizeof(g_bp_logic) - 1 ? val_len : (int)sizeof(g_bp_logic) - 1;
-		memcpy(g_bp_logic, val, n); g_bp_logic[n] = '\0';
-		return;
-	}
-	if (strcmp(name, "bp_name") == 0 && val && type == TAG_STRING) {
-		int n = val_len < (int)sizeof(g_bp_name) - 1 ? val_len : (int)sizeof(g_bp_name) - 1;
-		memcpy(g_bp_name, val, n); g_bp_name[n] = '\0';
-		return;
-	}
-	if (strcmp(name, "bp_path") == 0 && val && type == TAG_STRING) {
-		int n = val_len < (int)sizeof(g_bp_path) - 1 ? val_len : (int)sizeof(g_bp_path) - 1;
-		memcpy(g_bp_path, val, n); g_bp_path[n] = '\0';
-		return;
-	}
-	if (strcmp(name, "bp_select") == 0 && val && type == TAG_STRING) {
-		int n = val_len < (int)sizeof(g_bp_selected) - 1 ? val_len : (int)sizeof(g_bp_selected) - 1;
-		memcpy(g_bp_selected, val, n); g_bp_selected[n] = '\0';
-		return;
-	}
 
-	if (strcmp(name, "fac_id") == 0 && val && type == TAG_STRING) {
-		int n = val_len < (int)sizeof(g_fac_id) - 1 ? val_len : (int)sizeof(g_fac_id) - 1;
-		memcpy(g_fac_id, val, n); g_fac_id[n] = '\0';
-		return;
-	}
-	if (strcmp(name, "fac_path") == 0 && val && type == TAG_STRING) {
-		int n = val_len < (int)sizeof(g_fac_path) - 1 ? val_len : (int)sizeof(g_fac_path) - 1;
-		memcpy(g_fac_path, val, n); g_fac_path[n] = '\0';
-		return;
-	}
-	if (strcmp(name, "fac_name") == 0 && val && type == TAG_STRING) {
-		int n = val_len < (int)sizeof(g_fac_name) - 1 ? val_len : (int)sizeof(g_fac_name) - 1;
-		memcpy(g_fac_name, val, n); g_fac_name[n] = '\0';
-		return;
-	}
-	if (strcmp(name, "fac_select") == 0 && val && type == TAG_STRING) {
-		int n = val_len < (int)sizeof(g_fac_selected) - 1 ? val_len : (int)sizeof(g_fac_selected) - 1;
-		memcpy(g_fac_selected, val, n); g_fac_selected[n] = '\0';
-		return;
-	}
+	#define CAPTURE(n, buf) do { \
+		if (strcmp(name, n) == 0 && val && type == TAG_STRING) { \
+			int _n = val_len < (int)sizeof(buf) - 1 ? val_len : (int)sizeof(buf) - 1; \
+			memcpy(buf, val, _n); buf[_n] = '\0'; return; \
+		} \
+	} while(0)
 
-	if (strcmp(name, "logic_name") == 0 && val && type == TAG_STRING) {
-		int n = val_len < (int)sizeof(g_logic_name) - 1 ? val_len : (int)sizeof(g_logic_name) - 1;
-		memcpy(g_logic_name, val, n); g_logic_name[n] = '\0';
-		return;
-	}
-	if (strcmp(name, "logic_bp") == 0 && val && type == TAG_STRING) {
-		int n = val_len < (int)sizeof(g_logic_bp) - 1 ? val_len : (int)sizeof(g_logic_bp) - 1;
-		memcpy(g_logic_bp, val, n); g_logic_bp[n] = '\0';
-		return;
-	}
-	if (strcmp(name, "logic_fac") == 0 && val && type == TAG_STRING) {
-		int n = val_len < (int)sizeof(g_logic_fac) - 1 ? val_len : (int)sizeof(g_logic_fac) - 1;
-		memcpy(g_logic_fac, val, n); g_logic_fac[n] = '\0';
-		return;
-	}
-	if (strcmp(name, "logic_select") == 0 && val && type == TAG_STRING) {
-		int n = val_len < (int)sizeof(g_logic_selected) - 1 ? val_len : (int)sizeof(g_logic_selected) - 1;
-		memcpy(g_logic_selected, val, n); g_logic_selected[n] = '\0';
-		return;
-	}
+	CAPTURE("bp_logic",    g_bp_logic);
+	CAPTURE("bp_name",     g_bp_name);
+	CAPTURE("bp_path",     g_bp_path);
+	CAPTURE("bp_select",   g_bp_selected);
+	CAPTURE("fac_id",      g_fac_id);
+	CAPTURE("fac_path",    g_fac_path);
+	CAPTURE("fac_name",    g_fac_name);
+	CAPTURE("fac_select",  g_fac_selected);
+	CAPTURE("fac_list",    g_fac_selected);
+	CAPTURE("logic_name",  g_logic_name);
+	CAPTURE("logic_bp",    g_logic_bp);
+	CAPTURE("logic_fac",   g_logic_fac);
+	CAPTURE("logic_select", g_logic_selected);
+	CAPTURE("pref_font",   g_pref_font);
+	CAPTURE("pref_font_size", g_pref_font_size);
+	CAPTURE("pref_fallback", g_pref_fallback);
+	CAPTURE("i18n_src",    g_i18n_src);
+	CAPTURE("i18n_dst",    g_i18n_dst);
+	CAPTURE("i18n_lang",   g_i18n_lang);
 
-	if (strcmp(name, "pref_font") == 0 && val && type == TAG_STRING) {
-		int n = val_len < (int)sizeof(g_pref_font) - 1 ? val_len : (int)sizeof(g_pref_font) - 1;
-		memcpy(g_pref_font, val, n); g_pref_font[n] = '\0';
-		return;
-	}
-	if (strcmp(name, "pref_font_size") == 0 && val && type == TAG_STRING) {
-		int n = val_len < (int)sizeof(g_pref_font_size) - 1 ? val_len : (int)sizeof(g_pref_font_size) - 1;
-		memcpy(g_pref_font_size, val, n); g_pref_font_size[n] = '\0';
-		return;
-	}
-	if (strcmp(name, "i18n_set_lang") == 0 && val && type == TAG_STRING) {
-		int n = val_len < (int)sizeof(g_i18n_set_lang) - 1 ? val_len : (int)sizeof(g_i18n_set_lang) - 1;
-		memcpy(g_i18n_set_lang, val, n); g_i18n_set_lang[n] = '\0';
-		return;
-	}
-	if (strcmp(name, "i18n_src") == 0 && val && type == TAG_STRING) {
-		int n = val_len < (int)sizeof(g_i18n_src) - 1 ? val_len : (int)sizeof(g_i18n_src) - 1;
-		memcpy(g_i18n_src, val, n); g_i18n_src[n] = '\0';
-		return;
-	}
-	if (strcmp(name, "i18n_dst") == 0 && val && type == TAG_STRING) {
-		int n = val_len < (int)sizeof(g_i18n_dst) - 1 ? val_len : (int)sizeof(g_i18n_dst) - 1;
-		memcpy(g_i18n_dst, val, n); g_i18n_dst[n] = '\0';
-		return;
-	}
-	if (strcmp(name, "i18n_lang") == 0 && val && type == TAG_STRING) {
+	#undef CAPTURE
+
+	/* Language ComboBox → fill the Entry + second ComboBox */
+	if (strcmp(name, "i18n_lang_select") == 0 && val && type == TAG_STRING) {
 		int n = val_len < (int)sizeof(g_i18n_lang) - 1 ? val_len : (int)sizeof(g_i18n_lang) - 1;
 		memcpy(g_i18n_lang, val, n); g_i18n_lang[n] = '\0';
+		if (g_surface_id && bind) masque_bind_send_var_string(bind, "i18n_lang", g_i18n_lang);
 		return;
 	}
-	if (strcmp(name, "i18n_lang_select") == 0 && val && type == TAG_STRING) {
+	if (strcmp(name, "i18n_lang_select2") == 0 && val && type == TAG_STRING) {
 		int n = val_len < (int)sizeof(g_i18n_lang) - 1 ? val_len : (int)sizeof(g_i18n_lang) - 1;
 		memcpy(g_i18n_lang, val, n); g_i18n_lang[n] = '\0';
 		if (g_surface_id && bind) masque_bind_send_var_string(bind, "i18n_lang", g_i18n_lang);
@@ -320,13 +271,14 @@ static void on_signal(masque_bind_t *b, const char *name,
 			return;
 		}
 		masque_bind_cmd_add_blueprint(bind, g_bp_logic, g_bp_name, g_bp_path);
-		status(b, "adding blueprint...");
+		status(b, "blueprint added");
+		refresh_blueprints();
 	} else if (strcmp(name, "bp_remove") == 0) {
 		if (!*g_bp_selected) { status(b, "Select blueprint first"); return; }
 		char *slash = strchr(g_bp_selected, '/');
 		if (slash) { *slash = '\0'; slash++; }
 		masque_bind_cmd_remove_blueprint(bind, g_bp_selected, slash ? slash : "");
-		status(b, "removing blueprint...");
+		status(b, "blueprint removed");
 		refresh_blueprints();
 	} else if (strcmp(name, "fac_refresh") == 0) {
 		refresh_facades();
@@ -336,17 +288,17 @@ static void on_signal(masque_bind_t *b, const char *name,
 			return;
 		}
 		masque_bind_cmd_add_facade(bind, g_fac_id, g_fac_path, g_fac_name);
-		status(b, "adding facade...");
+		status(b, "facade added");
 		refresh_facades();
 	} else if (strcmp(name, "fac_remove") == 0) {
 		if (!*g_fac_selected) { status(b, "Select facade first"); return; }
 		masque_bind_cmd_remove_facade(bind, g_fac_selected);
-		status(b, "removing facade...");
+		status(b, "facade removed");
 		refresh_facades();
 	} else if (strcmp(name, "fac_default") == 0) {
 		if (!*g_fac_selected) { status(b, "Select facade first"); return; }
 		masque_bind_cmd_set_default_facade(bind, g_fac_selected);
-		status(b, "setting default...");
+		status(b, "default facade set");
 		refresh_facades();
 	} else if (strcmp(name, "logic_refresh") == 0) {
 		refresh_logics();
@@ -356,12 +308,12 @@ static void on_signal(masque_bind_t *b, const char *name,
 			return;
 		}
 		masque_bind_cmd_register_logic(bind, g_logic_name, g_logic_bp, g_logic_fac, 0);
-		status(b, "registering logic...");
+		status(b, "logic registered");
 		refresh_logics();
 	} else if (strcmp(name, "logic_remove") == 0) {
 		if (!*g_logic_selected) { status(b, "Select logic first"); return; }
 		masque_bind_cmd_remove_logic(bind, g_logic_selected);
-		status(b, "removing logic...");
+		status(b, "logic removed");
 		refresh_logics();
 	} else if (strcmp(name, "pref_apply") == 0) {
 		if (!*g_fac_selected) { status(b, "Select a facade first"); return; }
@@ -369,12 +321,11 @@ static void on_signal(masque_bind_t *b, const char *name,
 			masque_bind_cmd_set_pref(bind, g_fac_selected, "font", g_pref_font);
 		if (*g_pref_font_size)
 			masque_bind_cmd_set_pref(bind, g_fac_selected, "font_size", g_pref_font_size);
-		status(b, "font prefs applied");
-	} else if (strcmp(name, "i18n_set_lang_btn") == 0) {
-		if (!*g_i18n_set_lang) { status(b, "Enter a language code first"); return; }
-		if (!*g_fac_selected) { status(b, "Select a facade first"); return; }
-		masque_bind_cmd_set_language(bind, g_fac_selected, g_i18n_set_lang);
-		status(b, "language set");
+		if (*g_i18n_lang)
+			masque_bind_cmd_set_pref(bind, g_fac_selected, "language", g_i18n_lang);
+		if (*g_pref_fallback)
+			masque_bind_cmd_set_pref(bind, g_fac_selected, "fallback", g_pref_fallback);
+		status(b, "prefs applied");
 	} else if (strcmp(name, "i18n_add") == 0) {
 		if (!*g_i18n_src || !*g_i18n_dst || !*g_i18n_lang) {
 			status(b, "Fill source, translation, and lang first");
@@ -382,10 +333,12 @@ static void on_signal(masque_bind_t *b, const char *name,
 		}
 		masque_bind_cmd_add_translation(bind, "en", g_i18n_lang, g_i18n_src, g_i18n_dst);
 		status(b, "translation added");
+		refresh_translations();
+	} else if (strcmp(name, "trans_refresh") == 0) {
+		refresh_translations();
 	} else if (strcmp(name, "exit") == 0) {
 		log_info("groucho: exit signal received");
 		g_running = 0;
-	} else {
 	}
 }
 
@@ -427,8 +380,6 @@ int main(int argc, char **argv) {
 		uri = buf;
 	}
 
-	/* uri always set — defaults to ~/.masque/sock/masqued.sock */
-
 	char log_path[256];
 	const char *mh2 = getenv("MASQUE_HOME");
 	if (!mh2 || !*mh2) {
@@ -453,6 +404,31 @@ int main(int argc, char **argv) {
 
 	masque_bind_on_ack(bind, on_ack, NULL);
 	masque_bind_on_state(bind, on_state, NULL);
+
+	/* Entry onchange signals */
+	masque_bind_on_signal(bind, "bp_logic", on_signal, NULL);
+	masque_bind_on_signal(bind, "bp_name", on_signal, NULL);
+	masque_bind_on_signal(bind, "bp_path", on_signal, NULL);
+	masque_bind_on_signal(bind, "bp_select", on_signal, NULL);
+	masque_bind_on_signal(bind, "fac_id", on_signal, NULL);
+	masque_bind_on_signal(bind, "fac_path", on_signal, NULL);
+	masque_bind_on_signal(bind, "fac_name", on_signal, NULL);
+	masque_bind_on_signal(bind, "fac_select", on_signal, NULL);
+	masque_bind_on_signal(bind, "fac_list", on_signal, NULL);
+	masque_bind_on_signal(bind, "logic_name", on_signal, NULL);
+	masque_bind_on_signal(bind, "logic_bp", on_signal, NULL);
+	masque_bind_on_signal(bind, "logic_fac", on_signal, NULL);
+	masque_bind_on_signal(bind, "logic_select", on_signal, NULL);
+	masque_bind_on_signal(bind, "pref_font", on_signal, NULL);
+	masque_bind_on_signal(bind, "pref_font_size", on_signal, NULL);
+	masque_bind_on_signal(bind, "pref_fallback", on_signal, NULL);
+	masque_bind_on_signal(bind, "i18n_src", on_signal, NULL);
+	masque_bind_on_signal(bind, "i18n_dst", on_signal, NULL);
+	masque_bind_on_signal(bind, "i18n_lang", on_signal, NULL);
+	masque_bind_on_signal(bind, "i18n_lang_select", on_signal, NULL);
+	masque_bind_on_signal(bind, "i18n_lang_select2", on_signal, NULL);
+
+	/* Button click signals */
 	masque_bind_on_signal(bind, "bp_refresh", on_signal, NULL);
 	masque_bind_on_signal(bind, "bp_add", on_signal, NULL);
 	masque_bind_on_signal(bind, "bp_remove", on_signal, NULL);
@@ -463,29 +439,11 @@ int main(int argc, char **argv) {
 	masque_bind_on_signal(bind, "logic_refresh", on_signal, NULL);
 	masque_bind_on_signal(bind, "logic_register", on_signal, NULL);
 	masque_bind_on_signal(bind, "logic_remove", on_signal, NULL);
-	masque_bind_on_signal(bind, "bp_logic", on_signal, NULL);
-	masque_bind_on_signal(bind, "bp_name", on_signal, NULL);
-	masque_bind_on_signal(bind, "bp_path", on_signal, NULL);
-	masque_bind_on_signal(bind, "bp_select", on_signal, NULL);
-	masque_bind_on_signal(bind, "fac_id", on_signal, NULL);
-	masque_bind_on_signal(bind, "fac_path", on_signal, NULL);
-	masque_bind_on_signal(bind, "fac_name", on_signal, NULL);
-	masque_bind_on_signal(bind, "fac_select", on_signal, NULL);
-	masque_bind_on_signal(bind, "logic_name", on_signal, NULL);
-	masque_bind_on_signal(bind, "logic_bp", on_signal, NULL);
-	masque_bind_on_signal(bind, "logic_fac", on_signal, NULL);
-	masque_bind_on_signal(bind, "logic_select", on_signal, NULL);
-	masque_bind_on_signal(bind, "pref_font", on_signal, NULL);
-	masque_bind_on_signal(bind, "pref_font_size", on_signal, NULL);
 	masque_bind_on_signal(bind, "pref_apply", on_signal, NULL);
-	masque_bind_on_signal(bind, "i18n_set_lang", on_signal, NULL);
-	masque_bind_on_signal(bind, "i18n_set_lang_btn", on_signal, NULL);
-	masque_bind_on_signal(bind, "i18n_src", on_signal, NULL);
-	masque_bind_on_signal(bind, "i18n_dst", on_signal, NULL);
-	masque_bind_on_signal(bind, "i18n_lang", on_signal, NULL);
-	masque_bind_on_signal(bind, "i18n_lang_select", on_signal, NULL);
 	masque_bind_on_signal(bind, "i18n_add", on_signal, NULL);
+	masque_bind_on_signal(bind, "trans_refresh", on_signal, NULL);
 	masque_bind_on_signal(bind, "exit", on_signal, NULL);
+
 	masque_bind_on_face_crashed(bind, on_face_crashed, NULL);
 	masque_bind_on_disconnected(bind, on_disconnected, NULL);
 

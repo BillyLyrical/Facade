@@ -269,7 +269,7 @@ int masqued_poll(masqued_t *m, int timeout_ms) {
 				if ((msg_type >= MSG_CMD_ADD_BLUEPRINT &&
 				     msg_type <= MSG_CMD_SET_LANGUAGE) ||
 				    (msg_type >= MSG_STATE_BLUEPRINTS &&
-				     msg_type <= MSG_STATE_REFRESH)) {
+				     msg_type <= MSG_STATE_TRANSLATIONS)) {
 					admin_handle(m, evt->client_handle,
 					                      msg_type, payload, payload_len);
 				} else {

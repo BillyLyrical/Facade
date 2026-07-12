@@ -70,12 +70,49 @@ masque_store_t *store_open(const char *db_path) {
 		"  created_at TEXT DEFAULT (datetime('now'))"
 		")");
 
+	/* user_prefs: migrate from (facade_id,language) to (facade_id,key,value) */
 	exec_sql(s->db,
-		"CREATE TABLE IF NOT EXISTS user_prefs ("
-		"  facade_id TEXT,"
-		"  language TEXT DEFAULT 'en',"
-		"  PRIMARY KEY (facade_id)"
+		"CREATE TABLE IF NOT EXISTS _prefs_new ("
+		"  facade_id TEXT NOT NULL,"
+		"  key TEXT NOT NULL,"
+		"  value TEXT NOT NULL,"
+		"  PRIMARY KEY (facade_id, key)"
 		")");
+	{
+		sqlite3_stmt *chk;
+		int has_old = 0;
+		if (sqlite3_prepare_v2(s->db,
+			"SELECT name FROM sqlite_master "
+			"WHERE type='table' AND name='user_prefs'", -1, &chk, NULL) == SQLITE_OK) {
+			if (sqlite3_step(chk) == SQLITE_ROW) has_old = 1;
+			sqlite3_finalize(chk);
+		}
+		if (has_old) {
+			sqlite3_stmt *mig;
+			if (sqlite3_prepare_v2(s->db,
+				"SELECT facade_id, language FROM user_prefs", -1, &mig, NULL) == SQLITE_OK) {
+				while (sqlite3_step(mig) == SQLITE_ROW) {
+					const char *fac = (const char *)sqlite3_column_text(mig, 0);
+					const char *lang = (const char *)sqlite3_column_text(mig, 1);
+					if (fac && lang) {
+						sqlite3_stmt *ins;
+						if (sqlite3_prepare_v2(s->db,
+							"INSERT OR REPLACE INTO _prefs_new "
+							"(facade_id, key, value) VALUES (?, 'language', ?)",
+							-1, &ins, NULL) == SQLITE_OK) {
+							sqlite3_bind_text(ins, 1, fac, -1, SQLITE_STATIC);
+							sqlite3_bind_text(ins, 2, lang, -1, SQLITE_STATIC);
+							sqlite3_step(ins);
+							sqlite3_finalize(ins);
+						}
+					}
+				}
+				sqlite3_finalize(mig);
+			}
+			exec_sql(s->db, "DROP TABLE user_prefs");
+		}
+		exec_sql(s->db, "ALTER TABLE _prefs_new RENAME TO user_prefs");
+	}
 
 	exec_sql(s->db,
 		"CREATE TABLE IF NOT EXISTS translations ("
@@ -344,12 +381,13 @@ int store_logic_remove(masque_store_t *s, const char *logic_name) {
 
 int store_pref_get(masque_store_t *s, const char *facade_id,
                    const char *key, char *val_out, int val_cap) {
-	(void)key;
 	sqlite3_stmt *stmt;
 	int rc = sqlite3_prepare_v2(s->db,
-		"SELECT language FROM user_prefs WHERE facade_id = ?", -1, &stmt, NULL);
+		"SELECT value FROM user_prefs WHERE facade_id = ? AND key = ?",
+		-1, &stmt, NULL);
 	if (rc != SQLITE_OK) return -1;
 	sqlite3_bind_text(stmt, 1, facade_id, -1, SQLITE_STATIC);
+	sqlite3_bind_text(stmt, 2, key, -1, SQLITE_STATIC);
 	int found = 0;
 	if (sqlite3_step(stmt) == SQLITE_ROW) {
 		const char *val = (const char *)sqlite3_column_text(stmt, 0);
@@ -362,15 +400,14 @@ int store_pref_get(masque_store_t *s, const char *facade_id,
 
 int store_pref_set(masque_store_t *s, const char *facade_id,
                    const char *key, const char *val) {
-	/* for now, only 'language' key is supported */
-	if (strcmp(key, "language") != 0) return -1;
 	sqlite3_stmt *stmt;
 	int rc = sqlite3_prepare_v2(s->db,
-		"INSERT OR REPLACE INTO user_prefs (facade_id, language) VALUES (?, ?)",
+		"INSERT OR REPLACE INTO user_prefs (facade_id, key, value) VALUES (?, ?, ?)",
 		-1, &stmt, NULL);
 	if (rc != SQLITE_OK) return -1;
 	sqlite3_bind_text(stmt, 1, facade_id, -1, SQLITE_STATIC);
-	sqlite3_bind_text(stmt, 2, val, -1, SQLITE_STATIC);
+	sqlite3_bind_text(stmt, 2, key, -1, SQLITE_STATIC);
+	sqlite3_bind_text(stmt, 3, val, -1, SQLITE_STATIC);
 	rc = sqlite3_step(stmt);
 	sqlite3_finalize(stmt);
 	return rc == SQLITE_DONE ? 0 : -1;
@@ -630,4 +667,24 @@ void store_language_foreach(masque_store_t *s, language_foreach_fn fn, void *ud)
 		"ORDER BY 1",
 		lang_cb, &ctx, &err);
 	if (err) { log_error("store: language_foreach: %s", err); sqlite3_free(err); }
+}
+
+/* --- Translations iteration --- */
+
+struct trans_ctx { translation_foreach_fn fn; void *ud; };
+static int trans_cb(void *arg, int argc, char **argv, char **col) {
+	(void)argc; (void)col;
+	struct trans_ctx *ctx = arg;
+	ctx->fn(argv[0], argv[1], argv[2], argv[3], ctx->ud);
+	return 0;
+}
+
+void store_translation_foreach(masque_store_t *s, translation_foreach_fn fn, void *ud) {
+	struct trans_ctx ctx = { .fn = fn, .ud = ud };
+	char *err = NULL;
+	sqlite3_exec(s->db,
+		"SELECT source_lang, target_lang, source_string, target_string "
+		"FROM translations ORDER BY target_lang, source_lang",
+		trans_cb, &ctx, &err);
+	if (err) { log_error("store: translation_foreach: %s", err); sqlite3_free(err); }
 }

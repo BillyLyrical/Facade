@@ -170,6 +170,36 @@ static void handle_state_languages(masqued_t *m, int handle) {
 	msg_send(m->bind_srv, handle, &reply);
 }
 
+/* --- STATE_TRANSLATIONS --- */
+
+struct trans_resp {
+	msg_buf_t *msg;
+	uint16_t   count;
+};
+
+static void trans_collect(const char *src_lang, const char *dst_lang,
+                          const char *src, const char *dst, void *ud) {
+	struct trans_resp *r = ud;
+	msg_append_str(r->msg, src_lang ? src_lang : "");
+	msg_append_str(r->msg, dst_lang ? dst_lang : "");
+	msg_append_str(r->msg, src ? src : "");
+	msg_append_str(r->msg, dst ? dst : "");
+	r->count++;
+}
+
+static void handle_state_translations(masqued_t *m, int handle) {
+	msg_buf_t reply = msg_begin(MSG_STATE_TRANSLATIONS, 0);
+	uint16_t count_pos = reply.len;
+	msg_append_u16(&reply, 0);
+
+	struct trans_resp resp = { .msg = &reply, .count = 0 };
+	store_translation_foreach(m->store, trans_collect, &resp);
+
+	*(uint16_t *)(reply.data + count_pos) = resp.count;
+	log_db("STATE_TRANSLATIONS: %u entries", resp.count);
+	msg_send(m->bind_srv, handle, &reply);
+}
+
 /* --- Dispatch --- */
 
 int admin_state_handle(masqued_t *m, int handle, uint8_t msg_type,
@@ -180,7 +210,8 @@ int admin_state_handle(masqued_t *m, int handle, uint8_t msg_type,
 	case MSG_STATE_LOGICS:     handle_state_logics(m, handle);     return 0;
 	case MSG_STATE_PREFS:      handle_state_prefs(m, handle, payload, len); return 0;
 	case MSG_STATE_REFRESH:    handle_state_refresh(m, handle);    return 0;
-	case MSG_STATE_LANGUAGES:  handle_state_languages(m, handle);  return 0;
+	case MSG_STATE_LANGUAGES:   handle_state_languages(m, handle);   return 0;
+	case MSG_STATE_TRANSLATIONS: handle_state_translations(m, handle); return 0;
 	default: return -1;
 	}
 }
