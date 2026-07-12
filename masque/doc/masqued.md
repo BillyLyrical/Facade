@@ -77,6 +77,16 @@ Config file: `~/.masque/config` (INI format, defaults if missing).
    App ↔ FACE communicate directly (masqued steps aside)
 ```
 
+## Session Lifecycle
+
+Session IDs are monotonically increasing (`next_session_id++`). They are
+never reused within a masqued lifetime. `session_count` also only increases —
+when a session dies, its slot is zeroed but not reclaimed. The sessions array
+grows unbounded over time. This is intentional: the slots are cheap, and
+dead sessions are skipped by `session_find()`. In practice, a desktop session
+will never hit the limit. If it matters someday, a free-list or slot reuse
+can be added without changing the ID scheme.
+
 ## Shared Libraries
 
 ### libmasque-bind.so (app-facing)
