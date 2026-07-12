@@ -68,7 +68,7 @@
 - [x] `.i18nz` extractor (unzip to temp, import each `.i18n`)
 - [x] `~/.masque/i18n/my_very_own.i18n` personal override import
 - [x] `apps/{identity}/i18n/my_very_own.i18n` app-specific personal import
-- [ ] Groucho UI: "Reimport → DB" button for each i18n source
+- [x] Groucho UI: "Reimport → DB" button for each i18n source
 
 ### Styles: hot reload
 - [ ] Read stylesheet file on change (mtime check or inotify)
