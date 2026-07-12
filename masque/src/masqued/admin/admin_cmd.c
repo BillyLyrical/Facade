@@ -400,6 +400,35 @@ static int handle_import_i18n(masqued_t *m, int handle,
 	return 0;
 }
 
+/* --- CMD_SET_FONT --- */
+
+static int handle_set_font(masqued_t *m, int handle,
+                           const uint8_t *payload, uint16_t len) {
+	uint16_t off = 0;
+	const char *type = read_str(payload, len, &off);
+	const char *font_path = read_str(payload, len, &off);
+	const char *font_name = read_str(payload, len, &off);
+
+	if (!type || !font_path) {
+		free((char *)type); free((char *)font_path); free((char *)font_name);
+		send_ack(m, handle, 0, "missing arguments");
+		return -1;
+	}
+
+	int rc = store_font_set(m->store, NULL, NULL, NULL, type, font_path,
+	                        font_name ? font_name : "");
+	free((char *)type); free((char *)font_path); free((char *)font_name);
+
+	if (rc != 0) {
+		send_ack(m, handle, 0, "failed to set font");
+		return -1;
+	}
+
+	log_info("CMD_SET_FONT: OK");
+	send_ack(m, handle, 1, "ok");
+	return 0;
+}
+
 /* --- Dispatch --- */
 
 int admin_state_handle(masqued_t *m, int handle, uint8_t msg_type,
@@ -427,6 +456,7 @@ int admin_handle(masqued_t *m, int handle, uint8_t msg_type,
 	case MSG_CMD_SET_LANGUAGE:       return handle_set_language(m, handle, payload, len);
 	case MSG_CMD_CLEAR_CACHE:        return handle_clear_cache(m, handle, payload, len);
 	case MSG_CMD_IMPORT_I18N:        return handle_import_i18n(m, handle, payload, len);
+	case MSG_CMD_SET_FONT:           return handle_set_font(m, handle, payload, len);
 	default:
 		return admin_state_handle(m, handle, msg_type, payload, len);
 	}

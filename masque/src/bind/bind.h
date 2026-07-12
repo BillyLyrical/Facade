@@ -93,6 +93,8 @@ MASQUE_API int masque_bind_cmd_set_language(masque_bind_t *b, const char *facade
                                    const char *lang);
 MASQUE_API int masque_bind_cmd_import_i18n(masque_bind_t *b, const char *identity);
 MASQUE_API int masque_bind_cmd_clear_cache(masque_bind_t *b, const char *identity);
+MASQUE_API int masque_bind_cmd_set_font(masque_bind_t *b, const char *type,
+                                         const char *font_path, const char *font_name);
 
 /* --- Admin state queries (via BIND socket) --- */
 MASQUE_API int masque_bind_cmd_query_blueprints(masque_bind_t *b);

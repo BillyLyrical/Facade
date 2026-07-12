@@ -74,6 +74,7 @@
 #define MSG_CMD_SET_LANGUAGE       60
 #define MSG_CMD_CLEAR_CACHE        61
 #define MSG_CMD_IMPORT_I18N        62
+#define MSG_CMD_SET_FONT           63
 
 /* --- Admin responses (BIND socket) --- */
 #define MSG_STATE_BLUEPRINTS  70
@@ -84,6 +85,7 @@
 #define MSG_STATE_REFRESH     75
 #define MSG_STATE_LANGUAGES   76
 #define MSG_STATE_TRANSLATIONS 77
+#define MSG_STATE_FONTS       78
 
 /* --- Flags --- */
 #define HELLO_FLAG_ADMIN  0x01

@@ -734,6 +734,18 @@ int masque_bind_cmd_clear_cache(masque_bind_t *b, const char *identity) {
 	return rc;
 }
 
+int masque_bind_cmd_set_font(masque_bind_t *b, const char *type,
+                             const char *font_path, const char *font_name) {
+	uint32_t len = 0;
+	uint8_t *extra = NULL;
+	if (append_str(&extra, &len, type) < 0) { free(extra); return MASQUE_BIND_ERR_NOMEM; }
+	if (append_str(&extra, &len, font_path) < 0) { free(extra); return MASQUE_BIND_ERR_NOMEM; }
+	if (append_str(&extra, &len, font_name) < 0) { free(extra); return MASQUE_BIND_ERR_NOMEM; }
+	int rc = send_admin_cmd(b, MSG_CMD_SET_FONT, extra, len);
+	free(extra);
+	return rc;
+}
+
 int masque_bind_cmd_query_blueprints(masque_bind_t *b) {
 	return send_admin_cmd(b, MSG_STATE_BLUEPRINTS, NULL, 0);
 }

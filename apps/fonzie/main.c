@@ -185,9 +185,8 @@ static void do_font_scan(void) {
     font_list_free(list);
 }
 
-/* Current selections (from ComboBox signals) */
-static char g_selected_type[32] = "";
-static char g_selected_font[256] = "";
+/* Per-type font selections (from ComboBox signals) */
+static char g_font_selections[FONT_TYPE_COUNT][256];
 
 /* Font directory management */
 static char g_font_dir_add[512] = "";
@@ -330,16 +329,13 @@ static void on_signal(masque_bind_t *b, const char *name,
 		char vname[64];
 		snprintf(vname, sizeof(vname), "font_%s", FONT_TYPES[i]);
 		if (strcmp(name, vname) == 0 && val && type == TAG_STRING) {
-			strncpy(g_selected_type, FONT_TYPES[i], sizeof(g_selected_type) - 1);
-			int n = val_len < (int)sizeof(g_selected_font) - 1 ? val_len : (int)sizeof(g_selected_font) - 1;
-			memcpy(g_selected_font, val, n);
-			g_selected_font[n] = '\0';
+			int n = val_len < (int)sizeof(g_font_selections[i]) - 1 ? val_len : (int)sizeof(g_font_selections[i]) - 1;
+			memcpy(g_font_selections[i], val, n);
+			g_font_selections[i][n] = '\0';
 
 			/* Update preview */
 			if (g_surface_id && bind) {
-				char prev_name[256];
-				snprintf(prev_name, sizeof(prev_name), "%s (%s)", g_selected_font, g_selected_type);
-				masque_bind_send_var_string(b, "preview_name", prev_name);
+				masque_bind_send_var_string(b, "preview_name", g_font_selections[i]);
 			}
 			return;
 		}
@@ -374,7 +370,17 @@ static void on_signal(masque_bind_t *b, const char *name,
 		do_font_scan();
 		if (g_surface_id && bind) masque_bind_send_var_string(b, "status", "fonts scanned");
 	} else if (strcmp(name, "font_apply") == 0) {
-		if (g_surface_id && bind) masque_bind_send_var_string(b, "status", "apply not yet implemented — need font scan");
+		int saved = 0;
+		for (int i = 0; i < FONT_TYPE_COUNT; i++) {
+			if (!g_font_selections[i][0]) continue;
+			int rc = masque_bind_cmd_set_font(bind, FONT_TYPES[i],
+			                                  g_font_selections[i],
+			                                  g_font_selections[i]);
+			if (rc == 0) saved++;
+		}
+		char msg[128];
+		snprintf(msg, sizeof(msg), "saved %d font assignment%s", saved, saved != 1 ? "s" : "");
+		if (g_surface_id && bind) masque_bind_send_var_string(b, "status", msg);
 	} else if (strcmp(name, "font_reset") == 0) {
 		if (g_surface_id && bind) masque_bind_send_var_string(b, "status", "reset not yet implemented");
 	} else if (strcmp(name, "exit") == 0) {

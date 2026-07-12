@@ -13,7 +13,7 @@ BIN  = masqued
 
 all: $(BIN)
 
-$(BIN): $(OBJS) ../config/config.o store/store.o store/blueprint.o store/facade.o store/i18n.o store/cache.o parse/parser.o parse/validate.o parse/emitter.o parse/translate.o parse/lookups.o
+$(BIN): $(OBJS) ../config/config.o store/store.o store/blueprint.o store/facade.o store/i18n.o store/cache.o store/font.o i18n/import.o parse/parser.o parse/validate.o parse/emitter.o parse/translate.o parse/lookups.o
 	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS) -lsqlite3
 
 masqued.o: masqued.c masqued.h internal.h ../log.h ../config/config.h
@@ -32,6 +32,9 @@ spawn.o: spawn.c spawn.h masqued.h internal.h ../log.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 i18n/i18n.o:
+	$(MAKE) -C i18n
+
+i18n/import.o:
 	$(MAKE) -C i18n
 
 blueprint/blueprint.o:
