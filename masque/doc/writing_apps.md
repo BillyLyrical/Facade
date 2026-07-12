@@ -468,6 +468,21 @@ cp libmasque-bind.so ~/.masque/lib/
 Your app links against `libmasque-bind.so`. This library handles all IPC.
 You never touch sockets, NNG, or raw message formatting.
 
+## Language Bindings
+
+Apps can be written in any language that can call C. Bindings wrap
+`libmasque-bind.so` and handle the IPC protocol:
+
+| Language | Status | Location |
+|----------|--------|----------|
+| C | Stable | `bindings/c/` |
+| Go | Working | `bindings/go/` |
+| Python | Working | `bindings/python/` |
+| Perl | Broken | — |
+
+All bindings share the same underlying protocol. See `bindings/plan.md`
+for the bind API, wire format, and how to add new language bindings.
+
 ## Thread Safety
 
 `libmasque-bind` is not thread-safe. Use from a single thread. For
