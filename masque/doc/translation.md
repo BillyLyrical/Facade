@@ -65,7 +65,7 @@ Most languages pluralise simply — add an `s` for more than one. Masque
 handles this automatically if you use `(s)`:
 
 ```
-item_count = @count item(s)
+item_count = @COUNT item(s)
 ```
 
 This produces "1 item" for one, "5 items" for many. You don't need to do
@@ -74,8 +74,8 @@ anything special.
 For words that pluralise irregularly (like "person" → "people"), use `+=`:
 
 ```
-person_count = @count person
-person_count += @count people
+person_count = @COUNT person
+person_count += @COUNT people
 ```
 
 The first line is singular, the second is plural. Masque picks the right one
@@ -83,14 +83,17 @@ based on the number.
 
 ### Numbers in Text
 
-Use `@count` (or any `@name`) to insert a number into your translation:
+Use `@NAME` (uppercase) to insert a dynamic value into your translation:
 
 ```
-item_count = @count item(s)
-error_count = @count error(s)
+item_count = @COUNT item(s)
+error_count = @ERRORS error(s)
+welcome = Hello, @USERNAME
 ```
 
-Masque replaces `@count` with the actual number at display time.
+Masque replaces `@COUNT`, `@ERRORS`, `@USERNAME`, etc. with actual values
+at display time. Variable names are always uppercase to distinguish them
+from translation key references (which are lowercase `@key`).
 
 ## Installing a Translation
 

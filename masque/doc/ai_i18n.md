@@ -96,9 +96,9 @@ save = Save
 **Regular plurals** — use `(s)` suffix. The engine handles singular/plural:
 
 ```i18n
-item_count = @count item(s)
-file_count = @count file(s)
-error_count = @count error(s)
+item_count = @COUNT item(s)
+file_count = @COUNT file(s)
+error_count = @COUNT error(s)
 ```
 
 Produces: "1 item" / "5 items", "1 file" / "3 files".
@@ -106,10 +106,10 @@ Produces: "1 item" / "5 items", "1 file" / "3 files".
 **Irregular plurals** — use `+=` for the plural form:
 
 ```i18n
-person_count = @count person
-person_count += @count people
-child_count = @count child
-child_count += @count children
+person_count = @COUNT person
+person_count += @COUNT people
+child_count = @COUNT child
+child_count += @COUNT children
 ```
 
 First line is singular (stored as `key`). Second line is plural (stored
@@ -117,15 +117,27 @@ as `key+`). Both use the same key — the engine picks based on count.
 
 ### Interpolation
 
-Use `@name` to insert dynamic values:
+Use `@NAME` (uppercase) to insert dynamic values:
 
 ```i18n
-item_count = @count item(s)
-welcome_message = Hello, @username
+item_count = @COUNT item(s)
+welcome_message = Hello, @USERNAME
 ```
 
-The engine replaces `@count`, `@username`, etc. with actual values at
-display time. Names can be anything — `@count`, `@name`, `@total`, etc.
+The engine replaces `@COUNT`, `@USERNAME`, etc. with actual values at
+display time. Names must be uppercase to distinguish them from translation
+key references.
+
+**Two `@` phases — don't confuse them:**
+
+| Phase | Syntax | Resolved by | Example |
+|-------|--------|-------------|---------|
+| 1. Translation | `@key` (lowercase) | masqued (compile-time) | `text(@cancel)` → "Cancel" |
+| 2. Interpolation | `@VAR` (uppercase) | facade (runtime) | `"@COUNT items"` → "5 items" |
+
+Translation keys are lowercase (`@cancel`, `@save`). Variable placeholders
+are uppercase (`@COUNT`, `@USERNAME`). This avoids ambiguity: a translation
+value like `@COUNT item(s)` won't be mistaken for a translation key reference.
 
 ### Escape Characters
 
@@ -246,7 +258,8 @@ Before committing an `.i18n` file, verify:
 - [ ] All keys are from the reference list above (or clearly intentional additions)
 - [ ] No empty values — every key has a non-empty translation
 - [ ] Plural entries have both `key` and `key +=` lines
-- [ ] `@` variables in values match what apps send (check `@count`, `@name`, etc.)
+- [ ] `@UPPERCASE` variables in values match what apps send (check `@COUNT`, `@NAME`, etc.)
+- [ ] No lowercase `@key` in translation values (those are translation references, not variables)
 - [ ] Locale values are appropriate for the language/region
 
 ## Import Pipeline
@@ -430,9 +443,9 @@ error = Erreur
 warning = Avertissement
 
 # Plurals
-item_count = @count élément(s)
-file_count = @count fichier(s)
-error_count = @count erreur(s)
-person_count = @count personne
-person_count += @count personnes
+item_count = @COUNT élément(s)
+file_count = @COUNT fichier(s)
+error_count = @COUNT erreur(s)
+person_count = @COUNT personne
+person_count += @COUNT personnes
 ```
