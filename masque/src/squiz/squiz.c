@@ -1,6 +1,7 @@
 /* squiz.c */
 /* One-shot masque runtime: parse blueprint, spawn facade, spawn logic, bridge */
 
+#define _POSIX_C_SOURCE 200809L
 #define MASQUE_LOG_FILE
 #include "../log.h"
 #include "../com/ipc.h"
@@ -17,6 +18,8 @@
 #include <spawn.h>
 #include <poll.h>
 #include <errno.h>
+#include <dirent.h>
+#include <sys/stat.h>
 
 extern char **environ;
 
@@ -56,6 +59,183 @@ static char *read_str(const uint8_t *payload, uint16_t len, uint16_t *off) {
 	s[slen] = '\0';
 	*off += slen;
 	return s;
+}
+
+/* --- File-based i18n lookup (no DB needed) --- */
+
+#define I18N_MAX_KEY 256
+#define I18N_MAX_VAL 2048
+
+typedef struct {
+	char **keys;
+	char **values;
+	uint32_t count;
+	uint32_t cap;
+} i18n_map_t;
+
+static void i18n_map_init(i18n_map_t *m) {
+	m->keys = NULL;
+	m->values = NULL;
+	m->count = 0;
+	m->cap = 0;
+}
+
+static void i18n_map_add(i18n_map_t *m, const char *key, const char *val) {
+	if (m->count >= m->cap) {
+		uint32_t cap = m->cap ? m->cap * 2 : 16;
+		char **kk = realloc(m->keys, cap * sizeof(char *));
+		char **vv = realloc(m->values, cap * sizeof(char *));
+		if (!kk || !vv) { free(kk); free(vv); return; }
+		m->keys = kk;
+		m->values = vv;
+		m->cap = cap;
+	}
+	m->keys[m->count] = strdup(key);
+	m->values[m->count] = strdup(val);
+	m->count++;
+}
+
+static const char *i18n_map_lookup(const i18n_map_t *m, const char *key) {
+	for (uint32_t i = 0; i < m->count; i++) {
+		if (strcmp(m->keys[i], key) == 0)
+			return m->values[i];
+	}
+	return NULL;
+}
+
+static void i18n_map_free(i18n_map_t *m) {
+	for (uint32_t i = 0; i < m->count; i++) {
+		free(m->keys[i]);
+		free(m->values[i]);
+	}
+	free(m->keys);
+	free(m->values);
+}
+
+/* TranslationLookupFn-compatible wrapper for i18n_map_t */
+static const char *i18n_file_lookup(const char *source_lang, const char *target_lang,
+                                    const char *string, void *ud) {
+	(void)source_lang; (void)target_lang;
+	const i18n_map_t *m = (const i18n_map_t *)ud;
+	return i18n_map_lookup(m, string);
+}
+
+/* Parse a .i18n file into an i18n_map_t. Format:
+ * [translations]
+ * key = value
+ * key += plural_value   (stored as "key+" → value)
+ * Lines starting with # are comments.
+ */
+static int i18n_load_file(i18n_map_t *m, const char *path) {
+	FILE *f = fopen(path, "r");
+	if (!f) return -1;
+
+	char line[4096];
+	int section = -1;
+	int count = 0;
+
+	while (fgets(line, sizeof(line), f)) {
+		char *p = line;
+		while (*p && (*p == ' ' || *p == '\t')) p++;
+		if (*p == '\0' || *p == '#') continue;
+
+		if (*p == '[') {
+			if (strstr(p, "[translations]")) section = 1;
+			else if (strstr(p, "[locale]")) section = 0;
+			continue;
+		}
+
+		if (section != 1) continue;
+
+		/* Find += first (plural), then = */
+		const char *plus_eq = strstr(p, "+=");
+		const char *eq = strchr(p, '=');
+		const char *op = NULL;
+		int is_plural = 0;
+
+		if (plus_eq && (!eq || plus_eq < eq)) {
+			op = plus_eq;
+			is_plural = 1;
+		} else if (eq) {
+			op = eq;
+			is_plural = 0;
+		} else {
+			continue;
+		}
+
+		/* Extract key */
+		int klen = (int)(op - p);
+		while (klen > 0 && (p[klen-1] == ' ' || p[klen-1] == '\t')) klen--;
+		if (klen <= 0 || klen >= I18N_MAX_KEY) continue;
+
+		char key[I18N_MAX_KEY];
+		memcpy(key, p, klen);
+		if (is_plural) key[klen++] = '+';
+		key[klen] = '\0';
+
+		/* Extract value */
+		const char *val = op + (is_plural ? 2 : 1);
+		while (*val == ' ' || *val == '\t') val++;
+		int vlen = (int)strlen(val);
+		while (vlen > 0 && (val[vlen-1] == '\n' || val[vlen-1] == '\r'
+		      || val[vlen-1] == ' ' || val[vlen-1] == '\t')) vlen--;
+		if (vlen <= 0 || vlen >= I18N_MAX_VAL) continue;
+
+		char value[I18N_MAX_VAL];
+		memcpy(value, val, vlen);
+		value[vlen] = '\0';
+
+		i18n_map_add(m, key, value);
+		count++;
+	}
+
+	fclose(f);
+	return count;
+}
+
+/* Scan ~/.masque/styles/ for .masque-kv files and print to stderr */
+static void show_stylesheets(void) {
+	const char *home = getenv("HOME");
+	if (!home) { fprintf(stderr, "no HOME set\n"); return; }
+
+	char styles_dir[1024];
+	snprintf(styles_dir, sizeof(styles_dir), "%s/.masque/styles", home);
+
+	DIR *d = opendir(styles_dir);
+	if (!d) {
+		fprintf(stderr, "no stylesheets found at %s/\n", styles_dir);
+		return;
+	}
+
+	int found = 0;
+	struct dirent *ent;
+	char path[2048];
+
+	while ((ent = readdir(d)) != NULL) {
+		if (ent->d_name[0] == '.') continue;
+
+		/* Check if it's a directory (dialect) */
+		snprintf(path, sizeof(path), "%s/%s", styles_dir, ent->d_name);
+		struct stat st;
+				if (stat(path, &st) != 0 || !S_ISDIR(st.st_mode)) continue;
+
+		/* Scan for stylesheet files in dialect subdir */
+		DIR *dd = opendir(path);
+		if (!dd) continue;
+
+		struct dirent *file;
+		while ((file = readdir(dd)) != NULL) {
+			if (file->d_name[0] == '.') continue;
+			fprintf(stderr, "  %s/%s/%s\n", styles_dir, ent->d_name, file->d_name);
+			found++;
+		}
+		closedir(dd);
+	}
+
+	closedir(d);
+
+	if (!found)
+		fprintf(stderr, "no .masque-kv files found in %s/\n", styles_dir);
 }
 
 /* --- Message builder --- */
@@ -144,8 +324,10 @@ static char *read_file(const char *path, uint32_t *out_len) {
 
 static void usage(const char *prog) {
 	fprintf(stderr,
-		"usage: %s -f <facade> -b <blueprint.masque> [-l <logic>] [-s <style.masque-kv>] [-t <timeout_ms>] [-r] [-v] [-- <logic-args...>]\n"
-		"  -v  verbose: show log output on stderr\n",
+		"usage: %s -f <facade> -b <blueprint.masque> [-l <logic>] [-s <style.masque-kv>] [-i <lang>] [-t <timeout_ms>] [-r] [-v] [--lint] [--show-stylesheets] [-- <logic-args...>]\n"
+		"  -i <lang>       language for i18n (loads ~/.masque/i18n/<lang>.i18n)\n"
+		"  --show-stylesheets  list available .masque-kv stylesheets\n"
+		"  -v              verbose: show log output on stderr\n",
 		prog);
 }
 
@@ -168,10 +350,12 @@ int main(int argc, char **argv) {
 	const char *blueprint_path = NULL;
 	const char *logic_path = NULL;
 	const char *style_path = NULL;
+	const char *i18n_lang = NULL;
 	int timeout_ms = -1;
 	int lint_only = 0;
 	int report = 0;
 	int verbose = 0;
+	int show_styles = 0;
 	int logic_argc = 0;
 	char **logic_argv = NULL;
 
@@ -189,14 +373,18 @@ int main(int argc, char **argv) {
 			blueprint_path = argv[++i];
 		} else if (strcmp(argv[i], "-l") == 0 && i + 1 < argc) {
 			logic_path = argv[++i];
-		} else if (strcmp(argv[i], "-s") == 0 && i + 1 < argc) {
+		} else 		if (strcmp(argv[i], "-s") == 0 && i + 1 < argc) {
 			style_path = argv[++i];
+		} else if (strcmp(argv[i], "-i") == 0 && i + 1 < argc) {
+			i18n_lang = argv[++i];
 		} else if (strcmp(argv[i], "-t") == 0 && i + 1 < argc) {
 			timeout_ms = atoi(argv[++i]);
 		} else if (strcmp(argv[i], "-r") == 0) {
 			report = 1;
 		} else if (strcmp(argv[i], "--lint") == 0) {
 			lint_only = 1;
+		} else if (strcmp(argv[i], "--show-stylesheets") == 0) {
+			show_styles = 1;
 		} else if (strcmp(argv[i], "--") == 0) {
 			logic_sep = 1;
 		} else if (strcmp(argv[i], "-h") == 0 || strcmp(argv[i], "--help") == 0) {
@@ -207,6 +395,12 @@ int main(int argc, char **argv) {
 			usage(argv[0]);
 			return 1;
 		}
+	}
+
+	/* Show stylesheets and exit */
+	if (show_styles) {
+		show_stylesheets();
+		return 0;
 	}
 
 	if (!facade_path || !blueprint_path) {
@@ -273,6 +467,28 @@ int main(int argc, char **argv) {
 		}
 	}
 	masque_error_free(warnings);
+
+	/* Translate: resolve @key references from .i18n files or Blueprint maps */
+	i18n_map_t i18n_map;
+	i18n_map_init(&i18n_map);
+	if (i18n_lang) {
+		char i18n_path[512];
+		const char *home = getenv("HOME");
+		if (home) {
+			snprintf(i18n_path, sizeof(i18n_path), "%s/.masque/i18n/%s.i18n", home, i18n_lang);
+			int n = i18n_load_file(&i18n_map, i18n_path);
+			if (n > 0)
+				log_info("i18n: loaded %d entries from %s", n, i18n_path);
+			else
+				log_info("i18n: no entries from %s", i18n_path);
+		}
+	}
+	/* Always run masque_translate — resolves Blueprint Translate[...] blocks
+	   even without external i18n files (lookup=NULL means Blueprint-only) */
+	masque_translate(tree, "en", i18n_lang ? i18n_lang : "en",
+	                 i18n_map.count > 0 ? i18n_file_lookup : NULL,
+	                 i18n_map.count > 0 ? &i18n_map : NULL);
+	i18n_map_free(&i18n_map);
 
 	/* Emit */
 	MasqueStream stream = masque_emit(tree);
@@ -423,7 +639,16 @@ int main(int argc, char **argv) {
 		sq_buf_t msg = sq_begin(MSG_NEW_SURFACE, 1);
 		sq_append_u8(&msg, style_text ? 1 : 0);
 		if (style_text) {
-			sq_append_u8(&msg, STYLE_DIALECT_MASQUE_KV);
+			/* Detect dialect from file extension */
+			uint8_t dialect = STYLE_DIALECT_MASQUE_KV;
+			if (style_path) {
+				const char *ext = strrchr(style_path, '.');
+				if (ext && strcmp(ext, ".css") == 0)
+					dialect = STYLE_DIALECT_CSS;
+				else if (ext && strcmp(ext, ".qss") == 0)
+					dialect = STYLE_DIALECT_QSS;
+			}
+			sq_append_u8(&msg, dialect);
 			sq_append_u32(&msg, style_len);
 			sq_append_raw(&msg, style_text, style_len);
 		}
@@ -443,7 +668,9 @@ int main(int argc, char **argv) {
 	if (!logic_path) {
 		log_info("preview mode — waiting for facade");
 		int face_fd = ipc_server_get_event_fd(face_srv);
-		while (g_running) {
+		int preview_ms = timeout_ms > 0 ? timeout_ms : 5000;  /* default 5s */
+		int elapsed = 0;
+		while (g_running && elapsed < preview_ms) {
 			int status;
 			pid_t p = waitpid(g_facade_pid, &status, WNOHANG);
 			if (p > 0) {
@@ -452,6 +679,7 @@ int main(int argc, char **argv) {
 			}
 			struct pollfd pfd = { .fd = face_fd, .events = POLLIN };
 			int n = poll(&pfd, 1, 50);
+			elapsed += 50;
 			if (n > 0 && (pfd.revents & POLLIN)) {
 				ipc_event_t *evt = ipc_server_read_event(face_srv);
 				if (evt) {
@@ -464,6 +692,8 @@ int main(int argc, char **argv) {
 				}
 			}
 		}
+		if (elapsed >= preview_ms)
+			log_info("preview timeout after %dms", preview_ms);
 		goto cleanup;
 	}
 
