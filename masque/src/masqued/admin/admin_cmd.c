@@ -4,6 +4,7 @@
 #include "admin.h"
 #include "../internal.h"
 #include "../../log.h"
+#include "../../sha256.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -42,8 +43,12 @@ static int handle_add_blueprint(masqued_t *m, int handle,
 		return -1;
 	}
 
-	int rc = store_blueprint_add(m->store, logic, name, path, "en");
+	/* Compute checksum of the file at path */
+	char *checksum = sha256_file(path);
+
+	int rc = store_blueprint_add(m->store, logic, name, path, checksum, NULL);
 	free((char *)logic); free((char *)name); free((char *)path);
+	free(checksum);
 
 	if (rc != 0) {
 		send_ack(m, handle, 0, "failed to add blueprint");
@@ -98,7 +103,8 @@ static int handle_save_blueprint(masqued_t *m, int handle,
 	}
 
 	int rc = store_blueprint_save(m->store, logic, name, text,
-	                              m->config ? m->config->blueprint_dir : NULL);
+	                              m->config ? m->config->blueprint_dir : NULL,
+	                              NULL);
 	free((char *)logic); free((char *)name); free((char *)text);
 
 	if (rc != 0) {

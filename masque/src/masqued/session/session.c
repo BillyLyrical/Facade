@@ -385,7 +385,6 @@ static int resolve_and_send_surface(masqued_t *m, masque_session_t *s,
 	/* i18n translate */
 	masque_i18n_t *i18n = i18n_create(m->store);
 	if (i18n) {
-		const char *bp_dir = m->config ? m->config->blueprint_dir : NULL;
 		const char *lang = bp_pref_get(bp_dir, s->app_identity,
 		                               m->store, f->face_type, "language");
 		if (lang && lang[0]) {
@@ -417,7 +416,6 @@ static int resolve_and_send_surface(masqued_t *m, masque_session_t *s,
 	char *style_text = NULL;
 	uint32_t style_len = 0;
 
-	const char *bp_dir = m->config ? m->config->blueprint_dir : NULL;
 	const char *global_style = (m->config && m->config->facade_style &&
 	                            m->config->facade_style[0]) ? m->config->facade_style : NULL;
 

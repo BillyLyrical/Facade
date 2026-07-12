@@ -8,7 +8,7 @@ CFLAGS  += -I../.. -I$(NNG_DIR)/include
 
 all: blueprint.o
 
-blueprint.o: blueprint.c blueprint.h ../store/store.h
+blueprint.o: blueprint.c blueprint.h ../store/store.h ../../sha256.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:

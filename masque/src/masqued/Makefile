@@ -19,7 +19,7 @@ $(BIN): $(OBJS) ../config/config.o store/store.o parse/parser.o parse/validate.o
 masqued.o: masqued.c masqued.h internal.h ../log.h ../config/config.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
-session/session.o: session/session.c session/session.h ../masqued.h ../internal.h ../log.h ../parse/parser.h ../i18n/i18n.h ../blueprint/blueprint.h
+session/session.o: session/session.c session/session.h masqued.h internal.h ../log.h parse/parser.h i18n/i18n.h blueprint/blueprint.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 admin/admin_cmd.o: admin/admin_cmd.c admin/admin.h masqued.h internal.h ../log.h

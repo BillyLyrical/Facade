@@ -10,14 +10,18 @@ masque_store_t *store_open(const char *db_path);
 void            store_close(masque_store_t *s);
 
 /* Blueprints */
-int store_blueprint_add(masque_store_t *s, const char *logic_name,
-                        const char *name, const char *path, const char *lang);
-int store_blueprint_remove(masque_store_t *s, const char *logic_name, const char *name);
+int store_blueprint_add(masque_store_t *s, const char *app_identity,
+                        const char *bp_name, const char *file_path,
+                        const char *checksum, const char *facade);
+int store_blueprint_remove(masque_store_t *s, const char *app_identity,
+                           const char *bp_name);
 int store_blueprint_count(masque_store_t *s);
-int store_blueprint_get(masque_store_t *s, const char *logic_name,
-                        const char *name, char *path_out, int path_cap);
-int store_blueprint_save(masque_store_t *s, const char *logic_name,
-                         const char *name, const char *text, const char *bp_dir);
+int store_blueprint_get(masque_store_t *s, const char *app_identity,
+                        const char *bp_name, char *path_out, int path_cap,
+                        char *checksum_out, int checksum_cap);
+int store_blueprint_save(masque_store_t *s, const char *app_identity,
+                         const char *bp_name, const char *text,
+                         const char *bp_dir, const char *facade);
 
 /* Facades */
 int store_facade_add(masque_store_t *s, const char *id, const char *path,

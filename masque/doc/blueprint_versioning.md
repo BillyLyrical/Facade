@@ -216,8 +216,14 @@ under the app's identity. The app never controls where files are written.
 9. Groucho shows identity-based blueprint listings
 10. Pin and facade override UI
 
-### Phase 5: Future
+### Phase 5: Checksum and Migration ✅
 
-11. Add checksum verification on resolution
-12. Remove old `logic_name`-based DB entries (migration)
-13. Migrate to SHA256 if FNV-1a collisions become a concern
+11. SHA256 checksum computed at resolution time (`sha256.h`)
+12. DB `blueprints` table migrated: `app_identity`, `bp_name`, `file_path`, `checksum`, `facade`, `updated_at`
+13. `bp_resolve()` verifies checksum, re-reads and updates on mismatch
+14. `store_blueprint_save()` computes checksum when writing files
+15. Old `logic_name`-based entries migrated to `app_identity`-based
+
+### Phase 6: Future
+
+16. Migrate to SHA256 if FNV-1a collisions become a concern

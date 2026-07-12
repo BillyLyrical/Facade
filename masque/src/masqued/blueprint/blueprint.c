@@ -4,6 +4,8 @@
 #define _POSIX_C_SOURCE 200809L
 #include "blueprint.h"
 #include "../../log.h"
+#include "../../sha256.h"
+#include "../../com/wire.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -114,12 +116,25 @@ char *bp_resolve(masque_store_t *store, const char *blueprint_dir,
 
 	if (!bp_name || !app_identity) return NULL;
 
-	/* 2. DB pin — (app_identity, bp_name) → file path → read file */
+	/* 2. DB pin — (app_identity, bp_name) → file path → read file, verify checksum */
 	char bp_path[4096];
+	char bp_checksum[65] = {0};
 	if (store_blueprint_get(store, app_identity, bp_name,
-	                        bp_path, sizeof(bp_path)) == 0) {
+	                        bp_path, sizeof(bp_path),
+	                        bp_checksum, sizeof(bp_checksum)) != 0) {
 		char *text = read_file(bp_path);
 		if (text) {
+			/* Verify checksum — re-read and update if file changed on disk */
+			if (bp_checksum[0]) {
+				char *disk_cs = sha256_hex(text, strlen(text));
+				if (disk_cs && strcmp(disk_cs, bp_checksum) != 0) {
+					log_warn("BLUEPRINT: checksum mismatch for '%s': DB=%s disk=%s, updating",
+					         bp_name, bp_checksum, disk_cs);
+					store_blueprint_add(store, app_identity, bp_name,
+					                    bp_path, disk_cs, NULL);
+				}
+				free(disk_cs);
+			}
 			log_debug("BLUEPRINT: resolved '%s' from DB pin: %s", bp_name, bp_path);
 			return text;
 		}

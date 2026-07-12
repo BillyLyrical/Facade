@@ -4,11 +4,26 @@
 #define _POSIX_C_SOURCE 200809L
 #include "store.h"
 #include "../../log.h"
+#include "../../sha256.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
 #include <sqlite3.h>
+
+/* Create directory recursively (like mkdir -p) */
+static void mkdir_p(const char *path) {
+	char tmp[1024];
+	snprintf(tmp, sizeof(tmp), "%s", path);
+	for (char *p = tmp + 1; *p; p++) {
+		if (*p == '/') {
+			*p = '\0';
+			mkdir(tmp, 0755);
+			*p = '/';
+		}
+	}
+	mkdir(tmp, 0755);
+}
 
 struct masque_store {
 	sqlite3 *db;
@@ -40,15 +55,52 @@ masque_store_t *store_open(const char *db_path) {
 	exec_sql(s->db, "PRAGMA journal_mode=WAL");
 	exec_sql(s->db, "PRAGMA foreign_keys=ON");
 
+	/* Blueprints: new schema with app_identity + checksum */
 	exec_sql(s->db,
-		"CREATE TABLE IF NOT EXISTS blueprints ("
-		"  logic_name TEXT NOT NULL,"
-		"  name TEXT NOT NULL,"
-		"  path TEXT NOT NULL,"
-		"  source_lang TEXT DEFAULT 'en',"
+		"CREATE TABLE IF NOT EXISTS _blueprints_new ("
+		"  app_identity TEXT NOT NULL,"
+		"  bp_name TEXT NOT NULL,"
+		"  file_path TEXT NOT NULL,"
+		"  checksum TEXT,"
+		"  facade TEXT,"
 		"  created_at TEXT DEFAULT (datetime('now')),"
-		"  PRIMARY KEY (logic_name, name)"
+		"  updated_at TEXT DEFAULT (datetime('now')),"
+		"  PRIMARY KEY (app_identity, bp_name)"
 		")");
+	{
+		sqlite3_stmt *chk;
+		int has_old = 0;
+		if (sqlite3_prepare_v2(s->db,
+			"SELECT name FROM sqlite_master "
+			"WHERE type='table' AND name='blueprints'", -1, &chk, NULL) == SQLITE_OK) {
+			if (sqlite3_step(chk) == SQLITE_ROW) has_old = 1;
+			sqlite3_finalize(chk);
+		}
+		if (has_old) {
+			/* Check if old table has the old schema (logic_name column) */
+			sqlite3_stmt *col;
+			int has_logic_name = 0;
+			if (sqlite3_prepare_v2(s->db,
+				"PRAGMA table_info(blueprints)", -1, &col, NULL) == SQLITE_OK) {
+				while (sqlite3_step(col) == SQLITE_ROW) {
+					const char *cname = (const char *)sqlite3_column_text(col, 1);
+					if (cname && strcmp(cname, "logic_name") == 0) has_logic_name = 1;
+				}
+				sqlite3_finalize(col);
+			}
+			if (has_logic_name) {
+				/* Old schema: migrate data — logic_name becomes app_identity, path becomes file_path */
+				exec_sql(s->db,
+					"INSERT OR REPLACE INTO _blueprints_new "
+					"(app_identity, bp_name, file_path, created_at) "
+					"SELECT logic_name, name, path, created_at FROM blueprints");
+				exec_sql(s->db, "DROP TABLE blueprints");
+			} else {
+				exec_sql(s->db, "DROP TABLE blueprints");
+			}
+		}
+		exec_sql(s->db, "ALTER TABLE _blueprints_new RENAME TO blueprints");
+	}
 
 	exec_sql(s->db,
 		"CREATE TABLE IF NOT EXISTS facades ("
@@ -231,29 +283,34 @@ void store_close(masque_store_t *s) {
 
 /* --- Blueprints --- */
 
-int store_blueprint_add(masque_store_t *s, const char *logic_name,
-                        const char *name, const char *path, const char *lang) {
+int store_blueprint_add(masque_store_t *s, const char *app_identity,
+                        const char *bp_name, const char *file_path,
+                        const char *checksum, const char *facade) {
 	sqlite3_stmt *stmt;
 	int rc = sqlite3_prepare_v2(s->db,
-		"INSERT OR REPLACE INTO blueprints (logic_name, name, path, source_lang) "
-		"VALUES (?, ?, ?, ?)", -1, &stmt, NULL);
+		"INSERT OR REPLACE INTO blueprints "
+		"(app_identity, bp_name, file_path, checksum, facade, updated_at) "
+		"VALUES (?, ?, ?, ?, ?, datetime('now'))", -1, &stmt, NULL);
 	if (rc != SQLITE_OK) return -1;
-	sqlite3_bind_text(stmt, 1, logic_name, -1, SQLITE_STATIC);
-	sqlite3_bind_text(stmt, 2, name, -1, SQLITE_STATIC);
-	sqlite3_bind_text(stmt, 3, path, -1, SQLITE_STATIC);
-	sqlite3_bind_text(stmt, 4, lang ? lang : "en", -1, SQLITE_STATIC);
+	sqlite3_bind_text(stmt, 1, app_identity, -1, SQLITE_STATIC);
+	sqlite3_bind_text(stmt, 2, bp_name, -1, SQLITE_STATIC);
+	sqlite3_bind_text(stmt, 3, file_path, -1, SQLITE_STATIC);
+	sqlite3_bind_text(stmt, 4, checksum, -1, SQLITE_STATIC);
+	sqlite3_bind_text(stmt, 5, facade, -1, SQLITE_STATIC);
 	rc = sqlite3_step(stmt);
 	sqlite3_finalize(stmt);
 	return rc == SQLITE_DONE ? 0 : -1;
 }
 
-int store_blueprint_remove(masque_store_t *s, const char *logic_name, const char *name) {
+int store_blueprint_remove(masque_store_t *s, const char *app_identity,
+                           const char *bp_name) {
 	sqlite3_stmt *stmt;
 	int rc = sqlite3_prepare_v2(s->db,
-		"DELETE FROM blueprints WHERE logic_name = ? AND name = ?", -1, &stmt, NULL);
+		"DELETE FROM blueprints WHERE app_identity = ? AND bp_name = ?",
+		-1, &stmt, NULL);
 	if (rc != SQLITE_OK) return -1;
-	sqlite3_bind_text(stmt, 1, logic_name, -1, SQLITE_STATIC);
-	sqlite3_bind_text(stmt, 2, name, -1, SQLITE_STATIC);
+	sqlite3_bind_text(stmt, 1, app_identity, -1, SQLITE_STATIC);
+	sqlite3_bind_text(stmt, 2, bp_name, -1, SQLITE_STATIC);
 	rc = sqlite3_step(stmt);
 	sqlite3_finalize(stmt);
 	return rc == SQLITE_DONE ? 0 : -1;
@@ -270,37 +327,39 @@ int store_blueprint_count(masque_store_t *s) {
 	return count;
 }
 
-int store_blueprint_get(masque_store_t *s, const char *logic_name,
-                        const char *name, char *path_out, int path_cap) {
+int store_blueprint_get(masque_store_t *s, const char *app_identity,
+                        const char *bp_name, char *path_out, int path_cap,
+                        char *checksum_out, int checksum_cap) {
 	sqlite3_stmt *stmt;
 	int rc = sqlite3_prepare_v2(s->db,
-		"SELECT path FROM blueprints WHERE logic_name = ? AND name = ?", -1, &stmt, NULL);
+		"SELECT file_path, checksum FROM blueprints "
+		"WHERE app_identity = ? AND bp_name = ?", -1, &stmt, NULL);
 	if (rc != SQLITE_OK) return -1;
-	sqlite3_bind_text(stmt, 1, logic_name, -1, SQLITE_STATIC);
-	sqlite3_bind_text(stmt, 2, name, -1, SQLITE_STATIC);
+	sqlite3_bind_text(stmt, 1, app_identity, -1, SQLITE_STATIC);
+	sqlite3_bind_text(stmt, 2, bp_name, -1, SQLITE_STATIC);
 	int found = 0;
 	if (sqlite3_step(stmt) == SQLITE_ROW) {
 		const char *path = (const char *)sqlite3_column_text(stmt, 0);
-		if (path && path_out) {
-			strncpy(path_out, path, path_cap - 1);
-			path_out[path_cap - 1] = '\0';
-		}
+		const char *cs = (const char *)sqlite3_column_text(stmt, 1);
+		if (path && path_out) { strncpy(path_out, path, path_cap - 1); path_out[path_cap - 1] = '\0'; }
+		if (cs && checksum_out) { strncpy(checksum_out, cs, checksum_cap - 1); checksum_out[checksum_cap - 1] = '\0'; }
 		found = 1;
 	}
 	sqlite3_finalize(stmt);
 	return found;
 }
 
-int store_blueprint_save(masque_store_t *s, const char *logic_name,
-                         const char *name, const char *text, const char *bp_dir) {
+int store_blueprint_save(masque_store_t *s, const char *app_identity,
+                         const char *bp_name, const char *text,
+                         const char *bp_dir, const char *facade) {
 	char dir[512];
-	snprintf(dir, sizeof(dir), "%s/%s/blueprints", bp_dir, logic_name);
+	snprintf(dir, sizeof(dir), "%s/%s/blueprints", bp_dir, app_identity);
 
 	/* Create directory if it doesn't exist */
-	mkdir(dir, 0755);
+	mkdir_p(dir);
 
 	char path[512];
-	snprintf(path, sizeof(path), "%s/%s.masque", dir, name);
+	snprintf(path, sizeof(path), "%s/%s.masque", dir, bp_name);
 
 	FILE *f = fopen(path, "r");
 	if (f) {
@@ -313,7 +372,11 @@ int store_blueprint_save(masque_store_t *s, const char *logic_name,
 		fclose(f);
 	}
 
-	return store_blueprint_add(s, logic_name, name, path, "en");
+	/* Compute checksum of the text */
+	char *checksum = sha256_hex(text, strlen(text));
+	int rc = store_blueprint_add(s, app_identity, bp_name, path, checksum, facade);
+	free(checksum);
+	return rc;
 }
 
 /* --- Facades --- */
@@ -610,16 +673,16 @@ int store_i18n_import_file(masque_store_t *s, const char *path,
 
 	while (fgets(line, sizeof(line), f)) {
 		/* Trim leading whitespace */
-		char *s = line;
-		while (*s && (*s == ' ' || *s == '\t')) s++;
-		if (*s == '\0' || *s == '#') continue;
+		char *ln = line;
+		while (*ln && (*ln == ' ' || *ln == '\t')) ln++;
+		if (*ln == '\0' || *ln == '#') continue;
 
 		/* Section header [lang] */
-		if (*s == '[') {
-			char *end = strchr(s, ']');
+		if (*ln == '[') {
+			char *end = strchr(ln, ']');
 			if (end) {
 				*end = '\0';
-				strncpy(section, s + 1, sizeof(section) - 1);
+				strncpy(section, ln + 1, sizeof(section) - 1);
 			}
 			continue;
 		}
@@ -628,11 +691,11 @@ int store_i18n_import_file(masque_store_t *s, const char *path,
 		if (!section[0]) continue;
 
 		/* key = value */
-		char *eq = strchr(s, '=');
+		char *eq = strchr(ln, '=');
 		if (!eq) continue;
 
 		*eq = '\0';
-		char *key = s;
+		char *key = ln;
 		char *val = eq + 1;
 
 		/* Trim key */
@@ -740,7 +803,7 @@ static int bp_cb(void *arg, int argc, char **argv, char **col) {
 void store_blueprint_foreach(masque_store_t *s, bp_foreach_fn fn, void *ud) {
 	struct bp_ctx ctx = { .fn = fn, .ud = ud };
 	char *err = NULL;
-	sqlite3_exec(s->db, "SELECT logic_name, name, path FROM blueprints",
+	sqlite3_exec(s->db, "SELECT app_identity, bp_name, file_path FROM blueprints",
 	             bp_cb, &ctx, &err);
 	if (err) { log_error("store: blueprint_foreach: %s", err); sqlite3_free(err); }
 }
