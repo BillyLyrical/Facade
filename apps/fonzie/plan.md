@@ -47,13 +47,16 @@ apps/fonzie/
 ## Status
 
 v0.1:
-- [ ] Blueprint with 9 type ComboBoxes
-- [ ] Font directory add/remove
-- [ ] Store font_types DB schema
-- [ ] Store set/get/remove operations
-- [ ] Basic signal handling
+- [x] Blueprint with 9 type ComboBoxes
+- [x] Font directory add/remove
+- [x] Store font_types DB schema
+- [x] Store set/get/remove operations
+- [x] Basic signal handling
 
-v0.2 (planned):
-- [ ] Font scanning via fontconfig
-- [ ] Preview rendering via ImageMagick
-- [ ] Apply/reset from DB
+v0.2:
+- [x] Font scanning via fontconfig
+- [x] Preview rendering via ImageMagick (MagickWand C API)
+- [x] Apply/reset from DB
+- [x] XDG cache (`~/.cache/fonzie/fonts.cache`, 24h TTL)
+- [x] 128 fonts/type cap (prevents X11 flood over ssh -X)
+- [x] Preview image cache (`~/.cache/fonzie/font_previews/`, sanitized filenames)

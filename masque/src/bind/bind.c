@@ -816,6 +816,10 @@ int masque_bind_poll(masque_bind_t *b, int timeout_ms) {
 		nfds++;
 	}
 
+	/* EINTR: poll() returns -1 with errno=4 when a signal is delivered
+	 * (SIGTERM/SIGINT, child reaping, X11 events). Without this check the
+	 * raw -1 propagates as MASQUE_BIND_ERR_CONN and the app exits.
+	 * This has bitten fonzie, countdown, and any app with signal handlers. */
 	int n = poll(fds, nfds, timeout_ms);
 	if (n < 0) {
 		if (errno == EINTR) return 0;
@@ -825,13 +829,15 @@ int masque_bind_poll(masque_bind_t *b, int timeout_ms) {
 
 	int result = 0;
 
-	/* Process BIND events */
+	/* Check POLLHUP/POLLERR in addition to POLLIN.
+	 * A hung-up connection has no data but poll() won't signal POLLIN.
+	 * Without this, dead connections are never detected — the app spins
+	 * forever in poll() returning 0. */
 	if (fds[0].revents & (POLLIN | POLLHUP | POLLERR)) {
 		int rc = recv_one(b, b->conn);
 		if (rc < 0) result = rc;
 	}
 
-	/* Process FACE events */
 	if (nfds > 1 && (fds[1].revents & (POLLIN | POLLHUP | POLLERR))) {
 		int rc = recv_one(b, b->face_conn);
 		if (rc < 0) result = rc;

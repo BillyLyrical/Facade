@@ -1,91 +1,95 @@
-App[ Window[ title("fonzie — Font Selector") width(800) height(600) Box[ orientation("vertical")
+App[ Window[ title("fonzie — Font Selector") width(700) height(500) Box[ orientation("vertical")
 
-  Label[ text("fonzie v0.1") ]
+  Notebook[ Var[ bind("notebook_page") ]
 
-  Notebook[
+    Box[ text("Font Types") orientation("vertical") margin(10)
 
-    Box[ text("Fonts") orientation("vertical")
       Label[ text("Assign a font to each standard type") ]
-
-      # Font directory management
       Separator[]
-      Label[ text("Font Directories") ]
-      ComboBox[ name("font_dir_list") options("") tooltip("Configured font directories to scan") Var[ bind("font_dir_list") ] ]
+
       Box[ orientation("horizontal")
-        Entry[ name("font_dir_add") placeholder("/path/to/fonts") tooltip("Directory containing .ttf/.otf files") ]
-        Button[ text("Add") onclick("font_dir_add") tooltip("Add this directory to the scan list") ]
-        Button[ text("Remove") onclick("font_dir_remove") tooltip("Remove selected directory") ]
-        Button[ text("Rescan") onclick("font_rescan") tooltip("Re-scan all font directories") ]
+        Label[ text("sans") ]
+        Label[ text("Clean, modern") ]
+        Label[ name("sel_sans") text("--") Var[ bind("sel_sans") ] ]
+        Button[ text("Select") onclick("pick_sans") ]
       ]
-      Separator[]
-
-      # Font type list
-      ScrolledViewport[
-        Box[ orientation("vertical")
-
-          Box[ orientation("horizontal")
-            Label[ text("sans") width(60) ]
-            Label[ text("Clean, modern") width(200) ]
-            ComboBox[ name("font_sans") options("") tooltip("Select a sans font") Var[ bind("font_sans") ] ]
-          ]
-          Box[ orientation("horizontal")
-            Label[ text("serif") width(60) ]
-            Label[ text("Formal, documents") width(200) ]
-            ComboBox[ name("font_serif") options("") tooltip("Select a serif font") Var[ bind("font_serif") ] ]
-          ]
-          Box[ orientation("horizontal")
-            Label[ text("mono") width(60) ]
-            Label[ text("Monospace, code") width(200) ]
-            ComboBox[ name("font_mono") options("") tooltip("Select a monospace font") Var[ bind("font_mono") ] ]
-          ]
-          Box[ orientation("horizontal")
-            Label[ text("display") width(60) ]
-            Label[ text("Headlines, titles") width(200) ]
-            ComboBox[ name("font_display") options("") tooltip("Select a display font") Var[ bind("font_display") ] ]
-          ]
-          Box[ orientation("horizontal")
-            Label[ text("small") width(60) ]
-            Label[ text("Footnotes, captions") width(200) ]
-            ComboBox[ name("font_small") options("") tooltip("Select a small font") Var[ bind("font_small") ] ]
-          ]
-          Box[ orientation("horizontal")
-            Label[ text("cursive") width(60) ]
-            Label[ text("Script, handwriting") width(200) ]
-            ComboBox[ name("font_cursive") options("") tooltip("Select a cursive font") Var[ bind("font_cursive") ] ]
-          ]
-          Box[ orientation("horizontal")
-            Label[ text("led") width(60) ]
-            Label[ text("Digital displays") width(200) ]
-            ComboBox[ name("font_led") options("") tooltip("Select an LED font") Var[ bind("font_led") ] ]
-          ]
-          Box[ orientation("horizontal")
-            Label[ text("pixel") width(60) ]
-            Label[ text("Bitmap, retro") width(200) ]
-            ComboBox[ name("font_pixel") options("") tooltip("Select a pixel font") Var[ bind("font_pixel") ] ]
-          ]
-          Box[ orientation("horizontal")
-            Label[ text("system") width(60) ]
-            Label[ text("Platform default") width(200) ]
-            ComboBox[ name("font_system") options("") tooltip("Select a system font") Var[ bind("font_system") ] ]
-          ]
-
-        ]
-      ]
-
-      Separator[]
-      Label[ text("Preview") ]
-      Label[ text("Select a font type above to see its preview") ]
       Box[ orientation("horizontal")
-        Label[ text("Font:") width(50) ]
-        Label[ name("preview_name") text("") width(300) Var[ bind("preview_name") ] ]
+        Label[ text("serif") ]
+        Label[ text("Formal, documents") ]
+        Label[ name("sel_serif") text("--") Var[ bind("sel_serif") ] ]
+        Button[ text("Select") onclick("pick_serif") ]
       ]
-      Label[ text("AaBbCcDdEeFfGg 0123456789") width(400) Var[ bind("preview_text") ] ]
+      Box[ orientation("horizontal")
+        Label[ text("mono") ]
+        Label[ text("Monospace, code") ]
+        Label[ name("sel_mono") text("--") Var[ bind("sel_mono") ] ]
+        Button[ text("Select") onclick("pick_mono") ]
+      ]
+      Box[ orientation("horizontal")
+        Label[ text("display") ]
+        Label[ text("Headlines, titles") ]
+        Label[ name("sel_display") text("--") Var[ bind("sel_display") ] ]
+        Button[ text("Select") onclick("pick_display") ]
+      ]
+      Box[ orientation("horizontal")
+        Label[ text("small") ]
+        Label[ text("Footnotes, captions") ]
+        Label[ name("sel_small") text("--") Var[ bind("sel_small") ] ]
+        Button[ text("Select") onclick("pick_small") ]
+      ]
+      Box[ orientation("horizontal")
+        Label[ text("cursive") ]
+        Label[ text("Script, handwriting") ]
+        Label[ name("sel_cursive") text("--") Var[ bind("sel_cursive") ] ]
+        Button[ text("Select") onclick("pick_cursive") ]
+      ]
+      Box[ orientation("horizontal")
+        Label[ text("led") ]
+        Label[ text("Digital displays") ]
+        Label[ name("sel_led") text("--") Var[ bind("sel_led") ] ]
+        Button[ text("Select") onclick("pick_led") ]
+      ]
+      Box[ orientation("horizontal")
+        Label[ text("pixel") ]
+        Label[ text("Bitmap, retro") ]
+        Label[ name("sel_pixel") text("--") Var[ bind("sel_pixel") ] ]
+        Button[ text("Select") onclick("pick_pixel") ]
+      ]
+      Box[ orientation("horizontal")
+        Label[ text("system") ]
+        Label[ text("Platform default") ]
+        Label[ name("sel_system") text("--") Var[ bind("sel_system") ] ]
+        Button[ text("Select") onclick("pick_system") ]
+      ]
 
       Separator[]
       Box[ orientation("horizontal")
         Button[ text("Apply") onclick("font_apply") tooltip("Save all font type assignments") ]
         Button[ text("Reset") onclick("font_reset") tooltip("Reload from database") ]
       ]
+
+    ]
+
+    Box[ text("Font Picker") orientation("vertical") margin(10)
+
+      Label[ name("picker_title") text("Select a font") Var[ bind("picker_title") ] ]
+      Label[ name("picker_current") text("") Var[ bind("picker_current") ] ]
+      Separator[]
+
+      Entry[ name("dlg_search") placeholder("Search fonts...") onchange("dlg_search") ]
+      Separator[]
+
+      ComboBox[ name("dlg_combo") options("") onchange("dlg_select") tooltip("Filtered font list") Var[ bind("dlg_combo") ] ]
+
+      Separator[]
+      Label[ name("dlg_preview_name") text("") Var[ bind("dlg_preview_name") ] ]
+      Image[ name("dlg_preview_img") uri("") Var[ bind("dlg_preview_img") ] ]
+
+      Separator[]
+      Box[ orientation("horizontal")
+        Button[ text("Done") onclick("pick_done") ]
+      ]
+
     ]
 
   ]
