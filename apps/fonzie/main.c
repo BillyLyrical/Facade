@@ -127,7 +127,10 @@ static const char *font_classify(const char *family, const char *style) {
         return "led";
     if (name_contains(buf, "Pixel") || name_contains(buf, "Bitmap") || name_contains(buf, "8x8"))
         return "pixel";
-    if (name_contains(buf, "Script") || name_contains(buf, "Cursive") || name_contains(buf, "Hand"))
+    if (name_contains(buf, "Display") || name_contains(buf, "Impact") || name_contains(buf, "Black") ||
+        name_contains(buf, "Heavy") || name_contains(buf, "Ultra") || name_contains(buf, "ExtraBold"))
+        return "display";
+    if (name_contains(buf, "Cursive") || name_contains(buf, "Handwriting") || name_contains(buf, "Calligra"))
         return "cursive";
     if (name_contains(buf, "Small") || name_contains(buf, "Compact") || name_contains(buf, "Thin"))
         return "small";
