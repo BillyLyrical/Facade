@@ -83,6 +83,10 @@ masque_face_t *face_alloc(masqued_t *m) {
 	return f;
 }
 
+/* --- Forward declarations --- */
+static int resolve_and_send_surface(masqued_t *m, masque_session_t *s,
+                                    masque_face_t *f);
+
 /* --- HELLO handler --- */
 
 int masqued_handle_hello(masqued_t *m, int handle,
@@ -204,8 +208,15 @@ int masqued_handle_register(masqued_t *m, int handle,
 			return -1;
 		}
 	} else {
-		log_debug("REGISTER: reusing existing FACE '%s'", face_type);
-		/* TODO: send NEW_SURFACE to existing FACE */
+		/* Reuse existing FACE — wire up session and send NEW_SURFACE */
+		masque_face_t *f = face_find(m, face_type);
+		s->face_idx = (uint32_t)(f - m->faces);
+		s->face_handle = f->face_handle;
+		s->state = SESSION_WAITING_READY;
+		f->ref_count++;
+		log_info("REGISTER: session %u reusing FACE '%s' (ref_count=%u)",
+		         s->id, face_type, f->ref_count);
+		return resolve_and_send_surface(m, s, f);
 	}
 
 	return 0;
@@ -324,57 +335,10 @@ int masqued_handle_face_disconnect(masqued_t *m, int handle) {
 	return 0;
 }
 
-/* --- FACE_HELLO handler --- */
+/* --- Blueprint pipeline + NEW_SURFACE --- */
 
-int masqued_handle_face_hello(masqued_t *m, int handle,
-                              const uint8_t *payload, uint16_t len) {
-	if (!m || !payload || len < 2) return -1;
-
-	uint16_t off = 0;
-
-	/* session_id */
-	if (off + 4 > len) return -1;
-	uint32_t session_id = unpack_u32(payload + off);
-	off += 4;
-
-	/* URI */
-	const char *uri = read_str(payload, len, &off);
-	if (!uri) {
-		log_warn("FACE_HELLO: missing URI for session %u", session_id);
-		return -1;
-	}
-
-	masque_session_t *s = session_find(m, session_id);
-	if (!s) {
-		log_warn("FACE_HELLO: unknown session %u", session_id);
-		free((char *)uri);
-		return -1;
-	}
-
-	/* Store FACE info */
-	s->face_handle = handle;
-	s->state = SESSION_WAITING_READY;
-
-	/* Find or create face entry using the session's facade type */
-	const char *face_type = s->face_type ? s->face_type : m->default_facade;
-	masque_face_t *f = face_find(m, face_type);
-	if (!f) {
-		f = face_alloc(m);
-		f->face_type = strdup(face_type ? face_type : "default");
-	}
-	f->face_handle = handle;
-	f->face_uri = strdup(uri);
-	f->ref_count++;
-
-	s->face_idx = (uint32_t)(f - m->faces);
-
-	log_info("FACE_HELLO: session %u face='%s' uri='%s' pid=%d",
-	         s->id, f->face_type, uri, f->face_pid);
-
-	free((char *)uri);
-
-	/* --- Blueprint pipeline --- */
-
+static int resolve_and_send_surface(masqued_t *m, masque_session_t *s,
+                                    masque_face_t *f) {
 	/* Resolve blueprint text via pipeline: inline → DB pin → filesystem */
 	const char *bp_dir = m->config ? m->config->blueprint_dir : NULL;
 	char *bp_resolved = bp_resolve(m->store, bp_dir,
@@ -421,7 +385,6 @@ int masqued_handle_face_hello(masqued_t *m, int handle,
 	/* i18n translate */
 	masque_i18n_t *i18n = i18n_create(m->store);
 	if (i18n) {
-		/* Set target language from user prefs */
 		char lang[16] = {0};
 		if (f->face_type) {
 			store_pref_get(m->store, f->face_type, "language", lang, sizeof(lang));
@@ -475,7 +438,6 @@ int masqued_handle_face_hello(masqued_t *m, int handle,
 		}
 	}
 	msg_append_u32(&msg, stream.size);
-	/* Append raw widget tree bytes */
 	uint8_t *tmp = realloc(msg.data, msg.len + stream.size);
 	if (tmp) {
 		memcpy(tmp + msg.len, stream.bytes, stream.size);
@@ -491,6 +453,59 @@ int masqued_handle_face_hello(masqued_t *m, int handle,
 	         has_style ? "masque-kv" : "none");
 
 	return msg_send(m->face_srv, f->face_handle, &msg);
+}
+
+/* --- FACE_HELLO handler --- */
+
+int masqued_handle_face_hello(masqued_t *m, int handle,
+                              const uint8_t *payload, uint16_t len) {
+	if (!m || !payload || len < 2) return -1;
+
+	uint16_t off = 0;
+
+	/* session_id */
+	if (off + 4 > len) return -1;
+	uint32_t session_id = unpack_u32(payload + off);
+	off += 4;
+
+	/* URI */
+	const char *uri = read_str(payload, len, &off);
+	if (!uri) {
+		log_warn("FACE_HELLO: missing URI for session %u", session_id);
+		return -1;
+	}
+
+	masque_session_t *s = session_find(m, session_id);
+	if (!s) {
+		log_warn("FACE_HELLO: unknown session %u", session_id);
+		free((char *)uri);
+		return -1;
+	}
+
+	/* Store FACE info */
+	s->face_handle = handle;
+	s->state = SESSION_WAITING_READY;
+
+	/* Find or create face entry using the session's facade type */
+	const char *face_type = s->face_type ? s->face_type : m->default_facade;
+	masque_face_t *f = face_find(m, face_type);
+	if (!f) {
+		f = face_alloc(m);
+		f->face_type = strdup(face_type ? face_type : "default");
+	}
+	f->face_handle = handle;
+	f->face_uri = strdup(uri);
+	f->ref_count++;
+
+	s->face_idx = (uint32_t)(f - m->faces);
+
+	log_info("FACE_HELLO: session %u face='%s' uri='%s' pid=%d",
+	         s->id, f->face_type, uri, f->face_pid);
+
+	free((char *)uri);
+
+	/* --- Blueprint pipeline --- */
+	return resolve_and_send_surface(m, s, f);
 }
 
 /* --- FACE_READY handler --- */
