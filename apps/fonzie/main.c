@@ -450,8 +450,14 @@ static void preview_render(const char *font_family, const char *font_style) {
 
 	PixelSetColor(bg, "white");
 	PixelSetColor(fg, "black");
-	MagickSetSize(wand, 600, 80);
-	MagickNewImage(wand, 600, 80, bg);
+	if (!MagickSetSize(wand, 600, 80) ||
+	    !MagickNewImage(wand, 600, 80, bg)) {
+		DestroyDrawingWand(draw);
+		DestroyPixelWand(bg);
+		DestroyPixelWand(fg);
+		DestroyMagickWand(wand);
+		return;
+	}
 
 	DrawSetFontFamily(draw, font_family);
 	DrawSetFontSize(draw, 48.0);
@@ -463,14 +469,13 @@ static void preview_render(const char *font_family, const char *font_style) {
 		DrawSetFontStyle(draw, ItalicStyle);
 
 	MagickBooleanType ok = MagickAnnotateImage(wand, draw, 10, 55, 0, font_family);
-	if (!ok) {
+	if (!ok || !MagickWriteImage(wand, path)) {
 		DestroyDrawingWand(draw);
 		DestroyPixelWand(bg);
 		DestroyPixelWand(fg);
 		DestroyMagickWand(wand);
 		return;
 	}
-	MagickWriteImage(wand, path);
 
 	DestroyDrawingWand(draw);
 	DestroyPixelWand(bg);
@@ -618,7 +623,7 @@ static void on_signal(masque_bind_t *b, const char *name,
 			/* Extract nth comma-separated option */
 			const char *opts = g_font_options[i];
 			const char *p = opts;
-			for (int j = 0; j < idx && *p; j++) {
+			for (int j = 0; j < idx && p && *p; j++) {
 				p = strchr(p, ',');
 				if (p) p++;
 			}
@@ -700,7 +705,7 @@ static void on_signal(masque_bind_t *b, const char *name,
 		int idx = atoi((const char *)val);
 		const char *opts = g_font_options[g_picking_type];
 		const char *p = opts;
-		for (int j = 0; j < idx && *p; j++) {
+		for (int j = 0; j < idx && p && *p; j++) {
 			p = strchr(p, ',');
 			if (p) p++;
 		}
