@@ -10,12 +10,7 @@
 #include <ctype.h>
 
 /* Widget opcodes */
-#ifndef WIDGET_BLUEPRINT
-#define WIDGET_BLUEPRINT -1
-#endif
-#ifndef WIDGET_TRANSLATE
-#define WIDGET_TRANSLATE 32
-#endif
+#include "opcodes.h"
 
 /* Find the Translate block in the tree and build a simple key->value map */
 typedef struct {

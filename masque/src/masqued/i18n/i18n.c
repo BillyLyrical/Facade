@@ -76,9 +76,9 @@ const char *i18n_lookup(const char *source_lang, const char *target_lang,
 	if (!i18n || !i18n->store || !string || !string[0])
 		return NULL;
 
-	/* Same language — no translation needed */
+	/* Same language — no DB translation needed, let Blueprint map handle it */
 	if (source_lang && target_lang && strcmp(source_lang, target_lang) == 0)
-		return string;
+		return NULL;
 
 	const char *tgt = target_lang ? target_lang : i18n->target_lang;
 
@@ -110,19 +110,15 @@ const char *i18n_lookup(const char *source_lang, const char *target_lang,
 /* --- Translate a tree --- */
 
 int i18n_translate_tree(masque_i18n_t *i18n, MasqueTree *tree) {
-	if (!i18n || !tree) return -1;
+	if (!tree) return -1;
 
-	/* Skip if source == target */
-	if (strcmp(i18n->source_lang, i18n->target_lang) == 0)
-		return 0;
+	/* Always run translate — Blueprint Translate blocks need resolution
+	   even when source == target language (inline @key -> value mapping) */
+	const char *src_lang = i18n ? i18n->source_lang : "en";
+	const char *tgt_lang = i18n ? i18n->target_lang : "en";
+	TranslationLookupFn fn = i18n ? i18n_lookup : NULL;
 
-	MasqueTree *result = masque_translate(tree,
-	                                      i18n->source_lang,
-	                                      i18n->target_lang,
-	                                      i18n_lookup,
-	                                      i18n);
-
-	/* masque_translate modifies in-place and returns the same tree */
+	MasqueTree *result = masque_translate(tree, src_lang, tgt_lang, fn, i18n);
 	(void)result;
 	return 0;
 }

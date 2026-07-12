@@ -382,7 +382,7 @@ static int resolve_and_send_surface(masqued_t *m, masque_session_t *s,
 	}
 	masque_error_free(errors);
 
-	/* i18n translate */
+	/* i18n translate — always run to resolve Blueprint Translate blocks */
 	masque_i18n_t *i18n = i18n_create(m->store);
 	if (i18n) {
 		const char *lang = bp_pref_get(bp_dir, s->app_identity,
@@ -391,9 +391,9 @@ static int resolve_and_send_surface(masqued_t *m, masque_session_t *s,
 			i18n_set_target_lang(i18n, lang);
 		}
 		i18n_set_app_identity(i18n, s->app_identity);
-		i18n_translate_tree(i18n, tree);
-		i18n_free(i18n);
 	}
+	i18n_translate_tree(i18n, tree);
+	if (i18n) i18n_free(i18n);
 
 	/* Emit */
 	MasqueStream stream = masque_emit(tree);

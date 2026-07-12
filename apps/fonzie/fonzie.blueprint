@@ -2,82 +2,59 @@ App[ Window[ title("fonzie — Font Selector") width(700) height(500) Box[ orien
 
   Notebook[ Var[ bind("notebook_page") ]
 
-    Box[ text("Font Types") orientation("vertical") margin(10)
+    Box[ title("Font Types") orientation("vertical") margin(10)
 
       Label[ text(@assign_font) ]
       Separator[]
 
       Box[ orientation("vertical")
-        Label[ text("sans") ]
-        Label[ name("sel_sans") text("--") Var[ bind("sel_sans") ] ]
+
         Box[ orientation("horizontal")
           Label[ text(@sans_desc) ]
+          Label[ text("--") Var[ bind("sel_sans") ] ]
           Button[ text(@select) onclick("pick_sans") tooltip(@pick_sans_tip) ]
         ]
-      ]
-      Box[ orientation("vertical")
-        Label[ text("serif") ]
-        Label[ name("sel_serif") text("--") Var[ bind("sel_serif") ] ]
         Box[ orientation("horizontal")
           Label[ text(@serif_desc) ]
+          Label[ text("--") Var[ bind("sel_serif") ] ]
           Button[ text(@select) onclick("pick_serif") tooltip(@pick_serif_tip) ]
         ]
-      ]
-      Box[ orientation("vertical")
-        Label[ text("mono") ]
-        Label[ name("sel_mono") text("--") Var[ bind("sel_mono") ] ]
         Box[ orientation("horizontal")
           Label[ text(@mono_desc) ]
+          Label[ text("--") Var[ bind("sel_mono") ] ]
           Button[ text(@select) onclick("pick_mono") tooltip(@pick_mono_tip) ]
         ]
-      ]
-      Box[ orientation("vertical")
-        Label[ text("display") ]
-        Label[ name("sel_display") text("--") Var[ bind("sel_display") ] ]
         Box[ orientation("horizontal")
           Label[ text(@display_desc) ]
+          Label[ text("--") Var[ bind("sel_display") ] ]
           Button[ text(@select) onclick("pick_display") tooltip(@pick_display_tip) ]
         ]
-      ]
-      Box[ orientation("vertical")
-        Label[ text("small") ]
-        Label[ name("sel_small") text("--") Var[ bind("sel_small") ] ]
         Box[ orientation("horizontal")
           Label[ text(@small_desc) ]
+          Label[ text("--") Var[ bind("sel_small") ] ]
           Button[ text(@select) onclick("pick_small") tooltip(@pick_small_tip) ]
         ]
-      ]
-      Box[ orientation("vertical")
-        Label[ text("cursive") ]
-        Label[ name("sel_cursive") text("--") Var[ bind("sel_cursive") ] ]
         Box[ orientation("horizontal")
           Label[ text(@cursive_desc) ]
+          Label[ text("--") Var[ bind("sel_cursive") ] ]
           Button[ text(@select) onclick("pick_cursive") tooltip(@pick_cursive_tip) ]
         ]
-      ]
-      Box[ orientation("vertical")
-        Label[ text("led") ]
-        Label[ name("sel_led") text("--") Var[ bind("sel_led") ] ]
         Box[ orientation("horizontal")
           Label[ text(@led_desc) ]
+          Label[ text("--") Var[ bind("sel_led") ] ]
           Button[ text(@select) onclick("pick_led") tooltip(@pick_led_tip) ]
         ]
-      ]
-      Box[ orientation("vertical")
-        Label[ text("pixel") ]
-        Label[ name("sel_pixel") text("--") Var[ bind("sel_pixel") ] ]
         Box[ orientation("horizontal")
           Label[ text(@pixel_desc) ]
+          Label[ text("--") Var[ bind("sel_pixel") ] ]
           Button[ text(@select) onclick("pick_pixel") tooltip(@pick_pixel_tip) ]
         ]
-      ]
-      Box[ orientation("vertical")
-        Label[ text("system") ]
-        Label[ name("sel_system") text("--") Var[ bind("sel_system") ] ]
         Box[ orientation("horizontal")
           Label[ text(@system_desc) ]
+          Label[ text("--") Var[ bind("sel_system") ] ]
           Button[ text(@select) onclick("pick_system") tooltip(@pick_system_tip) ]
         ]
+
       ]
 
       Separator[]
@@ -88,20 +65,20 @@ App[ Window[ title("fonzie — Font Selector") width(700) height(500) Box[ orien
 
     ]
 
-    Box[ text("Font Picker") orientation("vertical") margin(10)
+    Box[ title("Font Picker") orientation("vertical") margin(10)
 
-      Label[ name("picker_title") text(@select_font) Var[ bind("picker_title") ] tooltip(@picker_title_tip) ]
-      Label[ name("picker_current") text("") Var[ bind("picker_current") ] tooltip(@current_font_tip) ]
+      Label[ text(@select_font) Var[ bind("picker_title") ] tooltip(@picker_title_tip) ]
+      Label[ text("") Var[ bind("picker_current") ] tooltip(@current_font_tip) ]
       Separator[]
 
-      Entry[ name("dlg_search") placeholder(@search_ph) onchange("dlg_search") tooltip(@search_tip) ]
+      Entry[ placeholder(@search_ph) onchange("dlg_search") tooltip(@search_tip) ]
       Separator[]
 
-      ComboBox[ name("dlg_combo") options("") onchange("dlg_select") tooltip(@combo_tip) Var[ bind("dlg_combo") ] ]
+      ComboBox[ options("") onchange("dlg_select") tooltip(@combo_tip) Var[ bind("dlg_combo") ] ]
 
       Separator[]
-      Label[ name("dlg_preview_name") text("") Var[ bind("dlg_preview_name") ] ]
-      Image[ name("dlg_preview_img") uri("") Var[ bind("dlg_preview_img") ] ]
+      Label[ text("") Var[ bind("dlg_preview_name") ] ]
+      Image[ uri("") Var[ bind("dlg_preview_img") ] ]
 
       Separator[]
       Box[ orientation("horizontal")
@@ -113,7 +90,7 @@ App[ Window[ title("fonzie — Font Selector") width(700) height(500) Box[ orien
 
   ]
 
-  StatusBar[ name("status") text("Ready") Var[ bind("status") ] ]
+  StatusBar[ text("Ready") Var[ bind("status") ] ]
 
   Translate[
     @assign_font("Assign a font to each standard type")
