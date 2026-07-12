@@ -382,10 +382,65 @@ static void on_signal(masque_bind_t *b, const char *name,
 		snprintf(msg, sizeof(msg), "saved %d font assignment%s", saved, saved != 1 ? "s" : "");
 		if (g_surface_id && bind) masque_bind_send_var_string(b, "status", msg);
 	} else if (strcmp(name, "font_reset") == 0) {
-		if (g_surface_id && bind) masque_bind_send_var_string(b, "status", "reset not yet implemented");
+		if (g_surface_id && bind) {
+			masque_bind_cmd_query_fonts(bind);
+			masque_bind_send_var_string(b, "status", "loading from database...");
+		}
 	} else if (strcmp(name, "exit") == 0) {
 		g_running = 0;
 	}
+}
+
+/* --- State handler --- */
+
+static int read_wire_str(const uint8_t *payload, uint16_t len, uint16_t *off,
+                         char *out, int out_cap) {
+	if (*off + 2 > len) return -1;
+	uint16_t slen = (uint16_t)payload[*off] | ((uint16_t)payload[*off+1] << 8);
+	*off += 2;
+	if (*off + slen > len) return -1;
+	int n = slen < (uint16_t)(out_cap - 1) ? slen : out_cap - 1;
+	memcpy(out, payload + *off, n);
+	out[n] = '\0';
+	*off += slen;
+	return 0;
+}
+
+static void handle_state_fonts(const uint8_t *payload, uint16_t len) {
+	if (len < 2) return;
+	uint16_t count = (uint16_t)payload[0] | ((uint16_t)payload[1] << 8);
+	uint16_t off = 2;
+
+	for (uint16_t i = 0; i < count && off < len; i++) {
+		char type[64], font_path[512], font_name[256];
+		if (read_wire_str(payload, len, &off, type, sizeof(type)) < 0) break;
+		if (read_wire_str(payload, len, &off, font_path, sizeof(font_path)) < 0) break;
+		if (read_wire_str(payload, len, &off, font_name, sizeof(font_name)) < 0) break;
+
+		/* Find the type index and update selection + ComboBox */
+		for (int t = 0; t < FONT_TYPE_COUNT; t++) {
+			if (strcmp(FONT_TYPES[t], type) != 0) continue;
+			strncpy(g_font_selections[t], font_name[0] ? font_name : font_path,
+			        sizeof(g_font_selections[t]) - 1);
+
+			/* Send to UI: set the ComboBox value */
+			char vname[64];
+			snprintf(vname, sizeof(vname), "font_%s", type);
+			if (g_surface_id && bind)
+				masque_bind_send_var_string(bind, vname, g_font_selections[t]);
+			break;
+		}
+	}
+
+	if (g_surface_id && bind)
+		masque_bind_send_var_string(bind, "status", "font assignments loaded");
+}
+
+static void on_state(masque_bind_t *b, uint8_t msg_type,
+                     const uint8_t *payload, uint16_t len, void *ud) {
+	(void)b; (void)ud;
+	if (msg_type == MSG_STATE_FONTS)
+		handle_state_fonts(payload, len);
 }
 
 /* --- Lifecycle callbacks --- */
@@ -450,6 +505,7 @@ int main(int argc, char **argv) {
 
 	masque_bind_on_face_crashed(bind, on_face_crashed, NULL);
 	masque_bind_on_disconnected(bind, on_disconnected, NULL);
+	masque_bind_on_state(bind, on_state, NULL);
 
 	/* Register signal handlers */
 	for (int i = 0; i < FONT_TYPE_COUNT; i++) {

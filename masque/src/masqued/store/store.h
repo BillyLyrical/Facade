@@ -139,4 +139,8 @@ int store_font_get(masque_store_t *s, const char *type,
 int store_font_remove(masque_store_t *s, const char *type);
 int store_font_get_all(masque_store_t *s, char *buf, int buf_cap);
 
+typedef void (*font_foreach_fn)(const char *type, const char *font_path,
+                                const char *font_name, void *ud);
+void store_font_foreach(masque_store_t *s, font_foreach_fn fn, void *ud);
+
 #endif /* MASQUE_STORE_H */

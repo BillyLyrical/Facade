@@ -746,6 +746,10 @@ int masque_bind_cmd_set_font(masque_bind_t *b, const char *type,
 	return rc;
 }
 
+int masque_bind_cmd_query_fonts(masque_bind_t *b) {
+	return send_admin_cmd(b, MSG_STATE_FONTS, NULL, 0);
+}
+
 int masque_bind_cmd_query_blueprints(masque_bind_t *b) {
 	return send_admin_cmd(b, MSG_STATE_BLUEPRINTS, NULL, 0);
 }

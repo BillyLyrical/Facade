@@ -200,6 +200,35 @@ static void handle_state_translations(masqued_t *m, int handle) {
 	msg_send(m->bind_srv, handle, &reply);
 }
 
+/* --- STATE_FONTS --- */
+
+struct font_resp {
+	msg_buf_t *msg;
+	uint16_t   count;
+};
+
+static void font_collect(const char *type, const char *font_path,
+                          const char *font_name, void *ud) {
+	struct font_resp *r = ud;
+	msg_append_str(r->msg, type ? type : "");
+	msg_append_str(r->msg, font_path ? font_path : "");
+	msg_append_str(r->msg, font_name ? font_name : "");
+	r->count++;
+}
+
+static void handle_state_fonts(masqued_t *m, int handle) {
+	msg_buf_t reply = msg_begin(MSG_STATE_FONTS, 0);
+	uint16_t count_pos = reply.len;
+	msg_append_u16(&reply, 0);
+
+	struct font_resp resp = { .msg = &reply, .count = 0 };
+	store_font_foreach(m->store, font_collect, &resp);
+
+	*(uint16_t *)(reply.data + count_pos) = resp.count;
+	log_db("STATE_FONTS: %u entries", resp.count);
+	msg_send(m->bind_srv, handle, &reply);
+}
+
 /* --- Dispatch --- */
 
 int admin_state_handle(masqued_t *m, int handle, uint8_t msg_type,
@@ -212,6 +241,7 @@ int admin_state_handle(masqued_t *m, int handle, uint8_t msg_type,
 	case MSG_STATE_REFRESH:    handle_state_refresh(m, handle);    return 0;
 	case MSG_STATE_LANGUAGES:   handle_state_languages(m, handle);   return 0;
 	case MSG_STATE_TRANSLATIONS: handle_state_translations(m, handle); return 0;
+	case MSG_STATE_FONTS:        handle_state_fonts(m, handle);        return 0;
 	default: return -1;
 	}
 }

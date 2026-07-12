@@ -107,3 +107,20 @@ int store_font_get_all(masque_store_t *s, char *buf, int buf_cap) {
 	if (pos > 0) buf[--pos] = '\0';
 	return pos;
 }
+
+void store_font_foreach(masque_store_t *s, font_foreach_fn fn, void *ud) {
+	sqlite3_stmt *stmt;
+	int rc = sqlite3_prepare_v2(store_db(s),
+		"SELECT type, font_path, font_name FROM font_types "
+		"WHERE facade IS NULL AND theme IS NULL AND app IS NULL",
+		-1, &stmt, NULL);
+	if (rc != SQLITE_OK) return;
+
+	while (sqlite3_step(stmt) == SQLITE_ROW) {
+		const char *type = (const char *)sqlite3_column_text(stmt, 0);
+		const char *path = (const char *)sqlite3_column_text(stmt, 1);
+		const char *name = (const char *)sqlite3_column_text(stmt, 2);
+		fn(type, path, name, ud);
+	}
+	sqlite3_finalize(stmt);
+}
