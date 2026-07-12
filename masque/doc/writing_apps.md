@@ -203,6 +203,109 @@ Variables update bound properties. When you push `var_int("count", 5)`,
 every widget with `Var[ bind("count") ]` updates its display. You do not
 know which widget, which renderer, which pixel. You do not need to.
 
+## Bindings
+
+Var is a non-rendering widget that declares a data connection between
+a Logic variable and a facade property. It's a child of the widget
+whose property it binds:
+
+```
+Label[ text("--") Var[ bind("count") ] ]
+```
+
+When Logic pushes `var_int("count", 5)`, the facade receives the update
+and sets the Label's text to "5". The app never knows which renderer
+or which pixel. It just pushes variables.
+
+### How Binding Resolution Works
+
+Var is a child widget in the tree (opcode 4), but it doesn't render.
+The facade detects Var children and registers the binding on the
+**parent** widget's node. The bound property is the parent's primary
+update property:
+
+| Parent Widget | Bound Property | What Updates |
+|---------------|---------------|--------------|
+| Label | text | Display text |
+| Button | text | Button label |
+| Entry | text | Input value |
+| TextArea | text | Input content |
+| ComboBox | options | Dropdown choices |
+| Checkbox | checked | Toggle state |
+| Slider | value | Slider position |
+| ProgressBar | value | Progress amount |
+| StatusBar | text | Status message |
+| Image | uri | Image source |
+
+### Var Properties
+
+- `bind`: Variable name in Logic (string, required)
+- `default`: Fallback value when Logic has no initial value (optional)
+
+```
+Label[ text("Ready") Var[ bind("status") default("Ready") ] ]
+ComboBox[ options("") Var[ bind("languages") default("en,fr,de") ] ]
+```
+
+### Multiple Bindings to the Same Variable
+
+Multiple widgets can bind to the same variable. When Logic pushes
+an update, all bound widgets update:
+
+```
+Label[ text("--") Var[ bind("count") ] ]
+StatusBar[ text("0") Var[ bind("count") ] ]
+```
+
+Pushing `var_int("count", 42)` updates both the label and the status bar.
+
+### Radio Group Binding
+
+Multiple Radio widgets sharing the same Var binding form a group.
+Facade enforces mutual exclusion — selecting one deselects the others:
+
+```
+Radio[ text("Small") value("small") Var[ bind("size") default("medium") ] ]
+Radio[ text("Medium") value("medium") Var[ bind("size") default("medium") ] ]
+Radio[ text("Large") value("large") Var[ bind("size") default("medium") ] ]
+```
+
+Pushing `var_string("size", "large")` selects the Large radio and
+deselects the others.
+
+### Notebook Tab Binding
+
+Notebook binds `selected` to control which tab is active:
+
+```
+Notebook[ Var[ bind("current_tab") ] ]
+```
+
+Pushing `var_string("current_tab", "1")` switches to the second tab.
+
+### ComboBox Options Binding
+
+ComboBox options are updated by pushing a comma-separated string:
+
+```c
+masque_bind_send_var_string(b, "languages", "en,fr,de,es");
+```
+
+The facade rebuilds the dropdown with the new options.
+
+### Sending vs Receiving
+
+**Sending** (Logic → Facade): push variables to update widget state.
+**Receiving** (Facade → Logic): register callbacks for signals and vars.
+
+```
+# Sending: update a label
+masque_bind_send_var_string(b, "status", "Loading...");
+
+# Receiving: user typed in search box
+masque_bind_on_var(b, "query", on_query, NULL);
+```
+
 ## Receiving Data from the Facade
 
 ```c
