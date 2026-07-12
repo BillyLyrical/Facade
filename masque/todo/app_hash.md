@@ -229,8 +229,22 @@ Stylesheets are stored centrally by type, not per-app:
     └── minimal.css
 ```
 
+#### Facade dialect priorities
+
+Each facade announces what style formats it understands, in priority order.
+Sent at FACE_HELLO time via the capabilities message:
+
+| Facade | Dialects | Notes |
+|--------|----------|-------|
+| veneer (GTK3) | `[CSS, MASQUE_KV]` | Wants GTK CSS, falls back to generic |
+| rapture (Raylib) | `[MASQUE_KV]` | Only understands generic |
+| waxeye | `[MASQUE_KV]` | Only understands generic |
+| Qt facade | `[QSS, MASQUE_KV]` | Wants QSS, falls back to generic |
+
+#### DB mapping
+
 The user chooses which stylesheet goes with which facade (+ optionally which app).
-This mapping is stored in the DB `style_prefs` table:
+Stored in `style_prefs` table:
 
 ```sql
 CREATE TABLE style_prefs (
@@ -241,10 +255,25 @@ CREATE TABLE style_prefs (
 );
 ```
 
-Resolution order:
+File extension determines dialect: `.css` → CSS, `.mkv` → MASQUE_KV, `.qss` → QSS.
+
+#### Resolution order
+
 1. Per-app style for this facade (app_identity set)
 2. Global style for this facade (app_identity IS NULL)
 3. Facade's built-in default
+
+Masqued checks if the resolved file's dialect is in the facade's priority list.
+If not, falls back to next option.
+
+#### Hot reload
+
+Masqued sends `MSG_CONFIG` (opcode 35) when stylesheet changes:
+- User changes stylesheet in groucho
+- File modified on disk (mtime check)
+
+Format: same as style in NEW_SURFACE — `(dialect, content)`.
+Facade receives via `on_config` callback, parses with appropriate handler.
 
 ## Config Format
 
