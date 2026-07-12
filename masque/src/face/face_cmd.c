@@ -110,13 +110,13 @@ void dispatch_cmd(masque_face_conn_t *f, uint8_t msg_type,
 			break;
 		}
 
-		/* Dispatch stylesheet to facade before parsing tree */
+		/* Build widget tree first so windows exist for stylesheet */
+		face_parse_tree(f, surface_id, tree, tree_len);
+
 		if (has_style && f->on_config) {
 			f->on_config(surface_id, dialect, style_content,
 			             style_len, f->config_ud);
 		}
-
-		face_parse_tree(f, surface_id, tree, tree_len);
 
 		if (f->on_done)
 			f->on_done(surface_id, f->done_ud);

@@ -132,11 +132,17 @@ static void on_config(uint16_t sid, uint8_t dialect, const char *content,
                        uint32_t len, void *ud) {
 	(void)sid;
 	VeneerSurface *surf = ud;
-	/* Apply stylesheet to all windows */
-	for (int i = 0; i < surf->window_count; i++) {
-		if (surf->windows[i])
-			veneer_stylesheet_apply(surf->windows[i], dialect, content, len,
-			                        &surf->css_provider);
+	if (surf->window_count > 0) {
+		veneer_stylesheet_apply(surf->windows[0], dialect, content, len,
+		                        &surf->css_provider);
+	} else {
+		surf->pending_dialect = dialect;
+		free(surf->pending_style);
+		surf->pending_style = malloc(len);
+		if (surf->pending_style) {
+			memcpy(surf->pending_style, content, len);
+			surf->pending_style_len = len;
+		}
 	}
 }
 
@@ -245,6 +251,15 @@ int main(int argc, char **argv) {
 		log_error("failed to build GTK window");
 		masque_face_disconnect(face);
 		return 1;
+	}
+
+	if (surface.pending_style && surface.pending_style_len > 0) {
+		veneer_stylesheet_apply(surface.windows[0], surface.pending_dialect,
+		                        surface.pending_style, surface.pending_style_len,
+		                        &surface.css_provider);
+		free(surface.pending_style);
+		surface.pending_style = NULL;
+		surface.pending_style_len = 0;
 	}
 
 	masque_face_ready(face, (uint16_t)g_surface_id);

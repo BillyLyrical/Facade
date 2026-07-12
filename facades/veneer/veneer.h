@@ -43,6 +43,9 @@ typedef struct {
 	GtkCssProvider *css_provider;
 	masque_face_conn_t *face;
 	uint16_t surface_id;
+	uint8_t  pending_dialect;
+	char    *pending_style;
+	uint32_t pending_style_len;
 } VeneerSurface;
 
 void veneer_tree_init(VeneerTree *tree);

@@ -5,6 +5,7 @@
 #include "../../masque/src/log.h"
 #include <stdlib.h>
 #include <string.h>
+#include <gtk/gtk.h>
 
 void veneer_stylesheet_apply(GtkWidget *window, uint8_t dialect,
                              const char *content, uint32_t len,
@@ -13,8 +14,6 @@ void veneer_stylesheet_apply(GtkWidget *window, uint8_t dialect,
 
 	if (dialect == STYLE_DIALECT_CSS) {
 		if (*out_provider) {
-			GtkStyleContext *ctx = gtk_widget_get_style_context(window);
-			gtk_style_context_remove_provider(ctx, GTK_STYLE_PROVIDER(*out_provider));
 			g_object_unref(*out_provider);
 		}
 
@@ -28,10 +27,11 @@ void veneer_stylesheet_apply(GtkWidget *window, uint8_t dialect,
 			return;
 		}
 
-		GtkStyleContext *ctx = gtk_widget_get_style_context(window);
-		gtk_style_context_add_provider(ctx, GTK_STYLE_PROVIDER(*out_provider),
-		                               GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
-		log_info("veneer: CSS stylesheet applied (%u bytes)", len);
+		GdkScreen *screen = gdk_screen_get_default();
+		gtk_style_context_add_provider_for_screen(screen,
+		                   GTK_STYLE_PROVIDER(*out_provider),
+		                   GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+		log_info("veneer: CSS stylesheet applied globally (%u bytes)", len);
 	} else if (dialect == STYLE_DIALECT_MASQUE_KV) {
 		masque_stylesheet_t *style = masque_stylesheet_alloc();
 		if (!style) return;
