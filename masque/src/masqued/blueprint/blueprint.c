@@ -40,9 +40,9 @@ char *bp_compute_identity(const char *app_name, int app_pid) {
 	/* Hash the path and format as "name=hash[0:8]" */
 	uint64_t hash = fnv1a(real_path, strlen(real_path));
 
-	char *identity = malloc(strlen(app_name) + 11);
+	char *identity = malloc(strlen(app_name) + 7);
 	if (!identity) return NULL;
-	sprintf(identity, "%s=%08x", app_name, (unsigned)(hash & 0xFFFFFFFF));
+	sprintf(identity, "%s=%05x", app_name, (unsigned)(hash & 0xFFFFF));
 	log_debug("BLUEPRINT: identity for '%s' (pid %d) = '%s' (path=%s)",
 	          app_name, app_pid, identity, real_path);
 	return identity;

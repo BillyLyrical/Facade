@@ -17,7 +17,7 @@ Every app gets a directory under `~/.masque/` keyed by its computed identity:
 ```
 ~/.masque/
 ├── apps/
-│   ├── groucho=a3f2b1c8/
+│   ├── groucho=a3f2b/
 │   │   ├── blueprints/       # versioned .masque files
 │   │   ├── config            # per-app key-value overrides
 │   │   ├── i18n/
@@ -25,9 +25,9 @@ Every app gets a directory under `~/.masque/` keyed by its computed identity:
 │   │   │   └── my_very_own.i18n   # user's personal overrides for this app
 │   │   ├── styles/           # per-app masque-kv stylesheets
 │   │   └── cache/            # parsed trees, compiled styles
-│   ├── chieftan=56423723/
+│   ├── chieftan=56423/
 │   │   └── ...
-│   └── calculator=abc12345/
+│   └── calculator=abc12/
 │       └── ...
 ├── i18n/                     # personal/global translation overrides
 │   └── my_very_own.i18n      # user's own translations (all languages)
@@ -54,7 +54,7 @@ language. The file is a portable `.i18n` format containing all languages
 the app ships. Example:
 
 ```
-# apps/groucho=a3f2b1c8/i18n/app.i18n
+# apps/groucho=a3f2b/i18n/app.i18n
 Cancel = Annuler
 Save = Sauvegarder
 ```
@@ -68,7 +68,7 @@ Example:
 # ~/.masque/i18n/my_very_own.i18n (global)
 Cancel = Ne pas annuler
 
-# apps/groucho=a3f2b1c8/i18n/my_very_own.i18n (app-specific)
+# apps/groucho=a3f2b/i18n/my_very_own.i18n (app-specific)
 Cancel = Fermer
 ```
 
@@ -153,7 +153,7 @@ CREATE TABLE i18n (
     symbol TEXT NOT NULL,
     language TEXT NOT NULL,
     output_string TEXT NOT NULL,
-    app_identity TEXT,      -- NULL = global, 'groucho=a3f2b1c8' = app-scoped
+    app_identity TEXT,      -- NULL = global, 'groucho=a3f2b' = app-scoped
     override_level INT,     -- 0=app source, 1=global personal, 2=app personal
     PRIMARY KEY (symbol, language, app_identity)
 );
@@ -248,7 +248,7 @@ Groucho gains an App Config section:
 ```
 App Config
 ─────────────────────────────────────
-App: [groucho=a3f2b1c8 ▼]
+App: [groucho=a3f2b ▼]
 
 [prefs]
   font:    [/usr/share/fonts/...]

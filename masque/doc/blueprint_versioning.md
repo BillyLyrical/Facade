@@ -18,10 +18,10 @@ self-reported name. This prevents name collisions and spoofing between
 different apps.
 
 ```
-identity = app_name + "=" + fnv1a(exe_path)[0:8]
+identity = app_name + "=" + fnv1a(exe_path)[0:5]
 ```
 
-Example: `/home/masque/bin/groucho` → `groucho=a3f2b1c8`
+Example: `/home/masque/bin/groucho` → `groucho=a3f2b`
 
 **Masqued computes this automatically from the connection's peer PID.**
 The app never sets its own identity — masqued trusts `/proc/{pid}/exe`,
@@ -31,7 +31,7 @@ not the name the app claims.
 
 - Full path in directory name is unwieldy: `home/MrFred/apps/new/testing/version4/Clever-Clogs.py/`
 - No hash at all allows collisions: two apps named "test" collide
-- 8 hex chars (32 bits) gives ~4 billion collision-free slots
+- 5 hex chars (20 bits) gives ~1 million collision-free slots
 
 ### Why `=` delimiter?
 
@@ -54,9 +54,9 @@ non-Linux systems), masqued falls back to name-only identity with a warning.
 
 Example:
 ```
-~/.masque/blueprints/groucho=a3f2b1c8/admin=v0.1.masque
-~/.masque/blueprints/groucho=a3f2b1c8/main=v2.0.masque
-~/.masque/blueprints/chieftan=56423723/main=v1.0.0.masque
+~/.masque/blueprints/groucho=a3f2b/admin=v0.1.masque
+~/.masque/blueprints/groucho=a3f2b/main=v2.0.masque
+~/.masque/blueprints/chieftan=56423/main=v1.0.0.masque
 ```
 
 Users find blueprints by app name: `ls ~/.masque/blueprints/groucho=*`

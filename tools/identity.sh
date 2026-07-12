@@ -27,7 +27,7 @@ h = 0x811c9dc5  # FNV offset basis
 for b in data:
     h ^= b
     h = (h * 0x01000193) & 0xffffffff  # FNV prime, keep 32 bits
-print(f'{h:08x}')
+print(f'{h & 0xfffff:05x}')  # 5 hex chars (20 bits)
 ")
 
 echo "${APP_NAME}=${HASH}"

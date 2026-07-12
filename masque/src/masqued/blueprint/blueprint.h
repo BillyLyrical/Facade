@@ -5,7 +5,7 @@
 
 /* Compute app identity from name and PID.
  * Resolves /proc/{pid}/exe to get the full path, then hashes it.
- * Returns malloc'd string "name=hash[0:8]" (caller frees), or NULL on error. */
+ * Returns malloc'd string "name=hash[0:5]" (caller frees), or NULL on error. */
 char *bp_compute_identity(const char *app_name, int app_pid);
 
 /* Resolve blueprint text for a session.
