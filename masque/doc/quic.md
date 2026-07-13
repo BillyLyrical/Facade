@@ -290,13 +290,14 @@ fonzie
 | Transport abstraction | ✅ Done |
 | picoquic wrapper | ✅ Done |
 | Local QUIC test | ✅ Done |
-| Wire transport into ipc_server/ipc_client | ❌ Next |
-| masqued integration (`quic_listen` config) | ❌ |
-| Remote facade test | ❌ |
-| Authentication (pre-shared key) | ❌ |
-| Session persistence (var cache replay) | ❌ |
+| masqued integration (`quic_listen` config) | ✅ Done |
+| Remote facade via QUIC | ✅ Done |
+| Authentication (pre-shared key) | ✅ Done |
+| Hot reload (var cache, MSG_RECONNECT, facade swap) | ✅ Done |
 | Connection migration | ❌ |
 | `masque://` URI scheme | ❌ |
+| Relay mode (firewall traversal) | ❌ |
 
-The transport layer works. The next step is wiring it into masqued so
-remote facades can connect.
+masqued now listens on both UDS and QUIC. Remote facades connect via
+`quic://`. PSK auth is optional. Facade swapping works via
+CMD_SWITCH_FACADE with var cache replay.

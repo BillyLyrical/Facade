@@ -1,0 +1,186 @@
+# Hot Reload — Facade Swapping
+
+> Status: Implemented (core), Groucho UI pending
+> See also: `quic.md` — QUIC transport
+> See also: `proxy.md` — Remote Facades via QUIC
+
+## What It Does
+
+Swap facades at runtime without the app noticing. The app's logic never
+stops. Its vars, signals, and poll loop continue uninterrupted.
+
+```
+Before swap:
+  App ←→ BIND ←→ masqued
+  App ←→ FACE ←→ rapture
+
+After swap:
+  App ←→ BIND ←→ masqued
+  App ←→ FACE ←→ veneer
+```
+
+The app never reconnects to masqued. masqued tells the bind library
+to swap its face connection via MSG_RECONNECT.
+
+## Flow
+
+```
+1. Admin sends CMD_SWITCH_FACADE("veneer") to masqued
+2. masqued spawns veneer process
+3. veneer sends FACE_HELLO → masqued sends NEW_SURFACE (blueprint)
+4. veneer sends FACE_READY
+5. masqued sends MSG_RECONNECT (new face URI) to app's BIND connection
+6. bind lib receives MSG_RECONNECT in recv_one():
+   - disconnects old face_conn
+   - connects to new facade URI
+   - replays var cache to new facade
+7. New facade renders the UI with current state
+8. App's masque_bind_poll loop never breaks
+```
+
+## Wire Protocol
+
+### Opcodes
+
+```c
+#define MSG_RECONNECT          40  /* masqued → app: swap facade URI */
+#define MSG_CMD_SWITCH_FACADE  64  /* admin → masqued: request swap */
+```
+
+### MSG_RECONNECT payload
+
+```
+[uint16 uri_len] [char[] uri]
+```
+
+Sent by masqued over the app's BIND connection. The bind library
+intercepts it in `recv_one()` — the app never sees it.
+
+### MSG_CMD_SWITCH_FACADE payload
+
+```
+[uint16 facade_type_len] [char[] facade_type]
+```
+
+Sent by an admin app (e.g. groucho). Masqued iterates all running
+sessions and swaps each one to the named facade.
+
+## Var Cache
+
+`masque_bind_send_var()` now caches every var it sends. On MSG_RECONNECT,
+the bind lib replays the cache to the new facade.
+
+### Storage
+
+```c
+typedef struct {
+    char    name[128];
+    uint8_t type;
+    uint8_t *val;
+    uint16_t val_len;
+} var_cache_entry_t;
+```
+
+Fixed-size array in `masque_bind`: `var_cache[128]`.
+
+### Behaviour
+
+| Event | Action |
+|-------|--------|
+| `masque_bind_send_var()` | Update cache (insert or replace by name) |
+| MSG_RECONNECT received | Iterate cache, replay all entries to new facade |
+| `masque_bind_disconnect()` | Free cache entries |
+
+### Rules
+
+- Cache mirrors what the facade sees. Last value wins.
+- On reconnect, replay in insertion order.
+- Cache is per-connection. New bind connection = empty cache.
+- Cache is continuous — updated on every `send_var()`.
+  Crash recovery gets state replay for free.
+- Scalars only (strings, ints, floats, bools). ~10KB max.
+- Large data (images, audio) sent as file paths, not blobs.
+
+## Files
+
+| File | What |
+|------|------|
+| `masque/src/com/wire.h` | MSG_RECONNECT (40), MSG_CMD_SWITCH_FACADE (64) |
+| `masque/src/bind/bind_internal.h` | var_cache_entry_t, var_cache[] in bind struct |
+| `masque/src/bind/bind.c` | var_cache_update/replay/free, MSG_RECONNECT handler |
+| `masque/src/masqued/session/session.c` | session_switch_facade(), FACE_READY sends RECONNECT |
+| `masque/src/masqued/session/session.h` | session_switch_facade() declaration |
+| `masque/src/masqued/admin/admin_cmd.c` | CMD_SWITCH_FACADE handler |
+| `masque/src/masqued/masqued.h` | switch_face_type field in session struct |
+
+## masqued Internals
+
+### Session struct
+
+```c
+struct masque_session {
+    /* ... existing fields ... */
+    char *switch_face_type;  /* non-NULL = swap in progress */
+};
+```
+
+### session_switch_facade(m, new_face_type)
+
+1. Iterates all running sessions
+2. For each: sets `switch_face_type`, spawns new facade
+3. New facade connects → FACE_HELLO → resolve_and_send_surface → FACE_READY
+4. FACE_READY handler detects pending switch → sends MSG_RECONNECT
+5. Old facade ref count decremented, killed if zero
+
+### FACE_READY handler
+
+```c
+if (s->switch_face_type) {
+    /* Send MSG_RECONNECT instead of OK_SURFACE */
+    msg_buf_t msg = msg_begin(MSG_RECONNECT, 0);
+    msg_append_str(&msg, f->face_uri);
+    free(s->switch_face_type);
+    s->switch_face_type = NULL;
+    return msg_send(m->bind_srv, s->app_handle, &msg);
+}
+```
+
+## What Survives the Swap
+
+| Thing | Why |
+|-------|-----|
+| App logic | Never stops, never reconnects |
+| Signal handlers | Stored in bind struct, not face connection |
+| Var callbacks | Same — in bind struct |
+| Var cache | Replayed to new facade |
+| Blueprint | Re-sent via NEW_SURFACE |
+| i18n state | Re-resolved by new facade from DB |
+
+## What Doesn't Change
+
+- Widget tree format
+- Wire protocol
+- App API (`libmasque-bind`)
+- Facade API (`libmasque-face`)
+
+## Use Cases
+
+| Case | What happens |
+|------|-------------|
+| UI style switch | rapture → veneer, same app state |
+| Debug mode | Switch to facade that logs widget ops |
+| Accessibility | Switch to high-contrast facade |
+| Crash recovery | Auto-restart facade, MSG_RECONNECT |
+| Device migration | QUIC + MSG_RECONNECT = follow the user |
+
+## What's Left
+
+| Task | Status |
+|------|--------|
+| Var cache in bind lib | ✅ Done |
+| MSG_RECONNECT wire protocol | ✅ Done |
+| MSG_CMD_SWITCH_FACADE | ✅ Done |
+| session_switch_facade() | ✅ Done |
+| FACE_READY sends MSG_RECONNECT | ✅ Done |
+| Groucho "Switch Facade" button | ❌ |
+| Crash recovery (MSG_FACE_DIED → auto-restart) | ❌ |

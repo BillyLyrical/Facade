@@ -119,6 +119,24 @@ cd masque/src/com && make all
 Link note: picoquic-log and picoquic-core have circular dependencies.
 Must use `--start-group`/`--end-group` to resolve.
 
+## Wire Protocol
+
+Wire format defined in `wire.h` — single source of truth for all opcodes.
+
+| Opcode | Name | Direction | Purpose |
+|--------|------|-----------|---------|
+| 1 | MSG_HELLO | app → masqued | Session start |
+| 2 | MSG_REGISTER | app → masqued | Request blueprint |
+| 10 | MSG_OK_GET_READY | masqued → app | Session acknowledged |
+| 11 | MSG_OK_SURFACE | masqued → app | Face connected, URI |
+| 20 | MSG_FACE_HELLO | face → masqued | Face registers |
+| 21 | MSG_FACE_READY | face → masqued | Widget tree built |
+| 22 | MSG_FACE_SIGNAL | app ↔ face | Signal (after handoff) |
+| 23 | MSG_FACE_VAR | app ↔ face | Var update (after handoff) |
+| 31 | MSG_NEW_SURFACE | masqued → face | Blueprint + style |
+| 40 | MSG_RECONNECT | masqued → app | Swap facade URI |
+| 64 | MSG_CMD_SWITCH_FACADE | admin → masqued | Request facade swap |
+
 ## Server API
 
 ```c
@@ -162,7 +180,9 @@ The QUIC test forks: parent = server, child = client. Client sends
 | NNG adapter | ✅ |
 | picoquic wrapper | ✅ |
 | QUIC integration test | ✅ |
-| Wire transport into masqued | ❌ |
-| `quic_listen` config option | ❌ |
+| Wire transport into masqued | ✅ |
+| `quic_listen` config option | ✅ |
+| PSK authentication | ✅ |
+| Hot reload (var cache, MSG_RECONNECT) | ✅ |
 | Remote facade test | ❌ |
-| Authentication | ❌ |
+| Connection migration | ❌ |
