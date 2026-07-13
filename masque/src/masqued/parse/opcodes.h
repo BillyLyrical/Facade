@@ -8,6 +8,7 @@
 #define WIDGET_BLUEPRINT                 -1
 #define WIDGET_MACRO                     -2
 #define WIDGET_TRANSLATE                 -3
+#define WIDGET_LAYOUT                    -4
 #define WIDGET_END                       0
 #define WIDGET_ERROR                     1
 #define WIDGET_APP                       2
@@ -50,6 +51,7 @@
 #define PROP_DATE                        -7
 #define PROP_DESCRIPTION                 -8
 #define PROP_TRANSLATE_KEY               -9
+#define PROP_PARAMS                      -10
 #define PROP_END                         0
 #define PROP_NAME                        1
 #define PROP_TEXT                        2

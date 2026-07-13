@@ -7,6 +7,7 @@ struct masque_widget_symbol { const char *name; int32_t opcode; };
 blueprint, -1
 macro, -2
 translate, -3
+layout, -4
 end, 0
 error, 1
 app, 2

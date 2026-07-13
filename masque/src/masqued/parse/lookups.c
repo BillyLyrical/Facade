@@ -30,6 +30,7 @@ int32_t masque_lookup_widget(const char *str, size_t len) {
         case 6:
             if (strncmp(str, "Button", 6) == 0) return WIDGET_BUTTON;
             if (strncmp(str, "Dialog", 6) == 0) return WIDGET_DIALOG;
+            if (strncmp(str, "Layout", 6) == 0) return WIDGET_LAYOUT;
             if (strncmp(str, "Slider", 6) == 0) return WIDGET_SLIDER;
             if (strncmp(str, "Window", 6) == 0) return WIDGET_WINDOW;
         break;
@@ -114,6 +115,7 @@ int32_t masque_lookup_property(const char *str, size_t len) {
             if (strncmp(str, "height", 6) == 0) return PROP_HEIGHT;
             if (strncmp(str, "italic", 6) == 0) return PROP_ITALIC;
             if (strncmp(str, "margin", 6) == 0) return PROP_MARGIN;
+            if (strncmp(str, "params", 6) == 0) return PROP_PARAMS;
             if (strncmp(str, "signal", 6) == 0) return PROP_SIGNAL;
             if (strncmp(str, "source", 6) == 0) return PROP_SOURCE;
         break;

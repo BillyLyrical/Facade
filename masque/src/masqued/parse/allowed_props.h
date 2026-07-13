@@ -14,49 +14,50 @@
  * For 500 widgets × 500 properties: 500 × 8 words × 8 bytes = 32KB.
  * Lookup is O(1): check bit at position (prop_opcode + offset). */
 
-#define PROP_BITMAP_OFFSET 9
+#define PROP_BITMAP_OFFSET 10
 #define PROP_BITMAP_WORDS  1
-#define PROP_BITMAP_BITS   62
+#define PROP_BITMAP_BITS   63
 
 static const uint64_t allowed_bits[][PROP_BITMAP_WORDS] = {
-	/*  -3 = Translate            */ { 0x0000000000000001ULL },
-	/*  -2 = Macro                */ { 0x0000000000000000ULL },
-	/*  -1 = Blueprint            */ { 0x00000000000005deULL },
+	/*  -4 = Layout               */ { 0x0000000000000000ULL },
+	/*  -3 = Translate            */ { 0x0000000000000002ULL },
+	/*  -2 = Macro                */ { 0x0000000000000801ULL },
+	/*  -1 = Blueprint            */ { 0x0000000000000bbcULL },
 	/*   0 = END                  */ { 0x0000000000000000ULL },
-	/*   1 = Error                */ { 0x0000000000001800ULL },
-	/*   2 = App                  */ { 0x0000000000000400ULL },
-	/*   3 = Window               */ { 0x000000000003f000ULL },
-	/*   4 = Var                  */ { 0x00000000000c0000ULL },
-	/*   5 = Box                  */ { 0x0008000000703000ULL },
-	/*   6 = Label                */ { 0x3e00000001e01c00ULL },
-	/*   7 = ScrolledViewport     */ { 0x0000c00000401000ULL },
-	/*   8 = Notebook             */ { 0x0006000001401000ULL },
-	/*   9 = HSpacer              */ { 0x0001000000408000ULL },
-	/*  10 = VSpacer              */ { 0x0001000000410000ULL },
-	/*  11 = Image                */ { 0x0000380002401400ULL },
-	/*  12 = Separator            */ { 0x0000000000501000ULL },
-	/*  13 = Link                 */ { 0x0000000040000800ULL },
-	/*  14 = Entry                */ { 0x110000003d401800ULL },
-	/*  15 = TextArea             */ { 0x1000000025e01800ULL },
-	/*  16 = Stepper              */ { 0x0070000111401000ULL },
-	/*  17 = Slider               */ { 0x0030000101501000ULL },
-	/*  18 = Button               */ { 0x3e00000003401800ULL },
-	/*  19 = Checkbox             */ { 0x3e000000a1601800ULL },
-	/*  20 = Radio                */ { 0x3e000001a1601800ULL },
-	/*  21 = ComboBox             */ { 0x1004000221601000ULL },
-	/*  22 = ProgressBar          */ { 0x0000000101501800ULL },
-	/*  23 = MenuBar              */ { 0x0000000000401000ULL },
-	/*  24 = Menu                 */ { 0x0000000000401800ULL },
-	/*  25 = MenuItem             */ { 0x3e00041080401800ULL },
-	/*  26 = Toolbar              */ { 0x0000000000401000ULL },
-	/*  27 = ToolItem             */ { 0x3e00041000401800ULL },
-	/*  28 = StatusBar            */ { 0x3e00002001401800ULL },
-	/*  29 = Grid                 */ { 0x0000000c00401000ULL },
-	/*  30 = FilePicker           */ { 0x0080200021401c00ULL },
-	/*  31 = Dialog               */ { 0x000000000043b400ULL },
+	/*   1 = Error                */ { 0x0000000000003000ULL },
+	/*   2 = App                  */ { 0x0000000000000800ULL },
+	/*   3 = Window               */ { 0x000000000007e000ULL },
+	/*   4 = Var                  */ { 0x0000000000180000ULL },
+	/*   5 = Box                  */ { 0x0010000000e06000ULL },
+	/*   6 = Label                */ { 0x7c00000003c03800ULL },
+	/*   7 = ScrolledViewport     */ { 0x0001800000802000ULL },
+	/*   8 = Notebook             */ { 0x000c000002802000ULL },
+	/*   9 = HSpacer              */ { 0x0002000000810000ULL },
+	/*  10 = VSpacer              */ { 0x0002000000820000ULL },
+	/*  11 = Image                */ { 0x0000700004802800ULL },
+	/*  12 = Separator            */ { 0x0000000000a02000ULL },
+	/*  13 = Link                 */ { 0x0000000080001000ULL },
+	/*  14 = Entry                */ { 0x220000007a803000ULL },
+	/*  15 = TextArea             */ { 0x200000004bc03000ULL },
+	/*  16 = Stepper              */ { 0x00e0000222802000ULL },
+	/*  17 = Slider               */ { 0x0060000202a02000ULL },
+	/*  18 = Button               */ { 0x7c00000006803000ULL },
+	/*  19 = Checkbox             */ { 0x7c00000142c03000ULL },
+	/*  20 = Radio                */ { 0x7c00000342c03000ULL },
+	/*  21 = ComboBox             */ { 0x2008000442c02000ULL },
+	/*  22 = ProgressBar          */ { 0x0000000202a03000ULL },
+	/*  23 = MenuBar              */ { 0x0000000000802000ULL },
+	/*  24 = Menu                 */ { 0x0000000000803000ULL },
+	/*  25 = MenuItem             */ { 0x7c00082100803000ULL },
+	/*  26 = Toolbar              */ { 0x0000000000802000ULL },
+	/*  27 = ToolItem             */ { 0x7c00082000803000ULL },
+	/*  28 = StatusBar            */ { 0x7c00004002803000ULL },
+	/*  29 = Grid                 */ { 0x0000001800802000ULL },
+	/*  30 = FilePicker           */ { 0x0100400042803800ULL },
+	/*  31 = Dialog               */ { 0x0000000000876800ULL },
 };
 
-#define WIDGET_SCHEMA_MIN -3
+#define WIDGET_SCHEMA_MIN -4
 #define WIDGET_SCHEMA_MAX 31
 #define WIDGET_SCHEMA_COUNT (sizeof(allowed_bits) / sizeof(allowed_bits[0]))
 
