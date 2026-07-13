@@ -6,7 +6,7 @@ App[ Window[ title("fonzie — Font Selector") width(700) height(500) Box[ orien
     Layout[
       Box[ orientation("horizontal")
         Label[ text($desc) ]
-        Label[ text("--") Var[ bind($bind_name) ] ]
+        Label[ text(Var[ bind($bind_name) default("--") ]) ]
         Button[ text(@select) onclick($signal) tooltip($tip) ]
       ]
     ]
@@ -65,6 +65,8 @@ App[ Window[ title("fonzie — Font Selector") width(700) height(500) Box[ orien
     ]
 
   ]
+
+  Label[ text("fonzie v0.2.2") alignment("right") ]
 
   StatusBar[ text("Ready") Var[ bind("status") ] ]
 

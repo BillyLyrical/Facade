@@ -20,7 +20,7 @@ standard primitives at parse time. The facade never sees Macro nodes.
 ### Properties
 
 - **name**: Macro name (PascalCase). Used to instantiate the macro elsewhere in blueprints.
-- **params**: Space-separated parameter names. Each `$param` in the body is substituted.
+- **params**: Space-separated, '$' prefixed,  parameter names. Each `$param` in the body is substituted.
 
 ### Expansion
 
@@ -65,7 +65,7 @@ Macro[
     ]
 ]
 
-FilePicker[ path_var("file_path") on_browse("open_picker") ]
+FilePicker[ $path_var("file_path") $on_browse("open_picker") ]
 ```
 
 The second block expands into flat Box/Entry/Button primitives.

@@ -33,10 +33,11 @@ When the app pushes a var update, the facade receives on_var(sid, parent_node_id
 
 ### Syntax Example
 
-Label(
-    Var[ bind("status_text") default("Ready") ]
-)
+Label[
+    text( Var[ bind("status_text") default("Ready") ] )
+]
 
-ComboBox(options("") onchange("on_lang_change")
-    Var[ bind("language_options") ]
-)
+ComboBox[
+    options( Var[ bind("language_options") default("") ] )
+    onchange("on_lang_change")
+]

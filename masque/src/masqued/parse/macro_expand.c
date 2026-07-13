@@ -133,17 +133,31 @@ static void substitute_in_tree(MasqueTree *tree,
 			}
 		}
 
-		/* Also substitute in binding default strings */
-		if (prop->val.type == MASQUE_VAL_BINDING &&
-		    prop->val.as.binding.has_default &&
-		    prop->val.as.binding.default_type == MASQUE_VAL_STRING &&
-		    prop->val.as.binding.default_val.s) {
-			char *new_s = substitute_all_params(prop->val.as.binding.default_val.s,
-			                                    param_names, param_values,
-			                                    param_count);
-			if (new_s) {
-				free(prop->val.as.binding.default_val.s);
-				prop->val.as.binding.default_val.s = new_s;
+		/* Also substitute in binding var_name and default strings */
+		if (prop->val.type == MASQUE_VAL_BINDING) {
+			/* Substitute $param in var_name */
+			for (uint32_t j = 0; j < param_count; j++) {
+				char token[128];
+				int rc = snprintf(token, sizeof(token), "$%s", param_names[j]);
+				if (rc < 0 || (size_t)rc >= sizeof(token)) continue;
+				if (strcmp(prop->val.as.binding.var_name, token) == 0) {
+					strncpy(prop->val.as.binding.var_name, param_values[j],
+					        sizeof(prop->val.as.binding.var_name) - 1);
+					prop->val.as.binding.var_name[sizeof(prop->val.as.binding.var_name) - 1] = '\0';
+					break;
+				}
+			}
+			/* Substitute $param in default string */
+			if (prop->val.as.binding.has_default &&
+			    prop->val.as.binding.default_type == MASQUE_VAL_STRING &&
+			    prop->val.as.binding.default_val.s) {
+				char *new_s = substitute_all_params(prop->val.as.binding.default_val.s,
+				                                    param_names, param_values,
+				                                    param_count);
+				if (new_s) {
+					free(prop->val.as.binding.default_val.s);
+					prop->val.as.binding.default_val.s = new_s;
+				}
 			}
 		}
 	}
@@ -234,6 +248,12 @@ int macro_splice(MasqueTree *tree, uint32_t call_node_idx,
 		if (tree->props[i].node_idx == node_offset + expanded->root_idx)
 			tree->props[i].node_idx = call_node_idx;
 	}
+
+	/* Update call_node's prop_start/prop_count to include the expanded properties.
+	 * The expanded root's properties were appended at prop_offset..prop_offset+N.
+	 * The call node's original props (PROP_NAME, PROP_PARAMS) will be zeroed below. */
+	call_node->prop_start = prop_offset;
+	call_node->prop_count = expanded->prop_count;
 
 	/* Copy expanded root's children to call node */
 	call_node->child_start = expanded_root->child_start;
