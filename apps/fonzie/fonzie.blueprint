@@ -1,5 +1,17 @@
 App[ Window[ title("fonzie — Font Selector") width(700) height(500) Box[ orientation("vertical")
 
+  Macro[
+    name(FontRow)
+    params(desc bind_name signal tip)
+    Layout[
+      Box[ orientation("horizontal")
+        Label[ text($desc) ]
+        Label[ text("--") Var[ bind($bind_name) ] ]
+        Button[ text(@select) onclick($signal) tooltip($tip) ]
+      ]
+    ]
+  ]
+
   Notebook[ Var[ bind("notebook_page") ]
 
     Box[ title("Font Types") orientation("vertical") margin(10)
@@ -9,51 +21,15 @@ App[ Window[ title("fonzie — Font Selector") width(700) height(500) Box[ orien
 
       Box[ orientation("vertical")
 
-        Box[ orientation("horizontal")
-          Label[ text(@sans_desc) ]
-          Label[ text("--") Var[ bind("sel_sans") ] ]
-          Button[ text(@select) onclick("pick_sans") tooltip(@pick_sans_tip) ]
-        ]
-        Box[ orientation("horizontal")
-          Label[ text(@serif_desc) ]
-          Label[ text("--") Var[ bind("sel_serif") ] ]
-          Button[ text(@select) onclick("pick_serif") tooltip(@pick_serif_tip) ]
-        ]
-        Box[ orientation("horizontal")
-          Label[ text(@mono_desc) ]
-          Label[ text("--") Var[ bind("sel_mono") ] ]
-          Button[ text(@select) onclick("pick_mono") tooltip(@pick_mono_tip) ]
-        ]
-        Box[ orientation("horizontal")
-          Label[ text(@display_desc) ]
-          Label[ text("--") Var[ bind("sel_display") ] ]
-          Button[ text(@select) onclick("pick_display") tooltip(@pick_display_tip) ]
-        ]
-        Box[ orientation("horizontal")
-          Label[ text(@small_desc) ]
-          Label[ text("--") Var[ bind("sel_small") ] ]
-          Button[ text(@select) onclick("pick_small") tooltip(@pick_small_tip) ]
-        ]
-        Box[ orientation("horizontal")
-          Label[ text(@cursive_desc) ]
-          Label[ text("--") Var[ bind("sel_cursive") ] ]
-          Button[ text(@select) onclick("pick_cursive") tooltip(@pick_cursive_tip) ]
-        ]
-        Box[ orientation("horizontal")
-          Label[ text(@led_desc) ]
-          Label[ text("--") Var[ bind("sel_led") ] ]
-          Button[ text(@select) onclick("pick_led") tooltip(@pick_led_tip) ]
-        ]
-        Box[ orientation("horizontal")
-          Label[ text(@pixel_desc) ]
-          Label[ text("--") Var[ bind("sel_pixel") ] ]
-          Button[ text(@select) onclick("pick_pixel") tooltip(@pick_pixel_tip) ]
-        ]
-        Box[ orientation("horizontal")
-          Label[ text(@system_desc) ]
-          Label[ text("--") Var[ bind("sel_system") ] ]
-          Button[ text(@select) onclick("pick_system") tooltip(@pick_system_tip) ]
-        ]
+        FontRow[ desc(@sans_desc)    bind_name("sel_sans")    signal("pick_sans")    tip(@pick_sans_tip) ]
+        FontRow[ desc(@serif_desc)   bind_name("sel_serif")   signal("pick_serif")   tip(@pick_serif_tip) ]
+        FontRow[ desc(@mono_desc)    bind_name("sel_mono")    signal("pick_mono")    tip(@pick_mono_tip) ]
+        FontRow[ desc(@display_desc) bind_name("sel_display") signal("pick_display") tip(@pick_display_tip) ]
+        FontRow[ desc(@small_desc)   bind_name("sel_small")   signal("pick_small")   tip(@pick_small_tip) ]
+        FontRow[ desc(@cursive_desc) bind_name("sel_cursive") signal("pick_cursive") tip(@pick_cursive_tip) ]
+        FontRow[ desc(@led_desc)     bind_name("sel_led")     signal("pick_led")     tip(@pick_led_tip) ]
+        FontRow[ desc(@pixel_desc)   bind_name("sel_pixel")   signal("pick_pixel")   tip(@pick_pixel_tip) ]
+        FontRow[ desc(@system_desc)  bind_name("sel_system")  signal("pick_system")  tip(@pick_system_tip) ]
 
       ]
 
