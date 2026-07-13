@@ -1,7 +1,7 @@
 Widget(
 	id(28)
 	name(StatusBar)
-	properties(text datasource bold italic strikethrough muted heft tooltip hint alt_text)
+	properties(text datasource bold italic strikethrough underline muted highlight heft tooltip hint alt_text)
 )
 ------------------------------------------------------------------------
 

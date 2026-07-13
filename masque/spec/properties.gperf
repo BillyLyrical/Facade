@@ -25,7 +25,7 @@ resizable, 8
 bind, 9
 default, 10
 orientation, 11
-alignment, 12
+align, 12
 hint, 13
 wrap, 14
 tooltip, 15
@@ -66,3 +66,16 @@ italic, 49
 strikethrough, 50
 muted, 51
 heft, 52
+rows, 53
+editable, 54
+char, 55
+size, 56
+colour, 57
+underline, 58
+highlight, 59
+font, 60
+style, 61
+bg_colour, 62
+effect, 63
+speed, 64
+expanded, 65

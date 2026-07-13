@@ -1,7 +1,7 @@
 Widget(
 	id(20)
 	name(Radio)
-	properties(text value checked alignment onchange bold italic strikethrough muted heft tooltip hint alt_text)
+	properties(text value checked align onchange bold italic strikethrough underline muted highlight heft tooltip hint alt_text)
 )
 ------------------------------------------------------------------------
 
@@ -14,7 +14,7 @@ One-of-N selection. Multiple Radio widgets sharing the same Var binding form a g
 - text: Label beside radio button.
 - value: Value submitted when selected.
 - checked: Bool. Whether this option is selected.
-- alignment: Label position: "left", "right". Default "left".
+- align: Label position: "left", "right". Default "left".
 - onchange: Event slot on selection.
 - bold: Bool. Bold text weight.
 - italic: Bool. Italic text style.

@@ -1,7 +1,7 @@
 Widget(
 	id(5)
 	name(Box)
-	properties(orientation title alignment margin hint alt_text)
+	properties(orientation title align margin hint alt_text)
 )
 ------------------------------------------------------------------------
 
@@ -15,7 +15,7 @@ Without title: invisible layout guide. With title: visible Group Box with border
 
 - orientation: "horizontal" or "vertical". Default "vertical".
 - title: When present, draws a visible border with title text.
-- alignment: Title alignment: "left", "center", "right". Default "left".
+- align: Title align: "left", "center", "right". Default "left".
 - margin: Uniform padding in pixels around all four edges.
 - hint: Cosmetic tokens. "panel-dark", "border-thin", "toolbar".
 - alt_text: Accessibility.

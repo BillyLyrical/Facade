@@ -1,7 +1,7 @@
 Widget(
 	id(14)
 	name(Entry)
-	properties(text placeholder password numeric onchange muted tooltip hint alt_text send_mode)
+	properties(text placeholder password numeric onchange muted highlight tooltip hint alt_text send_mode)
 )
 ------------------------------------------------------------------------
 

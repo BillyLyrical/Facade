@@ -1,7 +1,7 @@
 Widget(
 	id(6)
 	name(Label)
-	properties(name text alignment wrap bold italic strikethrough muted heft tooltip hint alt_text)
+	properties(name text align wrap bold italic strikethrough underline muted highlight heft tooltip hint alt_text)
 )
 ------------------------------------------------------------------------
 
@@ -15,7 +15,7 @@ Without wrap: single-line, expands or clips. With wrap: word-boundary line break
 
 - name: Widget identifier for Var binding and signal routing.
 - text: Display characters.
-- alignment: "left", "center", "right". Default "left".
+- align: "left", "center", "right". Default "left".
 - wrap: Bool. Word-boundary wrapping. Default false.
 - tooltip: Hover text.
 - bold: Bool. Bold text weight.

@@ -41,3 +41,6 @@ statusbar, 28
 grid, 29
 filepicker, 30
 dialog, 31
+emoji, 32
+title, 33
+expander, 34

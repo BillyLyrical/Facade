@@ -42,6 +42,9 @@
 #define WIDGET_GRID                      29
 #define WIDGET_FILEPICKER                30
 #define WIDGET_DIALOG                    31
+#define WIDGET_EMOJI                     32
+#define WIDGET_TITLE                     33
+#define WIDGET_EXPANDER                  34
 
 /* Property opcodes — positive: runtime, negative: metadata (parser only) */
 #define PROP_VERSION                     -1
@@ -65,7 +68,7 @@
 #define PROP_BIND                        9
 #define PROP_DEFAULT                     10
 #define PROP_ORIENTATION                 11
-#define PROP_ALIGNMENT                   12
+#define PROP_ALIGN                       12
 #define PROP_HINT                        13
 #define PROP_WRAP                        14
 #define PROP_TOOLTIP                     15
@@ -106,6 +109,19 @@
 #define PROP_STRIKETHROUGH               50
 #define PROP_MUTED                       51
 #define PROP_HEFT                        52
+#define PROP_ROWS                        53
+#define PROP_EDITABLE                    54
+#define PROP_CHAR                        55
+#define PROP_SIZE                        56
+#define PROP_COLOUR                      57
+#define PROP_UNDERLINE                   58
+#define PROP_HIGHLIGHT                   59
+#define PROP_FONT                        60
+#define PROP_STYLE                       61
+#define PROP_BG_COLOUR                   62
+#define PROP_EFFECT                      63
+#define PROP_SPEED                       64
+#define PROP_EXPANDED                    65
 
 /* Value type tags — signed int8. Positive: literal, negative: Var binding */
 #define TAG_END          0

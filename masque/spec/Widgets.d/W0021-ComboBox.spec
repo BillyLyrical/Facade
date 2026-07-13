@@ -1,7 +1,7 @@
 Widget(
 	id(21)
 	name(ComboBox)
-	properties(options selected alignment onchange muted tooltip hint alt_text)
+	properties(options selected align onchange muted highlight tooltip hint alt_text rows editable placeholder)
 )
 ------------------------------------------------------------------------
 
@@ -13,13 +13,21 @@ Dropdown selection. Opens popup on click.
 
 - options: Comma-separated choices.
 - selected: Currently selected value.
-- alignment: Text alignment when closed: "left", "center", "right". Default "left".
+- align: Text align when closed: "left", "center", "right". Default "left".
 - onchange: Event slot on selection.
 - muted: Bool. De-emphasize. Facade dims opacity or secondary color.
 - tooltip: Hover text.
-- hint: Cosmetic tokens. "editable" = allow typed filtering, "search" = search dropdown.
+- hint: Cosmetic tokens. "search" = search dropdown with GtkEntryCompletion.
 - alt_text: Accessibility.
+- rows: Integer. Visible items before scrolling. Default 8.
+- editable: Bool. Allow typing to filter or enter custom values.
+- placeholder: String. Text when nothing selected.
 
 ### Syntax Example
 
-ComboBox(options("Small,Medium,Large") selected("Medium") onchange("on_size_changed"))
+ComboBox(
+    options("Small,Medium,Large")
+    selected("Medium")
+    rows(3)
+    onchange("on_size_changed")
+)

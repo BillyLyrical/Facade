@@ -259,6 +259,24 @@ static void ph_heft(VeneerWidget *w, GtkWidget *gtk) {
 	pango_attr_list_unref(attrs);
 }
 
+static void ph_underline(VeneerWidget *w, GtkWidget *gtk) {
+	if (!GTK_IS_LABEL(gtk) || !veneer_get_bool(w, PROP_UNDERLINE, 0)) return;
+	PangoAttrList *attrs = gtk_label_get_attributes(GTK_LABEL(gtk));
+	if (!attrs) attrs = pango_attr_list_new();
+	pango_attr_list_insert(attrs, pango_attr_underline_new(PANGO_UNDERLINE_SINGLE));
+	gtk_label_set_attributes(GTK_LABEL(gtk), attrs);
+	pango_attr_list_unref(attrs);
+}
+
+static void ph_highlight(VeneerWidget *w, GtkWidget *gtk) {
+	if (!veneer_get_bool(w, PROP_HIGHLIGHT, 0)) return;
+	GtkCssProvider *provider = gtk_css_provider_new();
+	gtk_css_provider_load_from_data(provider, "* { background-image: -gtk-gradientlinear(vertical, from(alpha(@theme_fg_color,0.1)), to(alpha(@theme_fg_color,0.05))); }", -1, NULL);
+	GtkStyleContext *ctx = gtk_widget_get_style_context(gtk);
+	gtk_style_context_add_provider(ctx, GTK_STYLE_PROVIDER(provider), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+	g_object_unref(provider);
+}
+
 static void ph_tooltip(VeneerWidget *w, GtkWidget *gtk) {
 	const char *tooltip = veneer_get_str(w, PROP_TOOLTIP, NULL);
 	if (tooltip) gtk_widget_set_tooltip_text(gtk, tooltip);
@@ -271,8 +289,8 @@ static void ph_width(VeneerWidget *w, GtkWidget *gtk) {
 		gtk_widget_set_size_request(gtk, (int)width, (int)height);
 }
 
-static void ph_alignment(VeneerWidget *w, GtkWidget *gtk) {
-	const char *align = veneer_get_str(w, PROP_ALIGNMENT, NULL);
+static void ph_align(VeneerWidget *w, GtkWidget *gtk) {
+	const char *align = veneer_get_str(w, PROP_ALIGN, NULL);
 	if (!align) return;
 	if (strcmp(align, "center") == 0 || strcmp(align, "centre") == 0) {
 		gtk_widget_set_halign(gtk, GTK_ALIGN_CENTER);
@@ -299,16 +317,18 @@ static void ph_margin(VeneerWidget *w, GtkWidget *gtk) {
 }
 
 /* Jump table indexed by property opcode. NULL = no handler. */
-#define PROP_TABLE_SIZE 64
+#define PROP_TABLE_SIZE 128
 static PropHandler prop_handlers[PROP_TABLE_SIZE] = {
 	[PROP_TOOLTIP]      = ph_tooltip,
 	[PROP_WIDTH]        = ph_width,
-	[PROP_ALIGNMENT]    = ph_alignment,
+	[PROP_ALIGN]        = ph_align,
 	[PROP_MARGIN]       = ph_margin,
 	[PROP_BOLD]         = ph_bold,
 	[PROP_ITALIC]       = ph_italic,
 	[PROP_STRIKETHROUGH]= ph_strikethrough,
+	[PROP_UNDERLINE]    = ph_underline,
 	[PROP_MUTED]        = ph_muted,
+	[PROP_HIGHLIGHT]    = ph_highlight,
 	[PROP_HEFT]         = ph_heft,
 };
 
@@ -760,7 +780,171 @@ static void on_filepicker_clicked(GtkButton *button, gpointer user_data) {
 	gtk_widget_destroy(dialog);
 }
 
-static WidgetFn dispatch[WIDGET_DIALOG + 1] = {
+/* --- Emoji --- */
+
+static GtkWidget *w_emoji(VeneerWidget *w, VeneerCtx *ctx) {
+	(void)ctx;
+	const char *emoji = veneer_get_str(w, PROP_CHAR, "");
+	int64_t size = veneer_get_int(w, PROP_SIZE, 24);
+
+	GtkWidget *label = gtk_label_new(emoji);
+	PangoAttrList *attrs = pango_attr_list_new();
+	pango_attr_list_insert(attrs, pango_attr_size_new((int)size * PANGO_SCALE));
+	gtk_label_set_attributes(GTK_LABEL(label), attrs);
+	pango_attr_list_unref(attrs);
+
+	const char *colour = veneer_get_str(w, PROP_COLOUR, NULL);
+	if (colour) {
+		GdkRGBA rgba;
+		if (gdk_rgba_parse(&rgba, colour)) {
+			char css[256];
+			snprintf(css, sizeof(css), "* { color: %s; }", colour);
+			GtkCssProvider *provider = gtk_css_provider_new();
+			gtk_css_provider_load_from_data(provider, css, -1, NULL);
+			gtk_style_context_add_provider(gtk_widget_get_style_context(label),
+				GTK_STYLE_PROVIDER(provider), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+			g_object_unref(provider);
+		}
+	}
+
+	const char *tooltip = veneer_get_str(w, PROP_TOOLTIP, NULL);
+	if (tooltip) gtk_widget_set_tooltip_text(label, tooltip);
+
+	/* If clickable, wrap in event box */
+	const char *onclick = veneer_get_str(w, PROP_ONCLICK, NULL);
+	if (onclick) {
+		GtkWidget *event_box = gtk_event_box_new();
+		gtk_container_add(GTK_CONTAINER(event_box), label);
+		VeneerCtx *ctx_copy = g_new(VeneerCtx, 1);
+		*ctx_copy = *ctx;
+		g_object_set_data_full(G_OBJECT(event_box), "veneer-ctx", ctx_copy, g_free);
+		g_object_set_data_full(G_OBJECT(event_box), "veneer-onclick", g_strdup(onclick), g_free);
+		g_signal_connect(event_box, "button-press-event",
+			G_CALLBACK(on_button_clicked), ctx_copy);
+		return event_box;
+	}
+
+	return label;
+}
+
+/* --- Title --- */
+
+static GtkWidget *w_title(VeneerWidget *w, VeneerCtx *ctx) {
+	(void)ctx;
+	const char *text = veneer_get_str(w, PROP_TEXT, "");
+	int64_t size = veneer_get_int(w, PROP_SIZE, 14);
+
+	GtkWidget *label = gtk_label_new(text);
+	gtk_label_set_xalign(GTK_LABEL(label), 0.0f);
+
+	/* Font type mapping */
+	const char *font = veneer_get_str(w, PROP_FONT, "system");
+	const char *family = "Sans";
+	if (strcmp(font, "led") == 0 || strcmp(font, "pixel") == 0)
+		family = "Monospace";
+	else if (strcmp(font, "mono") == 0)
+		family = "Monospace";
+	else if (strcmp(font, "sans") == 0)
+		family = "Sans";
+	else if (strcmp(font, "serif") == 0)
+		family = "Serif";
+	else if (strcmp(font, "display") == 0)
+		family = "Sans";
+
+	PangoFontDescription *desc = pango_font_description_new();
+	pango_font_description_set_family(desc, family);
+	pango_font_description_set_size(desc, (int)size * PANGO_SCALE);
+
+	const char *style = veneer_get_str(w, PROP_STYLE, NULL);
+	if (style) {
+		if (strcmp(style, "bold") == 0)
+			pango_font_description_set_weight(desc, PANGO_WEIGHT_BOLD);
+		else if (strcmp(style, "italic") == 0)
+			pango_font_description_set_style(desc, PANGO_STYLE_ITALIC);
+		else if (strcmp(style, "bold-italic") == 0) {
+			pango_font_description_set_weight(desc, PANGO_WEIGHT_BOLD);
+			pango_font_description_set_style(desc, PANGO_STYLE_ITALIC);
+		}
+	}
+
+	gtk_widget_override_font(label, desc);
+	pango_font_description_free(desc);
+
+	/* Colours */
+	const char *colour = veneer_get_str(w, PROP_COLOUR, NULL);
+	if (colour) {
+		GdkRGBA rgba;
+		if (gdk_rgba_parse(&rgba, colour)) {
+			char css[256];
+			snprintf(css, sizeof(css), "* { color: %s; }", colour);
+			GtkCssProvider *provider = gtk_css_provider_new();
+			gtk_css_provider_load_from_data(provider, css, -1, NULL);
+			gtk_style_context_add_provider(gtk_widget_get_style_context(label),
+				GTK_STYLE_PROVIDER(provider), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+			g_object_unref(provider);
+		}
+	}
+
+	const char *bg = veneer_get_str(w, PROP_BG_COLOUR, NULL);
+	if (bg) {
+		char css[256];
+		snprintf(css, sizeof(css), "* { background-color: %s; }", bg);
+		GtkCssProvider *provider = gtk_css_provider_new();
+		gtk_css_provider_load_from_data(provider, css, -1, NULL);
+		gtk_style_context_add_provider(gtk_widget_get_style_context(label),
+			GTK_STYLE_PROVIDER(provider), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+		g_object_unref(provider);
+	}
+
+	/* Alignment */
+	const char *align = veneer_get_str(w, PROP_ALIGN, NULL);
+	if (align) {
+		if (strcmp(align, "center") == 0)
+			gtk_widget_set_halign(label, GTK_ALIGN_CENTER);
+		else if (strcmp(align, "right") == 0)
+			gtk_widget_set_halign(label, GTK_ALIGN_END);
+	}
+
+	return label;
+}
+
+/* --- Expander --- */
+
+static void on_expander_notify(GObject *gobject, GParamSpec *pspec, gpointer data) {
+	(void)pspec;
+	VeneerCtx *ctx = data;
+	const char *onclick = g_object_get_data(gobject, "veneer-onclick");
+	if (onclick && ctx && ctx->face) {
+		gboolean expanded;
+		g_object_get(gobject, "expanded", &expanded, NULL);
+		masque_face_send_signal_string(ctx->face, ctx->surface_id, onclick,
+			expanded ? "true" : "false");
+	}
+}
+
+static GtkWidget *w_expander(VeneerWidget *w, VeneerCtx *ctx) {
+	const char *text = veneer_get_str(w, PROP_TEXT, "");
+	GtkWidget *exp = gtk_expander_new(text);
+
+	if (veneer_get_bool(w, PROP_EXPANDED, 0))
+		gtk_expander_set_expanded(GTK_EXPANDER(exp), TRUE);
+
+	build_children(w, exp, ctx);
+	apply_properties(w, exp);
+
+	const char *onchange = veneer_get_str(w, PROP_ONCHANGE, NULL);
+	if (onchange) {
+		VeneerCtx *ctx_copy = g_new(VeneerCtx, 1);
+		*ctx_copy = *ctx;
+		g_object_set_data_full(G_OBJECT(exp), "veneer-ctx", ctx_copy, g_free);
+		g_object_set_data_full(G_OBJECT(exp), "veneer-onclick", g_strdup(onchange), g_free);
+		g_signal_connect(exp, "notify::expanded", G_CALLBACK(on_expander_notify), ctx_copy);
+	}
+
+	return exp;
+}
+
+static WidgetFn dispatch[WIDGET_EXPANDER + 1] = {
 	[WIDGET_APP]              = w_app,
 	[WIDGET_WINDOW]           = w_window,
 	[WIDGET_BOX]              = w_box,
@@ -790,10 +974,13 @@ static WidgetFn dispatch[WIDGET_DIALOG + 1] = {
 	[WIDGET_GRID]             = w_grid,
 	[WIDGET_FILEPICKER]       = w_filepicker,
 	[WIDGET_DIALOG]           = w_dialog,
+	[WIDGET_EMOJI]            = w_emoji,
+	[WIDGET_TITLE]            = w_title,
+	[WIDGET_EXPANDER]         = w_expander,
 };
 
 static GtkWidget *widget_build(VeneerWidget *w, VeneerCtx *ctx) {
-	if (w->type < 0 || w->type > WIDGET_DIALOG || !dispatch[w->type])
+	if (w->type < 0 || w->type > WIDGET_EXPANDER || !dispatch[w->type])
 		return NULL;
 	return dispatch[w->type](w, ctx);
 }
