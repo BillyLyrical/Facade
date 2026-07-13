@@ -263,6 +263,13 @@ These can be done any time:
 - [ ] Groucho cleanup: uninstall button, orphan detection
 - [ ] Multi-client test (two apps sharing one FACE)
 - [ ] Disconnect/cleanup tests
+- [ ] i18n/Translate design — resolve open questions:
+  - **Inline vs DB priority:** Blueprint `Translate[@key("value")]` defines local strings. DB `i18n` table holds cross-language translations. Current fix: TransMap first, DB fallback. Is this right? What if a DB entry shadows a blueprint @key?
+  - **Should Translate blocks exist?** They're really "inline string constants" — not translation in the i18n sense. A `[strings]` section or `define(@name, "value")` might be clearer. Translate implies i18n but these are author-intent.
+  - **When does the translate pass run?** Currently between validate and emit. Should it run before validate (so @key refs don't fail validation)? Or after emit (translate the wire)?
+  - **App-scoped vs global:** DB translations are scoped by app identity. Blueprint translations are inherently local. Should `i18n_lookup()` ever consult blueprint TransMaps across apps?
+  - **Local .i18n files:** Apps ship `en.i18n` files. These are imported to DB via `i18n.sh`. But fonzie's `en.i18n` keys match its `Translate` block keys. Duplication? Should apps read `.i18n` files directly instead of requiring DB import?
+  - **Cleanup:** After Translate block is resolved, the `WIDGET_TRANSLATE` nodes should be stripped from the tree before emit. Currently the emitter skips them (opcode < 0), but they're still in the props array taking memory.
 
 ## Future transport candidates
 
