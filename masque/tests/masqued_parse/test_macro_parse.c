@@ -43,7 +43,7 @@ static void test_inline_macro_simple(void) {
 		"      Label[ text($msg) ]\n"
 		"    ]\n"
 		"  ]\n"
-		"  Greeting[ msg(\"Hello\") ]\n"
+		"  Greeting[ $msg(\"Hello\") ]\n"
 		"]";
 
 	const char *err;
@@ -90,7 +90,7 @@ static void test_inline_macro_multi_param(void) {
 		"      ]\n"
 		"    ]\n"
 		"  ]\n"
-		"  FontRow[ desc(\"Sans-serif\") bind_name(\"sel_sans\") signal(\"pick_sans\") ]\n"
+		"  FontRow[ $desc(\"Sans-serif\") $bind_name(\"sel_sans\") $signal(\"pick_sans\") ]\n"
 		"]";
 
 	const char *err;
@@ -141,9 +141,9 @@ static void test_inline_macro_reuse(void) {
 		"      Label[ text($label) ]\n"
 		"    ]\n"
 		"  ]\n"
-		"  Item[ label(\"First\") ]\n"
-		"  Item[ label(\"Second\") ]\n"
-		"  Item[ label(\"Third\") ]\n"
+		"  Item[ $label(\"First\") ]\n"
+		"  Item[ $label(\"Second\") ]\n"
+		"  Item[ $label(\"Third\") ]\n"
 		"]";
 
 	const char *err;
@@ -178,8 +178,8 @@ static void test_inline_macro_concat(void) {
 		"      ]\n"
 		"    ]\n"
 		"  ]\n"
-		"  Channel[ num(\"1\") ]\n"
-		"  Channel[ num(\"2\") ]\n"
+		"  Channel[ $num(\"1\") ]\n"
+		"  Channel[ $num(\"2\") ]\n"
 		"]";
 
 	const char *err;
@@ -260,7 +260,7 @@ static void test_inline_macro_translation_keys(void) {
 		"      Label[ text(@greeting) ]\n"
 		"    ]\n"
 		"  ]\n"
-		"  Tip[ icon(\"star\") ]\n"
+		"  Tip[ $icon(\"star\") ]\n"
 		"]";
 
 	const char *err;

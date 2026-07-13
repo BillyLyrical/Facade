@@ -21,15 +21,15 @@ App[ Window[ title("fonzie — Font Selector") width(700) height(500) Box[ orien
 
       Box[ orientation("vertical")
 
-        FontRow[ desc(@sans_desc)    bind_name("sel_sans")    signal("pick_sans")    tip(@pick_sans_tip) ]
-        FontRow[ desc(@serif_desc)   bind_name("sel_serif")   signal("pick_serif")   tip(@pick_serif_tip) ]
-        FontRow[ desc(@mono_desc)    bind_name("sel_mono")    signal("pick_mono")    tip(@pick_mono_tip) ]
-        FontRow[ desc(@display_desc) bind_name("sel_display") signal("pick_display") tip(@pick_display_tip) ]
-        FontRow[ desc(@small_desc)   bind_name("sel_small")   signal("pick_small")   tip(@pick_small_tip) ]
-        FontRow[ desc(@cursive_desc) bind_name("sel_cursive") signal("pick_cursive") tip(@pick_cursive_tip) ]
-        FontRow[ desc(@led_desc)     bind_name("sel_led")     signal("pick_led")     tip(@pick_led_tip) ]
-        FontRow[ desc(@pixel_desc)   bind_name("sel_pixel")   signal("pick_pixel")   tip(@pick_pixel_tip) ]
-        FontRow[ desc(@system_desc)  bind_name("sel_system")  signal("pick_system")  tip(@pick_system_tip) ]
+        FontRow[ $desc(@sans_desc)    $bind_name("sel_sans")    $signal("pick_sans")    $tip(@pick_sans_tip) ]
+        FontRow[ $desc(@serif_desc)   $bind_name("sel_serif")   $signal("pick_serif")   $tip(@pick_serif_tip) ]
+        FontRow[ $desc(@mono_desc)    $bind_name("sel_mono")    $signal("pick_mono")    $tip(@pick_mono_tip) ]
+        FontRow[ $desc(@display_desc) $bind_name("sel_display") $signal("pick_display") $tip(@pick_display_tip) ]
+        FontRow[ $desc(@small_desc)   $bind_name("sel_small")   $signal("pick_small")   $tip(@pick_small_tip) ]
+        FontRow[ $desc(@cursive_desc) $bind_name("sel_cursive") $signal("pick_cursive") $tip(@pick_cursive_tip) ]
+        FontRow[ $desc(@led_desc)     $bind_name("sel_led")     $signal("pick_led")     $tip(@pick_led_tip) ]
+        FontRow[ $desc(@pixel_desc)   $bind_name("sel_pixel")   $signal("pick_pixel")   $tip(@pick_pixel_tip) ]
+        FontRow[ $desc(@system_desc)  $bind_name("sel_system")  $signal("pick_system")  $tip(@pick_system_tip) ]
 
       ]
 

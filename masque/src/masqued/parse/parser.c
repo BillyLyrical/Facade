@@ -548,17 +548,22 @@ static uint32_t parse_widget(Parser *p) {
 					char c = scanner_peek(&p->scanner);
 					if (c == ']' || c == '\0') break;
 
-					if (islower((unsigned char)c)) {
+					if (c == '$') {
+						/* $name(value) — macro param assignment */
+						scanner_advance(&p->scanner); /* consume $ */
 						char pname[64];
 						int plen = 0;
 						while (plen < 63 && (isalnum((unsigned char)scanner_peek(&p->scanner)) || scanner_peek(&p->scanner) == '_'))
 							pname[plen++] = scanner_advance(&p->scanner);
 						pname[plen] = '\0';
-						(void)pname;
+						if (plen == 0) {
+							parser_error(p, "expected param name after $");
+							return UINT32_MAX;
+						}
 
 						scanner_skip_ws(&p->scanner);
 						if (scanner_peek(&p->scanner) != '(') {
-							parser_error(p, "expected '(' after param name");
+							parser_error(p, "expected '(' after $param name");
 							return UINT32_MAX;
 						}
 						scanner_advance(&p->scanner);
@@ -583,7 +588,7 @@ static uint32_t parse_widget(Parser *p) {
 							}
 						}
 					} else {
-						parser_error(p, "unexpected character in macro instantiation");
+						parser_error(p, "expected $param in macro instantiation");
 						return UINT32_MAX;
 					}
 				}
