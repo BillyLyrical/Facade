@@ -8,6 +8,7 @@
 
 #define BIND_MAX_SIGNALS 64
 #define BIND_MAX_VARS    64
+#define BIND_VAR_CACHE   128
 
 typedef struct {
 	char name[64];
@@ -21,6 +22,13 @@ typedef struct {
 	void *ud;
 	int is_catchall;
 } bind_var_entry_t;
+
+typedef struct {
+	char    name[128];
+	uint8_t type;
+	uint8_t *val;
+	uint16_t val_len;
+} var_cache_entry_t;
 
 typedef enum {
 	BIND_CONNECTING,
@@ -55,6 +63,9 @@ struct masque_bind {
 
 	masque_state_fn on_state;
 	void *state_ud;
+
+	var_cache_entry_t var_cache[BIND_VAR_CACHE];
+	int var_cache_count;
 };
 
 #endif /* BIND_INTERNAL_H */

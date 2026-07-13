@@ -3,6 +3,7 @@
 
 #include "admin.h"
 #include "../internal.h"
+#include "../session/session.h"
 #include "../i18n/i18n.h"
 #include "../i18n/import.h"
 #include "../../log.h"
@@ -429,6 +430,31 @@ static int handle_set_font(masqued_t *m, int handle,
 	return 0;
 }
 
+/* --- CMD_SWITCH_FACADE --- */
+
+static int handle_switch_facade(masqued_t *m, int handle,
+                                const uint8_t *payload, uint16_t len) {
+	uint16_t off = 0;
+	const char *facade_type = read_str(payload, len, &off);
+
+	if (!facade_type) {
+		send_ack(m, handle, 0, "missing facade type");
+		return -1;
+	}
+
+	int rc = session_switch_facade(m, facade_type);
+	free((char *)facade_type);
+
+	if (rc != 0) {
+		send_ack(m, handle, 0, "no sessions to switch");
+		return -1;
+	}
+
+	log_info("CMD_SWITCH_FACADE: OK");
+	send_ack(m, handle, 1, "ok");
+	return 0;
+}
+
 /* --- Dispatch --- */
 
 int admin_state_handle(masqued_t *m, int handle, uint8_t msg_type,
@@ -457,6 +483,7 @@ int admin_handle(masqued_t *m, int handle, uint8_t msg_type,
 	case MSG_CMD_CLEAR_CACHE:        return handle_clear_cache(m, handle, payload, len);
 	case MSG_CMD_IMPORT_I18N:        return handle_import_i18n(m, handle, payload, len);
 	case MSG_CMD_SET_FONT:           return handle_set_font(m, handle, payload, len);
+	case MSG_CMD_SWITCH_FACADE:      return handle_switch_facade(m, handle, payload, len);
 	default:
 		return admin_state_handle(m, handle, msg_type, payload, len);
 	}

@@ -116,6 +116,58 @@ static int append_value(uint8_t **buf, uint32_t *len,
 	return 0;
 }
 
+/* --- Var cache --- */
+
+static int send_to_face(masque_bind_t *b, uint8_t msg_type,
+                        const char *name, uint8_t type, const void *val);
+
+static void var_cache_update(masque_bind_t *b, const char *name,
+                             uint8_t type, const void *val) {
+	if (!b || !name) return;
+
+	/* Find existing entry */
+	for (int i = 0; i < b->var_cache_count; i++) {
+		if (strcmp(b->var_cache[i].name, name) == 0) {
+			free(b->var_cache[i].val);
+			b->var_cache[i].type = type;
+			size_t vlen = value_size(type, val);
+			b->var_cache[i].val = vlen > 0 ? malloc(vlen) : NULL;
+			if (b->var_cache[i].val && val)
+				pack_value(b->var_cache[i].val, type, val);
+			b->var_cache[i].val_len = (uint16_t)vlen;
+			return;
+		}
+	}
+
+	/* Insert new entry */
+	if (b->var_cache_count >= BIND_VAR_CACHE) return;
+	var_cache_entry_t *e = &b->var_cache[b->var_cache_count++];
+	strncpy(e->name, name, sizeof(e->name) - 1);
+	e->name[sizeof(e->name) - 1] = '\0';
+	e->type = type;
+	size_t vlen = value_size(type, val);
+	e->val = vlen > 0 ? malloc(vlen) : NULL;
+	if (e->val && val)
+		pack_value(e->val, type, val);
+	e->val_len = (uint16_t)vlen;
+}
+
+static void var_cache_free(masque_bind_t *b) {
+	if (!b) return;
+	for (int i = 0; i < b->var_cache_count; i++)
+		free(b->var_cache[i].val);
+	b->var_cache_count = 0;
+}
+
+static void var_cache_replay(masque_bind_t *b) {
+	if (!b || !b->face_conn) return;
+	log_info("bind: replaying %d cached vars", b->var_cache_count);
+	for (int i = 0; i < b->var_cache_count; i++) {
+		var_cache_entry_t *e = &b->var_cache[i];
+		send_to_face(b, MSG_FACE_VAR, e->name, e->type, e->val);
+	}
+}
+
 /* --- Connection --- */
 
 masque_bind_t *masque_bind_connect(const char *masqued_uri) {
@@ -137,6 +189,7 @@ masque_bind_t *masque_bind_connect(const char *masqued_uri) {
 
 void masque_bind_disconnect(masque_bind_t *b) {
 	if (!b) return;
+	var_cache_free(b);
 	if (b->face_conn) ipc_client_destroy(b->face_conn);
 	if (b->conn) ipc_client_destroy(b->conn);
 	free(b);
@@ -443,6 +496,37 @@ static int recv_one(masque_bind_t *b, ipc_client_t *src) {
 				b->on_face_crashed(b, b->face_crashed_ud);
 			log_warn("bind: FACE disconnected");
 			break;
+		case MSG_RECONNECT: {
+				/* Parse new facade URI */
+				uint16_t uri_len = unpack_u16(payload);
+				if (uri_len + 2 > payload_len) break;
+				char *uri = malloc(uri_len + 1);
+				if (!uri) break;
+				memcpy(uri, payload + 2, uri_len);
+				uri[uri_len] = '\0';
+
+				log_info("bind: MSG_RECONNECT uri='%s'", uri);
+
+				/* Disconnect old face */
+				if (b->face_conn) {
+					ipc_client_destroy(b->face_conn);
+					b->face_conn = NULL;
+				}
+
+				/* Connect to new facade */
+				b->face_conn = ipc_client_connect(uri);
+				free(uri);
+				if (!b->face_conn) {
+					log_error("bind: RECONNECT failed to connect");
+					result = MASQUE_BIND_ERR_CONN;
+					break;
+				}
+
+				/* Replay var cache */
+				var_cache_replay(b);
+				log_info("bind: RECONNECT complete");
+			}
+			break;
 		case MSG_CMD_ACK:
 			if (b->on_ack && payload_len >= 1) {
 				int ok = payload[0];
@@ -539,6 +623,7 @@ int masque_bind_send_signal(masque_bind_t *b, const char *name,
 
 int masque_bind_send_var(masque_bind_t *b, const char *name,
                          uint8_t type, const void *val) {
+	var_cache_update(b, name, type, val);
 	return send_to_face(b, MSG_FACE_VAR, name, type, val);
 }
 

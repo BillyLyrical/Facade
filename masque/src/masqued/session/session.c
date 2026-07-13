@@ -55,6 +55,7 @@ void session_free(masque_session_t *s) {
 	free(s->bp_text);
 	free(s->bp_path);
 	free(s->face_type);
+	free(s->switch_face_type);
 	memset(s, 0, sizeof(*s));
 	s->state = SESSION_DEAD;
 	s->face_idx = UINT32_MAX;
@@ -571,8 +572,87 @@ int masqued_handle_face_ready(masqued_t *m, int handle,
 	masque_face_t *f = &m->faces[s->face_idx];
 	if (!f->face_uri) return -1;
 
-	/* Send OK_SURFACE to app */
+	/* If this is a facade swap, send MSG_RECONNECT instead of OK_SURFACE */
+	if (s->switch_face_type) {
+		log_info("FACE_READY: session %u swapping to '%s', sending MSG_RECONNECT uri='%s'",
+		         s->id, s->switch_face_type, f->face_uri);
+		msg_buf_t msg = msg_begin(MSG_RECONNECT, 0);
+		msg_append_str(&msg, f->face_uri);
+		free(s->switch_face_type);
+		s->switch_face_type = NULL;
+		return msg_send(m->bind_srv, s->app_handle, &msg);
+	}
+
+	/* Normal: send OK_SURFACE to app */
 	msg_buf_t msg = msg_begin(MSG_OK_SURFACE, surface_id);
 	msg_append_str(&msg, f->face_uri);
 	return msg_send(m->bind_srv, s->app_handle, &msg);
+}
+
+/* --- Facade swap (hot reload) --- */
+
+int session_switch_facade(masqued_t *m, const char *new_face_type) {
+	if (!m || !new_face_type) return -1;
+
+	int swapped = 0;
+
+	for (uint32_t i = 0; i < m->session_count; i++) {
+		masque_session_t *s = &m->sessions[i];
+		if (s->state != SESSION_RUNNING) continue;
+		if (!s->face_type) continue;
+		if (strcmp(s->face_type, new_face_type) == 0) continue; /* already there */
+
+		log_info("SWITCH: session %u app='%s' from '%s' to '%s'",
+		         s->id, s->app_name, s->face_type, new_face_type);
+
+		/* Mark swap in progress */
+		free(s->switch_face_type);
+		s->switch_face_type = strdup(new_face_type);
+
+		/* Find or spawn the new facade */
+		masque_face_t *f = face_find(m, new_face_type);
+		if (!f) {
+			/* Need to spawn. Temporarily set face_type for spawn. */
+			char *old_type = s->face_type;
+			s->face_type = strdup(new_face_type);
+			if (masque_spawn_face(m, s) < 0) {
+				log_error("SWITCH: failed to spawn '%s'", new_face_type);
+				free(s->face_type);
+				s->face_type = old_type;
+				free(s->switch_face_type);
+				s->switch_face_type = NULL;
+				continue;
+			}
+			/* Restore old type — the new face will set face_idx when it
+			 * connects via FACE_HELLO. */
+			free(s->face_type);
+			s->face_type = old_type;
+		} else {
+			/* New facade already running — reuse it.
+			 * Set face_idx so FACE_HELLO handler wires us up. */
+			s->face_idx = (uint32_t)(f - m->faces);
+			s->face_handle = f->face_handle;
+			f->ref_count++;
+			/* Re-send blueprint to new facade */
+			resolve_and_send_surface(m, s, f);
+		}
+
+		/* Decrement old facade ref count */
+		if (s->face_idx != UINT32_MAX && s->face_idx < m->face_count) {
+			masque_face_t *old = &m->faces[s->face_idx];
+			if (old->ref_count > 0) old->ref_count--;
+			if (old->ref_count == 0 && old->face_pid > 0) {
+				log_info("SWITCH: killing old face pid=%d (no more users)", old->face_pid);
+				kill(old->face_pid, SIGTERM);
+				free(old->face_type);
+				free(old->face_uri);
+				memset(old, 0, sizeof(*old));
+			}
+		}
+
+		swapped++;
+	}
+
+	log_info("SWITCH: %d sessions switched to '%s'", swapped, new_face_type);
+	return swapped > 0 ? 0 : -1;
 }

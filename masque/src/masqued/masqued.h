@@ -41,6 +41,9 @@ struct masque_session {
 	char           *bp_text;
 	char           *bp_path;
 
+	/* Hot reload: pending facade swap */
+	char           *switch_face_type;  /* non-NULL = swap in progress */
+
 	session_state_t state;
 };
 

@@ -53,6 +53,8 @@
 #define MSG_FACE_SIGNAL_SEND 34
 #define MSG_CONFIG          35
 
+#define MSG_RECONNECT       40  /* masqued → app: swap facade URI */
+
 /* --- Stylesheet dialects --- */
 #define STYLE_DIALECT_NONE      0
 #define STYLE_DIALECT_MASQUE_KV 1
@@ -75,6 +77,7 @@
 #define MSG_CMD_CLEAR_CACHE        61
 #define MSG_CMD_IMPORT_I18N        62
 #define MSG_CMD_SET_FONT           63
+#define MSG_CMD_SWITCH_FACADE      64  /* admin → masqued: swap facade */
 
 /* --- Admin responses (BIND socket) --- */
 #define MSG_STATE_BLUEPRINTS  70

@@ -13,4 +13,7 @@ void              session_free(masque_session_t *s);
 masque_face_t *face_find(masqued_t *m, const char *face_type);
 masque_face_t *face_alloc(masqued_t *m);
 
+/* Facade swap (hot reload) */
+int            session_switch_facade(masqued_t *m, const char *new_face_type);
+
 #endif /* MASQUE_SESSION_H */
