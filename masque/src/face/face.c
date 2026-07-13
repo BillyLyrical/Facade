@@ -116,6 +116,8 @@ masque_face_conn_t *masque_face_connect(const char *masqued_uri, uint32_t sessio
 	if (!f->conn) { free(f); return NULL; }
 
 	f->session_id = session_id;
+	pthread_mutex_init(&f->send_lock, NULL);
+	pthread_mutex_init(&f->recv_lock, NULL);
 
 	for (uint32_t i = 0; i < FACE_SURFACE_HASH_SIZE; i++)
 		f->surface_hash[i] = NULL;
@@ -128,6 +130,8 @@ void masque_face_disconnect(masque_face_conn_t *f) {
 	if (!f) return;
 	if (f->app_srv) ipc_server_destroy(f->app_srv);
 	if (f->conn) ipc_client_destroy(f->conn);
+	pthread_mutex_destroy(&f->send_lock);
+	pthread_mutex_destroy(&f->recv_lock);
 	free(f->listen_uri);
 	free(f->cap_widgets);
 	free(f->cap_props);
@@ -173,7 +177,9 @@ int masque_face_hello(masque_face_conn_t *f, const char *listen_uri) {
 	free(extra);
 	if (!msg) return MASQUE_FACE_ERR_NOMEM;
 
+	pthread_mutex_lock(&f->send_lock);
 	int rc = ipc_client_send(f->conn, msg, msg_len);
+	pthread_mutex_unlock(&f->send_lock);
 	free(msg);
 	if (rc == 0)
 		log_info("face: FACE_HELLO sent, uri='%s'", listen_uri);
@@ -187,7 +193,9 @@ int masque_face_ready(masque_face_conn_t *f, uint16_t surface_id) {
 	uint8_t *msg = build_msg(MSG_FACE_READY, surface_id, NULL, 0, &msg_len);
 	if (!msg) return MASQUE_FACE_ERR_NOMEM;
 
+	pthread_mutex_lock(&f->send_lock);
 	int rc = ipc_client_send(f->conn, msg, msg_len);
+	pthread_mutex_unlock(&f->send_lock);
 	free(msg);
 	return rc == 0 ? 0 : MASQUE_FACE_ERR_SEND;
 }
@@ -199,7 +207,9 @@ int masque_face_close(masque_face_conn_t *f, uint16_t surface_id) {
 	uint8_t *msg = build_msg(MSG_CLOSE_SURFACE, surface_id, NULL, 0, &msg_len);
 	if (!msg) return MASQUE_FACE_ERR_NOMEM;
 
+	pthread_mutex_lock(&f->send_lock);
 	int rc = ipc_client_send(f->conn, msg, msg_len);
+	pthread_mutex_unlock(&f->send_lock);
 	free(msg);
 	return rc == 0 ? 0 : MASQUE_FACE_ERR_SEND;
 }
@@ -207,22 +217,24 @@ int masque_face_close(masque_face_conn_t *f, uint16_t surface_id) {
 /* --- Capabilities --- */
 
 int masque_face_set_capabilities(masque_face_conn_t *f,
-                                  const uint32_t *widgets, uint32_t widget_count,
-                                  const uint32_t *props, uint32_t prop_count) {
+                                   const uint32_t *widgets, uint32_t widget_count,
+                                   const uint32_t *props, uint32_t prop_count) {
 	if (!f) return MASQUE_FACE_ERR_CONN;
 
+	pthread_mutex_lock(&f->send_lock);
 	free(f->cap_widgets);
 	free(f->cap_props);
 
 	f->cap_widget_count = widget_count;
 	f->cap_widgets = widget_count > 0 ? malloc(widget_count * sizeof(uint32_t)) : NULL;
-	if (widget_count > 0 && !f->cap_widgets) return MASQUE_FACE_ERR_NOMEM;
+	if (widget_count > 0 && !f->cap_widgets) { pthread_mutex_unlock(&f->send_lock); return MASQUE_FACE_ERR_NOMEM; }
 	if (f->cap_widgets) memcpy(f->cap_widgets, widgets, widget_count * sizeof(uint32_t));
 
 	f->cap_prop_count = prop_count;
 	f->cap_props = prop_count > 0 ? malloc(prop_count * sizeof(uint32_t)) : NULL;
-	if (prop_count > 0 && !f->cap_props) return MASQUE_FACE_ERR_NOMEM;
+	if (prop_count > 0 && !f->cap_props) { pthread_mutex_unlock(&f->send_lock); return MASQUE_FACE_ERR_NOMEM; }
 	if (f->cap_props) memcpy(f->cap_props, props, prop_count * sizeof(uint32_t));
+	pthread_mutex_unlock(&f->send_lock);
 
 	return 0;
 }
@@ -245,78 +257,102 @@ int masque_face_set_style_dialects(masque_face_conn_t *f,
 
 void *masque_face_surface_data(const masque_face_conn_t *f, uint16_t surface_id) {
 	if (!f) return NULL;
+	pthread_mutex_lock((pthread_mutex_t *)&f->recv_lock);
 	face_surface_t *s = face_surface_lookup((masque_face_conn_t *)f, surface_id);
-	return s ? s->user_data : NULL;
+	void *ud = s ? s->user_data : NULL;
+	pthread_mutex_unlock((pthread_mutex_t *)&f->recv_lock);
+	return ud;
 }
 
 int masque_face_surface_active(const masque_face_conn_t *f, uint16_t surface_id) {
 	if (!f) return 0;
+	pthread_mutex_lock((pthread_mutex_t *)&f->recv_lock);
 	face_surface_t *s = face_surface_lookup((masque_face_conn_t *)f, surface_id);
-	return s ? s->active : 0;
+	int active = s ? s->active : 0;
+	pthread_mutex_unlock((pthread_mutex_t *)&f->recv_lock);
+	return active;
 }
 
 /* --- Callbacks --- */
 
 int masque_face_on_widget(masque_face_conn_t *f, face_widget_fn fn, void *ud) {
 	if (!f) return MASQUE_FACE_ERR_CONN;
+	pthread_mutex_lock(&f->recv_lock);
 	f->on_widget = fn;
 	f->widget_ud = ud;
+	pthread_mutex_unlock(&f->recv_lock);
 	return 0;
 }
 
 int masque_face_on_prop(masque_face_conn_t *f, face_prop_fn fn, void *ud) {
 	if (!f) return MASQUE_FACE_ERR_CONN;
+	pthread_mutex_lock(&f->recv_lock);
 	f->on_prop = fn;
 	f->prop_ud = ud;
+	pthread_mutex_unlock(&f->recv_lock);
 	return 0;
 }
 
 int masque_face_on_bind(masque_face_conn_t *f, face_bind_fn fn, void *ud) {
 	if (!f) return MASQUE_FACE_ERR_CONN;
+	pthread_mutex_lock(&f->recv_lock);
 	f->on_bind = fn;
 	f->bind_ud = ud;
+	pthread_mutex_unlock(&f->recv_lock);
 	return 0;
 }
 
 int masque_face_on_done(masque_face_conn_t *f, face_done_fn fn, void *ud) {
 	if (!f) return MASQUE_FACE_ERR_CONN;
+	pthread_mutex_lock(&f->recv_lock);
 	f->on_done = fn;
 	f->done_ud = ud;
+	pthread_mutex_unlock(&f->recv_lock);
 	return 0;
 }
 
 int masque_face_on_var(masque_face_conn_t *f, face_var_fn fn, void *ud) {
 	if (!f) return MASQUE_FACE_ERR_CONN;
+	pthread_mutex_lock(&f->recv_lock);
 	f->on_var = fn;
 	f->var_ud = ud;
+	pthread_mutex_unlock(&f->recv_lock);
 	return 0;
 }
 
 int masque_face_on_signal(masque_face_conn_t *f, face_signal_fn fn, void *ud) {
 	if (!f) return MASQUE_FACE_ERR_CONN;
+	pthread_mutex_lock(&f->recv_lock);
 	f->on_signal = fn;
 	f->signal_ud = ud;
+	pthread_mutex_unlock(&f->recv_lock);
 	return 0;
 }
 
 int masque_face_set_log(masque_face_conn_t *f, face_log_fn fn, void *ud) {
 	if (!f) return MASQUE_FACE_ERR_CONN;
+	pthread_mutex_lock(&f->recv_lock);
 	f->on_log = fn;
 	f->log_ud = ud;
+	pthread_mutex_unlock(&f->recv_lock);
 	return 0;
 }
 
 int masque_face_on_config(masque_face_conn_t *f, face_config_fn fn, void *ud) {
 	if (!f) return MASQUE_FACE_ERR_CONN;
+	pthread_mutex_lock(&f->recv_lock);
 	f->on_config = fn;
 	f->config_ud = ud;
+	pthread_mutex_unlock(&f->recv_lock);
 	return 0;
 }
 
 int masque_face_on_close(masque_face_conn_t *f, face_close_fn fn, void *ud) {
 	if (!f) return MASQUE_FACE_ERR_CONN;
+	pthread_mutex_lock(&f->recv_lock);
 	f->on_close = fn;
 	f->close_ud = ud;
+	pthread_mutex_unlock(&f->recv_lock);
 	return 0;
 }
 
@@ -341,7 +377,9 @@ static int send_to_masqued(masque_face_conn_t *f, uint8_t msg_type,
 	free(extra);
 	if (!msg) return MASQUE_FACE_ERR_NOMEM;
 
+	pthread_mutex_lock(&f->send_lock);
 	int rc = ipc_client_send(f->conn, msg, msg_len);
+	pthread_mutex_unlock(&f->send_lock);
 	free(msg);
 	return rc == 0 ? 0 : MASQUE_FACE_ERR_SEND;
 }
@@ -369,11 +407,13 @@ static int send_to_apps(masque_face_conn_t *f, uint8_t msg_type,
 	free(extra);
 	if (!msg) return MASQUE_FACE_ERR_NOMEM;
 
+	pthread_mutex_lock(&f->send_lock);
 	int last_rc = MASQUE_FACE_ERR_CONN;
 	for (int i = 0; i < f->app_count; i++) {
 		int rc = ipc_server_send(f->app_srv, f->app_handles[i], msg, msg_len);
 		if (rc == 0) last_rc = 0;
 	}
+	pthread_mutex_unlock(&f->send_lock);
 	free(msg);
 	return last_rc;
 }
@@ -430,16 +470,19 @@ int masque_face_send_signal_none(masque_face_conn_t *f, uint16_t surface_id,
 int masque_face_accept_app(masque_face_conn_t *f) {
 	if (!f || !f->app_srv) return -1;
 
+	pthread_mutex_lock(&f->recv_lock);
 	ipc_event_t *evt = ipc_server_read_event(f->app_srv);
-	if (!evt) return 0;
+	if (!evt) { pthread_mutex_unlock(&f->recv_lock); return 0; }
 
 	if (evt->type == IPC_EVENT_CONNECT) {
 		int handle = evt->client_handle;
 		ipc_event_free(evt);
+		pthread_mutex_unlock(&f->recv_lock);
 		return handle;
 	}
 
 	ipc_event_free(evt);
+	pthread_mutex_unlock(&f->recv_lock);
 	return 0;
 }
 
@@ -467,24 +510,36 @@ int masque_face_poll(masque_face_conn_t *f, int timeout_ms) {
 		nfds++;
 	}
 
-	return poll(fds, nfds, timeout_ms);
+	int n = poll(fds, nfds, timeout_ms);
+	if (n <= 0) return n;
+
+	pthread_mutex_lock(&f->recv_lock);
+	int count = drain_cmd(f);
+	if (count >= 0) {
+		int m = drain_data(f);
+		if (m >= 0) count += m;
+	}
+	pthread_mutex_unlock(&f->recv_lock);
+	return count;
 }
 
 int masque_face_drain(masque_face_conn_t *f) {
 	if (!f) return MASQUE_FACE_ERR_CONN;
 
+	pthread_mutex_lock(&f->recv_lock);
 	int count = 0;
 	int more = 1;
 	while (more) {
 		more = 0;
 		int n = drain_cmd(f);
-		if (n < 0) return n;
+		if (n < 0) { pthread_mutex_unlock(&f->recv_lock); return n; }
 		count += n;
 		int m = drain_data(f);
-		if (m < 0) return m;
+		if (m < 0) { pthread_mutex_unlock(&f->recv_lock); return m; }
 		count += m;
 		if (n > 0 || m > 0) more = 1;
 	}
+	pthread_mutex_unlock(&f->recv_lock);
 	return count;
 }
 
@@ -492,15 +547,20 @@ int masque_face_drain(masque_face_conn_t *f) {
 
 uint32_t face_binding_count(const masque_face_conn_t *f, uint16_t surface_id) {
 	if (!f) return 0;
+	pthread_mutex_lock((pthread_mutex_t *)&f->recv_lock);
 	face_surface_t *s = face_surface_lookup((masque_face_conn_t *)f, surface_id);
-	return s ? s->binding_count : 0;
+	uint32_t count = s ? s->binding_count : 0;
+	pthread_mutex_unlock((pthread_mutex_t *)&f->recv_lock);
+	return count;
 }
 
 face_binding_t *face_binding_at(const masque_face_conn_t *f, uint16_t surface_id, uint32_t idx) {
 	if (!f) return NULL;
+	pthread_mutex_lock((pthread_mutex_t *)&f->recv_lock);
 	face_surface_t *s = face_surface_lookup((masque_face_conn_t *)f, surface_id);
-	if (!s || idx >= s->binding_count) return NULL;
-	return &s->bindings[idx];
+	face_binding_t *b = (s && idx < s->binding_count) ? &s->bindings[idx] : NULL;
+	pthread_mutex_unlock((pthread_mutex_t *)&f->recv_lock);
+	return b;
 }
 
 const char *face_binding_var_name(const face_binding_t *b) {

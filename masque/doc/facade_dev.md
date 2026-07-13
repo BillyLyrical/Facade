@@ -272,14 +272,15 @@ gboolean rebuild_tree(gpointer data) {
 
 ## Thread Safety
 
-`libmasque-face` is single-threaded. Use from one thread only.
+Both libraries are thread-safe:
 
-If you need multi-threaded facades:
-- Wrap the face handle in a mutex
-- Send operations are thread-safe (NNG handles locking)
-- Receive is single-threaded (event loop)
+**`libmasque-face`:**
+- `send_lock` protects all IPC send operations
+- `recv_lock` protects poll/drain/callback registration
+- Callbacks fire under `recv_lock` — safe to call send from callbacks
+- Facades (veneer, rapture, waxeye) are single-threaded, no changes needed
 
-`libmasque-bind` is thread-safe:
+**`libmasque-bind`:**
 - `send_lock` protects all send operations
 - `recv_lock` protects poll/dispatch/registration
 - Lock order: recv → send (never reversed)
@@ -369,8 +370,9 @@ if (n < 0) {
 
 ### Thread Safety
 
-`libmasque-face` is not thread-safe yet. Use from a single thread.
-For multi-threaded facades, wrap the handle in a mutex.
+`libmasque-face` is now thread-safe. Current facades are single-threaded
+and don't need changes. If you add worker threads, the library handles
+concurrent access.
 
 ### Multiple Facades
 

@@ -47,7 +47,8 @@ static void pack_child(GtkWidget *container, GtkWidget *child,
 	} else if (GTK_IS_SCROLLED_WINDOW(container)) {
 		gtk_container_add(GTK_CONTAINER(container), child);
 	} else if (GTK_IS_NOTEBOOK(container)) {
-		const char *text = veneer_get_str(cw, PROP_TEXT, "Tab");
+		const char *text = veneer_get_str(cw, PROP_TITLE, NULL);
+		if (!text) text = veneer_get_str(cw, PROP_TEXT, "Tab");
 		gtk_notebook_append_page(GTK_NOTEBOOK(container), child,
 		                         gtk_label_new(text));
 	} else if (GTK_IS_MENU(container)) {

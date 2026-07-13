@@ -8,6 +8,7 @@
 #include "../com/ipc_server.h"
 #include "../com/wire.h"
 #include <poll.h>
+#include <pthread.h>
 
 #define FACE_MAX_SURFACES 64
 #define FACE_MAX_BINDINGS 256
@@ -43,6 +44,10 @@ struct masque_face_client {
 	ipc_server_t *app_srv;
 	uint32_t      session_id;
 	char         *listen_uri;
+
+	/* Thread safety */
+	pthread_mutex_t send_lock;
+	pthread_mutex_t recv_lock;
 
 	/* Connected app handles */
 	int           app_handles[64];

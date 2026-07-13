@@ -91,8 +91,12 @@ void on_close(uint16_t surface_id, void *ud) {
 
 ## Thread Safety
 
-Single-threaded. Use from one thread only. For multi-threaded facades,
-wrap the face handle in a mutex.
+Thread-safe. Uses two mutexes:
+- `send_lock` — protects all IPC send operations
+- `recv_lock` — protects poll/drain/callback registration
+
+Callbacks fire under `recv_lock`. Safe to call send from callbacks.
+Facades are currently single-threaded — no changes needed.
 
 ## Gotchas
 

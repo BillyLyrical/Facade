@@ -204,17 +204,19 @@ for that surface, not all windows.
 **Var cache:** per-surface. On reconnect, only that surface's vars
 are replayed to the new face_conn.
 
-**Veneer limitation:** Currently single-surface. One process renders
-one window. To render two windows, masqued spawns two veneer processes.
+**Veneer supports up to 64 surfaces** in a single process. Each surface
+gets its own `VeneerSurface` with独立 widget tree and windows.
 
 ## Thread Safety
 
-`libmasque-face` is single-threaded. Use from one thread only.
+`libmasque-face` is thread-safe. Uses `send_lock` and `recv_lock`
+mutexes to protect concurrent access:
+- `send_lock` protects all IPC send operations
+- `recv_lock` protects poll/drain/callback registration
+- Callbacks fire under `recv_lock` — safe to call send from callbacks
 
-If you need multi-threaded facades:
-- Wrap the face handle in a mutex
-- Send operations are thread-safe (NNG handles locking)
-- Receive is single-threaded (event loop)
+Facades (veneer, rapture, waxeye) are currently single-threaded
+and don't need changes. The library is safe if you add worker threads later.
 
 ## Supported Widgets
 

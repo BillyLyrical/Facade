@@ -11,7 +11,7 @@
 #define VENEER_MAX_CHILDREN 64
 #define VENEER_MAX_PROPS 16
 #define VENEER_MAX_STR 256
-#define VENEER_MAX_SURFACES 16
+#define VENEER_MAX_SURFACES 64
 #define VENEER_MAX_WINDOWS 16
 
 typedef struct {
@@ -46,6 +46,8 @@ typedef struct {
 	uint8_t  pending_dialect;
 	char    *pending_style;
 	uint32_t pending_style_len;
+	int tree_ready;
+	int rebuilding;
 } VeneerSurface;
 
 void veneer_tree_init(VeneerTree *tree);
