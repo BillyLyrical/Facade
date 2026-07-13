@@ -404,9 +404,13 @@ int main(int argc, char **argv) {
 	}
 
 	if (!facade_path || !blueprint_path) {
-		fprintf(stderr, "error: -f and -b are required\n");
-		usage(argv[0]);
-		return 1;
+		if (lint_only && blueprint_path) {
+			/* lint mode: facade not needed */
+		} else {
+			fprintf(stderr, "error: -f and -b are required\n");
+			usage(argv[0]);
+			return 1;
+		}
 	}
 
 	/* Init logging */

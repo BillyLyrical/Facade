@@ -392,6 +392,33 @@ static void on_disconnected(masque_bind_t *b, void *ud) {
 	log_warn("groucho: disconnected from masqued");
 }
 
+/* --- Blueprint path helper --- */
+
+static uint32_t fnv1a(const char *data, size_t len) {
+	uint32_t h = 0x811c9dc5;
+	for (size_t i = 0; i < len; i++) {
+		h ^= (uint8_t)data[i];
+		h = (h * 0x01000193) & 0xffffffff;
+	}
+	return h;
+}
+
+static void bp_path_for_app(char *out, size_t outcap,
+                            const char *masque_home, const char *bp_file) {
+	char exe_path[1024] = {0};
+	ssize_t n = readlink("/proc/self/exe", exe_path, sizeof(exe_path) - 1);
+	if (n > 0) exe_path[n] = '\0';
+
+	const char *name = "groucho";
+	const char *slash = strrchr(exe_path, '/');
+	if (slash) name = slash + 1;
+
+	uint32_t hash = fnv1a(exe_path, strlen(exe_path));
+
+	snprintf(out, outcap, "%s/apps/%s=%05x/blueprints/%s",
+	         masque_home, name, hash, bp_file);
+}
+
 /* --- Main --- */
 
 int main(int argc, char **argv) {
@@ -505,7 +532,7 @@ int main(int argc, char **argv) {
 		snprintf(buf, sizeof(buf), "%s/.masque", h ? h : "/tmp");
 		mh = buf;
 	}
-	snprintf(bp_path, sizeof(bp_path), "%s/blueprints/%s", mh, bp_file);
+	bp_path_for_app(bp_path, sizeof(bp_path), mh, bp_file);
 
 	char *bp_text = read_file(bp_path);
 	if (!bp_text) {

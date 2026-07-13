@@ -4,6 +4,8 @@ Helper scripts for building, running, and deploying Masque.
 
 All scripts respect `$MASQUE_HOME` (defaults to `~/.masque`) and `$REPO` (defaults to `~/dev/Masque`).
 
+read  `masque/doc/install.md`
+
 ## Scripts
 
 ### setup.sh — first-time environment setup
@@ -80,6 +82,51 @@ tools/test.sh python    # python bindings
 tools/test.sh go        # go bindings
 ```
 
+### test_harness.sh — dev test environment
+
+Sets up a self-contained MASQUE_HOME at `tests/tmp/.masque` for development
+testing. Starts masqued + groucho with isolated config, DB, and sockets.
+
+```bash
+tools/test_harness.sh              # setup + start masqued + groucho
+tools/test_harness.sh setup        # setup only
+tools/test_harness.sh start        # setup + start
+tools/test_harness.sh stop         # stop all
+tools/test_harness.sh log          # tail masqued log
+tools/test_harness.sh status       # check processes
+tools/test_harness.sh env          # print env vars for sourcing
+```
+
+### identity.sh — compute app identity
+
+Computes the app identity string (`name=hash`) from the binary path, matching
+`bp_compute_identity()` in C. Used to create per-app directories under
+`~/.masque/apps/`.
+
+```bash
+tools/identity.sh ~/bin/fonzie      # → fonzie=81a80
+tools/identity.sh ~/bin/groucho     # → groucho=847fc
+```
+
+The identity is `basename=FNv1a_hash[0:5]`. Create the app directory with:
+
+```bash
+id=$(tools/identity.sh ~/bin/myapp)
+mkdir -p ~/.masque/apps/$id/blueprints
+```
+
+### migrate_dirs.sh — migrate blueprints to identity-based layout
+
+One-time migration from the old `~/.masque/blueprints/{app}/` layout to the
+new `~/.masque/apps/{name}=manual/blueprints/` structure. Uses `name=manual`
+as identity since the exe path hash can't be computed retroactively.
+
+```bash
+tools/migrate_dirs.sh    # migrate old blueprints to new layout
+```
+
+After migration, re-pin blueprints via groucho to get proper identities.
+
 ### deploy.sh — deploy to a remote machine
 
 Copies binaries, libs, and tools to a remote host via rsync/ssh. Stops
@@ -123,14 +170,23 @@ tools/deploy.sh user@other-host    # ship it
 ## Directory Layout
 
 ```
-~/.masque/
-  config          # runtime config (preserved across updates)
-  db/masque.db    # SQLite database (preserved)
-  lib/            # shared libraries (refreshed by update.sh)
-  log/            # log files (cleaned by update.sh)
-  sock/           # IPC sockets (created at runtime)
-  apps/           # per-app identity directories (preserved)
-  i18n/           # personal translation overrides (preserved)
+~/.masque/                 # MASQUE_HOME — all runtime state
+  config                  # INI config (preserved across updates)
+  db/masque.db            # SQLite database (preserved)
+  lib/                    # shared libs — refreshed by update.sh
+  log/                    # log files — cleaned by update.sh
+  sock/                   # IPC sockets (created at runtime)
+  styles/                 # GTK3/CSS stylesheets for facades
+    masque-kv/            # generic key=value stylesheets
+    gtk3/                 # GTK CSS stylesheets
+  apps/                   # per-app identity directories
+    {name}={hash}/        # e.g. groucho=847fc/
+      blueprints/         # versioned .masque files (preserved)
+      config              # per-app key-value overrides (future)
+      i18n/               # app translation source (future)
+      styles/             # per-app stylesheets (future)
+      cache/              # regenerable artifacts (future)
+  i18n/                   # personal translation overrides (preserved)
 
 ~/bin/
   masqued         # broker daemon

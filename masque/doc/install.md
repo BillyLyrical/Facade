@@ -73,7 +73,7 @@ unset MASQUE_HOME
 listen = unix:///home/user/.masque/sock/masqued.sock
 face_listen = unix:///home/user/.masque/sock/face.sock
 db_path = /home/user/.masque/db/masque.db
-blueprint_dir = /home/user/.masque/blueprints
+blueprint_dir = /home/user/.masque/apps
 
 [prefs]
 admin = groucho

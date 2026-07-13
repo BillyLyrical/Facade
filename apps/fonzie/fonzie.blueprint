@@ -5,8 +5,8 @@ App[ Window[ title("fonzie — Font Selector") width(700) height(500) Box[ orien
     params(desc bind_name signal tip)
     Layout[
       Box[ orientation("horizontal")
-        Label[ text($desc) ]
-        Label[ text(Var[ bind($bind_name) default("--") ]) ]
+        Label[ text($desc) ] Label[ text(" : ") ]
+        Label[ text(Var[ bind($bind_name) default("?") ]) ]
         Button[ text(@select) onclick($signal) tooltip($tip) ]
       ]
     ]
@@ -50,7 +50,7 @@ App[ Window[ title("fonzie — Font Selector") width(700) height(500) Box[ orien
       Entry[ placeholder(@search_ph) onchange("dlg_search") tooltip(@search_tip) ]
       Separator[]
 
-      ComboBox[ options("") onchange("dlg_select") tooltip(@combo_tip) Var[ bind("dlg_combo") ] ]
+      ComboBox[ options(Var[ bind("dlg_combo") default("") ]) onchange("dlg_select") tooltip(@combo_tip) ]
 
       Separator[]
       Label[ text("") Var[ bind("dlg_preview_name") ] ]

@@ -16,5 +16,5 @@ Simple countdown timer for masque.
 ## Build
 ```
 make          # compile
-make install  # copy to ~/bin/ and ~/.masque/blueprints/
+make install  # copy to ~/bin/ and ~/.masque/apps/countdown=XXXXX/blueprints/
 ```

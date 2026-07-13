@@ -10,7 +10,9 @@ countdown: countdown.c
 
 install: countdown
 	cp countdown ~/bin/
-	cp countdown.blueprint ~/.masque/blueprints/
+	@id=$$(../tools/identity.sh ~/bin/countdown); \
+	mkdir -p ~/.masque/apps/$$id/blueprints; \
+	cp countdown.blueprint ~/.masque/apps/$$id/blueprints/
 
 clean:
 	rm -f countdown
