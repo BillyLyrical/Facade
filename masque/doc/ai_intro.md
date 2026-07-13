@@ -20,9 +20,10 @@ app → bind library → masqued → face library → facade (GTK3/Clay/Raylib)
 |------|------|
 | `tools/about.md` | Tools directory: setup, update, clean, logs, i18n, test, deploy scripts |
 | `masque/doc/ipc_flow.md` | IPC protocol, wire format, message types, handoff sequence |
+| `masque/doc/quic.md` | QUIC transport: picoquic, transport abstraction, remote facades |
 | `masque/src/masqued/plan.md` | masqued architecture, session lifecycle, config |
 | `masque/src/masqued/blueprint/plan.md` | Blueprint resolution: identity computation, DB/filesystem pipeline |
-| `masque/src/masqued/com/plan.md` | IPC lib (NNG wrapper), server/client API |
+| `masque/src/com/plan.md` | IPC transport layer: NNG, QUIC, server/client API |
 | `masque/src/masqued/bind/plan.md` | Bind protocol, app→masqued messages |
 | `masque/src/masqued/face/plan.md` | Face protocol, facade→masqued messages, var bindings |
 | `masque/src/masqued/i18n/plan.md` | i18n design: import, pluralization, interpolation, fallback |
