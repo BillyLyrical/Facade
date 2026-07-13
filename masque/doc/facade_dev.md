@@ -391,6 +391,68 @@ tools/test_harness.sh log     # tail masqued log
 - `spec/plan.md` — Spec pipeline, adding widgets/properties
 - `facades/veneer/` — GTK3 reference implementation
 
+## Hot Reload (added 2026-07-14)
+
+When masqued re-sends a tree (CMD_RELOAD_BLUEPRINT), the facade receives:
+1. `MSG_CLOSE_SURFACE` → `on_close` callback (new)
+2. `MSG_NEW_SURFACE` → `on_widget`/`on_prop`/`on_done` (existing)
+
+**Facade must handle close + rebuild cycle:**
+- Destroy all existing windows in `on_close`
+- Reset widget tree state
+- Rebuild from scratch on next `MSG_NEW_SURFACE`
+- Use GTK idle callback to avoid re-entrancy issues during tree parse
+
+**Veneer implementation:**
+- `on_close`: destroy windows, reset tree, set `g_rebuilding` flag
+- `on_done`: if rebuilding, schedule `rebuild_tree` via `g_idle_add`
+- `rebuild_tree`: build new windows, apply stylesheet, show all
+- `on_window_destroy`: skip exit signal during rebuild
+
+**Face library change:**
+- `masque_face_on_close(f, fn, ud)` — register close callback
+- `MSG_CLOSE_SURFACE` handler calls `on_close` before marking surface inactive
+
+## Session/Surface Split (Phase 1, 2026-07-14)
+
+See `todo/session_model.md` for full proposal.
+
+**Current state:** Phase 1 complete. `masque_surface_t` extracted from `masque_session_t`.
+- Session owns: app connection, identity, admin flag, surface array
+- Surface owns: face, blueprint, lifecycle state, switch state
+
+**What this means for facades:**
+- Each surface gets its own `MSG_NEW_SURFACE` with its own stylesheet
+- Close callback receives `surface_id` — tear down only that surface's windows
+- Multiple surfaces = multiple windows, each with independent lifecycle
+- Veneer currently handles one surface at a time (single global `VeneerSurface`)
+
+**Future phases:**
+- Phase 2: Multiple surfaces per session (app opens/closes windows)
+- Phase 3: Static mode (broker serves blueprints directly)
+- Phase 4: Light mode (one app serves N surfaces)
+
+## Thread Safety (from threadsafe.md)
+
+**Status:** Proposal, needed by Phase 4 (light mode).
+
+**Current:** libmasque-face is NOT thread-safe. Use from single thread only.
+libmasque-bind is NOT thread-safe. Concurrent sends/receives crash.
+
+**Proposed solution:** Separate send/recv locks in libmasque-bind:
+- `send_lock`: protects all `masque_bind_send_*()` and `masque_bind_cmd_*()`
+- `recv_lock`: protects `poll()`, dispatch, callback registration
+- Lock order: `recv_lock` → `send_lock` (never reversed)
+- Callbacks can send safely (recv held → callback → send acquires send_lock)
+
+**When to implement:** Before Phase 4 (light mode). Can be done incrementally now:
+1. Add `pthread_mutex_t send_lock, recv_lock` to `masque_bind` struct
+2. Init in `connect()`, destroy in `disconnect()`
+3. Wrap send operations with `send_lock`
+4. Wrap receive/dispatch with `recv_lock`
+
+**Performance:** ~20ns per lock/unlock. Contention unlikely in typical use (one event loop + occasional sends).
+
 ## Facade system serendipities
 
 A facade is a renderer. It receives a widget tree, builds native

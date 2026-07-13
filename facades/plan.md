@@ -218,3 +218,82 @@ want to ignore the close. Sending a signal gives the app control.
 | rapture | sends `"exit"` before `Clay_Raylib_Close()` | WindowShouldClose loop ends |
 | veneer | sends `"exit"` in destroy callback, then `gtk_main_quit()` | All windows destroyed |
 | waxeye | TODO | Exits without signal |
+
+## Hot Reload (added 2026-07-14)
+
+Masqued can re-send the widget tree at runtime (CMD_RELOAD_BLUEPRINT).
+The facade must handle a close + rebuild cycle without restarting.
+
+**Sequence:**
+1. masqued sends `MSG_CLOSE_SURFACE(surface_id)`
+2. Facade destroys widgets/windows for that surface
+3. masqued sends `MSG_NEW_SURFACE(surface_id)` with new tree
+4. Facade rebuilds from scratch
+
+**Face library API:**
+```c
+/* Register close callback (call before hello) */
+masque_face_on_close(face, on_close, user_data);
+
+void on_close(uint16_t surface_id, void *ud) {
+    /* Destroy all windows for this surface_id */
+    /* Reset widget tree state */
+    /* Do NOT disconnect from masqued */
+}
+```
+
+**Veneer pattern (GTK3):**
+- `on_close`: destroy windows, reset tree, set `g_rebuilding` flag
+- `on_done`: if rebuilding, schedule rebuild via `g_idle_add(rebuild_tree)`
+- `rebuild_tree`: build new widgets, apply stylesheet, show windows
+- Skip exit signal during rebuild (don't quit gtk_main)
+
+**Key constraint:** veneer is single-surface. One facade process renders
+one surface at a time. Multiple surfaces need multiple facade processes.
+
+## Session/Surface Model (Phase 1, 2026-07-14)
+
+See `masque/todo/session_model.md` for full proposal.
+
+**Current data model:**
+```
+Session (auth boundary)
+├── App connection (one socket)
+├── Identity, admin flag
+├── Surface[] (array, grows dynamically)
+│   ├── Surface 1: face, blueprint, lifecycle
+│   ├── Surface 2: ...
+│   └── Surface N: ...
+```
+
+**What this means for facades:**
+- Each `MSG_NEW_SURFACE` carries its own stylesheet
+- `on_close` receives `surface_id` — only destroy that surface's widgets
+- Multiple surfaces = multiple windows, independent lifecycles
+- App can open/close surfaces without killing the session
+
+**Future phases:**
+- Phase 2: App sends multiple REGISTER calls, each creates a surface
+- Phase 3: Static mode (broker serves trees directly, no app process)
+- Phase 4: Light mode (one app, N surfaces, per-surface var routing)
+
+## Thread Safety (from threadsafe.md)
+
+**Status:** Proposal, needed by Phase 4.
+
+**Current:** libmasque-face is single-threaded. No locking.
+libmasque-bind is single-threaded. Concurrent access crashes.
+
+**Proposed:** Separate send/recv locks in libmasque-bind:
+- `send_lock` protects IPC send operations
+- `recv_lock` protects poll/dispatch/callback registration
+- Lock order: recv → send (never reversed)
+- Callbacks can safely call send (recv held, send acquired)
+
+**When to implement:** Before Phase 4. Can be incremental:
+1. Add `pthread_mutex_t` fields to structs
+2. Wrap send operations
+3. Wrap receive/dispatch
+4. Test with helgrind
+
+**Performance:** ~20ns/lock. Negligible overhead.
