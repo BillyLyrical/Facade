@@ -84,6 +84,9 @@ is restricted to its specific meta widget. They're stripped during emission.
 | 28 | Var | 4 | ✅ | Data binding (non-rendering) |
 | 29 | App | 2 | ✅ | Root container (non-rendering) |
 | 30 | Dialog | 31 | ✅ | Sub-window / modal panel |
+| 31 | Emoji | 32 | ✅ | Icon button (Unicode glyph) |
+| 32 | Title | 33 | ✅ | Prominent text with font/colour/effects |
+| 33 | Expander | 34 | ✅ | Collapsible section |
 
 ## Cross-Toolkit Widget Matrix
 
@@ -125,6 +128,9 @@ is restricted to its specific meta widget. They're stripped during emission.
 | ToolItem | ✅ | GtkToolButton | — | QToolButton | wxToolTool | — |
 | TextArea/TextView | ✅ | GtkTextView | GtkTextView | QPlainTextEdit/QTextEdit | wxTextCtrl (multiline) | Fl_Text_Editor |
 | FilePicker | ✅ | GtkFileChooserDialog | GtkFileDialog | QFileDialog | wxFileDialog | Fl_File_Chooser |
+| Expander | ✅ | GtkExpander | GtkExpander | QGroupBox (checkable) | wxCollapsiblePane | — |
+| Emoji | ✅ | GtkLabel (styled) | GtkLabel (styled) | QLabel (styled) | wxStaticText (styled) | — |
+| Title | ✅ | GtkLabel (styled) | GtkLabel (styled) | QLabel (styled) | wxStaticText (styled) | — |
 
 ### Tier 4: Useful (2-3 toolkits) — NOT YET IMPLEMENTED
 
@@ -144,10 +150,28 @@ Universal properties for text display widgets. Applied via Pango attributes.
 | bold | bool | Label, Button, MenuItem, ToolItem, Checkbox, Radio, StatusBar | Bold text weight |
 | italic | bool | Label, Button, MenuItem, ToolItem, Checkbox, Radio, StatusBar | Italic text style |
 | strikethrough | bool | Label, Button, MenuItem, ToolItem, Checkbox, Radio | Strikethrough decoration |
+| underline | bool | Label, Button, MenuItem, ToolItem, Checkbox, Radio, StatusBar | Underline decoration |
 | muted | bool | Label, Button, MenuItem, ToolItem, Checkbox, Radio, StatusBar, Entry, TextArea, ComboBox | De-emphasize (dims opacity or secondary color) |
+| highlight | bool | Label, Button, MenuItem, ToolItem, Checkbox, Radio, StatusBar, Entry, TextArea, ComboBox | Emphasize background |
 | heft | string | Label, Button, MenuItem, ToolItem, Checkbox, Radio, StatusBar | Quantized visual weight: "small" (0.8x), "large" (1.2x) |
 
-Facade implementation: veneer maps these to Pango attributes. Other facades implement equivalent rendering.
+## New Widget Properties
+
+Properties specific to new widgets (Emoji, Title, Expander, ComboBox).
+
+| Property | Type | Widgets | Description |
+|----------|------|---------|-------------|
+| rows | integer | ComboBox | Visible items before scrolling (default 8) |
+| editable | bool | ComboBox | Allow typing to filter/select |
+| char | string | Emoji | Unicode emoji character(s) to display |
+| size | integer | Emoji, Title | Display size (Emoji: pixels, Title: pt) |
+| colour | string | Emoji, Title | Tint/stroke colour (CSS format) |
+| font | string | Title | Font type: led, pixel, mono, sans, serif, display, small, cursive, system |
+| style | string | Title | Font style: bold, italic, bold-italic |
+| bg_colour | string | Title | Background colour (CSS format) |
+| effect | string | Title | Visual effect: flashing, marquee, drop_shadow |
+| speed | string | Title | Animation speed: fast, slow |
+| expanded | bool | Expander | Initial collapsed/expanded state |
 
 ## Design Considerations
 
