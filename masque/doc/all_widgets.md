@@ -28,8 +28,9 @@ The facade never sees them.
 | Opcode | Widget | Behaviour |
 |--------|--------|-----------|
 | -1 | Blueprint | Emitter skips it, emits its children (runtime widgets). Meta properties (author, version, etc.) are NOT sent. |
-| -2 | Macro | Resolved at parse time (inline expansion). Does not exist in the AST at emission. |
+| -2 | Macro | Inline expansion at parse time. Expands into standard primitives. Does not exist at emission. |
 | -3 | Translate | Emitter strips it entirely. @key properties collected by translate pass, not emitted. |
+| -4 | Layout | Container for macro body. Emitter skips it, emits children directly. |
 
 ## Meta Properties (negative opcodes, parser-only)
 
@@ -43,6 +44,7 @@ The facade never sees them.
 | -7 | date | Blueprint only |
 | -8 | description | Blueprint only |
 | -9 | translate_key | Translate only |
+| -10 | params | Macro only (space-separated param names) |
 
 Meta properties are NOT allowed on runtime widgets. Each meta property
 is restricted to its specific meta widget. They're stripped during emission.
@@ -81,14 +83,13 @@ is restricted to its specific meta widget. They're stripped during emission.
 | 28 | Var | 4 | ✅ | Data binding (non-rendering) |
 | 29 | App | 2 | ✅ | Root container (non-rendering) |
 | 30 | Dialog | 31 | ✅ | Sub-window / modal panel |
-| 30 | Dialog | 31 | ✅ | Sub-window / modal panel |
 
 ## Cross-Toolkit Widget Matrix
 
 ### Tier 1: Universal (all toolkits)
 
 | Widget | Masque | GTK3 | GTK4 | Qt | wxWidgets | FLTK |
-|--------|--------|------|------|----|-----------|----|
+|--------|--------|------|------|----|-----------|------|
 | Window | ✅ | GtkWindow | GtkWindow | QWidget/QMainWindow | wxFrame | Fl_Window |
 | Box/Layout | ✅ | GtkBox | GtkBox | QVBoxLayout/QHBoxLayout | wxBoxSizer | Fl_Pack |
 | Label | ✅ | GtkLabel | GtkLabel | QLabel | wxStaticText | Fl_Box |
@@ -101,7 +102,7 @@ is restricted to its specific meta widget. They're stripped during emission.
 ### Tier 2: Very Common (most toolkits)
 
 | Widget | Masque | GTK3 | GTK4 | Qt | wxWidgets | FLTK |
-|--------|--------|------|------|----|-----------|----|
+|--------|--------|------|------|----|-----------|------|
 | ProgressBar | ✅ | GtkProgressBar | GtkProgressBar | QProgressBar | wxGauge | Fl_Progress |
 | Slider/Scale | ✅ | GtkScale | GtkScale | QSlider | wxSlider | Fl_Slider |
 | ScrolledArea | ✅ | GtkScrolledWindow | GtkScrolledWindow | QScrollArea | wxScrolledWindow | Fl_Scroll |
@@ -114,7 +115,7 @@ is restricted to its specific meta widget. They're stripped during emission.
 ### Tier 3: Common (3-4 toolkits)
 
 | Widget | Masque | GTK3 | GTK4 | Qt | wxWidgets | FLTK |
-|--------|--------|------|------|----|-----------|----|
+|--------|--------|------|------|----|-----------|------|
 | Tab/Notebook | ✅ | GtkNotebook | GtkNotebook | QTabWidget | wxNotebook | Fl_Tabs |
 | MenuBar | ✅ | GtkMenuBar | GtkPopoverMenuBar | QMenuBar | wxMenuBar | Fl_Menu_Bar |
 | Menu | ✅ | GtkMenu | GtkPopoverMenu | QMenu | wxMenu | Fl_Menu_ |
@@ -123,75 +124,15 @@ is restricted to its specific meta widget. They're stripped during emission.
 | ToolItem | ✅ | GtkToolButton | — | QToolButton | wxToolTool | — |
 | TextArea/TextView | ✅ | GtkTextView | GtkTextView | QPlainTextEdit/QTextEdit | wxTextCtrl (multiline) | Fl_Text_Editor |
 | FilePicker | ✅ | GtkFileChooserDialog | GtkFileDialog | QFileDialog | wxFileDialog | Fl_File_Chooser |
-| ColorPicker | — | GtkColorChooserDialog | GtkAlertDialog | QColorDialog | wxColourDialog | Fl_Color_Chooser |
-| FontPicker | — | GtkFontChooserDialog | GtkAlertDialog | QFontDialog | wxFontDialog | — |
 
-### Tier 4: Useful (2-3 toolkits)
+### Tier 4: Useful (2-3 toolkits) — NOT YET IMPLEMENTED
 
-| Widget | Masque | GTK3 | GTK4 | Qt | wxWidgets | FLTK |
-|--------|--------|------|------|----|-----------|----|
-| Link | ✅ | GtkLinkButton | GtkLinkButton | — | wxHyperlinkCtrl | — |
-| Expander/Collapsible | — | GtkExpander | GtkExpander | QGroupBox (checkable) | wxCollapsiblePane | Fl_Toggle_Button |
-| Spinner (loading) | — | GtkSpinner | GtkSpinner | QProgressBar (indeterminate) | wxGenericProgressDialog | Fl_Spinner |
-| Calendar | — | GtkCalendar | — | QCalendarWidget | wxCalendarCtrl | — |
-| Tree/List | — | GtkTreeView | GtkListView | QTreeView/QListView | wxTreeCtrl/wxListCtrl | Fl.browser |
-| Table/Grid | ✅ | GtkGrid | GtkGrid | QGridLayout | wxGrid | Fl_Table |
-| Paned/Splitter | — | GtkPaned | GtkPaned | QSplitter | wxSplitterWindow | Fl_Tile |
-| Notebook (scrollable) | — | GtkNotebook | GtkNotebook | QTabWidget | wxNotebook | Fl_Tabs |
-| Dialog/Modal | ✅ | GtkDialog | GtkWindow (modal) | QDialog | wxDialog | Fl_Window (modal) |
-| InfoBar/Toast | — | GtkInfoBar | GtkInfoBar | — | wxInfoBar | — |
-| LevelBar | — | GtkLevelBar | — | — | — | — |
-| LinkButton | — | GtkLinkButton | — | — | wxHyperlinkCtrl | — |
+These widgets exist in multiple toolkits but have no Masque opcode yet.
+See `masque/todo/new_widgets.md` for candidates.
 
-### Tier 5: Specialized (1-2 toolkits)
+### Tier 5: Specialized (1-2 toolkits) — NOT YET IMPLEMENTED
 
-| Widget | Masque | GTK3 | GTK4 | Qt | wxWidgets | FLTK |
-|--------|--------|------|------|----|-----------|----|
-| WebView | — | WebKit | — | QWebEngineView | wxWebView | — |
-| Media/GStreamer | — | GtkMediaStream | — | QMediaPlayer | wxMediaCtrl | — |
-| GLArea/Canvas | — | GtkGLArea | GtkGLArea | QOpenGLWidget | wxGLCanvas | Fl_Gl_Window |
-| PrintPreview | — | GtkPrintOperation | — | QPrintPreviewDialog | wxPrintPreview | — |
-| Assistant/Wizard | — | GtkAssistant | — | QWizard | wxWizard | — |
-| FontButton | — | GtkFontButton | GtkFontDialogButton | QFontComboBox | wxFontPickerCtrl | — |
-| ColorButton | — | GtkColorButton | GtkColorDialogButton | QColorDialog | wxColourPickerCtrl | Fl_Color_Chooser |
-| ComboBoxText (editable) | ✅ | GtkComboBoxText | GtkDropDown (with entry) | QComboBox (editable) | wxComboBox | Fl_Choice |
-| Popover | — | GtkPopover | GtkPopover | — | wxPopupTransientWindow | — |
-| Overlay | — | GtkOverlay | GtkOverlay | — | — | — |
-| FlowBox | — | GtkFlowBox | GtkFlowBox | — | wxWrapSizer | — |
-| Stack/Switcher | — | GtkStack/GtkStackSwitcher | GtkStack/GtkStackSwitcher | QStackedWidget | wxNotebook | — |
-
-## Missing from Masque (candidates for future opcodes)
-
-### High priority (common need)
-
-| Widget | Description | Complexity |
-|--------|-------------|------------|
-| ColorPicker | Color chooser dialog | Low |
-| FontPicker | Font chooser dialog | Low |
-| WebView | Embedded web content | High |
-| TreeView | Hierarchical list/table | High |
-| Expander | Collapsible section | Low |
-
-### Medium priority (nice to have)
-
-| Widget | Description | Complexity |
-|--------|-------------|------------|
-| Paned | Resizable split pane | Medium |
-| FlowBox | Auto-wrapping grid | Medium |
-| Calendar | Date picker | Medium |
-| MediaPlayer | Audio/video playback | High |
-| Canvas/GL | Custom drawing area | High |
-| Assistant | Wizard/stepper UI | Medium |
-
-### Low priority (specialized)
-
-| Widget | Description | Complexity |
-|--------|-------------|------------|
-| WebView | Browser engine | Very High |
-| PrintPreview | Print dialog | Medium |
-| Stack/Switcher | Page switcher | Low |
-| InfoBar/Toast | Notification bar | Low |
-| LevelBar | Battery/signal meter | Low |
+These widgets are toolkit-specific or niche. See `masque/todo/new_widgets.md`.
 
 ## Text Formatting Properties
 
@@ -221,10 +162,3 @@ The facade does the real work (GTK, Qt, etc.).
 2. **Must map to native** — No custom drawing, use platform widgets
 3. **Must be declarative** — Properties only, no callback logic in blueprint
 4. **Must compose** — Widgets should nest and lay out naturally
-
-### Future: custom widgets
-
-Apps could register custom widgets via `App.register_widget(name, opcode)`.
-The facade would need to support the opcode or fall back to a generic
-rendering (e.g., `Fl_Box` with text). This allows app-specific UI without
-changing the core widget set.

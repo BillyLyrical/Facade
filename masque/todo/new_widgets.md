@@ -142,3 +142,36 @@ Widgets that only some toolkits have:
 
 These can be added later as facade-specific extensions or as new specs
 when we have a second facade that supports them.
+
+## Missing from Masque (from all_widgets.md cross-toolkit analysis)
+
+### High priority (common need)
+
+| Widget | Description | Complexity |
+|--------|-------------|------------|
+| ColorPicker | Color chooser dialog | Low |
+| FontPicker | Font chooser dialog | Low |
+| WebView | Embedded web content | High |
+| TreeView | Hierarchical list/table | High |
+| Expander | Collapsible section | Low |
+
+### Medium priority (nice to have)
+
+| Widget | Description | Complexity |
+|--------|-------------|------------|
+| Paned | Resizable split pane | Medium |
+| FlowBox | Auto-wrapping grid | Medium |
+| Calendar | Date picker | Medium |
+| MediaPlayer | Audio/video playback | High |
+| Canvas/GL | Custom drawing area | High |
+| Assistant | Wizard/stepper UI | Medium |
+
+### Low priority (specialized)
+
+| Widget | Description | Complexity |
+|--------|-------------|------------|
+| WebView | Browser engine | Very High |
+| PrintPreview | Print dialog | Medium |
+| Stack/Switcher | Page switcher | Low |
+| InfoBar/Toast | Notification bar | Low |
+| LevelBar | Battery/signal meter | Low |
