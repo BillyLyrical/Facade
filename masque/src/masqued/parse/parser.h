@@ -121,4 +121,47 @@ typedef struct {
 MasqueStream masque_emit(MasqueTree *tree);
 void         masque_stream_free(MasqueStream stream);
 
+/* --- Macro serialization (AST fragments for DB storage) --- */
+
+uint8_t   *macro_serialize(const MasqueTree *tree, uint32_t *out_size);
+MasqueTree *macro_deserialize(const uint8_t *data, uint32_t size);
+
+/* --- Macro registry (name → definition lookup) --- */
+
+typedef struct {
+	char        name[64];
+	char       *param_names[16];
+	uint32_t    param_count;
+	uint8_t    *ast_data;      /* serialized AST fragment */
+	uint32_t    ast_size;
+} MacroDef;
+
+typedef struct {
+	MacroDef   *defs;
+	uint32_t    count;
+	uint32_t    cap;
+} MacroRegistry;
+
+MacroRegistry *macro_registry_new(void);
+void           macro_registry_free(MacroRegistry *reg);
+
+int             macro_registry_add(MacroRegistry *reg, const char *name,
+                                   const char **param_names, uint32_t param_count,
+                                   const MasqueTree *ast);
+const MacroDef *macro_registry_lookup(const MacroRegistry *reg, const char *name);
+
+/* --- Macro expansion (clone + substitute + splice) --- */
+
+MasqueTree *macro_expand(const MacroDef *macro,
+                         const char **param_values, uint32_t param_count);
+
+int macro_splice(MasqueTree *tree, uint32_t call_node_idx,
+                 const MasqueTree *expanded);
+
+int macro_expand_and_splice(MacroRegistry *registry,
+                            MasqueTree *tree, uint32_t call_node_idx,
+                            const char *macro_name,
+                            const char **param_values, uint32_t param_count,
+                            const char **expansion_stack, uint32_t stack_depth);
+
 #endif /* MASQUE_PARSER_H */

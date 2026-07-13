@@ -4,7 +4,7 @@ PARSE_DIR ?= ../../src/masqued/parse
 
 .PHONY: all clean test
 
-TESTS = test_parse_basic test_parse_errors test_parse_binding test_parse_emit test_parse_translate
+TESTS = test_parse_basic test_parse_errors test_parse_binding test_parse_emit test_parse_translate test_macro
 
 all: $(TESTS)
 
@@ -21,6 +21,9 @@ test_parse_emit: test_parse_emit.o $(PARSE_DIR)/parser.o $(PARSE_DIR)/validate.o
 	$(CC) $(CFLAGS) -o $@ $^
 
 test_parse_translate: test_parse_translate.o $(PARSE_DIR)/parser.o $(PARSE_DIR)/validate.o $(PARSE_DIR)/emitter.o $(PARSE_DIR)/lookups.o $(PARSE_DIR)/translate.o
+	$(CC) $(CFLAGS) -o $@ $^
+
+test_macro: test_macro.o $(PARSE_DIR)/macro_serialize.o $(PARSE_DIR)/macro_registry.o $(PARSE_DIR)/macro_expand.o $(PARSE_DIR)/parser.o $(PARSE_DIR)/lookups.o
 	$(CC) $(CFLAGS) -o $@ $^
 
 %.o: %.c $(PARSE_DIR)/parser.h
