@@ -703,3 +703,52 @@ library handles the rest.
 
 A new facade for a new toolkit can be built in a day. The hard part
 is mapping widgets to native equivalents. The plumbing is done.
+
+## Multi-Surface (Phase 2, 2026-07-14)
+
+One app can register multiple surfaces, each rendered by its own
+facade process. Each surface gets its own `MSG_NEW_SURFACE` with
+its own widget tree and stylesheet.
+
+**App flow:**
+```
+HELLO → session_id
+REGISTER("main.bp")    → OK_SURFACE(surface_id=1, uri1)
+REGISTER("info.bp")    → OK_SURFACE(surface_id=2, uri2)
+```
+
+Each surface has its own face_conn. Vars/signals are routed by
+surface_id in the wire header.
+
+**Bind library API:**
+```c
+/* Register multiple blueprints */
+masque_bind_register(b, main_bp);
+masque_bind_register(b, info_bp);
+
+/* Send to specific surface */
+masque_bind_send_var_to(b, info_surface_id, "name", "value");
+
+/* Enumerate surfaces */
+uint32_t n = masque_bind_surface_count(b);
+for (int i = 0; i < n; i++) {
+    uint16_t sid = masque_bind_surface_at(b, i);
+    /* ... */
+}
+
+/* Close one surface (session survives) */
+masque_bind_close_surface(b, surface_id);
+```
+
+**Facade considerations:**
+- Each surface gets its own `MSG_NEW_SURFACE` → build new widget tree
+- Each surface gets its own `MSG_CLOSE_SURFACE` → destroy that tree
+- `on_close` receives surface_id — only destroy that surface's widgets
+- One facade process per surface (current model)
+- Multiple windows = multiple facade processes
+
+**Veneer:** single-surface currently. One process renders one window.
+To render two windows, masqued spawns two veneer processes.
+
+**Var cache:** per-surface. Replay on reconnect only sends that
+surface's cached vars to the new face_conn.

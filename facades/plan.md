@@ -297,3 +297,38 @@ libmasque-bind is single-threaded. Concurrent access crashes.
 4. Test with helgrind
 
 **Performance:** ~20ns/lock. Negligible overhead.
+
+## Multi-Surface (Phase 2, 2026-07-14)
+
+One app can register multiple surfaces. Each surface gets its own
+facade process, its own widget tree, its own stylesheet.
+
+**Wire protocol:** surface_id in every message header routes to
+the correct surface. No protocol changes needed.
+
+**App registers multiple blueprints:**
+```
+HELLO → session_id
+REGISTER("main")    → OK_SURFACE(sid=1, uri1) → facade 1
+REGISTER("info")    → OK_SURFACE(sid=2, uri2) → facade 2
+```
+
+**Facade receives per-surface messages:**
+- `MSG_NEW_SURFACE(sid=1)` → build window 1
+- `MSG_NEW_SURFACE(sid=2)` → build window 2
+- `MSG_CLOSE_SURFACE(sid=1)` → destroy window 1 only
+
+**Close callback:** `on_close(surface_id, ud)` — facade must only
+destroy widgets for that surface, not all windows.
+
+**Var cache:** per-surface. On reconnect, only that surface's vars
+are replayed to the new face_conn.
+
+**Bind library:**
+- `masque_bind_send_var_to(b, surface_id, ...)` — explicit targeting
+- `masque_bind_close_surface(b, surface_id)` — close one window
+- `masque_bind_surface_count/at` — enumerate all surfaces
+- Multiple face connections tracked in `surfaces[]` array
+
+**Fonzie test:** two windows (font selector + info panel). Selecting
+a font sends info to the info window via `send_var_to`.
