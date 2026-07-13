@@ -97,23 +97,16 @@ tools/test_harness.sh status       # check processes
 tools/test_harness.sh env          # print env vars for sourcing
 ```
 
-### identity.sh — compute app identity
+### identity.sh — compute app identity (legacy)
 
-Computes the app identity string (`name=hash`) from the binary path, matching
-`bp_compute_identity()` in C. Used to create per-app directories under
-`~/.masque/apps/`.
-
-```bash
-tools/identity.sh ~/bin/fonzie      # → fonzie=81a80
-tools/identity.sh ~/bin/groucho     # → groucho=847fc
-```
-
-The identity is `basename=FNv1a_hash[0:5]`. Create the app directory with:
+Computes the legacy `name=hash` identity string from the binary path.
+No longer needed — apps now use `~/.masque/apps/{name}/` directly.
 
 ```bash
-id=$(tools/identity.sh ~/bin/myapp)
-mkdir -p ~/.masque/apps/$id/blueprints
+tools/identity.sh ~/bin/fonzie      # → fonzie=81a80 (legacy)
 ```
+
+For new installs, just create `~/.masque/apps/{name}/` and place blueprints there.
 
 ### migrate_dirs.sh — migrate blueprints to identity-based layout
 
@@ -179,13 +172,11 @@ tools/deploy.sh user@other-host    # ship it
   styles/                 # GTK3/CSS stylesheets for facades
     masque-kv/            # generic key=value stylesheets
     gtk3/                 # GTK CSS stylesheets
-  apps/                   # per-app identity directories
-    {name}={hash}/        # e.g. groucho=847fc/
-      blueprints/         # versioned .masque files (preserved)
-      config              # per-app key-value overrides (future)
-      i18n/               # app translation source (future)
-      styles/             # per-app stylesheets (future)
-      cache/              # regenerable artifacts (future)
+  apps/                   # per-app directories
+    groucho/              # admin app
+      admin-v0.1.masque   # blueprint files (by extension)
+    fonzie/               # font selector app
+      fonzie.masque
   i18n/                   # personal translation overrides (preserved)
 
 ~/bin/

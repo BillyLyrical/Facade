@@ -30,13 +30,13 @@ See `tools/about.md` for all available scripts.
   styles/                 # GTK3/CSS stylesheets for facades
     masque-kv/            # generic key=value stylesheets
     gtk3/                 # GTK CSS stylesheets
-  apps/                   # per-app identity directories
-    {name}={hash}/        # e.g. groucho=4d77c/
-      blueprints/         # versioned .masque files (preserved)
-      config              # per-app key-value overrides (future)
-      i18n/               # app translation source (future)
-      styles/             # per-app stylesheets (future)
-      cache/              # regenerable artifacts (future)
+  apps/                   # per-app directories
+    groucho/              # admin app
+      admin-v0.1.masque   # blueprint files (by extension)
+    fonzie/               # font selector app
+      fonzie.masque
+    countdown/            # timer app
+      countdown.masque
   i18n/                   # personal translation overrides (preserved)
 ```
 

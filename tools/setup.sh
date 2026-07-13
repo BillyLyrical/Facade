@@ -115,24 +115,27 @@ if [ -d "$BIN_DIR" ]; then
 fi
 
 # Bootstrap groucho admin app (blueprint + logic registration)
-GROUCHO_IDENTITY=""
+# Create stable symlink if old identity=hash directory exists
 if [ -d "$MASQUE_HOME/apps" ]; then
-	for d in "$MASQUE_HOME"/apps/groucho=*/blueprints; do
+	for d in "$MASQUE_HOME"/apps/groucho=*/; do
 		[ -d "$d" ] || continue
-		GROUCHO_IDENTITY="$(basename "$(dirname "$d")")"
-		break
+		OLD_ID="$(basename "$d")"
+		if [ "$OLD_ID" != "groucho" ] && [ ! -e "$MASQUE_HOME/apps/groucho" ]; then
+			ln -sfn "$MASQUE_HOME/apps/$OLD_ID" "$MASQUE_HOME/apps/groucho"
+			echo "created symlink: apps/groucho -> apps/$OLD_ID"
+		fi
 	done
 fi
-if [ -n "$GROUCHO_IDENTITY" ]; then
-	GROUCHO_BP=$(ls "$MASQUE_HOME/apps/$GROUCHO_IDENTITY/blueprints/"*.masque 2>/dev/null | head -1)
+
+# Bootstrap groucho in DB if not registered
+if [ -d "$MASQUE_HOME/apps/groucho" ]; then
+	GROUCHO_BP=$(ls "$MASQUE_HOME/apps/groucho/"*.masque 2>/dev/null | head -1)
 	if [ -n "$GROUCHO_BP" ]; then
 		EXISTING_G=$(sqlite3 "$DB" "SELECT COUNT(*) FROM logic_registrations WHERE logic_name='groucho';" 2>/dev/null || echo "0")
 		if [ "$EXISTING_G" = "0" ]; then
 			BP_NAME=$(basename "$GROUCHO_BP" .masque)
 			sqlite3 "$DB" "INSERT INTO logic_registrations (logic_name, blueprint_name, blueprint_path, facade_id) VALUES ('groucho', '$BP_NAME', '$GROUCHO_BP', 'veneer');"
 			sqlite3 "$DB" "INSERT OR IGNORE INTO blueprints (app_identity, bp_name, file_path, facade) VALUES ('groucho', '$BP_NAME', '$GROUCHO_BP', 'veneer');"
-			# Symlink for stable path
-			ln -sfn "$MASQUE_HOME/apps/$GROUCHO_IDENTITY" "$MASQUE_HOME/apps/groucho"
 			echo "bootstrapped groucho: $BP_NAME on veneer"
 		fi
 	fi

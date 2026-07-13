@@ -15,39 +15,15 @@
 
 /* --- Identity computation --- */
 
-/* FNV-1a hash — fast, good distribution for collision avoidance */
-static uint64_t fnv1a(const char *data, size_t len) {
-	uint64_t hash = 14695981039346656037ULL;
-	for (size_t i = 0; i < len; i++) {
-		hash ^= (uint8_t)data[i];
-		hash *= 1099511628211ULL;
-	}
-	return hash;
-}
-
 char *bp_compute_identity(const char *app_name, int app_pid) {
-	if (!app_name || app_pid <= 0) return NULL;
+	(void)app_pid;
+	if (!app_name) return NULL;
 
-	/* Read /proc/{pid}/exe to get the full path */
-	char exe_path[1024];
-	snprintf(exe_path, sizeof(exe_path), "/proc/%d/exe", app_pid);
-
-	char real_path[1024];
-	ssize_t n = readlink(exe_path, real_path, sizeof(real_path) - 1);
-	if (n < 0) {
-		log_warn("BLUEPRINT: cannot read /proc/%d/exe", app_pid);
-	return NULL;
-}
-	real_path[n] = '\0';
-
-	/* Hash the path and format as "name=hash[0:8]" */
-	uint64_t hash = fnv1a(real_path, strlen(real_path));
-
-	char *identity = malloc(strlen(app_name) + 7);
-	if (!identity) return NULL;
-	sprintf(identity, "%s=%05x", app_name, (unsigned)(hash & 0xFFFFF));
-	log_debug("BLUEPRINT: identity for '%s' (pid %d) = '%s' (path=%s)",
-	          app_name, app_pid, identity, real_path);
+	/* Simple identity: just the app name.
+	 * Directory layout: {blueprint_dir}/{app_name}/blueprints/
+	 * Symlinks created by setup.sh for backwards compatibility. */
+	char *identity = strdup(app_name);
+	log_debug("BLUEPRINT: identity for '%s' = '%s'", app_name, identity);
 	return identity;
 }
 
@@ -55,12 +31,31 @@ char *bp_compute_identity(const char *app_name, int app_pid) {
 
 static char *bp_dir_for_app(const char *blueprint_dir, const char *identity) {
 	if (!blueprint_dir || !identity) return NULL;
+
+	/* Flat layout: {blueprint_dir}/{name}/ — files identified by extension */
 	char path[1024];
-	snprintf(path, sizeof(path), "%s/%s/blueprints", blueprint_dir, identity);
+	snprintf(path, sizeof(path), "%s/%s", blueprint_dir, identity);
 	DIR *d = opendir(path);
+	if (d) { closedir(d); return strdup(path); }
+
+	/* Fall back to scanning for {name}=* directories (legacy) */
+	d = opendir(blueprint_dir);
 	if (!d) return NULL;
+
+	struct dirent *ent;
+	while ((ent = readdir(d)) != NULL) {
+		if (strncmp(ent->d_name, identity, strlen(identity)) != 0) continue;
+		if (ent->d_name[strlen(identity)] != '=') continue;
+		snprintf(path, sizeof(path), "%s/%s", blueprint_dir, ent->d_name);
+		DIR *bd = opendir(path);
+		if (bd) {
+			closedir(bd);
+			closedir(d);
+			return strdup(path);
+		}
+	}
 	closedir(d);
-	return strdup(path);
+	return NULL;
 }
 
 /* Find the latest blueprint file matching {bp_name}=*.masque in dir.
