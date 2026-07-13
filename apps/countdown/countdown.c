@@ -46,7 +46,7 @@ static void push_display(void) {
 	masque_bind_send_var_string(bind, "status", g_status);
 }
 
-static void on_signal(masque_bind_t *b, const char *name,
+static void on_signal(masque_bind_t *b, uint16_t surface_id, const char *name,
                       uint8_t type, const void *val,
                       uint16_t val_len, void *ud) {
 	(void)type; (void)val; (void)val_len; (void)ud;

@@ -5,6 +5,7 @@
 #include "../com/ipc.h"
 #include "../com/ipc_client.h"
 #include "../com/wire.h"
+#include <pthread.h>
 
 #define BIND_MAX_SIGNALS 64
 #define BIND_MAX_VARS    64
@@ -45,6 +46,10 @@ struct masque_bind {
 	uint32_t session_id;
 	uint16_t surface_id;
 	bind_state_t state;
+
+	/* Thread safety — separate send/recv locks (recv_lock → send_lock order) */
+	pthread_mutex_t send_lock;
+	pthread_mutex_t recv_lock;
 
 	bind_signal_entry_t signals[BIND_MAX_SIGNALS];
 	int signal_count;

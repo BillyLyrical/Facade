@@ -13,13 +13,13 @@
 
 typedef struct masque_bind masque_bind_t;
 
-/* Callback types */
-typedef void (*masque_signal_fn)(masque_bind_t *b, const char *name,
-                                 uint8_t type, const void *val,
-                                 uint16_t val_len, void *ud);
-typedef void (*masque_var_fn)(masque_bind_t *b, const char *name,
-                               uint8_t type, const void *val,
-                               uint16_t val_len, void *ud);
+/* Callback types — surface_id identifies which surface the event is from */
+typedef void (*masque_signal_fn)(masque_bind_t *b, uint16_t surface_id,
+                                 const char *name, uint8_t type,
+                                 const void *val, uint16_t val_len, void *ud);
+typedef void (*masque_var_fn)(masque_bind_t *b, uint16_t surface_id,
+                              const char *name, uint8_t type,
+                              const void *val, uint16_t val_len, void *ud);
 typedef void (*masque_face_crashed_fn)(masque_bind_t *b, void *ud);
 typedef void (*masque_disconnected_fn)(masque_bind_t *b, void *ud);
 typedef void (*masque_ack_fn)(masque_bind_t *b, int ok,
@@ -36,6 +36,7 @@ MASQUE_API uint16_t       masque_bind_surface_id(const masque_bind_t *b);
 /* --- Session setup --- */
 MASQUE_API int masque_bind_hello(masque_bind_t *b, const char *app_name, int is_admin);
 MASQUE_API int masque_bind_register(masque_bind_t *b, const char *bp_name_or_text);
+MASQUE_API int masque_bind_close_surface(masque_bind_t *b, uint16_t surface_id);
 
 /* --- Callbacks --- */
 MASQUE_API int masque_bind_on_signal(masque_bind_t *b, const char *name,

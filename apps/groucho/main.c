@@ -210,10 +210,10 @@ static void refresh_all(void) {
 
 /* --- Signal handler --- */
 
-static void on_signal(masque_bind_t *b, const char *name,
+static void on_signal(masque_bind_t *b, uint16_t surface_id, const char *name,
                        uint8_t type, const void *val,
                        uint16_t val_len, void *ud) {
-	(void)type; (void)ud;
+	(void)surface_id; (void)type; (void)ud;
 
 	/* --- Entry onchange: capture values --- */
 

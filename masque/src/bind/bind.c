@@ -170,8 +170,13 @@ masque_bind_t *masque_bind_connect(const char *masqued_uri) {
 	masque_bind_t *b = calloc(1, sizeof(*b));
 	if (!b) return NULL;
 
+	pthread_mutex_init(&b->send_lock, NULL);
+	pthread_mutex_init(&b->recv_lock, NULL);
+
 	b->conn = ipc_client_connect(masqued_uri);
 	if (!b->conn) {
+		pthread_mutex_destroy(&b->send_lock);
+		pthread_mutex_destroy(&b->recv_lock);
 		free(b);
 		return NULL;
 	}
@@ -186,6 +191,8 @@ void masque_bind_disconnect(masque_bind_t *b) {
 	bind_var_cache_free(b);
 	if (b->face_conn) ipc_client_destroy(b->face_conn);
 	if (b->conn) ipc_client_destroy(b->conn);
+	pthread_mutex_destroy(&b->send_lock);
+	pthread_mutex_destroy(&b->recv_lock);
 	free(b);
 	log_info("bind: disconnected");
 }
@@ -218,11 +225,15 @@ int masque_bind_hello(masque_bind_t *b, const char *app_name, int is_admin) {
 	free(extra);
 	if (!msg) return MASQUE_BIND_ERR_NOMEM;
 
+	pthread_mutex_lock(&b->send_lock);
 	int rc = ipc_client_send(b->conn, msg, msg_len);
+	pthread_mutex_unlock(&b->send_lock);
 	free(msg);
 
 	if (rc == 0) {
+		pthread_mutex_lock(&b->recv_lock);
 		b->state = BIND_WAITING_FACE;
+		pthread_mutex_unlock(&b->recv_lock);
 		log_debug("bind: HELLO sent, app='%s' admin=%d", app_name, is_admin);
 	}
 	return rc == 0 ? 0 : MASQUE_BIND_ERR_SEND;
@@ -241,7 +252,9 @@ int masque_bind_register(masque_bind_t *b, const char *bp_name_or_text) {
 	free(extra);
 	if (!msg) return MASQUE_BIND_ERR_NOMEM;
 
+	pthread_mutex_lock(&b->send_lock);
 	int rc = ipc_client_send(b->conn, msg, msg_len);
+	pthread_mutex_unlock(&b->send_lock);
 	free(msg);
 
 	if (rc == 0) {
@@ -256,25 +269,50 @@ int masque_bind_register(masque_bind_t *b, const char *bp_name_or_text) {
 	return rc == 0 ? 0 : MASQUE_BIND_ERR_SEND;
 }
 
+int masque_bind_close_surface(masque_bind_t *b, uint16_t surface_id) {
+	if (!b || !b->conn) return MASQUE_BIND_ERR_CONN;
+
+	uint32_t msg_len = 0;
+	uint8_t *msg = bind_build_msg(MSG_CLOSE_SURFACE, surface_id, NULL, 0, &msg_len);
+	if (!msg) return MASQUE_BIND_ERR_NOMEM;
+
+	pthread_mutex_lock(&b->send_lock);
+	int rc = ipc_client_send(b->conn, msg, msg_len);
+	pthread_mutex_unlock(&b->send_lock);
+	free(msg);
+	return rc == 0 ? 0 : MASQUE_BIND_ERR_SEND;
+}
+
 /* --- Callbacks --- */
 
 int masque_bind_on_signal(masque_bind_t *b, const char *name,
                           masque_signal_fn fn, void *ud) {
 	if (!b || !name || !fn) return MASQUE_BIND_ERR_CONN;
-	if (b->signal_count >= BIND_MAX_SIGNALS) return MASQUE_BIND_ERR_NOMEM;
+
+	pthread_mutex_lock(&b->recv_lock);
+	if (b->signal_count >= BIND_MAX_SIGNALS) {
+		pthread_mutex_unlock(&b->recv_lock);
+		return MASQUE_BIND_ERR_NOMEM;
+	}
 
 	bind_signal_entry_t *e = &b->signals[b->signal_count++];
 	strncpy(e->name, name, sizeof(e->name) - 1);
 	e->name[sizeof(e->name) - 1] = '\0';
 	e->fn = fn;
 	e->ud = ud;
+	pthread_mutex_unlock(&b->recv_lock);
 	return 0;
 }
 
 int masque_bind_on_var(masque_bind_t *b, const char *name,
                        masque_var_fn fn, void *ud) {
 	if (!b || !name || !fn) return MASQUE_BIND_ERR_CONN;
-	if (b->var_count >= BIND_MAX_VARS) return MASQUE_BIND_ERR_NOMEM;
+
+	pthread_mutex_lock(&b->recv_lock);
+	if (b->var_count >= BIND_MAX_VARS) {
+		pthread_mutex_unlock(&b->recv_lock);
+		return MASQUE_BIND_ERR_NOMEM;
+	}
 
 	bind_var_entry_t *e = &b->vars[b->var_count++];
 	strncpy(e->name, name, sizeof(e->name) - 1);
@@ -282,48 +320,63 @@ int masque_bind_on_var(masque_bind_t *b, const char *name,
 	e->fn = fn;
 	e->ud = ud;
 	e->is_catchall = 0;
+	pthread_mutex_unlock(&b->recv_lock);
 	return 0;
 }
 
 int masque_bind_on_var_all(masque_bind_t *b, masque_var_fn fn, void *ud) {
 	if (!b || !fn) return MASQUE_BIND_ERR_CONN;
-	if (b->var_count >= BIND_MAX_VARS) return MASQUE_BIND_ERR_NOMEM;
+
+	pthread_mutex_lock(&b->recv_lock);
+	if (b->var_count >= BIND_MAX_VARS) {
+		pthread_mutex_unlock(&b->recv_lock);
+		return MASQUE_BIND_ERR_NOMEM;
+	}
 
 	bind_var_entry_t *e = &b->vars[b->var_count++];
 	e->name[0] = '\0';
 	e->fn = fn;
 	e->ud = ud;
 	e->is_catchall = 1;
+	pthread_mutex_unlock(&b->recv_lock);
 	return 0;
 }
 
 int masque_bind_on_face_crashed(masque_bind_t *b,
                                 masque_face_crashed_fn fn, void *ud) {
 	if (!b) return MASQUE_BIND_ERR_CONN;
+	pthread_mutex_lock(&b->recv_lock);
 	b->on_face_crashed = fn;
 	b->face_crashed_ud = ud;
+	pthread_mutex_unlock(&b->recv_lock);
 	return 0;
 }
 
 int masque_bind_on_disconnected(masque_bind_t *b,
                                 masque_disconnected_fn fn, void *ud) {
 	if (!b) return MASQUE_BIND_ERR_CONN;
+	pthread_mutex_lock(&b->recv_lock);
 	b->on_disconnected = fn;
 	b->disconnected_ud = ud;
+	pthread_mutex_unlock(&b->recv_lock);
 	return 0;
 }
 
 int masque_bind_on_ack(masque_bind_t *b, masque_ack_fn fn, void *ud) {
 	if (!b) return MASQUE_BIND_ERR_CONN;
+	pthread_mutex_lock(&b->recv_lock);
 	b->on_ack = fn;
 	b->ack_ud = ud;
+	pthread_mutex_unlock(&b->recv_lock);
 	return 0;
 }
 
 int masque_bind_on_state(masque_bind_t *b, masque_state_fn fn, void *ud) {
 	if (!b) return MASQUE_BIND_ERR_CONN;
+	pthread_mutex_lock(&b->recv_lock);
 	b->on_state = fn;
 	b->state_ud = ud;
+	pthread_mutex_unlock(&b->recv_lock);
 	return 0;
 }
 
@@ -347,7 +400,9 @@ int bind_send_to_face(masque_bind_t *b, uint8_t msg_type,
 	free(extra);
 	if (!msg) return MASQUE_BIND_ERR_NOMEM;
 
+	pthread_mutex_lock(&b->send_lock);
 	int rc = ipc_client_send(b->face_conn, msg, msg_len);
+	pthread_mutex_unlock(&b->send_lock);
 	free(msg);
 	return rc == 0 ? 0 : MASQUE_BIND_ERR_SEND;
 }
@@ -407,7 +462,9 @@ int masque_bind_send_shutdown(masque_bind_t *b) {
 	uint8_t *msg = bind_build_msg(MSG_SHUTDOWN, 0, NULL, 0, &msg_len);
 	if (!msg) return MASQUE_BIND_ERR_NOMEM;
 
+	pthread_mutex_lock(&b->send_lock);
 	int rc = ipc_client_send(b->conn, msg, msg_len);
+	pthread_mutex_unlock(&b->send_lock);
 	free(msg);
 	return rc == 0 ? 0 : MASQUE_BIND_ERR_SEND;
 }
@@ -430,10 +487,6 @@ int masque_bind_poll(masque_bind_t *b, int timeout_ms) {
 		nfds++;
 	}
 
-	/* EINTR: poll() returns -1 with errno=4 when a signal is delivered
-	 * (SIGTERM/SIGINT, child reaping, X11 events). Without this check the
-	 * raw -1 propagates as MASQUE_BIND_ERR_CONN and the app exits.
-	 * This has bitten fonzie, countdown, and any app with signal handlers. */
 	int n = poll(fds, nfds, timeout_ms);
 	if (n < 0) {
 		if (errno == EINTR) return 0;
@@ -443,10 +496,9 @@ int masque_bind_poll(masque_bind_t *b, int timeout_ms) {
 
 	int result = 0;
 
-	/* Check POLLHUP/POLLERR in addition to POLLIN.
-	 * A hung-up connection has no data but poll() won't signal POLLIN.
-	 * Without this, dead connections are never detected — the app spins
-	 * forever in poll() returning 0. */
+	/* recv_lock protects dispatch and state changes */
+	pthread_mutex_lock(&b->recv_lock);
+
 	if (fds[0].revents & (POLLIN | POLLHUP | POLLERR)) {
 		int rc = bind_recv_one(b, b->conn);
 		if (rc < 0) result = rc;
@@ -457,6 +509,7 @@ int masque_bind_poll(masque_bind_t *b, int timeout_ms) {
 		if (rc < 0) result = rc;
 	}
 
+	pthread_mutex_unlock(&b->recv_lock);
 	return result;
 }
 
@@ -467,13 +520,16 @@ int masque_bind_drain(masque_bind_t *b) {
 
 	int count = 0;
 	int more = 1;
+
+	pthread_mutex_lock(&b->recv_lock);
+
 	while (more) {
 		more = 0;
 
 		struct pollfd pfd = { .fd = ipc_client_get_event_fd(b->conn), .events = POLLIN };
 		while (poll(&pfd, 1, 0) > 0) {
 			int rc = bind_recv_one(b, b->conn);
-			if (rc < 0) return rc;
+			if (rc < 0) { pthread_mutex_unlock(&b->recv_lock); return rc; }
 			count++;
 			more = 1;
 		}
@@ -482,12 +538,14 @@ int masque_bind_drain(masque_bind_t *b) {
 			struct pollfd pfd2 = { .fd = ipc_client_get_event_fd(b->face_conn), .events = POLLIN };
 			while (poll(&pfd2, 1, 0) > 0) {
 				int rc = bind_recv_one(b, b->face_conn);
-				if (rc < 0) return rc;
+				if (rc < 0) { pthread_mutex_unlock(&b->recv_lock); return rc; }
 				count++;
 				more = 1;
 			}
 		}
 	}
+
+	pthread_mutex_unlock(&b->recv_lock);
 	return count;
 }
 

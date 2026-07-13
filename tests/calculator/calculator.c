@@ -15,10 +15,10 @@ static void update_display(masque_bind_t *b) {
     masque_bind_send_var_string(b, "display", buf);
 }
 
-static void on_signal(masque_bind_t *b, const char *name,
+static void on_signal(masque_bind_t *b, uint16_t surface_id, const char *name,
                       uint8_t type, const void *val,
                       uint16_t val_len, void *ud) {
-    (void)val; (void)type; (void)val_len; (void)ud;
+    (void)surface_id; (void)val; (void)type; (void)val_len; (void)ud;
 
     if (strncmp(name, "digit_", 6) == 0) {
         int d = name[6] - '0';

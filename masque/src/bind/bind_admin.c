@@ -16,7 +16,9 @@ static int send_admin_cmd(masque_bind_t *b, uint8_t msg_type,
 	uint8_t *msg = bind_build_msg(msg_type, 0, extra, extra_len, &msg_len);
 	if (!msg) return MASQUE_BIND_ERR_NOMEM;
 
+	pthread_mutex_lock(&b->send_lock);
 	int rc = ipc_client_send(b->conn, msg, msg_len);
+	pthread_mutex_unlock(&b->send_lock);
 	free(msg);
 	return rc == 0 ? 0 : MASQUE_BIND_ERR_SEND;
 }

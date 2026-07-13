@@ -45,7 +45,7 @@ static void cleanup(void) {
 static int got_signal = 0;
 static int got_var = 0;
 
-static void on_signal(masque_bind_t *b, const char *name,
+static void on_signal(masque_bind_t *b, uint16_t surface_id, const char *name,
                       uint8_t type, const void *val,
                       uint16_t val_len, void *ud) {
 	(void)b; (void)type; (void)val; (void)val_len; (void)ud;
