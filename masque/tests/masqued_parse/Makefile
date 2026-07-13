@@ -2,28 +2,34 @@ CC      ?= gcc
 CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2
 PARSE_DIR ?= ../../src/masqued/parse
 
+MACRO_OBJS = $(PARSE_DIR)/macro_serialize.o $(PARSE_DIR)/macro_registry.o $(PARSE_DIR)/macro_expand.o
+PARSE_OBJS = $(PARSE_DIR)/parser.o $(PARSE_DIR)/validate.o $(PARSE_DIR)/emitter.o $(PARSE_DIR)/lookups.o $(MACRO_OBJS)
+
 .PHONY: all clean test
 
-TESTS = test_parse_basic test_parse_errors test_parse_binding test_parse_emit test_parse_translate test_macro
+TESTS = test_parse_basic test_parse_errors test_parse_binding test_parse_emit test_parse_translate test_macro test_macro_parse
 
 all: $(TESTS)
 
-test_parse_basic: test_parse_basic.o $(PARSE_DIR)/parser.o $(PARSE_DIR)/validate.o $(PARSE_DIR)/emitter.o $(PARSE_DIR)/lookups.o
+test_parse_basic: test_parse_basic.o $(PARSE_OBJS)
 	$(CC) $(CFLAGS) -o $@ $^
 
-test_parse_errors: test_parse_errors.o $(PARSE_DIR)/parser.o $(PARSE_DIR)/validate.o $(PARSE_DIR)/emitter.o $(PARSE_DIR)/lookups.o
+test_parse_errors: test_parse_errors.o $(PARSE_OBJS)
 	$(CC) $(CFLAGS) -o $@ $^
 
-test_parse_binding: test_parse_binding.o $(PARSE_DIR)/parser.o $(PARSE_DIR)/validate.o $(PARSE_DIR)/emitter.o $(PARSE_DIR)/lookups.o
+test_parse_binding: test_parse_binding.o $(PARSE_OBJS)
 	$(CC) $(CFLAGS) -o $@ $^
 
-test_parse_emit: test_parse_emit.o $(PARSE_DIR)/parser.o $(PARSE_DIR)/validate.o $(PARSE_DIR)/emitter.o $(PARSE_DIR)/lookups.o
+test_parse_emit: test_parse_emit.o $(PARSE_OBJS)
 	$(CC) $(CFLAGS) -o $@ $^
 
-test_parse_translate: test_parse_translate.o $(PARSE_DIR)/parser.o $(PARSE_DIR)/validate.o $(PARSE_DIR)/emitter.o $(PARSE_DIR)/lookups.o $(PARSE_DIR)/translate.o
+test_parse_translate: test_parse_translate.o $(PARSE_OBJS) $(PARSE_DIR)/translate.o
 	$(CC) $(CFLAGS) -o $@ $^
 
-test_macro: test_macro.o $(PARSE_DIR)/macro_serialize.o $(PARSE_DIR)/macro_registry.o $(PARSE_DIR)/macro_expand.o $(PARSE_DIR)/parser.o $(PARSE_DIR)/lookups.o
+test_macro: test_macro.o $(PARSE_DIR)/parser.o $(PARSE_DIR)/lookups.o $(MACRO_OBJS)
+	$(CC) $(CFLAGS) -o $@ $^
+
+test_macro_parse: test_macro_parse.o $(PARSE_DIR)/parser.o $(PARSE_DIR)/lookups.o $(MACRO_OBJS)
 	$(CC) $(CFLAGS) -o $@ $^
 
 %.o: %.c $(PARSE_DIR)/parser.h

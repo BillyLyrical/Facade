@@ -1,6 +1,6 @@
 /* parser.c */
 /* Recursive descent parser for .masque syntax */
-/* Pass 1: syntax only. No validation, no macro expansion. */
+/* Pass 1: syntax + inline macro expansion. */
 
 #include "parser.h"
 #include "opcodes.h"
@@ -15,15 +15,26 @@
 extern int32_t masque_lookup_widget(const char *str, size_t len);
 extern int32_t masque_lookup_property(const char *str, size_t len);
 
+/* --- Expansion stack (cycle detection) --- */
+
+#define MAX_EXPANSION_DEPTH 32
+
+typedef struct {
+	const char *names[MAX_EXPANSION_DEPTH];
+	uint32_t    count;
+} ExpansionStack;
+
 /* --- Parser context --- */
 
 typedef struct {
-	MasqueTree tree;
-	Scanner    scanner;
-	const char *err_msg;
-	int         err_line;
-	int         err_col;
-	int         has_error;
+	MasqueTree       tree;
+	Scanner          scanner;
+	const char      *err_msg;
+	int              err_line;
+	int              err_col;
+	int              has_error;
+	MacroRegistry   *macros;           /* file-scoped macro registry */
+	ExpansionStack   expansion_stack;  /* cycle detection */
 } Parser;
 
 /* --- Forward declarations --- */
@@ -31,6 +42,12 @@ typedef struct {
 static uint32_t parse_widget(Parser *p);
 static int      parse_property(Parser *p, uint32_t node_idx);
 static int      parse_value(Parser *p, MasqueValue *out);
+static void     parser_error(Parser *p, const char *msg);
+static void     masque_tree_clear(MasqueTree *tree);
+
+/* --- Macro parsing & expansion (macro_parse.c) --- */
+
+#include "macro_parse.c"
 
 /* --- Error --- */
 
@@ -243,16 +260,26 @@ static int parse_value(Parser *p, MasqueValue *out) {
 		} else if (len == 5 && strcmp(word, "false") == 0) {
 			out->type = MASQUE_VAL_BOOL;
 			out->as.b = 0;
-		} else if (isupper((unsigned char)word[0])) {
+		} else if (len == 3 && strcmp(word, "Var") == 0) {
 			return parse_var_ref(p, out);
 		} else {
-			parser_error(p, "expected value (string, number, bool)");
-			return 0;
+			/* Unquoted string: read until ')' or ']' */
+			char buf[256];
+			int blen = len;
+			memcpy(buf, word, len);
+			while (blen < 255 && scanner_peek(&p->scanner) != '\0' &&
+			       scanner_peek(&p->scanner) != ')' && scanner_peek(&p->scanner) != ']')
+				buf[blen++] = scanner_advance(&p->scanner);
+			buf[blen] = '\0';
+			out->type = MASQUE_VAL_STRING;
+			out->as.s = malloc(blen + 1);
+			if (!out->as.s) { parser_error(p, "out of memory"); return 0; }
+			memcpy(out->as.s, buf, blen + 1);
 		}
 		return 1;
 	} else if (c == '@') {
 		/* Translation key reference: @key_name */
-		scanner_advance(&p->scanner);  /* consume @ */
+		scanner_advance(&p->scanner);
 		char key[128];
 		int klen = 0;
 		while (klen < 127 && (isalnum((unsigned char)scanner_peek(&p->scanner)) || scanner_peek(&p->scanner) == '_'))
@@ -262,11 +289,29 @@ static int parse_value(Parser *p, MasqueValue *out) {
 			parser_error(p, "expected key name after @");
 			return 0;
 		}
-		/* Store as "@key_name" string — translate pass replaces it */
-		char *s = malloc(klen + 2);  /* @ + key + NUL */
+		char *s = malloc(klen + 2);
 		if (!s) { parser_error(p, "out of memory"); return 0; }
 		s[0] = '@';
 		memcpy(s + 1, key, klen + 1);
+		out->type = MASQUE_VAL_STRING;
+		out->as.s = s;
+		return 1;
+	} else if (c == '$') {
+		/* Macro param reference: $param_name */
+		scanner_advance(&p->scanner);
+		char param[128];
+		int plen = 0;
+		while (plen < 127 && (isalnum((unsigned char)scanner_peek(&p->scanner)) || scanner_peek(&p->scanner) == '_'))
+			param[plen++] = scanner_advance(&p->scanner);
+		param[plen] = '\0';
+		if (plen == 0) {
+			parser_error(p, "expected param name after $");
+			return 0;
+		}
+		char *s = malloc(plen + 2);
+		if (!s) { parser_error(p, "out of memory"); return 0; }
+		s[0] = '$';
+		memcpy(s + 1, param, plen + 1);
 		out->type = MASQUE_VAL_STRING;
 		out->as.s = s;
 		return 1;
@@ -277,7 +322,6 @@ static int parse_value(Parser *p, MasqueValue *out) {
 }
 
 /* --- Property parsing --- */
-/* Property -> key '(' value ')' */
 
 static int parse_property(Parser *p, uint32_t node_idx) {
 	int line = p->scanner.line;
@@ -311,14 +355,46 @@ static int parse_property(Parser *p, uint32_t node_idx) {
 	MasqueValue val = {0};
 	if (!parse_value(p, &val)) return 0;
 
+	/* Handle ~ concatenation: "prefix" ~ $param ~ "suffix" */
+	while (!p->has_error) {
+		scanner_skip_ws(&p->scanner);
+		if (scanner_peek(&p->scanner) != '~') break;
+		scanner_advance(&p->scanner); /* consume ~ */
+		scanner_skip_ws(&p->scanner);
+
+		MasqueValue rhs = {0};
+		if (!parse_value(p, &rhs)) {
+			if (val.type == MASQUE_VAL_STRING && val.as.s) free(val.as.s);
+			return 0;
+		}
+
+		/* Concatenate: both must be strings */
+		if (val.type == MASQUE_VAL_STRING && rhs.type == MASQUE_VAL_STRING &&
+		    val.as.s && rhs.as.s) {
+			size_t l1 = strlen(val.as.s);
+			size_t l2 = strlen(rhs.as.s);
+			char *joined = malloc(l1 + l2 + 1);
+			if (joined) {
+				memcpy(joined, val.as.s, l1);
+				memcpy(joined + l1, rhs.as.s, l2 + 1);
+			}
+			free(val.as.s);
+			free(rhs.as.s);
+			val.as.s = joined;
+		} else {
+			/* Non-string concat — keep lhs, free rhs */
+			if (rhs.type == MASQUE_VAL_STRING && rhs.as.s) free(rhs.as.s);
+		}
+	}
+
 	scanner_skip_ws(&p->scanner);
 	if (scanner_peek(&p->scanner) != ')') {
 		parser_error(p, "expected ')' after property value");
+		if (val.type == MASQUE_VAL_STRING && val.as.s) free(val.as.s);
 		return 0;
 	}
 	scanner_advance(&p->scanner);
 
-	/* Add property to tree and record in node */
 	uint32_t pidx = tree_add_prop(p);
 	if (pidx == UINT32_MAX) return 0;
 	MasqueProperty *prop = &p->tree.props[pidx];
@@ -347,11 +423,6 @@ static int parse_property(Parser *p, uint32_t node_idx) {
 }
 
 /* --- Translate property parsing --- */
-/* @key("value") — stores as compound string "key\0value" with PROP_TRANSLATE_KEY (-9).
- * Translate is a meta widget (opcode -3), its @key entries are meta properties.
- * The translate pass (stage 3) collects these into a map and replaces @key
- * references in other string properties. The emitter strips Translate blocks
- * (negative opcode) and their properties before emission. */
 
 static int parse_translate_property(Parser *p, uint32_t node_idx) {
 	int line = p->scanner.line;
@@ -390,7 +461,6 @@ static int parse_translate_property(Parser *p, uint32_t node_idx) {
 	}
 	scanner_advance(&p->scanner);
 
-	/* Store as compound string: "key\0value" */
 	const char *value = val.as.s;
 	int vlen = (int)strlen(value);
 	char *compound = malloc(len + 1 + vlen + 1);
@@ -404,11 +474,10 @@ static int parse_translate_property(Parser *p, uint32_t node_idx) {
 	memcpy(compound + len + 1, value, vlen + 1);
 	free((char *)value);
 
-	/* Add property to tree */
 	uint32_t pidx = tree_add_prop(p);
 	if (pidx == UINT32_MAX) { free(compound); return 0; }
 	MasqueProperty *prop = &p->tree.props[pidx];
-	prop->opcode = PROP_TRANSLATE_KEY;  /* meta-property, stripped by emitter */
+	prop->opcode = PROP_TRANSLATE_KEY;
 	prop->val.type = MASQUE_VAL_STRING;
 	prop->val.as.s = compound;
 	prop->line = line;
@@ -424,7 +493,6 @@ static int parse_translate_property(Parser *p, uint32_t node_idx) {
 }
 
 /* --- Widget parsing --- */
-/* Widget -> Name '[' (property | widget)* ']' */
 
 static uint32_t parse_widget(Parser *p) {
 	int line = p->scanner.line;
@@ -443,7 +511,99 @@ static uint32_t parse_widget(Parser *p) {
 
 	int32_t wopcode = resolve_widget(name_buf, len);
 
+	/* Handle Macro definition */
+	if (wopcode == WIDGET_MACRO) {
+		scanner_skip_ws(&p->scanner);
+		if (scanner_peek(&p->scanner) != '[') {
+			parser_error(p, "expected '[' after Macro");
+			return UINT32_MAX;
+		}
+		scanner_advance(&p->scanner);
+		if (!parse_macro_definition(p)) return UINT32_MAX;
+		uint32_t node_idx = tree_add_node(p);
+		if (node_idx == UINT32_MAX) return UINT32_MAX;
+		p->tree.nodes[node_idx].opcode = WIDGET_MACRO;
+		p->tree.nodes[node_idx].line = line;
+		p->tree.nodes[node_idx].col = col;
+		return node_idx;
+	}
+
+	/* Handle unknown widget — check macro registry */
 	if (wopcode == 0) {
+		if (p->macros) {
+			const MacroDef *def = macro_registry_lookup(p->macros, name_buf);
+			if (def) {
+				scanner_skip_ws(&p->scanner);
+				if (scanner_peek(&p->scanner) != '[') {
+					parser_error(p, "expected '[' after macro name");
+					return UINT32_MAX;
+				}
+				scanner_advance(&p->scanner);
+
+				const char *param_values[16];
+				uint32_t param_count = 0;
+
+				while (scanner_peek(&p->scanner) != '\0' && scanner_peek(&p->scanner) != ']') {
+					scanner_skip_ws(&p->scanner);
+					char c = scanner_peek(&p->scanner);
+					if (c == ']' || c == '\0') break;
+
+					if (islower((unsigned char)c)) {
+						char pname[64];
+						int plen = 0;
+						while (plen < 63 && (isalnum((unsigned char)scanner_peek(&p->scanner)) || scanner_peek(&p->scanner) == '_'))
+							pname[plen++] = scanner_advance(&p->scanner);
+						pname[plen] = '\0';
+						(void)pname;
+
+						scanner_skip_ws(&p->scanner);
+						if (scanner_peek(&p->scanner) != '(') {
+							parser_error(p, "expected '(' after param name");
+							return UINT32_MAX;
+						}
+						scanner_advance(&p->scanner);
+						scanner_skip_ws(&p->scanner);
+
+						MasqueValue val = {0};
+						if (!parse_value(p, &val)) return UINT32_MAX;
+
+						scanner_skip_ws(&p->scanner);
+						if (scanner_peek(&p->scanner) != ')') {
+							parser_error(p, "expected ')' after param value");
+							if (val.type == MASQUE_VAL_STRING && val.as.s) free(val.as.s);
+							return UINT32_MAX;
+						}
+						scanner_advance(&p->scanner);
+
+						if (param_count < 16) {
+							if (val.type == MASQUE_VAL_STRING && val.as.s) {
+								param_values[param_count++] = val.as.s;
+							} else {
+								param_values[param_count++] = "";
+							}
+						}
+					} else {
+						parser_error(p, "unexpected character in macro instantiation");
+						return UINT32_MAX;
+					}
+				}
+
+				if (scanner_peek(&p->scanner) != ']') {
+					parser_error(p, "unterminated macro instantiation (expected ']')");
+					return UINT32_MAX;
+				}
+				scanner_advance(&p->scanner);
+
+				uint32_t result = expand_macro_call(p, def, param_values, param_count);
+
+				for (uint32_t i = 0; i < param_count; i++) {
+					if (param_values[i] && param_values[i][0] != '\0')
+						free((char *)param_values[i]);
+				}
+
+				return result;
+			}
+		}
 		parser_error(p, "unknown widget");
 		return UINT32_MAX;
 	}
@@ -477,7 +637,7 @@ static uint32_t parse_widget(Parser *p) {
 			if (num_children < 64)
 				child_indices[num_children++] = child_idx;
 		} else if (c == '@') {
-			scanner_advance(&p->scanner);  /* consume @ */
+			scanner_advance(&p->scanner);
 			if (!parse_translate_property(p, node_idx)) return UINT32_MAX;
 		} else if (islower((unsigned char)c)) {
 			if (!parse_property(p, node_idx)) return UINT32_MAX;
@@ -540,8 +700,8 @@ MasqueTree *masque_parse(const char *source, const char **err_msg, int *err_line
 	Parser p;
 	memset(&p, 0, sizeof(Parser));
 	p.scanner = scanner_init(source);
+	p.macros = macro_registry_new();
 
-	/* Parse first widget */
 	scanner_skip_ws(&p.scanner);
 	uint32_t root_idx = parse_widget(&p);
 	if (root_idx == UINT32_MAX) {
@@ -549,11 +709,11 @@ MasqueTree *masque_parse(const char *source, const char **err_msg, int *err_line
 		if (err_line) *err_line = p.err_line;
 		if (err_col) *err_col = p.err_col;
 		masque_tree_clear(&p.tree);
+		macro_registry_free(p.macros);
 		return NULL;
 	}
 	p.tree.root_idx = root_idx;
 
-	/* Parse any remaining top-level widgets as siblings */
 	while (!p.has_error) {
 		scanner_skip_ws(&p.scanner);
 		char c = scanner_peek(&p.scanner);
@@ -570,7 +730,7 @@ MasqueTree *masque_parse(const char *source, const char **err_msg, int *err_line
 		root->child_count++;
 	}
 
-	/* Compact children array: each node's children must be contiguous */
+	/* Compact children array */
 	{
 		uint32_t *new_children = malloc(p.tree.child_count * sizeof(uint32_t));
 		if (new_children) {
@@ -596,16 +756,19 @@ MasqueTree *masque_parse(const char *source, const char **err_msg, int *err_line
 		if (err_line) *err_line = p.err_line;
 		if (err_col) *err_col = p.err_col;
 		masque_tree_clear(&p.tree);
+		macro_registry_free(p.macros);
 		return NULL;
 	}
 
 	MasqueTree *result = malloc(sizeof(MasqueTree));
 	if (!result) {
 		masque_tree_clear(&p.tree);
+		macro_registry_free(p.macros);
 		if (err_msg) *err_msg = "out of memory";
 		return NULL;
 	}
 	*result = p.tree;
+	macro_registry_free(p.macros);
 	return result;
 }
 
