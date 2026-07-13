@@ -2,9 +2,11 @@
 
 ## Overview
 
-masqued is the reference broker for the Masque system. It manages connections between apps and facades, parses blueprints, and handles session lifecycle.
+masqued is the reference broker for the Masque system. It manages connections
+between apps and facades, parses blueprints, and handles session lifecycle.
 
-**masqued is the sole owner of the database and config.** No other process reads/writes them directly.
+**masqued is the sole owner of the database and config.** No other process
+reads/writes them directly.
 
 ## Architecture
 
@@ -24,7 +26,7 @@ masqued is the reference broker for the Masque system. It manages connections be
                     ▼              ▼              ▼
               ┌─────────┐   ┌─────────┐   ┌─────────┐
               │ FACE 1  │   │ FACE 2  │   │ FACE 3  │
-              │ (veneer)│   │(kaleido)│   │(veneer) │
+              │ (veneer)│   │(rapture)│   │(veneer) │
               └────┬────┘   └────┬────┘   └────┬─────┘
                    │             │             │
               App A connects  App B connects  App C connects
@@ -36,7 +38,24 @@ masqued is the reference broker for the Masque system. It manages connections be
 - masqued has 2 UDS sockets: BIND (for apps) and FACE (for facades)
 - After setup, masqued steps aside — apps talk directly to facades
 - One FACE process can serve multiple apps (multiple surfaces)
-- Admin apps connect via BIND like any app — config whitelist grants CMD_* permission
+- Admin apps connect via BIND — config whitelist grants CMD_* permission
+
+## Session / Surface Model
+
+```
+Session (auth boundary)
+├── App connection (one socket)
+├── Identity (who, permissions)
+├── Surface 1 (window) → face A
+├── Surface 2 (window) → face B
+└── Surface N
+```
+
+- **Session** owns: app connection, identity, admin flag, surface array
+- **Surface** owns: face connection, blueprint, lifecycle state
+- One session can have many surfaces. They live and die independently.
+- App opens a window → surface created. User closes it → surface dies.
+- Session never breaks.
 
 ## Config
 
@@ -60,7 +79,7 @@ Config file: `~/.masque/config` (INI format, defaults if missing).
 2. App starts
    App → masqued : HELLO(App name, flags)
    masqued → App : OK_GET_READY(Session id)
-   App → masqued : REGISTER(Blueprint name/text, facade preference)
+   App → masqued : REGISTER(Blueprint name/text)
 
 3. FACE spawned (or reused)
    masqued spawns FACE process
@@ -77,188 +96,134 @@ Config file: `~/.masque/config` (INI format, defaults if missing).
    App ↔ FACE communicate directly (masqued steps aside)
 ```
 
-## Session Lifecycle
-
-Session IDs are monotonically increasing (`next_session_id++`). They are
-never reused within a masqued lifetime. `session_count` also only increases —
-when a session dies, its slot is zeroed but not reclaimed. The sessions array
-grows unbounded over time. This is intentional: the slots are cheap, and
-dead sessions are skipped by `session_find()`. In practice, a desktop session
-will never hit the limit. If it matters someday, a free-list or slot reuse
-can be added without changing the ID scheme.
-
-## Shared Libraries
-
-### libmasque-bind.so (app-facing)
-
-Apps link against this. Handles MASQUED/FACE communication.
-
-```c
-masque_bind_t *masque_bind_connect(const char *masqued_uri);
-int masque_bind_hello(masque_bind_t *b, const char *app_name, int is_admin);
-int masque_bind_register(masque_bind_t *b, const char *bp, const char *facade);
-int masque_bind_recv(masque_bind_t *b, ...);
-```
-
-### libmasque-face.so (facade-facing)
-
-Facades link against this. Handles MASQUED/BIND communication.
-
-```c
-masque_face_conn_t *masque_face_connect(const char *masqued_uri, uint32_t session_id);
-int masque_face_hello(masque_face_conn_t *f, const char *listen_uri);
-int masque_face_ready(masque_face_conn_t *f, uint16_t surface_id);
-int masque_face_recv(masque_face_conn_t *f, ...);
-```
-
-Both libraries link against `libipc.a` (src/com/) for non-blocking UDS communication.
-
 ## Message Protocol
+
+See `masque/src/com/wire.h` for all opcodes with comments.
 
 ### BIND socket (App ↔ masqued)
 
-| Type | Name | Direction | Purpose |
-|------|------|-----------|---------|
-| 1 | HELLO | App → masqued | Identify app + flags |
-| 2 | REGISTER | App → masqued | Blueprint + facade preference |
-| 3 | BLUEPRINT_TEXT | App → masqued | Full blueprint text |
-| 4 | QUIT | App → masqued | Disconnect |
-| 10 | OK_GET_READY | masqued → App | Session ID assigned |
-| 11 | OK_SURFACE | masqued → App | FACE URI for direct connection |
-| 12 | ERROR | masqued → App | Error message |
-| 13 | FACE_CRASHED | masqued → App | FACE process died |
-| 50-60 | CMD_* | Admin → masqued | DB management commands |
-| 70-75 | STATE_* | masqued → Admin | DB state responses |
+| Opcode | Name | Direction | Purpose |
+|--------|------|-----------|---------|
+| 1 | HELLO | App → broker | Identify app + flags |
+| 2 | REGISTER | App → broker | Blueprint + create surface |
+| 4 | QUIT | App → broker | Close session + all surfaces |
+| 10 | OK_GET_READY | Broker → App | Session ID assigned |
+| 11 | OK_SURFACE | Broker → App | Surface created, FACE URI |
+| 12 | ERROR | Broker → App | Error message |
+| 13 | FACE_CRASHED | Broker → App | Facade process died |
+| 40 | RECONNECT | Broker → App | Facade swapped, new URI |
+| 50-66 | CMD_* | Admin → broker | DB management + surface control |
+| 70-79 | STATE_* | Broker → Admin | DB state responses |
 
 ### FACE socket (FACE ↔ masqued)
 
-| Type | Name | Direction | Purpose |
-|------|------|-----------|---------|
-| 20 | FACE_HELLO | FACE → masqued | Session ID + listen URI |
-| 21 | FACE_READY | FACE → masqued | Surface built, ready |
-| 22 | FACE_SIGNAL | FACE → masqued | Signal from face |
-| 23 | FACE_VAR | FACE → masqued | Variable update from face |
-| 24 | FACE_LOG | FACE → masqued | Diagnostic log |
-| 30 | INIT | masqued → FACE | Session ID + masqued URI |
-| 31 | NEW_SURFACE | masqued → FACE | Widget tree for surface |
-| 32 | CLOSE_SURFACE | masqued → FACE | Tear down surface |
-| 33 | VAR_SET | masqued → FACE | Variable update from app |
-| 34 | SIGNAL | masqued → FACE | Signal from app |
+| Opcode | Name | Direction | Purpose |
+|--------|------|-----------|---------|
+| 20 | FACE_HELLO | Face → broker | Session ID + listen URI |
+| 21 | FACE_READY | Face → broker | Tree rendered, ready |
+| 22 | FACE_SIGNAL | Face → broker | User interaction |
+| 23 | FACE_VAR | Face → broker | Widget state update |
+| 31 | NEW_SURFACE | Broker → face | Widget tree to render |
+| 32 | CLOSE_SURFACE | Bidirectional | Destroy surface |
+| 33 | VAR_SET | Broker → face | Update var binding |
+| 34 | SIGNAL_SEND | Broker → face | Inject signal |
 
 ## Session Lifecycle
 
 ```
-INIT → WAITING_FACE → WAITING_READY → RUNNING → DEAD
+SURFACE_INIT → SURFACE_WAITING_FACE → SURFACE_WAITING_READY → SURFACE_RUNNING → SURFACE_DEAD
 ```
-
-Each session is non-blocking, driven by IPC events. Timeouts protect against:
-- FACE never sending FACE_HELLO (5s default)
-- FACE never sending FACE_READY (5s default)
 
 ## FACE Management
 
 - One FACE process per face type (e.g. "veneer")
-- Shared across multiple app sessions
-- `ref_count` tracks usage — killed when last app disconnects
-- FACE crash → all sessions using it get FACE_CRASHED notification
+- Shared across multiple app sessions via ref_count
+- FACE crash → automatic respawn + MSG_RECONNECT
+- masqued_free() sends SIGTERM to all faces on shutdown
 
 ## Blueprint Pipeline
 
 ```
 App sends blueprint text/name
-  → masqued resolves (text direct, or DB lookup by app_name + bp_name)
+  → masqued resolves (text direct, or DB lookup)
   → masque_parse() — flat-array AST
+  → masque_expand_macros() — parameter substitution
   → masque_validate() — schema check
-  → i18n_translate_tree() — @key replacement via store
+  → i18n_translate_tree() — @key replacement
   → masque_emit() — binary widget tree
   → NEW_SURFACE to FACE
 ```
 
-## i18n
+## Shared Libraries
 
-Module at `src/masqued/i18n/`:
+### libmasque-bind.so (app-facing)
 
-| File | Purpose |
-|------|---------|
-| `i18n.h/c` | Translation engine — wraps store, provides lookup API |
-| `import.h/c` | Import/export `.i18n` files, UTF-8 validation |
-| `main.c` | CLI tool (`masque-i18n`) for batch import/export |
+```c
+masque_bind_t *masque_bind_connect(const char *masqued_uri);
+int masque_bind_hello(masque_bind_t *b, const char *app_name, int is_admin);
+int masque_bind_register(masque_bind_t *b, const char *bp);
+int masque_bind_send_var_to(masque_bind_t *b, uint16_t surface_id, ...);
+int masque_bind_close_surface(masque_bind_t *b, uint16_t surface_id);
+int masque_bind_poll(masque_bind_t *b, int timeout_ms);
+```
 
-### i18n.c — Translation engine
+Thread-safe: send_lock + recv_lock. Multi-surface: tracks multiple
+face connections with per-surface var cache.
 
-- `i18n_create(store)` — create with store reference
-- `i18n_set_target_lang()` — set target language
-- `i18n_translate_tree()` — translate blueprint in-place
-- Lookup order: i18n symbols → direct translations → fallback to source
-- Plural: COALESCE query fetches both `key` and `key+` forms, engine picks by count
+### libmasque-face.so (facade-facing)
 
-### import.c — File import
+```c
+masque_face_conn_t *masque_face_connect(const char *masqued_uri, uint32_t session_id);
+int masque_face_hello(masque_face_conn_t *f, const char *listen_uri);
+int masque_face_on_close(masque_face_conn_t *f, face_close_fn fn, void *ud);
+int masque_face_drain(masque_face_conn_t *f);
+```
 
-- `i18n_import_file(store, path, lang)` — parse `.i18n` file into store
-- `i18n_import_zip(store, path)` — extract and import from `.i18nz` archive
-- Section-aware: `[locale]` → `locale_config` table, `[translations]` → `i18n` table
-- UTF-8 validation on all input
-- `=` operator: plain translation (base/singular)
-- `+=` operator: irregular plural form (stored as `key+`)
+All callbacks receive `surface_id`. Close callback for hot reload.
 
-### File naming convention
+## Admin Commands
 
-- Base language: `xx` (e.g., `en`)
-- Regional variant: `xx-YY` (e.g., `en-GB`, `fr-CA`)
-- Unofficial variant: `xx.name` (e.g., `en.pirate`, `ja.chainsaw`)
-- Extensions: `.i18n` (plain text), `.i18nz` (zipped archive)
-
-## Admin
-
-Admin apps connect via BIND like any app. The only difference is config whitelist grants permission to send CMD_* messages:
-
-| Command | Purpose |
-|---------|---------|
-| CMD_ADD_BLUEPRINT | Register blueprint in DB |
-| CMD_REMOVE_BLUEPRINT | Remove blueprint |
-| CMD_SAVE_BLUEPRINT | Save blueprint text to disk + DB |
-| CMD_ADD_FACADE | Register facade binary |
-| CMD_REMOVE_FACADE | Remove facade |
-| CMD_SET_DEFAULT_FACADE | Set default facade |
-| CMD_SET_PREF | Set user preference |
-| CMD_REGISTER_LOGIC | Register logic→blueprint→facade mapping |
-| CMD_REMOVE_LOGIC | Remove logic registration |
-| CMD_ADD_TRANSLATION | Add translation string |
-| CMD_SET_LANGUAGE | Set facade language |
+| Opcode | Command | Purpose |
+|--------|---------|---------|
+| 50 | CMD_ADD_BLUEPRINT | Register blueprint |
+| 51 | CMD_REMOVE_BLUEPRINT | Remove blueprint |
+| 52 | CMD_SAVE_BLUEPRINT | Save blueprint to disk |
+| 53 | CMD_ADD_FACADE | Register facade binary |
+| 54 | CMD_REMOVE_FACADE | Remove facade |
+| 55 | CMD_SET_DEFAULT_FACADE | Set default facade |
+| 56 | CMD_SET_PREF | Set preference |
+| 57 | CMD_REGISTER_LOGIC | Bind app → blueprint → facade |
+| 58 | CMD_REMOVE_LOGIC | Remove binding |
+| 59 | CMD_ADD_TRANSLATION | Add i18n entry |
+| 60 | CMD_SET_LANGUAGE | Set facade language |
+| 61 | CMD_CLEAR_CACHE | Clear caches |
+| 62 | CMD_IMPORT_I18N | Import .i18n files |
+| 63 | CMD_SET_FONT | Set font preference |
+| 64 | CMD_SWITCH_FACADE | Swap all sessions to new facade |
+| 65 | CMD_RELOAD_BLUEPRINT | Re-parse and re-send trees |
+| 66 | CMD_CLOSE_SURFACE | Forcibly close any surface |
 
 ## Files
 
 ```
-src/masqued/
-├── masqued.h          # Types, message constants, API
-├── masqued.c          # Main loop, BIND/FACE sockets, event dispatch
-├── main.c             # Entry point, config, signal handling, log file
-├── internal.h         # Shared utilities
-├── session.c          # Session lifecycle, FACE mgmt, calls blueprint module
-├── admin.c            # CMD_* handlers
-├── spawn.h/c          # FACE process spawning via posix_spawn
-├── blueprint/         # Blueprint resolution module
-│   ├── blueprint.h    # bp_resolve(), bp_compute_identity(), bp_app_facade()
-│   ├── blueprint.c    # Identity hash, DB/filesystem pipeline, file I/O
-│   └── plan.md
-├── i18n/              # i18n translation module
-│   ├── i18n.h/c       # Translation engine
-│   ├── import.h/c     # .i18n file import/export
-│   └── main.c         # masque-i18n CLI tool
-├── parse/             # Blueprint parser (already built)
-├── store/             # SQLite store (already built)
-└── Makefile
-
-src/bind/              # libmasque-bind.so (app-facing)
-src/face/              # libmasque-face.so (facade-facing)
-src/com/               # libipc.a (IPC library)
-src/config/            # INI config parser
-
-tests/facebind/        # Integration test (masqued ↔ mock_face ↔ app)
-├── test_bind_face.c   # Driver: starts masqued, connects as app
-├── mock_face.c        # Minimal face process (posix_spawn'd by masqued)
-└── Makefile
+masqued/
+├── masqued.h              # Types: masque_surface_t, masque_session_t, masque_face_t
+├── masqued.c              # Main loop, event dispatch, shutdown cleanup
+├── main.c                 # Entry point, config, signal handling
+├── internal.h             # Shared utilities
+├── session/
+│   ├── session.h          # Public API
+│   ├── session.c          # Session lifecycle, BIND handlers, surface management
+│   ├── surface.c          # Blueprint pipeline (resolve → parse → emit → send)
+│   ├── face_handlers.c    # FACE_HELLO, FACE_READY, disconnect, crash recovery
+│   └── face_swap.c        # Hot reload: facade swapping at runtime
+├── admin/
+│   ├── admin.h            # Entry point
+│   ├── admin_cmd.c        # CMD_* handlers
+│   └── admin_state.c      # STATE_* handlers
+├── spawn.h/c              # FACE process spawning via posix_spawn
+├── blueprint/             # Blueprint resolution (bp_resolve, bp_compute_identity)
+├── i18n/                  # Translation engine + file import
+├── parse/                 # Blueprint parser + macro expansion
+├── store/                 # SQLite store
 ```
-
-
-
