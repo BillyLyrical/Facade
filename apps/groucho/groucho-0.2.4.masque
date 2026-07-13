@@ -1,0 +1,184 @@
+App[ Window[ title("Groucho v0.2.7") width(750) height(600) Box[ orientation("vertical")
+
+  Notebook[
+
+    Box[ title("Facades") orientation("vertical") margin(10)
+      Label[ text("Discover and manage facades") bold(true) ]
+      Separator[]
+      Box[ orientation("horizontal") margin(4)
+        HSpacer[ width(100) expandable(true) ]
+        Label[ text("Installed facades") ]
+        ComboBox[ options(Var[ bind("fac_list") default("") ]) tooltip("Select a registered facade") ]
+        HSpacer[ width(100) expandable(true) ]
+      ]
+      Box[ orientation("horizontal") margin(4)
+        HSpacer[ width(100) expandable(true) ]
+        Button[ text("Scan") onclick("fac_scan") tooltip("Search ~/bin for veneer, rapture, waxeye") ]
+        Button[ text("Refresh") onclick("fac_refresh") tooltip("Reload facade list") ]
+        Button[ text("Set Default") onclick("fac_default") tooltip("Make selected facade the system default") ]
+        Button[ text("Remove") onclick("fac_remove") tooltip("Remove selected facade") ]
+        HSpacer[ width(100) expandable(true) ]
+      ]
+      Separator[]
+      Label[ text("Register new facade") bold(true) ]
+      Box[ orientation("horizontal") margin(4)
+        HSpacer[ width(100) expandable(true) ]
+        Entry[ onchange("fac_id") placeholder("id") tooltip("Unique identifier (e.g. veneer)") ]
+        Entry[ onchange("fac_path") placeholder("/path/to/binary") tooltip("Absolute path to the facade executable") ]
+        Button[ text("Add") onclick("fac_add") tooltip("Register new facade") ]
+        HSpacer[ width(100) expandable(true) ]
+      ]
+      Separator[]
+      Label[ text("Hot reload — switch all running apps") ]
+      Box[ orientation("horizontal") margin(4)
+        HSpacer[ width(100) expandable(true) ]
+        Button[ text("Switch Facade") onclick("fac_switch") tooltip("Swap all sessions to the selected facade") ]
+        Button[ text("Reload Blueprint") onclick("bp_reload") tooltip("Re-send current tree to all facades") ]
+        HSpacer[ width(100) expandable(true) ]
+      ]
+    ]
+
+    Box[ title("Language") orientation("vertical") margin(10)
+      Label[ text("Language and font settings") bold(true) ]
+      Separator[]
+      Box[ orientation("horizontal") margin(4)
+        HSpacer[ width(100) expandable(true) ]
+        Label[ text("List Languages") ]
+        ComboBox[ options(Var[ bind("i18n_lang_select") default("") ]) tooltip("Known languages") ]
+        HSpacer[ width(100) expandable(true) ]
+      ]
+      Box[ orientation("horizontal") margin(4)
+        HSpacer[ width(100) expandable(true) ]
+        Label[ text("Set your Language") ]
+        Entry[ onchange("i18n_lang") placeholder("en-GB") tooltip("Primary display language (e.g. en-GB, fr, de)") ]
+        HSpacer[ width(100) expandable(true) ]
+      ]
+      Box[ orientation("horizontal") margin(4)
+        HSpacer[ width(100) expandable(true) ]
+        Label[ text("Set your Fallbacks") ]
+        Entry[ onchange("pref_fallback") placeholder("en-GB, en, en-US") tooltip("Comma-separated fallback chain") ]
+        HSpacer[ width(100) expandable(true) ]
+      ]
+      Box[ orientation("horizontal") margin(4)
+        HSpacer[ width(100) expandable(true) ]
+        Button[ text("Apply Language") onclick("pref_apply_lang") tooltip("Save language and fallback settings") ]
+        HSpacer[ width(100) expandable(true) ]
+      ]
+      Separator[]
+      Label[ text("Font") ]
+      Box[ orientation("horizontal") margin(4)
+        HSpacer[ width(100) expandable(true) ]
+        Label[ text("Font path") ]
+        Entry[ onchange("pref_font") placeholder("/usr/share/fonts/...") tooltip("Absolute path to a TTF or OTF font file") ]
+        HSpacer[ width(100) expandable(true) ]
+      ]
+      Box[ orientation("horizontal") margin(4)
+        HSpacer[ width(100) expandable(true) ]
+        Label[ text("Font size") ]
+        Entry[ onchange("pref_font_size") placeholder("14") tooltip("Font size in points (default: 14)") ]
+        HSpacer[ width(100) expandable(true) ]
+      ]
+      Box[ orientation("horizontal") margin(4)
+        HSpacer[ width(100) expandable(true) ]
+        Button[ text("Apply Font") onclick("pref_apply_font") tooltip("Save font settings") ]
+        Button[ text("Fonzie") onclick("launch_fonzie") tooltip("Open Fonzie font manager") ]
+        HSpacer[ width(100) expandable(true) ]
+      ]
+    ]
+
+    Box[ title("Apps") orientation("vertical") margin(10)
+      Label[ text("Discover and register apps") bold(true) ]
+      Label[ text("Scan for running masque apps or register manually") ]
+      Separator[]
+      Label[ text("Running apps") heft("large") ]
+      ComboBox[ options(Var[ bind("logic_select") default("") ]) tooltip("Registered app bindings") ]
+      Box[ orientation("horizontal") margin(4)
+        Button[ text("Refresh") onclick("logic_refresh") tooltip("Reload app list") ]
+        Button[ text("Remove") onclick("logic_remove") tooltip("Remove selected app binding") ]
+      ]
+      Separator[]
+      Label[ text("Register new app") heft("large") ]
+      Box[ orientation("horizontal") margin(4)
+        Label[ text("App name") ]
+        Entry[ onchange("logic_name") placeholder("app name") tooltip("Must match the app's HELLO name") ]
+      ]
+      Box[ orientation("horizontal") margin(4)
+        Label[ text("Blueprint") ]
+        Entry[ onchange("logic_bp") placeholder("blueprint name or path") tooltip("Blueprint identifier or file path") ]
+      ]
+      Box[ orientation("horizontal") margin(4)
+        Label[ text("Facade") ]
+        Entry[ onchange("logic_fac") placeholder("veneer") tooltip("Facade to render this app") ]
+      ]
+      Box[ orientation("horizontal") margin(4)
+        Button[ text("Register") onclick("logic_register") tooltip("Bind app to blueprint and facade") ]
+      ]
+      Separator[]
+      Label[ text("Blueprints") heft("large") ]
+      ComboBox[ options(Var[ bind("bp_select") default("") ]) tooltip("Registered blueprints (app/name)") ]
+      Box[ orientation("horizontal") margin(4)
+        Button[ text("Refresh") onclick("bp_refresh") tooltip("Reload blueprint list") ]
+        Button[ text("Remove") onclick("bp_remove") tooltip("Remove selected blueprint") ]
+      ]
+      Separator[]
+      Label[ text("Pin blueprint version") ]
+      Box[ orientation("horizontal") margin(4)
+        Entry[ onchange("bp_logic") placeholder("app name") tooltip("App that owns this blueprint") ]
+        Entry[ onchange("bp_name") placeholder("blueprint name") tooltip("Logical blueprint name (e.g. main)") ]
+        Entry[ onchange("bp_path") placeholder("/path/to/file.masque") tooltip("Full path to the .masque file") ]
+        Button[ text("Pin") onclick("bp_add") tooltip("Pin this blueprint name to the file path") ]
+      ]
+    ]
+
+    Box[ title("Prefs") orientation("vertical") margin(10)
+      Label[ text("Assign facades, blueprints, and styles to apps") bold(true) ]
+      Separator[]
+      Label[ text("Select app") heft("large") ]
+      ComboBox[ options(Var[ bind("logic_select") default("") ]) tooltip("Choose an app to configure") ]
+      Separator[]
+      Label[ text("Facade") heft("large") ]
+      Box[ orientation("horizontal") margin(4)
+        ComboBox[ options(Var[ bind("fac_list") default("") ]) tooltip("Facade to render this app") ]
+        Button[ text("Apply Facade") onclick("pref_apply") tooltip("Assign facade to selected app") ]
+      ]
+      Separator[]
+      Label[ text("Blueprint") heft("large") ]
+      Box[ orientation("horizontal") margin(4)
+        ComboBox[ options(Var[ bind("bp_select") default("") ]) tooltip("Blueprint for this app") ]
+      ]
+      Separator[]
+      Label[ text("Style") heft("large") ]
+      Box[ orientation("horizontal") margin(4)
+        Label[ text("Font") ]
+        Entry[ onchange("pref_font") placeholder("/path/to/font.ttf") tooltip("Absolute path to TTF/OTF") ]
+      ]
+      Box[ orientation("horizontal") margin(4)
+        Label[ text("Size") ]
+        Entry[ onchange("pref_font_size") placeholder("14") tooltip("Font size in points") ]
+      ]
+      Box[ orientation("horizontal") margin(4)
+        Button[ text("Apply Style") onclick("pref_apply_font") tooltip("Save style settings for this app") ]
+      ]
+    ]
+
+    Box[ title("Translations") orientation("vertical") margin(10)
+      Label[ text("Translation entries") bold(true) ]
+      ComboBox[ options(Var[ bind("trans_list") default("") ]) tooltip("Existing translations") ]
+      Separator[]
+      Box[ orientation("horizontal") margin(4)
+        Button[ text("Refresh") onclick("trans_refresh") tooltip("Reload translations") ]
+      ]
+      Separator[]
+      Label[ text("Add entry") bold(true) ]
+      Box[ orientation("horizontal") margin(4)
+        Entry[ onchange("i18n_src") placeholder("source text") tooltip("Original English text") ]
+        Entry[ onchange("i18n_dst") placeholder("translation") tooltip("Translated text") ]
+        Entry[ onchange("i18n_lang") placeholder("lang") tooltip("ISO code (e.g. fr)") ]
+        Button[ text("Add") onclick("i18n_add") tooltip("Add translation entry") ]
+      ]
+    ]
+
+  ]
+
+  StatusBar[ text(Var[ bind("status") default("Ready") ]) ]
+] ] ]

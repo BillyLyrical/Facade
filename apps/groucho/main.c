@@ -9,6 +9,7 @@
 #include <signal.h>
 #include <unistd.h>
 #include <poll.h>
+#include <sys/time.h>
 
 #include "../../masque/src/bind/bind.h"
 #include "../../masque/src/com/wire.h"
@@ -75,9 +76,25 @@ static int read_wire_str(const uint8_t *payload, uint16_t len, uint16_t *off,
 	return 0;
 }
 
+static struct timeval g_status_time = {0, 0};
+
 static void status(masque_bind_t *b, const char *msg) {
-	if (g_surface_id)
+	if (g_surface_id) {
 		masque_bind_send_var_string(b, "status", msg);
+		gettimeofday(&g_status_time, NULL);
+	}
+}
+
+static void status_check_expire(masque_bind_t *b) {
+	if (g_status_time.tv_sec == 0) return;
+	struct timeval now;
+	gettimeofday(&now, NULL);
+	long elapsed = (now.tv_sec - g_status_time.tv_sec) * 1000
+	             + (now.tv_usec - g_status_time.tv_usec) / 1000;
+	if (elapsed >= 5000) {
+		masque_bind_send_var_string(b, "status", "");
+		g_status_time.tv_sec = 0;
+	}
 }
 
 /* --- STATE handlers --- */
@@ -185,10 +202,7 @@ static void on_state(masque_bind_t *b, uint8_t msg_type,
 }
 
 static void on_ack(masque_bind_t *b, int ok, const char *msg, void *ud) {
-	(void)ud;
-	char buf[256];
-	snprintf(buf, sizeof(buf), "%s: %s", ok ? "OK" : "FAIL", msg);
-	status(b, buf);
+	(void)b; (void)ud;
 	log_info("groucho: ACK %s: %s", ok ? "OK" : "FAIL", msg);
 }
 
@@ -341,17 +355,29 @@ static void on_signal(masque_bind_t *b, uint16_t surface_id, const char *name,
 		masque_bind_cmd_remove_logic(bind, g_logic_selected);
 		status(b, "logic removed");
 		refresh_logics();
-	} else if (strcmp(name, "pref_apply") == 0) {
+	} else if (strcmp(name, "pref_apply") == 0 || strcmp(name, "pref_apply_lang") == 0) {
+		if (!*g_fac_selected) { status(b, "Select a facade first"); return; }
+		if (*g_i18n_lang)
+			masque_bind_cmd_set_pref(bind, g_fac_selected, "language", g_i18n_lang);
+		if (*g_pref_fallback)
+			masque_bind_cmd_set_pref(bind, g_fac_selected, "fallback", g_pref_fallback);
+		status(b, "language prefs applied");
+	} else if (strcmp(name, "pref_apply_font") == 0) {
 		if (!*g_fac_selected) { status(b, "Select a facade first"); return; }
 		if (*g_pref_font)
 			masque_bind_cmd_set_pref(bind, g_fac_selected, "font", g_pref_font);
 		if (*g_pref_font_size)
 			masque_bind_cmd_set_pref(bind, g_fac_selected, "font_size", g_pref_font_size);
-		if (*g_i18n_lang)
-			masque_bind_cmd_set_pref(bind, g_fac_selected, "language", g_i18n_lang);
-		if (*g_pref_fallback)
-			masque_bind_cmd_set_pref(bind, g_fac_selected, "fallback", g_pref_fallback);
-		status(b, "prefs applied");
+		status(b, "font prefs applied");
+	} else if (strcmp(name, "launch_fonzie") == 0) {
+		const char *home = getenv("HOME");
+		char path[512];
+		snprintf(path, sizeof(path), "%s/bin/fonzie", home ? home : ".");
+		if (fork() == 0) {
+			execl(path, path, (char *)NULL);
+			_exit(1);
+		}
+		status(b, "fonzie launched");
 	} else if (strcmp(name, "i18n_add") == 0) {
 		if (!*g_i18n_src || !*g_i18n_dst || !*g_i18n_lang) {
 			status(b, "Fill source, translation, and lang first");
@@ -399,8 +425,16 @@ static void on_disconnected(masque_bind_t *b, void *ud) {
 
 static void bp_path_for_app(char *out, size_t outcap,
                             const char *masque_home, const char *bp_file) {
-	snprintf(out, outcap, "%s/apps/groucho/%s",
-	         masque_home, bp_file);
+	/* Dev convenience: check source tree first */
+	const char *src_root = getenv("MASQUE_SRC");
+	if (src_root && *src_root) {
+		char src_path[512];
+		snprintf(src_path, sizeof(src_path), "%s/apps/groucho/%s",
+		         src_root, bp_file);
+		FILE *f = fopen(src_path, "r");
+		if (f) { fclose(f); snprintf(out, outcap, "%s", src_path); return; }
+	}
+	snprintf(out, outcap, "%s/apps/groucho/%s", masque_home, bp_file);
 }
 
 /* --- Main --- */
@@ -492,6 +526,9 @@ int main(int argc, char **argv) {
 	masque_bind_on_signal(bind, "logic_register", on_signal, NULL);
 	masque_bind_on_signal(bind, "logic_remove", on_signal, NULL);
 	masque_bind_on_signal(bind, "pref_apply", on_signal, NULL);
+	masque_bind_on_signal(bind, "pref_apply_lang", on_signal, NULL);
+	masque_bind_on_signal(bind, "pref_apply_font", on_signal, NULL);
+	masque_bind_on_signal(bind, "launch_fonzie", on_signal, NULL);
 	masque_bind_on_signal(bind, "i18n_add", on_signal, NULL);
 	masque_bind_on_signal(bind, "i18n_reimport", on_signal, NULL);
 	masque_bind_on_signal(bind, "i18n_clear_cache", on_signal, NULL);
@@ -509,7 +546,7 @@ int main(int argc, char **argv) {
 	}
 
 	char bp_path[512];
-	const char *bp_file = "groucho-0.2.0.masque";
+	const char *bp_file = "groucho-0.2.7.masque";
 	const char *mh = getenv("MASQUE_HOME");
 	if (!mh || !*mh) {
 		const char *h = getenv("HOME");
@@ -551,6 +588,8 @@ int main(int argc, char **argv) {
 				refresh_all();
 			}
 		}
+
+		status_check_expire(bind);
 	}
 
 	masque_bind_disconnect(bind);
