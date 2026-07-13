@@ -22,6 +22,14 @@ app → bind library → masqued → face library → facade (GTK3/Clay/Raylib)
 | `masque/doc/ipc_flow.md` | IPC protocol, wire format, message types, handoff sequence |
 | `masque/doc/quic.md` | QUIC transport: picoquic, transport abstraction, remote facades |
 | `masque/doc/hot_reload.md` | Hot reload: var cache, MSG_RECONNECT, facade swapping |
+| `masque/todo/ssh.md` | SSH transport: tunneling, auth, remote execution |
+| `masque/todo/transports.md` | Transport architecture: requirements, candidates, decision framework |
+| `masque/todo/proxy.md` | Remote facades: QUIC, relay, handoff, agent delegation |
+| `masque/todo/browsing.md` | masque:// URI scheme: remote services, caching, overrides |
+| `masque/todo/session_model.md` | Session/surface split: multi-window, service modes, scaling |
+| `masque/todo/scale.md` | Scale: millions of sessions, protocol decisions, app engines |
+| `masque/todo/threadsafe.md` | Thread safety: concurrent bind library design |
+| `masque/todo/next.md` | Dev plan: phased implementation order |
 | `masque/src/masqued/plan.md` | masqued architecture, session lifecycle, config |
 | `masque/src/masqued/blueprint/plan.md` | Blueprint resolution: identity computation, DB/filesystem pipeline |
 | `masque/src/com/plan.md` | IPC transport layer: NNG, QUIC, server/client API |

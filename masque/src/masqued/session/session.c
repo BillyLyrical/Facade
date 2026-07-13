@@ -14,6 +14,19 @@
 /* --- Session management --- */
 
 masque_session_t *session_alloc(masqued_t *m) {
+	/* Reuse dead slot if available */
+	for (uint32_t i = 0; i < m->session_count; i++) {
+		if (m->sessions[i].state == SESSION_DEAD) {
+			masque_session_t *s = &m->sessions[i];
+			memset(s, 0, sizeof(*s));
+			s->face_idx = UINT32_MAX;
+			s->id = m->next_session_id++;
+			s->state = SESSION_INIT;
+			return s;
+		}
+	}
+
+	/* No dead slot — grow array */
 	if (m->session_count >= m->session_cap) {
 		uint32_t cap = m->session_cap ? m->session_cap * 2 : 16;
 		masque_session_t *tmp = realloc(m->sessions, cap * sizeof(masque_session_t));

@@ -157,3 +157,11 @@ font_size = 18
 ```
 
 Parsed by `masque_parse_stylesheet()` in libmasque-face.
+
+## Wire protocol serendipities
+
+See `doc/serendipities/wire-protocol.md`.
+
+## State/variable system serendipities
+
+See `doc/serendipities/vars.md`.

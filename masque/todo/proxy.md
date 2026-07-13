@@ -1,34 +1,19 @@
 # Proxy — Remote Facades via QUIC
 
-> Status: Proposal
+> Status: Phases 1–4 implemented, 5–8 proposed
 > Date: 2026-07-12
+> Builds on: `session_model.md`
+> Enables: `browsing.md`
 
 ## The idea
 
-The GUI doesn't care where it lives. The app doesn't care where the GUI
-lives. masqued already brokers between them — now it does it over the
-network.
+Messages cross machine boundaries. App in New York, UI in Bombay.
+Same wire protocol, same opcodes, same everything — just different
+transport.
 
-User's GUI follows them. Work machine, phone on the train, home TV.
-App in New York, UI in Bombay. A music rack controlling synths across
-three continents, if that's your thing.
-
-## The proxy
-
-masqued is the broker. The proxy is masqued with legs — the management
-layer for anything that crosses a machine boundary.
-
-| Responsibility | What it does |
-|----------------|--------------|
-| Routing | Which app talks to which facade, over what transport |
-| Policy | User picks "this app, this facade, this device" |
-| Auth | Who's allowed, from where, with what credentials |
-| State | Var cache replay on reconnect, device migration |
-| Security | Encryption, access control, audit logging |
-| Discovery | Remote facades announce themselves |
-
-The wire protocol doesn't change. NNG handles the transport. The facade
-is a renderer. The app is logic. masqued decides who talks to whom.
+This document covers transport, handoff, relay, and security. It does
+NOT cover the session/surface data model (see `session_model.md`) or
+the `masque://` URI scheme (see `browsing.md`).
 
 ## Architecture
 
@@ -38,7 +23,7 @@ is a renderer. The app is logic. masqued decides who talks to whom.
 App ←→ UDS ←→ masqued ←→ UDS ←→ Facade
 ```
 
-Everything local. Same machine, same user, same everything.
+Everything local.
 
 ### With QUIC
 
@@ -48,122 +33,110 @@ App (New York) ←→ QUIC ←→ masqued ←→ QUIC ←→ Facade (Bombay)
 
 masqued listens on both. Local facades use UDS (fast). Remote facades
 use QUIC (encrypted, loss-resilient, fast handshake). Same protocol
-over both transports. Same MSG_NEW_SURFACE, same MSG_FACE_VAR, same
-everything.
+over both transports.
 
 ## What stays the same
 
 Wire protocol. App API. Facade API. Blueprint format. Widget set.
-Hot reload. None of it cares about transport. NNG does the heavy
-lifting. We just configure it.
+Hot reload. None of it cares about transport. The transport layer
+is invisible to both ends.
 
-## The masque:// URI
+## QUIC transport
 
-Like `http://` but for UIs instead of documents.
+### Server
 
-```
-masque://user@host:port/service
-```
+masqued listens on both UDS and QUIC:
 
-| Part | Meaning |
-|------|---------|
-| `masque://` | Scheme |
-| `user` | Who's connecting |
-| `host:port` | Which masqued |
-| `/service` | Which app |
-
-Examples:
-
-```
-masque://alice@home:4433/lights
-masque://bob@office:4433/dashboard
-masque://admin@cloud:4433/music-rack
+```ini
+[transport]
+quic_listen = quic://0.0.0.0:4433
+quic_cert = /path/to/cert.pem
+quic_key = /path/to/key.pem
+quic_psk = s3cret-k3y-h3re
 ```
 
-### It's stateful
+Uses picoquic. Transport abstraction in `masque/src/com/transport.h`
+dispatches by URI scheme: `unix://` → NNG, `quic://` → picoquic.
 
-Unlike HTTP, masque is stateful. The URI connects to a running service,
-not a page. The service keeps running whether you're connected or not.
+### Client
 
-```
-masque://alice@home:4433/lights
-  → connect, authenticate
-  → app already running?
-      yes → replay var cache, show current state
-      no  → start app, show initial state
-  → alice pokes at it
-  → alice disconnects, app keeps running
-  → alice reconnects later, same state
-```
-
-| Situation | What happens |
-|-----------|-------------|
-| First connect | App starts, initial state |
-| Reconnect | App kept running, replay state |
-| Disconnect | App keeps running, waits |
-| App crash | Masqued detects, can restart |
-
-### URIs in blueprints
-
-```
-Link[
-    text("Open lights")
-    target_url("masque://alice@home:4433/lights")
-]
-```
-
-### URIs as variables
-
-```
-Entry[
-    placeholder("masque://user@host:port/service")
-    Var[ bind("connect_uri") ]
-    onchange("connect")
-]
-```
-
-## How it works
-
-### Remote facade
+Facades and apps connect via QUIC when given a `quic://` URI:
 
 ```bash
-rapture --connect quic://user@newyork.example.com:4433
+rapture --connect quic://user@host:4433
+myapp --connect quic://host:4433
 ```
 
-masqued treats it like any other FACE_HELLO. Facade gets the blueprint,
-renders the UI, sends signals and vars back. QUIC is fast enough
-(1-RTT handshake, 0-RTT resumption on reconnect).
+The bind and face libraries are already transport-agnostic. Just URI
+parsing.
 
-### Remote app
+### Authentication
 
-```bash
-myapp --connect quic://user@bombay.example.com:4433
+PSK is implemented. The broker validates the key in FACE_HELLO.
+
+| Method | Status | Complexity | Security |
+|--------|--------|------------|----------|
+| Pre-shared key | ✅ Done | Low | Medium |
+| Token | Proposed | Medium | Medium |
+| mTLS | Proposed | High | High |
+
+## Handoff
+
+After the broker delivers the widget tree, how do signals/vars flow?
+
+### Relay (v1, current)
+
+```
+App → broker → QUIC → facade
+Fac → QUIC → broker → app
 ```
 
-Same deal. App registers, spawns or reuses a facade, UI renders
-wherever the facade is.
+Broker sees everything. Adds one hop of latency. Acceptable for UI —
+a var update is ~50 bytes, QUIC RTT is ~50ms.
 
-### Hot reload across machines
+### Direct handoff (v2, proposed)
 
-User opens groucho on home TV. Clicks "switch to this device."
-Groucho sends CMD_SWITCH_FACADE. masqued sends MSG_RECONNECT to the
-app with the TV's QUIC URI. Bind lib swaps the face connection.
-Var cache replays. UI appears on the TV. App never noticed.
+```
+App → QUIC → facade (direct)
+```
 
-### Automatic migration
+Broker hands off after tree delivery. Lower latency. Broker can't
+monitor the data path.
 
-Phone detects you're home (geofence, WiFi, manual trigger). Tells
-masqued to hand off to the TV's facade. MSG_RECONNECT fires. Done.
+### Hybrid (v3, proposed)
+
+```
+Tree delivery: broker → facade (broker-mediated)
+Data path: app ↔ facade (direct, QUIC)
+Control plane: broker monitors, can intercept
+```
+
+Broker delivers the tree, negotiates a direct channel, keeps a
+control channel for policy and re-handoff.
+
+Start with relay. Move to handoff when latency matters.
+
+## Hot reload across machines
+
+Already works. MSG_RECONNECT carries a QUIC URI:
+
+```
+Admin → CMD_SWITCH_FACADE("rapture@tv:4433")
+Broker → MSG_RECONNECT("quic://tv:4433/face/...")
+Bind lib → disconnects old face → connects to new URI → replays cache
+```
+
+The app never notices. Var cache replays. UI appears on the new device.
 
 ## Session handoff
 
-Hot reload isn't just swapping facades. It's transferring control.
-The app keeps running. The person (or agent) changes.
+Hot reload transfers surfaces between devices. But session handoff
+transfers control between people or agents.
 
 ### Person to person
 
 Alice hands the session to Bob. Bob's tablet connects, Alice's phone
-disconnects. The app never stops. Bob picks up where Alice left off.
+disconnects. The app never stops.
 
 | Situation | What happens |
 |-----------|-------------|
@@ -184,78 +157,264 @@ User → agent → works 5 minutes → hands back → user sees results
 ### Agent to agent
 
 Same mechanism. Agents need handoff notes — what was happening,
-why they're handing off. Humans look at the screen and figure it out.
-Agents need it spelled out.
-
-**Var cache** gives state. **Handoff notes** give intent.
-
-```
-Agent A: "Bug in main.c:42, suspect DB schema mismatch"
-Agent B: "Confirmed. Fixed migration.sql"
-Agent C: "Verified, tests pass. Ready for user review"
-→ User sees pre-filled PR, one click to approve
-```
+why they're handing off. Var cache gives state. Handoff notes give
+intent.
 
 Handoff notes are just a signal:
 `masque_bind_send_signal_string(b, "handoff_notes", "text...")`.
-Convention, not protocol. Before disconnecting, say what you were
-doing and why.
+Convention, not protocol.
 
-**What transfers**:
+**What transfers:**
 
 | Thing | How |
 |-------|-----|
 | App state | Var cache replay |
-| Widget tree | Blueprint re-sent with NEW_SURFACE |
+| Widget tree | Blueprint re-sent via NEW_SURFACE |
 | Signal handlers | App-side, survive swap |
 | Task context | Handoff notes (convention) |
-| Task history | Chain of previous notes |
-
-**What doesn't** (doesn't need to):
-
-| Thing | Why not |
-|-------|---------|
-| Agent memory | Each has its own context |
-| Agent model | Different LLMs, fine |
-| Rendering state | Facades render independently |
 
 The app is the constant. Agents are temporary facades that come and go.
 
-## Security
+## Relay and fallbacks
 
-### Authentication
+Real networks are messy. QUIC uses UDP. Some firewalls block UDP.
+Apps live in containers, VMs, cloud hosts, BSD jails — environments
+where they can't accept incoming connections or where the network
+between app and surface has multiple boundaries.
 
-QUIC encrypts everything (TLS 1.3, mandatory). But encryption isn't
-authentication.
+### The problem
 
-| Method | Complexity | Security |
-|--------|------------|----------|
-| Pre-shared key | Low | Medium |
-| SSH keys | Medium | High |
-| mTLS | High | High |
+```
+App (container A)                    Surface (laptop)
+     │                                    │
+     ├── container network                ├── home WiFi
+     ├── corporate LAN                    │
+     ├── VPN tunnel                       │
+     ├── internet                         │
+     └── cloud VPC                        └── NAT
+```
 
-v1: pre-shared key in config. Production: mTLS with per-device certs.
+Direct QUIC between app and surface might be impossible. UDP might
+be blocked. The app might not have a routable IP. The surface might
+be behind NAT. Multiple network boundaries mean multiple hops.
+
+### Relay mode
+
+A relay is a masqued instance that forwards encrypted packets between
+two QUIC connections without decrypting them. It doesn't need the
+blueprint, the app, or the service. It just routes.
+
+```
+App ──QUIC──→ Relay ──QUIC──→ Surface
+              (public IP)
+```
+
+The relay has a public IP. Both app and surface connect to it. The
+relay forwards packets between them. The QUIC sessions are end-to-end
+encrypted — the relay sees opaque bytes.
+
+### Multi-hop relay
+
+For complex networks, relay chains bridge multiple boundaries:
+
+```
+App (container)
+  → Relay 1 (container host, has public IP)
+    → Relay 2 (surface's NAT gateway)
+      → Surface (home laptop)
+```
+
+Each relay only knows its neighbors. The full path is negotiated at
+connection time. The app specifies the relay chain in its config:
 
 ```ini
 [transport]
-quic_listen = quic://0.0.0.0:4433
-quic_key = s3cret-k3y-h3re
+relay = quic://relay1.example.com:4433
+relay_chain = quic://relay1.example.com:4433,quic://gw.home.net:4433
 ```
 
-### Access control
+Or the broker advertises available relays:
+
+```
+App → QUIC to broker → broker says "use relay chain X to reach surface Y"
+App → connects through relay chain → surface
+```
+
+### Topology
+
+| Topology | When | Example |
+|----------|------|---------|
+| Star | Central relay, all traffic through it | Home hub, small office |
+| Chain | Linear path through multiple boundaries | Container → host → internet → NAT → surface |
+| Mesh | Relays discover each other, find shortest path | Large distributed deployment |
+
+Star is simplest. Chain handles most real-world cases. Mesh is for
+when you have masqued instances in many network zones.
+
+### Apps in containers / VMs / jails
+
+Apps inside containers typically:
+- Can make outbound connections (reach the relay)
+- Cannot accept inbound connections (no routable IP)
+- May have restricted UDP (container network policies)
+
+The app connects OUT to a relay. The surface connects OUT to the
+same relay (or a different one in the chain). Neither end needs to
+accept inbound connections.
 
 ```ini
-[remote]
-allow = quic://alice@phone:*
-allow = quic://bob@office:4433
-deny = *
+# App in container — only outbound
+[transport]
+relay = quic://relay.example.com:4433
+
+# Surface on laptop — also outbound through NAT
+[transport]
+relay = quic://relay.example.com:4433
 ```
+
+Both connect to the relay. Relay forwards between them.
+
+This is a killer feature. The app runs in a locked-down container —
+no ports exposed, no UDP, no inbound — and its GUI renders on the
+user's machine through the relay. The container is safe. The UI is
+native. No X11 forwarding, no VNC, no browser, no JavaScript.
+
+| Container security | GUI capability |
+|--------------------|---------------|
+| No inbound connections | App connects outbound to relay |
+| No UDP | QUIC-over-TCP relay or WebSocket |
+| No port exposure | Relay has the public IP |
+| No filesystem access to host | Blueprints are declarative, no code |
+| No network access beyond relay | App can only talk to its broker |
+
+The GUI layer is inert. It can be ugly. It cannot be harmful.
+Blueprints are declarative — no code execution, no file access, no
+network calls. The container is locked down and the UI can't escape.
+
+Perfect for:
+- Running untrusted apps safely (GUI works, sandbox intact)
+- Cloud IDEs (app in container, UI on laptop)
+- CI/CD dashboards (build in jail, monitor from anywhere)
+- Security research (run malware in container, observe UI)
+- Multi-tenant SaaS (one container per customer, shared relay)
+- BSD jails / chroot / snap / flatpak — same model
+
+### The relay protocol
+
+Relay operates at the QUIC packet level. It does NOT:
+- Decrypt QUIC payloads
+- Parse the masque wire protocol
+- Know about blueprints, surfaces, or sessions
+
+It DOES:
+- Accept two QUIC connections
+- Forward encrypted packets between them
+- Handle connection lifecycle (connect, disconnect, reconnect)
+
+The relay is stateless — it doesn't store messages, it forwards them.
+If the relay dies, both ends detect the QUIC timeout and can reconnect
+through a different relay.
+
+```
+Relay state:
+  connection_A ←→ connection_B
+  forward(A→B): read from A, write to B
+  forward(B→A): read from B, write to A
+  that's it
+```
+
+### WebSocket fallback
+
+For networks that block UDP entirely (some corporate proxies),
+WebSocket provides a TCP-based tunnel:
+
+```
+App ──WSS──→ WebSocket proxy ──WSS──→ Surface
+```
+
+The WebSocket proxy wraps QUIC packets in WebSocket frames. Same
+relay model, different transport. NNG supports WebSocket natively.
+
+### Discovery
+
+How do app and surface find the right relay?
+
+**Static config:** Both sides configure the relay address. Simple.
+
+**Broker-assisted:** App connects to broker, broker says "use relay X
+to reach surface Y." The broker knows the network topology.
+
+**mDNS / local discovery:** For home networks, masqued instances
+broadcast their presence. No relay needed if both are on the same LAN.
+
+**DNS SRV:** `masque._udp.example.com` advertises relay endpoints.
+
+### Deployment topologies
+
+```
+Home:
+  Hub (Raspberry Pi) runs masqued
+  ┌──────────────────────────────────┐
+  │  masqued (broker + relay)        │
+  │  ├── lights app                  │
+  │  ├── thermostat app              │
+  │  └── cameras app                 │
+  │                                  │
+  │  Phone ←── WiFi ──→ masqued     │
+  │  Tablet ←── WiFi ──→ masqued    │
+  │  Wall panel ←── WiFi ──→ masqued│
+  └──────────────────────────────────┘
+
+Office:
+  Cloud VPS runs masqued (public IP)
+  ┌──────────────────────────────────┐
+  │  masqued (broker + relay)        │
+  │  ├── dashboard app               │
+  │  └── monitor app                 │
+  └──────────────────────────────────┘
+         ↑ QUIC              ↑ QUIC
+    Office LAN            Home network
+    (via relay)           (via relay)
+
+Container cluster:
+  ┌──────────────────────────────────┐
+  │  Container network (no inbound)  │
+  │  ├── app A (in container)        │
+  │  └── app B (in container)        │
+  │         ↓ outbound QUIC          │
+  │  Relay (host machine, public IP) │
+  └──────────────────────────────────┘
+         ↓ QUIC
+    External surfaces (anywhere)
+```
+
+### What needs to be built
+
+| Piece | Effort | Notes |
+|-------|--------|-------|
+| Relay protocol (forward encrypted QUIC packets) | Medium | New file: `com/relay.c` |
+| Relay config (`[relay]` section) | Small | Config parsing |
+| Multi-hop relay chain | Large | Path negotiation, relay discovery |
+| WebSocket fallback | Medium | NNG has WebSocket support |
+| Broker-assisted relay selection | Medium | Broker knows topology |
+| mDNS local discovery | Medium | For home/office LANs |
+
+### Phase mapping
+
+| Phase | What |
+|-------|------|
+| Phase 9a | Single relay (star topology) |
+| Phase 9b | WebSocket fallback |
+| Phase 9c | Multi-hop relay chains |
+| Phase 9d | Broker-assisted relay selection |
+| Phase 9e | mDNS / local discovery |
+
+## Security
 
 ### The threat model
 
-Blueprints are declarative. No code, no file access, no network calls,
-no Turing completeness. The worst a malicious blueprint can do is be
-big and ugly.
+Blueprints are declarative. No code, no file access, no network calls.
+The worst a malicious blueprint can do is be big and ugly.
 
 | Tier | Source | Risk | What happens |
 |------|--------|------|-------------|
@@ -270,290 +429,36 @@ max_widgets_per_surface = 500
 max_surface_count = 5
 ```
 
-`MrEvil@BadPlace` can spawn 3 ugly windows. No code execution, no
-filesystem access, no data exfiltration. Cosmetic, not catastrophic.
+### Access control
 
-The GUI layer is inert. It can be ugly. It cannot be harmful.
-
-## Network boundaries
-
-Real networks are messy. QUIC uses UDP. Some firewalls block UDP.
-
-| Boundary | Problem | Solution |
-|----------|---------|----------|
-| Corporate firewall | Blocks UDP | QUIC-over-TCP relay, or WebSocket |
-| NAT / CGNAT | Port mapping | QUIC connection migration |
-| Home dialup | Unreliable, NAT'd | QUIC loss recovery + relay |
-| Containers | Isolated namespace | Expose port, or inter-container UDS |
-| Air-gapped | No internet | UDS only, no proxy |
-
-### Relay
-
-```
-Direct:    App ──QUIC──→ Facade                 (ideal)
-Relay:     App ──QUIC──→ Relay ──QUIC──→ Facade (firewall)
-WebSocket: App ──WSS──→ Proxy ──WSS──→ Facade   (corporate)
+```ini
+[remote]
+allow = quic://alice@phone:*
+allow = quic://bob@office:4433
+deny = *
 ```
 
-NNG handles many protocols. Part of the proxy's job is adapting to
-complex routing — NNG will have useful solutions for most transport
-problems. Place proxies in the right places and the traffic gets through.
-Don't fight the transport layer. Work with it.
+Per-service access control is configured in the service registry
+(see `session_model.md`).
 
-QUIC connection migration handles network changes (WiFi → 4G) without
-reconnect. Connection ID is independent of IP address.
-
-### Deployment
-
-Every machine with an app needs masqued or a masqued proxy.
+## Deployment
 
 - **Full masqued**: app server, facade, broker, all local
 - **Masqued proxy**: no local apps, just routes remote connections
 - **Minimal masqued**: facade only, receives UI from remote masqued
 
-A Raspberry Pi on a home network can proxy all the household's services.
-A cloud VPS can broker between office and home.
-
-## Use cases
-
-### Cross-device GUI
-
-App runs on a server. User accesses from any device. Each facade
-adapts the same blueprint. Hot reload handles transitions.
-
-### Remote development
-
-App on a build machine, UI on your laptop. No local install.
-Just `--connect quic://buildmachine:4433`.
-
-### Hardware manufacturers
-
-Put masqued in the hardware. One blueprint, every screen. No iOS app,
-no Android app, no Windows driver, no macOS-only software.
-
-```
-┌─────────────────────────────┐
-│  Moog Subsequent 37         │
-│  ┌───────────┐              │
-│  │ masqued   │←── QUIC ───→ Phone (veneer)
-│  │ synth app │←── QUIC ───→ Laptop (rapture)
-│  │ blueprint │←── QUIC ───→ Touchscreen (waxeye)
-│  └───────────┘              │
-└─────────────────────────────┘
-```
-
-Manufacturer writes one blueprint. Supports every platform. The hardware
-IS the app. User opens `masque://synth@moog.local:4433/panel` on
-whatever screen is nearby.
-
-Presets are var state snapshots. Save, load, share. Firmware updates
-change the blueprint, not the hardware.
-
-### Multi-machine music FX
-
-Synth on a rack, effects on a DSP, UI on a touchscreen. masqued
-routes signals between them. User patches a cable in the UI, audio
-flows.
-
-### Home automation
-
-Hub runs masqued. Wall panels, phones, tablets all render the same
-blueprint. Sensors, locks, lights — all masque services.
-
-### Shared screen
-
-Multiple users, same surface. masqued fans out the widget tree to N
-facades. Each signal carries a `source_id`.
-
-```
-User A ──→ QUIC ──→ ┌──────────┐
-User B ──→ QUIC ──→ │  masqued  │ ←→ App
-User C ──→ QUIC ──→ └──────────┘
-```
-
-Pair programming, classrooms, presentations, remote support.
-
-### Third-party services
-
-Flight company runs masqued on a big server. Users connect via
-`masque://` URIs. No browser, no HTML, no JavaScript. Native UI
-on the user's machine.
-
-Service pays for the server. User pays nothing.
-
-Advantage over web: native rendering, no DOM, no CSS, no JS.
-Advantage over native apps: no app store, no platform builds,
-no update cycles.
-
-### Distributed service mesh
-
-Services on different machines, different networks, different
-continents. Patched together like a Eurorack.
-
-```
-┌──────────┐                  ┌─────────────────────┐
-│ masqued  │←── QUIC ──→│ Synth service (rack)
-│          │←── QUIC ──→│ Effects service (DSP)
-│          │←── QUIC ──→│ Mixer service (console)
-│          │←── QUIC ──→│ Recorder service (NAS)
-└──────────┘                  └─────────────────────┘
-```
-
-User patches signals between services in the UI. Each service runs
-wherever it makes sense — close to the hardware, close to the data.
-
-The trifecta: service mesh (composable), proxy (anywhere), hot reload
-(follows the user, or transfers to another person, or transfers to an
-agent).
-
-## What else this buys us
-
-**Accessibility by default.** Local facades handle screen readers,
-high contrast, font scaling. App can't opt out.
-
-**Bandwidth.** A var update is 50 bytes. A web page is 2MB.
-
-**Real-time by default.** Var updates push instantly via NNG. No
-polling, no WebSocket hacks.
-
-**Composability.** Apps embed masque:// URIs as links. Dashboards
-compose widgets from multiple remote services.
-
-**Edge computing.** App near the data. UI near the user.
-
-**IoT.** Sensors and actuators as masque services. No cloud.
-
-**Legacy integration.** Wrap an old system in a masque app. Its GUI
-becomes a masque:// URI. Migration without replacement.
-
-**No vendor lock-in.** Blueprints are plain text. Facades are open
-source. Build one for any platform.
-
-## The mature vision
-
-When the whole world is using it, and we're allowed to daydream:
-
-**The browser dies.** `masque://` replaces `http://`. No more HTML,
-CSS, JavaScript frameworks. Blueprints are universal. Facades adapt.
-
-**The app store dies.** Services are masque:// URIs. No install, no
-update, no platform lock-in.
-
-**Your UI follows you.** Home → work → phone → car → glasses. You
-never think about devices.
-
-**Agents are first-class facades.** They see what you see. They click
-what you would click. Three agents do the work. You click one button.
-
-**The concert hall.** 20 musicians, each with a masqued synth.
-Conductor has a dashboard showing all 20. A rig crashes — masqued
-auto-restarts, replays state. Audience never noticed.
-
-**The hospital.** Patient monitors are masque services. Doctor connects
-from home at 3am. Adjusts prescription. Nurse's dashboard updates
-instantly.
-
-**The classroom.** Teacher's app, 30 student screens. Teacher clicks
-one — "show me what you're thinking." That screen appears on the wall.
-
-**The kitchen.** Oven is a service. Fridge is a service. Recipe app
-queries the fridge. You tap preheat. Dinner happens.
-
-**The identity layer.** Your masque:// URI is your identity. Not a
-username, not an email. Your masqued, your keys, your data. No login
-forms. No passwords. No OAuth.
-
-**The death of SaaS.** Open source blueprints replace proprietary UIs.
-Your data stays on your machine.
-
-**The mesh.** Every device runs masqued. They discover each other.
-They compose. Your phone's camera streams to your laptop directly.
-No cloud. No cable. The network is the computer.
+A Raspberry Pi can proxy all the household's services. A cloud VPS
+can broker between office and home.
 
 ## What needs to change
 
-### masqued
-
-1. QUIC listener (`quic_listen` in config)
-2. Authentication handshake
-3. Access control (allowlist)
-4. Relay mode (forward traffic when direct QUIC fails)
-5. `masque://` URI resolution
-
-### Libraries
-
-6. `quic://` support in `masque_bind_connect()`
-7. `quic://` support in `masque_face_connect()`
-(Both already transport-agnostic. Just URI parsing.)
-
-### Proxy
-
-8. Lightweight masqued mode (routing + auth, no local apps)
-9. Relay fallback (forward encrypted packets)
-10. WebSocket fallback (for UDP-blocking firewalls)
-
-### Config
-
-11. `quic_listen` — listen address
-12. `quic_key` — pre-shared key
-13. `remote` — allowlist
-14. `relay` — relay server config
-
-### Security (v2)
-
-15. mTLS (per-device certificates)
-16. Certificate management
-17. Audit logging
-
-## Implementation
-
-### Phase 1: QUIC listener
-
-1. Add msquic (or use NNG's built-in QUIC)
-2. Listen on both UDS and QUIC
-3. Test local QUIC (same machine, different transport)
-
-### Phase 2: Remote facade
-
-4. `--connect quic://` flag on facades
-5. Test remote connection over QUIC
-6. Verify full handshake → NEW_SURFACE → render → signals
-
-### Phase 3: Authentication
-
-7. Pre-shared key auth
-8. Auth handshake in QUIC setup
-9. Reject unauthorized connections
-
-### Phase 4: Hot reload across devices
-
-10. MSG_RECONNECT with QUIC URI
-11. Var cache replay to remote facade
-12. Device migration test
-
-### Phase 5: Relay and fallbacks
-
-13. Relay mode in masqued
-14. WebSocket transport fallback
-15. Firewall traversal test
-16. Connection migration across network changes
-
-### Phase 6: masque:// URI scheme
-
-17. Parse `masque://user@host:port/path`
-18. Resolve, connect, authenticate
-19. Route to correct surface
-20. OS handler registration (xdg-mime on Linux)
-
-### Phase 7: Access control and proxy mode
-
-21. Remote allowlist in config
-22. Groucho panel for managing remote access
-23. Lightweight proxy-only mode
-24. Audit logging
-
-### Phase 8: Production security
-
-25. mTLS
-26. Certificate management
-27. Key rotation
+| Phase | What | Status |
+|-------|------|--------|
+| 1 | QUIC listener (picoquic, transport abstraction) | ✅ Done |
+| 2 | Remote facade (`--connect quic://`) | ✅ Done |
+| 3 | PSK auth | ✅ Done |
+| 4 | Hot reload across devices (MSG_RECONNECT with QUIC URI) | ✅ Done |
+| 5 | Relay mode (forward encrypted packets) | Proposed |
+| 6 | WebSocket fallback (for UDP-blocking firewalls) | Proposed |
+| 7 | Connection migration (WiFi → 4G) | Proposed |
+| 8 | mTLS (per-device certificates) | Proposed |

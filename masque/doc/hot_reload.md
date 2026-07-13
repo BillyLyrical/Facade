@@ -210,14 +210,3 @@ get MSG_FACE_CRASHED and die.
 | Crash recovery | Auto-restart facade, MSG_RECONNECT |
 | Device migration | QUIC + MSG_RECONNECT = follow the user |
 
-## What's Left
-
-| Task | Status |
-|------|--------|
-| Var cache in bind lib | ✅ Done |
-| MSG_RECONNECT wire protocol | ✅ Done |
-| MSG_CMD_SWITCH_FACADE (64) | ✅ Done |
-| session_switch_facade() | ✅ Done |
-| FACE_READY sends MSG_RECONNECT | ✅ Done |
-| Groucho "Switch Facade" button | ✅ Done |
-| Crash recovery (FACE_DISCONNECT → auto-restart) | ✅ Done |

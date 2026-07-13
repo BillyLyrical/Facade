@@ -1,104 +1,295 @@
-# Next — Tasklist
+# Next — Dev Plan
 
-> Generated 2026-07-12 from session work
+> Updated 2026-07-13
+> Integrates: `session_model.md`, `proxy.md`, `browsing.md`, `threadsafe.md`
 
-## Done (this session)
+## What's done
 
-### Blueprint versioning and resolution
-- [x] `blueprint/` module: `bp_resolve()`, `bp_compute_identity()`, `bp_app_facade()`
-- [x] `ipc_server_get_peer_pid()` via NNG `NNG_OPT_PEER_PID`
-- [x] Session `app_identity` field, computed at HELLO from `/proc/{pid}/exe`
-- [x] Identity: FNV-1a hash, 5 hex chars (`name=hash[0:5]`)
-- [x] Per-app facade selection via `logic_registrations` (was unused, now wired)
-- [x] `spawn.c`: `resolve_face_path()` uses session's facade, not hardcoded default
-- [x] FACE reuse fix: `resolve_and_send_surface()` helper, second app gets surface
-- [x] Filesystem fallback: `~/.masque/apps/{identity}/blueprints/{name}=*.masque`
+- QUIC transport (picoquic, transport abstraction) — `proxy.md` Phases 1–2
+- PSK auth — `proxy.md` Phase 3
+- Hot reload (var cache, MSG_RECONNECT, facade swap) — `session_model.md` per-surface
+- Crash recovery (FACE_DISCONNECT → auto-restart) — `session_model.md` per-surface
+- Groucho "Switch Facade" button
+- All pre-existing test failures fixed (parse, i18n, Makefiles)
 
-### Per-app config
-- [x] `bp_read_app_config()`: reads `apps/{identity}/config` `[prefs]` section
-- [x] `bp_pref_get()`: resolution per-app config → DB user_prefs → NULL
-- [x] session.c language lookup uses `bp_pref_get()`
+## What's next
 
-### i18n pipeline
-- [x] i18n table: `app_identity` + `override_level` columns (with migration)
-- [x] `i18n_resolved` VIEW: picks highest override_level per scope
-- [x] `store_i18n_add_scoped()`, `store_i18n_get_scoped()`
-- [x] `store_i18n_import_file()`: parses `.i18n` `[lang]` sections
-- [x] `i18n_set_app_identity()`: scopes lookups to app identity
-
-### Style architecture
-- [x] `style_prefs` table: `(facade_id, app_identity) → stylesheet_path`
-- [x] `masque_face_set_style_dialects()`: facade announces dialect priorities
-- [x] FACE_HELLO includes dialect priorities
-- [x] `bp_resolve_stylesheet()`: DB lookup, dialect matching, fallback
-- [x] `store_style_set/get/remove()` functions
-
-### Directory restructure
-- [x] `blueprints/` → `apps/{identity}/blueprints/`
-- [x] Config default: `$MASQUE_HOME/apps`
-- [x] Updated all docs, tests, setup.sh
-
-### Documentation
-- [x] `blueprint_versioning.md` — moved to doc/, identity scheme marked REQUIRED
-- [x] `app_hash.md` — per-app identity directory spec
-- [x] `ai_intro.md` — blueprint module, identity gotcha, updated key processes
-- [x] `masqued.md` — blueprint module in files listing, session lifecycle note
-
-### Tools
-- [x] `tools/identity.sh` — compute identity from path
+Build order respects dependencies. Each phase is self-contained.
 
 ---
 
-## Remaining: blueprint_versioning.md
+### Phase 1: Session/surface data model split
 
-### Checksum verification
-- [x] Compute SHA256 of blueprint file at resolution time
-- [x] Store checksum in `blueprints` table
-- [x] Verify on resolution, re-read if mismatch
+**Goal:** Extract `masque_surface_t` from `masque_session_t`. No behavior
+change. One REGISTER still creates one surface. All existing tests pass.
 
-### DB migration
-- [x] Migrate old `logic_name`-based DB entries to `app_identity`-based
-- [x] Remove inline text as primary registration path (keep as fallback)
+**Files:**
 
----
+| File | Change |
+|------|--------|
+| `masqued.h` | New `masque_surface_t` struct. Session gets `surfaces[]` array. |
+| `session.c` | Surface operations go through `surface_find(session, surface_id)`. |
+| `face_handlers.c` | Face lookup becomes surface lookup. |
+| `session.h` | `surface_find()` declaration. |
 
-## Remaining: app_hash.md
+**Test:** All existing tests pass unchanged.
 
-### i18n: file import pipeline
-- [x] `.i18nz` extractor (unzip to temp, import each `.i18n`)
-- [x] `~/.masque/i18n/my_very_own.i18n` personal override import
-- [x] `apps/{identity}/i18n/my_very_own.i18n` app-specific personal import
-- [x] Groucho UI: "Reimport → DB" button for each i18n source
-
-### Styles: hot reload
-- [ ] Read stylesheet file on change (mtime check or inotify)
-- [ ] Send `MSG_CONFIG` (opcode 35) to face when stylesheet updates
-- [ ] Groucho UI: stylesheet picker (assign file to facade+app)
-
-### Cache
-- [x] Define cache invalidation rules (checksum-based: SHA256 of source)
-- [x] Add `apps/{identity}/cache/` directory management
-- [x] Cache clear command in groucho (MSG_CMD_CLEAR_CACHE, opcode 61)
-
-### Groucho: App Config tab
-- [ ] Show per-app config (font, language, fallback)
-- [ ] Edit per-app config
-- [ ] Show i18n sources (app.i18n, my_very_own.i18n)
-- [ ] Reimport i18n button
-- [ ] Show assigned stylesheet
-- [ ] Clear cache button
-
-### Cleanup
-- [ ] Uninstall button in groucho (removes identity directory)
-- [ ] Orphan detection (directories with no matching DB entries)
+**Depends on:** Nothing.
 
 ---
 
-## Future considerations
+### Phase 2: Multiple surfaces per session
 
+**Goal:** Allow multiple REGISTER calls. App can open/close windows.
+Route by surface_id. Multi-window works.
+
+**Files:**
+
+| File | Change |
+|------|--------|
+| `session.c` | REGISTER creates new surface in session's array. |
+| `masqued.c` | Route messages by surface_id within session. |
+| `bind.h` | `masque_bind_register()` repeatable, returns surface_id. |
+| `bind.c` | Callbacks receive surface_id. `close_surface()`. |
+| `bind_recv.c` | Surface-scoped dispatch. |
+| `admin_cmd.c` | `session_switch_facade()` operates on surfaces. |
+
+**Test:** New test: app opens two surfaces, sends vars to each, closes one.
+
+**Depends on:** Phase 1.
+
+---
+
+### Phase 3: Static services
+
+**Goal:** Broker serves blueprints directly. No app process. Scales to
+thousands.
+
+**Files:**
+
+| File | Change |
+|------|--------|
+| `config.c` | `[service:xxx]` section parsing. `mode = static`. |
+| `session.c` | Static mode: skip app spawn, parse blueprint, send tree. |
+| `masqued.c` | Service registry lookup on CONNECT. |
+| `store/` | New table: `services(name, mode, blueprint, app, auth)`. |
+
+**Test:** Connect to static service, receive tree, render. No app process.
+
+**Depends on:** Phase 1.
+
+---
+
+### Phase 4: Light services (one app, many users)
+
+**Goal:** One app process serves N users, each with their own surface.
+Requires thread-safe bind library.
+
+**Files:**
+
+| File | Change |
+|------|--------|
+| `bind_internal.h` | Add `send_lock`, `recv_lock` (pthread_mutex). |
+| `bind.c` | Lock/unlock around sends, receives, lifecycle. |
+| `bind_recv.c` | Dispatch under recv_lock. Callbacks acquire send_lock. |
+| `bind_admin.c` | Admin commands under send_lock. |
+| `config.c` | `mode = light` for services. |
+| `session.c` | Light mode: assign surface to existing app session. |
+
+**Test:**
+- Thread stress test (4 threads × 10000 sends, Helgrind clean).
+- Light mode: one app, 3 users, each gets own surface.
+
+**Depends on:** Phase 1, Phase 2. Thread safety (`threadsafe.md`) is
+implemented as part of this phase.
+
+---
+
+### Phase 5: URI parser + service registry
+
+**Goal:** `masque://user@host:port/service` works. Facade connects to
+remote broker via URI.
+
+**Files:**
+
+| File | Change |
+|------|--------|
+| `com/uri.h` | `masque_uri_parse()` — new file. |
+| `config.c` | `[service:xxx]` full config (mode, app, blueprint, auth). |
+| `store/` | Service CRUD (add, remove, list, get). |
+| `session.c` | `HELLO(flags=REMOTE)` path — external face, don't spawn. |
+| `com/wire.h` | `HELLO_FLAG_REMOTE` constant. |
+| Facade `main.c` | `--connect masque://` flag on veneer/rapture/waxeye. |
+
+**Test:** Local test — facade connects to local masqued via QUIC URI.
+
+**Depends on:** Phase 1, Phase 3.
+
+---
+
+### Phase 6: Cached blueprints + user overrides
+
+**Goal:** Facade caches blueprints locally. User can override remote
+styles and blueprints.
+
+**Files:**
+
+| File | Change |
+|------|--------|
+| `face/face.c` | Cache received trees by checksum. Send checksum on reconnect. |
+| `session.c` | Compare checksums, skip tree transfer if unchanged. |
+| Facade config | `~/.masque/overrides/` for per-service overrides. |
+| `com/wire.h` | `MSG_TREE_CHECKSUM` or extend FACE_HELLO. |
+
+**Test:** Connect twice, second connect skips tree transfer.
+
+**Depends on:** Phase 5.
+
+---
+
+### Phase 7: Access control
+
+**Goal:** Per-service allow/deny rules. Groucho panel for managing
+remote access.
+
+**Files:**
+
+| File | Change |
+|------|--------|
+| `config.c` | `[remote]` section: `allow = quic://alice@phone:*`. |
+| `session.c` | Check allow/deny on HELLO with REMOTE flag. |
+| `store/` | Access control table. |
+| Groucho blueprint | New tab: Remote access management. |
+| `admin_cmd.c` | `CMD_ADD_REMOTE_USER`, `CMD_REMOVE_REMOTE_USER`. |
+
+**Test:** Allowed user connects. Denied user gets ERROR.
+
+**Depends on:** Phase 5.
+
+---
+
+### Phase 8: Connection migration
+
+**Goal:** QUIC connections survive network changes (WiFi → 4G, roaming).
+Facade or app reconnects transparently — no MSG_RECONNECT needed, no
+var cache replay, the QUIC session itself survives.
+
+QUIC connection ID is independent of IP address. picoquic handles the
+protocol-level migration. The work is making sure our transport layer
+doesn't interfere, and testing real network transitions.
+
+**Files:**
+
+| File | Change |
+|------|--------|
+| `com/quic_transport.c` | Verify picoquic migration callbacks work. Ensure self-pipe event dispatch survives migration. |
+| `com/transport.h` | Migration event callback (optional — for UI feedback). |
+
+**Test:** Two network interfaces (WiFi + wired). Drop WiFi, verify
+connection continues over wired. Same for WiFi → mobile hotspot.
+
+**Depends on:** Phase 5 (QUIC connections exist to migrate).
+
+---
+
+### Phase 9: SSH transport
+
+**Goal:** `ssh://user@host:port/service` works. Facades tunnel through
+SSH to reach remote masqued instances. No QUIC needed — SSH handles
+encryption, auth, and firewall traversal. Works through corporate
+firewalls, bastion hosts, containers. See `ssh.md`.
+
+**Files:**
+
+| File | Change |
+|------|--------|
+| `com/ssh_transport.h` | SSH client ops declaration. |
+| `com/ssh_transport.c` | New file. Spawn `ssh -L` subprocess, connect to forwarded port. Client-only — no SSH server in masqued. |
+| `com/transport.c` | Add `ssh_client_ops` to dispatch table. `ssh://` scheme. |
+| `com/Makefile` | Conditional: `HAVE_SSH` if `ssh` binary exists. |
+
+**Test:** Local test — facade connects to local masqued via SSH tunnel.
+Remote test — facade connects through bastion host via ProxyJump.
+
+**Depends on:** Phase 5.
+
+---
+
+### Phase 10: Relay and fallbacks
+
+**Goal:** Relay mode for firewalls. WebSocket fallback for
+UDP-blocking networks.
+
+**Files:**
+
+| File | Change |
+|------|--------|
+| `com/relay.c` | New file. Relay mode: forward encrypted QUIC packets. |
+| `config.c` | `[relay]` section. |
+| `com/transport.h` | WebSocket transport adapter. |
+
+**Test:** Relay test — client → relay → server, no direct path.
+
+**Depends on:** Phase 5.
+
+---
+
+### Phase 10: Production security
+
+**Goal:** mTLS, cert management, key rotation, audit logging.
+
+**Files:**
+
+| File | Change |
+|------|--------|
+| `com/quic_transport.c` | mTLS handshake (picoquic supports it). |
+| `config.c` | `[cert]` section: cert path, key path, CA path. |
+| `store/` | Certificate table. |
+| `session.c` | Cert-based identity extraction. |
+| `masqued.c` | Audit log (connect, disconnect, auth failure). |
+
+**Test:** mTLS handshake. Cert revocation. Audit log entries.
+
+**Depends on:** Phase 7.
+
+---
+
+## Existing items (not blocked by above)
+
+These can be done any time:
+
+- [ ] Stylesheet hot reload: read on change, send MSG_CONFIG to face
+- [ ] Groucho App Config tab: per-app font/language/fallback
+- [ ] Groucho cleanup: uninstall button, orphan detection
 - [ ] Multi-client test (two apps sharing one FACE)
-- [ ] Broadcast test (var updates to multiple surfaces)
 - [ ] Disconnect/cleanup tests
-- [ ] Perl XS bindings for bind/face
-- [ ] SHA256 if FNV-1a collisions become a concern
-- [ ] Session slot reuse (currently unbounded array growth)
+
+## Future transport candidates
+
+See `transports.md` for the full decision framework.
+
+- [ ] WebSocket (`ws://`, `wss://`) — NNG has it, works through HTTP proxies, browser facades
+- [ ] VSOCK (`vsock://`) — VM ↔ host, standard socket API, no network stack
+
+## Phase summary
+
+```
+Phase 1:  Session/surface split          ← foundation, no behavior change
+Phase 2:  Multiple surfaces              ← multi-window
+Phase 3:  Static services                ← broker serves blueprints
+Phase 4:  Light services + thread safety ← one app, many users
+Phase 5:  URI parser + service registry  ← masque:// works
+Phase 6:  Cached blueprints + overrides  ← fast reconnects, user control
+Phase 7:  Access control                 ← per-service auth rules
+Phase 8:  Connection migration           ← WiFi → 4G, transparent
+Phase 9:  SSH transport                  ← ssh:// tunnels, auth, remote mgmt
+Phase 10: Relay + fallbacks              ← firewall traversal
+Phase 11: Production security            ← mTLS, audit logging
+```
+
+Phases 1–4 are the internal architecture (session_model.md).
+Phase 5–7 are the user-facing layer (browsing.md).
+Phase 8 is QUIC-native (proxy.md, no application-level changes).
+Phase 9 is SSH (ssh.md).
+Phase 10–11 are transport hardening (proxy.md).
+Thread safety is part of Phase 4 (threadsafe.md).

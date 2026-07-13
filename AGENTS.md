@@ -15,12 +15,12 @@ Don't jump to solutions too quickly, instead step back to consider the big pictu
 
 A complex system that works is invariably found to have evolved from a simple system that worked.
 
-when you start a session note the codebases include files, so you have a rough idea of what hooks already exist.
+When you start a session note the codebases include files, so you have a rough idea of what hooks already exist.
 
 Comments are a Memory Aide.
 Use Comments to communicate Implied Intent to your future self.
 If solving a repeated AI bug, note in the comments that this is tricky, why it's tricky, and what solution was chosen to solve it.  
-Each code directory should has a plan.md file where you explain this directory and it's files, and write your plans in.
+Each code directory should have a plan.md file where you explain this directory and it's files, and write your plans in.
 
 assume ~/dev/Masque as your base directory
 read masque/doc/ai_intro.md
