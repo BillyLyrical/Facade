@@ -114,6 +114,30 @@ if [ -d "$BIN_DIR" ]; then
 	fi
 fi
 
+# Bootstrap groucho admin app (blueprint + logic registration)
+GROUCHO_IDENTITY=""
+if [ -d "$MASQUE_HOME/apps" ]; then
+	for d in "$MASQUE_HOME"/apps/groucho=*/blueprints; do
+		[ -d "$d" ] || continue
+		GROUCHO_IDENTITY="$(basename "$(dirname "$d")")"
+		break
+	done
+fi
+if [ -n "$GROUCHO_IDENTITY" ]; then
+	GROUCHO_BP=$(ls "$MASQUE_HOME/apps/$GROUCHO_IDENTITY/blueprints/"*.masque 2>/dev/null | head -1)
+	if [ -n "$GROUCHO_BP" ]; then
+		EXISTING_G=$(sqlite3 "$DB" "SELECT COUNT(*) FROM logic_registrations WHERE logic_name='groucho';" 2>/dev/null || echo "0")
+		if [ "$EXISTING_G" = "0" ]; then
+			BP_NAME=$(basename "$GROUCHO_BP" .masque)
+			sqlite3 "$DB" "INSERT INTO logic_registrations (logic_name, blueprint_name, blueprint_path, facade_id) VALUES ('groucho', '$BP_NAME', '$GROUCHO_BP', 'veneer');"
+			sqlite3 "$DB" "INSERT OR IGNORE INTO blueprints (app_identity, bp_name, file_path, facade) VALUES ('groucho', '$BP_NAME', '$GROUCHO_BP', 'veneer');"
+			# Symlink for stable path
+			ln -sfn "$MASQUE_HOME/apps/$GROUCHO_IDENTITY" "$MASQUE_HOME/apps/groucho"
+			echo "bootstrapped groucho: $BP_NAME on veneer"
+		fi
+	fi
+fi
+
 # Install libs to $MASQUE_HOME/lib (RPATH on binaries points here)
 NNG_BUILD="${NNG_BUILD:-$HOME/dev/nng/build}"
 if [ -d "$NNG_BUILD" ]; then

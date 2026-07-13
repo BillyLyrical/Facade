@@ -11,6 +11,11 @@ That's it. `update.sh` handles the full cycle: stop running processes, rebuild
 all binaries, install libs to `~/.masque/lib/`, install binaries to `~/bin/`,
 clean stale logs, and restart masqued.
 
+`setup.sh` also bootstraps the groucho admin app:
+- Seeds veneer/rapture facades in DB
+- Registers groucho blueprint with veneer as default facade
+- Creates `~/.masque/apps/groucho` symlink to the identity directory
+
 See `tools/about.md` for all available scripts.
 
 ## Directory Layout
