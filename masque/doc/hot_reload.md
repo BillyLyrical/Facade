@@ -107,12 +107,17 @@ Fixed-size array in `masque_bind`: `var_cache[128]`.
 |------|------|
 | `masque/src/com/wire.h` | MSG_RECONNECT (40), MSG_CMD_SWITCH_FACADE (64) |
 | `masque/src/bind/bind_internal.h` | var_cache_entry_t, var_cache[] in bind struct |
-| `masque/src/bind/bind.c` | var_cache_update/replay/free, MSG_RECONNECT handler |
-| `masque/src/masqued/session/session.c` | session_switch_facade(), FACE_READY sends RECONNECT |
+| `masque/src/bind/bind.c` | var_cache_update/replay/free |
+| `masque/src/bind/bind_recv.c` | MSG_RECONNECT handler in recv_one() |
+| `masque/src/bind/bind_admin.c` | masque_bind_cmd_switch_facade() wrapper |
+| `masque/src/bind/bind.h` | masque_bind_cmd_switch_facade() declaration |
+| `masque/src/masqued/session/face_swap.c` | session_switch_facade() |
+| `masque/src/masqued/session/face_handlers.c` | FACE_READY sends MSG_RECONNECT, FACE_DISCONNECT → crash recovery |
 | `masque/src/masqued/session/session.h` | session_switch_facade() declaration |
-| `masque/src/masqued/session/face_handlers.c` | FACE_DISCONNECT → crash recovery + respawn |
 | `masque/src/masqued/admin/admin_cmd.c` | CMD_SWITCH_FACADE handler |
 | `masque/src/masqued/masqued.h` | switch_face_type field in session struct |
+| `apps/groucho/main.c` | "Switch Facade" button signal handler |
+| `apps/groucho/groucho-admin-v0.1.blueprint` | Facades tab UI with Switch Facade button |
 
 ## masqued Internals
 
