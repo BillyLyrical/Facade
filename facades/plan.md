@@ -33,6 +33,8 @@ app ↔ facade communicate directly (masqued steps aside)
 
 4. **dispatch_signal/dispatch_var compute val_len from remaining payload.** Wire format is `[name_len:2][name][type:1][value...]`. NO val_len field between type and value.
 
+5. **All callbacks receive `surface_id`** — identifies which surface the event is from. One facade can render multiple surfaces.
+
 ## Files
 
 | File | Purpose |
@@ -61,7 +63,7 @@ int masque_face_set_capabilities(masque_face_conn_t *f,
                                   const uint32_t *widgets, uint32_t widget_count,
                                   const uint32_t *props, uint32_t prop_count);
 
-/* Callbacks (global — surface_id tells you which surface) */
+/* Callbacks (surface_id tells you which surface) */
 typedef void (*face_widget_fn)(uint16_t surface_id, int32_t widget_type,
                                uint32_t node_id, uint8_t child_count,
                                const uint32_t *child_ids, void *ud);
@@ -72,31 +74,30 @@ typedef void (*face_bind_fn)(uint16_t surface_id, uint32_t node_id,
                              int32_t prop_key, uint8_t bind_type,
                              const char *var_name, void *ud);
 typedef void (*face_done_fn)(uint16_t surface_id, void *ud);
+typedef void (*face_close_fn)(uint16_t surface_id, void *ud);
 typedef void (*face_var_fn)(uint16_t surface_id, uint32_t node_id,
                             int32_t prop_key, uint8_t type,
                             const void *val, uint16_t val_len, void *ud);
 typedef void (*face_signal_fn)(uint16_t surface_id, const char *name,
                                uint8_t type, const void *val,
                                uint16_t val_len, void *ud);
+typedef void (*face_config_fn)(uint16_t surface_id, uint8_t dialect,
+                               const char *content, uint32_t len, void *ud);
 
 int masque_face_on_widget(masque_face_conn_t *f, face_widget_fn fn, void *ud);
 int masque_face_on_prop(masque_face_conn_t *f, face_prop_fn fn, void *ud);
 int masque_face_on_bind(masque_face_conn_t *f, face_bind_fn fn, void *ud);
 int masque_face_on_done(masque_face_conn_t *f, face_done_fn fn, void *ud);
+int masque_face_on_close(masque_face_conn_t *f, face_close_fn fn, void *ud);
 int masque_face_on_var(masque_face_conn_t *f, face_var_fn fn, void *ud);
 int masque_face_on_signal(masque_face_conn_t *f, face_signal_fn fn, void *ud);
+int masque_face_on_config(masque_face_conn_t *f, face_config_fn fn, void *ud);
 
 /* Send to app (via app_srv, NOT masqued) */
 int masque_face_send_signal(masque_face_conn_t *f, uint16_t surface_id,
                              const char *name, uint8_t type, const void *val);
 int masque_face_send_var(masque_face_conn_t *f, uint16_t surface_id,
                           const char *name, uint8_t type, const void *val);
-
-/* Typed convenience wrappers */
-int masque_face_send_signal_string(masque_face_conn_t *f, uint16_t surface_id,
-                                    const char *name, const char *val);
-int masque_face_send_var_string(masque_face_conn_t *f, uint16_t surface_id,
-                                 const char *name, const char *val);
 
 /* Event loop */
 int masque_face_poll(masque_face_conn_t *f, int timeout_ms);
@@ -122,6 +123,10 @@ static void on_done(uint16_t sid, void *ud) {
     // Tree complete — start rendering
 }
 
+static void on_close(uint16_t sid, void *ud) {
+    // Surface closed — destroy widgets for this sid only
+}
+
 static void on_signal(uint16_t sid, const char *name, uint8_t type,
                        const void *val, uint16_t len, void *ud) {
     // Handle signal from app
@@ -135,6 +140,7 @@ int main(int argc, char **argv) {
     masque_face_on_widget(face, on_widget, NULL);
     masque_face_on_prop(face, on_prop, NULL);
     masque_face_on_done(face, on_done, NULL);
+    masque_face_on_close(face, on_close, NULL);
     masque_face_on_signal(face, on_signal, NULL);
 
     char listen[128];
@@ -152,26 +158,63 @@ int main(int argc, char **argv) {
 }
 ```
 
-## Building
+## Hot Reload
 
-```bash
-cd facades/myface
-make
+When masqued re-sends a tree (CMD_RELOAD_BLUEPRINT), the facade receives:
+1. `MSG_CLOSE_SURFACE` → `on_close` callback
+2. `MSG_NEW_SURFACE` → `on_widget`/`on_prop`/`on_done`
+
+**Facade must handle close + rebuild cycle:**
+- Destroy all existing windows in `on_close`
+- Reset widget tree state
+- Rebuild from scratch on next `MSG_NEW_SURFACE`
+- Use idle callback to avoid re-entrancy during tree parse
+
+**Veneer pattern:**
+```c
+static int g_rebuilding = 0;
+
+void on_close(uint16_t sid, void *ud) {
+    destroy_windows_for_surface(sid);
+    g_rebuilding = 1;
+}
+
+void on_done(uint16_t sid, void *ud) {
+    if (g_rebuilding)
+        g_idle_add(rebuild_tree, NULL);
+}
+
+gboolean rebuild_tree(gpointer data) {
+    build_new_windows();
+    apply_stylesheet();
+    show_all_windows();
+    g_rebuilding = 0;
+    return FALSE;
+}
 ```
 
-The Makefile should link against:
-- `-lmasque-face` (in `~/.masque/lib/`)
-- `-lipc` (in `masque/src/com/`)
-- `-lnng -lpthread` (in `nng/build/`)
-- Your toolkit libraries
+## Multi-Surface
 
-## Existing Facades
+One facade process can render multiple surfaces. Each surface has
+its own widget tree, windows, and lifecycle.
 
-| Facade | Toolkit | Location |
-|--------|---------|----------|
-| rapture | Clay + Raylib | `facades/rapture/` |
-| veneer | GTK3 (native) | `facades/veneer/` |
-| waxeye | wxWidgets (C++) | `facades/waxeye/` |
+**Close callback:** `on_close(surface_id)` — only destroy widgets
+for that surface, not all windows.
+
+**Var cache:** per-surface. On reconnect, only that surface's vars
+are replayed to the new face_conn.
+
+**Veneer limitation:** Currently single-surface. One process renders
+one window. To render two windows, masqued spawns two veneer processes.
+
+## Thread Safety
+
+`libmasque-face` is single-threaded. Use from one thread only.
+
+If you need multi-threaded facades:
+- Wrap the face handle in a mutex
+- Send operations are thread-safe (NNG handles locking)
+- Receive is single-threaded (event loop)
 
 ## Supported Widgets
 
@@ -204,131 +247,23 @@ app before disconnecting. The app owns the session lifecycle — not the facade.
 the session. The app may have cleanup to do, other windows to manage, or may
 want to ignore the close. Sending a signal gives the app control.
 
-**What NOT to do:**
-- Facade must NOT call `exit()` or toolkit quit directly without sending the signal first
-- App must NOT assume the facade is dead after receiving `"exit"` — the facade still
-  needs to disconnect cleanly
-- Facade must NOT send `"exit"` when the app closes a single sub-window while other
-  windows remain open (only when the session is ending)
+## Building
 
-**Existing facade behavior:**
-
-| Facade | Exit signal | Toolkit quit |
-|--------|-------------|-------------|
-| rapture | sends `"exit"` before `Clay_Raylib_Close()` | WindowShouldClose loop ends |
-| veneer | sends `"exit"` in destroy callback, then `gtk_main_quit()` | All windows destroyed |
-| waxeye | TODO | Exits without signal |
-
-## Hot Reload (added 2026-07-14)
-
-Masqued can re-send the widget tree at runtime (CMD_RELOAD_BLUEPRINT).
-The facade must handle a close + rebuild cycle without restarting.
-
-**Sequence:**
-1. masqued sends `MSG_CLOSE_SURFACE(surface_id)`
-2. Facade destroys widgets/windows for that surface
-3. masqued sends `MSG_NEW_SURFACE(surface_id)` with new tree
-4. Facade rebuilds from scratch
-
-**Face library API:**
-```c
-/* Register close callback (call before hello) */
-masque_face_on_close(face, on_close, user_data);
-
-void on_close(uint16_t surface_id, void *ud) {
-    /* Destroy all windows for this surface_id */
-    /* Reset widget tree state */
-    /* Do NOT disconnect from masqued */
-}
+```bash
+cd facades/myface
+make
 ```
 
-**Veneer pattern (GTK3):**
-- `on_close`: destroy windows, reset tree, set `g_rebuilding` flag
-- `on_done`: if rebuilding, schedule rebuild via `g_idle_add(rebuild_tree)`
-- `rebuild_tree`: build new widgets, apply stylesheet, show windows
-- Skip exit signal during rebuild (don't quit gtk_main)
+The Makefile should link against:
+- `-lmasque-face` (in `~/.masque/lib/`)
+- `-lipc` (in `masque/src/com/`)
+- `-lnng -lpthread` (in `nng/build/`)
+- Your toolkit libraries
 
-**Key constraint:** veneer is single-surface. One facade process renders
-one surface at a time. Multiple surfaces need multiple facade processes.
+## Existing Facades
 
-## Session/Surface Model (Phase 1, 2026-07-14)
-
-See `masque/todo/session_model.md` for full proposal.
-
-**Current data model:**
-```
-Session (auth boundary)
-├── App connection (one socket)
-├── Identity, admin flag
-├── Surface[] (array, grows dynamically)
-│   ├── Surface 1: face, blueprint, lifecycle
-│   ├── Surface 2: ...
-│   └── Surface N: ...
-```
-
-**What this means for facades:**
-- Each `MSG_NEW_SURFACE` carries its own stylesheet
-- `on_close` receives `surface_id` — only destroy that surface's widgets
-- Multiple surfaces = multiple windows, independent lifecycles
-- App can open/close surfaces without killing the session
-
-**Future phases:**
-- Phase 2: App sends multiple REGISTER calls, each creates a surface
-- Phase 3: Static mode (broker serves trees directly, no app process)
-- Phase 4: Light mode (one app, N surfaces, per-surface var routing)
-
-## Thread Safety (from threadsafe.md)
-
-**Status:** Proposal, needed by Phase 4.
-
-**Current:** libmasque-face is single-threaded. No locking.
-libmasque-bind is single-threaded. Concurrent access crashes.
-
-**Proposed:** Separate send/recv locks in libmasque-bind:
-- `send_lock` protects IPC send operations
-- `recv_lock` protects poll/dispatch/callback registration
-- Lock order: recv → send (never reversed)
-- Callbacks can safely call send (recv held, send acquired)
-
-**When to implement:** Before Phase 4. Can be incremental:
-1. Add `pthread_mutex_t` fields to structs
-2. Wrap send operations
-3. Wrap receive/dispatch
-4. Test with helgrind
-
-**Performance:** ~20ns/lock. Negligible overhead.
-
-## Multi-Surface (Phase 2, 2026-07-14)
-
-One app can register multiple surfaces. Each surface gets its own
-facade process, its own widget tree, its own stylesheet.
-
-**Wire protocol:** surface_id in every message header routes to
-the correct surface. No protocol changes needed.
-
-**App registers multiple blueprints:**
-```
-HELLO → session_id
-REGISTER("main")    → OK_SURFACE(sid=1, uri1) → facade 1
-REGISTER("info")    → OK_SURFACE(sid=2, uri2) → facade 2
-```
-
-**Facade receives per-surface messages:**
-- `MSG_NEW_SURFACE(sid=1)` → build window 1
-- `MSG_NEW_SURFACE(sid=2)` → build window 2
-- `MSG_CLOSE_SURFACE(sid=1)` → destroy window 1 only
-
-**Close callback:** `on_close(surface_id, ud)` — facade must only
-destroy widgets for that surface, not all windows.
-
-**Var cache:** per-surface. On reconnect, only that surface's vars
-are replayed to the new face_conn.
-
-**Bind library:**
-- `masque_bind_send_var_to(b, surface_id, ...)` — explicit targeting
-- `masque_bind_close_surface(b, surface_id)` — close one window
-- `masque_bind_surface_count/at` — enumerate all surfaces
-- Multiple face connections tracked in `surfaces[]` array
-
-**Fonzie test:** two windows (font selector + info panel). Selecting
-a font sends info to the info window via `send_var_to`.
+| Facade | Toolkit | Location |
+|--------|---------|----------|
+| rapture | Clay + Raylib | `facades/rapture/` |
+| veneer | GTK3 (native) | `facades/veneer/` |
+| waxeye | wxWidgets (C++) | `facades/waxeye/` |
