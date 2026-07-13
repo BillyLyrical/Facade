@@ -513,6 +513,24 @@ int masqued_handle_face_hello(masqued_t *m, int handle,
 		          f->style_dialects[2], f->style_dialects[3], f->style_dialect_count);
 	}
 
+	/* PSK auth check (optional, after dialects) */
+	if (m->config && m->config->quic_psk && m->config->quic_psk[0]) {
+		const char *client_psk = read_str(payload, len, &off);
+		if (!client_psk || strcmp(client_psk, m->config->quic_psk) != 0) {
+			log_warn("FACE_HELLO: session %u PSK auth failed", s->id);
+			free((char *)client_psk);
+			free((char *)uri);
+			/* Clean up face entry */
+			free(f->face_type);
+			free(f->face_uri);
+			memset(f, 0, sizeof(*f));
+			session_free(s);
+			return -1;
+		}
+		free((char *)client_psk);
+		log_debug("FACE_HELLO: session %u PSK auth OK", s->id);
+	}
+
 	s->face_idx = (uint32_t)(f - m->faces);
 
 	log_info("FACE_HELLO: session %u face='%s' uri='%s' pid=%d",

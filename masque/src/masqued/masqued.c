@@ -163,6 +163,8 @@ masqued_t *masqued_create(const char *bind_uri, const char *face_uri) {
 	m->next_session_id = 1;
 	m->next_surface_id = 1;
 
+	/* QUIC server — created later in masqued_start if configured */
+
 	log_info("masqued created: bind=%s face=%s", bind_uri, face_uri);
 	return m;
 }
@@ -172,6 +174,35 @@ int masqued_start(masqued_t *m) {
 
 	signal(SIGINT, handle_signal);
 	signal(SIGTERM, handle_signal);
+
+	/* Start QUIC listener if configured */
+	if (m->config && m->config->quic_listen && m->config->quic_listen[0]) {
+		const char *quic_uri = m->config->quic_listen;
+
+		/* Set cert/key env vars for quic_transport */
+		if (m->config->quic_cert && m->config->quic_cert[0])
+			setenv("MASQUE_QUIC_CERT", m->config->quic_cert, 1);
+		if (m->config->quic_key && m->config->quic_key[0])
+			setenv("MASQUE_QUIC_KEY", m->config->quic_key, 1);
+
+		const masque_server_ops_t *ops = transport_server_ops(quic_uri);
+		if (!ops) {
+			log_error("QUIC: no transport for URI %s", quic_uri);
+			return -1;
+		}
+
+		m->quic_srv = calloc(1, sizeof(*m->quic_srv));
+		if (!m->quic_srv) return -1;
+		m->quic_srv->server_ops = ops;
+
+		if (ops->server_init(m->quic_srv, quic_uri, 0) != 0) {
+			log_error("QUIC: failed to init server on %s", quic_uri);
+			free(m->quic_srv);
+			m->quic_srv = NULL;
+			return -1;
+		}
+		log_info("QUIC listener started on %s", quic_uri);
+	}
 
 	log_info("masqued started");
 	return 0;
@@ -198,6 +229,9 @@ void masqued_free(masqued_t *m) {
 
 	if (m->bind_srv) ipc_server_destroy(m->bind_srv);
 	if (m->face_srv) ipc_server_destroy(m->face_srv);
+	if (m->quic_srv && m->quic_srv->server_ops)
+		m->quic_srv->server_ops->server_destroy(m->quic_srv);
+	free(m->quic_srv);
 	if (m->face_uri) free(m->face_uri);
 	if (m->store) store_close(m->store);
 	if (m->config) config_free(m->config);
@@ -209,8 +243,8 @@ void masqued_free(masqued_t *m) {
 int masqued_poll(masqued_t *m, int timeout_ms) {
 	if (!m) return -1;
 
-	/* Poll both event fds */
-	struct pollfd fds[2];
+	/* Poll BIND, FACE, and optionally QUIC event fds */
+	struct pollfd fds[3];
 	int nfds = 0;
 
 	if (m->bind_srv) {
@@ -222,6 +256,14 @@ int masqued_poll(masqued_t *m, int timeout_ms) {
 		fds[nfds].fd = ipc_server_get_event_fd(m->face_srv);
 		fds[nfds].events = POLLIN;
 		nfds++;
+	}
+	if (m->quic_srv && m->quic_srv->server_ops) {
+		int qfd = m->quic_srv->server_ops->server_get_event_fd(m->quic_srv);
+		if (qfd >= 0) {
+			fds[nfds].fd = qfd;
+			fds[nfds].events = POLLIN;
+			nfds++;
+		}
 	}
 
 	if (nfds == 0) return -1;
@@ -317,6 +359,48 @@ int masqued_poll(masqued_t *m, int timeout_ms) {
 				}
 				default:
 					log_warn("FACE: unknown msg type %d", msg_type);
+					break;
+				}
+			}
+			}
+			ipc_event_free(evt);
+		}
+	}
+
+	/* Process QUIC events (index 2) — same wire protocol as FACE */
+	if (nfds > 2 && (fds[2].revents & POLLIN)) {
+		const masque_server_ops_t *qops = m->quic_srv->server_ops;
+		ipc_event_t *evt = qops->server_read_event(m->quic_srv);
+		if (evt) {
+			switch (evt->type) {
+			case IPC_EVENT_CONNECT:
+				log_debug("QUIC: client %d connected", evt->client_handle);
+				break;
+			case IPC_EVENT_DISCONNECT:
+				log_debug("QUIC: client %d disconnected", evt->client_handle);
+				masqued_handle_face_disconnect(m, evt->client_handle);
+				break;
+			case IPC_EVENT_MSG: {
+				const uint8_t *p = (const uint8_t *)evt->data;
+				uint16_t plen = (uint16_t)evt->len;
+				if (plen < 3) break;
+				uint8_t msg_type = p[0];
+				const uint8_t *payload = p + 3;
+				uint16_t payload_len = plen - 3;
+
+				switch (msg_type) {
+				case MSG_FACE_HELLO:
+					masqued_handle_face_hello(m, evt->client_handle,
+					                          payload, payload_len);
+					break;
+				case MSG_FACE_READY: {
+					uint16_t msg_sid = unpack_u16(p + 1);
+					masqued_handle_face_ready(m, evt->client_handle,
+					                          msg_sid);
+					break;
+				}
+				default:
+					log_warn("QUIC: unknown msg type %d", msg_type);
 					break;
 				}
 			}

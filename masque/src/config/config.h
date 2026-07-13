@@ -18,6 +18,11 @@ typedef struct {
 	int   font_size;
 	/* raw [facade] key=value pairs as masque-kv stylesheet text */
 	char *facade_style;
+	/* transport (QUIC) */
+	char *quic_listen;   /* e.g. "quic://0.0.0.0:4433" */
+	char *quic_cert;     /* TLS cert file path */
+	char *quic_key;      /* TLS key file path */
+	char *quic_psk;      /* pre-shared key for auth */
 } masque_config_t;
 
 masque_config_t *config_load(const char *path);

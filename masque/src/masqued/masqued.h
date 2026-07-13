@@ -6,6 +6,7 @@
 #include <sys/types.h>
 #include "../com/ipc.h"
 #include "../com/ipc_server.h"
+#include "../com/transport.h"
 #include "../com/wire.h"
 #include "../config/config.h"
 #include "../masqued/store/store.h"
@@ -62,6 +63,9 @@ struct masqued {
 	ipc_server_t   *face_srv;       /* FACE socket server */
 	char           *face_uri;       /* FACE socket URI for spawn */
 	char           *default_facade; /* resolved facade path for all sessions */
+
+	/* QUIC transport (optional) */
+	masque_transport_t *quic_srv;   /* QUIC server transport, NULL if not configured */
 
 	masque_store_t *store;
 	masque_config_t *config;

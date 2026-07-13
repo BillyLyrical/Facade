@@ -20,7 +20,11 @@ static void usage(const char *prog) {
 		"  --facade <path>       default facade binary (overrides config)\n"
 		"  --bind <uri>          BIND socket URI (overrides config)\n"
 		"  --blueprint <path>    default blueprint for testing\n"
-		"  --home <path>         masque home directory (overrides MASQUE_HOME)\n",
+		"  --home <path>         masque home directory (overrides MASQUE_HOME)\n"
+		"  --quic-listen <uri>   QUIC listener URI (e.g. quic://0.0.0.0:4433)\n"
+		"  --quic-cert <path>    TLS certificate for QUIC\n"
+		"  --quic-key <path>     TLS private key for QUIC\n"
+		"  --quic-psk <key>      Pre-shared key for QUIC auth\n",
 		prog);
 }
 
@@ -46,6 +50,10 @@ int main(int argc, char **argv) {
 	const char *cli_bind = NULL;
 	const char *cli_blueprint = NULL;
 	const char *cli_home = NULL;
+	const char *cli_quic_listen = NULL;
+	const char *cli_quic_cert = NULL;
+	const char *cli_quic_key = NULL;
+	const char *cli_quic_psk = NULL;
 
 	for (int i = 1; i < argc; i++) {
 		if (strcmp(argv[i], "--config") == 0 && i + 1 < argc) {
@@ -58,6 +66,14 @@ int main(int argc, char **argv) {
 			cli_blueprint = argv[++i];
 		} else if (strcmp(argv[i], "--home") == 0 && i + 1 < argc) {
 			cli_home = argv[++i];
+		} else if (strcmp(argv[i], "--quic-listen") == 0 && i + 1 < argc) {
+			cli_quic_listen = argv[++i];
+		} else if (strcmp(argv[i], "--quic-cert") == 0 && i + 1 < argc) {
+			cli_quic_cert = argv[++i];
+		} else if (strcmp(argv[i], "--quic-key") == 0 && i + 1 < argc) {
+			cli_quic_key = argv[++i];
+		} else if (strcmp(argv[i], "--quic-psk") == 0 && i + 1 < argc) {
+			cli_quic_psk = argv[++i];
 		} else if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0) {
 			usage(argv[0]);
 			return 0;
@@ -129,6 +145,12 @@ int main(int argc, char **argv) {
 	}
 
 	m->config = cfg;
+
+	/* Apply CLI overrides for QUIC */
+	if (cli_quic_listen) { free(cfg->quic_listen); cfg->quic_listen = strdup(cli_quic_listen); }
+	if (cli_quic_cert) { free(cfg->quic_cert); cfg->quic_cert = strdup(cli_quic_cert); }
+	if (cli_quic_key) { free(cfg->quic_key); cfg->quic_key = strdup(cli_quic_key); }
+	if (cli_quic_psk) { free(cfg->quic_psk); cfg->quic_psk = strdup(cli_quic_psk); }
 
 	/* Store resolved facade path */
 	m->default_facade = strdup(facade_source);

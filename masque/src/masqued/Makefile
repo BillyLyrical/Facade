@@ -1,10 +1,24 @@
 CC      ?= gcc
 CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2
 NNG_DIR ?= /home/masque/dev/nng
+PICOQUIC_DIR ?= /home/masque/dev/picoquic
 
 CFLAGS  += -I.. -I$(NNG_DIR)/include -DMASQUE_LOG_IPC=1 -DMASQUE_LOG_OPS=1 -DMASQUE_LOG_DB=1 -DMASQUE_LOG_FILE -D_POSIX_C_SOURCE=199309L
 LDFLAGS += -L../com -lipc -L$(NNG_DIR)/build -lnng -lpthread
 LDFLAGS += -Wl,-rpath,$(HOME)/.masque/lib
+
+# QUIC support — auto-detect picoquic
+PICOQUIC_BUILD ?= $(PICOQUIC_DIR)/build
+PICOTLS_BUILD  ?= $(PICOQUIC_BUILD)/_deps/picotls-build
+HAVE_QUIC := $(shell test -f $(PICOQUIC_BUILD)/libpicoquic-core.a && echo 1 || echo 0)
+
+ifeq ($(HAVE_QUIC),1)
+CFLAGS  += -I$(PICOQUIC_DIR)/picoquic -DHAVE_QUIC=1
+LDFLAGS += -L$(PICOQUIC_BUILD) -L$(PICOTLS_BUILD) \
+           -Wl,--start-group -lpicoquic-log -lpicoquic-core -Wl,--end-group \
+           -Wl,--start-group -lpicotls-fusion -lpicotls-minicrypto -lpicotls-openssl -lpicotls-core -Wl,--end-group \
+           -lssl -lcrypto -lm
+endif
 
 OBJS = masqued.o session/session.o admin/admin_cmd.o admin/admin_state.o spawn.o blueprint/blueprint.o blueprint/cache.o i18n/i18n.o main.o
 BIN  = masqued

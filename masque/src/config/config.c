@@ -112,6 +112,11 @@ masque_config_t *config_load(const char *path) {
 				strcat(cfg->facade_style, val);
 				strcat(cfg->facade_style, "\n");
 			}
+		} else if (strcmp(section, "transport") == 0) {
+			if (strcmp(key, "quic_listen") == 0) { free(cfg->quic_listen); cfg->quic_listen = strdup(val); }
+			else if (strcmp(key, "quic_cert") == 0) { free(cfg->quic_cert); cfg->quic_cert = strdup(val); }
+			else if (strcmp(key, "quic_key") == 0) { free(cfg->quic_key); cfg->quic_key = strdup(val); }
+			else if (strcmp(key, "quic_psk") == 0) { free(cfg->quic_psk); cfg->quic_psk = strdup(val); }
 		}
 	}
 
@@ -132,6 +137,10 @@ void config_free(masque_config_t *cfg) {
 	free(cfg->facade_default);
 	free(cfg->font_path);
 	free(cfg->facade_style);
+	free(cfg->quic_listen);
+	free(cfg->quic_cert);
+	free(cfg->quic_key);
+	free(cfg->quic_psk);
 	free(cfg);
 }
 
@@ -151,6 +160,11 @@ const char *config_get(masque_config_t *cfg, const char *section, const char *ke
 	} else if (strcmp(section, "facade") == 0) {
 		if (strcmp(key, "default") == 0) return cfg->facade_default;
 		if (strcmp(key, "font") == 0) return cfg->font_path;
+	} else if (strcmp(section, "transport") == 0) {
+		if (strcmp(key, "quic_listen") == 0) return cfg->quic_listen;
+		if (strcmp(key, "quic_cert") == 0) return cfg->quic_cert;
+		if (strcmp(key, "quic_key") == 0) return cfg->quic_key;
+		if (strcmp(key, "quic_psk") == 0) return cfg->quic_psk;
 	}
 
 	return NULL;
