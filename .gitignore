@@ -23,3 +23,8 @@ masque/tests/**/*_test
 masque/tests/**/test_*
 masque/src/polyglot/polyglot
 masque/src/config/config_test
+
+# App binaries
+apps/fonzie/fonzie
+apps/groucho/groucho
+apps/countdown/countdown
