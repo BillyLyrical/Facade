@@ -21,6 +21,7 @@
 
 static masque_bind_t *bind = NULL;
 static uint16_t g_surface_id = 0;
+static uint16_t g_info_surface_id = 0;
 
 /* Font type names matching the 9 standard types */
 static const char *FONT_TYPES[] = {
@@ -599,6 +600,34 @@ static void remove_font_dir(const char *dir) {
 	rename(tmp, path);
 }
 
+/* --- Send font info to info window (multi-surface test) --- */
+
+static void send_font_info(int type_idx, const char *font_name) {
+	if (!bind || !g_info_surface_id || !font_name || !font_name[0])
+		return;
+
+	/* Parse "Family Style" from font_name */
+	char family[128] = "--";
+	char style[64] = "Regular";
+	const char *space = strchr(font_name, ' ');
+	if (space) {
+		int flen = (int)(space - font_name);
+		if (flen >= (int)sizeof(family)) flen = (int)sizeof(family) - 1;
+		memcpy(family, font_name, flen);
+		family[flen] = '\0';
+		strncpy(style, space + 1, sizeof(style) - 1);
+	} else {
+		strncpy(family, font_name, sizeof(family) - 1);
+	}
+
+	masque_bind_send_var_string_to(bind, g_info_surface_id, "info_family", family);
+	masque_bind_send_var_string_to(bind, g_info_surface_id, "info_style", style);
+	masque_bind_send_var_string_to(bind, g_info_surface_id, "info_type",
+	                               type_idx >= 0 ? FONT_TYPES[type_idx] : "--");
+	masque_bind_send_var_string_to(bind, g_info_surface_id, "info_path", "(from fontconfig)");
+	masque_bind_send_var_string_to(bind, g_info_surface_id, "info_preview_name", font_name);
+}
+
 /* --- Signal handler --- */
 
 static void on_signal(masque_bind_t *b, uint16_t surface_id, const char *name,
@@ -643,6 +672,8 @@ static void on_signal(masque_bind_t *b, uint16_t surface_id, const char *name,
 			/* Update preview */
 			if (g_surface_id && bind)
 				preview_parse_and_render(g_font_selections[i]);
+			/* Send info to info window (multi-surface) */
+			send_font_info(i, g_font_selections[i]);
 			return;
 		}
 	}
@@ -984,7 +1015,6 @@ int main(int argc, char **argv) {
 	}
 
 	char bp_path[1024];
-	const char *bp_file = "fonzie.blueprint";
 	const char *mh3 = getenv("MASQUE_HOME");
 	if (!mh3 || !*mh3) {
 		const char *h = getenv("HOME");
@@ -992,15 +1022,16 @@ int main(int argc, char **argv) {
 		snprintf(buf, sizeof(buf), "%s/.masque", h ? h : "/tmp");
 		mh3 = buf;
 	}
-	bp_path_for_app(bp_path, sizeof(bp_path), mh3, bp_file);
 
+	/* Register main font selector window */
+	bp_path_for_app(bp_path, sizeof(bp_path), mh3, "fonzie.masque");
 	char *bp_text = read_file(bp_path);
 	if (!bp_text) {
 		log_error("failed to load blueprint from %s", bp_path);
 		masque_bind_disconnect(bind);
 		return 1;
 	}
-	log_info("fonzie: loaded blueprint (%zu bytes)", strlen(bp_text));
+	log_info("fonzie: loaded main blueprint (%zu bytes)", strlen(bp_text));
 
 	rc = masque_bind_register(bind, bp_text);
 	free(bp_text);
@@ -1010,7 +1041,22 @@ int main(int argc, char **argv) {
 		return 1;
 	}
 
-	log_info("fonzie: waiting for tree...");
+	/* Register info window (second surface) */
+	bp_path_for_app(bp_path, sizeof(bp_path), mh3, "fonzie-info.masque");
+	bp_text = read_file(bp_path);
+	if (bp_text) {
+		log_info("fonzie: loaded info blueprint (%zu bytes)", strlen(bp_text));
+		rc = masque_bind_register(bind, bp_text);
+		free(bp_text);
+		if (rc != 0)
+			log_warn("fonzie: INFO REGISTER failed: %s", masque_bind_error_string(rc));
+		else
+			log_info("fonzie: info window registered (multi-surface)");
+	} else {
+		log_warn("fonzie: no info blueprint at %s (single surface mode)", bp_path);
+	}
+
+	log_info("fonzie: waiting for trees...");
 
 	while (g_running) {
 		int prc = masque_bind_poll(bind, 100);
@@ -1025,6 +1071,18 @@ int main(int argc, char **argv) {
 				log_info("fonzie: surface %u ready", g_surface_id);
 				load_font_dirs();
 				do_font_scan();
+			}
+		}
+
+		/* Track info window surface */
+		if (g_info_surface_id == 0) {
+			for (int i = 0; i < (int)masque_bind_surface_count(bind); i++) {
+				uint16_t sid = masque_bind_surface_at(bind, i);
+				if (sid != g_surface_id && sid != 0) {
+					g_info_surface_id = sid;
+					log_info("fonzie: info surface %u ready", g_info_surface_id);
+					break;
+				}
 			}
 		}
 	}

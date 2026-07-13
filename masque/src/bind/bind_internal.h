@@ -10,6 +10,7 @@
 #define BIND_MAX_SIGNALS 64
 #define BIND_MAX_VARS    64
 #define BIND_VAR_CACHE   128
+#define BIND_MAX_SURFACES 16
 
 typedef struct {
 	char name[64];
@@ -31,6 +32,14 @@ typedef struct {
 	uint16_t val_len;
 } var_cache_entry_t;
 
+/* --- Per-surface state --- */
+typedef struct {
+	uint16_t surface_id;
+	ipc_client_t *face_conn;
+	var_cache_entry_t var_cache[BIND_VAR_CACHE];
+	int var_cache_count;
+} bind_surface_t;
+
 typedef enum {
 	BIND_CONNECTING,
 	BIND_WAITING_FACE,
@@ -41,22 +50,22 @@ typedef enum {
 
 struct masque_bind {
 	ipc_client_t *conn;
-	ipc_client_t *face_conn;
 
 	uint32_t session_id;
-	uint16_t surface_id;
 	bind_state_t state;
 
 	/* Thread safety — separate send/recv locks (recv_lock → send_lock order) */
 	pthread_mutex_t send_lock;
 	pthread_mutex_t recv_lock;
 
+	/* Signals and vars (global, shared across surfaces) */
 	bind_signal_entry_t signals[BIND_MAX_SIGNALS];
 	int signal_count;
 
 	bind_var_entry_t vars[BIND_MAX_VARS];
 	int var_count;
 
+	/* Callbacks */
 	masque_face_crashed_fn on_face_crashed;
 	void *face_crashed_ud;
 
@@ -69,8 +78,10 @@ struct masque_bind {
 	masque_state_fn on_state;
 	void *state_ud;
 
-	var_cache_entry_t var_cache[BIND_VAR_CACHE];
-	int var_cache_count;
+	/* Multi-surface tracking */
+	bind_surface_t surfaces[BIND_MAX_SURFACES];
+	int surface_count;
+	int active_surface_idx;  /* index into surfaces[], -1 = none */
 };
 
 /* --- Pack/unpack (bind.c) --- */
@@ -92,12 +103,21 @@ int      bind_append_value(uint8_t **buf, uint32_t *len,
 /* --- Send (bind.c) --- */
 int      bind_send_to_face(masque_bind_t *b, uint8_t msg_type,
                            const char *name, uint8_t type, const void *val);
+int      bind_send_to_surface(masque_bind_t *b, uint16_t surface_id,
+                              uint8_t msg_type, const char *name,
+                              uint8_t type, const void *val);
 
-/* --- Var cache (bind.c) --- */
-void     bind_var_cache_update(masque_bind_t *b, const char *name,
+/* --- Var cache (bind.c) — per-surface --- */
+void     bind_var_cache_update(bind_surface_t *s, const char *name,
                                uint8_t type, const void *val);
-void     bind_var_cache_free(masque_bind_t *b);
-void     bind_var_cache_replay(masque_bind_t *b);
+void     bind_var_cache_free(bind_surface_t *s);
+void     bind_var_cache_replay(bind_surface_t *s);
+
+/* --- Surface helpers (bind.c) --- */
+bind_surface_t *bind_surface_find(masque_bind_t *b, uint16_t surface_id);
+bind_surface_t *bind_surface_add(masque_bind_t *b, uint16_t surface_id,
+                                 ipc_client_t *face_conn);
+void            bind_surface_remove(masque_bind_t *b, uint16_t surface_id);
 
 /* --- Recv dispatch (bind_recv.c) --- */
 int      bind_recv_one(masque_bind_t *b, ipc_client_t *src);

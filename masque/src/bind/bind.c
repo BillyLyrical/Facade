@@ -115,27 +115,68 @@ int bind_append_value(uint8_t **buf, uint32_t *len,
 	return 0;
 }
 
-/* --- Var cache --- */
+/* --- Surface management --- */
 
-void bind_var_cache_update(masque_bind_t *b, const char *name,
+bind_surface_t *bind_surface_find(masque_bind_t *b, uint16_t surface_id) {
+	for (int i = 0; i < b->surface_count; i++) {
+		if (b->surfaces[i].surface_id == surface_id)
+			return &b->surfaces[i];
+	}
+	return NULL;
+}
+
+bind_surface_t *bind_surface_add(masque_bind_t *b, uint16_t surface_id,
+                                 ipc_client_t *face_conn) {
+	if (b->surface_count >= BIND_MAX_SURFACES) return NULL;
+
+	bind_surface_t *s = &b->surfaces[b->surface_count++];
+	memset(s, 0, sizeof(*s));
+	s->surface_id = surface_id;
+	s->face_conn = face_conn;
+	return s;
+}
+
+void bind_surface_remove(masque_bind_t *b, uint16_t surface_id) {
+	for (int i = 0; i < b->surface_count; i++) {
+		if (b->surfaces[i].surface_id == surface_id) {
+			bind_var_cache_free(&b->surfaces[i]);
+			if (b->surfaces[i].face_conn)
+				ipc_client_destroy(b->surfaces[i].face_conn);
+			/* Shift remaining surfaces */
+			for (int j = i; j < b->surface_count - 1; j++)
+				b->surfaces[j] = b->surfaces[j + 1];
+			b->surface_count--;
+			/* Fix active_surface_idx */
+			if (b->active_surface_idx == i)
+				b->active_surface_idx = b->surface_count > 0 ? 0 : -1;
+			else if (b->active_surface_idx > i)
+				b->active_surface_idx--;
+			return;
+		}
+	}
+}
+
+/* --- Var cache (per-surface) --- */
+
+void bind_var_cache_update(bind_surface_t *s, const char *name,
                            uint8_t type, const void *val) {
-	if (!b || !name) return;
+	if (!s || !name) return;
 
-	for (int i = 0; i < b->var_cache_count; i++) {
-		if (strcmp(b->var_cache[i].name, name) == 0) {
-			free(b->var_cache[i].val);
-			b->var_cache[i].type = type;
+	for (int i = 0; i < s->var_cache_count; i++) {
+		if (strcmp(s->var_cache[i].name, name) == 0) {
+			free(s->var_cache[i].val);
+			s->var_cache[i].type = type;
 			size_t vlen = bind_value_size(type, val);
-			b->var_cache[i].val = vlen > 0 ? malloc(vlen) : NULL;
-			if (b->var_cache[i].val && val)
-				bind_pack_value(b->var_cache[i].val, type, val);
-			b->var_cache[i].val_len = (uint16_t)vlen;
+			s->var_cache[i].val = vlen > 0 ? malloc(vlen) : NULL;
+			if (s->var_cache[i].val && val)
+				bind_pack_value(s->var_cache[i].val, type, val);
+			s->var_cache[i].val_len = (uint16_t)vlen;
 			return;
 		}
 	}
 
-	if (b->var_cache_count >= BIND_VAR_CACHE) return;
-	var_cache_entry_t *e = &b->var_cache[b->var_cache_count++];
+	if (s->var_cache_count >= BIND_VAR_CACHE) return;
+	var_cache_entry_t *e = &s->var_cache[s->var_cache_count++];
 	strncpy(e->name, name, sizeof(e->name) - 1);
 	e->name[sizeof(e->name) - 1] = '\0';
 	e->type = type;
@@ -146,19 +187,31 @@ void bind_var_cache_update(masque_bind_t *b, const char *name,
 	e->val_len = (uint16_t)vlen;
 }
 
-void bind_var_cache_free(masque_bind_t *b) {
-	if (!b) return;
-	for (int i = 0; i < b->var_cache_count; i++)
-		free(b->var_cache[i].val);
-	b->var_cache_count = 0;
+void bind_var_cache_free(bind_surface_t *s) {
+	if (!s) return;
+	for (int i = 0; i < s->var_cache_count; i++)
+		free(s->var_cache[i].val);
+	s->var_cache_count = 0;
 }
 
-void bind_var_cache_replay(masque_bind_t *b) {
-	if (!b || !b->face_conn) return;
-	log_info("bind: replaying %d cached vars", b->var_cache_count);
-	for (int i = 0; i < b->var_cache_count; i++) {
-		var_cache_entry_t *e = &b->var_cache[i];
-		bind_send_to_face(b, MSG_FACE_VAR, e->name, e->type, e->val);
+void bind_var_cache_replay(bind_surface_t *s) {
+	if (!s || !s->face_conn) return;
+	log_info("bind: replaying %d cached vars to surface %u", s->var_cache_count, s->surface_id);
+	for (int i = 0; i < s->var_cache_count; i++) {
+		var_cache_entry_t *e = &s->var_cache[i];
+		uint32_t extra_len = 0;
+		uint8_t *extra = NULL;
+		if (bind_append_str(&extra, &extra_len, e->name) < 0) { free(extra); continue; }
+		if (bind_append_u8(&extra, &extra_len, e->type) < 0) { free(extra); continue; }
+		if (e->val && e->type != 0) {
+			if (bind_append_value(&extra, &extra_len, e->type, e->val) < 0) { free(extra); continue; }
+		}
+		uint32_t msg_len = 0;
+		uint8_t *msg = bind_build_msg(MSG_FACE_VAR, s->surface_id, extra, extra_len, &msg_len);
+		free(extra);
+		if (!msg) continue;
+		ipc_client_send(s->face_conn, msg, msg_len);
+		free(msg);
 	}
 }
 
@@ -172,6 +225,7 @@ masque_bind_t *masque_bind_connect(const char *masqued_uri) {
 
 	pthread_mutex_init(&b->send_lock, NULL);
 	pthread_mutex_init(&b->recv_lock, NULL);
+	b->active_surface_idx = -1;
 
 	b->conn = ipc_client_connect(masqued_uri);
 	if (!b->conn) {
@@ -188,8 +242,11 @@ masque_bind_t *masque_bind_connect(const char *masqued_uri) {
 
 void masque_bind_disconnect(masque_bind_t *b) {
 	if (!b) return;
-	bind_var_cache_free(b);
-	if (b->face_conn) ipc_client_destroy(b->face_conn);
+
+	/* Free all surfaces */
+	for (int i = 0; i < b->surface_count; i++)
+		bind_var_cache_free(&b->surfaces[i]);
+
 	if (b->conn) ipc_client_destroy(b->conn);
 	pthread_mutex_destroy(&b->send_lock);
 	pthread_mutex_destroy(&b->recv_lock);
@@ -199,14 +256,28 @@ void masque_bind_disconnect(masque_bind_t *b) {
 
 int masque_bind_fd(const masque_bind_t *b) {
 	if (!b) return -1;
-	if (b->face_conn)
-		return ipc_client_get_event_fd(b->face_conn);
+	if (b->active_surface_idx >= 0 && b->active_surface_idx < b->surface_count) {
+		ipc_client_t *fc = b->surfaces[b->active_surface_idx].face_conn;
+		if (fc) return ipc_client_get_event_fd(fc);
+	}
 	return b->conn ? ipc_client_get_event_fd(b->conn) : -1;
 }
 
 uint16_t masque_bind_surface_id(const masque_bind_t *b) {
+	if (!b || b->active_surface_idx < 0 || b->active_surface_idx >= b->surface_count)
+		return 0;
+	return b->surfaces[b->active_surface_idx].surface_id;
+}
+
+uint32_t masque_bind_surface_count(const masque_bind_t *b) {
 	if (!b) return 0;
-	return b->surface_id;
+	return (uint32_t)b->surface_count;
+}
+
+uint16_t masque_bind_surface_at(const masque_bind_t *b, int index) {
+	if (!b || index < 0 || index >= b->surface_count)
+		return 0;
+	return b->surfaces[index].surface_id;
 }
 
 /* --- Session setup --- */
@@ -280,7 +351,29 @@ int masque_bind_close_surface(masque_bind_t *b, uint16_t surface_id) {
 	int rc = ipc_client_send(b->conn, msg, msg_len);
 	pthread_mutex_unlock(&b->send_lock);
 	free(msg);
+
+	if (rc == 0) {
+		pthread_mutex_lock(&b->send_lock);
+		bind_surface_remove(b, surface_id);
+		pthread_mutex_unlock(&b->send_lock);
+	}
+
 	return rc == 0 ? 0 : MASQUE_BIND_ERR_SEND;
+}
+
+int masque_bind_set_surface(masque_bind_t *b, uint16_t surface_id) {
+	if (!b) return MASQUE_BIND_ERR_CONN;
+
+	pthread_mutex_lock(&b->send_lock);
+	for (int i = 0; i < b->surface_count; i++) {
+		if (b->surfaces[i].surface_id == surface_id) {
+			b->active_surface_idx = i;
+			pthread_mutex_unlock(&b->send_lock);
+			return 0;
+		}
+	}
+	pthread_mutex_unlock(&b->send_lock);
+	return MASQUE_BIND_ERR_CONN;
 }
 
 /* --- Callbacks --- */
@@ -380,11 +473,24 @@ int masque_bind_on_state(masque_bind_t *b, masque_state_fn fn, void *ud) {
 	return 0;
 }
 
-/* --- Send (after handoff) --- */
+/* --- Send (active surface) --- */
 
 int bind_send_to_face(masque_bind_t *b, uint8_t msg_type,
                       const char *name, uint8_t type, const void *val) {
-	if (!b || !b->face_conn) return MASQUE_BIND_ERR_CONN;
+	if (!b || b->active_surface_idx < 0 || b->active_surface_idx >= b->surface_count)
+		return MASQUE_BIND_ERR_CONN;
+
+	bind_surface_t *s = &b->surfaces[b->active_surface_idx];
+	if (!s->face_conn) return MASQUE_BIND_ERR_CONN;
+
+	return bind_send_to_surface(b, s->surface_id, msg_type, name, type, val);
+}
+
+int bind_send_to_surface(masque_bind_t *b, uint16_t surface_id,
+                         uint8_t msg_type, const char *name,
+                         uint8_t type, const void *val) {
+	bind_surface_t *s = b ? bind_surface_find(b, surface_id) : NULL;
+	if (!s || !s->face_conn) return MASQUE_BIND_ERR_CONN;
 
 	uint32_t extra_len = 0;
 	uint8_t *extra = NULL;
@@ -396,15 +502,27 @@ int bind_send_to_face(masque_bind_t *b, uint8_t msg_type,
 	}
 
 	uint32_t msg_len = 0;
-	uint8_t *msg = bind_build_msg(msg_type, b->surface_id, extra, extra_len, &msg_len);
+	uint8_t *msg = bind_build_msg(msg_type, surface_id, extra, extra_len, &msg_len);
 	free(extra);
 	if (!msg) return MASQUE_BIND_ERR_NOMEM;
 
-	pthread_mutex_lock(&b->send_lock);
-	int rc = ipc_client_send(b->face_conn, msg, msg_len);
-	pthread_mutex_unlock(&b->send_lock);
+	if (b) pthread_mutex_lock(&b->send_lock);
+	int rc = ipc_client_send(s->face_conn, msg, msg_len);
+	if (b) pthread_mutex_unlock(&b->send_lock);
 	free(msg);
 	return rc == 0 ? 0 : MASQUE_BIND_ERR_SEND;
+}
+
+int masque_bind_send_signal_to(masque_bind_t *b, uint16_t surface_id,
+                               const char *name, uint8_t type, const void *val) {
+	return bind_send_to_surface(b, surface_id, MSG_FACE_SIGNAL, name, type, val);
+}
+
+int masque_bind_send_var_to(masque_bind_t *b, uint16_t surface_id,
+                            const char *name, uint8_t type, const void *val) {
+	bind_surface_t *s = b ? bind_surface_find(b, surface_id) : NULL;
+	if (s) bind_var_cache_update(s, name, type, val);
+	return bind_send_to_surface(b, surface_id, MSG_FACE_VAR, name, type, val);
 }
 
 int masque_bind_send_signal(masque_bind_t *b, const char *name,
@@ -414,7 +532,11 @@ int masque_bind_send_signal(masque_bind_t *b, const char *name,
 
 int masque_bind_send_var(masque_bind_t *b, const char *name,
                          uint8_t type, const void *val) {
-	bind_var_cache_update(b, name, type, val);
+	if (!b || b->active_surface_idx < 0 || b->active_surface_idx >= b->surface_count)
+		return MASQUE_BIND_ERR_CONN;
+
+	bind_surface_t *s = &b->surfaces[b->active_surface_idx];
+	bind_var_cache_update(s, name, type, val);
 	return bind_send_to_face(b, MSG_FACE_VAR, name, type, val);
 }
 
@@ -453,6 +575,18 @@ int masque_bind_send_var_bool(masque_bind_t *b, const char *name, int val) {
 	return masque_bind_send_var(b, name, TAG_BOOL, &bv);
 }
 
+/* --- Typed convenience wrappers — specific surface --- */
+
+int masque_bind_send_signal_string_to(masque_bind_t *b, uint16_t surface_id,
+                                      const char *name, const char *val) {
+	return masque_bind_send_signal_to(b, surface_id, name, TAG_STRING, val);
+}
+
+int masque_bind_send_var_string_to(masque_bind_t *b, uint16_t surface_id,
+                                   const char *name, const char *val) {
+	return masque_bind_send_var_to(b, surface_id, name, TAG_STRING, val);
+}
+
 /* --- Shutdown request (for testing harness) --- */
 
 int masque_bind_send_shutdown(masque_bind_t *b) {
@@ -474,17 +608,19 @@ int masque_bind_send_shutdown(masque_bind_t *b) {
 int masque_bind_poll(masque_bind_t *b, int timeout_ms) {
 	if (!b || !b->conn) return MASQUE_BIND_ERR_CONN;
 
-	struct pollfd fds[2];
+	struct pollfd fds[1 + BIND_MAX_SURFACES];
 	int nfds = 0;
 
 	fds[nfds].fd = ipc_client_get_event_fd(b->conn);
 	fds[nfds].events = POLLIN;
 	nfds++;
 
-	if (b->face_conn) {
-		fds[nfds].fd = ipc_client_get_event_fd(b->face_conn);
-		fds[nfds].events = POLLIN;
-		nfds++;
+	for (int i = 0; i < b->surface_count; i++) {
+		if (b->surfaces[i].face_conn) {
+			fds[nfds].fd = ipc_client_get_event_fd(b->surfaces[i].face_conn);
+			fds[nfds].events = POLLIN;
+			nfds++;
+		}
 	}
 
 	int n = poll(fds, nfds, timeout_ms);
@@ -496,7 +632,6 @@ int masque_bind_poll(masque_bind_t *b, int timeout_ms) {
 
 	int result = 0;
 
-	/* recv_lock protects dispatch and state changes */
 	pthread_mutex_lock(&b->recv_lock);
 
 	if (fds[0].revents & (POLLIN | POLLHUP | POLLERR)) {
@@ -504,9 +639,18 @@ int masque_bind_poll(masque_bind_t *b, int timeout_ms) {
 		if (rc < 0) result = rc;
 	}
 
-	if (nfds > 1 && (fds[1].revents & (POLLIN | POLLHUP | POLLERR))) {
-		int rc = bind_recv_one(b, b->face_conn);
-		if (rc < 0) result = rc;
+	for (int i = 1; i < nfds; i++) {
+		if (fds[i].revents & (POLLIN | POLLHUP | POLLERR)) {
+			/* Find which surface this fd belongs to */
+			for (int j = 0; j < b->surface_count; j++) {
+				if (b->surfaces[j].face_conn &&
+				    ipc_client_get_event_fd(b->surfaces[j].face_conn) == fds[i].fd) {
+					int rc = bind_recv_one(b, b->surfaces[j].face_conn);
+					if (rc < 0) result = rc;
+					break;
+				}
+			}
+		}
 	}
 
 	pthread_mutex_unlock(&b->recv_lock);
@@ -534,13 +678,15 @@ int masque_bind_drain(masque_bind_t *b) {
 			more = 1;
 		}
 
-		if (b->face_conn) {
-			struct pollfd pfd2 = { .fd = ipc_client_get_event_fd(b->face_conn), .events = POLLIN };
-			while (poll(&pfd2, 1, 0) > 0) {
-				int rc = bind_recv_one(b, b->face_conn);
-				if (rc < 0) { pthread_mutex_unlock(&b->recv_lock); return rc; }
-				count++;
-				more = 1;
+		for (int i = 0; i < b->surface_count; i++) {
+			if (b->surfaces[i].face_conn) {
+				struct pollfd pfd2 = { .fd = ipc_client_get_event_fd(b->surfaces[i].face_conn), .events = POLLIN };
+				while (poll(&pfd2, 1, 0) > 0) {
+					int rc = bind_recv_one(b, b->surfaces[i].face_conn);
+					if (rc < 0) { pthread_mutex_unlock(&b->recv_lock); return rc; }
+					count++;
+					more = 1;
+				}
 			}
 		}
 	}

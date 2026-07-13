@@ -27,11 +27,10 @@ static void dispatch_signal(masque_bind_t *b, uint16_t surface_id,
 	const void *val = &payload[off];
 	uint16_t val_len = payload_len - off;
 
-	log_info("SIGNAL_IN: bind received signal='%s' type=%d val_len=%d surface=%u", name, type, val_len, surface_id);
+	log_info("SIGNAL_IN: signal='%s' type=%d val_len=%d surface=%u", name, type, val_len, surface_id);
 
 	for (int i = 0; i < b->signal_count; i++) {
 		if (strcmp(b->signals[i].name, name) == 0) {
-			log_info("SIGNAL_IN: dispatching to handler for '%s'", name);
 			b->signals[i].fn(b, surface_id, name, type, val, val_len,
 			                 b->signals[i].ud);
 			return;
@@ -83,10 +82,6 @@ static void dispatch_var(masque_bind_t *b, uint16_t surface_id,
 
 static int auto_connect_face(masque_bind_t *b, uint16_t surface_id,
                              const uint8_t *payload, uint16_t payload_len) {
-	pthread_mutex_lock(&b->send_lock);
-	b->surface_id = surface_id;
-	pthread_mutex_unlock(&b->send_lock);
-
 	if (payload_len < 2) {
 		log_error("bind: OK_SURFACE payload too short: %u", payload_len);
 		return MASQUE_BIND_ERR_PROTO;
@@ -112,21 +107,30 @@ static int auto_connect_face(masque_bind_t *b, uint16_t surface_id,
 
 	log_info("bind: OK_SURFACE surface=%u uri='%s'", surface_id, uri);
 
-	ipc_client_t *new_conn = ipc_client_connect(uri);
+	ipc_client_t *face_conn = ipc_client_connect(uri);
 	free(uri);
 
-	if (!new_conn) {
+	if (!face_conn) {
 		log_error("bind: failed to connect to FACE");
 		return MASQUE_BIND_ERR_CONN;
 	}
 
 	pthread_mutex_lock(&b->send_lock);
-	if (b->face_conn) ipc_client_destroy(b->face_conn);
-	b->face_conn = new_conn;
+	bind_surface_add(b, surface_id, face_conn);
+	/* Set as active surface if first one */
+	if (b->active_surface_idx < 0) {
+		for (int i = 0; i < b->surface_count; i++) {
+			if (b->surfaces[i].surface_id == surface_id) {
+				b->active_surface_idx = i;
+				break;
+			}
+		}
+	}
 	b->state = BIND_RUNNING;
 	pthread_mutex_unlock(&b->send_lock);
 
-	log_info("bind: connected to FACE, surface=%u", surface_id);
+	log_info("bind: connected to FACE, surface=%u (total surfaces: %d)",
+	         surface_id, b->surface_count);
 	return 0;
 }
 
@@ -166,10 +170,9 @@ int bind_recv_one(masque_bind_t *b, ipc_client_t *src) {
 				log_debug("bind: OK_GET_READY, session=%u", b->session_id);
 			}
 			break;
-		case MSG_OK_SURFACE: {
-				result = auto_connect_face(b, msg_surface_id, payload, payload_len);
-				break;
-			}
+		case MSG_OK_SURFACE:
+			result = auto_connect_face(b, msg_surface_id, payload, payload_len);
+			break;
 		case MSG_FACE_CRASHED:
 			b->state = BIND_DEAD;
 			if (b->on_face_crashed)
@@ -184,7 +187,7 @@ int bind_recv_one(masque_bind_t *b, ipc_client_t *src) {
 				memcpy(uri, payload + 2, uri_len);
 				uri[uri_len] = '\0';
 
-				log_info("bind: MSG_RECONNECT uri='%s'", uri);
+				log_info("bind: MSG_RECONNECT surface=%u uri='%s'", msg_surface_id, uri);
 
 				ipc_client_t *new_conn = ipc_client_connect(uri);
 				free(uri);
@@ -195,12 +198,20 @@ int bind_recv_one(masque_bind_t *b, ipc_client_t *src) {
 				}
 
 				pthread_mutex_lock(&b->send_lock);
-				if (b->face_conn) ipc_client_destroy(b->face_conn);
-				b->face_conn = new_conn;
+				bind_surface_t *s = bind_surface_find(b, msg_surface_id);
+				if (s) {
+					if (s->face_conn) ipc_client_destroy(s->face_conn);
+					s->face_conn = new_conn;
+				} else {
+					bind_surface_add(b, msg_surface_id, new_conn);
+				}
 				pthread_mutex_unlock(&b->send_lock);
 
-				bind_var_cache_replay(b);
-				log_info("bind: RECONNECT complete");
+				/* Replay only this surface's var cache */
+				s = bind_surface_find(b, msg_surface_id);
+				if (s) bind_var_cache_replay(s);
+
+				log_info("bind: RECONNECT complete for surface %u", msg_surface_id);
 			}
 			break;
 		case MSG_CMD_ACK:
