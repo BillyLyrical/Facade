@@ -172,21 +172,37 @@ them by name. No filesystem access needed.
 
 ## Implementation
 
+### Parser Integration
+
+Inline macros are expanded during Pass 1. The parser handles everything:
+
+1. `Macro[...]` blocks are consumed by `parse_macro_definition()` in `macro_parse.c`
+2. Layout body is parsed into a temporary tree via tree-swap technique
+3. AST is serialized and registered in file-scoped `MacroRegistry`
+4. Unknown widget names trigger `macro_registry_lookup()` → expansion
+5. Expanded tree is appended to main tree with remapped indices
+
+The `~` concatenation operator is handled by `parse_property()`. The `$param`
+syntax is handled by `parse_value()` — stored as `"$name"` string, substituted
+during expansion.
+
 ### Modules
 
 | File | Purpose |
 |------|---------|
+| `parser.c` | Core parser — includes scanner.c and macro_parse.c |
+| `macro_parse.c` | `parse_macro_definition`, `expand_macro_call` — `#include`d into parser.c |
 | `macro_serialize.c` | Serialize/deserialize AST fragments for DB storage (native layout) |
 | `macro_registry.c` | Store/retrieve macro definitions by name |
-| `macro_expand.c` | Clone AST, substitute `$param` references, splice into tree |
+| `macro_expand.c` | Clone AST, substitute `$param` references |
 
 ### Expansion Pipeline
 
-1. Parser encounters unknown widget name → checks macro registry
-2. Registry lookup: file-scoped → DB → error
-3. `macro_expand()`: deserialize cached AST, substitute `$param` values
-4. `macro_splice()`: remap indices, replace call node with expanded tree
-5. Cycle detection: push/pop name on expansion stack
+1. Parser encounters `Macro[...]` → registers in file-scoped registry
+2. Parser encounters unknown widget name → checks registry
+3. `expand_macro_call()`: deserialize → clone → substitute → append → remap
+4. Cycle detection: push/pop name on expansion stack (max depth 32)
+5. Ownership transfer: strings move to main tree, expanded tree freed without freeing them
 
 ### What Doesn't Change
 

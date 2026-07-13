@@ -40,7 +40,8 @@ All in `masque/src/parse/`. Headers are internal.
 |------|---------|
 | `parser.h` | Types: MasqueTree, MasqueNode, MasqueProperty, MasqueValue, MasqueStream, MasqueErrorList, MacroDef, MacroRegistry |
 | `scanner.c` | Character scanner with line/col tracking — `#include`d into parser.c |
-| `parser.c` | Pass 1: recursive descent parser → flat-array AST |
+| `parser.c` | Pass 1: recursive descent parser → flat-array AST (includes scanner.c, macro_parse.c) |
+| `macro_parse.c` | Macro definition parsing + expansion — `#include`d into parser.c |
 | `validate.c` | Pass 2: semantic validation (uses generated allowed_props.h) |
 | `allowed_props.h` | Generated: bitmap schema of allowed properties per widget |
 | `emitter.c` | Pass 3: binary wire format emission |
@@ -59,7 +60,7 @@ Generated at build time (not checked in):
 
 ## Architecture
 
-### Pass 1 — Parse (`parser.c`)
+### Pass 1 — Parse (`parser.c` + `macro_parse.c`)
 
 Recursive descent, LL(1). First character decides what comes next:
 
@@ -68,10 +69,25 @@ Recursive descent, LL(1). First character decides what comes next:
 | Uppercase | Widget name → `[` |
 | Lowercase | Property name → `(` |
 | `@` | i18n key reference |
+| `$` | Macro param reference (stored as `"$name"` string) |
 | `]` | End of widget |
 | `#` | Comment (skip to EOL) |
 
 **Scanner** (`scanner.c`, 42 lines): `scanner_init`, `scanner_peek`, `scanner_advance`, `scanner_skip_ws`. Tracks `pos`, `line`, `col`.
+
+**Inline macro expansion** (`macro_parse.c`): During parsing, `Macro[...]` blocks
+are consumed, their Layout body parsed into a temporary tree, serialized, and
+registered in a file-scoped `MacroRegistry`. When an unknown widget name matches
+a registered macro, the parser expands it inline: deserialize cached AST,
+substitute `$param` values, remap indices, append to main tree.
+
+**`~` concatenation**: `parse_property` handles the `~` operator for joining
+strings and `$param` references. `"Track " ~ $num` becomes `"Track $num"` in
+the AST. Concatenation is purely textual.
+
+**`$param` values**: `$name` is a valid value in any property. Stored as a
+string `"$name"`. During macro expansion, `$param` references are substituted
+with actual values.
 
 **AST** — flat arrays, no pointer chasing:
 - `MasqueNode[]` — opcode, node_id, prop_start/prop_count, child_start/child_count, source location
@@ -135,28 +151,30 @@ Value encoding:
 
 `Blueprint` widget is compile-time only — emitter skips it, emits its children directly.
 
-### Macro Expansion
+### Macro Expansion (during parse)
 
-Three modules handle compile-time macro expansion (opcode -2). Macros
-are expanded into standard primitives before validation and emission —
-facades never see them.
+Inline macro expansion happens during Pass 1. Four modules handle it:
+
+**macro_parse.c** — `#include`d into parser.c. Contains:
+- `parse_macro_definition()`: parses `Macro[...]` blocks, extracts name/params/Layout,
+  serializes Layout body, registers in file-scoped registry
+- `expand_macro_call()`: deserializes cached AST, substitutes `$param` values,
+  appends expanded tree to main tree with remapped indices
 
 **macro_serialize.c** — Serialize/deserialize AST fragments for DB storage.
-Native struct layout, no byte-order conversion (same machine). Serializes
-`MasqueNode[]`, `MasqueProperty[]` (with inline string data), and `uint32_t[]`
-children into a flat byte buffer.
+Native struct layout, no byte-order conversion (same machine).
 
 **macro_registry.c** — Store and retrieve macro definitions by name.
-Each `MacroDef` holds the macro name, param names, and a serialized AST
-fragment. Lookup priority: file-scoped macros → DB macros.
+Each `MacroDef` holds the macro name, param names, and a serialized AST fragment.
 
-**macro_expand.c** — Expand a macro call:
-1. Deserialize the cached AST fragment
-2. Clone it (so substitution doesn't mutate the cache)
-3. Substitute `$param` references in string values
-4. `macro_splice()`: remap indices, replace call node with expanded tree
+**macro_expand.c** — Clone AST, substitute `$param` references in string values.
 
-Cycle detection via expansion stack (max depth 32).
+**Expansion flow**:
+1. Parser encounters `Macro[...]` → `parse_macro_definition()` registers it
+2. Parser encounters unknown widget name → `macro_registry_lookup()` finds it
+3. `expand_macro_call()`: deserialize → clone → substitute → append → remap
+4. Cycle detection via expansion stack (max depth 32)
+5. Ownership transfer: string pointers move to main tree, expanded tree freed without freeing strings
 
 See `masque/doc/macro.md` for the full specification.
 

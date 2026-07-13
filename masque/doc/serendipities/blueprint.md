@@ -197,19 +197,46 @@ the facade simple.
 ### Macros are AST-to-AST expansion
 
 Macro expansion doesn't re-parse text. The parser parses a macro's
-Layout body once, serializes the AST fragment to the DB, and on
-expansion clones the fragment and substitutes `$param` references
-directly in the AST.
+Layout body once, serializes the AST fragment, and on expansion clones
+the fragment and substitutes `$param` references directly in the AST.
 
 This means:
 - **No re-parsing** — the cached AST is cloned, not re-tokenized
 - **Flat output** — the expanded tree contains only standard primitives
 - **Index remapping** — splice adjusts node/prop/child indices
 - **Cycle detection** — expansion stack prevents infinite loops
+- **`~` concatenation** — `"Track " ~ $num` becomes `"Track $num"`
+- **`$param` values** — stored as strings, substituted during expansion
+- **Ownership transfer** — strings move to main tree, no double-free
 
 The macro name vanishes after expansion. The facade receives the
 same widget tree it would if the user had written the primitives
 by hand. Zero runtime overhead.
+
+### Blueprints compose via macros
+
+Macros give blueprints real composition. A repeated UI pattern becomes
+a one-liner:
+
+```
+Macro[
+    name(FontRow)
+    params(desc bind_name signal)
+    Layout[
+        Box[ orientation("horizontal")
+            Label[ text($desc) ]
+            Label[ text("--") Var[ bind($bind_name) ] ]
+            Button[ text("Select") onclick($signal) ]
+        ]
+    ]
+]
+
+FontRow[ desc("Sans-serif") bind_name("sel_sans") signal("pick_sans") ]
+FontRow[ desc("Serif")      bind_name("sel_serif") signal("pick_serif") ]
+```
+
+Nine rows become nine one-liners. The macro is file-scoped — local to
+that blueprint, not shared, not in the DB.
 
 ### The bracket syntax maps to everything
 
