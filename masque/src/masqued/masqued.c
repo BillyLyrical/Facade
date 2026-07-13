@@ -118,6 +118,8 @@ int masqued_handle_hello(masqued_t *m, int handle,
 int masqued_handle_register(masqued_t *m, int handle,
                             const uint8_t *payload, uint16_t len);
 int masqued_handle_quit(masqued_t *m, int handle);
+int masqued_handle_close_surface(masqued_t *m, int handle,
+                                  uint16_t surface_id);
 int masqued_handle_face_hello(masqued_t *m, int handle,
                                const uint8_t *payload, uint16_t len);
 int masqued_handle_face_ready(masqued_t *m, int handle,
@@ -304,6 +306,12 @@ int masqued_poll(masqued_t *m, int timeout_ms) {
 				case MSG_QUIT:
 					masqued_handle_quit(m, evt->client_handle);
 					break;
+				case MSG_CLOSE_SURFACE: {
+					uint16_t close_sid = unpack_u16(p + 1);
+					masqued_handle_close_surface(m, evt->client_handle,
+					                             close_sid);
+					break;
+				}
 				case MSG_SHUTDOWN:
 					log_info("SHUTDOWN: requested by client %d", evt->client_handle);
 					g_running = 0;

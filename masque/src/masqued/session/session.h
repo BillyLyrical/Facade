@@ -29,6 +29,8 @@ int masqued_handle_hello(masqued_t *m, int handle,
 int masqued_handle_register(masqued_t *m, int handle,
                             const uint8_t *payload, uint16_t len);
 int masqued_handle_quit(masqued_t *m, int handle);
+int masqued_handle_close_surface(masqued_t *m, int handle,
+                                  uint16_t surface_id);
 int masqued_handle_disconnect(masqued_t *m, int handle);
 
 /* FACE protocol handlers (face_handlers.c) */

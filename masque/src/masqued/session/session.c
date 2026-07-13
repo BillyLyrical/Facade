@@ -369,3 +369,43 @@ int masqued_handle_disconnect(masqued_t *m, int handle) {
 	session_free(s);
 	return 0;
 }
+
+/* --- CLOSE_SURFACE handler (app requests surface close) --- */
+
+int masqued_handle_close_surface(masqued_t *m, int handle,
+                                  uint16_t surface_id) {
+	if (!m) return -1;
+
+	masque_session_t *s = session_find_by_handle(m, handle);
+	if (!s) return 0;
+
+	masque_surface_t *surf = surface_find_by_session(s, surface_id);
+	if (!surf) {
+		log_warn("CLOSE_SURFACE: no surface %u in session %u", surface_id, s->id);
+		return 0;
+	}
+
+	log_info("CLOSE_SURFACE: session %u closing surface %u", s->id, surface_id);
+
+	/* Forward to face */
+	if (surf->face_idx != UINT32_MAX && surf->face_idx < m->face_count) {
+		masque_face_t *f = &m->faces[surf->face_idx];
+		if (f->face_pid > 0) {
+			msg_buf_t msg = msg_begin(MSG_CLOSE_SURFACE, surf->id);
+			msg_send(m->face_srv, f->face_handle, &msg);
+		}
+
+		if (f->ref_count > 0) f->ref_count--;
+
+		if (f->ref_count == 0 && f->face_pid > 0) {
+			log_info("CLOSE_SURFACE: killing FACE pid=%d (no more users)", f->face_pid);
+			kill(f->face_pid, SIGTERM);
+			free(f->face_type);
+			free(f->face_uri);
+			memset(f, 0, sizeof(*f));
+		}
+	}
+
+	surface_free(surf);
+	return 0;
+}
