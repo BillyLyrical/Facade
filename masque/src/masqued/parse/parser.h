@@ -82,7 +82,12 @@ MasqueTree *masque_parse(const char *source,
                          const char **err_msg, int *err_line, int *err_col);
 void        masque_tree_free(MasqueTree *tree);
 
-/* --- Pass 2: Validate --- */
+/* --- Pass 2: Macro Expansion --- */
+
+MasqueTree *masque_expand_macros(MasqueTree *tree,
+                                 const char **err_msg, int *err_line, int *err_col);
+
+/* --- Pass 3: Validate --- */
 
 typedef struct {
 	int         line;
@@ -122,6 +127,8 @@ MasqueStream masque_emit(MasqueTree *tree);
 void         masque_stream_free(MasqueStream stream);
 
 /* --- Macro serialization (AST fragments for DB storage) --- */
+
+/* WIDGET_UNRESOLVED (-5) is now in opcodes.h from the spec pipeline. */
 
 uint8_t   *macro_serialize(const MasqueTree *tree, uint32_t *out_size);
 MasqueTree *macro_deserialize(const uint8_t *data, uint32_t size);

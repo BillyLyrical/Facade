@@ -4,7 +4,7 @@ CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2
 SPEC_DIR = ../../../spec
 TOOLS_DIR = ../../../tools
 
-OBJS = parser.o validate.o emitter.o translate.o lookups.o macro_serialize.o macro_registry.o macro_expand.o
+OBJS = parser.o validate.o emitter.o translate.o lookups.o macro_serialize.o macro_registry.o macro_expand.o macro_expand_pass.o
 
 .PHONY: all clean gen
 
@@ -24,7 +24,7 @@ lookups.c: $(SPEC_DIR)/widgets.master $(SPEC_DIR)/properties.master
 
 # --- Compilation ---
 
-parser.o: parser.c scanner.c opcodes.h
+parser.o: parser.c scanner.c value_parse.c property_parse.c widget_parse.c opcodes.h parser.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 validate.o: validate.c opcodes.h
@@ -46,6 +46,9 @@ macro_registry.o: macro_registry.c parser.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 macro_expand.o: macro_expand.c parser.h
+	$(CC) $(CFLAGS) -c $< -o $@
+
+macro_expand_pass.o: macro_expand_pass.c parser.h opcodes.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:

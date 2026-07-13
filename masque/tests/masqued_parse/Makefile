@@ -2,7 +2,7 @@ CC      ?= gcc
 CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2
 PARSE_DIR ?= ../../src/masqued/parse
 
-MACRO_OBJS = $(PARSE_DIR)/macro_serialize.o $(PARSE_DIR)/macro_registry.o $(PARSE_DIR)/macro_expand.o
+MACRO_OBJS = $(PARSE_DIR)/macro_serialize.o $(PARSE_DIR)/macro_registry.o $(PARSE_DIR)/macro_expand.o $(PARSE_DIR)/macro_expand_pass.o
 PARSE_OBJS = $(PARSE_DIR)/parser.o $(PARSE_DIR)/validate.o $(PARSE_DIR)/emitter.o $(PARSE_DIR)/lookups.o $(MACRO_OBJS)
 
 .PHONY: all clean test

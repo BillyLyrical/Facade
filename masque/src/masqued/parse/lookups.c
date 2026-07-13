@@ -61,6 +61,7 @@ int32_t masque_lookup_widget(const char *str, size_t len) {
 
         case 10:
             if (strncmp(str, "FilePicker", 10) == 0) return WIDGET_FILEPICKER;
+            if (strncmp(str, "Unresolved", 10) == 0) return WIDGET_UNRESOLVED;
         break;
 
         case 11:

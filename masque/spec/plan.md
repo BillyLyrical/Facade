@@ -281,8 +281,8 @@ by reading specs, which defeats the purpose of documentation.
 
 | Namespace | Positive | Negative | Zero |
 |-----------|----------|----------|------|
-| Widgets | Runtime (Facade sees) | Meta/compile-time (Blueprint, Macro, Translate) | Terminator |
-| Properties | Runtime | Metadata (version, author, language, translate_key, etc.) | Terminator |
+| Widgets | Runtime (Facade sees) | Meta/compile-time (Blueprint, Macro, Translate, Layout, Unresolved) | Terminator |
+| Properties | Runtime | Metadata (version, author, language, translate_key, params, etc.) | Terminator |
 | Value tags | Literal types (1-4) | Var binding types (-1 to -4) | End |
 
 ### Meta Widgets & Properties
@@ -291,6 +291,8 @@ Meta widgets (negative opcodes) are compile-time directives:
 - **Blueprint** (-1): metadata container for .masque files
 - **Macro** (-2): inline expansion at parse time
 - **Translate** (-3): i18n translation key-value entries
+- **Layout** (-4): container for macro body content
+- **Unresolved** (-5): placeholder for unknown widget names, resolved by macro expansion pass
 
 Meta properties (negative opcodes) are metadata:
 - **version** (-1), **author** (-2), **language** (-3), etc.

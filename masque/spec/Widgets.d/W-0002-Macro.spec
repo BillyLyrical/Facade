@@ -15,6 +15,7 @@ standard primitives at parse time. The facade never sees Macro nodes.
 - **Parser only**: The emitter skips Macro entirely. It never reaches the facade.
 - **Expansion template**: Contains a name, parameter list, and Layout body.
 - **Not in emitted tree**: After expansion, Macro is replaced by its expanded children.
+- **Expansion is a separate pass**: The expansion pass (`macro_expand_pass.c`) walks the AST after parse, collects Macro definitions, then resolves Unresolved nodes against them.
 
 ### Properties
 

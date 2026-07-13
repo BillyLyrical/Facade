@@ -28,9 +28,14 @@ static void test_unknown_widget(void) {
     const char *err;
     int line, col;
     MasqueTree *t = try_parse("Bogus[ text(\"hi\") ]", &err, &line, &col);
-    ASSERT(t == NULL, "reject unknown widget");
-    ASSERT(err != NULL, "error message set");
-    if (err) ASSERT(strcmp(err, "unknown widget") == 0, "error is 'unknown widget'");
+    ASSERT(t != NULL, "parse succeeds (unknown widget → unresolved)");
+    if (t) {
+        /* Parse produces WIDGET_UNRESOLVED; expansion should catch it */
+        MasqueTree *expanded = masque_expand_macros(t, &err, &line, &col);
+        ASSERT(expanded == NULL, "expand fails on unknown widget");
+        ASSERT(err != NULL, "error message set");
+        masque_tree_free(t);
+    }
 }
 
 static void test_unknown_property(void) {

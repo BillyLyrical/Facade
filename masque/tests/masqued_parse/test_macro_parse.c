@@ -1,5 +1,5 @@
 /* test_macro_parse.c */
-/* Tests for inline macro parsing and expansion */
+/* Tests for inline macro parsing and expansion (multi-pass) */
 
 #define _POSIX_C_SOURCE 200809L
 #include "../../src/masqued/parse/parser.h"
@@ -30,6 +30,20 @@ static const MasqueProperty *find_prop(const MasqueTree *t, uint32_t node_idx, i
 	return NULL;
 }
 
+/* Helper: parse + expand macros */
+static MasqueTree *parse_and_expand(const char *src, const char **err) {
+	int line, col;
+	MasqueTree *t = masque_parse(src, err, &line, &col);
+	if (!t) return NULL;
+
+	MasqueTree *expanded = masque_expand_macros(t, err, &line, &col);
+	if (!expanded) {
+		masque_tree_free(t);
+		return NULL;
+	}
+	return expanded;
+}
+
 /* Test: simple inline macro with one param */
 static void test_inline_macro_simple(void) {
 	log_debug("test_inline_macro_simple...");
@@ -47,16 +61,11 @@ static void test_inline_macro_simple(void) {
 		"]";
 
 	const char *err;
-	int line, col;
-	MasqueTree *t = masque_parse(src, &err, &line, &col);
-	ASSERT(t != NULL, "parse inline macro");
-	if (!t) { log_error("  err: %s at %d:%d", err, line, col); return; }
+	MasqueTree *t = parse_and_expand(src, &err);
+	ASSERT(t != NULL, "parse+expand inline macro");
+	if (!t) { log_error("  err: %s", err); return; }
 
-	/* Window should have children: Macro (meta) + expanded Greeting */
-	MasqueNode *win = &t->nodes[t->root_idx];
-	ASSERT(win->opcode == WIDGET_WINDOW, "root is Window");
-
-	/* Find the expanded Label — it should be a child of Window */
+	/* Find the expanded Label with text "Hello" */
 	int found_label = 0;
 	for (uint32_t i = 0; i < t->node_count; i++) {
 		if (t->nodes[i].opcode == WIDGET_LABEL) {
@@ -94,17 +103,15 @@ static void test_inline_macro_multi_param(void) {
 		"]";
 
 	const char *err;
-	int line, col;
-	MasqueTree *t = masque_parse(src, &err, &line, &col);
-	ASSERT(t != NULL, "parse multi-param macro");
-	if (!t) { log_error("  err: %s at %d:%d", err, line, col); return; }
+	MasqueTree *t = parse_and_expand(src, &err);
+	ASSERT(t != NULL, "parse+expand multi-param macro");
+	if (!t) { log_error("  err: %s", err); return; }
 
-	/* Find expanded Box */
+	/* Find expanded Box with 3 children */
 	int found_box = 0;
 	for (uint32_t i = 0; i < t->node_count; i++) {
 		if (t->nodes[i].opcode == WIDGET_BOX) {
 			found_box = 1;
-			/* Check it has 3 children */
 			ASSERT(t->nodes[i].child_count == 3, "Box has 3 children");
 			break;
 		}
@@ -147,10 +154,9 @@ static void test_inline_macro_reuse(void) {
 		"]";
 
 	const char *err;
-	int line, col;
-	MasqueTree *t = masque_parse(src, &err, &line, &col);
-	ASSERT(t != NULL, "parse macro reuse");
-	if (!t) { log_error("  err: %s at %d:%d", err, line, col); return; }
+	MasqueTree *t = parse_and_expand(src, &err);
+	ASSERT(t != NULL, "parse+expand macro reuse");
+	if (!t) { log_error("  err: %s", err); return; }
 
 	/* Count expanded Labels */
 	int label_count = 0;
@@ -183,10 +189,9 @@ static void test_inline_macro_concat(void) {
 		"]";
 
 	const char *err;
-	int line, col;
-	MasqueTree *t = masque_parse(src, &err, &line, &col);
-	ASSERT(t != NULL, "parse macro with concat");
-	if (!t) { log_error("  err: %s at %d:%d", err, line, col); return; }
+	MasqueTree *t = parse_and_expand(src, &err);
+	ASSERT(t != NULL, "parse+expand macro with concat");
+	if (!t) { log_error("  err: %s", err); return; }
 
 	/* Find Label with text "Track 1" */
 	int found_track1 = 0;
@@ -226,8 +231,7 @@ static void test_no_macros(void) {
 
 	const char *src = "Window[ title(\"Test\") Label[ text(\"Hello\") ] ]";
 	const char *err;
-	int line, col;
-	MasqueTree *t = masque_parse(src, &err, &line, &col);
+	MasqueTree *t = parse_and_expand(src, &err);
 	ASSERT(t != NULL, "parse without macros");
 	if (!t) return;
 
@@ -235,7 +239,7 @@ static void test_no_macros(void) {
 	masque_tree_free(t);
 }
 
-/* Test: unknown widget without macro → error */
+/* Test: unknown widget without macro → error from expansion pass */
 static void test_unknown_widget_error(void) {
 	log_debug("test_unknown_widget_error...");
 
@@ -243,8 +247,15 @@ static void test_unknown_widget_error(void) {
 	const char *err;
 	int line, col;
 	MasqueTree *t = masque_parse(src, &err, &line, &col);
-	ASSERT(t == NULL, "unknown widget fails");
+	ASSERT(t != NULL, "parse succeeds (unknown widgets allowed)");
+	if (!t) return;
+
+	/* Expand should fail on unknown widget */
+	MasqueTree *expanded = masque_expand_macros(t, &err, &line, &col);
+	ASSERT(expanded == NULL, "expand fails on unknown widget");
 	ASSERT(err != NULL, "error message set");
+
+	masque_tree_free(t);
 }
 
 /* Test: macro with @key translation references */
@@ -264,10 +275,9 @@ static void test_inline_macro_translation_keys(void) {
 		"]";
 
 	const char *err;
-	int line, col;
-	MasqueTree *t = masque_parse(src, &err, &line, &col);
-	ASSERT(t != NULL, "parse macro with @key");
-	if (!t) { log_error("  err: %s at %d:%d", err, line, col); return; }
+	MasqueTree *t = parse_and_expand(src, &err);
+	ASSERT(t != NULL, "parse+expand macro with @key");
+	if (!t) { log_error("  err: %s", err); return; }
 
 	/* Find Label with text "@greeting" */
 	int found = 0;

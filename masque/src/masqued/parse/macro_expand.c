@@ -113,47 +113,6 @@ static MasqueValue clone_value(const MasqueValue *src) {
 	return dst;
 }
 
-/* Deep-clone a tree. Returns a new heap-allocated tree. Caller frees. */
-static MasqueTree *clone_tree(const MasqueTree *src) {
-	if (!src) return NULL;
-
-	MasqueTree *dst = calloc(1, sizeof(MasqueTree));
-	if (!dst) return NULL;
-
-	/* Nodes */
-	if (src->node_count > 0) {
-		dst->nodes = malloc(src->node_count * sizeof(MasqueNode));
-		if (!dst->nodes) { masque_tree_free(dst); return NULL; }
-		memcpy(dst->nodes, src->nodes, src->node_count * sizeof(MasqueNode));
-	}
-	dst->node_count = src->node_count;
-	dst->node_cap = src->node_cap;
-
-	/* Children */
-	if (src->child_count > 0) {
-		dst->children = malloc(src->child_count * sizeof(uint32_t));
-		if (!dst->children) { masque_tree_free(dst); return NULL; }
-		memcpy(dst->children, src->children, src->child_count * sizeof(uint32_t));
-	}
-	dst->child_count = src->child_count;
-	dst->child_cap = src->child_cap;
-
-	/* Properties */
-	if (src->prop_count > 0) {
-		dst->props = malloc(src->prop_count * sizeof(MasqueProperty));
-		if (!dst->props) { masque_tree_free(dst); return NULL; }
-		for (uint32_t i = 0; i < src->prop_count; i++) {
-			dst->props[i] = src->props[i];
-			dst->props[i].val = clone_value(&src->props[i].val);
-		}
-	}
-	dst->prop_count = src->prop_count;
-	dst->prop_cap = src->prop_cap;
-
-	dst->root_idx = src->root_idx;
-	return dst;
-}
-
 /* --- Param substitution in AST --- */
 
 /* Walk the cloned tree and substitute $param references in string values. */

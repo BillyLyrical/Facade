@@ -19,6 +19,7 @@
 #define PROP_BITMAP_BITS   63
 
 static const uint64_t allowed_bits[][PROP_BITMAP_WORDS] = {
+	/*  -5 = Unresolved           */ { 0x0000000000000801ULL },
 	/*  -4 = Layout               */ { 0x0000000000000000ULL },
 	/*  -3 = Translate            */ { 0x0000000000000002ULL },
 	/*  -2 = Macro                */ { 0x0000000000000801ULL },
@@ -57,7 +58,7 @@ static const uint64_t allowed_bits[][PROP_BITMAP_WORDS] = {
 	/*  31 = Dialog               */ { 0x0000000000876800ULL },
 };
 
-#define WIDGET_SCHEMA_MIN -4
+#define WIDGET_SCHEMA_MIN -5
 #define WIDGET_SCHEMA_MAX 31
 #define WIDGET_SCHEMA_COUNT (sizeof(allowed_bits) / sizeof(allowed_bits[0]))
 

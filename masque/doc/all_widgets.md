@@ -31,6 +31,7 @@ The facade never sees them.
 | -2 | Macro | Inline expansion at parse time. Expands into standard primitives. Does not exist at emission. |
 | -3 | Translate | Emitter strips it entirely. @key properties collected by translate pass, not emitted. |
 | -4 | Layout | Container for macro body. Emitter skips it, emits children directly. |
+| -5 | Unresolved | Placeholder for unknown widget names. Parser produces these; expansion pass resolves them to real widgets or errors. |
 
 ## Meta Properties (negative opcodes, parser-only)
 

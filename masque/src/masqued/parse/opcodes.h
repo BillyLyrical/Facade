@@ -9,6 +9,7 @@
 #define WIDGET_MACRO                     -2
 #define WIDGET_TRANSLATE                 -3
 #define WIDGET_LAYOUT                    -4
+#define WIDGET_UNRESOLVED                -5
 #define WIDGET_END                       0
 #define WIDGET_ERROR                     1
 #define WIDGET_APP                       2

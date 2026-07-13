@@ -2,7 +2,11 @@
 
 ## Overview
 
-Four-pass pipeline: parse `.masque` text into a flat-array AST, validate structure, translate i18n keys, and emit a compact binary stream.
+Five-pass pipeline: parse `.masque` text into a flat-array AST, expand macros, validate structure, translate i18n keys, and emit a compact binary stream.
+
+```
+Parse → Macro Expand → Validate → Translate → Emit
+```
 
 Internal library — only `masqued` consumes it. No shared lib, no public install.
 
@@ -14,17 +18,21 @@ Masque uses negative opcodes for compile-time directives:
 - Blueprint (-1): metadata container — emitter skips it, emits its children
 - Macro (-2): inline expansion at parse time — doesn't exist at emission
 - Translate (-3): i18n translation entries — emitter strips entirely
+- Layout (-4): container for macro body content — emitter skips, emits children
+- Unresolved (-5): placeholder for unknown widget names — resolved by expansion pass
 
 **Meta properties** (negative opcodes): metadata on specific meta widgets
 - Blueprint properties: version (-1), author (-2), language (-3), url (-5), source (-6), date (-7), description (-8)
 - Translate properties: translate_key (-9)
+- Macro/Unresolved properties: params (-10)
 - NOT allowed on runtime widgets — validator rejects them
 
 **Pipeline behaviour**:
-1. Parse creates AST with both runtime and meta nodes
-2. Validate checks properties against generated bitmap schema (allowed_props.h)
-3. Translate finds Translate blocks, collects @key entries, replaces references
-4. Emit strips all negative opcodes, writes only runtime widgets/properties
+1. Parse creates AST with runtime nodes, WIDGET_MACRO, and WIDGET_UNRESOLVED nodes
+2. Macro expand resolves Unresolved nodes against registered macros
+3. Validate checks properties against generated bitmap schema (allowed_props.h)
+4. Translate finds Translate blocks, collects @key entries, replaces references
+5. Emit strips all negative opcodes, writes only runtime widgets/properties
 
 **Wire format encoding**: properties are negated on the wire (`-prop->opcode`),
 so sign distinguishes widgets (positive) from properties (negative). This is
@@ -32,24 +40,22 @@ separate from the basic opcode encoding where sign distinguishes meta from runti
 
 ## Files
 
-## Files to Create
-
-All in `masque/src/parse/`. Headers are internal.
-
 | File | Purpose |
 |------|---------|
 | `parser.h` | Types: MasqueTree, MasqueNode, MasqueProperty, MasqueValue, MasqueStream, MasqueErrorList, MacroDef, MacroRegistry |
 | `scanner.c` | Character scanner with line/col tracking — `#include`d into parser.c |
-| `parser.c` | Pass 1: recursive descent parser → flat-array AST (includes scanner.c, macro_parse.c) |
-| `macro_parse.c` | Macro definition parsing + expansion — `#include`d into parser.c |
-| `validate.c` | Pass 2: semantic validation (uses generated allowed_props.h) |
+| `parser.c` | Thin orchestrator (~160 lines): context, error, tree growth, public API |
+| `value_parse.c` | Value parsing: strings, numbers, bools, @key, $param, Var — `#include`d into parser.c |
+| `property_parse.c` | Property parsing with ~concat — `#include`d into parser.c |
+| `widget_parse.c` | Widget parsing, produces WIDGET_UNRESOLVED for unknown names — `#include`d into parser.c |
+| `macro_expand_pass.c` | Pass 2: walks AST, collects macros, expands unresolved nodes (separate compilation unit) |
+| `validate.c` | Pass 3: semantic validation (uses generated allowed_props.h) |
 | `allowed_props.h` | Generated: bitmap schema of allowed properties per widget |
-| `emitter.c` | Pass 3: binary wire format emission |
+| `emitter.c` | Pass 4: binary wire format emission |
 | `translate.c` | i18n translation pass (between validate and emit) |
 | `macro_serialize.c` | Serialize/deserialize AST fragments for DB storage (native layout) |
 | `macro_registry.c` | Store/retrieve macro definitions by name |
 | `macro_expand.c` | Clone AST, substitute `$param` references, splice into tree |
-| `test_parse.c` | Test driver: parse → validate → emit → hexdump |
 
 Generated at build time (not checked in):
 
@@ -60,9 +66,11 @@ Generated at build time (not checked in):
 
 ## Architecture
 
-### Pass 1 — Parse (`parser.c` + `macro_parse.c`)
+### Pass 1 — Parse (`parser.c` + included modules)
 
-Recursive descent, LL(1). First character decides what comes next:
+Recursive descent, LL(1). Parser is a thin orchestrator; parse logic lives in `#include`d files.
+
+First character decides what comes next:
 
 | First char | Meaning |
 |------------|---------|
@@ -73,17 +81,13 @@ Recursive descent, LL(1). First character decides what comes next:
 | `]` | End of widget |
 | `#` | Comment (skip to EOL) |
 
-**Scanner** (`scanner.c`, 42 lines): `scanner_init`, `scanner_peek`, `scanner_advance`, `scanner_skip_ws`. Tracks `pos`, `line`, `col`.
+**Scanner** (`scanner.c`): `scanner_init`, `scanner_peek`, `scanner_advance`, `scanner_skip_ws`. Tracks `pos`, `line`, `col`.
 
-**Inline macro expansion** (`macro_parse.c`): During parsing, `Macro[...]` blocks
-are consumed, their Layout body parsed into a temporary tree, serialized, and
-registered in a file-scoped `MacroRegistry`. When an unknown widget name matches
-a registered macro, the parser expands it inline: deserialize cached AST,
-substitute `$param` values, remap indices, append to main tree.
+**Value parsing** (`value_parse.c`): Handles strings, numbers, bools, `@key` references, `$param` references, `Var[...]` bindings. Unquoted strings read until `)` or `]` (spaces preserved).
 
-**`~` concatenation**: `parse_property` handles the `~` operator for joining
-strings and `$param` references. `"Track " ~ $num` becomes `"Track $num"` in
-the AST. Concatenation is purely textual.
+**Property parsing** (`property_parse.c`): Parses `name(value)` with `~` concatenation. Translate properties (`@key`) handled separately.
+
+**Widget parsing** (`widget_parse.c`): Parses `Name[ property | child ]*`. Unknown widget names (no match in `masque_lookup_widget`) produce `WIDGET_UNRESOLVED` nodes with `PROP_NAME` set to the original name. `$name(value)` syntax in widget bodies creates `PROP_PARAMS` properties on unresolved nodes.
 
 **`$param` values**: `$name` is a valid value in any property. Stored as a
 string `"$name"`. During macro expansion, `$param` references are substituted
@@ -94,19 +98,33 @@ with actual values.
 - `MasqueProperty[]` — opcode, MasqueValue, source location, node_idx (which node owns this property)
 - `uint32_t[]` children — indices into nodes array, **contiguous per parent**
 
-**Children contiguity**: Each node's children are stored contiguously in the flat children array. During parsing, child indices are collected in a local buffer per widget, then written to the global array in a single allocation. This prevents interleaving with subtrees of sibling nodes. A post-parse compaction pass handles any siblings added via the top-level sibling loop.
+**Children contiguity**: Each node's children are stored contiguously in the flat children array. During parsing, child indices are collected in a local buffer per widget, then written to the global array in a single allocation.
 
-**Property ownership**: Properties are stored in a flat array and may be interleaved when child widgets are parsed (e.g., `Entry[ placeholder Var[ bind ] onchange ]` puts Entry's props at indices 0 and 2, with Var's prop at index 1). Each `MasqueProperty` has a `node_idx` field so the validator, emitter, and translate passes can filter properties by owner node without assuming contiguous storage.
+**Property ownership**: Properties are stored in a flat array and may be interleaved when child widgets are parsed. Each `MasqueProperty` has a `node_idx` field so the validator, emitter, and translate passes can filter properties by owner node.
 
 **Value types**: string (heap-allocated), int64, double, bool, binding (var_name + optional default).
 
-**Var widget**: Special non-rendering widget (opcode 4). `bind` is NOT a property of other widgets — it only exists on Var. To bind a property, use `Var[ bind("name") default(val) ]` as a child widget.
+**Var widget**: Special non-rendering widget (opcode 4). `bind` is NOT a property of other widgets — it only exists on Var.
 
-### Pass 2 — Validate (`validate.c`)
+### Pass 2 — Macro Expand (`macro_expand_pass.c`)
+
+Separate compilation unit — operates on `MasqueTree` from parser.h.
+
+Two-phase walk:
+1. **Collect**: find `WIDGET_MACRO` nodes, extract name/params/Layout body, serialize body, register in `MacroRegistry`
+2. **Expand**: find `WIDGET_UNRESOLVED` nodes, look up by `PROP_NAME`, expand via `macro_expand()` + `macro_splice()`
+
+Iterates until no more expansions (handles nested macros). Max depth: 32.
+
+Cleanup: marks `WIDGET_MACRO` nodes and their subtrees (Layout, body children) as `WIDGET_END`.
+
+Unknown widget names that don't match any registered macro produce a parse error at this stage.
+
+### Pass 3 — Validate (`validate.c`)
 
 Schema check: each widget has an allowed property set. Iterates over all properties in the flat array, using `node_idx` to look up the owning node's widget opcode, then checks against the schema. Returns `MasqueErrorList` with per-error line/col/message.
 
-Schema is a static array indexed by widget opcode — same pattern as v1.
+Schema is a static bitmap array indexed by widget opcode — auto-generated by `tools/make_validate.pl` from `.spec` files.
 
 ### Translation Pass — i18n (`translate.c`)
 
@@ -123,9 +141,9 @@ MasqueTree *masque_translate(MasqueTree *tree,
                              void *ud);
 ```
 
-Walks AST, finds `@key` references in string properties (filtering by `node_idx`), calls lookup to replace with translated strings. The `Blueprint` widget carries `language()` and `Translate[ @key("value") ]` blocks.
+Walks AST, finds `@key` references in string properties (filtering by `node_idx`), calls lookup to replace with translated strings.
 
-### Pass 3 — Emit (`emitter.c`)
+### Pass 4 — Emit (`emitter.c`)
 
 Binary wire format:
 ```
@@ -151,33 +169,6 @@ Value encoding:
 
 `Blueprint` widget is compile-time only — emitter skips it, emits its children directly.
 
-### Macro Expansion (during parse)
-
-Inline macro expansion happens during Pass 1. Four modules handle it:
-
-**macro_parse.c** — `#include`d into parser.c. Contains:
-- `parse_macro_definition()`: parses `Macro[...]` blocks, extracts name/params/Layout,
-  serializes Layout body, registers in file-scoped registry
-- `expand_macro_call()`: deserializes cached AST, substitutes `$param` values,
-  appends expanded tree to main tree with remapped indices
-
-**macro_serialize.c** — Serialize/deserialize AST fragments for DB storage.
-Native struct layout, no byte-order conversion (same machine).
-
-**macro_registry.c** — Store and retrieve macro definitions by name.
-Each `MacroDef` holds the macro name, param names, and a serialized AST fragment.
-
-**macro_expand.c** — Clone AST, substitute `$param` references in string values.
-
-**Expansion flow**:
-1. Parser encounters `Macro[...]` → `parse_macro_definition()` registers it
-2. Parser encounters unknown widget name → `macro_registry_lookup()` finds it
-3. `expand_macro_call()`: deserialize → clone → substitute → append → remap
-4. Cycle detection via expansion stack (max depth 32)
-5. Ownership transfer: string pointers move to main tree, expanded tree freed without freeing strings
-
-See `masque/doc/macro.md` for the full specification.
-
 ## Public API
 
 ```c
@@ -186,7 +177,11 @@ MasqueTree *masque_parse(const char *source,
                          const char **err_msg, int *err_line, int *err_col);
 void        masque_tree_free(MasqueTree *tree);
 
-/* Pass 2: Validate */
+/* Pass 2: Macro Expansion */
+MasqueTree *masque_expand_macros(MasqueTree *tree,
+                                 const char **err_msg, int *err_line, int *err_col);
+
+/* Pass 3: Validate */
 MasqueErrorList masque_validate(const MasqueTree *tree);
 void            masque_error_free(MasqueErrorList errors);
 
@@ -197,7 +192,7 @@ MasqueTree *masque_translate(MasqueTree *tree,
                              TranslationLookupFn lookup,
                              void *ud);
 
-/* Pass 3: Emit */
+/* Pass 4: Emit */
 MasqueStream masque_emit(MasqueTree *tree);
 void         masque_stream_free(MasqueStream stream);
 
@@ -220,24 +215,9 @@ int macro_splice(MasqueTree *tree, uint32_t call_node_idx,
                  const MasqueTree *expanded);
 ```
 
-## Implementation Order
-
-1. **`parser.h`** — all types, forward declarations
-2. **`scanner.c`** — character scanner
-3. **`parser.c`** — recursive descent parser (includes scanner.c)
-4. **`allowed_props.h`** — generated bitmap schema (via `tools/make_validate.pl`)
-5. **`validate.c`** — schema validation (includes allowed_props.h)
-6. **`emitter.c`** — binary emission
-7. **`translate.c`** — i18n translation
-8. **`test_parse.c`** — test driver
-9. **`Makefile`** — build rules (generate opcodes.h/lookups.c/allowed_props.h, compile all .c files)
-10. **Verify**: `make -C masque/src/parse` compiles clean, test_parse runs
-
 ## Verification
 
-1. Run `perl masque/tools/compile_spec.pl` from repo root — generates `opcodes.h` and `lookups.c`
-2. `make -C masque/src/parse` — compiles all files, produces `test_parse`
-3. `./test_parse masque/spec/Widgets.d/W0003-Window.spec` — parse → validate → emit → hexdump
-4. Test error cases: unterminated widget, unknown widget, bad property, unterminated string
-5. Test i18n: Blueprint with Translate block, verify @key replacement
-6. Test binding: Var widget, implicit bind shorthand, verify emission
+1. Run `cd masque && perl tools/make_master_spec.pl && perl tools/compile_spec.pl && perl tools/make_validate.pl`
+2. `make -C masque/src/masqued` — compiles all files
+3. `make -C masque/tests/masqued_parse && cd masque/tests/masqued_parse && ./test_macro_parse`
+4. All 7 test suites should pass (251 tests total)

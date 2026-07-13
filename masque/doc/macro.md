@@ -172,41 +172,70 @@ them by name. No filesystem access needed.
 
 ## Implementation
 
-### Parser Integration
+### Multi-Pass Architecture
 
-Inline macros are expanded during Pass 1. The parser handles everything:
+Macro expansion uses a dedicated pass between parse and validate:
 
-1. `Macro[...]` blocks are consumed by `parse_macro_definition()` in `macro_parse.c`
-2. Layout body is parsed into a temporary tree via tree-swap technique
-3. AST is serialized and registered in file-scoped `MacroRegistry`
-4. Unknown widget names trigger `macro_registry_lookup()` → expansion
-5. Expanded tree is appended to main tree with remapped indices
+```
+Parse → Macro Expand → Validate → Translate → Emit
+```
 
-The `~` concatenation operator is handled by `parse_property()`. The `$param`
-syntax is handled by `parse_value()` — stored as `"$name"` string, substituted
-during expansion.
+- **Pass 1 (Parse)**: Produces `WIDGET_MACRO` nodes and `WIDGET_UNRESOLVED` nodes
+- **Pass 2 (Expand)**: Walks AST, collects macros, expands unresolved nodes
+- **Pass 3 (Validate)**: Schema checks on the fully-expanded tree
+- **Pass 4 (Translate)**: i18n `@key` replacement
+- **Pass 5 (Emit)**: Binary wire format
 
 ### Modules
 
 | File | Purpose |
 |------|---------|
-| `parser.c` | Core parser — includes scanner.c and macro_parse.c |
-| `macro_parse.c` | `parse_macro_definition`, `expand_macro_call` — `#include`d into parser.c |
+| `parser.c` | Thin orchestrator (~160 lines): context, error, tree growth, public API. Includes scanner.c, value_parse.c, property_parse.c, widget_parse.c |
+| `scanner.c` | Character scanner with line/col tracking — `#include`d into parser.c |
+| `value_parse.c` | Value parsing: strings, numbers, bools, `@key`, `$param`, `Var` — `#include`d into parser.c |
+| `property_parse.c` | Property parsing with `~` concatenation — `#include`d into parser.c |
+| `widget_parse.c` | Widget parsing; produces `WIDGET_UNRESOLVED` for unknown names — `#include`d into parser.c |
+| `macro_expand_pass.c` | Pass 2: walks AST, collects Macro definitions, expands Unresolved nodes (separate compilation unit) |
 | `macro_serialize.c` | Serialize/deserialize AST fragments for DB storage (native layout) |
 | `macro_registry.c` | Store/retrieve macro definitions by name |
-| `macro_expand.c` | Clone AST, substitute `$param` references |
+| `macro_expand.c` | Clone AST, substitute `$param` references, splice into tree |
 
-### Expansion Pipeline
+### Parser Flow
 
-1. Parser encounters `Macro[...]` → registers in file-scoped registry
-2. Parser encounters unknown widget name → checks registry
-3. `expand_macro_call()`: deserialize → clone → substitute → append → remap
-4. Cycle detection: push/pop name on expansion stack (max depth 32)
-5. Ownership transfer: strings move to main tree, expanded tree freed without freeing them
+1. `Macro[...]` blocks parsed as regular meta widgets (`WIDGET_MACRO` with `name()`, `params()`, `Layout[]` children)
+2. Unknown widget names produce `WIDGET_UNRESOLVED` nodes (opcode -5) with `PROP_NAME` = the widget name
+3. `$param("value")` syntax in widget bodies stores `PROP_PARAMS` properties on `WIDGET_UNRESOLVED` nodes
+4. After parse completes, `masque_expand_macros()` runs the expansion pass
+
+### Expansion Flow
+
+1. `collect_macros()`: walks AST, finds `WIDGET_MACRO` nodes, extracts name/params/Layout body, serializes body, registers in `MacroRegistry`
+2. Expansion loop: finds `WIDGET_UNRESOLVED` nodes, looks up by `PROP_NAME` in registry
+3. `macro_expand()`: deserializes stored AST, substitutes `$param` references in string values
+4. `macro_splice()`: appends expanded tree to main tree, replaces call node with expanded root
+5. Cleanup: marks `WIDGET_MACRO` nodes and their subtrees (Layout, body) as `WIDGET_END`
+6. Error: returns immediately if any `WIDGET_UNRESOLVED` has no matching macro
+
+### Cycle Detection
+
+Expansion tracks a stack of names. If macro A calls macro B which calls A,
+the parser halts with a cyclic dependency error. Max depth: 32.
+
+### Ownership Transfer
+
+`macro_splice()` deep-clones string values from the expanded tree into the
+main tree's props array. The expanded tree is freed after splice — strings
+survive because they were cloned.
+
+### `$param` Substitution
+
+`$name` in a value is stored as the literal string `"$name"`. During expansion,
+`substitute_in_tree()` scans all string properties and replaces `"$param_name"`
+with the corresponding value from the call site. Substitution is purely textual.
 
 ### What Doesn't Change
 
-- Emitter — never sees Macros (negative opcodes stripped)
+- Emitter — never sees Macros or Unresolved (negative opcodes stripped)
 - Facades — receive flat primitives only
 - Wire protocol — no changes
 - No new opcodes for facades

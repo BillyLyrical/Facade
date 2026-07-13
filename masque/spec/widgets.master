@@ -5,6 +5,7 @@ Widget(id(-1) name(Blueprint) properties(name version author language url source
 Widget(id(-2) name(Macro) properties(name params))
 Widget(id(-3) name(Translate) properties(translate_key))
 Widget(id(-4) name(Layout) properties())
+Widget(id(-5) name(Unresolved) properties(name params))
 Widget(id(0) name(END) properties())
 Widget(id(1) name(Error) properties(text alt_text))
 Widget(id(2) name(App) properties(name))
