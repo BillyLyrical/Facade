@@ -75,7 +75,7 @@ For Masque, this means: your phone hands off from WiFi to cellular. The GUI does
 
 ---
 
-## Implementation Approach: msquic Directly
+## Implementation Approach: picoquic Directly
 
 ### Why Not NNG's QUIC?
 
@@ -84,29 +84,82 @@ NNG (Nanomsg Next Gen) can theoretically use QUIC as a transport layer via the
 The NNG QUIC transport is experimental and depends on external QUIC libraries
 (typically msquic) being available at build time.
 
-Rather than waiting for NNG's QUIC support to mature, we use **msquic directly**.
-This gives us full control over the QUIC transport, direct access to msquic's
+Rather than waiting for NNG's QUIC support to mature, we use **picoquic directly**.
+This gives us full control over the QUIC transport, direct access to picoquic's
 features (connection migration, 0-RTT, etc.), and no dependency on NNG's
 integration timeline.
 
-### Option A: msquic Directly (Recommended)
+### Why picoquic (Not msquic)
 
-Microsoft's QUIC implementation. Cross-platform, production-quality, C API.
+picoquic is Christian Huitema's lightweight, pure C QUIC implementation.
+It's a better fit for Masque than Microsoft's msquic:
+
+**picoquic advantages over msquic:**
+- **Simpler API**: Direct C functions (`picoquic_create`, `picoquic_add_to_stream`)
+  vs msquic's object-oriented indirection (`api->RegistrationOpen`, `api->StreamOpen`)
+- **Pure C**: No C++ dependency, no COM-like patterns
+- **Lightweight**: Smaller codebase, fewer abstractions, easier to debug
+- **Unix-native**: Built-in `picosocks` for POSIX sockets, `picoquic_packet_loop`
+  for event-driven I/O
+- **Self-contained TLS**: Uses picotls internally, no OpenSSL dependency
+- **Multipath support**: Native QUIC multipath (draft-ietf-quic-multipath)
+- **Connection migration**: Built-in `picoquic_probe_new_path` API
+- **0-RTT**: Native support via `picoquic_is_0rtt_available`
+- **Datagram frames**: For unreliable messages (future: real-time signals)
+- **Stream priority**: Fine-grained control over stream scheduling
+- **Direct receive**: Out-of-order delivery for real-time data
+
+**picoquic API overview:**
+
+```c
+// Create QUIC context (server or client)
+picoquic_quic_t* quic = picoquic_create(
+    max_connections, cert_file, key_file, NULL,
+    "masque", callback_fn, ctx, NULL, NULL, NULL,
+    current_time, NULL, NULL, NULL, 0);
+
+// Server: accept connections via callback
+// Client: create connection
+picoquic_cnx_t* cnx = picoquic_create_client_cnx(
+    quic, addr, current_time, 0, "host", "masque",
+    stream_callback, ctx);
+
+// Send data on stream
+picoquic_add_to_stream(cnx, stream_id, data, len, is_fin);
+
+// Mark stream active for polling
+picoquic_mark_active_stream(cnx, stream_id, 1, stream_ctx);
+
+// Event loop (or use picoquic_packet_loop)
+picoquic_prepare_next_packet(quic, current_time, buffer, ...);
+picoquic_incoming_packet(quic, bytes, len, addr_from, ...);
+```
+
+**Callback events:**
+```c
+picoquic_callback_stream_data     // Data received
+picoquic_callback_stream_fin      // Stream finished
+picoquic_callback_ready           // Connection ready
+picoquic_callback_close           // Connection closed
+picoquic_callback_prepare_to_send // Ready to send (polling)
+```
+
+### Option A: picoquic Directly (Recommended)
 
 **Pros:**
 - Full control over QUIC behavior
 - Direct access to connection migration, 0-RTT, stream multiplexing
-- Production-quality, battle-tested (Windows, Azure, Outlook)
-- Active development, Microsoft backing
-- C API, natural fit for Masque's C codebase
-- No dependency on NNG's integration timeline
-- Can be built as static or shared library
+- Pure C, no C++ dependency
+- Lightweight, easy to debug
+- Built-in socket loop and event handling
+- Self-contained TLS (picotls)
+- Native multipath support
+- BSD license (permissive)
 
 **Cons:**
-- New dependency (msquic library)
+- New dependency (picoquic library)
 - Separate from NNG — two transport libraries to maintain
 - Need to write transport abstraction layer
-- msquic has its own configuration complexity (TLS, certificates)
 - Build system integration (CMake)
 
 ### Option B: NNG's QUIC Transport
@@ -129,15 +182,25 @@ integration.
 
 ### Recommendation
 
-**Option A (msquic directly)** is the right choice for Masque because:
+**Option A (picoquic directly)** is the right choice for Masque because:
 
-1. **Control**: We need fine-grained control over streams, connection migration, and authentication. msquic gives us this. NNG's abstraction may hide what we need.
+1. **Simplicity**: picoquic's API is direct C functions, not object-oriented
+   indirection. Matches Masque's style.
 
-2. **Timeline**: NNG QUIC is experimental. msquic is production-ready today. We can start building now.
+2. **Control**: We need fine-grained control over streams, connection migration,
+   and authentication. picoquic gives us this. NNG's abstraction may hide
+   what we need.
 
-3. **Separation of concerns**: NNG handles local UDS transport (fast, simple). msquic handles remote QUIC transport (encrypted, resilient). Different tools for different jobs.
+3. **Timeline**: NNG QUIC is experimental. picoquic is production-ready today.
+   We can start building now.
 
-4. **The wire protocol is the same**: Both transports carry the same `[surface_id:2][msg_type:1][payload...]` messages. The transport layer is just bytes.
+4. **Separation of concerns**: NNG handles local UDS transport (fast, simple).
+   picoquic handles remote QUIC transport (encrypted, resilient). Different
+   tools for different jobs.
+
+5. **The wire protocol is the same**: Both transports carry the same
+   `[surface_id:2][msg_type:1][payload...]` messages. The transport layer
+   is just bytes.
 
 ---
 
@@ -180,7 +243,7 @@ typedef struct masque_transport {
 ```
 
 - `masque_transport_nng` — wraps NNG for `unix://` URIs
-- `masque_transport_quic` — wraps msquic for `quic://` URIs
+- `masque_transport_quic` — wraps picoquic for `quic://` URIs
 - masqued selects transport based on URI scheme
 
 This keeps the IPC layer transport-agnostic. Apps and facades just connect
@@ -190,19 +253,30 @@ to a URI. The library picks the right transport.
 
 ## Implementation Plan
 
-### Phase 1: Build msquic
+### Phase 1: Build picoquic
 
-1. Build msquic from source (`~/dev/msquic/`)
-2. Install headers and library to `~/.masque/lib/`
-3. Add msquic to masque's build system
-4. Verify msquic runs on Linux (POSIX)
+1. Build picoquic from source (`~/dev/picoquic/`)
+   ```bash
+   cd ~/dev/picoquic
+   mkdir build && cd build
+   cmake .. -DCMAKE_INSTALL_PREFIX=$HOME/.local
+   make -j$(nproc)
+   make install
+   ```
+2. Install headers and library to `~/.local/lib/` and `~/.local/include/`
+3. Add picoquic to masque's build system (link with `-lpicoquic-core -lpicoquic-log -lpicotls-core -lpicotls-openssl`)
+4. Verify picoquic runs on Linux (POSIX)
 
 ### Phase 2: QUIC Transport Layer
 
-5. Write `masque/src/com/quic_transport.c` — msquic wrapper
+5. Write `masque/src/com/quic_transport.c` — picoquic wrapper
 6. Implement `listen`, `connect`, `send`, `recv`, `close`
-7. Handle msquic callbacks (connection, stream, receive)
-8. Map msquic events to masque's `ipc_event_t` format
+7. Handle picoquic callbacks:
+   - `picoquic_callback_stream_data` — receive data
+   - `picoquic_callback_ready` — connection established
+   - `picoquic_callback_close` — connection closed
+   - `picoquic_callback_prepare_to_send` — send data
+8. Map picoquic events to masque's `ipc_event_t` format
 
 ### Phase 3: Transport Abstraction
 
@@ -228,7 +302,7 @@ to a URI. The library picks the right transport.
 ### Phase 6: Authentication
 
 21. Pre-shared key auth in QUIC handshake
-22. Auth handshake in msquic configuration
+22. Auth handshake in picoquic configuration
 23. Reject unauthorized connections
 
 ### Phase 7: Hot Reload Across Devices
@@ -240,7 +314,7 @@ to a URI. The library picks the right transport.
 ### Phase 8: Connection Migration
 
 27. Test WiFi → 4G handoff
-28. Verify Connection ID persistence
+28. Verify Connection ID persistence (`picoquic_probe_new_path`)
 29. Measure reconnection latency
 
 ---
@@ -249,84 +323,241 @@ to a URI. The library picks the right transport.
 
 | File | What |
 |------|------|
-| `masque/src/com/quic_transport.c` | msquic wrapper (new) |
+| `masque/src/com/quic_transport.c` | picoquic wrapper (new) |
 | `masque/src/com/quic_transport.h` | QUIC transport header (new) |
 | `masque/src/com/transport.c` | Transport abstraction (new) |
 | `masque/src/com/transport.h` | Transport interface (new) |
 | `masque/src/com/ipc_server.c` | Refactor to use transport |
 | `masque/src/com/ipc_client.c` | Refactor to use transport |
-| `masque/src/com/Makefile` | Add msquic link, new objects |
+| `masque/src/com/Makefile` | Add picoquic link, new objects |
 | `masque/src/masqued/main.c` | Add QUIC listener |
-| `masque/src/masqued/Makefile` | Add msquic link |
+| `masque/src/masqued/Makefile` | Add picoquic link |
 | `masque/src/config/config.c` | Add `quic_listen` config |
 | `masque/src/bind/bind.c` | Add `quic://` URI support |
 | `masque/src/face/face.c` | Add `quic://` URI support |
 
 ---
 
-## msquic API Reference (Key Concepts)
+## picoquic API Reference (Key Concepts)
 
-### Registration
-
-```c
-MsQuicOpen(&api);           // Open msquic API
-api->RegistrationOpen(&config, &registration);
-```
-
-### Configuration
+### QUIC Context (Server)
 
 ```c
-api->ConfigurationOpen(registration, alpn, alpn_count, &config);
-// ALPN: Application-Layer Protocol Negotiation (e.g., "masque")
-```
+#include <picoquic.h>
+#include <picoquic_packet_loop.h>
+#include <picosocks.h>
 
-### Connection (Client)
-
-```c
-api->ConnectionOpen(registration, callback_handler, context, &connection);
-api->ConnectionStart(connection, configuration, host, port);
-```
-
-### Connection (Server)
-
-```c
-api->ConnectionOpen(registration, callback_handler, context, &connection);
-// Connection callback receives QUIC_CONNECTION_EVENT_NEW_STREAM events
-```
-
-### Streams
-
-```c
-api->StreamOpen(connection, QUIC_STREAM_OPEN_FLAG_UNIDIRECTIONAL,
-                stream_callback, context, &stream);
-api->StreamSend(stream, buffers, buffer_count, QUIC_SEND_FLAG_FIN, context);
-```
-
-### Callbacks
-
-```c
-QUIC_STATUS API_CALL ConnectionCallback(HQUIC connection, void *context,
-    QUIC_CONNECTION_EVENT *event) {
-    switch (event->Type) {
-    case QUIC_CONNECTION_EVENT_CONNECTED:
+// Server callback: handles all connection events
+int server_callback(picoquic_cnx_t* cnx, uint64_t stream_id,
+    uint8_t* bytes, size_t length, picoquic_call_back_event_t event,
+    void* callback_ctx, void* stream_ctx) {
+    switch (event) {
+    case picoquic_callback_ready:
         // Connection established
         break;
-    case QUIC_CONNECTION_EVENT_SHUTDOWN_COMPLETE:
+    case picoquic_callback_stream_data:
+        // Data received on stream
+        break;
+    case picoquic_callback_close:
         // Connection closed
         break;
-    // ...
     }
+    return 0;
 }
+
+// Create server context
+picoquic_quic_t* quic = picoquic_create(
+    max_connections,      // max simultaneous connections
+    "cert.pem",           // TLS certificate
+    "key.pem",            // TLS private key
+    NULL,                 // root certs (not needed for server)
+    "masque",             // ALPN (Application-Layer Protocol Negotiation)
+    server_callback,      // default callback for new connections
+    NULL,                 // callback context
+    NULL,                 // connection ID callback
+    NULL,                 // connection ID callback data
+    NULL,                 // reset seed
+    picoquic_current_time(),
+    NULL,                 // simulated time (NULL = wall time)
+    NULL,                 // ticket file
+    NULL,                 // ticket encryption key
+    0);                   // ticket encryption key length
+```
+
+### QUIC Context (Client)
+
+```c
+// Client callback
+int client_callback(picoquic_cnx_t* cnx, uint64_t stream_id,
+    uint8_t* bytes, size_t length, picoquic_call_back_event_t event,
+    void* callback_ctx, void* stream_ctx) {
+    switch (event) {
+    case picoquic_callback_ready:
+        // Connection ready, can send data
+        break;
+    case picoquic_callback_stream_data:
+        // Data received
+        break;
+    }
+    return 0;
+}
+
+// Create client context
+picoquic_quic_t* quic = picoquic_create(
+    1,                    // max connections (client = 1)
+    NULL,                 // cert file (not needed for client)
+    NULL,                 // key file (not needed for client)
+    NULL,                 // root certs
+    "masque",             // ALPN
+    client_callback,      // default callback
+    NULL, NULL, NULL, NULL,
+    picoquic_current_time(), NULL, NULL, NULL, 0);
+
+// Create and start connection
+struct sockaddr_in addr;
+addr.sin_family = AF_INET;
+addr.sin_port = htons(4433);
+inet_pton(AF_INET, "127.0.0.1", &addr.sin_addr);
+
+picoquic_cnx_t* cnx = picoquic_create_client_cnx(
+    quic, (struct sockaddr*)&addr,
+    picoquic_current_time(), 0,
+    "localhost",          // SNI (Server Name Indication)
+    "masque",             // ALPN
+    client_callback, ctx);
+
+// Connection starts automatically after create_client_cnx
+```
+
+### Sending Data
+
+```c
+// Queue data on stream (copies to internal buffer)
+picoquic_add_to_stream(cnx, stream_id, data, length, 0);  // 0 = not fin
+
+// Queue data with fin (stream complete)
+picoquic_add_to_stream(cnx, stream_id, data, length, 1);  // 1 = fin
+
+// Mark stream active (polls for data via prepare_to_send callback)
+picoquic_mark_active_stream(cnx, stream_id, 1, stream_ctx);
+
+// In prepare_to_send callback:
+uint8_t* buffer = picoquic_provide_stream_data_buffer(
+    context, length, is_fin, is_still_active);
+memcpy(buffer, data, length);
+```
+
+### Receiving Data
+
+```c
+// Data arrives via callback:
+int callback(picoquic_cnx_t* cnx, uint64_t stream_id,
+    uint8_t* bytes, size_t length,
+    picoquic_call_back_event_t event, void* ctx, void* stream_ctx) {
+    if (event == picoquic_callback_stream_data) {
+        // Process bytes[0..length-1]
+    }
+    if (event == picoquic_callback_stream_fin) {
+        // Stream complete
+    }
+    return 0;
+}
+```
+
+### Event Loop
+
+```c
+// Option A: Use picoquic_packet_loop (recommended)
+int packet_loop_cb(picoquic_quic_t* quic,
+    picoquic_packet_loop_enum cb_mode, void* ctx, void* arg) {
+    switch (cb_mode) {
+    case picoquic_packet_loop_ready:
+        break;
+    case picoquic_packet_loop_after_receive:
+        break;
+    case picoquic_packet_loop_after_send:
+        break;
+    }
+    return 0;
+}
+
+picoquic_packet_loop(quic, 4433, 0, 0, packet_loop_cb, ctx);
+
+// Option B: Manual loop
+uint8_t send_buffer[1536];
+size_t send_length;
+struct sockaddr_storage addr_to, addr_from;
+int if_index;
+
+// Prepare next packet
+picoquic_prepare_next_packet(quic, picoquic_current_time(),
+    send_buffer, sizeof(send_buffer), &send_length,
+    &addr_to, &addr_from, &if_index, NULL, NULL);
+
+// Send packet via UDP socket
+sendto(sock, send_buffer, send_length, 0,
+    (struct sockaddr*)&addr_to, ...);
+
+// Receive packet
+uint8_t recv_buffer[1536];
+struct sockaddr_storage addr_from;
+socklen_t from_len = sizeof(addr_from);
+ssize_t recv_len = recvfrom(sock, recv_buffer, sizeof(recv_buffer),
+    0, (struct sockaddr*)&addr_from, &from_len);
+
+// Process received packet
+picoquic_incoming_packet(quic, recv_buffer, recv_len,
+    (struct sockaddr*)&addr_from, NULL, 0, 0,
+    picoquic_current_time());
 ```
 
 ### ALPN (Application Protocol)
 
 QUIC requires an ALPN (Application-Layer Protocol Negotiation) string.
-For Masque, we'd use `"masque"` as the ALPN. Both client and server
+For Masque, we use `"masque"` as the ALPN. Both client and server
 must agree on this.
 
 ```c
-const QUIC_BUFFER alpn = { sizeof("masque") - 1, (uint8_t *)"masque" };
+// Set in picoquic_create() as the default_alpn parameter
+picoquic_quic_t* quic = picoquic_create(..., "masque", ...);
+
+// Server can set ALPN selector for multiple protocols
+picoquic_set_alpn_select_fn(quic, alpn_select_fn);
+
+// Client sets ALPN in picoquic_create_client_cnx
+picoquic_cnx_t* cnx = picoquic_create_client_cnx(
+    quic, addr, time, 0, sni, "masque", callback, ctx);
+```
+
+### Connection Migration
+
+```c
+// Probe new path (WiFi → 4G)
+picoquic_probe_new_path(cnx, new_peer_addr, new_local_addr,
+    picoquic_current_time());
+
+// Path callbacks (enable to track migration)
+picoquic_enable_path_callbacks(cnx, 1);
+
+// In callback:
+case picoquic_callback_path_available:
+    // New path is ready
+    break;
+case picoquic_callback_path_suspended:
+    // Old path is down
+    break;
+```
+
+### 0-RTT Resumption
+
+```c
+// Check if 0-RTT is available
+if (picoquic_is_0rtt_available(cnx)) {
+    // Can send data immediately, before handshake completes
+}
+
+// Save session ticket for resumption
+picoquic_save_session_tickets(quic, "ticket_store.bin");
 ```
 
 ---
@@ -375,21 +606,21 @@ veneer --connect quic://server:4433
 
 | Risk | Impact | Mitigation |
 |------|--------|------------|
-| msquic build issues on Linux | High | Test build early, check dependencies |
-| msquic API complexity | Medium | Start with minimal wrapper, expand |
+| picoquic build issues on Linux | High | Test build early, check dependencies |
+| picoquic API complexity | Medium | Start with minimal wrapper, expand |
 | Two transport libraries | Medium | Clean abstraction, clear separation |
-| Connection migration bugs | Low | msquic handles this, test thoroughly |
+| Connection migration bugs | Low | picoquic handles this, test thoroughly |
 | TLS certificate management | Medium | Start with pre-shared key, add mTLS later |
 
 ---
 
 ## Summary
 
-QUIC is the right transport for Masque's remote future. msquic gives us
-production-quality QUIC today. The wire protocol doesn't change — we just
-add a new transport layer. The phased approach (build → transport →
-abstraction → integration → remote → auth → migration) reduces risk
-at each step.
+QUIC is the right transport for Masque's remote future. picoquic gives us
+production-quality QUIC today with a clean, simple C API. The wire protocol
+doesn't change — we just add a new transport layer. The phased approach
+(build → transport → abstraction → integration → remote → auth → migration)
+reduces risk at each step.
 
 The end result: your GUI follows you. App in New York, UI in Bombay.
 A music rack controlling synths across three continents. The mesh.
@@ -432,14 +663,14 @@ The QUIC transport is the foundation. proxy.md is the building on top.
 
 #### Phase 1: Transport That Works
 
-**What quic.md delivers:** msquic server/client, transport abstraction.
+**What quic.md delivers:** picoquic server/client, transport abstraction.
 
 **What proxy.md needs:** A remote facade that renders UI.
 
 **How to get there:**
 
-1. Build msquic, verify it runs on Linux
-2. Write `quic_transport.c` — minimal msquic wrapper
+1. Build picoquic, verify it runs on Linux
+2. Write `quic_transport.c` — minimal picoquic wrapper
 3. Implement transport abstraction (`masque_transport_t`)
 4. Refactor `ipc_server.c` and `ipc_client.c` to use abstraction
 5. Test: local QUIC (same machine, `quic://localhost:4433`)
@@ -590,7 +821,7 @@ Proxy routes traffic between two machines. Audit log shows connections.
 **How to get there:**
 
 1. Generate per-device certificates
-2. Configure msquic for mTLS
+2. Configure picoquic for mTLS (`picoquic_set_client_authentication`)
 3. Implement certificate validation
 4. Add key rotation mechanism
 
@@ -602,13 +833,13 @@ cert rejected. Key rotation happens without disconnect.
 The fastest route to a working remote facade:
 
 ```
-Build msquic → Transport layer → Remote connection → Auth → Done
+Build picoquic → Transport layer → Remote connection → Auth → Done
 ```
 
 That's 4 phases. The rest (migration, URIs, proxy mode, mTLS) can
 wait until the basic remote connection works.
 
-**Week 1:** Build msquic, write transport layer, test local QUIC.
+**Week 1:** Build picoquic, write transport layer, test local QUIC.
 **Week 2:** Test remote connection, add pre-shared key auth.
 **Week 3:** Session persistence, device migration.
 **Week 4+:** URIs, proxy mode, production security.

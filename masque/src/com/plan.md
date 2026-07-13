@@ -211,6 +211,77 @@ LD_LIBRARY_PATH=/home/masque/dev/nng/build ./test_ipc
 | Disconnect event | Not yet tested |
 | Destroy/cleanup | Not yet tested |
 
+## Transport Abstraction
+
+The IPC layer now supports multiple transports via a clean abstraction:
+
+```
+URI scheme → transport ops → implementation
+  "unix://" → nng_server_ops / nng_client_ops → ipc_server.c / ipc_client.c
+  "quic://" → quic_server_ops / quic_client_ops → quic_transport.c (picoquic)
+```
+
+### Files
+
+| File | Purpose |
+|------|---------|
+| `transport.h` | Transport interface: `masque_server_ops_t`, `masque_client_ops_t` |
+| `transport.c` | URI scheme resolution, transport selection |
+| `nng_transport.h/c` | NNG adapter wrapping existing ipc_server/ipc_client |
+| `quic_transport.h/c` | picoquic wrapper (requires HAVE_QUIC=1) |
+
+### How It Works
+
+1. Caller passes URI (e.g., `quic://host:port`) to transport API
+2. `transport_scheme()` extracts "quic" from URI
+3. `transport_server_ops()` returns `quic_server_ops`
+4. Transport ops dispatch to picoquic wrapper
+5. Same wire protocol over both transports
+
+### QUIC Transport Architecture
+
+```
+┌─────────────────────────────────────────────────────────┐
+│                    Consumer Thread                        │
+│              (masqued / main event loop)                  │
+│                                                          │
+│  epoll_wait([server_event_fd, client_event_fd])          │
+│  ↓                                                       │
+│  server: quic_server_read_event() → ipc_event_t*         │
+│  client: quic_client_read_event() → ipc_event_t*         │
+│  ↓                                                       │
+│  Handle events, send messages via quic_server_send()     │
+└───────────────┬─────────────────────────┬────────────────┘
+                │ self-pipe               │ self-pipe
+┌───────────────┴───────────────┐ ┌──────┴─────────────────┐
+│    Server Packet Loop Thread  │ │  Client Packet Loop    │
+│                               │ │                        │
+│  picoquic_packet_loop():      │ │  picoquic_packet_loop: │
+│    → server_stream_callback   │ │    → client_callback   │
+│    → event_write(pipe, ...)   │ │    → event_write(...)  │
+│                               │ │                        │
+│  Handle map: cnx → handle     │ │  Single connection     │
+└───────────────────────────────┘ └────────────────────────┘
+```
+
+### Building with QUIC
+
+picoquic is optional. The Makefile auto-detects if it's built:
+
+```bash
+# Build picoquic first (one-time)
+cd ~/dev/picoquic
+mkdir -p build && cd build
+cmake .. -DPICOQUIC_FETCH_PTLS=Y
+make -j$(nproc)
+
+# Then build IPC library — QUIC support auto-detected
+cd masque/src/com
+make all
+```
+
+If picoquic isn't built, only NNG compiles. No errors, no warnings.
+
 ## Next Steps
 
 1. Multi-client test (3 clients simultaneously)
@@ -219,3 +290,5 @@ LD_LIBRARY_PATH=/home/masque/dev/nng/build ./test_ipc
 4. Clean destroy/cleanup test
 5. Path length validation
 6. Remove `fprintf` debug output from server (already cleaned)
+7. **QUIC**: Test local QUIC connection (quic://localhost:4433)
+8. **QUIC**: Test remote QUIC connection (quic://host:4433)
