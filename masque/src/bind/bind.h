@@ -116,6 +116,7 @@ MASQUE_API int masque_bind_cmd_set_font(masque_bind_t *b, const char *type,
 MASQUE_API int masque_bind_cmd_switch_facade(masque_bind_t *b, const char *facade_type);
 MASQUE_API int masque_bind_cmd_reload_blueprint(masque_bind_t *b, const char *app_filter);
 MASQUE_API int masque_bind_cmd_query_fonts(masque_bind_t *b);
+MASQUE_API int masque_bind_cmd_close_surface(masque_bind_t *b, uint16_t surface_id);
 
 /* --- Admin state queries --- */
 MASQUE_API int masque_bind_cmd_query_blueprints(masque_bind_t *b);
@@ -124,6 +125,7 @@ MASQUE_API int masque_bind_cmd_query_logics(masque_bind_t *b);
 MASQUE_API int masque_bind_cmd_query_prefs(masque_bind_t *b, const char *facade);
 MASQUE_API int masque_bind_cmd_query_languages(masque_bind_t *b);
 MASQUE_API int masque_bind_cmd_query_translations(masque_bind_t *b);
+MASQUE_API int masque_bind_cmd_query_sessions(masque_bind_t *b);
 MASQUE_API int masque_bind_cmd_refresh(masque_bind_t *b);
 
 /* --- Shutdown request (for testing harness) --- */

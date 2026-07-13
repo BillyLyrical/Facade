@@ -10,6 +10,7 @@
 #include "../../sha256.h"
 #include <stdlib.h>
 #include <string.h>
+#include <signal.h>
 
 /* --- Admin check --- */
 
@@ -498,6 +499,67 @@ static int handle_reload_blueprint(masqued_t *m, int handle,
 	return 0;
 }
 
+/* --- CMD_CLOSE_SURFACE --- */
+
+static int handle_close_surface(masqued_t *m, int handle,
+                                const uint8_t *payload, uint16_t len) {
+	if (len < 2) {
+		send_ack(m, handle, 0, "missing surface_id");
+		return -1;
+	}
+
+	uint16_t surface_id = unpack_u16(payload);
+	masque_surface_t *surf = surface_find_by_id(m, surface_id);
+	if (!surf) {
+		send_ack(m, handle, 0, "surface not found");
+		return -1;
+	}
+
+	/* Find parent session */
+	masque_session_t *s = NULL;
+	for (uint32_t i = 0; i < m->session_count; i++) {
+		if (!m->sessions[i].surfaces) continue;
+		for (uint32_t j = 0; j < m->sessions[i].surface_count; j++) {
+			if (&m->sessions[i].surfaces[j] == surf) {
+				s = &m->sessions[i];
+				break;
+			}
+		}
+		if (s) break;
+	}
+
+	log_info("ADMIN_CLOSE_SURFACE: session %u surface %u", s ? s->id : 0, surface_id);
+
+	/* Forward to face */
+	if (surf->face_idx != UINT32_MAX && surf->face_idx < m->face_count) {
+		masque_face_t *f = &m->faces[surf->face_idx];
+		if (f->face_pid > 0) {
+			msg_buf_t msg = msg_begin(MSG_CLOSE_SURFACE, surf->id);
+			msg_send(m->face_srv, f->face_handle, &msg);
+		}
+
+		if (f->ref_count > 0) f->ref_count--;
+
+		if (f->ref_count == 0 && f->face_pid > 0) {
+			log_info("ADMIN_CLOSE_SURFACE: killing FACE pid=%d", f->face_pid);
+			kill(f->face_pid, SIGTERM);
+			free(f->face_type);
+			free(f->face_uri);
+			memset(f, 0, sizeof(*f));
+		}
+	}
+
+	/* Notify app */
+	if (s) {
+		msg_buf_t msg = msg_begin(MSG_FACE_CRASHED, 0);
+		msg_send(m->bind_srv, s->app_handle, &msg);
+	}
+
+	surface_free(surf);
+	send_ack(m, handle, 1, "ok");
+	return 0;
+}
+
 /* --- Dispatch --- */
 
 int admin_state_handle(masqued_t *m, int handle, uint8_t msg_type,
@@ -528,6 +590,7 @@ int admin_handle(masqued_t *m, int handle, uint8_t msg_type,
 	case MSG_CMD_SET_FONT:           return handle_set_font(m, handle, payload, len);
 	case MSG_CMD_SWITCH_FACADE:      return handle_switch_facade(m, handle, payload, len);
 	case MSG_CMD_RELOAD_BLUEPRINT:   return handle_reload_blueprint(m, handle, payload, len);
+	case MSG_CMD_CLOSE_SURFACE:      return handle_close_surface(m, handle, payload, len);
 	default:
 		return admin_state_handle(m, handle, msg_type, payload, len);
 	}

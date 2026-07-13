@@ -229,6 +229,39 @@ static void handle_state_fonts(masqued_t *m, int handle) {
 	msg_send(m->bind_srv, handle, &reply);
 }
 
+/* --- STATE_SESSIONS --- */
+
+static void handle_state_sessions(masqued_t *m, int handle) {
+	msg_buf_t reply = msg_begin(MSG_STATE_SESSIONS, 0);
+	uint16_t count_pos = reply.len;
+	msg_append_u16(&reply, 0);
+
+	uint16_t count = 0;
+	for (uint32_t i = 0; i < m->session_count; i++) {
+		masque_session_t *s = &m->sessions[i];
+		if (!s->surfaces) continue;
+		if (s->app_handle == 0) continue;
+
+		msg_append_u32(&reply, s->id);
+		msg_append_str(&reply, s->app_name ? s->app_name : "");
+		msg_append_str(&reply, s->app_identity ? s->app_identity : "");
+		msg_append_u8(&reply, s->is_admin ? 1 : 0);
+
+		/* Count active surfaces */
+		uint8_t active = 0;
+		for (uint32_t j = 0; j < s->surface_count; j++) {
+			if (s->surfaces[j].state != SURFACE_DEAD)
+				active++;
+		}
+		msg_append_u8(&reply, active);
+		count++;
+	}
+
+	*(uint16_t *)(reply.data + count_pos) = count;
+	log_db("STATE_SESSIONS: %u sessions", count);
+	msg_send(m->bind_srv, handle, &reply);
+}
+
 /* --- Dispatch --- */
 
 int admin_state_handle(masqued_t *m, int handle, uint8_t msg_type,
@@ -242,6 +275,7 @@ int admin_state_handle(masqued_t *m, int handle, uint8_t msg_type,
 	case MSG_STATE_LANGUAGES:   handle_state_languages(m, handle);   return 0;
 	case MSG_STATE_TRANSLATIONS: handle_state_translations(m, handle); return 0;
 	case MSG_STATE_FONTS:        handle_state_fonts(m, handle);        return 0;
+	case MSG_STATE_SESSIONS:     handle_state_sessions(m, handle);     return 0;
 	default: return -1;
 	}
 }

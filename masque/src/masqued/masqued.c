@@ -219,15 +219,22 @@ void masqued_stop(masqued_t *m) {
 void masqued_free(masqued_t *m) {
 	if (!m) return;
 
-	for (uint32_t i = 0; i < m->session_count; i++)
-		session_free(&m->sessions[i]);
-	free(m->sessions);
-
+	/* Kill all face processes before cleanup */
 	for (uint32_t i = 0; i < m->face_count; i++) {
+		if (m->faces[i].face_pid > 0) {
+			log_info("SHUTDOWN: killing face pid=%d type='%s'",
+			         m->faces[i].face_pid,
+			         m->faces[i].face_type ? m->faces[i].face_type : "?");
+			kill(m->faces[i].face_pid, SIGTERM);
+		}
 		free(m->faces[i].face_type);
 		free(m->faces[i].face_uri);
 	}
 	free(m->faces);
+
+	for (uint32_t i = 0; i < m->session_count; i++)
+		session_free(&m->sessions[i]);
+	free(m->sessions);
 
 	if (m->bind_srv) ipc_server_destroy(m->bind_srv);
 	if (m->face_srv) ipc_server_destroy(m->face_srv);

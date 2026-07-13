@@ -267,3 +267,17 @@ int masque_bind_cmd_query_translations(masque_bind_t *b) {
 int masque_bind_cmd_refresh(masque_bind_t *b) {
 	return send_admin_cmd(b, MSG_STATE_REFRESH, NULL, 0);
 }
+
+/* --- CMD_CLOSE_SURFACE --- */
+
+int masque_bind_cmd_close_surface(masque_bind_t *b, uint16_t surface_id) {
+	uint8_t extra[2];
+	bind_pack_u16(extra, surface_id);
+	return send_admin_cmd(b, MSG_CMD_CLOSE_SURFACE, extra, 2);
+}
+
+/* --- STATE_SESSIONS --- */
+
+int masque_bind_cmd_query_sessions(masque_bind_t *b) {
+	return send_admin_cmd(b, MSG_STATE_SESSIONS, NULL, 0);
+}
