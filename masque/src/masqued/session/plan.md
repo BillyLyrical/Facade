@@ -18,18 +18,6 @@ session/
 └── plan.md            # This file
 ```
 
-## Why split?
-
-session.c was 658 lines with 14 functions spanning four concerns.
-Splitting by concern keeps each file focused:
-
-| File | Lines | Concern |
-|------|-------|---------|
-| `session.c` | ~250 | Session/face lifecycle, BIND protocol (HELLO, REGISTER, QUIT, disconnect) |
-| `surface.c` | ~110 | Blueprint pipeline — shared dependency, called from three places |
-| `face_handlers.c` | ~160 | FACE protocol (FACE_HELLO, FACE_READY, FACE_DISCONNECT) |
-| `face_swap.c` | ~60 | Hot reload — self-contained |
-
 ## Dependency graph
 
 ```

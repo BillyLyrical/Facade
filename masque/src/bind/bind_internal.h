@@ -68,4 +68,33 @@ struct masque_bind {
 	int var_cache_count;
 };
 
+/* --- Pack/unpack (bind.c) --- */
+void     bind_pack_u16(uint8_t *buf, uint16_t val);
+uint16_t bind_unpack_u16(const uint8_t *buf);
+uint32_t bind_unpack_u32(const uint8_t *buf);
+size_t   bind_value_size(uint8_t type, const void *val);
+void     bind_pack_value(uint8_t *buf, uint8_t type, const void *val);
+
+/* --- Message builder (bind.c) --- */
+uint8_t *bind_build_msg(uint8_t msg_type, uint16_t surface_id,
+                        const void *extra, uint16_t extra_len,
+                        uint32_t *out_len);
+int      bind_append_str(uint8_t **buf, uint32_t *len, const char *s);
+int      bind_append_u8(uint8_t **buf, uint32_t *len, uint8_t val);
+int      bind_append_value(uint8_t **buf, uint32_t *len,
+                           uint8_t type, const void *val);
+
+/* --- Send (bind.c) --- */
+int      bind_send_to_face(masque_bind_t *b, uint8_t msg_type,
+                           const char *name, uint8_t type, const void *val);
+
+/* --- Var cache (bind.c) --- */
+void     bind_var_cache_update(masque_bind_t *b, const char *name,
+                               uint8_t type, const void *val);
+void     bind_var_cache_free(masque_bind_t *b);
+void     bind_var_cache_replay(masque_bind_t *b);
+
+/* --- Recv dispatch (bind_recv.c) --- */
+int      bind_recv_one(masque_bind_t *b, ipc_client_t *src);
+
 #endif /* BIND_INTERNAL_H */

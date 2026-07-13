@@ -13,13 +13,19 @@ LIB_DIR  = ../../lib
 
 all: $(LIB_DIR)/libmasque-bind.so
 
-$(LIB_DIR)/libmasque-bind.so: bind.o | $(LIB_DIR)
+$(LIB_DIR)/libmasque-bind.so: bind.o bind_recv.o bind_admin.o | $(LIB_DIR)
 	$(CC) -shared -o $@ $^ -L../com -lipc -L$(NNG_DIR)/build -lnng -lpthread -Wl,-rpath,'$$ORIGIN'
 
 $(LIB_DIR):
 	mkdir -p $(LIB_DIR)
 
-bind.o: bind.c bind.h ../com/ipc_client.h ../masqued/masqued.h
+bind.o: bind.c bind_internal.h bind.h ../com/ipc_client.h
+	$(CC) $(CFLAGS) -c $< -o $@
+
+bind_recv.o: bind_recv.c bind_internal.h bind.h ../com/ipc_client.h
+	$(CC) $(CFLAGS) -c $< -o $@
+
+bind_admin.o: bind_admin.c bind_internal.h bind.h ../com/ipc_client.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:
