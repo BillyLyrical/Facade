@@ -41,3 +41,16 @@ $! stores the PID of the most recent background command
 search *.md files 
 `find ./ -type f -name "*.md" -exec grep -H "SEARCH TERM" {} +`
 
+
+
+If you are getting warnings with snprintf:
+ - Don't suppress them. They are pointing out potential security vulnerabilities (buffer overflows) or data loss (truncation).
+ - Use sizeof(buffer): Ensure you are always passing sizeof(my_buffer) rather than a magic number.
+ - Check return values: Remember that snprintf returns the number of characters that would have been written. If rc >= sizeof(buffer), you have truncated data.
+
+```C
+int rc = snprintf(buf, sizeof(buf), "%s", "long_string...");
+if (rc < 0 || (size_t)rc >= sizeof(buf)) {
+    // Handle error: data was truncated or an error occurred
+}
+```
