@@ -39,6 +39,22 @@ int resolve_and_send_surface(masqued_t *m, masque_session_t *s,
 		return -1;
 	}
 
+	/* Pass 2: expand macros */
+	const char *expand_err = NULL;
+	int expand_line = 0, expand_col = 0;
+	MasqueTree *expanded = masque_expand_macros(tree, &expand_err,
+	                                            &expand_line, &expand_col);
+	if (!expanded) {
+		log_error("EXPAND: %s at %d:%d", expand_err ? expand_err : "unknown",
+		          expand_line, expand_col);
+		msg_buf_t err = msg_begin(MSG_ERROR, 0);
+		msg_append_str(&err, expand_err ? expand_err : "macro expansion error");
+		msg_send(m->bind_srv, s->app_handle, &err);
+		masque_tree_free(tree);
+		return -1;
+	}
+	tree = expanded;
+
 	MasqueErrorList errors = masque_validate(tree);
 	if (errors.count > 0) {
 		log_error("VALIDATE: %u errors, first at %d:%d", errors.count,

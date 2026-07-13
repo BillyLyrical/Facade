@@ -197,9 +197,10 @@ static void write_node(Buf *b, const MasqueTree *tree, uint32_t node_idx, uint32
 	 * - Blueprint (-1): skip node, emit children (runtime widgets only)
 	 * - Macro (-2): should not exist at emission (resolved at parse time)
 	 * - Translate (-3): skip entirely (properties collected by translate pass)
-	 * In practice, all negative opcodes are stripped — emit children for safety.
+	 * - WIDGET_END (0): ghost node from macro expansion — skip, emit children
+	 * In practice, all non-positive opcodes are stripped — emit children for safety.
 	 */
-	if (node->opcode < 0) {
+	if (node->opcode <= 0) {
 		log_ops("Emit [%u] META(%d) depth=%u (skip, emit %u children)", node_idx, node->opcode, depth, node->child_count);
 		for (uint32_t i = 0; i < node->child_count; i++)
 			write_node(b, tree, tree->children[node->child_start + i], depth + 1);
@@ -215,7 +216,7 @@ static void write_node(Buf *b, const MasqueTree *tree, uint32_t node_idx, uint32
 	/* Properties */
 	uint32_t prop_count = 0;
 	for (uint32_t i = 0; i < tree->prop_count; i++) {
-		if (tree->props[i].node_idx == node_idx) {
+		if (tree->props[i].node_idx == node_idx && tree->props[i].opcode != 0) {
 			write_property(b, &tree->props[i]);
 			prop_count++;
 		}
@@ -242,9 +243,28 @@ MasqueStream masque_emit(MasqueTree *tree) {
 
 	Buf body;
 	buf_init(&body);
-	log_ops("Emit start root_idx=%u node_count=%u", tree->root_idx, tree->node_count);
-	write_node(&body, tree, tree->root_idx, 0);
-	log_ops("Emit done total=%u bytes", body.size);
+
+	/* Skip to first real widget (WIDGET_END or meta at root) */
+	uint32_t root = tree->root_idx;
+	log_debug("Emit: initial root=%u opcode=%d", root, root < tree->node_count ? tree->nodes[root].opcode : -1);
+	while (root < tree->node_count && tree->nodes[root].opcode <= 0) {
+		log_debug("Emit: skipping WIDGET_END node %u, child_count=%u", root, tree->nodes[root].child_count);
+		if (tree->nodes[root].child_count > 0)
+			root = tree->children[tree->nodes[root].child_start];
+		else
+			break;
+	}
+
+	log_debug("Emit start root_idx=%u node_count=%u opcode=%d", root, tree->node_count, tree->nodes[root].opcode);
+	write_node(&body, tree, root, 0);
+	log_debug("Emit done total=%u bytes root_opcode=%d", body.size, tree->nodes[root].opcode);
+
+	/* Dump bytes around corruption point (offset ~200-260) */
+	for (uint32_t i = 190; i < body.size && i < 260; i += 4) {
+		int32_t val;
+		memcpy(&val, body.data + i, 4);
+		log_debug("  emit[%u] = %d (0x%08x)", i, val, (uint32_t)val);
+	}
 
 	result.bytes = body.data;
 	result.size = body.size;

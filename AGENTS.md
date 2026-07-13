@@ -24,14 +24,25 @@ Each code directory should have a plan.md file where you explain this directory 
 
 assume ~/dev/Masque as your base directory
 read masque/doc/ai_intro.md
-use tests/tmp/ for temp files
-use tests/tmp/.masque/ as your test home dir
-clear tests/tmp/.masque/log/ before every test
+use tests/tmp/ for temp files NOT /tmp/
+use ~/.masque/ as your masque home dir
+clear ~/.masque/log/ before every test
+use systemctl to manage masqued
+put binaries in ~/bin/
+
+read tools/about.md
+and use our the tools their to install/deploy/update
 
 masque/todo/new_widgets.md is a place to append widget & properties requests and suggestions,
 so we can revisit these ideas when you're not busy.
 
 always use a timeout when running pkill and other long commands that may hang
+
+
+systemd user services don't inherit DISPLAY from the graphical session.
+When masqued spawns a facade via posix_spawn, the child gets masqued's environment — no display → no window → silent death.
+Fixed with PassEnvironment=DISPLAY WAYLAND_DISPLAY XDG_RUNTIME_DIR in the service file...
+ `systemctl --user import-environment DISPLAY WAYLAND_DISPLAY XDG_RUNTIME_DIR`
 
 `grep -ri` (recursive and case insensitive) is a great way to find things.
 

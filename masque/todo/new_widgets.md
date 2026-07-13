@@ -10,7 +10,6 @@ Expander — could collapse sections within tabs
 
 TreeView — for the translations list (currently ComboBox with comma-sep
 
-does Label[] need a name() ?  why?
 
 
 ## Traffic throttle policy (groucho-configurable)

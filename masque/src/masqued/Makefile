@@ -27,7 +27,7 @@ BIN  = masqued
 
 all: $(BIN)
 
-$(BIN): $(OBJS) ../config/config.o store/store.o store/blueprint.o store/facade.o store/i18n.o store/cache.o store/font.o i18n/import.o parse/parser.o parse/validate.o parse/emitter.o parse/translate.o parse/lookups.o
+$(BIN): $(OBJS) ../config/config.o store/store.o store/blueprint.o store/facade.o store/i18n.o store/cache.o store/font.o i18n/import.o parse/parser.o parse/validate.o parse/emitter.o parse/translate.o parse/lookups.o parse/macro_serialize.o parse/macro_registry.o parse/macro_expand.o parse/macro_expand_pass.o
 	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS) -lsqlite3
 
 masqued.o: masqued.c masqued.h internal.h ../log.h ../config/config.h

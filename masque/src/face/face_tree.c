@@ -136,6 +136,8 @@ static int parse_node(staged_tree_t *tree, const uint8_t *data,
 	int32_t wopcode = read_i32(data + *offset);
 	*offset += 4;
 
+	log_debug("parse_node: offset=%u wopcode=%d depth=%u", *offset - 4, wopcode, depth);
+
 	if (wopcode == 0) return 0;
 
 	staged_node_t *node = &tree->nodes[tree->node_count];
@@ -309,11 +311,11 @@ int face_parse_tree(masque_face_conn_t *f, uint16_t surface_id,
 
 	uint32_t offset = 0;
 	if (parse_node(&g_staged, data, len, &offset, 0, UINT32_MAX) < 0) {
-		log_error("face: tree parse failed");
+		log_error("face: tree parse failed at offset=%u len=%u", offset, len);
 		return MASQUE_FACE_ERR_TREE;
 	}
 
-	log_ops("Parse done nodes=%u", g_staged.node_count);
+	log_debug("Parse done nodes=%u", g_staged.node_count);
 
 	/* Stage 1: fire on_widget + on_prop + on_bind per node */
 	for (uint32_t i = 0; i < g_staged.node_count; i++) {

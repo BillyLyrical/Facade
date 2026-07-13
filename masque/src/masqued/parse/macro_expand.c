@@ -242,6 +242,17 @@ int macro_splice(MasqueTree *tree, uint32_t call_node_idx,
 	/* Copy expanded root's opcode (it should be a real widget, not WIDGET_MACRO) */
 	call_node->opcode = expanded_root->opcode;
 
+	/* Strip meta properties (PROP_NAME, PROP_PARAMS) from the call node.
+	 * These were set by the parser for the unresolved macro call but are
+	 * not valid on the expanded widget type. The expanded root's properties
+	 * have already been remapped to point to this node. */
+	for (uint32_t i = 0; i < tree->prop_count; i++) {
+		if (tree->props[i].node_idx == call_node_idx &&
+		    (tree->props[i].opcode == PROP_NAME || tree->props[i].opcode == PROP_PARAMS)) {
+			tree->props[i].opcode = 0;
+		}
+	}
+
 	/* Mark the expanded root node as unused (it's been absorbed) */
 	expanded_root->opcode = WIDGET_END;
 	expanded_root->child_count = 0;

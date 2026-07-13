@@ -31,6 +31,9 @@ MasqueErrorList masque_validate(const MasqueTree *tree) {
 	for (uint32_t i = 0; i < tree->prop_count; i++) {
 		const MasqueProperty *prop = &tree->props[i];
 		const MasqueNode *node = &tree->nodes[prop->node_idx];
+		/* Skip meta widgets (negative opcodes), WIDGET_END, and removed properties (opcode 0) */
+		if (node->opcode <= 0) continue;
+		if (prop->opcode == 0) continue;
 		if (!prop_allowed(node->opcode, prop->opcode)) {
 			if (result.count >= err_cap) {
 				err_cap *= 2;
