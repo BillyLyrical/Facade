@@ -40,6 +40,7 @@ app → bind library → masqued → face library → facade (GTK3/Clay/Raylib)
 | `masque/doc/blueprint.md` | Blueprint format, widget catalog, property table, i18n syntax |
 | `masque/doc/blueprint_versioning.md` | Blueprint resolution pipeline, identity scheme, storage layout |
 | `masque/doc/parser.md` | Parser internals, AST, emitter |
+| `masque/doc/macro.md` | Macro meta-widgets: expansion, registry, DB storage |
 | `masque/doc/translation.md` | User guide: writing .i18n translation files |
 | `masque/doc/ai_i18n.md` | AI guide: complete i18n key reference and format rules |
 | `masque/doc/install.md` | Installation, configuration, directory layout |

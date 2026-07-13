@@ -5,14 +5,15 @@ Internal library used by `masqued` to parse `.masque` Blueprint files into a bin
 ## Pipeline
 
 ```
-.masque text → Parse → Validate → Translate → Emit → binary stream
+.masque text → Parse → Macro Expand → Validate → Translate → Emit → binary stream
 ```
 
-Four passes, each independent:
+Five passes, each independent:
 
 | Pass | File | Purpose |
 |------|------|---------|
 | Parse | `parser.c` | Syntax → flat-array AST |
+| Macro Expand | `macro_expand.c` | Expand Macro(-2) nodes into standard primitives |
 | Validate | `validate.c` | Schema check (allowed properties per widget) |
 | Translate | `translate.c` | i18n `@key` replacement |
 | Emit | `emitter.c` | AST → compact binary stream |
@@ -288,6 +289,9 @@ The `Blueprint` widget is compile-time only — the emitter skips it and emits i
 | `parser.h` | Public types and API |
 | `scanner.c` | Character scanner (included into parser.c) |
 | `parser.c` | Recursive descent parser (Pass 1) |
+| `macro_serialize.c` | Serialize/deserialize AST fragments for DB storage |
+| `macro_registry.c` | Store/retrieve macro definitions by name |
+| `macro_expand.c` | Clone + substitute $param + splice into tree |
 | `validate.c` | Schema validation (Pass 2) |
 | `translate.c` | i18n translation pass |
 | `emitter.c` | Binary emission (Pass 3) |

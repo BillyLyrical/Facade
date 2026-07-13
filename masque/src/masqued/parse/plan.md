@@ -38,13 +38,16 @@ All in `masque/src/parse/`. Headers are internal.
 
 | File | Purpose |
 |------|---------|
-| `parser.h` | Types: MasqueTree, MasqueNode, MasqueProperty, MasqueValue, MasqueStream, MasqueErrorList |
+| `parser.h` | Types: MasqueTree, MasqueNode, MasqueProperty, MasqueValue, MasqueStream, MasqueErrorList, MacroDef, MacroRegistry |
 | `scanner.c` | Character scanner with line/col tracking — `#include`d into parser.c |
 | `parser.c` | Pass 1: recursive descent parser → flat-array AST |
 | `validate.c` | Pass 2: semantic validation (uses generated allowed_props.h) |
 | `allowed_props.h` | Generated: bitmap schema of allowed properties per widget |
 | `emitter.c` | Pass 3: binary wire format emission |
 | `translate.c` | i18n translation pass (between validate and emit) |
+| `macro_serialize.c` | Serialize/deserialize AST fragments for DB storage (native layout) |
+| `macro_registry.c` | Store/retrieve macro definitions by name |
+| `macro_expand.c` | Clone AST, substitute `$param` references, splice into tree |
 | `test_parse.c` | Test driver: parse → validate → emit → hexdump |
 
 Generated at build time (not checked in):
@@ -132,6 +135,31 @@ Value encoding:
 
 `Blueprint` widget is compile-time only — emitter skips it, emits its children directly.
 
+### Macro Expansion
+
+Three modules handle compile-time macro expansion (opcode -2). Macros
+are expanded into standard primitives before validation and emission —
+facades never see them.
+
+**macro_serialize.c** — Serialize/deserialize AST fragments for DB storage.
+Native struct layout, no byte-order conversion (same machine). Serializes
+`MasqueNode[]`, `MasqueProperty[]` (with inline string data), and `uint32_t[]`
+children into a flat byte buffer.
+
+**macro_registry.c** — Store and retrieve macro definitions by name.
+Each `MacroDef` holds the macro name, param names, and a serialized AST
+fragment. Lookup priority: file-scoped macros → DB macros.
+
+**macro_expand.c** — Expand a macro call:
+1. Deserialize the cached AST fragment
+2. Clone it (so substitution doesn't mutate the cache)
+3. Substitute `$param` references in string values
+4. `macro_splice()`: remap indices, replace call node with expanded tree
+
+Cycle detection via expansion stack (max depth 32).
+
+See `masque/doc/macro.md` for the full specification.
+
 ## Public API
 
 ```c
@@ -154,6 +182,24 @@ MasqueTree *masque_translate(MasqueTree *tree,
 /* Pass 3: Emit */
 MasqueStream masque_emit(MasqueTree *tree);
 void         masque_stream_free(MasqueStream stream);
+
+/* Macro serialization */
+uint8_t   *macro_serialize(const MasqueTree *tree, uint32_t *out_size);
+MasqueTree *macro_deserialize(const uint8_t *data, uint32_t size);
+
+/* Macro registry */
+MacroRegistry *macro_registry_new(void);
+void           macro_registry_free(MacroRegistry *reg);
+int            macro_registry_add(MacroRegistry *reg, const char *name,
+                                  const char **param_names, uint32_t param_count,
+                                  const MasqueTree *ast);
+const MacroDef *macro_registry_lookup(const MacroRegistry *reg, const char *name);
+
+/* Macro expansion */
+MasqueTree *macro_expand(const MacroDef *macro,
+                         const char **param_values, uint32_t param_count);
+int macro_splice(MasqueTree *tree, uint32_t call_node_idx,
+                 const MasqueTree *expanded);
 ```
 
 ## Implementation Order

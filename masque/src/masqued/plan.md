@@ -86,7 +86,16 @@ src/masqued/
 │   ├── i18n.h         # i18n module API
 │   ├── i18n.c         # Store-backed translation lookup
 │   └── Makefile
-├── parse/             # (already built) Blueprint parser
+├── parse/             # (already built) Blueprint parser + macro expansion
+│   ├── parser.h       # Types: MasqueTree, MacroDef, MacroRegistry
+│   ├── parser.c       # Recursive descent parser
+│   ├── validate.c     # Schema validation
+│   ├── emitter.c      # Binary wire format emission
+│   ├── translate.c    # i18n translation pass
+│   ├── macro_serialize.c  # AST fragment serialization for DB
+│   ├── macro_registry.c   # Macro definition lookup
+│   ├── macro_expand.c     # Clone + substitute + splice
+│   └── Makefile
 ├── store/             # (already built) SQLite store
 ├── Makefile
 └── plan.md

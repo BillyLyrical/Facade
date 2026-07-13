@@ -193,6 +193,23 @@ The wire protocol only carries runtime widgets. Meta information
 stays in the blueprint file. This keeps the wire format small and
 the facade simple.
 
+## Macros are AST-to-AST expansion
+
+Macro expansion doesn't re-parse text. The parser parses a macro's
+Layout body once, serializes the AST fragment to the DB, and on
+expansion clones the fragment and substitutes `$param` references
+directly in the AST.
+
+This means:
+- **No re-parsing** — the cached AST is cloned, not re-tokenized
+- **Flat output** — the expanded tree contains only standard primitives
+- **Index remapping** — splice adjusts node/prop/child indices
+- **Cycle detection** — expansion stack prevents infinite loops
+
+The macro name vanishes after expansion. The facade receives the
+same widget tree it would if the user had written the primitives
+by hand. Zero runtime overhead.
+
 ## The bracket syntax maps to everything
 
 ```
