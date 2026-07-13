@@ -1,7 +1,7 @@
 # Session Model — Surfaces, Auth, and Scaling
 
-> Status: Proposal
-> Date: 2026-07-13
+> Status: Phases 1 & 2 complete
+> Date: 2026-07-14
 > Enables: `browsing.md`, `threadsafe.md`
 
 ## The idea
@@ -12,7 +12,7 @@ surfaces. They live and die independently.
 
 This is the data model change that everything else depends on.
 
-## The problem
+## The problem (solved)
 
 Right now session = surface = face = everything. One blob:
 
@@ -34,7 +34,7 @@ One session, one surface, one window. App can't open a second window.
 Can't serve multiple users from one app connection. Can't serve a
 blueprint without spawning an app process.
 
-## The split
+## The split (implemented)
 
 ```
 Session (auth boundary)
@@ -86,34 +86,24 @@ Session never breaks.
 
 ## What this enables
 
-### Multi-window apps
+### Multi-window apps (implemented)
 
 An app opens multiple windows, each with its own surface:
 
 ```
-App → REGISTER("main")      → surface 1, rapture renders
-App → REGISTER("settings")  → surface 2, veneer renders
+App → REGISTER("main")      → surface 1, veneer renders
+App → REGISTER("info")      → surface 2, veneer renders
 App → CLOSE_SURFACE(1)      → surface 1 dies
-App → REGISTER("help")      → surface 3, veneer renders
+App → REGISTER("help")      → surface 2, veneer renders
 ```
 
 Each surface can have a different facade. The app manages its own
 window lifecycle.
 
-### Static services
+**Test:** fonzie opens two windows (font selector + info panel).
+Selecting a font sends info to the info window via `send_var_to`.
 
-Broker serves the blueprint directly. No app process.
-
-```
-User connects → broker checks service mode
-  mode = static → broker sends tree directly
-  mode = light  → broker assigns surface to existing app
-  mode = heavy  → broker spawns new app per user
-```
-
-Static scales to thousands. Read-only UI. The broker IS the app.
-
-### Light services (one app, many users)
+### Light services (one app, many users) (Phase 4)
 
 One app process serves N users, each with their own surface:
 
@@ -125,6 +115,10 @@ App connection (one)
 ```
 
 The app tracks per-surface state. Protocol multiplexes via surface_id.
+
+**Users can interact.** Signals carry surface_id. App knows who sent
+what. Full bidirectional interaction — same as heavy mode, just scaled
+to multiple users per app process.
 
 ### Per-window facades
 
@@ -138,7 +132,7 @@ Surface 3 (monitor)    → waxeye on wall panel
 
 Same app, same session, three screens.
 
-## Data model
+## Data model (implemented)
 
 ```c
 struct masque_surface {
@@ -152,7 +146,7 @@ struct masque_surface {
     char           *bp_text;
     char           *bp_path;
     char           *switch_face_type;
-    session_state_t state;
+    surface_state_t state;
 };
 
 struct masque_session {
@@ -169,20 +163,20 @@ struct masque_session {
 };
 ```
 
-## Protocol changes
+## Protocol changes (implemented)
 
 ### Multiple REGISTER
 
-Currently REGISTER returns one surface. Allow multiple:
+App calls REGISTER multiple times, each creates a new surface:
 
 ```
 App → REGISTER("main")       → OK_SURFACE(surface_id=1)
-App → REGISTER("settings")   → OK_SURFACE(surface_id=2)
+App → REGISTER("info")       → OK_SURFACE(surface_id=2)
 ```
 
 ### CLOSE_SURFACE (app → broker)
 
-Already exists (opcode 32). Allow app to send it:
+App can close a surface without killing the session:
 
 ```
 App → CLOSE_SURFACE(surface_id=1)
@@ -199,7 +193,7 @@ QUIT kills the session and all surfaces.
 Already done. Every message has `[uint8 type][uint16 surface_id][payload]`.
 No protocol change needed.
 
-## Broker routing
+## Broker routing (implemented)
 
 ```
 Message from app:
@@ -214,62 +208,73 @@ Message from face:
   → route to session's app_handle
 ```
 
-Needs a face_handle → surface lookup table.
+## Bind library changes (implemented)
 
-## Service modes
+```c
+/* Multi-surface tracking */
+bind_surface_t surfaces[BIND_MAX_SURFACES];
+int surface_count;
+int active_surface_idx;
 
-```ini
-[service:weather]
-mode = static
-blueprint = weather.masque
+/* Send to specific surface */
+masque_bind_send_var_to(b, surface_id, name, type, val);
+masque_bind_send_signal_to(b, surface_id, name, type, val);
 
-[service:dashboard]
-mode = light
-app = /usr/bin/dashboard
+/* Enumerate surfaces */
+uint32_t masque_bind_surface_count(b);
+uint16_t masque_bind_surface_at(b, index);
 
-[service:editor]
-mode = heavy
-app = /usr/bin/editor
+/* Close one surface */
+masque_bind_close_surface(b, surface_id);
+
+/* Thread safety (from threadsafe.md) */
+pthread_mutex_t send_lock;  /* protects all IPC send */
+pthread_mutex_t recv_lock;  /* protects poll/dispatch/registration */
+/* Lock order: recv_lock → send_lock (never reversed) */
+/* Callbacks can safely call send (recv held → callback → send) */
 ```
-
-| Mode | App process | Surfaces | Scales to |
-|------|------------|----------|-----------|
-| static | None | Broker serves tree | Thousands |
-| light | One | N per user | Hundreds |
-| heavy | One per session | One | Current behavior |
-
-## What changes in the code
-
-| File | Change |
-|------|--------|
-| `masqued.h` | Extract `masque_surface_t` from `masque_session_t` |
-| `session.c` | Surface operations go through `surface_find()` |
-| `face_handlers.c` | Face lookup becomes surface lookup |
-| `bind.h` | `masque_bind_register()` repeatable, callbacks get surface_id |
-| `bind.c` | `send_var(b, surface_id, ...)`, `close_surface(b, surface_id)` |
-| `admin_cmd.c` | `session_switch_facade()` operates on surfaces |
 
 ## Phases
 
-### Phase 1: Data model split
+### Phase 1: Data model split ✅
 
 Extract surface from session. No behavior change. One REGISTER still
 creates one surface. All existing tests pass.
 
-### Phase 2: Multiple surfaces
+**Commits:** `2ed91ef`, `6a2a328`
+
+### Phase 2: Multiple surfaces ✅
 
 Allow multiple REGISTER calls. App can open/close surfaces. Route
 by surface_id. Multi-window works.
 
-### Phase 3: Static mode
+**Commits:** `a0ecdf1`, `c12992c`
 
-Broker serves blueprints directly. No app process. Parser + tree
-caching in broker.
+### Phase 3: Static mode — DROPPED
 
-### Phase 4: Light mode
+Broker serves blueprints directly. No app process.
+
+**Reason:** Solves a problem that doesn't exist. A minimal data-fetcher
+app is simpler than special-casing the broker. Read-only displays work
+fine with a trivial app that sends vars.
+
+### Phase 4: Light mode (next)
 
 One app serves N surfaces. Surface assignment logic. Per-surface
-var routing. Requires `threadsafe.md` for the bind library.
+var routing. App manages per-user state.
+
+**What's done:**
+- Thread safety in bind library ✅
+- Multi-surface tracking ✅
+- Per-surface var cache ✅
+- surface_id in callbacks ✅
+- `send_var_to(b, surface_id, ...)` ✅
+
+**What's needed:**
+1. Broker surface assignment — when new facade connects, find existing
+   app session and add surface (instead of spawning new app)
+2. App manages per-user state — track which surface belongs to which user
+3. Multi-user awareness — app knows about all connected users
 
 ## What this doesn't change
 
