@@ -107,31 +107,54 @@ validate their own properties as usual.
 | 3 | DB macro table | System-wide, pre-parsed |
 | 4 | Unknown widget | Parse error |
 
-## Storage
+## Distribution
 
-### DB Schema
+- **System macros** ship with masqued, installed to `~/.masque/macros/`
+- **User macros** created via groucho, stored in DB
+- **Inline macros** defined in a `.masque` file, local to that file only
 
-```sql
-CREATE TABLE macros (
-    name TEXT PRIMARY KEY,
-    params TEXT,         -- comma-separated param names
-    layout TEXT,         -- Layout[...] content as text
-    layout_parsed BLOB, -- serialized AST fragment (native layout)
-    checksum TEXT,       -- SHA256 of layout text
-    version TEXT,        -- e.g. "1.0.0"
-    source TEXT,         -- "system", "user", or app identity
-    created_at TEXT,
-    updated_at TEXT
-)
+### Inline (File-Scoped) Macros
+
+Macros can be defined directly in a `.masque` file. They're parsed
+first, registered in the parser's local registry, and available for
+the rest of that file only. Not stored in DB, not shared.
+
+This is the right choice for macros that are only useful in one
+blueprint — repetitive UI patterns specific to a single app.
+
+**Example** — fonzie's font row (9 identical blocks → 1 macro + 9 one-liners):
+
+```
+Macro[
+    name(FontRow)
+    params(desc_key bind_name signal_name tip_key)
+    Layout[
+        Box[ orientation("horizontal")
+            Label[ text($desc_key) ]
+            Label[ text("--") Var[ bind($bind_name) ] ]
+            Button[ text(@select) onclick($signal_name) tooltip($tip_key) ]
+        ]
+    ]
+]
+
+FontRow[ desc_key(@sans_desc)  bind_name("sel_sans")  signal_name("pick_sans")  tip_key(@pick_sans_tip) ]
+FontRow[ desc_key(@serif_desc) bind_name("sel_serif") signal_name("pick_serif") tip_key(@pick_serif_tip) ]
+FontRow[ desc_key(@mono_desc)  bind_name("sel_mono")  signal_name("pick_mono")  tip_key(@pick_mono_tip) ]
+...
 ```
 
-The `layout_parsed` column stores a serialized AST fragment (native
-struct layout). The parser clones and substitutes params directly in
-the AST — no re-parsing on every expansion.
+The `@key` references pass through substitution as strings — the
+translate pass runs after macro expansion and handles them.
 
-### File Format
+Inline macros have no version, no DB entry, no filesystem file.
+They exist only while the parser is processing that `.masque` file.
 
-Macro definition files in `~/.masque/macros/`:
+### System Macros
+
+System macros ship with masqued and are installed to `~/.masque/macros/`.
+They're registered in the DB at install time. The filesystem copies
+are the source of truth for distribution; the DB copies are the
+source of truth for the parser.
 
 ```
 ~/.masque/macros/
@@ -142,11 +165,10 @@ Macro definition files in `~/.masque/macros/`:
 Versioned: `{Name}=v{version}.macro.masque`. DB pins which version
 is active.
 
-### Distribution
+### User Macros
 
-- **System macros** ship with masqued, installed to `~/.masque/macros/`
-- **User macros** created via groucho, stored in DB
-- **App macros** defined inline in .masque files (file-scoped, not shared)
+Users create macros via groucho. Stored in DB. Blueprints reference
+them by name. No filesystem access needed.
 
 ## Implementation
 
@@ -175,18 +197,24 @@ is active.
 
 ## Use Cases
 
-### FilePicker Fallback
+### Inline: Repeated UI Rows (fonzie)
+
+An app with 9 identical font-type rows. Each row has a label,
+a var-bound display, and a select button. The macro is defined
+inline, used 9 times, and stays local to that blueprint.
+
+### System: FilePicker Fallback
 
 Toolkits differ. GTK has a native FilePicker; Raylib doesn't. A system
 macro builds one from Entry + Button. The app writes `FilePicker[...]`
 and it works everywhere.
 
-### Channel Strip
+### Inline: Channel Strip
 
 One param, macro builds composite strings. Ten channels, ten params.
 No manual string construction.
 
-### User-Defined Templates
+### User: Templates via Groucho
 
 Users create macros in groucho. Stored in DB. Blueprints reference
 them by name.
