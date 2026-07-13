@@ -162,6 +162,31 @@ if (s->switch_face_type) {
 | Blueprint | Re-sent via NEW_SURFACE |
 | i18n state | Re-resolved by new facade from DB |
 
+### Where the var cache lives
+
+The var cache is in `libmasque-bind`, which is linked to the **app**,
+not the facade. The cache lives in the app's process address space.
+
+```
+App process:
+  libmasque-bind.so
+    var_cache[128]  ← lives here
+
+Facade process:
+  libmasque-face.so
+    no var cache    ← not here
+```
+
+When a facade exits (crash, restart, hot reload), the cache stays in
+the app. When masqued sends MSG_RECONNECT, the bind library disconnects
+the old face connection, connects to the new facade, and replays the
+cache. The new facade gets the current state. The app never noticed.
+
+If the **app** exits, the cache is lost — it's in-process memory.
+But the app's state is also gone, so there's nothing to replay anyway.
+
+The app is the constant. Facades are replaceable. That's the design.
+
 ## Crash Recovery
 
 When a facade process crashes, masqued automatically respawns it and
