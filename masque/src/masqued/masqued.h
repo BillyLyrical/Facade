@@ -11,14 +11,42 @@
 #include "../config/config.h"
 #include "../masqued/store/store.h"
 
-/* Session state */
+/* Surface state (one window, one face, one tree) */
 typedef enum {
-	SESSION_INIT,
-	SESSION_WAITING_FACE,
-	SESSION_WAITING_READY,
-	SESSION_RUNNING,
-	SESSION_DEAD
-} session_state_t;
+	SURFACE_INIT,
+	SURFACE_WAITING_FACE,
+	SURFACE_WAITING_READY,
+	SURFACE_RUNNING,
+	SURFACE_DEAD
+} surface_state_t;
+
+/* Keep old name for backward compat during refactor */
+typedef surface_state_t session_state_t;
+#define SESSION_INIT    SURFACE_INIT
+#define SESSION_WAITING_FACE   SURFACE_WAITING_FACE
+#define SESSION_WAITING_READY  SURFACE_WAITING_READY
+#define SESSION_RUNNING  SURFACE_RUNNING
+#define SESSION_DEAD     SURFACE_DEAD
+
+/* --- Surface --- */
+typedef struct masque_surface masque_surface_t;
+struct masque_surface {
+	uint32_t        id;             /* surface id (wire protocol key) */
+	surface_state_t state;
+
+	/* FACE info */
+	uint32_t        face_idx;       /* index into masqued.faces, or UINT32_MAX */
+	int             face_handle;    /* ipc_server client handle on FACE socket */
+	char           *face_type;      /* facade type for this surface */
+
+	/* Blueprint */
+	char           *bp_name;
+	char           *bp_text;
+	char           *bp_path;
+
+	/* Hot reload: pending facade swap */
+	char           *switch_face_type;  /* non-NULL = swap in progress */
+};
 
 /* --- Session --- */
 typedef struct masque_session masque_session_t;
@@ -30,21 +58,10 @@ struct masque_session {
 	pid_t           app_pid;        /* from SO_PEERCRED */
 	int             is_admin;
 
-	/* FACE info */
-	uint32_t        face_idx;       /* index into masqued.faces, or UINT32_MAX */
-	int             face_handle;    /* ipc_server client handle on FACE socket */
-	char           *face_type;      /* facade type for this session */
-	uint16_t        surface_id;
-
-	/* Blueprint */
-	char           *bp_name;
-	char           *bp_text;
-	char           *bp_path;
-
-	/* Hot reload: pending facade swap */
-	char           *switch_face_type;  /* non-NULL = swap in progress */
-
-	session_state_t state;
+	/* Surfaces (windows) owned by this session */
+	masque_surface_t *surfaces;
+	uint32_t        surface_count;
+	uint32_t        surface_cap;
 };
 
 /* --- FACE process --- */

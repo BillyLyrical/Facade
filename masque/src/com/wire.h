@@ -78,6 +78,7 @@
 #define MSG_CMD_IMPORT_I18N        62
 #define MSG_CMD_SET_FONT           63
 #define MSG_CMD_SWITCH_FACADE      64  /* admin → masqued: swap facade */
+#define MSG_CMD_RELOAD_BLUEPRINT   65  /* admin → masqued: re-send tree */
 
 /* --- Admin responses (BIND socket) --- */
 #define MSG_STATE_BLUEPRINTS  70

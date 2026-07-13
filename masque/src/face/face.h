@@ -32,6 +32,7 @@ typedef void (*face_signal_fn)(uint16_t surface_id, const char *name,
 typedef void (*face_log_fn)(int level, const char *msg, void *ud);
 typedef void (*face_config_fn)(uint16_t surface_id, uint8_t dialect,
                                const char *content, uint32_t len, void *ud);
+typedef void (*face_close_fn)(uint16_t surface_id, void *ud);
 
 /* --- Connection --- */
 MASQUE_API masque_face_conn_t *masque_face_connect(const char *masqued_uri, uint32_t session_id);
@@ -68,6 +69,7 @@ MASQUE_API int masque_face_on_var(masque_face_conn_t *f, face_var_fn fn, void *u
 MASQUE_API int masque_face_on_signal(masque_face_conn_t *f, face_signal_fn fn, void *ud);
 MASQUE_API int masque_face_set_log(masque_face_conn_t *f, face_log_fn fn, void *ud);
 MASQUE_API int masque_face_on_config(masque_face_conn_t *f, face_config_fn fn, void *ud);
+MASQUE_API int masque_face_on_close(masque_face_conn_t *f, face_close_fn fn, void *ud);
 
 /* --- Stylesheet parser (default masque-kv format) --- */
 typedef struct masque_stylesheet masque_stylesheet_t;

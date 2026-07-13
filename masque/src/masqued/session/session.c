@@ -11,17 +11,80 @@
 #include <unistd.h>
 #include <signal.h>
 
+/* --- Surface management --- */
+
+masque_surface_t *surface_alloc(masque_session_t *s) {
+	/* Reuse dead slot if available */
+	for (uint32_t i = 0; i < s->surface_count; i++) {
+		if (s->surfaces[i].state == SURFACE_DEAD) {
+			masque_surface_t *surf = &s->surfaces[i];
+			memset(surf, 0, sizeof(*surf));
+			surf->face_idx = UINT32_MAX;
+			surf->id = 0; /* caller assigns */
+			surf->state = SURFACE_INIT;
+			return surf;
+		}
+	}
+
+	/* No dead slot — grow array */
+	if (s->surface_count >= s->surface_cap) {
+		uint32_t cap = s->surface_cap ? s->surface_cap * 2 : 4;
+		masque_surface_t *tmp = realloc(s->surfaces, cap * sizeof(masque_surface_t));
+		if (!tmp) return NULL;
+		s->surfaces = tmp;
+		s->surface_cap = cap;
+	}
+	masque_surface_t *surf = &s->surfaces[s->surface_count++];
+	memset(surf, 0, sizeof(*surf));
+	surf->face_idx = UINT32_MAX;
+	surf->state = SURFACE_INIT;
+	return surf;
+}
+
+masque_surface_t *surface_find_by_id(masqued_t *m, uint32_t surface_id) {
+	for (uint32_t i = 0; i < m->session_count; i++) {
+		masque_session_t *s = &m->sessions[i];
+		if (s->surfaces) {
+			for (uint32_t j = 0; j < s->surface_count; j++) {
+				if (s->surfaces[j].id == surface_id &&
+				    s->surfaces[j].state != SURFACE_DEAD)
+					return &s->surfaces[j];
+			}
+		}
+	}
+	return NULL;
+}
+
+masque_surface_t *surface_find_by_session(masque_session_t *s, uint32_t surface_id) {
+	for (uint32_t i = 0; i < s->surface_count; i++) {
+		if (s->surfaces[i].id == surface_id &&
+		    s->surfaces[i].state != SURFACE_DEAD)
+			return &s->surfaces[i];
+	}
+	return NULL;
+}
+
+void surface_free(masque_surface_t *surf) {
+	free(surf->face_type);
+	free(surf->bp_name);
+	free(surf->bp_text);
+	free(surf->bp_path);
+	free(surf->switch_face_type);
+	memset(surf, 0, sizeof(*surf));
+	surf->state = SURFACE_DEAD;
+	surf->face_idx = UINT32_MAX;
+}
+
 /* --- Session management --- */
 
 masque_session_t *session_alloc(masqued_t *m) {
 	/* Reuse dead slot if available */
 	for (uint32_t i = 0; i < m->session_count; i++) {
-		if (m->sessions[i].state == SESSION_DEAD) {
+		if (m->sessions[i].surfaces == NULL &&
+		    m->sessions[i].app_handle == 0) {
 			masque_session_t *s = &m->sessions[i];
 			memset(s, 0, sizeof(*s));
-			s->face_idx = UINT32_MAX;
 			s->id = m->next_session_id++;
-			s->state = SESSION_INIT;
 			return s;
 		}
 	}
@@ -36,15 +99,13 @@ masque_session_t *session_alloc(masqued_t *m) {
 	}
 	masque_session_t *s = &m->sessions[m->session_count++];
 	memset(s, 0, sizeof(*s));
-	s->face_idx = UINT32_MAX;
 	s->id = m->next_session_id++;
-	s->state = SESSION_INIT;
 	return s;
 }
 
 masque_session_t *session_find(masqued_t *m, uint32_t id) {
 	for (uint32_t i = 0; i < m->session_count; i++) {
-		if (m->sessions[i].id == id && m->sessions[i].state != SESSION_DEAD)
+		if (m->sessions[i].id == id && m->sessions[i].app_handle != 0)
 			return &m->sessions[i];
 	}
 	return NULL;
@@ -53,23 +114,22 @@ masque_session_t *session_find(masqued_t *m, uint32_t id) {
 masque_session_t *session_find_by_handle(masqued_t *m, int handle) {
 	for (uint32_t i = 0; i < m->session_count; i++) {
 		if (m->sessions[i].app_handle == handle &&
-		    m->sessions[i].state != SESSION_DEAD)
+		    m->sessions[i].app_handle != 0)
 			return &m->sessions[i];
 	}
 	return NULL;
 }
 
 void session_free(masque_session_t *s) {
+	/* Free all surfaces */
+	for (uint32_t i = 0; i < s->surface_count; i++) {
+		surface_free(&s->surfaces[i]);
+	}
+	free(s->surfaces);
+
 	free(s->app_name);
 	free(s->app_identity);
-	free(s->bp_name);
-	free(s->bp_text);
-	free(s->bp_path);
-	free(s->face_type);
-	free(s->switch_face_type);
 	memset(s, 0, sizeof(*s));
-	s->state = SESSION_DEAD;
-	s->face_idx = UINT32_MAX;
 }
 
 /* --- FACE management --- */
@@ -114,7 +174,7 @@ int masqued_handle_hello(masqued_t *m, int handle,
 
 	for (uint32_t i = 0; i < m->session_count; i++) {
 		if (m->sessions[i].app_handle == handle &&
-		    m->sessions[i].state != SESSION_DEAD) {
+		    m->sessions[i].app_handle != 0) {
 			log_warn("HELLO: client %d already registered", handle);
 			free((char *)name);
 			return -1;
@@ -146,7 +206,6 @@ int masqued_handle_hello(masqued_t *m, int handle,
 		}
 	}
 
-	s->state = SESSION_WAITING_FACE;
 	log_info("HELLO: session %u app='%s' identity='%s' admin=%d pid=%d",
 	         s->id, s->app_name, s->app_identity, s->is_admin, s->app_pid);
 
@@ -167,51 +226,63 @@ int masqued_handle_register(masqued_t *m, int handle,
 		return -1;
 	}
 
+	/* Allocate a new surface for this registration */
+	masque_surface_t *surf = surface_alloc(s);
+	if (!surf) {
+		log_error("REGISTER: failed to allocate surface for session %u", s->id);
+		return -1;
+	}
+
+	surf->id = m->next_surface_id++;
+
 	uint16_t off = 0;
 
 	const char *bp = read_str(payload, len, &off);
 	if (bp) {
 		if (strchr(bp, '/') || strchr(bp, '\n') || strchr(bp, '[')) {
-			s->bp_text = strdup(bp);
-			log_debug("REGISTER: session %u blueprint=text (%zu bytes)",
-			          s->id, strlen(bp));
+			surf->bp_text = strdup(bp);
+			log_debug("REGISTER: session %u surface %u blueprint=text (%zu bytes)",
+			          s->id, surf->id, strlen(bp));
 		} else {
-			s->bp_name = strdup(bp);
-			log_debug("REGISTER: session %u blueprint='%s'", s->id, bp);
+			surf->bp_name = strdup(bp);
+			log_debug("REGISTER: session %u surface %u blueprint='%s'",
+			          s->id, surf->id, bp);
 		}
 		free((char *)bp);
 	}
 
-	s->state = SESSION_WAITING_FACE;
-	log_debug("REGISTER: session %u blueprint='%s'",
-	          s->id, s->bp_name ? s->bp_name : "(text)");
+	surf->state = SURFACE_WAITING_FACE;
+	log_debug("REGISTER: session %u surface %u blueprint='%s'",
+	          s->id, surf->id, surf->bp_name ? surf->bp_name : "(text)");
 
 	const char *face_type = m->default_facade;
 	char *logic_facade = bp_app_facade(m->store, s->app_name);
 	if (logic_facade) {
 		face_type = logic_facade;
-		log_debug("REGISTER: session %u using per-app facade '%s'", s->id, face_type);
+		log_debug("REGISTER: session %u surface %u using per-app facade '%s'",
+		          s->id, surf->id, face_type);
 	}
-	s->face_type = strdup(face_type);
+	surf->face_type = strdup(face_type);
 	free(logic_facade);
 
 	if (!face_find(m, face_type)) {
-		if (masque_spawn_face(m, s) < 0) {
+		if (masque_spawn_face(m, s, surf) < 0) {
 			log_error("REGISTER: failed to spawn FACE");
 			msg_buf_t err = msg_begin(MSG_ERROR, 0);
 			msg_append_str(&err, "failed to spawn facade");
 			msg_send(m->bind_srv, handle, &err);
+			surface_free(surf);
 			return -1;
 		}
 	} else {
 		masque_face_t *f = face_find(m, face_type);
-		s->face_idx = (uint32_t)(f - m->faces);
-		s->face_handle = f->face_handle;
-		s->state = SESSION_WAITING_READY;
+		surf->face_idx = (uint32_t)(f - m->faces);
+		surf->face_handle = f->face_handle;
+		surf->state = SURFACE_WAITING_READY;
 		f->ref_count++;
-		log_info("REGISTER: session %u reusing FACE '%s' (ref_count=%u)",
-		         s->id, face_type, f->ref_count);
-		return resolve_and_send_surface(m, s, f);
+		log_info("REGISTER: session %u surface %u reusing FACE '%s' (ref_count=%u)",
+		         s->id, surf->id, face_type, f->ref_count);
+		return resolve_and_send_surface(m, surf, f);
 	}
 
 	return 0;
@@ -227,23 +298,31 @@ int masqued_handle_quit(masqued_t *m, int handle) {
 
 	log_info("QUIT: session %u app='%s'", s->id, s->app_name);
 
-	if (s->face_idx != UINT32_MAX && s->face_idx < m->face_count) {
-		masque_face_t *f = &m->faces[s->face_idx];
-		if (f->face_pid > 0 && s->surface_id > 0) {
-			msg_buf_t msg = msg_begin(MSG_CLOSE_SURFACE, s->surface_id);
-			msg_send(m->face_srv, f->face_handle, &msg);
-			log_debug("QUIT: sent CLOSE_SURFACE %u to FACE pid=%d", s->surface_id, f->face_pid);
+	/* Close all surfaces */
+	for (uint32_t i = 0; i < s->surface_count; i++) {
+		masque_surface_t *surf = &s->surfaces[i];
+		if (surf->state == SURFACE_DEAD) continue;
+
+		if (surf->face_idx != UINT32_MAX && surf->face_idx < m->face_count) {
+			masque_face_t *f = &m->faces[surf->face_idx];
+			if (f->face_pid > 0 && surf->id > 0) {
+				msg_buf_t msg = msg_begin(MSG_CLOSE_SURFACE, surf->id);
+				msg_send(m->face_srv, f->face_handle, &msg);
+				log_debug("QUIT: sent CLOSE_SURFACE %u to FACE pid=%d", surf->id, f->face_pid);
+			}
+
+			if (f->ref_count > 0) f->ref_count--;
+
+			if (f->ref_count == 0 && f->face_pid > 0) {
+				log_info("QUIT: killing FACE pid=%d (no more users)", f->face_pid);
+				kill(f->face_pid, SIGTERM);
+				free(f->face_type);
+				free(f->face_uri);
+				memset(f, 0, sizeof(*f));
+			}
 		}
 
-		if (f->ref_count > 0) f->ref_count--;
-
-		if (f->ref_count == 0 && f->face_pid > 0) {
-			log_info("QUIT: killing FACE pid=%d (no more users)", f->face_pid);
-			kill(f->face_pid, SIGTERM);
-			free(f->face_type);
-			free(f->face_uri);
-			memset(f, 0, sizeof(*f));
-		}
+		surface_free(surf);
 	}
 
 	session_free(s);
@@ -260,23 +339,31 @@ int masqued_handle_disconnect(masqued_t *m, int handle) {
 
 	log_info("DISCONNECT: session %u app='%s' (exit or ungraceful disconnect)", s->id, s->app_name);
 
-	if (s->face_idx != UINT32_MAX && s->face_idx < m->face_count) {
-		masque_face_t *f = &m->faces[s->face_idx];
-		if (f->face_pid > 0 && s->surface_id > 0) {
-			msg_buf_t msg = msg_begin(MSG_CLOSE_SURFACE, s->surface_id);
-			msg_send(m->face_srv, f->face_handle, &msg);
-			log_debug("DISCONNECT: sent CLOSE_SURFACE %u to FACE pid=%d", s->surface_id, f->face_pid);
+	/* Close all surfaces */
+	for (uint32_t i = 0; i < s->surface_count; i++) {
+		masque_surface_t *surf = &s->surfaces[i];
+		if (surf->state == SURFACE_DEAD) continue;
+
+		if (surf->face_idx != UINT32_MAX && surf->face_idx < m->face_count) {
+			masque_face_t *f = &m->faces[surf->face_idx];
+			if (f->face_pid > 0 && surf->id > 0) {
+				msg_buf_t msg = msg_begin(MSG_CLOSE_SURFACE, surf->id);
+				msg_send(m->face_srv, f->face_handle, &msg);
+				log_debug("DISCONNECT: sent CLOSE_SURFACE %u to FACE pid=%d", surf->id, f->face_pid);
+			}
+
+			if (f->ref_count > 0) f->ref_count--;
+
+			if (f->ref_count == 0 && f->face_pid > 0) {
+				log_info("DISCONNECT: killing FACE pid=%d (no more users)", f->face_pid);
+				kill(f->face_pid, SIGTERM);
+				free(f->face_type);
+				free(f->face_uri);
+				memset(f, 0, sizeof(*f));
+			}
 		}
 
-		if (f->ref_count > 0) f->ref_count--;
-
-		if (f->ref_count == 0 && f->face_pid > 0) {
-			log_info("DISCONNECT: killing FACE pid=%d (no more users)", f->face_pid);
-			kill(f->face_pid, SIGTERM);
-			free(f->face_type);
-			free(f->face_uri);
-			memset(f, 0, sizeof(*f));
-		}
+		surface_free(surf);
 	}
 
 	session_free(s);

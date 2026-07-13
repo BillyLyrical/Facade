@@ -71,11 +71,12 @@ static void free_argv(char **argv) {
 
 /* --- Spawn --- */
 
-int masque_spawn_face(masqued_t *m, masque_session_t *session) {
-	if (!m || !session) return -1;
+int masque_spawn_face(masqued_t *m, masque_session_t *session,
+                      masque_surface_t *surf) {
+	if (!m || !session || !surf) return -1;
 
-	/* Use session's facade type, fall back to default */
-	const char *face_type = session->face_type ? session->face_type : m->default_facade;
+	/* Use surface's facade type, fall back to default */
+	const char *face_type = surf->face_type ? surf->face_type : m->default_facade;
 
 	/* Resolve FACE binary path */
 	char *face_path = resolve_face_path(m, face_type);
@@ -104,7 +105,7 @@ int masque_spawn_face(masqued_t *m, masque_session_t *session) {
 		f->face_type = strdup(face_type);
 	}
 
-	log_info("SPAWN: launching FACE '%s' for session %u", argv[0], session->id);
+	log_info("SPAWN: launching FACE '%s' for session %u surface %u", argv[0], session->id, surf->id);
 
 	/* posix_spawn */
 	pid_t pid;
@@ -117,9 +118,9 @@ int masque_spawn_face(masqued_t *m, masque_session_t *session) {
 	}
 
 	f->face_pid = pid;
-	session->face_idx = (uint32_t)(f - m->faces);
+	surf->face_idx = (uint32_t)(f - m->faces);
 
-	log_info("SPAWN: FACE pid=%d for session %u", pid, session->id);
+	log_info("SPAWN: FACE pid=%d for session %u surface %u", pid, session->id, surf->id);
 	return 0;
 }
 

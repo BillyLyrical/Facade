@@ -201,6 +201,18 @@ int masque_bind_cmd_switch_facade(masque_bind_t *b, const char *facade_type) {
 	return rc;
 }
 
+/* --- CMD_RELOAD_BLUEPRINT --- */
+
+int masque_bind_cmd_reload_blueprint(masque_bind_t *b, const char *app_filter) {
+	uint32_t len = 0;
+	uint8_t *extra = NULL;
+	/* app_filter can be NULL to reload all */
+	if (bind_append_str(&extra, &len, app_filter ? app_filter : "") < 0) { free(extra); return MASQUE_BIND_ERR_NOMEM; }
+	int rc = send_admin_cmd(b, MSG_CMD_RELOAD_BLUEPRINT, extra, len);
+	free(extra);
+	return rc;
+}
+
 /* --- CMD_SET_FONT --- */
 
 int masque_bind_cmd_set_font(masque_bind_t *b, const char *type,

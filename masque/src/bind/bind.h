@@ -96,6 +96,7 @@ MASQUE_API int masque_bind_cmd_clear_cache(masque_bind_t *b, const char *identit
 MASQUE_API int masque_bind_cmd_set_font(masque_bind_t *b, const char *type,
                                          const char *font_path, const char *font_name);
 MASQUE_API int masque_bind_cmd_switch_facade(masque_bind_t *b, const char *facade_type);
+MASQUE_API int masque_bind_cmd_reload_blueprint(masque_bind_t *b, const char *app_filter);
 MASQUE_API int masque_bind_cmd_query_fonts(masque_bind_t *b);
 
 /* --- Admin state queries (via BIND socket) --- */

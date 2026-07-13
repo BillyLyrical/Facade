@@ -129,8 +129,13 @@ void dispatch_cmd(masque_face_conn_t *f, uint8_t msg_type,
 	case MSG_CLOSE_SURFACE: {
 		face_surface_t *s = face_surface_lookup(f, surface_id);
 		if (s) {
-			s->active = 0;
 			log_debug("face: surface %u closed, cleaning up", surface_id);
+
+			/* Notify facade before cleanup */
+			if (f->on_close)
+				f->on_close(surface_id, f->close_ud);
+
+			s->active = 0;
 
 			/* Clean up bindings */
 			for (uint32_t i = 0; i < s->binding_count; i++) {

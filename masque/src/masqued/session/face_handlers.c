@@ -33,30 +33,37 @@ int masqued_handle_face_disconnect(masqued_t *m, int handle) {
 	char *crash_face_type = f->face_type ? strdup(f->face_type) : NULL;
 	uint32_t crash_face_idx = (uint32_t)(f - m->faces);
 
+	/* Find all surfaces using this face */
 	for (uint32_t i = 0; i < m->session_count; i++) {
 		masque_session_t *s = &m->sessions[i];
-		if (s->state != SESSION_DEAD && s->face_idx == crash_face_idx) {
-			if (s->state == SESSION_RUNNING && crash_face_type) {
-				log_info("FACE_DISCONNECT: session %u app='%s' — respawning face '%s'",
-				         s->id, s->app_name, crash_face_type);
-				s->switch_face_type = strdup(crash_face_type);
-				s->state = SESSION_WAITING_FACE;
-				s->face_idx = UINT32_MAX;
-				s->face_handle = -1;
-				if (masque_spawn_face(m, s) < 0) {
-					log_error("FACE_DISCONNECT: respawn failed for session %u", s->id);
+		if (!s->surfaces) continue;
+
+		for (uint32_t j = 0; j < s->surface_count; j++) {
+			masque_surface_t *surf = &s->surfaces[j];
+			if (surf->state == SURFACE_DEAD) continue;
+			if (surf->face_idx != crash_face_idx) continue;
+
+			if (surf->state == SURFACE_RUNNING && crash_face_type) {
+				log_info("FACE_DISCONNECT: session %u surface %u app='%s' — respawning face '%s'",
+				         s->id, surf->id, s->app_name, crash_face_type);
+				surf->switch_face_type = strdup(crash_face_type);
+				surf->state = SURFACE_WAITING_FACE;
+				surf->face_idx = UINT32_MAX;
+				surf->face_handle = -1;
+				if (masque_spawn_face(m, s, surf) < 0) {
+					log_error("FACE_DISCONNECT: respawn failed for session %u surface %u", s->id, surf->id);
 					msg_buf_t msg = msg_begin(MSG_FACE_CRASHED, 0);
 					msg_send(m->bind_srv, s->app_handle, &msg);
-					s->state = SESSION_DEAD;
-					free(s->switch_face_type);
-					s->switch_face_type = NULL;
+					surf->state = SURFACE_DEAD;
+					free(surf->switch_face_type);
+					surf->switch_face_type = NULL;
 				}
 			} else {
-				log_info("FACE_DISCONNECT: session %u app='%s' — not running, marking dead",
-				         s->id, s->app_name);
+				log_info("FACE_DISCONNECT: session %u surface %u app='%s' — not running, marking dead",
+				         s->id, surf->id, s->app_name);
 				msg_buf_t msg = msg_begin(MSG_FACE_CRASHED, 0);
 				msg_send(m->bind_srv, s->app_handle, &msg);
-				s->state = SESSION_DEAD;
+				surf->state = SURFACE_DEAD;
 			}
 		}
 	}
@@ -94,10 +101,25 @@ int masqued_handle_face_hello(masqued_t *m, int handle,
 		return -1;
 	}
 
-	s->face_handle = handle;
-	s->state = SESSION_WAITING_READY;
+	/* Find the surface waiting for this face */
+	masque_surface_t *surf = NULL;
+	for (uint32_t i = 0; i < s->surface_count; i++) {
+		if (s->surfaces[i].state == SURFACE_WAITING_FACE) {
+			surf = &s->surfaces[i];
+			break;
+		}
+	}
 
-	const char *face_type = s->face_type ? s->face_type : m->default_facade;
+	if (!surf) {
+		log_warn("FACE_HELLO: no surface waiting for session %u", session_id);
+		free((char *)uri);
+		return -1;
+	}
+
+	surf->face_handle = handle;
+	surf->state = SURFACE_WAITING_READY;
+
+	const char *face_type = surf->face_type ? surf->face_type : m->default_facade;
 	masque_face_t *f = face_find(m, face_type);
 	if (!f) {
 		f = face_alloc(m);
@@ -112,8 +134,8 @@ int masqued_handle_face_hello(masqued_t *m, int handle,
 		if (f->style_dialect_count > 4) f->style_dialect_count = 4;
 		for (uint8_t i = 0; i < f->style_dialect_count && off < len; i++)
 			f->style_dialects[i] = payload[off++];
-		log_debug("FACE_HELLO: session %u face dialects [%d,%d,%d,%d] count=%d",
-		          s->id, f->style_dialects[0], f->style_dialects[1],
+		log_debug("FACE_HELLO: session %u surface %u face dialects [%d,%d,%d,%d] count=%d",
+		          s->id, surf->id, f->style_dialects[0], f->style_dialects[1],
 		          f->style_dialects[2], f->style_dialects[3], f->style_dialect_count);
 	}
 
@@ -126,57 +148,69 @@ int masqued_handle_face_hello(masqued_t *m, int handle,
 			free(f->face_type);
 			free(f->face_uri);
 			memset(f, 0, sizeof(*f));
-			session_free(s);
+			surface_free(surf);
 			return -1;
 		}
 		free((char *)client_psk);
 		log_debug("FACE_HELLO: session %u PSK auth OK", s->id);
 	}
 
-	s->face_idx = (uint32_t)(f - m->faces);
+	surf->face_idx = (uint32_t)(f - m->faces);
 
-	log_info("FACE_HELLO: session %u face='%s' uri='%s' pid=%d",
-	         s->id, f->face_type, uri, f->face_pid);
+	log_info("FACE_HELLO: session %u surface %u face='%s' uri='%s' pid=%d",
+	         s->id, surf->id, f->face_type, uri, f->face_pid);
 
 	free((char *)uri);
 
-	return resolve_and_send_surface(m, s, f);
+	return resolve_and_send_surface(m, surf, f);
 }
 
 /* --- FACE_READY handler --- */
 
 int masqued_handle_face_ready(masqued_t *m, int handle,
-                              uint16_t surface_id) {
+                              uint32_t surface_id) {
 	(void)handle;
 
-	masque_session_t *s = NULL;
-	for (uint32_t i = 0; i < m->session_count; i++) {
-		if (m->sessions[i].surface_id == surface_id &&
-		    m->sessions[i].state == SESSION_WAITING_READY) {
-			s = &m->sessions[i];
-			break;
-		}
-	}
-
-	if (!s) {
-		log_warn("FACE_READY: no session for surface %u", surface_id);
+	masque_surface_t *surf = surface_find_by_id(m, surface_id);
+	if (!surf) {
+		log_warn("FACE_READY: no surface for id %u", surface_id);
 		return -1;
 	}
 
-	s->state = SESSION_RUNNING;
-	log_info("FACE_READY: session %u surface %u ready", s->id, surface_id);
+	if (surf->state != SURFACE_WAITING_READY) {
+		log_warn("FACE_READY: surface %u not waiting (state=%d)", surface_id, surf->state);
+		return -1;
+	}
 
-	if (s->face_idx >= m->face_count) return -1;
-	masque_face_t *f = &m->faces[s->face_idx];
+	surf->state = SURFACE_RUNNING;
+
+	/* Find parent session */
+	masque_session_t *s = NULL;
+	for (uint32_t i = 0; i < m->session_count; i++) {
+		if (m->sessions[i].surfaces) {
+			for (uint32_t j = 0; j < m->sessions[i].surface_count; j++) {
+				if (&m->sessions[i].surfaces[j] == surf) {
+					s = &m->sessions[i];
+					break;
+				}
+			}
+		}
+		if (s) break;
+	}
+
+	log_info("FACE_READY: session %u surface %u ready", s ? s->id : 0, surface_id);
+
+	if (surf->face_idx >= m->face_count) return -1;
+	masque_face_t *f = &m->faces[surf->face_idx];
 	if (!f->face_uri) return -1;
 
-	if (s->switch_face_type) {
-		log_info("FACE_READY: session %u swapping to '%s', sending MSG_RECONNECT uri='%s'",
-		         s->id, s->switch_face_type, f->face_uri);
+	if (surf->switch_face_type) {
+		log_info("FACE_READY: session %u surface %u swapping to '%s', sending MSG_RECONNECT uri='%s'",
+		         s ? s->id : 0, surface_id, surf->switch_face_type, f->face_uri);
 		msg_buf_t msg = msg_begin(MSG_RECONNECT, 0);
 		msg_append_str(&msg, f->face_uri);
-		free(s->switch_face_type);
-		s->switch_face_type = NULL;
+		free(surf->switch_face_type);
+		surf->switch_face_type = NULL;
 		return msg_send(m->bind_srv, s->app_handle, &msg);
 	}
 

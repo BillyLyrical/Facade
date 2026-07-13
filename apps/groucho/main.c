@@ -323,6 +323,9 @@ static void on_signal(masque_bind_t *b, const char *name,
 		if (!*g_fac_selected) { status(b, "Select facade first"); return; }
 		masque_bind_cmd_switch_facade(bind, g_fac_selected);
 		status(b, "switching facade...");
+	} else if (strcmp(name, "bp_reload") == 0) {
+		masque_bind_cmd_reload_blueprint(bind, NULL);
+		status(b, "reloading all blueprints...");
 	} else if (strcmp(name, "logic_refresh") == 0) {
 		refresh_logics();
 	} else if (strcmp(name, "logic_register") == 0) {
@@ -484,6 +487,7 @@ int main(int argc, char **argv) {
 	masque_bind_on_signal(bind, "fac_remove", on_signal, NULL);
 	masque_bind_on_signal(bind, "fac_default", on_signal, NULL);
 	masque_bind_on_signal(bind, "fac_switch", on_signal, NULL);
+	masque_bind_on_signal(bind, "bp_reload", on_signal, NULL);
 	masque_bind_on_signal(bind, "logic_refresh", on_signal, NULL);
 	masque_bind_on_signal(bind, "logic_register", on_signal, NULL);
 	masque_bind_on_signal(bind, "logic_remove", on_signal, NULL);
@@ -505,7 +509,7 @@ int main(int argc, char **argv) {
 	}
 
 	char bp_path[512];
-	const char *bp_file = "groucho-0.1.0.masque";
+	const char *bp_file = "groucho-0.2.0.masque";
 	const char *mh = getenv("MASQUE_HOME");
 	if (!mh || !*mh) {
 		const char *h = getenv("HOME");

@@ -16,7 +16,7 @@
 static int is_admin(masqued_t *m, int handle) {
 	for (uint32_t i = 0; i < m->session_count; i++) {
 		if (m->sessions[i].app_handle == handle &&
-		    m->sessions[i].state != SESSION_DEAD)
+		    m->sessions[i].app_handle != 0)
 			return m->sessions[i].is_admin;
 	}
 	return 0;
@@ -455,6 +455,49 @@ static int handle_switch_facade(masqued_t *m, int handle,
 	return 0;
 }
 
+/* --- CMD_RELOAD_BLUEPRINT --- */
+
+static int handle_reload_blueprint(masqued_t *m, int handle,
+                                   const uint8_t *payload, uint16_t len) {
+	/* Optional: app_identity filter. Empty/null = reload all surfaces */
+	uint16_t off = 0;
+	const char *app_filter = read_str(payload, len, &off);
+	if (app_filter && app_filter[0] == '\0') {
+		free((char *)app_filter);
+		app_filter = NULL;
+	}
+
+	int reloaded = 0;
+
+	for (uint32_t i = 0; i < m->session_count; i++) {
+		masque_session_t *s = &m->sessions[i];
+		if (!s->surfaces) continue;
+
+		for (uint32_t j = 0; j < s->surface_count; j++) {
+			masque_surface_t *surf = &s->surfaces[j];
+			if (surf->state != SURFACE_RUNNING) continue;
+			if (!surf->face_type) continue;
+
+			if (app_filter && s->app_identity &&
+			    strcmp(s->app_identity, app_filter) != 0)
+				continue;
+
+			masque_face_t *f = face_find(m, surf->face_type);
+			if (!f) continue;
+
+			log_info("RELOAD: session %u surface %u app='%s'", s->id, surf->id, s->app_name);
+			resolve_and_send_surface(m, surf, f);
+			reloaded++;
+		}
+	}
+
+	free((char *)app_filter);
+
+	log_info("CMD_RELOAD_BLUEPRINT: %d surfaces reloaded", reloaded);
+	send_ack(m, handle, 1, "ok");
+	return 0;
+}
+
 /* --- Dispatch --- */
 
 int admin_state_handle(masqued_t *m, int handle, uint8_t msg_type,
@@ -484,6 +527,7 @@ int admin_handle(masqued_t *m, int handle, uint8_t msg_type,
 	case MSG_CMD_IMPORT_I18N:        return handle_import_i18n(m, handle, payload, len);
 	case MSG_CMD_SET_FONT:           return handle_set_font(m, handle, payload, len);
 	case MSG_CMD_SWITCH_FACADE:      return handle_switch_facade(m, handle, payload, len);
+	case MSG_CMD_RELOAD_BLUEPRINT:   return handle_reload_blueprint(m, handle, payload, len);
 	default:
 		return admin_state_handle(m, handle, msg_type, payload, len);
 	}

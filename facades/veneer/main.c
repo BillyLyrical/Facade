@@ -17,6 +17,9 @@ static masque_face_conn_t *face = NULL;
 static VeneerSurface surface;
 static uint16_t g_surface_id = 0;
 static int g_tree_ready = 0;
+static int g_rebuilding = 0;
+
+static gboolean rebuild_tree(gpointer data);
 
 static void on_widget(uint16_t sid, int32_t wtype, uint32_t nid,
                       uint8_t child_count, const uint32_t *child_ids, void *ud) {
@@ -63,6 +66,33 @@ static void on_done(uint16_t sid, void *ud) {
 	g_surface_id = sid;
 	g_tree_ready = 1;
 	log_info("veneer: surface %u tree done", sid);
+
+	/* If we're in a rebuild cycle, schedule the rebuild */
+	if (g_rebuilding) {
+		g_idle_add(rebuild_tree, NULL);
+	}
+}
+
+static void on_close(uint16_t sid, void *ud) {
+	(void)ud;
+	log_info("veneer: surface %u close received, destroying windows", sid);
+
+	/* Destroy all existing windows */
+	for (int i = 0; i < surface.window_count; i++) {
+		if (surface.windows[i]) {
+			gtk_widget_destroy(surface.windows[i]);
+			surface.windows[i] = NULL;
+		}
+	}
+	surface.window_count = 0;
+	surface.active_window = NULL;
+
+	/* Reset tree state */
+	veneer_tree_init(&surface.tree);
+	g_tree_ready = 0;
+	g_rebuilding = 1;
+
+	log_info("veneer: surface %u ready for new tree", sid);
 }
 
 static void on_var(uint16_t sid, uint32_t nid, int32_t pkey,
@@ -157,8 +187,10 @@ static void on_window_destroy(GtkWidget *window, gpointer user_data) {
 	(void)user_data;
 	(void)window;
 	surface.window_count--;
-	if (surface.face && surface.surface_id)
-		masque_face_send_signal_string(surface.face, surface.surface_id, "exit", NULL);
+	/* Don't send exit signal or quit during rebuild */
+	if (g_rebuilding) return;
+	if (surface.face && g_surface_id)
+		masque_face_send_signal_string(surface.face, g_surface_id, "exit", NULL);
 	if (surface.window_count <= 0)
 		gtk_main_quit();
 }
@@ -166,6 +198,40 @@ static void on_window_destroy(GtkWidget *window, gpointer user_data) {
 static gboolean ipc_poll(gpointer data) {
 	masque_face_drain((masque_face_conn_t *)data);
 	return TRUE;
+}
+
+static gboolean rebuild_tree(gpointer data) {
+	(void)data;
+	if (!g_tree_ready || !g_rebuilding) return FALSE;
+
+	log_info("veneer: rebuilding tree for surface %u", g_surface_id);
+
+	VeneerCtx ctx = { .face = face, .surface_id = (uint16_t)g_surface_id,
+	                  .surface = &surface };
+	widget_build_tree(&ctx);
+
+	if (surface.pending_style && surface.pending_style_len > 0) {
+		if (surface.windows[0]) {
+			veneer_stylesheet_apply(surface.windows[0], surface.pending_dialect,
+			                        surface.pending_style, surface.pending_style_len,
+			                        &surface.css_provider);
+		}
+		free(surface.pending_style);
+		surface.pending_style = NULL;
+		surface.pending_style_len = 0;
+	}
+
+	/* Show all windows */
+	for (int i = 0; i < surface.window_count; i++) {
+		if (surface.windows[i]) {
+			g_signal_connect(surface.windows[i], "destroy",
+			                 G_CALLBACK(on_window_destroy), NULL);
+			gtk_widget_show_all(surface.windows[i]);
+		}
+	}
+
+	g_rebuilding = 0;
+	return FALSE; /* remove idle handler */
 }
 
 static volatile int g_running = 1;
@@ -222,6 +288,7 @@ int main(int argc, char **argv) {
 	masque_face_on_var(face, on_var, &surface);
 	masque_face_on_signal(face, on_signal, &surface);
 	masque_face_on_config(face, on_config, &surface);
+	masque_face_on_close(face, on_close, &surface);
 	masque_face_set_log(face, on_log, NULL);
 
 	char listen_path[128];

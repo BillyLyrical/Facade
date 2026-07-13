@@ -17,6 +17,8 @@ A complex system that works is invariably found to have evolved from a simple sy
 
 When you start a session note the codebases include files, so you have a rough idea of what hooks already exist.
 
+You do not make changes to the spec without my approval.  
+
 Comments are a Memory Aide.
 Use Comments to communicate Implied Intent to your future self.
 If solving a repeated AI bug, note in the comments that this is tricky, why it's tricky, and what solution was chosen to solve it.  
