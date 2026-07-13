@@ -179,7 +179,7 @@ if (s->switch_face_type) {
 |------|--------|
 | Var cache in bind lib | ✅ Done |
 | MSG_RECONNECT wire protocol | ✅ Done |
-| MSG_CMD_SWITCH_FACADE | ✅ Done |
+| MSG_CMD_SWITCH_FACADE (64) | ✅ Done |
 | session_switch_facade() | ✅ Done |
 | FACE_READY sends MSG_RECONNECT | ✅ Done |
 | Groucho "Switch Facade" button | ❌ |
