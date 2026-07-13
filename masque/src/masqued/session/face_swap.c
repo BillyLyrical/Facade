@@ -27,6 +27,8 @@ int session_switch_facade(masqued_t *m, const char *new_face_type) {
 		free(s->switch_face_type);
 		s->switch_face_type = strdup(new_face_type);
 
+		uint32_t old_face_idx = s->face_idx;
+
 		masque_face_t *f = face_find(m, new_face_type);
 		if (!f) {
 			char *old_type = s->face_type;
@@ -48,8 +50,8 @@ int session_switch_facade(masqued_t *m, const char *new_face_type) {
 			resolve_and_send_surface(m, s, f);
 		}
 
-		if (s->face_idx != UINT32_MAX && s->face_idx < m->face_count) {
-			masque_face_t *old = &m->faces[s->face_idx];
+		if (old_face_idx != UINT32_MAX && old_face_idx < m->face_count) {
+			masque_face_t *old = &m->faces[old_face_idx];
 			if (old->ref_count > 0) old->ref_count--;
 			if (old->ref_count == 0 && old->face_pid > 0) {
 				log_info("SWITCH: killing old face pid=%d (no more users)", old->face_pid);

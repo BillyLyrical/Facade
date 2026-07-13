@@ -86,6 +86,11 @@ App[ Window[ title("Groucho") width(750) height(600) Box[ orientation("vertical"
         Button[ text("Set Default") onclick("fac_default") tooltip("Make this the system default facade") ]
         Button[ text("Refresh") onclick("fac_refresh") tooltip("Reload the facade list") ]
       ]
+      Separator[]
+      Label[ text("Hot reload — switch all running apps to a different facade") ]
+      Box[ orientation("horizontal")
+        Button[ text("Switch Facade") onclick("fac_switch") tooltip("Swap all running sessions to the selected facade without restarting apps") ]
+      ]
     ]
 
     Box[ text("Apps") orientation("vertical")

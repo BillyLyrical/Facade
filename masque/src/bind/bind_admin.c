@@ -190,6 +190,17 @@ int masque_bind_cmd_import_i18n(masque_bind_t *b, const char *identity) {
 	return rc;
 }
 
+/* --- CMD_SWITCH_FACADE --- */
+
+int masque_bind_cmd_switch_facade(masque_bind_t *b, const char *facade_type) {
+	uint32_t len = 0;
+	uint8_t *extra = NULL;
+	if (bind_append_str(&extra, &len, facade_type) < 0) { free(extra); return MASQUE_BIND_ERR_NOMEM; }
+	int rc = send_admin_cmd(b, MSG_CMD_SWITCH_FACADE, extra, len);
+	free(extra);
+	return rc;
+}
+
 /* --- CMD_SET_FONT --- */
 
 int masque_bind_cmd_set_font(masque_bind_t *b, const char *type,

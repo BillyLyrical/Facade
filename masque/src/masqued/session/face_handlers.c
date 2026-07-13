@@ -10,7 +10,7 @@
 #include <unistd.h>
 #include <signal.h>
 
-/* --- FACE disconnect handler (FACE crash) --- */
+/* --- FACE disconnect handler (FACE crash + recovery) --- */
 
 int masqued_handle_face_disconnect(masqued_t *m, int handle) {
 	if (!m) return -1;
@@ -30,20 +30,41 @@ int masqued_handle_face_disconnect(masqued_t *m, int handle) {
 
 	log_info("FACE_DISCONNECT: face='%s' pid=%d (exit or disconnect)", f->face_type, f->face_pid);
 
+	char *crash_face_type = f->face_type ? strdup(f->face_type) : NULL;
+	uint32_t crash_face_idx = (uint32_t)(f - m->faces);
+
 	for (uint32_t i = 0; i < m->session_count; i++) {
 		masque_session_t *s = &m->sessions[i];
-		if (s->state != SESSION_DEAD && s->face_idx != UINT32_MAX &&
-		    &m->faces[s->face_idx] == f) {
-			log_info("FACE_DISCONNECT: notifying session %u app='%s'", s->id, s->app_name);
-			msg_buf_t msg = msg_begin(MSG_FACE_CRASHED, 0);
-			msg_send(m->bind_srv, s->app_handle, &msg);
-			s->state = SESSION_DEAD;
+		if (s->state != SESSION_DEAD && s->face_idx == crash_face_idx) {
+			if (s->state == SESSION_RUNNING && crash_face_type) {
+				log_info("FACE_DISCONNECT: session %u app='%s' — respawning face '%s'",
+				         s->id, s->app_name, crash_face_type);
+				s->switch_face_type = strdup(crash_face_type);
+				s->state = SESSION_WAITING_FACE;
+				s->face_idx = UINT32_MAX;
+				s->face_handle = -1;
+				if (masque_spawn_face(m, s) < 0) {
+					log_error("FACE_DISCONNECT: respawn failed for session %u", s->id);
+					msg_buf_t msg = msg_begin(MSG_FACE_CRASHED, 0);
+					msg_send(m->bind_srv, s->app_handle, &msg);
+					s->state = SESSION_DEAD;
+					free(s->switch_face_type);
+					s->switch_face_type = NULL;
+				}
+			} else {
+				log_info("FACE_DISCONNECT: session %u app='%s' — not running, marking dead",
+				         s->id, s->app_name);
+				msg_buf_t msg = msg_begin(MSG_FACE_CRASHED, 0);
+				msg_send(m->bind_srv, s->app_handle, &msg);
+				s->state = SESSION_DEAD;
+			}
 		}
 	}
 
 	free(f->face_type);
 	free(f->face_uri);
 	memset(f, 0, sizeof(*f));
+	free(crash_face_type);
 
 	return 0;
 }

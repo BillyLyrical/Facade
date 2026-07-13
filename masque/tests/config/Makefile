@@ -2,7 +2,7 @@ CC      ?= gcc
 CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2
 SRC_DIR = ../../src
 
-CFLAGS  += -I$(SRC_DIR)
+CFLAGS  += -I$(SRC_DIR) -I$(SRC_DIR)/config
 
 .PHONY: all clean test
 

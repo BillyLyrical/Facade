@@ -4,7 +4,7 @@ NNG_DIR ?= /home/masque/dev/nng
 SRC_DIR ?= ../../src/com
 
 CFLAGS  += -I$(NNG_DIR)/include -I$(SRC_DIR)
-LDFLAGS += -L$(NNG_DIR)/build -lnng -lpthread
+LDFLAGS += -L$(NNG_DIR)/build -lnng -lpthread -Wl,-rpath,$(NNG_DIR)/build
 
 .PHONY: all clean test
 

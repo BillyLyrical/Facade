@@ -1,6 +1,6 @@
 # Hot Reload — Facade Swapping
 
-> Status: Implemented (core), Groucho UI pending
+> Status: Implemented (core + groucho UI + crash recovery)
 > See also: `quic.md` — QUIC transport
 > See also: `proxy.md` — Remote Facades via QUIC
 
@@ -110,6 +110,7 @@ Fixed-size array in `masque_bind`: `var_cache[128]`.
 | `masque/src/bind/bind.c` | var_cache_update/replay/free, MSG_RECONNECT handler |
 | `masque/src/masqued/session/session.c` | session_switch_facade(), FACE_READY sends RECONNECT |
 | `masque/src/masqued/session/session.h` | session_switch_facade() declaration |
+| `masque/src/masqued/session/face_handlers.c` | FACE_DISCONNECT → crash recovery + respawn |
 | `masque/src/masqued/admin/admin_cmd.c` | CMD_SWITCH_FACADE handler |
 | `masque/src/masqued/masqued.h` | switch_face_type field in session struct |
 
@@ -156,6 +157,37 @@ if (s->switch_face_type) {
 | Blueprint | Re-sent via NEW_SURFACE |
 | i18n state | Re-resolved by new facade from DB |
 
+## Crash Recovery
+
+When a facade process crashes, masqued automatically respawns it and
+reconnects the app without the app noticing.
+
+### Flow
+
+```
+1. Facade process exits (crash, SIGKILL, etc.)
+2. masqued detects disconnect → FACE_DISCONNECT handler
+3. For each RUNNING session using that face:
+   a. Save face type, clear old face entry
+   b. Set switch_face_type (reuses swap mechanism)
+   c. Spawn new face process
+4. New face connects → FACE_HELLO → resolve_and_send_surface → NEW_SURFACE
+5. New face sends FACE_READY → detects switch_face_type → MSG_RECONNECT
+6. App bind lib reconnects, replays var cache
+```
+
+### What If Respawn Fails?
+
+If `masque_spawn_face()` fails, the session gets `MSG_FACE_CRASHED` (the
+old behavior). The app's `on_face_crashed` callback fires. No silent
+failure — the app knows.
+
+### What If the App Wasn't Running?
+
+Sessions in state other than SESSION_RUNNING (e.g. WAITING_FACE,
+WAITING_READY) can't be recovered — there's no state to replay. They
+get MSG_FACE_CRASHED and die.
+
 ## What Doesn't Change
 
 - Widget tree format
@@ -182,5 +214,5 @@ if (s->switch_face_type) {
 | MSG_CMD_SWITCH_FACADE (64) | ✅ Done |
 | session_switch_facade() | ✅ Done |
 | FACE_READY sends MSG_RECONNECT | ✅ Done |
-| Groucho "Switch Facade" button | ❌ |
-| Crash recovery (MSG_FACE_DIED → auto-restart) | ❌ |
+| Groucho "Switch Facade" button | ✅ Done |
+| Crash recovery (FACE_DISCONNECT → auto-restart) | ✅ Done |

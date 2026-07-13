@@ -5,11 +5,12 @@ STORE_OBJS = ../../src/masqued/store/store.o \
              ../../src/masqued/store/blueprint.o \
              ../../src/masqued/store/facade.o \
              ../../src/masqued/store/i18n.o \
-             ../../src/masqued/store/cache.o
+             ../../src/masqued/store/cache.o \
+             ../../src/masqued/store/font.o
 
 all: blueprint_test
 
-blueprint_test: blueprint_test.o ../../src/masqued/blueprint/blueprint.o $(STORE_OBJS) ../../src/log.o
+blueprint_test: blueprint_test.o ../../src/masqued/blueprint/blueprint.o $(STORE_OBJS) ../../src/com/log.o
 	$(CC) $(CFLAGS) -o $@ $^ -lsqlite3
 
 blueprint_test.o: blueprint_test.c ../../src/masqued/blueprint/blueprint.h ../../src/masqued/store/store.h ../../src/sha256.h ../../src/log.h
@@ -33,8 +34,11 @@ blueprint_test.o: blueprint_test.c ../../src/masqued/blueprint/blueprint.h ../..
 ../../src/masqued/store/cache.o:
 	$(MAKE) -C ../../src/masqued/store
 
-../../src/log.o: ../../src/log.h
-	cd ../.. && $(CC) $(CFLAGS) -c -x c -o src/log.o src/log.h 2>/dev/null || true
+../../src/masqued/store/font.o:
+	$(MAKE) -C ../../src/masqued/store
+
+../../src/com/log.o:
+	$(MAKE) -C ../../src/com log.o
 
 test: blueprint_test
 	./blueprint_test

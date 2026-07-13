@@ -5,11 +5,12 @@ STORE_OBJS = ../../src/masqued/store/store.o \
              ../../src/masqued/store/blueprint.o \
              ../../src/masqued/store/facade.o \
              ../../src/masqued/store/i18n.o \
-             ../../src/masqued/store/cache.o
+             ../../src/masqued/store/cache.o \
+             ../../src/masqued/store/font.o
 
 all: store_test
 
-store_test: store_test.o $(STORE_OBJS) ../../src/log.o
+store_test: store_test.o $(STORE_OBJS) ../../src/com/log.o
 	$(CC) $(CFLAGS) -o $@ $^ -lsqlite3
 
 store_test.o: store_test.c ../../src/masqued/store/store.h ../../src/log.h
@@ -30,8 +31,11 @@ store_test.o: store_test.c ../../src/masqued/store/store.h ../../src/log.h
 ../../src/masqued/store/cache.o:
 	$(MAKE) -C ../../src/masqued/store
 
-../../src/log.o: ../../src/log.h
-	cd ../.. && $(CC) $(CFLAGS) -c -x c -o src/log.o src/log.h 2>/dev/null || true
+../../src/masqued/store/font.o:
+	$(MAKE) -C ../../src/masqued/store
+
+../../src/com/log.o:
+	$(MAKE) -C ../../src/com log.o
 
 test: store_test
 	./store_test

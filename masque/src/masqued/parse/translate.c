@@ -115,19 +115,27 @@ static char *replace_at_keys(const char *s, const TransMap *map,
 
 			/* Look up translation — store (DB) takes priority over Blueprint TransMap */
 			const char *translated = NULL;
-			if (lookup)
-				translated = lookup(source_lang, target_lang, key, ud);
-			if (!translated)
-				translated = trans_map_lookup(map, key);
-			if (translated) {
-				uint32_t tlen = (uint32_t)strlen(translated);
-				memcpy(dst, translated, tlen);
-				dst += tlen;
-			} else {
+			/* Same language — preserve @key (no translation) */
+			if (source_lang && target_lang && strcmp(source_lang, target_lang) == 0) {
 				/* Keep original @key */
 				*dst++ = '@';
 				memcpy(dst, key, klen);
 				dst += klen;
+			} else {
+				if (lookup)
+					translated = lookup(source_lang, target_lang, key, ud);
+				if (!translated)
+					translated = trans_map_lookup(map, key);
+				if (translated) {
+					uint32_t tlen = (uint32_t)strlen(translated);
+					memcpy(dst, translated, tlen);
+					dst += tlen;
+				} else {
+					/* Keep original @key */
+					*dst++ = '@';
+					memcpy(dst, key, klen);
+					dst += klen;
+				}
 			}
 		} else {
 			*dst++ = *src++;
@@ -159,13 +167,13 @@ static void translate_tree(MasqueTree *tree, uint32_t node_idx,
                            void *ud) {
 	MasqueNode *node = &tree->nodes[node_idx];
 
-	/* Skip Translate blocks themselves — they're metadata */
-	if (node->opcode == WIDGET_TRANSLATE) return;
-
-	for (uint32_t i = 0; i < tree->prop_count; i++) {
-		if (tree->props[i].node_idx == node_idx)
-			translate_prop(&tree->props[i], map,
-			                lookup, source_lang, target_lang, ud);
+	/* Skip properties of Translate blocks — they're metadata */
+	if (node->opcode != WIDGET_TRANSLATE) {
+		for (uint32_t i = 0; i < tree->prop_count; i++) {
+			if (tree->props[i].node_idx == node_idx)
+				translate_prop(&tree->props[i], map,
+				                lookup, source_lang, target_lang, ud);
+		}
 	}
 
 	for (uint32_t i = 0; i < node->child_count; i++)

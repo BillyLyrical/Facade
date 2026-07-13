@@ -85,21 +85,21 @@ const char *i18n_lookup(const char *source_lang, const char *target_lang,
 	/* Try scoped i18n lookup (app identity + global, via VIEW) */
 	if (i18n->app_identity) {
 		if (store_i18n_get_scoped(i18n->store, string, tgt, i18n->app_identity,
-		                           g_translation_buf, MAX_TRANSLATION) == 0) {
+		                           g_translation_buf, MAX_TRANSLATION) > 0) {
 			return g_translation_buf;
 		}
 	}
 
 	/* Fall back to unscoped i18n symbols */
 	if (store_i18n_get(i18n->store, string, tgt,
-	                   g_translation_buf, MAX_TRANSLATION) == 0) {
+	                   g_translation_buf, MAX_TRANSLATION) > 0) {
 		return g_translation_buf;
 	}
 
 	/* Try direct translations (src_string → dst_string) */
 	const char *src = source_lang ? source_lang : i18n->source_lang;
 	if (store_translation_get(i18n->store, src, tgt, string,
-	                          g_translation_buf, MAX_TRANSLATION) == 0) {
+	                          g_translation_buf, MAX_TRANSLATION) > 0) {
 		return g_translation_buf;
 	}
 

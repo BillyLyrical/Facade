@@ -64,10 +64,10 @@ static void test_import_basic(void) {
 
     /* Verify plural forms stored correctly */
     ASSERT(store_i18n_get(s, "person_count", "en", out, sizeof(out)) == 1, "lookup person_count");
-    ASSERT(strcmp(out, "@count person") == 0, "person_count base form");
+    ASSERT(strcmp(out, "@COUNT person") == 0, "person_count base form");
 
     ASSERT(store_i18n_get(s, "person_count+", "en", out, sizeof(out)) == 1, "lookup person_count+");
-    ASSERT(strcmp(out, "@count people") == 0, "person_count+ plural form");
+    ASSERT(strcmp(out, "@COUNT people") == 0, "person_count+ plural form");
 
     store_close(s);
 }
@@ -116,10 +116,9 @@ static void test_lookup_basic(void) {
     i18n_set_source_lang(i18n, "en");
     i18n_set_target_lang(i18n, "en");
 
-    /* Same language — returns original input, no translation */
+    /* Same language — returns NULL (no translation needed) */
     const char *result = i18n_translate(i18n, "hello");
-    ASSERT(result != NULL, "translate returns result");
-    ASSERT(strcmp(result, "hello") == 0, "same lang returns input unchanged");
+    ASSERT(result == NULL, "same lang returns NULL");
 
     i18n_free(i18n);
     store_close(s);

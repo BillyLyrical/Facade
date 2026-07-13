@@ -319,6 +319,10 @@ static void on_signal(masque_bind_t *b, const char *name,
 		masque_bind_cmd_set_default_facade(bind, g_fac_selected);
 		status(b, "default facade set");
 		refresh_facades();
+	} else if (strcmp(name, "fac_switch") == 0) {
+		if (!*g_fac_selected) { status(b, "Select facade first"); return; }
+		masque_bind_cmd_switch_facade(bind, g_fac_selected);
+		status(b, "switching facade...");
 	} else if (strcmp(name, "logic_refresh") == 0) {
 		refresh_logics();
 	} else if (strcmp(name, "logic_register") == 0) {
@@ -471,6 +475,7 @@ int main(int argc, char **argv) {
 	masque_bind_on_signal(bind, "fac_add", on_signal, NULL);
 	masque_bind_on_signal(bind, "fac_remove", on_signal, NULL);
 	masque_bind_on_signal(bind, "fac_default", on_signal, NULL);
+	masque_bind_on_signal(bind, "fac_switch", on_signal, NULL);
 	masque_bind_on_signal(bind, "logic_refresh", on_signal, NULL);
 	masque_bind_on_signal(bind, "logic_register", on_signal, NULL);
 	masque_bind_on_signal(bind, "logic_remove", on_signal, NULL);

@@ -123,3 +123,7 @@ v0.4 (planned):
 - [ ] Preview rendering: ImageMagick "AaBbCc.." to PNG
 - [ ] Font directory management: add/remove dirs
 - [ ] DB schema: font_types table
+
+Hot reload (done):
+- [x] Switch Facade button on Facades tab — sends CMD_SWITCH_FACADE to masqued
+- [x] Uses `fac_list` ComboBox selection as target facade

@@ -47,10 +47,10 @@ static void test_translate_parse(void) {
     /* Blueprint(1) + Window(1) + Label(1) + Button(1) + Translate(1) = 5 nodes */
     ASSERT(t->node_count == 5, "5 nodes");
 
-    /* Find the Translate node (opcode 32) */
+    /* Find the Translate node (opcode -3) */
     int found_translate = 0;
     for (uint32_t i = 0; i < t->node_count; i++) {
-        if (t->nodes[i].opcode == 32) {
+        if (t->nodes[i].opcode == -3) {
             found_translate = 1;
             /* Should have 2 properties: @hello and @cancel */
             ASSERT(t->nodes[i].prop_count == 2, "Translate has 2 properties");

@@ -64,8 +64,8 @@ static void test_var_as_child(void) {
 
 	MasqueProperty *p = &t->props[var->prop_start];
 	ASSERT(p->opcode == 9, "PROP_BIND");
-	ASSERT(p->val.type == MASQUE_VAL_STRING, "bind is string");
-	ASSERT(strcmp(p->val.as.s, "counter") == 0, "bind = 'counter'");
+	ASSERT(p->val.type == MASQUE_VAL_BINDING, "bind is binding");
+	ASSERT(strcmp(p->val.as.binding.var_name, "counter") == 0, "bind = 'counter'");
 
 	masque_tree_free(t);
 	free(src);
@@ -130,21 +130,15 @@ static void test_var_with_default(void) {
 	ASSERT(var->opcode == 4, "Var opcode = 4");
 	ASSERT(var->prop_count == 2, "Var has 2 props (bind + default)");
 
-	int found_bind = 0, found_default = 0;
-	for (uint32_t i = 0; i < var->prop_count; i++) {
-		MasqueProperty *p = &t->props[var->prop_start + i];
-		if (p->opcode == 9) {
-			ASSERT(strcmp(p->val.as.s, "counter") == 0, "bind = 'counter'");
-			found_bind = 1;
-		}
-		if (p->opcode == 10) {
-			ASSERT(p->val.type == MASQUE_VAL_STRING, "default is string");
-			ASSERT(strcmp(p->val.as.s, "0") == 0, "default = '0'");
-			found_default = 1;
-		}
-	}
-	ASSERT(found_bind, "found bind");
-	ASSERT(found_default, "found default");
+	MasqueProperty *p0 = &t->props[var->prop_start];
+	ASSERT(p0->opcode == 9, "PROP_BIND");
+	ASSERT(p0->val.type == MASQUE_VAL_BINDING, "bind is binding");
+	ASSERT(strcmp(p0->val.as.binding.var_name, "counter") == 0, "bind = 'counter'");
+
+	MasqueProperty *p1 = &t->props[var->prop_start + 1];
+	ASSERT(p1->opcode == 10, "PROP_DEFAULT");
+	ASSERT(p1->val.type == MASQUE_VAL_STRING, "default is string");
+	ASSERT(strcmp(p1->val.as.s, "0") == 0, "default = '0'");
 
 	masque_tree_free(t);
 	free(src);
@@ -170,16 +164,17 @@ static void test_var_int_default(void) {
 	ASSERT(slider->child_count == 1, "Slider has 1 child (Var)");
 
 	MasqueNode *var = &t->nodes[t->children[slider->child_start]];
-	int found = 0;
-	for (uint32_t i = 0; i < var->prop_count; i++) {
-		MasqueProperty *p = &t->props[var->prop_start + i];
-		if (p->opcode == 9 && p->val.type == MASQUE_VAL_STRING)
-			ASSERT(strcmp(p->val.as.s, "vol") == 0, "bind = 'vol'");
-		if (p->opcode == 10 && p->val.type == MASQUE_VAL_INT)
-			ASSERT(p->val.as.i == 50, "default = 50");
-		if (p->opcode == 9) found = 1;
-	}
-	ASSERT(found, "found bind");
+	ASSERT(var->prop_count == 2, "Var has 2 props (bind + default)");
+
+	MasqueProperty *p0 = &t->props[var->prop_start];
+	ASSERT(p0->opcode == 9, "PROP_BIND");
+	ASSERT(p0->val.type == MASQUE_VAL_BINDING, "bind is binding");
+	ASSERT(strcmp(p0->val.as.binding.var_name, "vol") == 0, "bind = 'vol'");
+
+	MasqueProperty *p1 = &t->props[var->prop_start + 1];
+	ASSERT(p1->opcode == 10, "PROP_DEFAULT");
+	ASSERT(p1->val.type == MASQUE_VAL_INT, "default is int");
+	ASSERT(p1->val.as.i == 50, "default = 50");
 
 	masque_tree_free(t);
 }
