@@ -20,7 +20,7 @@ LDFLAGS += -L$(PICOQUIC_BUILD) -L$(PICOTLS_BUILD) \
            -lssl -lcrypto -lm
 endif
 
-OBJS = masqued.o session/session.o admin/admin_cmd.o admin/admin_state.o spawn.o blueprint/blueprint.o blueprint/cache.o i18n/i18n.o main.o
+OBJS = masqued.o session/session.o session/surface.o session/face_handlers.o session/face_swap.o admin/admin_cmd.o admin/admin_state.o spawn.o blueprint/blueprint.o blueprint/cache.o i18n/i18n.o main.o
 BIN  = masqued
 
 .PHONY: all clean
@@ -34,6 +34,15 @@ masqued.o: masqued.c masqued.h internal.h ../log.h ../config/config.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 session/session.o: session/session.c session/session.h masqued.h internal.h ../log.h parse/parser.h i18n/i18n.h blueprint/blueprint.h
+	$(CC) $(CFLAGS) -c $< -o $@
+
+session/surface.o: session/surface.c session/session.h masqued.h internal.h ../log.h parse/parser.h i18n/i18n.h blueprint/blueprint.h
+	$(CC) $(CFLAGS) -c $< -o $@
+
+session/face_handlers.o: session/face_handlers.c session/session.h masqued.h internal.h ../log.h
+	$(CC) $(CFLAGS) -c $< -o $@
+
+session/face_swap.o: session/face_swap.c session/session.h masqued.h internal.h ../log.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 admin/admin_cmd.o: admin/admin_cmd.c admin/admin.h masqued.h internal.h ../log.h
