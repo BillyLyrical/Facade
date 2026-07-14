@@ -37,6 +37,12 @@ void waxeye_dispatch_init(void) {
 	waxeye_create_table[WIDGET_TOOLBAR]   = waxeye_create_toolbar;
 	waxeye_create_table[WIDGET_TOOLITEM]  = waxeye_create_toolitem;
 	waxeye_create_table[WIDGET_STATUSBAR] = waxeye_create_statusbar;
+	waxeye_create_table[WIDGET_FILEPICKER] = waxeye_create_filepicker;
+	waxeye_create_table[WIDGET_DIALOG]   = waxeye_create_dialog;
+	waxeye_create_table[WIDGET_EMOJI]    = waxeye_create_emoji;
+	waxeye_create_table[WIDGET_TITLE]    = waxeye_create_title;
+	waxeye_create_table[WIDGET_EXPANDER] = waxeye_create_expander;
+	waxeye_create_table[WIDGET_MARKDOWN] = waxeye_create_markdown;
 
 	waxeye_prop_table[WIDGET_WINDOW]    = waxeye_prop_window;
 	waxeye_prop_table[WIDGET_BOX]       = waxeye_prop_box;
@@ -64,4 +70,10 @@ void waxeye_dispatch_init(void) {
 	waxeye_prop_table[WIDGET_TOOLBAR]   = waxeye_prop_toolbar;
 	waxeye_prop_table[WIDGET_TOOLITEM]  = waxeye_prop_toolitem;
 	waxeye_prop_table[WIDGET_STATUSBAR] = waxeye_prop_statusbar;
+	waxeye_prop_table[WIDGET_FILEPICKER] = waxeye_prop_filepicker;
+	waxeye_prop_table[WIDGET_DIALOG]   = waxeye_prop_dialog;
+	waxeye_prop_table[WIDGET_EMOJI]    = waxeye_prop_emoji;
+	waxeye_prop_table[WIDGET_TITLE]    = waxeye_prop_title;
+	waxeye_prop_table[WIDGET_EXPANDER] = waxeye_prop_expander;
+	waxeye_prop_table[WIDGET_MARKDOWN] = waxeye_prop_markdown;
 }

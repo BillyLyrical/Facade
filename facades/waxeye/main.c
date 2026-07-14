@@ -17,8 +17,9 @@ extern waxeye_t g_waxeye;
 static volatile int g_running = 1;
 static void sighandler(int sig) { (void)sig; g_running = 0; }
 
-static void on_widget(uint16_t sid, int32_t wtype, uint32_t nid, void *ud) {
-	(void)ud;
+static void on_widget(uint16_t sid, int32_t wtype, uint32_t nid,
+                      uint8_t child_count, const uint32_t *child_ids, void *ud) {
+	(void)ud; (void)child_count; (void)child_ids;
 	log_debug("on_widget: sid=%u type=%d node=%u", sid, wtype, nid);
 	if (wtype < 0 || wtype >= WAXEYE_OPCODE_COUNT) return;
 	waxeye_create_fn fn = waxeye_create_table[wtype];
@@ -90,6 +91,18 @@ static void on_signal(uint16_t sid, const char *name,
                       uint16_t len, void *ud) {
 	(void)sid; (void)type; (void)val; (void)len; (void)ud;
 	log_info("on_signal: surface %u name='%s'", sid, name);
+}
+
+static void on_close(uint16_t sid, void *ud) {
+	(void)ud;
+	log_info("on_close: surface %u", sid);
+	waxeye_surface_destroy(sid);
+}
+
+static void on_config(uint16_t sid, uint8_t dialect, const char *content,
+                       uint32_t len, void *ud) {
+	(void)sid; (void)dialect; (void)content; (void)len; (void)ud;
+	log_info("on_config: surface %u dialect=%u len=%u", sid, dialect, len);
 }
 
 static void on_log(int level, const char *msg, void *ud) {
@@ -173,8 +186,10 @@ int main(int argc, char **argv) {
 	masque_face_on_prop(face, on_prop, NULL);
 	masque_face_on_bind(face, on_bind, NULL);
 	masque_face_on_done(face, on_done, NULL);
+	masque_face_on_close(face, on_close, NULL);
 	masque_face_on_var(face, on_var, NULL);
 	masque_face_on_signal(face, on_signal, NULL);
+	masque_face_on_config(face, on_config, NULL);
 	masque_face_set_log(face, on_log, NULL);
 
 	char listen_path[128];

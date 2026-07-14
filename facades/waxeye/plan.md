@@ -50,6 +50,12 @@ and forwards app signals/vars through the face library.
 | 27 | ToolItem | wxToolBarTool |
 | 28 | StatusBar | wxStatusBar |
 | 29 | Grid | wxGrid |
+| 30 | FilePicker | wxFileCtrl |
+| 31 | Dialog | wxDialog |
+| 32 | Emoji | wxStaticText (styled) |
+| 33 | Title | wxStaticText (styled) |
+| 34 | Expander | wxCollapsiblePane |
+| 35 | Markdown | wxTextCtrl (readonly) |
 
 ## Files
 

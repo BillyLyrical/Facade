@@ -7,9 +7,10 @@ CXXFLAGS = $(shell $(WXCFG) --cxxflags) -O2 -Wall \
            -I../.. -I../../masque/src/com -I../../masque/src/face -I../../masque/src/masqued/parse \
            -I$(NNGDIR)/include/nng
 LDFLAGS = $(shell $(WXCFG) --libs) \
-          -L../../masque/src/face -lmasque-face \
+          -L../../masque/lib -lmasque-face \
           -L../../masque/src/com -lipc \
-          -L$(NNGDIR)/build -lnng -lpthread
+          -L$(NNGDIR)/build -lnng -lpthread \
+          -Wl,-rpath,$(HOME)/.masque/lib
 
 SRCS = main.c surface.c dispatch.c signals.c \
        widgets/window.c widgets/box.c widgets/label.c widgets/button.c \
@@ -17,7 +18,9 @@ SRCS = main.c surface.c dispatch.c signals.c \
        widgets/combobox.c widgets/progressbar.c widgets/slider.c widgets/stepper.c \
        widgets/spacer.c widgets/separator.c widgets/link.c widgets/image.c \
        widgets/scrolled.c widgets/notebook.c widgets/grid.c \
-       widgets/menu.c widgets/toolbar.c
+       widgets/menu.c widgets/toolbar.c \
+       widgets/filepicker.c widgets/dialog.c widgets/emoji.c \
+       widgets/title.c widgets/expander.c widgets/markdown.c
 
 OBJS = $(SRCS:.c=.o)
 

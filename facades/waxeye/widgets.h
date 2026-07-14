@@ -157,4 +157,40 @@ void waxeye_prop_hspacer(uint16_t sid, uint32_t nid, int32_t key,
 void waxeye_prop_vspacer(uint16_t sid, uint32_t nid, int32_t key,
                          uint8_t type, const void *val, uint16_t len);
 
+/* filepicker.c */
+void waxeye_create_filepicker(uint16_t sid, uint32_t nid,
+                              const void *val, uint16_t len);
+void waxeye_prop_filepicker(uint16_t sid, uint32_t nid, int32_t key,
+                            uint8_t type, const void *val, uint16_t len);
+
+/* dialog.c */
+void waxeye_create_dialog(uint16_t sid, uint32_t nid,
+                          const void *val, uint16_t len);
+void waxeye_prop_dialog(uint16_t sid, uint32_t nid, int32_t key,
+                        uint8_t type, const void *val, uint16_t len);
+
+/* emoji.c */
+void waxeye_create_emoji(uint16_t sid, uint32_t nid,
+                         const void *val, uint16_t len);
+void waxeye_prop_emoji(uint16_t sid, uint32_t nid, int32_t key,
+                       uint8_t type, const void *val, uint16_t len);
+
+/* title.c */
+void waxeye_create_title(uint16_t sid, uint32_t nid,
+                         const void *val, uint16_t len);
+void waxeye_prop_title(uint16_t sid, uint32_t nid, int32_t key,
+                       uint8_t type, const void *val, uint16_t len);
+
+/* expander.c */
+void waxeye_create_expander(uint16_t sid, uint32_t nid,
+                            const void *val, uint16_t len);
+void waxeye_prop_expander(uint16_t sid, uint32_t nid, int32_t key,
+                          uint8_t type, const void *val, uint16_t len);
+
+/* markdown.c */
+void waxeye_create_markdown(uint16_t sid, uint32_t nid,
+                            const void *val, uint16_t len);
+void waxeye_prop_markdown(uint16_t sid, uint32_t nid, int32_t key,
+                          uint8_t type, const void *val, uint16_t len);
+
 #endif
