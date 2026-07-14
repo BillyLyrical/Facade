@@ -2,17 +2,31 @@
 
 > Status: Proposal
 > Date: 2026-07-13
-> Builds on: `session_model.md`, `proxy.md`
+> Builds on: `proxy.md`, `sasquatch.md`, `transports.md`
 
 ## The idea
 
 `masque://user@host:port/service` is a URI. You use it like `http://`.
-You don't own the remote broker. You don't have shell. You show up
-with a facade, the broker serves you a UI.
+You don't own the remote server. You don't have shell. You show up
+with a facade, the server serves you a UI.
 
 This is the user-facing layer. `proxy.md` handles transport.
-`session_model.md` handles the data model. This document covers
+`sasquatch.md` handles the remote server. This document covers
 how the user experiences remote services.
+
+## Local vs Remote
+
+**Local (native GUI, you own the machine):**
+```
+App → masqued → Facade
+```
+
+**Remote (web, you don't own the machine):**
+```
+Facade → masqued → QUIC → sasquatch → App
+```
+
+Users use both. Like native apps and web apps.
 
 ## The user has control
 
@@ -33,19 +47,21 @@ The user can:
 - **Control** which facade renders it. Phone, laptop, TV.
 - **Override** styles. Remote sends masque-kv, user prefers CSS.
 
-The remote broker serves the service. The local user controls the
+The remote server serves the service. The local user controls the
 presentation.
 
 ## How it works
 
 ```
-User's machine                          Remote broker
+User's machine                          Remote server (sasquatch)
 ┌─────────────┐                         ┌──────────────────┐
-│  facade     │── QUIC ────────────────→│  masqued         │
+│  facade     │── QUIC ────────────────→│  sasquatch       │
 │  (rapture)  │←─ widget tree ─────────│  service registry│
 │             │── signals/vars ────────→│  app instances   │
-│  local      │                         │                  │
-│  blueprint  │                         └──────────────────┘
+│  masqued    │                         │                  │
+│  (proxy)    │                         └──────────────────┘
+│  local      │
+│  blueprint  │
 │  cache      │
 │  overrides  │
 └─────────────┘
@@ -54,16 +70,17 @@ User's machine                          Remote broker
 ### Connect
 
 ```bash
-rapture masque://alice@home.example.com:4433/lights
+rapture masque://alice@server.example.com:54321/lights
 ```
 
 1. Parse URI → host, port, user, service
-2. QUIC connect to host:port (see `proxy.md`)
-3. Auth handshake (PSK, token, or none — broker decides)
-4. Send service request: "I want `lights`"
-5. Broker resolves service → running app or spawn (see `session_model.md`)
-6. Broker sends widget tree to facade
-7. Facade renders. Done.
+2. Facade connects to local masqued (UDS)
+3. masqued connects to sasquatch (QUIC)
+4. Auth handshake (PSK, token, or none — server decides)
+5. Send service request: "I want `lights`"
+6. sasquatch looks up service, spawns app
+7. sasquatch sends widget tree to masqued → facade
+8. Facade renders. Done.
 
 ### Cached blueprint
 
@@ -71,7 +88,7 @@ If the user has a cached copy of the blueprint:
 
 1. Connect as before
 2. Facade sends: "I have blueprint `lights=v3.2`, checksum `abc123`"
-3. Broker checks: same version?
+3. Server checks: same version?
    - Yes → send "use cached" (0 bytes transferred)
    - No → send new tree
 4. Facade renders from cache or new tree
@@ -84,7 +101,7 @@ stream the vars.
 Local config can override remote blueprints:
 
 ```ini
-; ~/.masque/overrides/home.example.com/lights.ini
+; ~/.masque/overrides/server.example.com/lights.ini
 [blueprint]
 override = Label[ text("My Custom Label") ]
 
@@ -98,12 +115,12 @@ remote app never knows.
 
 ### Local i18n
 
-The broker sends raw @keys. The facade translates locally using the
+The server sends raw @keys. The facade translates locally using the
 user's language preference. The user controls the language, not the
 server.
 
 ```
-Server (broker)                     Client (facade)
+Server (sasquatch)                    Client (facade)
 ┌──────────────────┐               ┌──────────────────┐
 │ App sends tree   │               │ Facade receives  │
 │ with @keys       │──── tree ────→│ tree with @keys  │
@@ -124,7 +141,7 @@ Server (broker)                     Client (facade)
 
 #### How it works
 
-1. Broker sends raw tree with `@hello`, `@cancel`, etc.
+1. Server sends raw tree with `@hello`, `@cancel`, etc.
 2. Facade has local i18n data (cached from previous sessions)
 3. Facade translates @keys using user's language preference
 4. User changes language → facade re-translates instantly, no server
@@ -136,12 +153,12 @@ Server (broker)                     Client (facade)
 The facade needs the translation data (the `.i18n` entries) to
 translate @keys locally. How does it get them?
 
-**On first connect:** The broker sends the translation data alongside
+**On first connect:** The server sends the translation data alongside
 the tree. Either bundled in the NEW_SURFACE message (like stylesheets)
 or as a separate message.
 
 ```
-Broker → NEW_SURFACE(surface_id=1, tree=..., translations=...)
+Server → NEW_SURFACE(surface_id=1, tree=..., translations=...)
 ```
 
 The translation payload:
@@ -159,18 +176,18 @@ The translation payload:
 The facade stores this in a local cache file:
 
 ```
-~/.masque/i18n/home.example.com/lights/
+~/.masque/i18n/server.example.com/lights/
   en.i18n
   fr.i18n
   de.i18n
 ```
 
 **On reconnect:** The facade sends its cached translation version
-(checksum or version number). The broker compares:
+(checksum or version number). The server compares:
 
 ```
 Facade → FACE_HELLO(..., i18n_version="abc123")
-Broker → if same: skip translation transfer
+Server → if same: skip translation transfer
          if different: send updated translations
 ```
 
@@ -180,17 +197,17 @@ Most reconnects transfer zero translation bytes.
 **On language change:** The user switches language in the facade's
 settings. If the facade has that language cached, it re-translates
 the tree instantly. If not, it requests the translations from the
-broker:
+server:
 
 ```
 Facade → MSG_REQUEST_TRANSLATIONS(lang="de")
-Broker → translations for "de"
+Server → translations for "de"
 Facade → re-translates tree, re-renders
 ```
 
 #### The user controls language
 
-The facade has a language selector. Not the app. Not the broker.
+The facade has a language selector. Not the app. Not the server.
 The user picks their language, the facade applies it.
 
 ```
@@ -247,7 +264,7 @@ preferences.
 The user overrides styles the same way they override language:
 
 ```ini
-; ~/.masque/styles/home.example.com/lights.css
+; ~/.masque/styles/server.example.com/lights.css
 Window { background: #1a1a1a; }
 Label { color: #e0e0e0; font-size: 18px; }
 ```
@@ -441,27 +458,27 @@ presentation. Neither knows about the other's implementation.
 
 ## Auth
 
-The broker decides what's required per service. The URI carries
-identity hints. See `proxy.md` for transport-level auth.
+The server (sasquatch) decides what's required per service. The URI
+carries identity hints. See `proxy.md` for transport-level auth.
 
 | Scenario | Auth | URI |
 |----------|------|-----|
-| Public service | None | `masque://home:4433/weather` |
-| Home network | PSK in config | `masque://alice@home:4433/lights` |
-| Shared service | Token | `masque://token@office:4433/dashboard` |
-| Production | mTLS cert | `masque://alice@cloud:4433/app` |
+| Public service | None | `masque://home:54321/weather` |
+| Home network | PSK in config | `masque://alice@home:54321/lights` |
+| Shared service | Token | `masque://token@office:54321/dashboard` |
+| Production | mTLS cert | `masque://alice@cloud:54321/app` |
 
-If auth fails, the broker sends ERROR. The facade shows an error
+If auth fails, the server sends ERROR. The facade shows an error
 screen. Same as any other error — the UI protocol doesn't change.
 
 ## Service modes
 
-Services are configured in the broker. See `session_model.md` for
-the data model behind each mode.
+Services are configured in sasquatch via directory-based config.
+See `sasquatch.md` for the server architecture.
 
 | Mode | What happens | Use case |
 |------|-------------|----------|
-| static | Broker serves blueprint directly, no app | Weather, status boards |
+| static | Server serves blueprint directly, no app | Weather, status boards |
 | light | One app, many users, each gets a surface | Dashboards, shared tools |
 | heavy | One app per user, full isolation | Personal editors, games |
 
@@ -470,7 +487,7 @@ just connects to a URI and gets a UI.
 
 ## The URI is the identity
 
-`masque://alice@home:4433/lights` is:
+`masque://alice@server:54321/lights` is:
 - A connection target (where to connect)
 - An identity (who you are)
 - A service reference (what you want)
@@ -480,7 +497,7 @@ Like a URL, but stateful. The service keeps running when you
 disconnect. Your next connect picks up where you left off.
 
 ```
-masque://alice@home:4433/lights
+masque://alice@server:54321/lights
   → connect, authenticate
   → service running? yes → replay state, show current UI
   → service running? no  → start service, show initial UI
@@ -496,7 +513,7 @@ Services can link to other services:
 ```
 Link[
     text("Open lights")
-    target_url("masque://alice@home:4433/lights")
+    target_url("masque://alice@server:54321/lights")
 ]
 ```
 
@@ -517,8 +534,8 @@ Dashboards compose widgets from multiple remote services.
 ### Home automation
 
 ```bash
-rapture masque://user@hub.local:4433/lights
-rapture masque://user@hub.local:4433/thermostat
+rapture masque://user@hub.local:54321/lights
+rapture masque://user@hub.local:54321/thermostat
 ```
 
 One hub, many services. Each is a masque:// URI. Open on any device.
@@ -526,7 +543,7 @@ One hub, many services. Each is a masque:// URI. Open on any device.
 ### Remote build machine
 
 ```bash
-rapture masque://dev@buildserver:4433/monitor
+rapture masque://dev@buildserver:54321/monitor
 ```
 
 Build monitor UI on your laptop. Close laptop, go home, reconnect —
@@ -535,7 +552,7 @@ same state.
 ### Shared dashboard
 
 ```bash
-rapture masque://dashboard.local:4433/status
+rapture masque://dashboard.local:54321/status
 ```
 
 No auth. Shared session. Team sees the same screen.
@@ -543,29 +560,29 @@ No auth. Shared session. Team sees the same screen.
 ### Hardware as a service
 
 ```bash
-rapture masque://synth.local:4433/panel
+rapture masque://synth.local:54321/panel
 ```
 
-The synth IS the broker. One blueprint, every screen. No app store,
+The synth IS the server. One blueprint, every screen. No app store,
 no drivers, no platform-specific code.
 
 ### Third-party services
 
-Flight company runs masqued on a server. Users connect via masque://
+Flight company runs sasquatch on a server. Users connect via masque://
 URIs. No browser, no HTML, no JavaScript. Native UI on the user's
 machine.
 
 ## The facade's --connect flag
 
 ```bash
-rapture --connect masque://alice@home:4433/lights
+rapture --connect masque://alice@server:54321/lights
 ```
 
 This replaces the normal "connect to local masqued, wait for spawn"
 flow. Instead:
 
 1. Parse URI
-2. Open QUIC to `home:4433`
+2. Open QUIC to `server:54321`
 3. Auth as `alice`
 4. Request service `lights`
 5. Receive widget tree
@@ -578,12 +595,12 @@ The facade doesn't know it's remote. Same API, same callbacks.
 | Piece | Effort | Depends on |
 |-------|--------|-----------|
 | URI parser | Small | — |
-| Service registry (config + store) | Medium | `session_model.md` Phase 1 |
-| `HELLO(flags=REMOTE)` wire protocol | Small | `session_model.md` Phase 1 |
+| Service registry (directory-based config) | Small | `sasquatch.md` |
+| `HELLO(flags=REMOTE)` wire protocol | Small | — |
 | `--connect masque://` on facades | Medium | `proxy.md` Phase 2 |
 | Cached blueprint negotiation | Medium | — |
 | User blueprint overrides | Medium | — |
-| Access control (per-service allow/deny) | Medium | `session_model.md` |
+| Access control (per-service allow/deny) | Medium | `sasquatch.md` |
 | Direct handoff (app ↔ facade after tree) | Large | `proxy.md` Phase 5 |
-| Groucho service management panel | Medium | `session_model.md` |
+| Groucho service management panel | Medium | `sasquatch.md` |
 | mTLS auth | Large | `proxy.md` Phase 8 |
