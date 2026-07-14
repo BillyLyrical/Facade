@@ -2,7 +2,7 @@
 
 Practical guide for building Masque facades. Read `face.md` for the
 `libmasque-face` API reference. This document covers architecture,
-patterns, and lessons learned from building veneer (GTK3).
+patterns, and lessons learned from veneer (GTK3) and rapture (Clay/Raylib).
 
 ## What a Facade Does
 
@@ -86,7 +86,7 @@ opcode-indexed jump table:
 ```c
 typedef GtkWidget* (*WidgetFn)(VeneerWidget *w, VeneerCtx *ctx);
 
-static WidgetFn dispatch[WIDGET_DIALOG + 1] = {
+static WidgetFn dispatch[WIDGET_MARKDOWN + 1] = {
     [WIDGET_WINDOW]  = w_window,
     [WIDGET_BOX]     = w_box,
     [WIDGET_LABEL]   = w_label,
@@ -95,21 +95,27 @@ static WidgetFn dispatch[WIDGET_DIALOG + 1] = {
 };
 
 GtkWidget *widget_build(VeneerWidget *w, VeneerCtx *ctx) {
-    if (w->type >= 0 && w->type <= WIDGET_DIALOG && dispatch[w->type])
+    if (w->type >= 0 && w->type <= WIDGET_MARKDOWN && dispatch[w->type])
         return dispatch[w->type](w, ctx);
     return NULL;
 }
 ```
+
+**Keep the array size in sync with opcodes.h.** When new widgets are
+added (check `WIDGET_*` constants), expand the dispatch table and
+update the bounds check. Same pattern for render tables in other
+facades (rapture uses `RenderFn`).
 
 Adding a new widget: write the function, add one table entry. No
 scanning, no string comparison.
 
 ## Property Handling
 
-### Opcode-Indexed Jump Table
+### Veneer: Opcode-Indexed Jump Table
 
-With many properties, if/else chains are unwieldy. Use a
-property handler jump table:
+With many properties, if/else chains are unwieldy. Veneer uses a
+property handler jump table (rapture reads props inline in render
+functions since Clay is immediate-mode):
 
 ```c
 typedef void (*PropHandler)(VeneerWidget *w, GtkWidget *gtk);
@@ -148,6 +154,24 @@ text (Label), options (ComboBox), placeholder (Entry), etc.
 Split: universal properties go through `apply_properties()`.
 Widget-specific properties go in the `w_<widget>()` function.
 
+### Rapture: Inline Property Reads
+
+Rapture uses Clay's immediate-mode rendering. Properties are read
+directly in each `r_<widget>()` render function:
+
+```c
+static void r_label(RaptureWidget *w) {
+    const char *text = rapture_get_str(w, PROP_TEXT, "");
+    Clay_String ct = { .chars = text, .length = strlen(text) };
+    CLAY(CLAY_IDI("label", w->id), { /* layout config */ }) {
+        CLAY_TEXT(ct, CLAY_TEXT_CONFIG({ /* style */ }));
+    }
+}
+```
+
+No separate property handler table — properties are consumed where
+they're used.
+
 ## Handling Stylesheets
 
 Masque delivers stylesheets via the `on_config` callback. Format
@@ -183,6 +207,8 @@ provider content. For Qt, call `setStyleSheet()`.
 
 ### Sending to Apps
 
+All facades use the same `libmasque-face` API:
+
 ```c
 /* Signal: user interaction (button click, selection change) */
 masque_face_send_signal_string(f, sid, "clicked", "ok");
@@ -198,14 +224,30 @@ masque_face_send_var_bool(f, sid, "enabled", 1);
 
 ### Receiving from Apps
 
+The `on_var` callback fires when an app updates a bound property.
+Each facade stores widget references differently:
+
+**Veneer:** Flat array lookup by node_id → `GtkWidget *gtk`
 ```c
 void on_var(uint16_t sid, uint32_t node_id, int32_t pkey,
             uint8_t type, const void *val, uint16_t val_len, void *ud) {
-    /* Update widget: find by node_id, set property */
     VeneerWidget *w = veneer_find(&tree, node_id);
     if (w && w->gtk) {
         if (pkey == PROP_TEXT && type == TAG_STRING)
             gtk_label_set_text(GTK_LABEL(w->gtk), (const char *)val);
+    }
+}
+```
+
+**Rapture:** Flat array lookup by node_id → `RaptureWidget`, re-render next frame
+```c
+void on_var(uint16_t sid, uint32_t node_id, int32_t pkey,
+            uint8_t type, const void *val, uint16_t val_len, void *ud) {
+    RaptureWidget *w = rapture_find(&tree, node_id);
+    if (w) {
+        if (pkey == PROP_TEXT && type == TAG_STRING)
+            rapture_set_str(w, pkey, (const char *)val);
+        /* Clay re-renders automatically on next frame */
     }
 }
 ```
@@ -302,17 +344,33 @@ Both libraries are thread-safe:
 
 ### Facade Implementation
 
+**Veneer (retained mode):**
 ```c
 static GtkWidget *w_mywidget(VeneerWidget *w, VeneerCtx *ctx) {
     const char *text = veneer_get_str(w, PROP_TEXT, "");
     GtkWidget *widget = /* create native widget */;
-    /* Apply properties */
     apply_properties(w, widget);
     return widget;
 }
 
 /* In dispatch table: */
-[MYWIDGET] = w_mywidget,
+[WIDGET_MYWIDGET] = w_mywidget,
+```
+
+**Rapture (immediate mode):**
+```c
+static void r_mywidget(RaptureWidget *w) {
+    const char *text = rapture_get_str(w, PROP_TEXT, "");
+    Clay_String ct = { .chars = text, .length = strlen(text) };
+    CLAY(CLAY_IDI("mywidget", w->id), {
+        .layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(40) } },
+    }) {
+        CLAY_TEXT(ct, CLAY_TEXT_CONFIG({ .fontSize = g_theme.body_size }));
+    }
+}
+
+/* In render_table_default: */
+[WIDGET_MYWIDGET] = r_mywidget,
 ```
 
 ## Adding New Properties
@@ -326,6 +384,7 @@ static GtkWidget *w_mywidget(VeneerWidget *w, VeneerCtx *ctx) {
 
 ### Facade Implementation
 
+**Veneer:** Add a handler function + jump table entry:
 ```c
 static void ph_myprop(VeneerWidget *w, GtkWidget *gtk) {
     /* Check widget type, read value, apply */
@@ -333,6 +392,14 @@ static void ph_myprop(VeneerWidget *w, GtkWidget *gtk) {
 
 /* In prop_handlers table: */
 [PROP_MYPROP] = ph_myprop,
+```
+
+**Rapture:** Read the property inline in the render function:
+```c
+static void r_mywidget(RaptureWidget *w) {
+    int32_t myprop = rapture_get_bool(w, PROP_MYPROP, 0);
+    /* Use myprop in Clay layout config */
+}
 ```
 
 ## Common Pitfalls
@@ -413,4 +480,5 @@ Use for quick iteration on widget/property implementation.
 - `ipc_flow.md` — IPC protocol, message types
 - `all_widgets.md` — Widget catalog, property tables
 - `spec/plan.md` — Spec pipeline, adding widgets/properties
-- `facades/veneer/` — GTK3 reference implementation
+- `facades/veneer/` — GTK3 reference implementation (retained mode)
+- `facades/rapture/` — Clay/Raylib implementation (immediate mode)

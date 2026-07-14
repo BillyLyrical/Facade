@@ -87,6 +87,7 @@ is restricted to its specific meta widget. They're stripped during emission.
 | 31 | Emoji | 32 | ✅ | Icon button (Unicode glyph) |
 | 32 | Title | 33 | ✅ | Prominent text with font/colour/effects |
 | 33 | Expander | 34 | ✅ | Collapsible section |
+| 34 | Markdown | 35 | ✅ | CommonMark text (Pango attrs). Optional source editing via GtkStack toggle |
 
 ## Cross-Toolkit Widget Matrix
 
@@ -172,6 +173,16 @@ Properties specific to new widgets (Emoji, Title, Expander, ComboBox).
 | effect | string | Title | Visual effect: flashing, marquee, drop_shadow |
 | speed | string | Title | Animation speed: fast, slow |
 | expanded | bool | Expander | Initial collapsed/expanded state |
+
+### Markdown Widget
+
+Renders CommonMark via cmark library + Pango text buffer tags (bold, italic, code, headings, links, blockquotes). When `editable(true)`, a toggle button switches between rendered view and plain-text source editor. Veneer (GTK3) uses GtkOverlay + GtkStack. Rapture displays plain text (no CommonMark parsing).
+
+| Property | Type | Description |
+|----------|------|-------------|
+| text | string | Markdown source content |
+| editable | bool | Enable editing toggle (default false) |
+| onchange | string | Event slot on text change |
 
 ## Design Considerations
 

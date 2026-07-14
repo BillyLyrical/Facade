@@ -95,6 +95,11 @@ static void on_config(uint16_t sid, uint8_t dialect, const char *content,
 	render_apply_stylesheet(dialect, content, len);
 }
 
+static void on_close(uint16_t sid, void *ud) {
+	(void)ud;
+	log_info("rapture: surface %u closed", sid);
+}
+
 int main(int argc, char **argv) {
 	const char *uri = NULL;
 	uint32_t session_id = 0;
@@ -137,18 +142,17 @@ int main(int argc, char **argv) {
 	masque_face_on_prop(face, on_prop, &tree);
 	masque_face_on_bind(face, on_bind, &tree);
 	masque_face_on_done(face, on_done, &tree);
+	masque_face_on_close(face, on_close, NULL);
 	masque_face_on_var(face, on_var, &tree);
 	masque_face_on_signal(face, on_signal, &tree);
 	masque_face_set_log(face, on_log, NULL);
+	masque_face_on_config(face, on_config, NULL);
 
 	char listen_path[128];
 	snprintf(listen_path, sizeof(listen_path),
 	         "unix:///tmp/rapture-%u.sock", session_id);
 	log_info("sending FACE_HELLO uri=%s", listen_path);
 	masque_face_hello(face, listen_path);
-
-	/* Register stylesheet callback before draining */
-	masque_face_on_config(face, on_config, NULL);
 
 	/* Wait for tree to arrive */
 	log_info("waiting for tree...");

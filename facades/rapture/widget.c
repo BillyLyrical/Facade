@@ -55,6 +55,16 @@ static Clay_Color hex_color(uint32_t hex, uint8_t alpha) {
 	};
 }
 
+static Clay_Color parse_colour(const char *s, Clay_Color def) {
+	if (!s || !*s) return def;
+	if (s[0] == '#') {
+		unsigned int r = 0, g = 0, b = 0;
+		if (sscanf(s + 1, "%02x%02x%02x", &r, &g, &b) == 3)
+			return (Clay_Color){ (float)r, (float)g, (float)b, 255 };
+	}
+	return def;
+}
+
 /* --- Globals --- */
 
 static RaptureTree *g_tree;
@@ -563,6 +573,74 @@ static void r_markdown(RaptureWidget *w) {
 	}
 }
 
+static void r_emoji(RaptureWidget *w) {
+	const char *emoji = rapture_get_str(w, PROP_CHAR, "");
+	int64_t sz = rapture_get_int(w, PROP_SIZE, 24);
+	const char *colour = rapture_get_str(w, PROP_COLOUR, NULL);
+	Clay_Color fg = parse_colour(colour, g_theme.text);
+	int font_sz = (int)(sz * 0.8);
+
+	CLAY(CLAY_IDI("emoji", w->id), {
+		.layout = { .sizing = { CLAY_SIZING_FIXED((int)sz), CLAY_SIZING_FIXED((int)sz) }, .childAlignment = { .x = CLAY_ALIGN_X_CENTER, .y = CLAY_ALIGN_Y_CENTER } },
+	}) {
+		if (Clay_Hovered()) SetMouseCursor(MOUSE_CURSOR_POINTING_HAND);
+		if (Clay_Hovered() && IsMouseButtonPressed(MOUSE_LEFT_BUTTON))
+			send_signal(w, PROP_ONCLICK);
+		Clay_String ct = { .chars = emoji, .length = strlen(emoji) };
+		CLAY_TEXT(ct, CLAY_TEXT_CONFIG({ .fontSize = font_sz > 0 ? font_sz : 16, .fontId = FONT_BODY, .textColor = fg }));
+	}
+}
+
+static void r_title(RaptureWidget *w) {
+	const char *text = rapture_get_str(w, PROP_TEXT, "");
+	int64_t sz = rapture_get_int(w, PROP_SIZE, 14);
+	const char *colour = rapture_get_str(w, PROP_COLOUR, NULL);
+	const char *bg = rapture_get_str(w, PROP_BG_COLOUR, NULL);
+	const char *align = rapture_get_str(w, PROP_ALIGN, "left");
+	Clay_Color fg = parse_colour(colour, g_theme.text);
+	Clay_Color bgc = parse_colour(bg, (Clay_Color){ 0, 0, 0, 0 });
+
+	Clay_ChildAlignment ca = { .y = CLAY_ALIGN_Y_CENTER };
+	if (strcmp(align, "center") == 0) ca.x = CLAY_ALIGN_X_CENTER;
+	else if (strcmp(align, "right") == 0) ca.x = CLAY_ALIGN_X_RIGHT;
+
+	CLAY(CLAY_IDI("title", w->id), {
+		.layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED((int)(sz + 16)) }, .padding = CLAY_PADDING_ALL(8), .childAlignment = ca },
+		.backgroundColor = bgc.a > 0 ? bgc : g_theme.surface,
+	}) {
+		Clay_String ct = { .chars = text, .length = strlen(text) };
+		CLAY_TEXT(ct, CLAY_TEXT_CONFIG({ .fontSize = (int)sz, .fontId = FONT_BODY, .textColor = fg }));
+	}
+}
+
+static void r_expander(RaptureWidget *w) {
+	const char *text = rapture_get_str(w, PROP_TEXT, "Expand");
+	int expanded = rapture_get_bool(w, PROP_EXPANDED, 0);
+	(void)expanded;
+
+	CLAY(CLAY_IDI("expander", w->id), {
+		.layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_GROW(0) }, .childGap = 4 },
+	}) {
+		CLAY(CLAY_IDI("exp-header", w->id), {
+			.layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(32) }, .padding = { 8, 8, 4, 4 }, .childAlignment = { .y = CLAY_ALIGN_Y_CENTER } },
+			.backgroundColor = Clay_Hovered() ? g_theme.hover : g_theme.surface,
+			.cornerRadius = CLAY_CORNER_RADIUS(4),
+			.border = { .color = g_theme.border, .width = {1, 1, 1, 1} },
+		}) {
+			if (Clay_Hovered()) SetMouseCursor(MOUSE_CURSOR_POINTING_HAND);
+			if (Clay_Hovered() && IsMouseButtonPressed(MOUSE_LEFT_BUTTON))
+				send_signal(w, PROP_ONCHANGE);
+			const char *arrow = expanded ? "▼ " : "▶ ";
+			char buf[256];
+			snprintf(buf, sizeof(buf), "%s%s", arrow, text);
+			Clay_String ct = { .chars = buf, .length = strlen(buf) };
+			CLAY_TEXT(ct, CLAY_TEXT_CONFIG({ .fontSize = g_theme.body_size, .fontId = FONT_BODY, .textColor = g_theme.text }));
+		}
+		if (expanded)
+			render_children(w);
+	}
+}
+
 /* --- Render table --- */
 
 static RenderFn render_table_default[WIDGET_MARKDOWN + 1] = {
@@ -595,6 +673,9 @@ static RenderFn render_table_default[WIDGET_MARKDOWN + 1] = {
 	[WIDGET_GRID]             = r_grid,
 	[WIDGET_FILEPICKER]       = r_filepicker,
 	[WIDGET_DIALOG]           = r_dialog,
+	[WIDGET_EMOJI]            = r_emoji,
+	[WIDGET_TITLE]            = r_title,
+	[WIDGET_EXPANDER]         = r_expander,
 	[WIDGET_MARKDOWN]         = r_markdown,
 };
 
