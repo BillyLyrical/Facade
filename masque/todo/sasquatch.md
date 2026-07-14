@@ -134,7 +134,7 @@ is a service. When masqued connects, it queries "what services do you
 have?" and caches the list.
 
 ```
-/var/lib/sasquatch/services/
+~sasquatch/services/
 ├── lights/
 │   ├── config
 │   └── blueprint.masque
@@ -149,7 +149,7 @@ have?" and caches the list.
 ## Directory layout
 
 ```
-/var/lib/sasquatch/                 # Main directory (user-writable)
+~sasquatch/                        # Home directory (sasquatch user owns everything)
 ├── config                         # Global server config
 ├── certs/
 │   ├── server.pem                 # TLS certificate
@@ -164,27 +164,26 @@ have?" and caches the list.
 │   └── dashboard/
 │       ├── config
 │       └── blueprint.masque
-└── run/                           # Runtime state (PID files, sockets)
-    └── sasquatch.pid
-
-/var/log/sasquatch/
-└── sasquatch.log
+├── run/                           # Runtime state (PID files, sockets)
+│   └── sasquatch.pid
+└── log/
+    └── sasquatch.log
 ```
 
 ## Config format
 
 ```ini
-; /var/lib/sasquatch/config
+; ~sasquatch/config
 [sasquatch]
 port = 54321
-cert = /var/lib/sasquatch/certs/server.pem
-key = /var/lib/sasquatch/certs/server-key.pem
+cert = ~sasquatch/certs/server.pem
+key = ~sasquatch/certs/server-key.pem
 psk = s3cret-k3y                ; optional pre-shared key
-log = /var/log/sasquatch/sasquatch.log
+log = ~sasquatch/log/sasquatch.log
 max_sessions = 4096
-socket_dir = /var/lib/sasquatch/run  ; where UDS sockets live
+socket_dir = ~sasquatch/run      ; where UDS sockets live
 
-; /var/lib/sasquatch/services/lights/config
+; ~sasquatch/services/lights/config
 [service]
 mode = heavy                    ; heavy = one app per facade
 app = /usr/local/bin/lights-app
@@ -318,8 +317,8 @@ For v0.1 (relay mode), no facade changes needed.
 
 ```bash
 # 1. Create a service
-mkdir -p /var/lib/sasquatch/services/test
-cat > /var/lib/sasquatch/services/test/config << 'EOF'
+mkdir -p ~sasquatch/services/test
+cat > ~sasquatch/services/test/config << 'EOF'
 [service]
 mode = heavy
 app = /path/to/test-app
