@@ -36,7 +36,7 @@ sasquatch is really about:
 4. **Scale** — designed for rack/cloud deployments
 
 When you want to serve apps over the network — to phones, to other
-machines, to teams — you need a server. That's sasquatch.
+machines, to teams — you need a sasquatch.
 
 | masqued | sasquatch |
 |---------|-----------|

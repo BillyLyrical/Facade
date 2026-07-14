@@ -67,3 +67,9 @@ if (rc < 0 || (size_t)rc >= sizeof(buf)) {
     // Handle error: data was truncated or an error occurred
 }
 ```
+
+DO NOT EDIT ANY FILES IN masque/spec/ unless I explicitly tell you to do so.
+NEVER DELETE A SPEC FILE unless I explicitly tell you to do so.
+NEVER RENUMBER SPEC FILES unless I explicitly tell you to do so.
+
+
