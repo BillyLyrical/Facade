@@ -1,0 +1,571 @@
+<!DOCTYPE HTML>
+<html>
+<head>
+	<meta charset="utf-8" />
+	<title>Go-flavored concurrency in C</title>
+	<link rel="canonical" href="https://antonz.org/concurrency-in-c/" />
+</head>
+<body>
+<blockquote>
+<h1>Go-flavored concurrency in C</h1>
+  <a href="https://antonz.org/">Anton Zhiyanov</a> | 10 Jul, 2026
+
+<p>Go's concurrency is one of the main reasons people like the language. You write <code>go f()</code>, send values through channels, and the runtime scheduler runs thousands of goroutines on just a few OS threads. It feels effortless.
+
+<p>None of that machinery exists in C. Which made me wonder: how close can you get to Go's concurrency model using only POSIX threads? Obviously, native OS threads can't match the efficiency of lightweight goroutines, but what is the actual cost, when does it become a problem, and is there any way to at least partially avoid it?
+
+<p>I ran into these questions while adding concurrency to <a href=/solod/>Solod</a> (So), a strict subset of Go that translates to plain C, with no runtime and no garbage collector. In the end, I came to the conclusion that you can do quite a lot with pthreads - as long as you're honest about the tradeoffs.
+
+<p>This post is about the POSIX threads-based concurrency model I chose, the benefits it offers, and its limitations.
+
+<p><a href=#mutexcond>Mutex/Cond</a> •
+<a href=#atomics>Atomics</a> •
+<a href=#worker-pool>Pool</a> •
+<a href=#channel>Channel</a> •
+<a href=#performance>Performance</a> •
+<a href=#design-decisions>Design</a> •
+<a href=#wrapping-up>Wrapping up</a>
+
+<h2>Mutex/Cond</h2>
+
+<p>Everything in So's concurrency stack is built on two basic POSIX primitives: the mutex and the condition variable. <code>sync.Mutex</code> is a thin wrapper around <code>pthread_mutex_t</code>:<pre tabindex=0 class=chroma><code class=language-go data-lang=go>// Extracted from So's stdlib source code.
+type Mutex struct {
+    mu pthread_mutex_t
+}
+func (m *Mutex) Lock() {
+    rc := pthread_mutex_lock(&amp;m.mu)
+    if rc != 0 {
+        panic("sync: Mutex.Lock failed")
+    }
+}
+</code></pre>
+
+<p>Since So translates to C, this is basically a struct that holds a <code>pthread_mutex_t</code> and a function that calls <code>pthread_mutex_lock</code>. Here's the transpiler output:<pre tabindex=0 class=chroma><code class=language-c data-lang=c>// The translated C code.
+typedef struct sync_Mutex {
+    pthread_mutex_t mu;
+} sync_Mutex;
+void sync_Mutex_Lock(sync_Mutex* m) {
+    int rc = pthread_mutex_lock(&amp;m-&gt;mu);
+    if (rc != 0) {
+        so_panic("sync: Mutex.Lock failed");
+    }
+}
+</code></pre>
+
+<blockquote>
+<p>That is the whole translation - the generated C is a near-mechanical mirror of the So code, only noisier. From here on, I'll mainly show the So version, but I'll also provide the C code for those who are interested.
+</blockquote>
+
+<p>There's nothing exciting here: <code>sync.Mutex</code> is a pthread mutex wrapper that panics if something goes wrong (which is rare).
+
+<p>The companion primitive is <code>sync.Cond</code>, a wrapper around <code>pthread_cond_t</code>. It's the standard "wait until a condition holds" tool, associated with a mutex:<pre tabindex=0 class=chroma><code class=language-go data-lang=go>type Cond struct           // wraps pthread_cond_t + pthread_mutex_t
+func (c *Cond) Wait()      // wraps pthread_cond_wait
+func (c *Cond) Signal()    // wraps pthread_cond_signal
+func (c *Cond) Broadcast() // wraps pthread_cond_broadcast
+</code></pre><details><summary>Show the translated C code</summary><pre tabindex=0 class=chroma><code class=language-c data-lang=c>typedef struct sync_Cond {
+    pthread_cond_t cond;
+    sync_Mutex*    mu;
+} sync_Cond;
+void sync_Cond_Wait(sync_Cond* c);      // wraps pthread_cond_wait
+void sync_Cond_Signal(sync_Cond* c);    // wraps pthread_cond_signal
+void sync_Cond_Broadcast(sync_Cond* c); // wraps pthread_cond_broadcast
+</code></pre></details>
+
+<p>These two types - <code>Mutex</code> and <code>Cond</code> - are the foundation. Other concurrency tools - <code>Once</code>, the thread pool, channels - are built using a mutex and one or more condition variables. This has several effects on performance, as we'll see later.
+
+<h2>Atomics</h2>
+
+<p>Not everything needs a lock. So's <code>sync/atomic</code> mirrors Go's: <code>Bool</code>, <code>Int32</code>, <code>Int64</code>, <code>Uint32</code>, <code>Uint64</code>, and a generic <code>Pointer[T]</code>, all with <code>Load</code>, <code>Store</code>, <code>Swap</code>, and <code>CompareAndSwap</code> methods.
+
+<p>The nice thing is that these don't need pthreads at all. They map directly to the C compiler's <code>__atomic</code> builtins - the same hardware instructions that Go's compiler emits. So there's no reason for them to be any slower, and they're not:<table><thead><tr><th>Atomic op</th><th style=text-align:right>Go</th><th style=text-align:right>So</th><th>Winner</th></tr></thead><tbody><tr><td>Load</td><td style=text-align:right>2ns</td><td style=text-align:right>2ns</td><td>~same</td></tr><tr><td>Store</td><td style=text-align:right>2ns</td><td style=text-align:right>2ns</td><td>~same</td></tr><tr><td>CompareAndSwap</td><td style=text-align:right>13ns</td><td style=text-align:right>13ns</td><td>~same</td></tr></tbody></table>
+
+<blockquote>
+<p>Each number is the cost of one operation on a single thread.
+</blockquote>
+
+<p><code>sync.Once</code> is a good example of using atomics effectively. Its fast path only needs a single atomic load - after the given function runs, every future call to <code>Do</code> checks a flag and returns:<pre tabindex=0 class=chroma><code class=language-go data-lang=go>type Once struct {
+    mu   Mutex
+    done atomic.Bool
+}
+// Do calls f if and only if Do is being called
+// for the first time for this o.
+func (o *Once) Do(f func()) {
+    if o.done.Load() { // lock-free fast path
+        return
+    }
+    // slow path...
+}
+</code></pre><details><summary>Show the translated C code</summary><pre tabindex=0 class=chroma><code class=language-c data-lang=c>typedef struct sync_Once {
+    sync_Mutex mu;
+    atomic_Bool done;
+} sync_Once;
+// Do calls f if and only if Do is being called
+// for the first time for this o.
+void sync_Once_Do(sync_Once* o, void (*f)()) {
+    if (atomic_Bool_Load(&amp;o-&gt;done)) { // lock-free fast path
+        return;
+    }
+    // slow path...
+}
+</code></pre></details>
+
+<h2>Worker pool</h2>
+
+<p>To actually run code concurrently, you need threads. The <code>conc.Thread</code> type wraps <code>pthread_t</code> and its related functions:<pre tabindex=0 class=chroma><code class=language-go data-lang=go>type Thread struct          // wraps pthread_t
+func (th Thread) Wait() any // wraps pthread_join
+func (th Thread) Detach()   // wraps pthread_detach
+</code></pre><details><summary>Show the translated C code</summary><pre tabindex=0 class=chroma><code class=language-c data-lang=c>typedef struct conc_Thread {
+    pthread_t t;
+} conc_Thread;
+void* conc_Thread_Wait(conc_Thread th);   // wraps pthread_join
+void  conc_Thread_Detach(conc_Thread th); // wraps pthread_detach
+</code></pre></details>
+
+<p>Consider this <code>conc.Go</code> function:<pre tabindex=0 class=chroma><code class=language-go data-lang=go>// Go launches an OS thread that runs fn(arg) and returns a handle to it.
+func Go(entry func(any) any, arg any) Thread {
+    var th Thread
+    rc := pthread_create(&amp;th.t, nil, entry, arg)
+    // ...
+}
+</code></pre><details><summary>Show the translated C code</summary><pre tabindex=0 class=chroma><code class=language-c data-lang=c>// Go launches an OS thread that runs fn(arg) and returns a handle to it.
+// `any` in So translates to `void*` in C.
+conc_Thread conc_Go(void* (*entry)(void*), void* arg) {
+    conc_Thread th = {0};
+    int rc = pthread_create(&amp;th.t, NULL, entry, arg);
+    // ...
+}
+</code></pre></details>
+
+<p>Usage example:<pre tabindex=0 class=chroma><code class=language-go data-lang=go>func work(arg any) any {
+    acc := arg.(*Account)
+    // ...
+}
+func main() {
+    var acc Account
+    th := conc.Go(work, &amp;acc)
+    // ... do other work concurrently ...
+    th.Wait() // work is complete once Wait returns
+}
+</code></pre><details><summary>Show the translated C code</summary><pre tabindex=0 class=chroma><code class=language-c data-lang=c>void* work(void* arg) {
+    main_Account* acc = (main_Account*)arg;
+    // ...
+}
+int main(void) {
+    main_Account acc = {0};
+    conc_Thread th = conc_Go(work, &amp;acc);
+    // ... do other work concurrently ...
+    conc_Thread_Wait(th); // work is complete once Wait returns
+}
+</code></pre></details>
+
+<p>It might look like <code>go work(&amp;acc)</code>, but that's just on the surface. <code>conc.Go</code> starts an actual OS thread, not a goroutine. You have to eventually call <code>Wait</code> to join or <code>Detach</code> it, or else its resources will leak. Also, OS threads are expensive to create - they're nothing like Go's goroutines, which only need a few kilobytes of stack and start up in nanoseconds.
+
+<p>That's exactly why you usually don't want to call <code>Go</code> inside a loop. For tasks that are short-lived or happen often, it's better to use a pool of long-lived worker threads and send tasks to them.
+
+<p><code>conc.Pool</code> to the rescue:<pre tabindex=0><code>     Worker thread pool in So
+┌────────┐ ┌────────┐   ┌────────┐
+│ Task 1 │ │ Task 2 │...│ Task M │  M tasks
+└────────┘ └────────┘   └────────┘
+┌────────────────────────────────┐
+│           conc.Pool            │  coordinator
+└────────────────────────────────┘
+┌────────┐ ┌────────┐   ┌────────┐
+│ Thrd 1 │ │ Thrd 2 │...│ Thrd N │  N threads, N &lt;&lt; M
+└────────┘ └────────┘   └────────┘
+┌────────────────────────────────┐
+│          OS scheduler          │
+└────────────────────────────────┘
+</code></pre>
+
+<p>Usage example:<pre tabindex=0 class=chroma><code class=language-go data-lang=go>type Task struct {
+    in  int
+    out int
+}
+func square(arg any) {
+    task := arg.(*Task)
+    task.out = task.in * task.in
+}
+func main() {
+    tasks := make([]Task, 10)
+    opts := conc.PoolOpts{NumThreads: 2}
+    pool := conc.NewPool(mem.System, opts)
+    defer pool.Free()
+    for i := range tasks {
+        tasks[i].in = i
+        pool.Go(square, &amp;tasks[i])
+    }
+    pool.Wait()
+}
+</code></pre><details><summary>Show the translated C code</summary><pre tabindex=0 class=chroma><code class=language-c data-lang=c>typedef struct main_Task {
+    so_int in;
+    so_int out;
+} main_Task;
+void square(void* arg) {
+    main_Task* task = (main_Task*)arg;
+    task-&gt;out = task-&gt;in * task-&gt;in;
+}
+int main(void) {
+    so_Slice tasks = so_make_slice(main_Task, 10, 10);
+    conc_PoolOpts opts = (conc_PoolOpts){.NumThreads = 2};
+    conc_Pool* pool = conc_NewPool(mem_System, opts);
+    for (so_int i = 0; i &lt; so_len(tasks); i++) {
+        // so_at is a generic macro to get the i-th element of a
+        // specific type (main_Task here) from a type-erased slice.
+        // Here we're getting the i-th task from the tasks slice.
+        so_at(main_Task, tasks, i).in = i;
+        conc_Pool_Go(pool, square, &amp;so_at(main_Task, tasks, i));
+    }
+    conc_Pool_Wait(pool);
+    conc_Pool_Free(pool);
+}
+</code></pre></details>
+
+<blockquote>
+<p>The first argument to <code>NewPool</code>, <code>mem.System</code>, is a memory allocator. Solod avoids hidden allocations, so anything that needs memory takes an allocator explicitly - here it backs the pool's task queue.
+</blockquote>
+
+<p>Under the hood, a <code>Pool</code> is a fixed group of worker threads that pull tasks from a shared queue (a ring buffer). It uses one mutex and a few condition variables:<pre tabindex=0 class=chroma><code class=language-go data-lang=go>// Pool is a bounded pool of worker threads with a wait queue
+// which execute tasks of the form func(any).
+type Pool struct {
+    alloc mem.Allocator
+    mu       sync.Mutex
+    notEmpty sync.Cond // signaled when a task is enqueued
+    notFull  sync.Cond // signaled when a slot frees
+    allDone  sync.Cond // broadcast when no task is in flight
+    workers []Thread
+    queue   []task // ring buffer of submitted tasks
+    active  int    // tasks submitted but not yet finished
+    stopped bool   // set by Free to drain and exit
+}
+// NewPool creates a pool with a given number
+// of worker threads and starts them.
+func NewPool(alloc mem.Allocator, opts PoolOpts) *Pool
+// Go submits a task for execution, blocking while the queue is full.
+func (p *Pool) Go(fn func(any), arg any)
+// Wait blocks until all submitted tasks finish.
+func (p *Pool) Wait()
+</code></pre><details><summary>Show the translated C code</summary><pre tabindex=0 class=chroma><code class=language-c data-lang=c>// Pool is a bounded pool of worker threads with a wait queue
+// which execute tasks of the form func(any).
+typedef struct conc_Pool {
+    mem_Allocator alloc;
+    sync_Mutex mu;
+    sync_Cond  notEmpty; // signaled when a task is enqueued
+    sync_Cond  notFull;  // signaled when a slot frees
+    sync_Cond  allDone;  // broadcast when no task is in flight
+    so_Slice workers;
+    so_Slice queue;      // ring buffer of submitted tasks
+    so_int   active;     // tasks submitted but not yet finished
+    bool     stopped;    // set by Free to drain and exit
+} conc_Pool;
+conc_Pool* conc_NewPool(mem_Allocator alloc, conc_PoolOpts opts);
+void       conc_Pool_Go(conc_Pool* p, void (*fn)(void*), void* arg);
+void       conc_Pool_Wait(conc_Pool* p);
+</code></pre></details>
+
+<p><code>notEmpty</code> wakes up a worker when there are tasks to do, <code>notFull</code> applies back-pressure when the queue is full, and <code>allDone</code> lets <code>Wait</code> know when everything is finished. It's a classic producer-consumer setup, about <a href=https://github.com/solod-dev/solod/blob/main/so/conc/pool.go>200 lines of code</a>, and there's nothing fancy about it.
+
+<p>The heart of the pool is the worker loop. Each thread blocks until a task appears, runs it outside the lock so workers execute in parallel, then records that it finished:<pre tabindex=0 class=chroma><code class=language-go data-lang=go>// workerMain runs on every pool thread: pull a task, run it, repeat.
+func workerMain(arg any) any {
+    p := arg.(*Pool)
+    for {
+        p.mu.Lock()
+        for p.qempty() &amp;&amp; !p.stopped {
+            p.notEmpty.Wait() // sleep until a task is enqueued
+        }
+        if p.qempty() &amp;&amp; p.stopped {
+            p.mu.Unlock()
+            break // queue drained and pool shutting down
+        }
+        t := p.qpop()
+        p.notFull.Signal() // a slot freed for a waiting submitter
+        p.mu.Unlock()
+        t.fn(t.arg) // run the task with the lock released
+        p.mu.Lock()
+        p.active--
+        if p.active == 0 {
+            p.allDone.Broadcast() // wake anyone parked in Wait
+        }
+        p.mu.Unlock()
+    }
+    return nil
+}
+</code></pre><details><summary>Show the translated C code</summary><pre tabindex=0 class=chroma><code class=language-c data-lang=c>// workerMain runs on every pool thread: pull a task, run it, repeat.
+static void* workerMain(void* arg) {
+    conc_Pool* p = (conc_Pool*)arg;
+    for (;;) {
+        sync_Mutex_Lock(&amp;p-&gt;mu);
+        for (; conc_Pool_qempty(p) &amp;&amp; !p-&gt;stopped;) {
+            sync_Cond_Wait(&amp;p-&gt;notEmpty); // sleep until a task is enqueued
+        }
+        if (conc_Pool_qempty(p) &amp;&amp; p-&gt;stopped) {
+            sync_Mutex_Unlock(&amp;p-&gt;mu);
+            break; // queue drained and pool shutting down
+        }
+        task t = conc_Pool_qpop(p);
+        sync_Cond_Signal(&amp;p-&gt;notFull); // a slot freed for a waiting submitter
+        sync_Mutex_Unlock(&amp;p-&gt;mu);
+        t.fn(t.arg); // run the task with the lock released
+        sync_Mutex_Lock(&amp;p-&gt;mu);
+        p-&gt;active--;
+        if (p-&gt;active == 0) {
+            sync_Cond_Broadcast(&amp;p-&gt;allDone); // wake anyone parked in Wait
+        }
+        sync_Mutex_Unlock(&amp;p-&gt;mu);
+    }
+    return NULL;
+}
+</code></pre></details>
+
+<p>This is what separates a pool from a plain queue. <code>Pool.Go</code> bumps <code>active</code> as it enqueues; each worker decrements it after running a task, and the last one out broadcasts <code>allDone</code>.
+
+<p><code>Pool.Wait</code> sleeps until the count hits zero:<pre tabindex=0 class=chroma><code class=language-go data-lang=go>// Wait blocks until every submitted task has finished.
+func (p *Pool) Wait() {
+    p.mu.Lock()
+    for p.active != 0 {
+        p.allDone.Wait()
+    }
+    p.mu.Unlock()
+}
+</code></pre><details><summary>Show the translated C code</summary><pre tabindex=0 class=chroma><code class=language-c data-lang=c>// Wait blocks until every submitted task has finished.
+void conc_Pool_Wait(conc_Pool* p) {
+    sync_Mutex_Lock(&amp;p-&gt;mu);
+    for (; p-&gt;active != 0;) {
+        sync_Cond_Wait(&amp;p-&gt;allDone);
+    }
+    sync_Mutex_Unlock(&amp;p-&gt;mu);
+}
+</code></pre></details>
+
+<p>The tradeoff is that the number of worker threads is fixed. In Go, a program can handle thousands of concurrent I/O waits because blocked goroutines use very little memory. A So pool can't do this - if all N workers are parked on a blocking syscall, the pool is stalled until one returns. You have to set the pool size based on the workload, instead of letting the runtime manage it for you.
+
+<h2>Channel</h2>
+
+<p>Channels are an important part of Go's concurrency model, and So's <code>conc.Chan[T]</code> gives you something quite similar. Just like in Go, it passes values by copy and comes in buffered and unbuffered flavors:<pre tabindex=0 class=chroma><code class=language-go data-lang=go>ch := conc.NewChan[int](mem.System, 2) // buffered, capacity 2
+defer ch.Free()
+// Producer on its own thread.
+prod := producer{ch: &amp;ch, n: 5}
+thr := conc.Go(produce, &amp;prod)
+defer thr.Wait()
+// Consume until the channel is closed and drained.
+var v int
+for ch.Recv(&amp;v) {
+    fmt.Printf("received %d\n", v)
+}
+</code></pre><details><summary>Show the translated C code</summary><pre tabindex=0 class=chroma><code class=language-c data-lang=c>// conc_NewChan, conc_Chan_Recv, and friends are generic macros:
+// the element type (so_int here) is passed as the first argument.
+conc_Chan ch = conc_NewChan(so_int, mem_System, 2); // buffered, capacity 2
+// Producer on its own thread.
+producer prod = (producer){.ch = &amp;ch, .n = 5};
+conc_Thread thr = conc_Go(produce, &amp;prod);
+// Consume until the channel is closed and drained.
+so_int v = 0;
+for (; conc_Chan_Recv(so_int, &amp;ch, &amp;v);) {
+    fmt_Printf("received %d\n", v);
+}
+conc_Thread_Wait(thr);
+conc_Chan_Free(so_int, &amp;ch);
+</code></pre></details>
+
+<p><code>Chan[T]</code> is a thin generic shell over one of two engines, picked at creation time:
+
+<p><b>Buffered</b> (<code>n > 0</code>) is a mutex-guarded ring buffer with <code>notEmpty</code> and <code>notFull</code> condition variables - like the <code>Pool</code> queue. Senders block when it's full, receivers block when it's empty.<pre tabindex=0 class=chroma><code class=language-go data-lang=go>type Buffer struct {
+    alloc mem.Allocator
+    mu       sync.Mutex
+    notEmpty sync.Cond // signaled when an item becomes available
+    notFull  sync.Cond // signaled when a slot frees
+    buf    mem.Array   // ring buffer
+    closed bool        // true after Close
+}
+// Send copies v into the ring, blocking while it is full.
+func (ch *Buffer) Send(v any) {
+    ch.mu.Lock()
+    for ch.bfull() {
+        ch.notFull.Wait() // back-pressure until a slot frees
+    }
+    ch.bpush(v)
+    ch.notEmpty.Signal() // wake one waiting receiver
+    ch.mu.Unlock()
+}
+</code></pre><details><summary>Show the translated C code</summary><pre tabindex=0 class=chroma><code class=language-c data-lang=c>typedef struct conc_Buffer {
+    mem_Allocator alloc;
+    sync_Mutex mu;
+    sync_Cond  notEmpty; // signaled when an item becomes available
+    sync_Cond  notFull;  // signaled when a slot frees
+    mem_Array buf;       // ring buffer
+    bool closed;         // true after Close
+} conc_Buffer;
+// Send copies v into the ring, blocking while it is full.
+void conc_Buffer_Send(conc_Buffer* ch, void* v) {
+    sync_Mutex_Lock(&amp;ch-&gt;mu);
+    for (; conc_Buffer_bfull(ch);) {
+        sync_Cond_Wait(&amp;ch-&gt;notFull); // back-pressure until a slot frees
+    }
+    conc_Buffer_bpush(ch, v);
+    sync_Cond_Signal(&amp;ch-&gt;notEmpty); // wake one waiting receiver
+    sync_Mutex_Unlock(&amp;ch-&gt;mu);
+}
+</code></pre></details>
+
+<blockquote>
+<p>The full implementation also checks for <code>closed</code>, but I left it out for brevity.
+</blockquote>
+
+<p><code>Recv</code> is the mirror method: block while empty, pop the next value, signal <code>notFull</code> to wake a sender. It also handles the closed channel, returning <code>false</code> once the buffer is closed and drained. The rest is this lock-wait-signal core.
+
+<p><a href=https://github.com/solod-dev/solod/blob/main/so/conc/buffer.go>Buffer source code</a>
+
+<p><b>Unbuffered</b> (<code>n == 0</code>) is a rendezvous: each send blocks until a receiver takes the value, copying <code>vsize</code> bytes directly from the sender's stack to the receiver's destination without using an intermediate buffer.<pre tabindex=0 class=chroma><code class=language-go data-lang=go>type Rendezvous struct {
+    alloc mem.Allocator
+    vsize int // size in bytes of a handed-off value
+    mu   sync.Mutex
+    cond sync.Cond // broadcast on every slot state change
+    src     any  // the sender's published value (valid while full)
+    full    bool // a value is published and not yet freed
+    claimed bool // the published value has been taken by a receiver
+    closed  bool // true after Close
+}
+// Send publishes v and waits for a receiver to take it.
+func (ch *Rendezvous) Send(v any) {
+    ch.mu.Lock()
+    for ch.full {
+        ch.cond.Wait()  // wait for the previous hand-off to finish
+    }
+    ch.src, ch.full, ch.claimed = v, true, false // publish
+    ch.cond.Broadcast() // wakeup #1: wake a receiver
+    for !ch.claimed {
+        ch.cond.Wait()  // wait until the value is taken
+    }
+    ch.src, ch.full = nil, false // free the slot
+    ch.cond.Broadcast()
+    ch.mu.Unlock()
+}
+</code></pre><details><summary>Show the translated C code</summary><pre tabindex=0 class=chroma><code class=language-c data-lang=c>typedef struct conc_Rendezvous {
+    mem_Allocator alloc;
+    so_int vsize; // size in bytes of a handed-off value
+    sync_Mutex mu;
+    sync_Cond  cond; // broadcast on every slot state change
+    void* src;     // the sender's published value (valid while full)
+    bool  full;    // a value is published and not yet freed
+    bool  claimed; // the published value has been taken by a receiver
+    bool  closed;  // true after Close
+} conc_Rendezvous;
+// Send publishes v and waits for a receiver to take it.
+void conc_Rendezvous_Send(conc_Rendezvous* ch, void* v) {
+    sync_Mutex_Lock(&amp;ch-&gt;mu);
+    for (; ch-&gt;full;) {
+        sync_Cond_Wait(&amp;ch-&gt;cond);  // wait for the previous hand-off to finish
+    }
+    ch-&gt;src = v;                    // publish
+    ch-&gt;full = true;
+    ch-&gt;claimed = false;
+    sync_Cond_Broadcast(&amp;ch-&gt;cond); // wakeup #1: wake a receiver
+    for (; !ch-&gt;claimed;) {
+        sync_Cond_Wait(&amp;ch-&gt;cond);  // wait until the value is taken
+    }
+    ch-&gt;full = false;               // free the slot
+    ch-&gt;src = NULL;
+    sync_Cond_Broadcast(&amp;ch-&gt;cond);
+    sync_Mutex_Unlock(&amp;ch-&gt;mu);
+}
+</code></pre></details>
+
+<p><code>Recv</code> is the other half: it waits for a published, unclaimed value, copies <code>vsize</code> bytes straight from the sender's stack into <code>dst</code> (no intermediate buffer), marks it as claimed, and broadcasts to wake the sender back, creating wakeup #2. One hand-off, two wakeups.
+
+<p>Copying directly from the sender's stack is safe because of that second wakeup. <code>src</code> is a pointer to <code>v</code>, which lives on the sender's stack. While the receiver is reading it, the sender is parked in <code>for !ch.claimed { ch.cond.Wait() }</code>, so its stack frame stays alive. The sender only returns (and reclaims that memory) after the receiver sets <code>claimed</code> and wakes it up. There's no need to copy into a shared buffer because the source is guaranteed to outlive the read.
+
+<p><a href=https://github.com/solod-dev/solod/blob/main/so/conc/rendezvous.go>Rendezvous source code</a>
+
+<p>As you can see, the API is pretty similar to Go. Now let's look at the numbers.
+
+<h2>Performance</h2>
+
+<p>Here's the main tradeoff: pthread-based concurrency primitives are fast when no one has to block, but they get slow when someone does. And it's always for the same reason.
+
+<p>Go schedules goroutines in userspace. When one goroutine blocks on a channel and another wakes it up, the runtime moves them between its own queues - no kernel involved. POSIX threads, on the other hand, don't provide a userland scheduler. When a thread blocks on a condition variable, it parks in the kernel, and waking it up requires a syscall. Every hand-off between threads that actually parks pays the cost of a syscall on both ends.
+
+<p>You can clearly see the difference in the mutex benchmarks. With 8 competing threads, it all comes down to whether the waiting threads have to park or not:<table><thead><tr><th>Mutex benchmark</th><th style=text-align:right>Go</th><th style=text-align:right>So</th><th>Winner</th></tr></thead><tbody><tr><td>Uncontended, 1 thread</td><td style=text-align:right>14ns</td><td style=text-align:right>9ns</td><td>So - 1.6x</td></tr><tr><td>Contended spin, 8 threads</td><td style=text-align:right>75ns</td><td style=text-align:right>27ns</td><td>So - 2.8x</td></tr><tr><td>Contended work, 8 threads</td><td style=text-align:right>1.1µs</td><td style=text-align:right>2.0µs</td><td>Go - 1.8x</td></tr></tbody></table>
+
+<blockquote>
+<p>Each number is the average time for a single <code>Lock</code>/<code>Unlock</code> pair. The uncontended benchmark runs on one thread, while the contended benchmarks have multiple threads fighting over the same mutex.
+</blockquote>
+
+<p>Notice that So actually wins the first two benchmarks, and for good reason. So's <code>Lock</code> is a plain <code>pthread_mutex_lock</code> call with nothing extra, while Go's <code>sync.Mutex</code> adds more overhead - like starvation-mode tracking and a runtime that stays involved because a goroutine can be preempted in the middle of a critical section.
+
+<p>When nobody parks, that overhead is the main cost, and the thinner wrapper is closer to the hardware. With an empty critical section (the <i>spin</i> benchmark), a waiting thread grabs the lock while still spinning and almost never parks - So wins by 2.8x. The uncontended benchmark (a single thread, no contention) shows the same thing: less code between the call and the lock, so 9ns versus 14ns.
+
+<p>The picture flips the moment threads have to park. Give the critical section about a microsecond of real work (the <i>work</i> benchmark) and waiters exhaust their spin budget and park. Now every hand-off costs a wakeup syscall, and So drops to half of Go's throughput. The work is identical in both cases - the difference comes from the parking cost.
+
+<p>Condition variables demonstrate this clearly because they <i>always</i> park:<table><thead><tr><th>Cond benchmark</th><th style=text-align:right>Go</th><th style=text-align:right>So</th><th>Winner</th></tr></thead><tbody><tr><td>1 waiter</td><td style=text-align:right>150ns</td><td style=text-align:right>1.5µs</td><td>Go - 10x</td></tr><tr><td>8 waiters</td><td style=text-align:right>2.0µs</td><td style=text-align:right>14µs</td><td>Go - 7.0x</td></tr><tr><td>32 waiters</td><td style=text-align:right>9.0µs</td><td style=text-align:right>60µs</td><td>Go - 6.7x</td></tr></tbody></table>
+
+<blockquote>
+<p>Each number is the cost of one rendezvous round: a single broadcast that wakes every waiter and hands control back, with N waiters plus one broadcaster.
+</blockquote>
+
+<p>Pthread-based condition variable is consistently 7-10 times slower. There's no trick to close this gap - it's just the cost of waking up a real OS thread instead of a goroutine.
+
+<p>Channels have the same issue because they're built using mutexes and condition variables:<table><thead><tr><th>Chan benchmark</th><th style=text-align:right>Go</th><th style=text-align:right>So</th><th>Winner</th></tr></thead><tbody><tr><td>Uncontended, 1 thread</td><td style=text-align:right>24ns</td><td style=text-align:right>21ns</td><td>So - 1.1x</td></tr><tr><td>Unbuffered, 2 threads</td><td style=text-align:right>130ns</td><td style=text-align:right>3.0µs</td><td>Go - 23x</td></tr><tr><td>Buffered (10), 2 threads</td><td style=text-align:right>44ns</td><td style=text-align:right>400ns</td><td>Go - 9.1x</td></tr><tr><td>Buffered (100), 2 threads</td><td style=text-align:right>33ns</td><td style=text-align:right>70ns</td><td>Go - 2.1x</td></tr></tbody></table>
+
+<blockquote>
+<p>Each number is the cost of moving one value through the channel (send plus its matching receive). The number in parentheses is the buffer capacity.
+</blockquote>
+
+<p>The uncontended case fills and drains a buffer from a single thread, so nothing ever blocks - it's just a lock plus a copy, which gives So a slight advantage. But the moment a producer and consumer actually start handing off work, So has to wake up a thread for every transfer that gets parked. It's worst for the unbuffered channel, where every value is a rendezvous with two wakeups: 23x slower. A larger buffer helps a lot - with room for 100 items, most sends go through without waking anyone, and the gap narrows to about 2x.
+
+<p>The consequence is that the larger your tasks are, the better pthread-based concurrency works. If you use a channel for fine-grained, value-at-a-time streaming between threads, performance will suffer. But if you use a channel to pass whole work items to a pool, where each item takes tens of microseconds to process, the wakeup cost becomes negligible. The pool benchmarks on realistic workloads confirms this:<table><thead><tr><th>Pool benchmark</th><th style=text-align:right>Go</th><th style=text-align:right>So</th><th>Winner</th></tr></thead><tbody><tr><td>1000 CPU tasks (~40µs each)</td><td style=text-align:right>7ms</td><td style=text-align:right>8ms</td><td>Go - 1.1x</td></tr><tr><td>64 IO tasks (1ms block each)</td><td style=text-align:right>9ms</td><td style=text-align:right>10ms</td><td>Go - 1.1x</td></tr></tbody></table>
+
+<blockquote>
+<p>Each number is the wall-clock time for 8 workers to process the whole batch.
+</blockquote>
+
+<p>Here, So is within 1.1x of Go. The per-task dispatch cost is still present, but it's spread out over real work, and the performance penalty is pretty small.
+
+<p><b>Benchmarking</b>
+
+<p>All benchmarks were run on an Apple M1 CPU running macOS. The C code was compiled with Clang 16 using these CFLAGS and mimalloc as the system allocator:<pre tabindex=0 class=chroma><code class=language-text data-lang=text>-Ofast -march=native -flto -funroll-loops -DNDEBUG
+</code></pre>
+
+<p>The results shown are the medians from several benchmark runs. Each benchmark ran many iterations, following the same logic as Go's own benchmarking.
+
+<p>The Go benchmarks used Go 1.26 and <code>go test -bench=.</code>.
+
+<p>Source code for both So's and Go's benchmarks:
+<a href=https://github.com/solod-dev/solod/tree/main/so/conc/bench>conc</a> •
+<a href=https://github.com/solod-dev/solod/tree/main/so/sync/bench>sync</a>
+
+<p>Here's a summary of the strengths and weaknesses of the pthread-based approach:<ul><li>➕ Coarse-grained pooled workloads are within about 10% of Go's performance.<li>➕ Uncontended locks and spin-friendly critical sections perform quite well.<li>➕ Atomic operations are as fast as in Go.<li>➕ The implementation is 100x simpler.<li>➖ Anything that needs to park and wake an OS thread is <i>much</i> slower than Go's userspace scheduler.<li>➖ The pool can't handle thousands of blocked waiters like goroutines can.
+</ul>
+
+<p>If you're looking for "thousands of cheap goroutines", the pthread-based approach will let you down. But if you're fine with "a few worker threads handling lots of tasks", it holds up well.
+
+<h2>Design decisions</h2>
+
+<p>Three decisions influenced the way I implemented concurrency in Solod.
+
+<p><b>Pthreads, not fibers</b>. I know there are coroutine/fiber libraries for C that avoid the kernel wakeup cost - single-threaded ones like <a href=https://github.com/tidwall/neco>neco</a>, and multi-threaded ones like <a href=https://github.com/iqiyi/libfiber>libfiber</a>. A userspace scheduler is exactly what would help to match Go in the benchmarks above.
+
+<p>I decided not to use one. I wanted something dead simple - an approach I could explain in a paragraph, using tools every C programmer already knows. The trade-off is that you lose some performance with fine-grained blocking, but in many real-world situations, pthreads work fine if you use a worker pool. For me, keeping things simple is more important than saving a few microseconds during task hand-offs. For now, at least.
+
+<p><b>Standard library, not language</b>. Go bakes goroutines, channels, and select right into the language. I decided to keep everything in the stdlib for two reasons.
+
+<p>➀ It follows So's "no hidden allocations" rule. In Go, <code>go f()</code> quietly allocates a goroutine stack, and <code>make(chan T, n)</code> allocates a buffer. In So, all allocations are explicit: you pass an allocator to <code>NewChan</code> and <code>NewPool</code>, and you always know exactly where the memory comes from - whether it's the system allocator, an arena, or something else.
+
+<p>➁ A library is more flexible. Since a pool is a regular value, you can have as many as you need, each sized for its specific purpose. In a multi-stage pipeline where each stage needs a different capacity, you can start one pool per stage, each with its own <code>NumThreads</code> and <code>QueueSize</code>, instead of being given a single global scheduler. The language stays simple, and the flexibility is in code you can easily read.
+
+<p><b>Timeouts, not select</b>. Go's <code>select</code> waits on several channel operations at once and proceeds with whichever is ready first. Implementing it would require a lot of work - a thread has to register interest on multiple channels, block once, and then wake up when any of them is ready - so I left it out. Instead, <code>Chan</code> offers <code>SendTimeout</code> and <code>RecvTimeout</code>, which cover two common uses of <code>select</code> with a single channel:<ul><li>"Do this, but give up after a while" (Go's <code>case &lt;-time.After(...)</code> idiom).<li>"Do this only if it won't block" (Go's non-blocking <code>default</code> branch).
+</ul>
+
+<p>What's missing is the ability to block on multiple channels at once and continue with whichever one is ready first, as well as the option to mix sends and receives in the same selection.
+
+<h2>Wrapping up</h2>
+
+<p>How close can you get to Go's concurrency using only pthreads? Close enough to be useful, but not enough to really match Go. You can wrap real OS threads with familiar APIs - mutexes, condition variables, pools, channels - and the code will look and act a lot like Go, at least until a thread needs to block. But there's no scheduler underneath, so when a thread blocks, it's an actual thread waiting in the kernel, not a goroutine that's paused for free. That's the main limitation of this approach.
+
+<p>What you get in return is brutal simplicity. Every primitive is a thin wrapper with no runtime hiding behind it, so the performance is exactly what the OS gives you: fast atomics, fast uncontended locks, and pooled throughput within ~10% of Go on coarse-grained work. But as soon as you switch to fine-grained, one-value-at-a-time hand-offs, the cost of kernel wakeups becomes the main factor, and you'll notice the slowdown.
+
+<p>If you think the pthread approach might work for you, I invite you to try <a href=https://github.com/solod-dev/solod>Solod</a>. It includes the <code>sync</code> and <code>conc</code> packages, along with many others ported from Go's standard library.
+
+
+<p><br/>
+</blockquote>
+</body>
+</html>

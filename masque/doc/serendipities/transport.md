@@ -3,6 +3,27 @@
 The transport abstraction gives us things we didn't design for.
 They fall out of the architecture.
 
+
+## Masque sidesteps X11/Wayland/SSH -X issues entirely.
+
+The Broker does not draw anything. It coordinates connections and applies metadata. The Facade is the only component that touches the display.
+
+The Logic does not know where the Facade runs. It just sends variable updates and receives signals. It could be on the same machine, across the network, or in a container – the Logic doesn't know or care.
+
+Therefore: X11, Wayland, and SSH -X are Facade implementation details. They are not part of the Masque protocol. They are not part of the Broker. They are not part of the Logic.
+
+- **X11 vs Wayland**
+  The Facade uses the native toolkit of the local system (GTK, Qt, Cocoa, terminal). It handles display protocol differences internally. Masque never knows which is used.
+- **$DISPLAY environment**
+  The Facade is launched locally. It inherits the correct display from its environment. Masque doesn't need to set or forward $DISPLAY.
+- **ssh -X forwarding**
+  With `ssh -X`, the remote X server is forwarded to the local machine. But Masque doesn't use X11 drawing commands – it sends Blueprints and variables. The Facade runs locally and renders natively. No X11 traffic crosses the SSH tunnel.
+- **Multi‑display setups**
+  The Facade opens windows on the display it was launched on. If the user has multiple displays, the window manager handles placement. Masque doesn't care.
+- **Wayland security restrictions**
+  Wayland restricts which clients can see which windows. But Masque's Facade is a normal Wayland client. The Broker and Logic never access the display – only the Facade does.
+
+
 ## The protocol doesn't know about the network
 
 The wire protocol is opaque bytes over an ordered reliable stream.
