@@ -2,12 +2,18 @@
 
 > Status: Proposal
 > Date: 2026-07-13
-> Builds on: `proxy.md`, `browsing.md`, `transports.md`
+> Builds on: `proxy.md`, `browsing.md`, `scale.md`, `transports.md`
+> Related: `proxy.md` (transport, handoff, relay, security)
 
 ## What it is
 
-sasquatch is a standalone server for remote masque:// services. It's
+sasquatch is a standalone server for remote masque services. It's
 for apps on machines you don't own, where you don't control masqued.
+
+**Note:** `masque://` is one way to do remote connects, but not the only
+way. Other remote patterns exist (direct QUIC, SSH tunnels, relay
+chains) — see `proxy.md` for transport architecture. sasquatch is the
+server that enables any of these remote patterns.
 
 **Local = native GUI** (you own the machine):
 ```
@@ -128,7 +134,7 @@ is a service. When masqued connects, it queries "what services do you
 have?" and caches the list.
 
 ```
-<service_dir>/
+/var/lib/sasquatch/services/
 ├── lights/
 │   ├── config
 │   └── blueprint.masque
@@ -143,22 +149,22 @@ have?" and caches the list.
 ## Directory layout
 
 ```
-/etc/sasquatch/                    # or /var/lib/sasquatch/
-├── config                        # Global server config
+/var/lib/sasquatch/                 # Main directory (user-writable)
+├── config                         # Global server config
 ├── certs/
-│   ├── server.pem                # TLS certificate
-│   └── server-key.pem            # TLS private key
-├── services/                     # Service directories
+│   ├── server.pem                 # TLS certificate
+│   └── server-key.pem             # TLS private key
+├── services/                      # Service directories
 │   ├── lights/
-│   │   ├── config                # Service config
-│   │   └── blueprint.masque      # Optional blueprint
+│   │   ├── config                 # Service config
+│   │   └── blueprint.masque       # Optional blueprint
 │   ├── thermostat/
 │   │   ├── config
 │   │   └── blueprint.masque
 │   └── dashboard/
 │       ├── config
 │       └── blueprint.masque
-└── run/                          # Runtime state (PID files, sockets)
+└── run/                           # Runtime state (PID files, sockets)
     └── sasquatch.pid
 
 /var/log/sasquatch/
@@ -168,17 +174,17 @@ have?" and caches the list.
 ## Config format
 
 ```ini
-; /etc/sasquatch/config
+; /var/lib/sasquatch/config
 [sasquatch]
 port = 54321
-cert = /etc/sasquatch/certs/server.pem
-key = /etc/sasquatch/certs/server-key.pem
+cert = /var/lib/sasquatch/certs/server.pem
+key = /var/lib/sasquatch/certs/server-key.pem
 psk = s3cret-k3y                ; optional pre-shared key
 log = /var/log/sasquatch/sasquatch.log
 max_sessions = 4096
-socket_dir = /run/sasquatch     ; where UDS sockets live
+socket_dir = /var/lib/sasquatch/run  ; where UDS sockets live
 
-; /etc/sasquatch/services/lights/config
+; /var/lib/sasquatch/services/lights/config
 [service]
 mode = heavy                    ; heavy = one app per facade
 app = /usr/local/bin/lights-app
@@ -312,8 +318,8 @@ For v0.1 (relay mode), no facade changes needed.
 
 ```bash
 # 1. Create a service
-mkdir -p /etc/sasquatch/services/test
-cat > /etc/sasquatch/services/test/config << 'EOF'
+mkdir -p /var/lib/sasquatch/services/test
+cat > /var/lib/sasquatch/services/test/config << 'EOF'
 [service]
 mode = heavy
 app = /path/to/test-app
