@@ -39,6 +39,7 @@ static void on_widget(uint16_t sid, int32_t wtype, uint32_t nid,
                       uint8_t child_count, const uint32_t *child_ids, void *ud) {
 	(void)ud;
 	VeneerSurface *surf = find_surface(sid);
+	if (!surf) surf = create_surface(sid);
 	if (!surf) return;
 	VeneerTree *tree = &surf->tree;
 	VeneerWidget *w = veneer_add(tree, nid, wtype);
