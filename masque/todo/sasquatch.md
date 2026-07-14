@@ -148,6 +148,9 @@ have?" and caches the list.
 
 ## Directory layout
 
+**Note:** These are suggestions. Paths are configurable. Let the
+community/unix-greybeard decide what works best for their deployment.
+
 ```
 ~sasquatch/                        # Home directory (sasquatch user owns everything)
 ├── config                         # Global server config
