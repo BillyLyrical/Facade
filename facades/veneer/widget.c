@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <math.h>
+#include <cmark.h>
 
 typedef GtkWidget* (*WidgetFn)(VeneerWidget *w, VeneerCtx *ctx);
 
@@ -944,7 +945,325 @@ static GtkWidget *w_expander(VeneerWidget *w, VeneerCtx *ctx) {
 	return exp;
 }
 
-static WidgetFn dispatch[WIDGET_EXPANDER + 1] = {
+/* --- Markdown --- */
+
+static void md_ensure_tags(GtkTextView *tv) {
+	GtkTextBuffer *buf = gtk_text_view_get_buffer(tv);
+	if (g_object_get_data(G_OBJECT(buf), "md-tags")) return;
+	g_object_set_data(G_OBJECT(buf), "md-tags", GINT_TO_POINTER(1));
+
+	GdkColor code_bg = { 0, 0xf0f0, 0xf0f0, 0xf0f0 };
+	gtk_text_buffer_create_tag(buf, "bold", "weight", PANGO_WEIGHT_BOLD, NULL);
+	gtk_text_buffer_create_tag(buf, "italic", "style", PANGO_STYLE_ITALIC, NULL);
+	gtk_text_buffer_create_tag(buf, "strikethrough", "strikethrough", TRUE, NULL);
+	gtk_text_buffer_create_tag(buf, "code", "family", "Monospace",
+		"foreground-gdk", &code_bg, NULL);
+	gtk_text_buffer_create_tag(buf, "codeblock", "family", "Monospace",
+		"left-margin", 24, NULL);
+	gtk_text_buffer_create_tag(buf, "link", "underline", PANGO_UNDERLINE_SINGLE,
+		"foreground", "#0066cc", NULL);
+	gtk_text_buffer_create_tag(buf, "heading1", "scale", 1.6, "weight",
+		PANGO_WEIGHT_BOLD, NULL);
+	gtk_text_buffer_create_tag(buf, "heading2", "scale", 1.3, "weight",
+		PANGO_WEIGHT_BOLD, NULL);
+	gtk_text_buffer_create_tag(buf, "heading3", "scale", 1.1, "weight",
+		PANGO_WEIGHT_BOLD, NULL);
+	gtk_text_buffer_create_tag(buf, "heading4", "scale", 1.0, "weight",
+		PANGO_WEIGHT_BOLD, NULL);
+	gtk_text_buffer_create_tag(buf, "heading5", "scale", 0.9, "weight",
+		PANGO_WEIGHT_BOLD, NULL);
+	gtk_text_buffer_create_tag(buf, "heading6", "scale", 0.8, "weight",
+		PANGO_WEIGHT_BOLD, NULL);
+	gtk_text_buffer_create_tag(buf, "blockquote", "left-margin", 24,
+		"style", PANGO_STYLE_ITALIC, NULL);
+}
+
+void md_render(GtkTextBuffer *buf, const char *source) {
+	gtk_text_buffer_set_text(buf, "", 0);
+	if (!source || !*source) return;
+
+	int opts = CMARK_OPT_DEFAULT | CMARK_OPT_UNSAFE;
+	cmark_parser *parser = cmark_parser_new(opts);
+	cmark_parser_feed(parser, source, strlen(source));
+	cmark_node *doc = cmark_parser_finish(parser);
+	cmark_parser_free(parser);
+	if (!doc) return;
+
+	cmark_iter *iter = cmark_iter_new(doc);
+	cmark_event_type ev;
+	cmark_node *node;
+
+	while ((ev = cmark_iter_next(iter)) != CMARK_EVENT_DONE) {
+		node = cmark_iter_get_node(iter);
+		cmark_node_type ntype = cmark_node_get_type(node);
+
+		if (ev == CMARK_EVENT_ENTER) {
+			switch (ntype) {
+			case CMARK_NODE_TEXT: {
+				GtkTextIter end;
+				gtk_text_buffer_get_end_iter(buf, &end);
+				const char *lit = cmark_node_get_literal(node);
+				if (lit) gtk_text_buffer_insert(buf, &end, lit, -1);
+				break;
+			}
+			case CMARK_NODE_STRONG:
+			case CMARK_NODE_EMPH:
+			case CMARK_NODE_CODE:
+			case CMARK_NODE_LINK:
+			case CMARK_NODE_HEADING: {
+				GtkTextIter end;
+				gtk_text_buffer_get_end_iter(buf, &end);
+				GtkTextMark *mark = gtk_text_buffer_create_mark(buf, NULL, &end, FALSE);
+				g_object_set_data(G_OBJECT(node), "md-mark", mark);
+				break;
+			}
+			case CMARK_NODE_CODE_BLOCK: {
+				GtkTextIter end;
+				gtk_text_buffer_get_end_iter(buf, &end);
+				GtkTextMark *mark = gtk_text_buffer_create_mark(buf, NULL, &end, FALSE);
+				g_object_set_data(G_OBJECT(node), "md-mark", mark);
+				const char *lit = cmark_node_get_literal(node);
+				if (lit) gtk_text_buffer_insert(buf, &end, lit, -1);
+				break;
+			}
+			case CMARK_NODE_BLOCK_QUOTE:
+			case CMARK_NODE_PARAGRAPH: {
+				GtkTextIter end;
+				gtk_text_buffer_get_end_iter(buf, &end);
+				GtkTextMark *mark = gtk_text_buffer_create_mark(buf, NULL, &end, FALSE);
+				g_object_set_data(G_OBJECT(node), "md-mark", mark);
+				break;
+			}
+			default:
+				break;
+			}
+		} else {
+			GtkTextMark *mark = g_object_get_data(G_OBJECT(node), "md-mark");
+
+			switch (ntype) {
+			case CMARK_NODE_STRONG:
+				if (mark) {
+					GtkTextIter start, end;
+					gtk_text_buffer_get_iter_at_mark(buf, &start, mark);
+					gtk_text_buffer_get_end_iter(buf, &end);
+					gtk_text_buffer_apply_tag_by_name(buf, "bold", &start, &end);
+					gtk_text_buffer_delete_mark(buf, mark);
+				}
+				break;
+			case CMARK_NODE_EMPH:
+				if (mark) {
+					GtkTextIter start, end;
+					gtk_text_buffer_get_iter_at_mark(buf, &start, mark);
+					gtk_text_buffer_get_end_iter(buf, &end);
+					gtk_text_buffer_apply_tag_by_name(buf, "italic", &start, &end);
+					gtk_text_buffer_delete_mark(buf, mark);
+				}
+				break;
+			case CMARK_NODE_CODE:
+				if (mark) {
+					GtkTextIter start, end;
+					gtk_text_buffer_get_iter_at_mark(buf, &start, mark);
+					gtk_text_buffer_get_end_iter(buf, &end);
+					gtk_text_buffer_apply_tag_by_name(buf, "code", &start, &end);
+					gtk_text_buffer_delete_mark(buf, mark);
+				}
+				break;
+			case CMARK_NODE_LINK:
+				if (mark) {
+					GtkTextIter start, end;
+					gtk_text_buffer_get_iter_at_mark(buf, &start, mark);
+					gtk_text_buffer_get_end_iter(buf, &end);
+					gtk_text_buffer_apply_tag_by_name(buf, "link", &start, &end);
+					gtk_text_buffer_delete_mark(buf, mark);
+				}
+				break;
+			case CMARK_NODE_HEADING: {
+				int level = cmark_node_get_heading_level(node);
+				if (mark && level >= 1 && level <= 6) {
+					char tagname[16];
+					snprintf(tagname, sizeof(tagname), "heading%d", level);
+					GtkTextIter start, end;
+					gtk_text_buffer_get_iter_at_mark(buf, &start, mark);
+					gtk_text_buffer_get_end_iter(buf, &end);
+					gtk_text_buffer_apply_tag_by_name(buf, tagname, &start, &end);
+					gtk_text_buffer_delete_mark(buf, mark);
+				}
+				break;
+			}
+			case CMARK_NODE_CODE_BLOCK:
+				if (mark) {
+					GtkTextIter start, end;
+					gtk_text_buffer_get_iter_at_mark(buf, &start, mark);
+					gtk_text_buffer_get_end_iter(buf, &end);
+					gtk_text_buffer_apply_tag_by_name(buf, "codeblock", &start, &end);
+					gtk_text_buffer_delete_mark(buf, mark);
+				}
+				break;
+			case CMARK_NODE_PARAGRAPH: {
+				GtkTextIter end;
+				gtk_text_buffer_get_end_iter(buf, &end);
+				gtk_text_buffer_insert(buf, &end, "\n", 1);
+				break;
+			}
+			case CMARK_NODE_BLOCK_QUOTE:
+				if (mark) {
+					GtkTextIter start, end;
+					gtk_text_buffer_get_iter_at_mark(buf, &start, mark);
+					gtk_text_buffer_get_end_iter(buf, &end);
+					gtk_text_buffer_apply_tag_by_name(buf, "blockquote", &start, &end);
+					gtk_text_buffer_delete_mark(buf, mark);
+				}
+				break;
+			default:
+				break;
+			}
+		}
+	}
+
+	cmark_iter_free(iter);
+	cmark_node_free(doc);
+}
+
+static void md_toggle_edit(GtkButton *btn, gpointer data) {
+	MdWidgetData *md = data;
+	GtkWidget *overlay = GTK_WIDGET(btn);
+	GtkStack *stack = g_object_get_data(G_OBJECT(overlay), "md-stack");
+	GtkWidget *editor_sw = g_object_get_data(G_OBJECT(overlay), "md-editor");
+	GtkWidget *rendered_sw = g_object_get_data(G_OBJECT(overlay), "md-rendered");
+
+	if (md->editing) {
+		GtkTextView *editor = GTK_TEXT_VIEW(gtk_bin_get_child(GTK_BIN(editor_sw)));
+		GtkTextBuffer *ebuf = gtk_text_view_get_buffer(editor);
+		GtkTextIter start, end;
+		gtk_text_buffer_get_bounds(ebuf, &start, &end);
+		char *src = gtk_text_buffer_get_text(ebuf, &start, &end, FALSE);
+
+		g_free(md->source_text);
+		md->source_text = src;
+
+		if (md->face && md->surface_id) {
+			VeneerWidget *w = veneer_find(md->tree, md->widget_id);
+			if (w) {
+				const char *sig = veneer_get_str(w, PROP_ONCHANGE, NULL);
+				if (sig) masque_face_send_signal_string(md->face, md->surface_id, sig, src);
+			}
+		}
+
+		GtkTextView *rendered = GTK_TEXT_VIEW(gtk_bin_get_child(GTK_BIN(rendered_sw)));
+		md_render(gtk_text_view_get_buffer(rendered), md->source_text);
+		gtk_stack_set_visible_child(stack, rendered_sw);
+		gtk_button_set_label(btn, "✎");
+		md->editing = 0;
+	} else {
+		GtkTextView *editor = GTK_TEXT_VIEW(gtk_bin_get_child(GTK_BIN(editor_sw)));
+		GtkTextBuffer *ebuf = gtk_text_view_get_buffer(editor);
+		gtk_text_buffer_set_text(ebuf, md->source_text ? md->source_text : "", -1);
+		gtk_stack_set_visible_child(stack, editor_sw);
+		gtk_button_set_label(btn, "✓");
+		md->editing = 1;
+	}
+}
+
+static void on_md_editor_changed(GtkTextBuffer *buf, gpointer data) {
+	MdWidgetData *md = data;
+	GtkTextIter start, end;
+	gtk_text_buffer_get_bounds(buf, &start, &end);
+	char *text = gtk_text_buffer_get_text(buf, &start, &end, FALSE);
+	g_free(md->source_text);
+	md->source_text = text;
+	if (md->face && md->surface_id) {
+		VeneerWidget *w = veneer_find(md->tree, md->widget_id);
+		if (w) {
+			const char *sig = veneer_get_str(w, PROP_ONCHANGE, NULL);
+			if (sig) masque_face_send_signal_string(md->face, md->surface_id, sig, text);
+		}
+	}
+}
+
+static gboolean on_md_double_click(GtkWidget *widget, GdkEventButton *event, gpointer data) {
+	if (event->type == GDK_2BUTTON_PRESS && event->button == 1) {
+		MdWidgetData *md = data;
+		if (md->editing) return FALSE;
+		GtkWidget *overlay = g_object_get_data(G_OBJECT(widget), "md-overlay");
+		GtkButton *btn = g_object_get_data(G_OBJECT(overlay), "md-btn");
+		if (btn) md_toggle_edit(btn, md);
+		return TRUE;
+	}
+	return FALSE;
+}
+
+static GtkWidget *w_markdown(VeneerWidget *w, VeneerCtx *ctx) {
+	const char *text = veneer_get_str(w, PROP_TEXT, "");
+	int32_t is_editable = veneer_get_bool(w, PROP_EDITABLE, 0);
+
+	MdWidgetData *md = g_new0(MdWidgetData, 1);
+	md->source_text = g_strdup(text ? text : "");
+	md->editing = 0;
+	md->tree = &ctx->surface->tree;
+	md->face = ctx->face;
+	md->surface_id = ctx->surface_id;
+	md->widget_id = w->id;
+
+	GtkWidget *r_sw = gtk_scrolled_window_new(NULL, NULL);
+	GtkWidget *r_tv = gtk_text_view_new();
+	gtk_text_view_set_editable(GTK_TEXT_VIEW(r_tv), FALSE);
+	gtk_text_view_set_cursor_visible(GTK_TEXT_VIEW(r_tv), FALSE);
+	gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(r_tv), GTK_WRAP_WORD_CHAR);
+	gtk_text_view_set_left_margin(GTK_TEXT_VIEW(r_tv), 4);
+	gtk_text_view_set_top_margin(GTK_TEXT_VIEW(r_tv), 4);
+	md_ensure_tags(GTK_TEXT_VIEW(r_tv));
+	md_render(gtk_text_view_get_buffer(GTK_TEXT_VIEW(r_tv)), text);
+	gtk_container_add(GTK_CONTAINER(r_sw), r_tv);
+
+	GtkWidget *e_sw = gtk_scrolled_window_new(NULL, NULL);
+	GtkWidget *e_tv = gtk_text_view_new();
+	gtk_text_view_set_editable(GTK_TEXT_VIEW(e_tv), TRUE);
+	gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(e_tv), GTK_WRAP_WORD_CHAR);
+	gtk_text_view_set_left_margin(GTK_TEXT_VIEW(e_tv), 4);
+	gtk_text_view_set_top_margin(GTK_TEXT_VIEW(e_tv), 4);
+	PangoFontDescription *mono = pango_font_description_from_string("Monospace 10");
+	gtk_widget_override_font(e_tv, mono);
+	pango_font_description_free(mono);
+	gtk_text_buffer_set_text(gtk_text_view_get_buffer(GTK_TEXT_VIEW(e_tv)),
+	                        text ? text : "", -1);
+	g_signal_connect(gtk_text_view_get_buffer(GTK_TEXT_VIEW(e_tv)), "changed",
+	                 G_CALLBACK(on_md_editor_changed), md);
+	gtk_container_add(GTK_CONTAINER(e_sw), e_tv);
+
+	GtkWidget *stack = gtk_stack_new();
+	gtk_stack_add_named(GTK_STACK(stack), r_sw, "rendered");
+	gtk_stack_add_named(GTK_STACK(stack), e_sw, "editor");
+	gtk_stack_set_visible_child_name(GTK_STACK(stack), "rendered");
+
+	GtkWidget *overlay = gtk_overlay_new();
+	gtk_container_add(GTK_CONTAINER(overlay), stack);
+
+	g_object_set_data(G_OBJECT(overlay), "md-stack", stack);
+	g_object_set_data(G_OBJECT(overlay), "md-rendered", r_sw);
+	g_object_set_data(G_OBJECT(overlay), "md-editor", e_sw);
+
+	if (is_editable) {
+		GtkWidget *btn = gtk_button_new_with_label("✎");
+		gtk_widget_set_size_request(btn, 28, 28);
+		gtk_widget_set_halign(btn, GTK_ALIGN_END);
+		gtk_widget_set_valign(btn, GTK_ALIGN_START);
+		gtk_widget_set_margin_top(btn, 4);
+		gtk_widget_set_margin_end(btn, 4);
+		g_object_set_data(G_OBJECT(overlay), "md-btn", btn);
+		g_signal_connect(btn, "clicked", G_CALLBACK(md_toggle_edit), md);
+		gtk_overlay_add_overlay(GTK_OVERLAY(overlay), btn);
+	}
+
+	g_object_set_data(G_OBJECT(r_tv), "md-overlay", overlay);
+	g_signal_connect(r_tv, "button-press-event",
+	                 G_CALLBACK(on_md_double_click), md);
+
+	g_object_set_data_full(G_OBJECT(overlay), "md-data", md, g_free);
+	apply_properties(w, overlay);
+	return overlay;
+}
+
+static WidgetFn dispatch[WIDGET_MARKDOWN + 1] = {
 	[WIDGET_APP]              = w_app,
 	[WIDGET_WINDOW]           = w_window,
 	[WIDGET_BOX]              = w_box,
@@ -977,10 +1296,11 @@ static WidgetFn dispatch[WIDGET_EXPANDER + 1] = {
 	[WIDGET_EMOJI]            = w_emoji,
 	[WIDGET_TITLE]            = w_title,
 	[WIDGET_EXPANDER]         = w_expander,
+	[WIDGET_MARKDOWN]         = w_markdown,
 };
 
 static GtkWidget *widget_build(VeneerWidget *w, VeneerCtx *ctx) {
-	if (w->type < 0 || w->type > WIDGET_EXPANDER || !dispatch[w->type])
+	if (w->type < 0 || w->type > WIDGET_MARKDOWN || !dispatch[w->type])
 		return NULL;
 	return dispatch[w->type](w, ctx);
 }

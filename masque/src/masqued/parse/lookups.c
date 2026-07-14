@@ -49,6 +49,7 @@ int32_t masque_lookup_widget(const char *str, size_t len) {
             if (strncmp(str, "Checkbox", 8) == 0) return WIDGET_CHECKBOX;
             if (strncmp(str, "ComboBox", 8) == 0) return WIDGET_COMBOBOX;
             if (strncmp(str, "Expander", 8) == 0) return WIDGET_EXPANDER;
+            if (strncmp(str, "Markdown", 8) == 0) return WIDGET_MARKDOWN;
             if (strncmp(str, "MenuItem", 8) == 0) return WIDGET_MENUITEM;
             if (strncmp(str, "Notebook", 8) == 0) return WIDGET_NOTEBOOK;
             if (strncmp(str, "TextArea", 8) == 0) return WIDGET_TEXTAREA;

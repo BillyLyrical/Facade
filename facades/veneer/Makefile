@@ -2,12 +2,12 @@ CC      ?= gcc
 CFLAGS  ?= -std=c99 -Wall -Wextra -O2
 NNG_DIR ?= $(HOME)/dev/nng
 
-CFLAGS  += $(shell pkg-config --cflags gtk+-3.0) \
+CFLAGS  += $(shell pkg-config --cflags gtk+-3.0 libcmark) \
            -I../../masque/src -I../../masque/src/face -I$(NNG_DIR)/include \
            -D_POSIX_C_SOURCE=200809L -D_GNU_SOURCE
 LDFLAGS += -L../../masque/lib -lmasque-face -L../../masque/src/com -lipc \
            -L$(NNG_DIR)/build -lnng -lpthread \
-           $(shell pkg-config --libs gtk+-3.0)
+           $(shell pkg-config --libs gtk+-3.0 libcmark)
 LDFLAGS += -Wl,-rpath,$(HOME)/.masque/lib
 
 .PHONY: all clean

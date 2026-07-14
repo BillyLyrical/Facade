@@ -67,6 +67,11 @@ facades/veneer/
 | 28 | StatusBar | GtkStatusbar | text via push |
 | 29 | Grid | GtkGrid | ROW/COL_SPACING, ROW/COL/ROWSPAN/COLSPAN on children |
 | 30 | FilePicker | GtkFileChooserDialog | Native file open/save dialog |
+| 31 | Dialog | GtkDialog | Modal popup window |
+| 32 | Emoji | GtkLabel | Single emoji character display |
+| 33 | Title | GtkLabel | Window title label |
+| 34 | Expander | GtkExpander | Collapsible child container |
+| 35 | Markdown | GtkOverlay→GtkStack | CommonMark render + optional edit, requires libcmark-dev |
 
 ## Key Design Decisions
 
@@ -234,12 +239,12 @@ CC      ?= gcc
 CFLAGS  ?= -std=c99 -Wall -Wextra -O2
 NNG_DIR ?= $(HOME)/dev/nng
 
-CFLAGS  += $(shell pkg-config --cflags gtk+-3.0) \
+CFLAGS  += $(shell pkg-config --cflags gtk+-3.0 libcmark) \
            -I../../masque/src -I../../masque/src/face -I$(NNG_DIR)/include \
            -D_POSIX_C_SOURCE=199309L
 LDFLAGS += -L../../masque/src/face -lmasque-face -L../../masque/src/com -lipc \
            -L$(NNG_DIR)/build -lnng -lpthread \
-           $(shell pkg-config --libs gtk+-3.0)
+           $(shell pkg-config --libs gtk+-3.0 libcmark)
 
 .PHONY: all clean
 
@@ -293,6 +298,7 @@ clean:
 ## Build Dependencies
 
 - GTK3 dev headers: `libgtk-3-dev` (Ubuntu/Debian) — **already installed**
+- cmark dev headers: `libcmark-dev` (Ubuntu/Debian) — **required for Markdown widget**
 - libmasque-face.so (build from `masque/src/face/`)
 - libipc.a (build from `masque/src/com/`)
 - libnng (build from `~/dev/nng/build/`)

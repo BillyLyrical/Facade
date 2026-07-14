@@ -41,3 +41,4 @@ Widget(id(31) name(Dialog) properties(name title width height resizable hint alt
 Widget(id(32) name(Emoji) properties(char size colour onclick tooltip alt_text))
 Widget(id(33) name(Title) properties(text font style size colour bg_colour align effect speed))
 Widget(id(34) name(Expander) properties(text expanded onchange tooltip alt_text))
+Widget(id(35) name(Markdown) properties(name text editable onchange))

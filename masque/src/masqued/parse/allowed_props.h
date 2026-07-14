@@ -59,10 +59,11 @@ static const uint64_t allowed_bits[][PROP_BITMAP_WORDS] = {
 	/*  32 = Emoji                */ { 0x0000000006002000ULL, 0x000000000000000eULL },
 	/*  33 = Title                */ { 0x0000000000401000ULL, 0x00000000000007ccULL },
 	/*  34 = Expander             */ { 0x0000000042003000ULL, 0x0000000000000800ULL },
+	/*  35 = Markdown             */ { 0x0000000040001800ULL, 0x0000000000000001ULL },
 };
 
 #define WIDGET_SCHEMA_MIN -5
-#define WIDGET_SCHEMA_MAX 34
+#define WIDGET_SCHEMA_MAX 35
 #define WIDGET_SCHEMA_COUNT (sizeof(allowed_bits) / sizeof(allowed_bits[0]))
 
 

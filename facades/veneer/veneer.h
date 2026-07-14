@@ -73,4 +73,15 @@ void veneer_stylesheet_apply(GtkWidget *window, uint8_t dialect,
                              const char *content, uint32_t len,
                              GtkCssProvider **out_provider);
 
+typedef struct {
+	char *source_text;
+	int editing;
+	VeneerTree *tree;
+	masque_face_conn_t *face;
+	uint16_t surface_id;
+	uint32_t widget_id;
+} MdWidgetData;
+
+void md_render(GtkTextBuffer *buf, const char *source);
+
 #endif

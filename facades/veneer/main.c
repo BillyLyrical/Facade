@@ -124,7 +124,19 @@ static void on_var(uint16_t sid, uint32_t nid, int32_t pkey,
 	const char *str = (const char *)val;
 
 	if (pkey == PROP_TEXT) {
-		if (GTK_IS_LABEL(w->gtk))
+		if (w->type == WIDGET_MARKDOWN) {
+		 GtkWidget *stack = g_object_get_data(G_OBJECT(w->gtk), "md-stack");
+			if (stack) {
+				GtkWidget *rendered_sw = g_object_get_data(G_OBJECT(w->gtk), "md-rendered");
+				GtkTextView *tv = GTK_TEXT_VIEW(gtk_bin_get_child(GTK_BIN(rendered_sw)));
+				md_render(gtk_text_view_get_buffer(tv), str);
+				MdWidgetData *md = g_object_get_data(G_OBJECT(w->gtk), "md-data");
+				if (md) {
+					g_free(md->source_text);
+					md->source_text = g_strdup(str);
+				}
+			}
+		} else if (GTK_IS_LABEL(w->gtk))
 			gtk_label_set_text(GTK_LABEL(w->gtk), str);
 		else if (GTK_IS_BUTTON(w->gtk))
 			gtk_button_set_label(GTK_BUTTON(w->gtk), str);

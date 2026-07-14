@@ -45,6 +45,7 @@
 #define WIDGET_EMOJI                     32
 #define WIDGET_TITLE                     33
 #define WIDGET_EXPANDER                  34
+#define WIDGET_MARKDOWN                  35
 
 /* Property opcodes — positive: runtime, negative: metadata (parser only) */
 #define PROP_VERSION                     -1

@@ -60,7 +60,7 @@ static Clay_Color hex_color(uint32_t hex, uint8_t alpha) {
 static RaptureTree *g_tree;
 static masque_face_conn_t *g_face;
 static uint16_t g_surface_id;
-static RenderFn g_table[WIDGET_DIALOG + 1];
+static RenderFn g_table[WIDGET_MARKDOWN + 1];
 
 #define MAX_NOTEBOOKS 64
 static int g_nb_active[MAX_NOTEBOOKS];
@@ -550,9 +550,22 @@ static void r_filepicker(RaptureWidget *w) {
 	}
 }
 
+static void r_markdown(RaptureWidget *w) {
+	const char *text = rapture_get_str(w, PROP_TEXT, "");
+	Clay_String ct = { .chars = text, .length = strlen(text) };
+	CLAY(CLAY_IDI("markdown", w->id), {
+		.layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(200) }, .padding = { 10, 10, 6, 6 } },
+		.backgroundColor = g_theme.surface,
+		.cornerRadius = CLAY_CORNER_RADIUS(4),
+		.border = { .color = g_theme.border, .width = {1, 1, 1, 1} },
+	}) {
+		CLAY_TEXT(ct, CLAY_TEXT_CONFIG({ .fontSize = g_theme.body_size, .fontId = FONT_BODY, .textColor = g_theme.text }));
+	}
+}
+
 /* --- Render table --- */
 
-static RenderFn render_table_default[WIDGET_DIALOG + 1] = {
+static RenderFn render_table_default[WIDGET_MARKDOWN + 1] = {
 	[WIDGET_APP]              = r_app,
 	[WIDGET_WINDOW]           = r_window,
 	[WIDGET_BOX]              = r_box,
@@ -582,6 +595,7 @@ static RenderFn render_table_default[WIDGET_DIALOG + 1] = {
 	[WIDGET_GRID]             = r_grid,
 	[WIDGET_FILEPICKER]       = r_filepicker,
 	[WIDGET_DIALOG]           = r_dialog,
+	[WIDGET_MARKDOWN]         = r_markdown,
 };
 
 void render_table_init(RenderFn *table) {
@@ -591,7 +605,7 @@ void render_table_init(RenderFn *table) {
 
 void render_set_tree(RaptureTree *tree) {
 	g_tree = tree;
-	for (int i = 0; i <= WIDGET_DIALOG; i++)
+	for (int i = 0; i <= WIDGET_MARKDOWN; i++)
 		g_table[i] = render_table_default[i];
 }
 
