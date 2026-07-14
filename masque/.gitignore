@@ -7,4 +7,5 @@ test_parse_binding
 test_parse_emit
 test_parse_errors
 src/masqued/masqued
+src/squiz/squiz
 src/config/config_test

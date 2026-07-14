@@ -23,6 +23,7 @@ masque/tests/**/*_test
 masque/tests/**/test_*
 masque/src/polyglot/polyglot
 masque/src/config/config_test
+tests/*/test_*
 
 # App binaries
 apps/fonzie/fonzie
