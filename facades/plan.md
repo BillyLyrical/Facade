@@ -271,3 +271,4 @@ The Makefile should link against:
 | rapture | Clay + Raylib | `facades/rapture/` |
 | veneer | GTK3 (native) | `facades/veneer/` |
 | waxeye | wxWidgets (C++) | `facades/waxeye/` |
+| dandy | HTML + WebSocket | `facades/dandy/` |

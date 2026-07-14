@@ -1,0 +1,346 @@
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-size: 14px;
+    color: #1a1a1a;
+    background: #f5f5f5;
+    padding: 8px;
+}
+
+#status {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    padding: 4px 12px;
+    font-size: 11px;
+    color: #888;
+    background: rgba(245,245,245,0.9);
+    z-index: 100;
+    text-align: center;
+}
+
+#status.connected {
+    color: #4a4;
+}
+
+#status.error {
+    color: #c44;
+}
+
+#app {
+    margin-top: 24px;
+}
+
+/* ── layout widgets ── */
+
+.mw-window {
+    background: #fff;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    padding: 12px;
+    max-width: 800px;
+    margin: 0 auto;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+}
+
+.mw-box {
+    display: flex;
+    gap: 8px;
+}
+
+.mw-box.mw-vertical {
+    flex-direction: column;
+}
+
+.mw-box.mw-horizontal {
+    flex-direction: row;
+    align-items: center;
+}
+
+.mw-grid {
+    display: grid;
+    gap: 8px;
+}
+
+.mw-scrolled {
+    overflow: auto;
+    max-height: 400px;
+}
+
+/* ── text widgets ── */
+
+.mw-label {
+    padding: 4px 0;
+    line-height: 1.5;
+}
+
+.mw-title {
+    padding: 8px 0;
+    line-height: 1.3;
+}
+
+.mw-statusbar {
+    padding: 4px 8px;
+    border-top: 1px solid #ddd;
+    font-size: 12px;
+    color: #888;
+}
+
+/* ── button widgets ── */
+
+.mw-button {
+    display: inline-block;
+    padding: 6px 16px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    background: #fff;
+    cursor: pointer;
+    font-size: inherit;
+    color: inherit;
+    line-height: 1.5;
+}
+
+.mw-button:hover {
+    background: #f0f0f0;
+}
+
+.mw-button:active {
+    background: #e0e0e0;
+}
+
+/* ── input widgets ── */
+
+.mw-entry {
+    padding: 6px 8px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    font-size: inherit;
+    font-family: inherit;
+    outline: none;
+    min-width: 120px;
+}
+
+.mw-entry:focus {
+    border-color: #6699cc;
+    box-shadow: 0 0 0 2px rgba(102,153,204,0.2);
+}
+
+.mw-textarea {
+    width: 100%;
+    min-height: 80px;
+    padding: 8px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    font-family: inherit;
+    font-size: inherit;
+    resize: vertical;
+}
+
+.mw-combobox {
+    padding: 6px 8px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    font-size: inherit;
+    font-family: inherit;
+    background: #fff;
+}
+
+.mw-slider {
+    width: 100%;
+    max-width: 300px;
+}
+
+/* ── toggle widgets ── */
+
+.mw-checkbox {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 0;
+    cursor: pointer;
+}
+
+.mw-checkbox input[type="checkbox"],
+.mw-checkbox input[type="radio"] {
+    cursor: pointer;
+}
+
+/* ── display widgets ── */
+
+.mw-separator {
+    border: none;
+    border-top: 1px solid #ddd;
+    margin: 8px 0;
+}
+
+.mw-image {
+    max-width: 100%;
+    height: auto;
+}
+
+.mw-link {
+    color: #0066cc;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.mw-progressbar {
+    width: 100%;
+    max-width: 300px;
+    height: 16px;
+    border: 1px solid #ccc;
+    border-radius: 3px;
+    overflow: hidden;
+}
+
+.mw-progressbar-fill {
+    height: 100%;
+    background: #4a90d9;
+    transition: width 0.15s ease;
+}
+
+/* ── container widgets ── */
+
+.mw-notebook {
+    border: 1px solid #ddd;
+    border-radius: 4px;
+}
+
+.mw-menubar {
+    display: flex;
+    gap: 4px;
+    padding: 4px;
+    border-bottom: 1px solid #ddd;
+}
+
+.mw-menu {
+    display: flex;
+    gap: 2px;
+}
+
+.mw-menuitem {
+    padding: 2px 8px;
+}
+
+.mw-toolbar {
+    display: flex;
+    gap: 4px;
+    padding: 4px;
+    border-bottom: 1px solid #ddd;
+}
+
+.mw-toolitem {
+    padding: 4px 8px;
+}
+
+/* ── dialog ── */
+
+.mw-dialog {
+    background: #fff;
+    border: 2px solid #4a90d9;
+    border-radius: 8px;
+    padding: 16px;
+    max-width: 600px;
+    margin: 8px auto;
+}
+
+.mw-dialog-title {
+    font-weight: bold;
+    color: #4a90d9;
+    margin-bottom: 8px;
+    font-size: 16px;
+}
+
+/* ── emoji ── */
+
+.mw-emoji {
+    display: inline-block;
+    cursor: pointer;
+    line-height: 1;
+}
+
+/* ── expander ── */
+
+.mw-expander {
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    margin: 4px 0;
+}
+
+.mw-expander-header {
+    padding: 8px 12px;
+    cursor: pointer;
+    background: #f9f9f9;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    user-select: none;
+}
+
+.mw-expander-header:hover {
+    background: #f0f0f0;
+}
+
+.mw-expander-arrow {
+    font-size: 12px;
+    width: 16px;
+}
+
+.mw-expander-body {
+    padding: 8px 12px;
+}
+
+/* ── markdown ── */
+
+.mw-markdown {
+    padding: 12px;
+    line-height: 1.6;
+}
+
+.mw-markdown h1, .mw-markdown h2, .mw-markdown h3 {
+    margin: 12px 0 8px;
+}
+
+.mw-markdown h1 { font-size: 1.5em; }
+.mw-markdown h2 { font-size: 1.3em; }
+.mw-markdown h3 { font-size: 1.1em; }
+
+.mw-markdown code {
+    background: #f0f0f0;
+    padding: 2px 4px;
+    border-radius: 3px;
+    font-family: monospace;
+    font-size: 0.9em;
+}
+
+.mw-markdown pre {
+    background: #f0f0f0;
+    padding: 8px;
+    border-radius: 4px;
+    overflow-x: auto;
+}
+
+.mw-markdown ul {
+    margin: 8px 0;
+    padding-left: 24px;
+}
+
+.mw-markdown li {
+    margin: 2px 0;
+}
+
+.mw-markdown hr {
+    border: none;
+    border-top: 1px solid #ddd;
+    margin: 12px 0;
+}
+
+.mw-markdown a {
+    color: #0066cc;
+}
