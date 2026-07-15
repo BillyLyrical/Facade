@@ -234,22 +234,32 @@ static void on_window_destroy(GtkWidget *window, gpointer user_data) {
 
 	if (surf->rebuilding) return;
 
-	if (surf->face && surf->id) {
-		masque_face_send_signal_string(surf->face, surf->id, "exit", NULL);
+	/* Send CLOSE to masqued — wait for CLOSE_ACK or timeout */
+	if (surf->face && surf->id && !closing) {
+		log_info("veneer: window destroyed, sending CLOSE for surface %u", surf->id);
 		masque_face_close(surf->face, surf->id);
+		closing = 1;
 	}
-
-	/* Only quit when ALL surfaces have no windows */
-	int total_windows = 0;
-	for (int i = 0; i < surface_count; i++)
-		total_windows += surfaces[i].window_count;
-	if (total_windows <= 0)
-		gtk_main_quit();
 }
 
 static void on_close_ack(uint16_t sid, void *ud) {
 	(void)ud;
+	VeneerSurface *surf = find_surface(sid);
 	log_info("veneer: close ACK for surface %u, exiting", sid);
+
+	/* Clean up surface */
+	if (surf) {
+		for (int i = 0; i < surf->window_count; i++) {
+			if (surf->windows[i]) {
+				g_signal_handlers_disconnect_by_data(surf->windows[i], surf);
+				surf->windows[i] = NULL;
+			}
+		}
+		surf->window_count = 0;
+		surf->active_window = NULL;
+	}
+
+	closing = 0;
 	gtk_main_quit();
 }
 

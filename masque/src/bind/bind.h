@@ -26,6 +26,8 @@ typedef void (*masque_ack_fn)(masque_bind_t *b, int ok,
                                const char *msg, void *ud);
 typedef void (*masque_state_fn)(masque_bind_t *b, uint8_t type, uint8_t sub,
                                 const uint8_t *payload, uint16_t len, void *ud);
+typedef void (*masque_last_surface_fn)(masque_bind_t *b, uint16_t surface_id,
+                                       uint32_t running, void *ud);
 
 /* --- Connection --- */
 MASQUE_API masque_bind_t *masque_bind_connect(const char *masqued_uri);
@@ -36,6 +38,7 @@ MASQUE_API int            masque_bind_fd(const masque_bind_t *b);
 MASQUE_API int masque_bind_hello(masque_bind_t *b, const char *app_name, int is_admin);
 MASQUE_API int masque_bind_register(masque_bind_t *b, const char *bp_name_or_text);
 MASQUE_API int masque_bind_close_surface(masque_bind_t *b, uint16_t surface_id);
+MASQUE_API int masque_bind_quit(masque_bind_t *b);
 
 /* --- Surface management --- */
 MASQUE_API uint16_t       masque_bind_surface_id(const masque_bind_t *b);
@@ -57,6 +60,7 @@ MASQUE_API int masque_bind_on_disconnected(masque_bind_t *b,
 /* --- Admin callbacks --- */
 MASQUE_API int masque_bind_on_ack(masque_bind_t *b, masque_ack_fn fn, void *ud);
 MASQUE_API int masque_bind_on_state(masque_bind_t *b, masque_state_fn fn, void *ud);
+MASQUE_API int masque_bind_on_last_surface(masque_bind_t *b, masque_last_surface_fn fn, void *ud);
 
 /* --- Send to active surface --- */
 MASQUE_API int masque_bind_send_signal(masque_bind_t *b, const char *name,

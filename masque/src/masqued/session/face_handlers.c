@@ -43,11 +43,11 @@ int masqued_handle_face_disconnect(masqued_t *m, int handle) {
 			if (surf->state == SURFACE_DEAD) continue;
 			if (surf->face_idx != crash_face_idx) continue;
 
-			log_info("FACE_DISCONNECT: session %u surface %u app='%s' state=%d close_requested=%d",
-			         s->id, surf->id, s->app_name, surf->state, surf->close_requested);
+			log_info("FACE_DISCONNECT: session %u surface %u app='%s' state=%d",
+			         s->id, surf->id, s->app_name, surf->state);
 
-			if (surf->close_requested) {
-				log_info("FACE_DISCONNECT: session %u surface %u app='%s' — close was requested, not respawning",
+			if (surf->state == SURFACE_CLOSING) {
+				log_info("FACE_DISCONNECT: session %u surface %u app='%s' — CLOSING state, not respawning",
 				         s->id, surf->id, s->app_name);
 				surf->state = SURFACE_DEAD;
 				free(surf->switch_face_type);
@@ -228,7 +228,14 @@ int masqued_handle_face_ready(masqued_t *m, int handle,
 	return msg_send(m->bind_srv, s->app_handle, &msg);
 }
 
-/* --- FACE CLOSE_SURFACE handler (face wants to close its surface) --- */
+/* --- FACE CLOSE handler (face wants to close its surface) --- */
+/* Three-body protocol:
+ * 1. Face sends CLOSE(sub=REQ)
+ * 2. masqued sets SURFACE_CLOSING, sends LAST_SURFACE to app
+ * 3. App responds with QUIT or REGISTER
+ * 4. masqued sends CLOSE(sub=ACK) to face (QUIT) or NEW_SURFACE (REGISTER)
+ * 5. Face exits or renders new tree
+ */
 
 int masqued_handle_face_close(masqued_t *m, int handle,
                                uint16_t surface_id) {
@@ -239,31 +246,44 @@ int masqued_handle_face_close(masqued_t *m, int handle,
 		return 0;
 	}
 
-	log_info("FACE_CLOSE: surface %u close requested, will not respawn", surface_id);
-	surf->close_requested = 1;
+	log_info("FACE_CLOSE: surface %u close requested, entering CLOSING state", surface_id);
+	surf->state = SURFACE_CLOSING;
+	surf->close_deadline = time(NULL) + 5; /* 5 second timeout for app decision */
 
-	/* Send ACK to face so it can exit cleanly */
-	msg_buf_t ack = msg_begin(CMD_SURFACE, SUB_CLOSE_ACK, 0, (int16_t)surface_id, 0, 0, 0);
-	msg_send(m->face_srv, handle, &ack);
-
-	/* Notify the app so it can exit cleanly */
-	if (surf->face_idx < m->face_count) {
-		masque_session_t *s = NULL;
-		for (uint32_t i = 0; i < m->session_count; i++) {
-			for (uint32_t j = 0; j < m->sessions[i].surface_count; j++) {
-				if (&m->sessions[i].surfaces[j] == surf) {
-					s = &m->sessions[i];
-					break;
-				}
+	/* Find parent session */
+	masque_session_t *s = NULL;
+	for (uint32_t i = 0; i < m->session_count; i++) {
+		for (uint32_t j = 0; j < m->sessions[i].surface_count; j++) {
+			if (&m->sessions[i].surfaces[j] == surf) {
+				s = &m->sessions[i];
+				break;
 			}
-			if (s) break;
 		}
-		if (s && s->app_handle >= 0) {
-			msg_buf_t close = msg_begin(CMD_SURFACE, SUB_CLOSE, 0, (int16_t)surface_id, 0, 0, 0);
-			msg_send(m->bind_srv, s->app_handle, &close);
-			log_info("FACE_CLOSE: notified app '%s' of surface %u close", s->app_name, surface_id);
-		}
+		if (s) break;
 	}
+
+	if (!s) {
+		log_warn("FACE_CLOSE: no session for surface %u, sending ACK anyway", surface_id);
+		msg_buf_t ack = msg_begin(CMD_SURFACE, SUB_CLOSE_ACK, 0, (int16_t)surface_id, 0, 0, 0);
+		msg_send(m->face_srv, handle, &ack);
+		surf->state = SURFACE_DEAD;
+		return 0;
+	}
+
+	/* Count running surfaces for this session */
+	uint32_t running = 0;
+	for (uint32_t i = 0; i < s->surface_count; i++) {
+		if (s->surfaces[i].state == SURFACE_RUNNING ||
+		    s->surfaces[i].state == SURFACE_CLOSING)
+			running++;
+	}
+
+	/* Send LAST_SURFACE to app — asks whether to quit or create new surface */
+	msg_buf_t msg = msg_begin(CMD_SURFACE, SUB_LAST_SURFACE, 0, (int16_t)surface_id, 0, 0, 0);
+	msg_append_u32(&msg, running);
+	msg_send(m->bind_srv, s->app_handle, &msg);
+	log_info("FACE_CLOSE: sent LAST_SURFACE to app '%s' for surface %u (running=%u)",
+	         s->app_name, surface_id, running);
 
 	return 0;
 }

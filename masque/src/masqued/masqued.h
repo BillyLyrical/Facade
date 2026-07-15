@@ -17,6 +17,7 @@ typedef enum {
 	SURFACE_WAITING_FACE,
 	SURFACE_WAITING_READY,
 	SURFACE_RUNNING,
+	SURFACE_CLOSING,    /* face sent CLOSE, waiting for app decision */
 	SURFACE_DEAD
 } surface_state_t;
 
@@ -46,7 +47,7 @@ struct masque_surface {
 
 	/* Hot reload: pending facade swap */
 	char           *switch_face_type;  /* non-NULL = swap in progress */
-	int             close_requested;   /* face sent CLOSE_SURFACE, don't respawn */
+	time_t          close_deadline;    /* SURFACE_CLOSING: deadline for app response */
 };
 
 /* --- Session --- */

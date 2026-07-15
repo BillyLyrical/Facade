@@ -633,6 +633,33 @@ int masque_bind_send_shutdown(masque_bind_t *b) {
 	return rc == 0 ? 0 : MASQUE_BIND_ERR_SEND;
 }
 
+/* --- Quit session --- */
+
+int masque_bind_quit(masque_bind_t *b) {
+	if (!b || !b->conn) return MASQUE_BIND_ERR_CONN;
+
+	uint32_t msg_len = 0;
+	uint8_t *msg = bind_build_msg(CMD_SYSTEM, SUB_QUIT, 0, 0, 0, 0, 0, NULL, 0, &msg_len);
+	if (!msg) return MASQUE_BIND_ERR_NOMEM;
+
+	pthread_mutex_lock(&b->send_lock);
+	int rc = ipc_client_send(b->conn, msg, msg_len);
+	pthread_mutex_unlock(&b->send_lock);
+	free(msg);
+	return rc == 0 ? 0 : MASQUE_BIND_ERR_SEND;
+}
+
+/* --- Last surface callback --- */
+
+int masque_bind_on_last_surface(masque_bind_t *b, masque_last_surface_fn fn, void *ud) {
+	if (!b) return MASQUE_BIND_ERR_CONN;
+	pthread_mutex_lock(&b->recv_lock);
+	b->on_last_surface = fn;
+	b->last_surface_ud = ud;
+	pthread_mutex_unlock(&b->recv_lock);
+	return 0;
+}
+
 /* --- Event loop --- */
 
 int masque_bind_poll(masque_bind_t *b, int timeout_ms) {

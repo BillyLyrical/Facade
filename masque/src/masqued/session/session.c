@@ -305,7 +305,13 @@ int masqued_handle_quit(masqued_t *m, int handle) {
 
 		if (surf->face_idx != UINT32_MAX && surf->face_idx < m->face_count) {
 			masque_face_t *f = &m->faces[surf->face_idx];
-			if (f->face_pid > 0 && surf->id > 0) {
+
+			if (surf->state == SURFACE_CLOSING) {
+				/* App responded QUIT to LAST_SURFACE — send CLOSE_ACK to face */
+				msg_buf_t ack = msg_begin(CMD_SURFACE, SUB_CLOSE_ACK, 0, (int16_t)surf->id, 0, 0, 0);
+				msg_send(m->face_srv, f->face_handle, &ack);
+				log_info("QUIT: sent CLOSE_ACK for CLOSING surface %u to FACE pid=%d", surf->id, f->face_pid);
+			} else if (f->face_pid > 0 && surf->id > 0) {
 				msg_buf_t msg = msg_begin(CMD_SURFACE, SUB_CLOSE, 0, (int16_t)surf->id, 0, 0, 0);
 				msg_send(m->face_srv, f->face_handle, &msg);
 				log_debug("QUIT: sent CLOSE %u to FACE pid=%d", surf->id, f->face_pid);
@@ -346,7 +352,13 @@ int masqued_handle_disconnect(masqued_t *m, int handle) {
 
 		if (surf->face_idx != UINT32_MAX && surf->face_idx < m->face_count) {
 			masque_face_t *f = &m->faces[surf->face_idx];
-			if (f->face_pid > 0 && surf->id > 0) {
+
+			if (surf->state == SURFACE_CLOSING) {
+				/* App disconnected during CLOSING — send CLOSE_ACK to face */
+				msg_buf_t ack = msg_begin(CMD_SURFACE, SUB_CLOSE_ACK, 0, (int16_t)surf->id, 0, 0, 0);
+				msg_send(m->face_srv, f->face_handle, &ack);
+				log_info("DISCONNECT: sent CLOSE_ACK for CLOSING surface %u to FACE pid=%d", surf->id, f->face_pid);
+			} else if (f->face_pid > 0 && surf->id > 0) {
 				msg_buf_t msg = msg_begin(CMD_SURFACE, SUB_CLOSE, 0, (int16_t)surf->id, 0, 0, 0);
 				msg_send(m->face_srv, f->face_handle, &msg);
 				log_debug("DISCONNECT: sent CLOSE %u to FACE pid=%d", surf->id, f->face_pid);

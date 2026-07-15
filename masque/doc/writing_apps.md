@@ -343,6 +343,50 @@ while (running) {
 }
 ```
 
+## Window Close and Quit Lifecycle
+
+When the user closes a window, the three-body protocol ensures clean
+shutdown. The three participants — app, masqued, and face — must all
+be in the conversation. No participant may exit unilaterally.
+
+### How it works
+
+1. The **face** (facade) detects the window close and sends `CLOSE` to
+   masqued.
+2. Masqued sets the surface to `SURFACE_CLOSING` and sends
+   `LAST_SURFACE` to the app, asking: quit or create a new surface?
+3. The **app** responds with `QUIT` (session ends) or `REGISTER` (new
+   surface).
+4. Masqued sends `CLOSE_ACK` to the face. The face can now exit or
+   render the new surface.
+
+### Why this matters
+
+If the face exits before masqued processes the close, masqued sees a
+disconnected face on a running surface and assumes a crash — it
+respawns the face. This is the **respawn bug**. The three-body
+protocol prevents it by ensuring every transition has a message, every
+message has a handler, and no participant exits without permission.
+
+### App responsibilities
+
+When `LAST_SURFACE` arrives (via the `on_last_surface` callback or
+equivalent), your app must decide:
+
+- **QUIT**: Call `masque_bind_quit()`. The session ends, the face exits.
+- **REGISTER**: Call `masque_bind_register()` with a new blueprint.
+  The face stays alive and renders the new surface.
+
+If you don't respond within 5 seconds, masqued sends `CLOSE_ACK`
+anyway and the face exits. This prevents zombie processes when the app
+hangs.
+
+### Face responsibilities
+
+The face must wait for `CLOSE_ACK` before exiting. It must not call
+`gtk_main_quit()` or `exit()` immediately on window destroy. Send
+`CLOSE` and wait.
+
 ## What You No Longer Do
 
 Masque eliminates several categories of GUI busywork:

@@ -703,23 +703,23 @@ table entries.
 ## Verification
 
 ### Phase 1
-1. Build all components
-2. Run groucho — all existing functionality works
-3. All messages use new 16-byte header
-4. Signed IDs work (negative session/surface)
+- [x] Build all components
+- [x] Run groucho — all existing functionality works
+- [x] All messages use new 16-byte header
+- [x] Signed IDs work (negative session/surface) — structurally correct, untested with negative values
 
 ### Phase 2
-1. Close veneer window — should NOT respawn
-2. groucho receives LAST_SURFACE → sends QUIT → exits
-3. Face receives CLOSE_GONE → exits cleanly
-4. No zombie processes
-5. Multi-surface: close one window → other stays
-6. Timeout: app doesn't respond → face exits
-7. Shared veneer: groucho + fonzie → one veneer
+- [x] Close veneer window — should NOT respawn
+- [ ] groucho receives LAST_SURFACE → sends QUIT → exits
+- [ ] Face receives SURFACE_GONE → exits cleanly
+- [ ] No zombie processes
+- [ ] Multi-surface: close one window → other stays
+- [ ] Timeout: app doesn't respond → face exits
+- [ ] Shared veneer: groucho + fonzie → one veneer
 
 ### Phase 3
-1. Two apps establish cross-app connection
-2. App A reads App B's exposed vars
-3. App A writes to App B's accepted vars
-4. App A sends signal to App B
+- [ ] Two apps establish cross-app connection
+- [ ] App A reads App B's exposed vars
+- [ ] App A writes to App B's accepted vars
+- [ ] App A sends signal to App B
 5. Crash recovery: App B crashes → App A gets CLOSE notification

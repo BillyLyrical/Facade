@@ -261,6 +261,24 @@ int bind_recv_one(masque_bind_t *b, ipc_client_t *src) {
 		}
 		break;
 
+		case CMD_SURFACE:
+		switch (sub) {
+		case SUB_LAST_SURFACE: {
+			/* LAST_SURFACE: face closing, app must decide quit or register */
+			uint32_t running = 0;
+			if (payload_len >= 4)
+				running = bind_unpack_u32(payload);
+			log_info("bind: LAST_SURFACE surface=%u running=%u", wire_surface, running);
+			if (b->on_last_surface)
+				b->on_last_surface(b, (uint16_t)wire_surface, running, b->last_surface_ud);
+			break;
+		}
+		default:
+			log_debug("bind: unknown CMD_SURFACE sub %d from masqued", sub);
+			break;
+		}
+		break;
+
 		case CMD_STATE:
 		switch (sub) {
 		case SUB_STATE_ACK:

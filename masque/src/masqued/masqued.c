@@ -11,6 +11,7 @@
 #include <unistd.h>
 #include <signal.h>
 #include <poll.h>
+#include <time.h>
 
 /* --- Pack/unpack --- */
 
@@ -302,6 +303,32 @@ int masqued_poll(masqued_t *m, int timeout_ms) {
 
 	int n = poll(fds, nfds, timeout_ms);
 	if (n <= 0) return n;
+
+	/* Check for SURFACE_CLOSING timeouts */
+	time_t now = time(NULL);
+	for (uint32_t i = 0; i < m->session_count; i++) {
+		masque_session_t *s = &m->sessions[i];
+		for (uint32_t j = 0; j < s->surface_count; j++) {
+			masque_surface_t *surf = &s->surfaces[j];
+			if (surf->state == SURFACE_CLOSING &&
+			    surf->close_deadline > 0 && now >= surf->close_deadline) {
+				log_warn("CLOSE_TIMEOUT: surface %u CLOSING too long, sending CLOSE_ACK", surf->id);
+				if (surf->face_idx != UINT32_MAX && surf->face_idx < m->face_count) {
+					masque_face_t *f = &m->faces[surf->face_idx];
+					msg_buf_t ack = msg_begin(CMD_SURFACE, SUB_CLOSE_ACK, 0, (int16_t)surf->id, 0, 0, 0);
+					msg_send(m->face_srv, f->face_handle, &ack);
+					if (f->ref_count > 0) f->ref_count--;
+					if (f->ref_count == 0 && f->face_pid > 0) {
+						kill(f->face_pid, SIGTERM);
+						free(f->face_type);
+						free(f->face_uri);
+						memset(f, 0, sizeof(*f));
+					}
+				}
+				surf->state = SURFACE_DEAD;
+			}
+		}
+	}
 
 	/* Process BIND events (index 0) */
 	if (nfds > 0 && (fds[0].revents & POLLIN)) {
