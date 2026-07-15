@@ -503,3 +503,197 @@ transport — they don't define identity or routing. This enables:
 | 6 | Sasquatch integration (multi-user) | Phase 1, 3 |
 
 Each phase builds on Phase 1. Phase 1 is the foundation.
+
+---
+
+# Addendum: Meta-Tools and Protocol Observability (Phase 7)
+
+> Status: To be considered
+> Source: Design discussion on debuggability, replay, agents, shared sessions
+> Depends on: Phase 1 (session_id on wire)
+
+## Why Previous GUI Meta-Tools Failed
+
+| Attempt | Problem |
+|---------|---------|
+| X11 protocol | Too low-level (pixels, events), no semantic structure |
+| VNC/RDP | Pixel stream, no understanding of widgets or state |
+| HTML DOM inspection | JavaScript-dependent, browser-specific, fragile |
+| Apple Accessibility | Platform-specific, limited query model |
+| Accessibility APIs | Read-only, no injection, no replay |
+| Squid terminal recording | Byte stream, no semantic replay |
+| Selenium/Playwright | Browser-specific, brittle selectors |
+| AI agent frameworks | Too high-level (natural language), too low-level (DOM) |
+
+## What Masque's Semantic Protocol Enables
+
+Masque messages are NOT pixels, NOT DOM nodes, NOT natural language.
+They are **semantic**:
+
+- "counter increased by 1" (var update)
+- "user clicked OK" (signal)
+- "window title is Groucho" (var set)
+- "close this surface" (lifecycle)
+
+This means tools can UNDERSTAND the GUI, not just observe it.
+
+| Capability | What it means |
+|------------|--------------|
+| Traceable | Every message has session, surface, sequence number |
+| Categorizable | Type byte encodes message category |
+| Filterable | Flags for priority, source, intent |
+| Recordable | Timestamped log format captures full session |
+| Replayable | Deterministic replay of recorded sessions |
+| Observable | Agents can watch, query, and inject |
+
+## Wire Protocol Extensions for Meta-Tools
+
+### Header extensions (Phase 7)
+
+```
+[type:u8][session_id:u32][surface_id:u16][flags:u8][seq:u32][payload...]
+```
+
+12 bytes. Adds:
+- **flags** (uint8): per-message options (priority, ack, recorded, injected)
+- **seq** (uint32): monotonically increasing sequence number
+
+The seq number enables:
+- **Replay**: "replay messages 1000-2000"
+- **Causality**: "what happened after this event?"
+- **Shared sessions**: "sync to sequence 5000"
+- **Debugging**: "where did the state diverge?"
+
+### Flags byte
+
+```
+0x01: priority      — real-time signal vs batch update
+0x02: ack-required  — receiver must acknowledge
+0x04: recorded      — message is from a replay, not live
+0x08: injected      — message is from an agent, not a user
+0x10-0x80: reserved
+```
+
+Flags make the protocol observable by design. An agent can tag its
+messages as "injected". A recorder can tag messages as "recorded".
+A debugger can filter by flag.
+
+### Message categories (type byte encoding)
+
+```
+0x00-0x0F: System      (HELLO, QUIT, SHUTDOWN)
+0x10-0x1F: Lifecycle   (REGISTER, READY, CLOSE)
+0x20-0x2F: State       (VAR, VAR_SET, VAR_GET)
+0x30-0x3F: Intent      (SIGNAL, SIGNAL_SEND)
+0x40-0x4F: Cross-app   (CONNECT, VAR_GET, VAR_SET, SIGNAL)
+0x50-0x5F: Admin       (CMD_*, STATE_*)
+0x60-0x6F: Observability (SNAPSHOT, RECORD, REPLAY, INJECT)
+0x70-0x7F: Reserved
+0x80-0xFF: App-specific (sub-types)
+```
+
+An agent can filter: "show me all signals from session 3" — just look
+at type bytes 0x30-0x3F.
+
+### State snapshots
+
+New message type: `MSG_SNAPSHOT`
+
+```
+App → masqued: MSG_SNAPSHOT (request state dump)
+masqued → App: MSG_SNAPSHOT (all vars, all surfaces, all sessions)
+```
+
+Enables:
+- **Debugging**: "what's the current state?"
+- **Migration**: "snapshot state, move to new machine, restore"
+- **Shared sessions**: "sync to this snapshot"
+- **Agent context**: "agent connects, gets current state, starts helping"
+
+### Recording format
+
+A recording is a sequence of messages with timestamps:
+
+```
+[timestamp:u64][seq:u32][type:u8][session:u32][surface:u16][flags:u8][payload...]
+```
+
+This is NOT the wire format. This is the recording format.
+The wire format stays lean. The recording format adds metadata.
+
+Replay is deterministic: feed the same messages in the same order,
+get the same result.
+
+### Command injection (agents)
+
+Agents need to send signals and set vars, just like a user.
+The bind library already supports this:
+```c
+masque_bind_send_signal_string(b, "clicked", "ok");
+masque_bind_send_var_string(b, "counter", "42");
+```
+
+But agents also need:
+- **Query current state**: MSG_SNAPSHOT
+- **Observe changes**: filter by type category, watch specific vars
+- **Inject events**: send signals with `injected` flag set
+- **Conditional logic**: "if counter > 10, click reset"
+
+### Shared sessions
+
+Two users view the same session. One user makes changes, the other
+sees them in real-time. This requires:
+- Session state is accessible (MSG_SNAPSHOT)
+- Messages are routed to multiple viewers
+- One viewer is "active" (can inject), others are "observers"
+
+### Migration
+
+Move a session from screen A to screen B:
+1. Snapshot state on A (MSG_SNAPSHOT)
+2. Restore on B (MSG_RESTORE)
+3. Hand off the session (MSG_RECONNECT)
+4. A disconnects, B takes over
+
+This is already in proxy.md (session handoff). The wire protocol
+supports it because sessions are identified by session_id, not
+by connection.
+
+## Files to Modify
+
+| File | Change |
+|------|--------|
+| `masque/src/com/wire.h` | Add flags, seq, SNAPSHOT/RECORD/REPLAY opcodes |
+| `masque/src/masqued/masqued.c` | Sequence number generation, snapshot handling |
+| `masque/src/masqued/session/session.c` | Snapshot state collection |
+| `masque/src/bind/bind.h` | Add snapshot/replay API |
+| `masque/src/bind/bind_recv.c` | Handle snapshot/replay messages |
+
+## Key Design Principle
+
+**The wire protocol should be designed for TOOLS, not just for apps.**
+
+Every message should be:
+1. **Traceable** — sequence number, session, surface
+2. **Categorizable** — type encodes category
+3. **Filterable** — flags for priority, source, intent
+4. **Recordable** — timestamped log format
+5. **Replayable** — deterministic, injectable
+6. **Observable** — agents can watch, query, and inject
+
+This is what Masque's semantic protocol enables that X11, VNC, DOM,
+and accessibility APIs never could. The messages mean something.
+Tools can understand them. Agents can drive them. Recorders can
+capture them. Migrators can move them.
+
+## Implementation Phases (Updated)
+
+| Phase | What | Depends on |
+|-------|------|-----------|
+| 1 | Wire protocol restructure (7-byte header) | — |
+| 2 | Surface close lifecycle (CLOSING state) | Phase 1 |
+| 3 | Inter-app communication (4 opcodes) | Phase 1 |
+| 4 | Remote transport (QUIC, relay, Dexterity) | Phase 1 |
+| 5 | SubSurface widget (embedded sessions) | Phase 1, 3 |
+| 6 | Sasquatch integration (multi-user) | Phase 1, 3 |
+| 7 | Meta-tools and protocol observability | Phase 1 |
