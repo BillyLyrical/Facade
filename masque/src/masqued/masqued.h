@@ -46,6 +46,7 @@ struct masque_surface {
 
 	/* Hot reload: pending facade swap */
 	char           *switch_face_type;  /* non-NULL = swap in progress */
+	int             close_requested;   /* face sent CLOSE_SURFACE, don't respawn */
 };
 
 /* --- Session --- */

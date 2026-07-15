@@ -39,6 +39,8 @@ int masqued_handle_face_hello(masqued_t *m, int handle,
 int masqued_handle_face_ready(masqued_t *m, int handle,
                               uint32_t surface_id);
 int masqued_handle_face_disconnect(masqued_t *m, int handle);
+int masqued_handle_face_close(masqued_t *m, int handle,
+                               uint16_t surface_id);
 
 /* Facade swap (face_swap.c) */
 int session_switch_facade(masqued_t *m, const char *new_face_type);

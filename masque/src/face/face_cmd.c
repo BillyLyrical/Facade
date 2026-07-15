@@ -149,6 +149,12 @@ void dispatch_cmd(masque_face_conn_t *f, uint8_t msg_type,
 		}
 		break;
 	}
+	case MSG_CLOSE_ACK: {
+		log_info("face: close ACK for surface %u", surface_id);
+		if (f->on_close_ack)
+			f->on_close_ack(surface_id, f->close_ack_ud);
+		break;
+	}
 	case MSG_FACE_VAR_SET: {
 		if (payload_len < 2) break;
 		uint16_t name_len = unpack_u16(payload);

@@ -75,6 +75,8 @@ struct masque_face_client {
 	face_log_fn    on_log;      void *log_ud;
 	face_config_fn on_config;   void *config_ud;
 	face_close_fn  on_close;    void *close_ud;
+	void           (*on_close_ack)(uint16_t surface_id, void *ud);
+	void           *close_ack_ud;
 };
 
 /* Pack/unpack */

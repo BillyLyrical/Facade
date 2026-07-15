@@ -43,7 +43,16 @@ int masqued_handle_face_disconnect(masqued_t *m, int handle) {
 			if (surf->state == SURFACE_DEAD) continue;
 			if (surf->face_idx != crash_face_idx) continue;
 
-			if (surf->state == SURFACE_RUNNING && crash_face_type) {
+			log_info("FACE_DISCONNECT: session %u surface %u app='%s' state=%d close_requested=%d",
+			         s->id, surf->id, s->app_name, surf->state, surf->close_requested);
+
+			if (surf->close_requested) {
+				log_info("FACE_DISCONNECT: session %u surface %u app='%s' — close was requested, not respawning",
+				         s->id, surf->id, s->app_name);
+				surf->state = SURFACE_DEAD;
+				free(surf->switch_face_type);
+				surf->switch_face_type = NULL;
+			} else if (surf->state == SURFACE_RUNNING && crash_face_type) {
 				log_info("FACE_DISCONNECT: session %u surface %u app='%s' — respawning face '%s'",
 				         s->id, surf->id, s->app_name, crash_face_type);
 				surf->switch_face_type = strdup(crash_face_type);
@@ -217,4 +226,44 @@ int masqued_handle_face_ready(masqued_t *m, int handle,
 	msg_buf_t msg = msg_begin(MSG_OK_SURFACE, surface_id);
 	msg_append_str(&msg, f->face_uri);
 	return msg_send(m->bind_srv, s->app_handle, &msg);
+}
+
+/* --- FACE CLOSE_SURFACE handler (face wants to close its surface) --- */
+
+int masqued_handle_face_close(masqued_t *m, int handle,
+                               uint16_t surface_id) {
+	(void)handle;
+	masque_surface_t *surf = surface_find_by_id(m, surface_id);
+	if (!surf) {
+		log_warn("FACE_CLOSE: no surface %u", surface_id);
+		return 0;
+	}
+
+	log_info("FACE_CLOSE: surface %u close requested, will not respawn", surface_id);
+	surf->close_requested = 1;
+
+	/* Send ACK to face so it can exit cleanly */
+	msg_buf_t ack = msg_begin(MSG_CLOSE_ACK, surface_id);
+	msg_send(m->face_srv, handle, &ack);
+
+	/* Notify the app so it can exit cleanly */
+	if (surf->face_idx < m->face_count) {
+		masque_session_t *s = NULL;
+		for (uint32_t i = 0; i < m->session_count; i++) {
+			for (uint32_t j = 0; j < m->sessions[i].surface_count; j++) {
+				if (&m->sessions[i].surfaces[j] == surf) {
+					s = &m->sessions[i];
+					break;
+				}
+			}
+			if (s) break;
+		}
+		if (s && s->app_handle >= 0) {
+			msg_buf_t close = msg_begin(MSG_CLOSE_SURFACE, surface_id);
+			msg_send(m->bind_srv, s->app_handle, &close);
+			log_info("FACE_CLOSE: notified app '%s' of surface %u close", s->app_name, surface_id);
+		}
+	}
+
+	return 0;
 }

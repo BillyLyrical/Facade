@@ -13,6 +13,7 @@
 #include "../../masque/src/masqued/parse/opcodes.h"
 
 extern waxeye_t g_waxeye;
+static uint16_t g_surface_id = 0;
 
 static volatile int g_running = 1;
 static void sighandler(int sig) { (void)sig; g_running = 0; }
@@ -68,6 +69,7 @@ static void on_bind(uint16_t sid, uint32_t nid, int32_t pkey,
 
 static void on_done(uint16_t sid, void *ud) {
 	(void)ud;
+	g_surface_id = sid;
 	log_info("on_done: surface %u tree parsed", sid);
 	waxeye_surface_t *s = waxeye_surface_get(sid);
 	if (s && s->frame) {
@@ -97,6 +99,10 @@ static void on_close(uint16_t sid, void *ud) {
 	(void)ud;
 	log_info("on_close: surface %u", sid);
 	waxeye_surface_destroy(sid);
+}
+
+static void on_close_ack(uint16_t sid, void *ud) {
+	(void)sid; (void)ud;
 }
 
 static void on_config(uint16_t sid, uint8_t dialect, const char *content,
@@ -187,6 +193,7 @@ int main(int argc, char **argv) {
 	masque_face_on_bind(face, on_bind, NULL);
 	masque_face_on_done(face, on_done, NULL);
 	masque_face_on_close(face, on_close, NULL);
+	masque_face_on_close_ack(face, on_close_ack, NULL);
 	masque_face_on_var(face, on_var, NULL);
 	masque_face_on_signal(face, on_signal, NULL);
 	masque_face_on_config(face, on_config, NULL);
@@ -203,7 +210,17 @@ int main(int argc, char **argv) {
 	wxApp::SetInstance(new WaxeyeApp());
 	wxEntry(argc, argv);
 
-	log_info("wxEntry returned, disconnecting");
+	log_info("wxEntry returned, sending close and waiting for ACK...");
+
+	if (g_surface_id)
+		masque_face_close(face, g_surface_id);
+
+	/* Wait for ACK with timeout */
+	for (int i = 0; i < 200; i++) {
+		masque_face_drain(face);
+		usleep(10000);
+	}
+
 	masque_face_disconnect(face);
 	log_close();
 	return 0;

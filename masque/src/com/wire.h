@@ -49,9 +49,10 @@
 #define MSG_INIT            30  /* broker → face: initialize with session config */
 #define MSG_NEW_SURFACE     31  /* broker → face: here's a widget tree to render */
 #define MSG_CLOSE_SURFACE   32  /* bidirectional: destroy a surface's widget tree */
-#define MSG_FACE_VAR_SET    33  /* broker → face: update a widget's var binding */
-#define MSG_FACE_SIGNAL_SEND 34 /* broker → face: inject a signal into the facade */
-#define MSG_CONFIG          35  /* broker → face: stylesheet or config update */
+#define MSG_CLOSE_ACK       33  /* broker → face: close confirmed, safe to exit */
+#define MSG_FACE_VAR_SET    34  /* broker → face: update a widget's var binding */
+#define MSG_FACE_SIGNAL_SEND 35 /* broker → face: inject a signal into the facade */
+#define MSG_CONFIG          36  /* broker → face: stylesheet or config update */
 
 #define MSG_RECONNECT       40  /* broker → app: facade swapped, here's new URI */
 

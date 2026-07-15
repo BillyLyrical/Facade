@@ -372,7 +372,13 @@ int masqued_poll(masqued_t *m, int timeout_ms) {
 					                          msg_sid);
 					break;
 				}
-				default:
+				case MSG_CLOSE_SURFACE: {
+					uint16_t msg_sid = unpack_u16(p + 1);
+					log_info("FACE: CLOSE_SURFACE from handle=%d surface=%u", evt->client_handle, msg_sid);
+					masqued_handle_face_close(m, evt->client_handle, msg_sid);
+					break;
+				}
+			default:
 					log_warn("FACE: unknown msg type %d", msg_type);
 					break;
 				}

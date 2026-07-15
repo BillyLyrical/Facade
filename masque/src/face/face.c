@@ -356,6 +356,16 @@ int masque_face_on_close(masque_face_conn_t *f, face_close_fn fn, void *ud) {
 	return 0;
 }
 
+int masque_face_on_close_ack(masque_face_conn_t *f,
+                              void (*fn)(uint16_t surface_id, void *ud), void *ud) {
+	if (!f) return MASQUE_FACE_ERR_CONN;
+	pthread_mutex_lock(&f->recv_lock);
+	f->on_close_ack = fn;
+	f->close_ack_ud = ud;
+	pthread_mutex_unlock(&f->recv_lock);
+	return 0;
+}
+
 /* --- Send --- */
 
 static int send_to_masqued(masque_face_conn_t *f, uint8_t msg_type,

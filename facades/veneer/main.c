@@ -16,6 +16,8 @@
 static masque_face_conn_t *face = NULL;
 static VeneerSurface surfaces[VENEER_MAX_SURFACES];
 static int surface_count = 0;
+static int closing = 0;
+static int gtk_running = 0;
 
 static VeneerSurface *find_surface(uint16_t sid) {
 	for (int i = 0; i < surface_count; i++) {
@@ -227,10 +229,15 @@ static void on_window_destroy(GtkWidget *window, gpointer user_data) {
 	if (!surf) return;
 	surf->window_count--;
 
+	/* Ignore destroy events during startup — GTK may send spurious destroys */
+	if (!gtk_running) return;
+
 	if (surf->rebuilding) return;
 
-	if (surf->face && surf->id)
+	if (surf->face && surf->id) {
 		masque_face_send_signal_string(surf->face, surf->id, "exit", NULL);
+		masque_face_close(surf->face, surf->id);
+	}
 
 	/* Only quit when ALL surfaces have no windows */
 	int total_windows = 0;
@@ -240,8 +247,23 @@ static void on_window_destroy(GtkWidget *window, gpointer user_data) {
 		gtk_main_quit();
 }
 
+static void on_close_ack(uint16_t sid, void *ud) {
+	(void)ud;
+	log_info("veneer: close ACK for surface %u, exiting", sid);
+	gtk_main_quit();
+}
+
 static gboolean ipc_poll(gpointer data) {
-	masque_face_drain((masque_face_conn_t *)data);
+	(void)data;
+	if (closing) {
+		/* ACK timeout fallback — exit after 2s even without ACK */
+		static int wait_count = 0;
+		if (++wait_count > 200) {
+			log_warn("veneer: close ACK timeout, forcing exit");
+			gtk_main_quit();
+		}
+	}
+	masque_face_drain(face);
 	return TRUE;
 }
 
@@ -330,6 +352,7 @@ int main(int argc, char **argv) {
 	masque_face_on_signal(face, on_signal, NULL);
 	masque_face_on_config(face, on_config, NULL);
 	masque_face_on_close(face, on_close, NULL);
+	masque_face_on_close_ack(face, on_close_ack, NULL);
 	masque_face_set_log(face, on_log, NULL);
 
 	char listen_path[128];
@@ -389,6 +412,7 @@ int main(int argc, char **argv) {
 
 	g_timeout_add(10, ipc_poll, face);
 
+	gtk_running = 1;
 	gtk_main();
 
 	masque_face_disconnect(face);

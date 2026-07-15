@@ -8,6 +8,7 @@
 #include "widget.h"
 #include "rapture.h"
 #include "../../masque/src/face/face.h"
+#include <unistd.h>
 #include "../../masque/src/com/wire.h"
 #include "../../masque/src/log.h"
 #include <string.h>
@@ -810,5 +811,14 @@ void render_loop(RaptureTree *tree, masque_face_conn_t *face, uint16_t surface_i
 	}
 
 	masque_face_send_signal_string(face, surface_id, "exit", NULL);
+	masque_face_close(face, surface_id);
+	log_info("rapture: waiting for close ACK...");
+
+	/* Wait for ACK with timeout */
+	for (int i = 0; i < 200; i++) {
+		masque_face_drain(face);
+		usleep(10000);
+	}
+
 	Clay_Raylib_Close();
 }

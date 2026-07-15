@@ -70,6 +70,8 @@ MASQUE_API int masque_face_on_signal(masque_face_conn_t *f, face_signal_fn fn, v
 MASQUE_API int masque_face_set_log(masque_face_conn_t *f, face_log_fn fn, void *ud);
 MASQUE_API int masque_face_on_config(masque_face_conn_t *f, face_config_fn fn, void *ud);
 MASQUE_API int masque_face_on_close(masque_face_conn_t *f, face_close_fn fn, void *ud);
+MASQUE_API int masque_face_on_close_ack(masque_face_conn_t *f,
+                                         void (*fn)(uint16_t surface_id, void *ud), void *ud);
 
 /* --- Stylesheet parser (default masque-kv format) --- */
 typedef struct masque_stylesheet masque_stylesheet_t;
