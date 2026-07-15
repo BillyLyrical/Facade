@@ -26,7 +26,7 @@ static int is_admin(masqued_t *m, int handle) {
 /* --- Send CMD_ACK --- */
 
 static void send_ack(masqued_t *m, int handle, int ok, const char *msg) {
-	msg_buf_t reply = msg_begin(MSG_CMD_ACK, 0);
+	msg_buf_t reply = msg_begin(CMD_STATE, SUB_STATE_ACK, 0, 0, 0, 0, 0);
 	msg_append_u8(&reply, ok ? 1 : 0);
 	msg_append_str(&reply, msg);
 	msg_send(m->bind_srv, handle, &reply);
@@ -534,7 +534,7 @@ static int handle_close_surface(masqued_t *m, int handle,
 	if (surf->face_idx != UINT32_MAX && surf->face_idx < m->face_count) {
 		masque_face_t *f = &m->faces[surf->face_idx];
 		if (f->face_pid > 0) {
-			msg_buf_t msg = msg_begin(MSG_CLOSE_SURFACE, surf->id);
+			msg_buf_t msg = msg_begin(CMD_SURFACE, SUB_CLOSE, 0, (int16_t)surf->id, 0, 0, 0);
 			msg_send(m->face_srv, f->face_handle, &msg);
 		}
 
@@ -551,7 +551,7 @@ static int handle_close_surface(masqued_t *m, int handle,
 
 	/* Notify app */
 	if (s) {
-		msg_buf_t msg = msg_begin(MSG_FACE_CRASHED, 0);
+		msg_buf_t msg = msg_begin(CMD_FACE, SUB_FACE_CRASHED, 0, 0, 0, 0, 0);
 		msg_send(m->bind_srv, s->app_handle, &msg);
 	}
 
@@ -562,36 +562,41 @@ static int handle_close_surface(masqued_t *m, int handle,
 
 /* --- Dispatch --- */
 
-int admin_state_handle(masqued_t *m, int handle, uint8_t msg_type,
+int admin_state_handle(masqued_t *m, int handle, uint8_t type, uint8_t sub,
                        const uint8_t *payload, uint16_t len);
 
-int admin_handle(masqued_t *m, int handle, uint8_t msg_type,
+int admin_handle(masqued_t *m, int handle, uint8_t type, uint8_t sub,
                  const uint8_t *payload, uint16_t len) {
 	if (!is_admin(m, handle)) {
-		log_warn("ADMIN: rejected cmd %d from non-admin client %d", msg_type, handle);
+		log_warn("ADMIN: rejected cmd %d/%d from non-admin client %d", type, sub, handle);
 		send_ack(m, handle, 0, "not admin");
 		return -1;
 	}
 
-	switch (msg_type) {
-	case MSG_CMD_ADD_BLUEPRINT:      return handle_add_blueprint(m, handle, payload, len);
-	case MSG_CMD_REMOVE_BLUEPRINT:   return handle_remove_blueprint(m, handle, payload, len);
-	case MSG_CMD_SAVE_BLUEPRINT:     return handle_save_blueprint(m, handle, payload, len);
-	case MSG_CMD_ADD_FACADE:         return handle_add_facade(m, handle, payload, len);
-	case MSG_CMD_REMOVE_FACADE:      return handle_remove_facade(m, handle, payload, len);
-	case MSG_CMD_SET_DEFAULT_FACADE: return handle_set_default_facade(m, handle, payload, len);
-	case MSG_CMD_SET_PREF:           return handle_set_pref(m, handle, payload, len);
-	case MSG_CMD_REGISTER_LOGIC:     return handle_register_logic(m, handle, payload, len);
-	case MSG_CMD_REMOVE_LOGIC:       return handle_remove_logic(m, handle, payload, len);
-	case MSG_CMD_ADD_TRANSLATION:    return handle_add_translation(m, handle, payload, len);
-	case MSG_CMD_SET_LANGUAGE:       return handle_set_language(m, handle, payload, len);
-	case MSG_CMD_CLEAR_CACHE:        return handle_clear_cache(m, handle, payload, len);
-	case MSG_CMD_IMPORT_I18N:        return handle_import_i18n(m, handle, payload, len);
-	case MSG_CMD_SET_FONT:           return handle_set_font(m, handle, payload, len);
-	case MSG_CMD_SWITCH_FACADE:      return handle_switch_facade(m, handle, payload, len);
-	case MSG_CMD_RELOAD_BLUEPRINT:   return handle_reload_blueprint(m, handle, payload, len);
-	case MSG_CMD_CLOSE_SURFACE:      return handle_close_surface(m, handle, payload, len);
-	default:
-		return admin_state_handle(m, handle, msg_type, payload, len);
+	if (type == CMD_ADMIN) {
+		switch (sub) {
+		case SUB_ADD_BLUEPRINT:      return handle_add_blueprint(m, handle, payload, len);
+		case SUB_REMOVE_BLUEPRINT:   return handle_remove_blueprint(m, handle, payload, len);
+		case SUB_SAVE_BLUEPRINT:     return handle_save_blueprint(m, handle, payload, len);
+		case SUB_ADD_FACADE:         return handle_add_facade(m, handle, payload, len);
+		case SUB_REMOVE_FACADE:      return handle_remove_facade(m, handle, payload, len);
+		case SUB_SET_DEFAULT_FACADE: return handle_set_default_facade(m, handle, payload, len);
+		case SUB_SET_PREF:           return handle_set_pref(m, handle, payload, len);
+		case SUB_REGISTER_LOGIC:     return handle_register_logic(m, handle, payload, len);
+		case SUB_REMOVE_LOGIC:       return handle_remove_logic(m, handle, payload, len);
+		case SUB_ADD_TRANSLATION:    return handle_add_translation(m, handle, payload, len);
+		case SUB_SET_LANGUAGE:       return handle_set_language(m, handle, payload, len);
+		case SUB_CLEAR_CACHE:        return handle_clear_cache(m, handle, payload, len);
+		case SUB_IMPORT_I18N:        return handle_import_i18n(m, handle, payload, len);
+		case SUB_SET_FONT:           return handle_set_font(m, handle, payload, len);
+		case SUB_SWITCH_FACADE:      return handle_switch_facade(m, handle, payload, len);
+		case SUB_RELOAD_BLUEPRINT:   return handle_reload_blueprint(m, handle, payload, len);
+		case SUB_ADMIN_CLOSE_SURFACE: return handle_close_surface(m, handle, payload, len);
+		default:
+			log_warn("ADMIN: unknown CMD_ADMIN sub %d", sub);
+			return -1;
+		}
 	}
+
+	return admin_state_handle(m, handle, type, sub, payload, len);
 }

@@ -15,6 +15,13 @@ void bind_pack_u16(uint8_t *buf, uint16_t val) {
 	buf[1] = (uint8_t)((val >> 8) & 0xFF);
 }
 
+void bind_pack_u32(uint8_t *buf, uint32_t val) {
+	buf[0] = (uint8_t)(val & 0xFF);
+	buf[1] = (uint8_t)((val >> 8) & 0xFF);
+	buf[2] = (uint8_t)((val >> 16) & 0xFF);
+	buf[3] = (uint8_t)((val >> 24) & 0xFF);
+}
+
 uint16_t bind_unpack_u16(const uint8_t *buf) {
 	return (uint16_t)buf[0] | ((uint16_t)buf[1] << 8);
 }
@@ -22,6 +29,22 @@ uint16_t bind_unpack_u16(const uint8_t *buf) {
 uint32_t bind_unpack_u32(const uint8_t *buf) {
 	return (uint32_t)buf[0] | ((uint32_t)buf[1] << 8) |
 	       ((uint32_t)buf[2] << 16) | ((uint32_t)buf[3] << 24);
+}
+
+void bind_pack_i16(uint8_t *buf, int16_t val) {
+	bind_pack_u16(buf, (uint16_t)val);
+}
+
+void bind_pack_i32(uint8_t *buf, int32_t val) {
+	bind_pack_u32(buf, (uint32_t)val);
+}
+
+int16_t bind_unpack_i16(const uint8_t *buf) {
+	return (int16_t)bind_unpack_u16(buf);
+}
+
+int32_t bind_unpack_i32(const uint8_t *buf) {
+	return (int32_t)bind_unpack_u32(buf);
 }
 
 /* --- Value packing --- */
@@ -68,16 +91,23 @@ void bind_pack_value(uint8_t *buf, uint8_t type, const void *val) {
 
 /* --- Message builder --- */
 
-uint8_t *bind_build_msg(uint8_t msg_type, uint16_t surface_id,
+uint8_t *bind_build_msg(uint8_t type, uint8_t sub, int32_t session,
+                        int16_t surface, uint8_t flags,
+                        int32_t seq, int16_t corr_id,
                         const void *extra, uint16_t extra_len,
                         uint32_t *out_len) {
-	uint32_t len = 1 + 2 + extra_len;
+	uint32_t len = WIRE_HEADER_SIZE + extra_len;
 	uint8_t *buf = malloc(len);
 	if (!buf) { *out_len = 0; return NULL; }
-	buf[0] = msg_type;
-	bind_pack_u16(buf + 1, surface_id);
+	buf[0] = type;
+	bind_pack_i32(buf + 1, session);
+	bind_pack_i16(buf + 5, surface);
+	buf[7] = sub;
+	buf[8] = flags;
+	bind_pack_i32(buf + 9, seq);
+	bind_pack_i16(buf + 13, corr_id);
 	if (extra && extra_len > 0)
-		memcpy(buf + 3, extra, extra_len);
+		memcpy(buf + WIRE_HEADER_SIZE, extra, extra_len);
 	*out_len = len;
 	return buf;
 }
@@ -207,7 +237,7 @@ void bind_var_cache_replay(bind_surface_t *s) {
 			if (bind_append_value(&extra, &extra_len, e->type, e->val) < 0) { free(extra); continue; }
 		}
 		uint32_t msg_len = 0;
-		uint8_t *msg = bind_build_msg(MSG_FACE_VAR, s->surface_id, extra, extra_len, &msg_len);
+		uint8_t *msg = bind_build_msg(CMD_FACE, SUB_FACE_VAR, 0, (int16_t)s->surface_id, 0, 0, 0, extra, extra_len, &msg_len);
 		free(extra);
 		if (!msg) continue;
 		ipc_client_send(s->face_conn, msg, msg_len);
@@ -292,7 +322,7 @@ int masque_bind_hello(masque_bind_t *b, const char *app_name, int is_admin) {
 	if (bind_append_u8(&extra, &extra_len, is_admin ? 0x01 : 0x00) < 0) { free(extra); return MASQUE_BIND_ERR_NOMEM; }
 
 	uint32_t msg_len = 0;
-	uint8_t *msg = bind_build_msg(MSG_HELLO, 0, extra, extra_len, &msg_len);
+	uint8_t *msg = bind_build_msg(CMD_SYSTEM, SUB_HELLO, 0, 0, 0, 0, 0, extra, extra_len, &msg_len);
 	free(extra);
 	if (!msg) return MASQUE_BIND_ERR_NOMEM;
 
@@ -319,7 +349,7 @@ int masque_bind_register(masque_bind_t *b, const char *bp_name_or_text) {
 	if (bind_append_str(&extra, &extra_len, bp_name_or_text) < 0) { free(extra); return MASQUE_BIND_ERR_NOMEM; }
 
 	uint32_t msg_len = 0;
-	uint8_t *msg = bind_build_msg(MSG_REGISTER, 0, extra, extra_len, &msg_len);
+	uint8_t *msg = bind_build_msg(CMD_SURFACE, SUB_REGISTER, 0, 0, 0, 0, 0, extra, extra_len, &msg_len);
 	free(extra);
 	if (!msg) return MASQUE_BIND_ERR_NOMEM;
 
@@ -344,7 +374,7 @@ int masque_bind_close_surface(masque_bind_t *b, uint16_t surface_id) {
 	if (!b || !b->conn) return MASQUE_BIND_ERR_CONN;
 
 	uint32_t msg_len = 0;
-	uint8_t *msg = bind_build_msg(MSG_CLOSE_SURFACE, surface_id, NULL, 0, &msg_len);
+	uint8_t *msg = bind_build_msg(CMD_SURFACE, SUB_CLOSE, 0, (int16_t)surface_id, 0, 0, 0, NULL, 0, &msg_len);
 	if (!msg) return MASQUE_BIND_ERR_NOMEM;
 
 	pthread_mutex_lock(&b->send_lock);
@@ -475,20 +505,20 @@ int masque_bind_on_state(masque_bind_t *b, masque_state_fn fn, void *ud) {
 
 /* --- Send (active surface) --- */
 
-int bind_send_to_face(masque_bind_t *b, uint8_t msg_type,
-                      const char *name, uint8_t type, const void *val) {
+int bind_send_to_face(masque_bind_t *b, uint8_t type, uint8_t sub,
+                      const char *name, uint8_t val_type, const void *val) {
 	if (!b || b->active_surface_idx < 0 || b->active_surface_idx >= b->surface_count)
 		return MASQUE_BIND_ERR_CONN;
 
 	bind_surface_t *s = &b->surfaces[b->active_surface_idx];
 	if (!s->face_conn) return MASQUE_BIND_ERR_CONN;
 
-	return bind_send_to_surface(b, s->surface_id, msg_type, name, type, val);
+	return bind_send_to_surface(b, s->surface_id, type, sub, name, val_type, val);
 }
 
 int bind_send_to_surface(masque_bind_t *b, uint16_t surface_id,
-                         uint8_t msg_type, const char *name,
-                         uint8_t type, const void *val) {
+                         uint8_t type, uint8_t sub, const char *name,
+                         uint8_t val_type, const void *val) {
 	bind_surface_t *s = b ? bind_surface_find(b, surface_id) : NULL;
 	if (!s || !s->face_conn) return MASQUE_BIND_ERR_CONN;
 
@@ -496,13 +526,13 @@ int bind_send_to_surface(masque_bind_t *b, uint16_t surface_id,
 	uint8_t *extra = NULL;
 
 	if (bind_append_str(&extra, &extra_len, name) < 0) { free(extra); return MASQUE_BIND_ERR_NOMEM; }
-	if (bind_append_u8(&extra, &extra_len, type) < 0) { free(extra); return MASQUE_BIND_ERR_NOMEM; }
-	if (val && type != 0) {
-		if (bind_append_value(&extra, &extra_len, type, val) < 0) { free(extra); return MASQUE_BIND_ERR_NOMEM; }
+	if (bind_append_u8(&extra, &extra_len, val_type) < 0) { free(extra); return MASQUE_BIND_ERR_NOMEM; }
+	if (val && val_type != 0) {
+		if (bind_append_value(&extra, &extra_len, val_type, val) < 0) { free(extra); return MASQUE_BIND_ERR_NOMEM; }
 	}
 
 	uint32_t msg_len = 0;
-	uint8_t *msg = bind_build_msg(msg_type, surface_id, extra, extra_len, &msg_len);
+	uint8_t *msg = bind_build_msg(type, sub, 0, (int16_t)surface_id, 0, 0, 0, extra, extra_len, &msg_len);
 	free(extra);
 	if (!msg) return MASQUE_BIND_ERR_NOMEM;
 
@@ -514,20 +544,20 @@ int bind_send_to_surface(masque_bind_t *b, uint16_t surface_id,
 }
 
 int masque_bind_send_signal_to(masque_bind_t *b, uint16_t surface_id,
-                               const char *name, uint8_t type, const void *val) {
-	return bind_send_to_surface(b, surface_id, MSG_FACE_SIGNAL, name, type, val);
+                                const char *name, uint8_t type, const void *val) {
+	return bind_send_to_surface(b, surface_id, CMD_FACE, SUB_FACE_SIGNAL, name, type, val);
 }
 
 int masque_bind_send_var_to(masque_bind_t *b, uint16_t surface_id,
-                            const char *name, uint8_t type, const void *val) {
+                             const char *name, uint8_t type, const void *val) {
 	bind_surface_t *s = b ? bind_surface_find(b, surface_id) : NULL;
 	if (s) bind_var_cache_update(s, name, type, val);
-	return bind_send_to_surface(b, surface_id, MSG_FACE_VAR, name, type, val);
+	return bind_send_to_surface(b, surface_id, CMD_FACE, SUB_FACE_VAR, name, type, val);
 }
 
 int masque_bind_send_signal(masque_bind_t *b, const char *name,
-                            uint8_t type, const void *val) {
-	return bind_send_to_face(b, MSG_FACE_SIGNAL, name, type, val);
+                             uint8_t type, const void *val) {
+	return bind_send_to_face(b, CMD_FACE, SUB_FACE_SIGNAL, name, type, val);
 }
 
 int masque_bind_send_var(masque_bind_t *b, const char *name,
@@ -537,7 +567,7 @@ int masque_bind_send_var(masque_bind_t *b, const char *name,
 
 	bind_surface_t *s = &b->surfaces[b->active_surface_idx];
 	bind_var_cache_update(s, name, type, val);
-	return bind_send_to_face(b, MSG_FACE_VAR, name, type, val);
+	return bind_send_to_face(b, CMD_FACE, SUB_FACE_VAR, name, type, val);
 }
 
 /* --- Typed convenience wrappers --- */
@@ -593,7 +623,7 @@ int masque_bind_send_shutdown(masque_bind_t *b) {
 	if (!b || !b->conn) return MASQUE_BIND_ERR_CONN;
 
 	uint32_t msg_len = 0;
-	uint8_t *msg = bind_build_msg(MSG_SHUTDOWN, 0, NULL, 0, &msg_len);
+	uint8_t *msg = bind_build_msg(CMD_SYSTEM, SUB_SHUTDOWN, 0, 0, 0, 0, 0, NULL, 0, &msg_len);
 	if (!msg) return MASQUE_BIND_ERR_NOMEM;
 
 	pthread_mutex_lock(&b->send_lock);

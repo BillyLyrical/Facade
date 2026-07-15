@@ -24,7 +24,7 @@ static void bp_collect(const char *logic, const char *name,
 }
 
 static void handle_state_blueprints(masqued_t *m, int handle) {
-	msg_buf_t reply = msg_begin(MSG_STATE_BLUEPRINTS, 0);
+	msg_buf_t reply = msg_begin(CMD_STATE, SUB_STATE_BLUEPRINTS, 0, 0, 0, 0, 0);
 	uint16_t count_pos = reply.len;
 	msg_append_u16(&reply, 0);
 
@@ -54,7 +54,7 @@ static void facade_collect(const char *id, const char *path,
 }
 
 static void handle_state_facades(masqued_t *m, int handle) {
-	msg_buf_t reply = msg_begin(MSG_STATE_FACADES, 0);
+	msg_buf_t reply = msg_begin(CMD_STATE, SUB_STATE_FACADES, 0, 0, 0, 0, 0);
 	uint16_t count_pos = reply.len;
 	msg_append_u16(&reply, 0);
 
@@ -84,7 +84,7 @@ static void logic_collect(const char *logic, const char *bp,
 }
 
 static void handle_state_logics(masqued_t *m, int handle) {
-	msg_buf_t reply = msg_begin(MSG_STATE_LOGICS, 0);
+	msg_buf_t reply = msg_begin(CMD_STATE, SUB_STATE_LOGICS, 0, 0, 0, 0, 0);
 	uint16_t count_pos = reply.len;
 	msg_append_u16(&reply, 0);
 
@@ -115,7 +115,7 @@ static void handle_state_prefs(masqued_t *m, int handle,
 	uint16_t off = 0;
 	const char *facade = read_str(payload, len, &off);
 
-	msg_buf_t reply = msg_begin(MSG_STATE_PREFS, 0);
+	msg_buf_t reply = msg_begin(CMD_STATE, SUB_STATE_PREFS, 0, 0, 0, 0, 0);
 	uint16_t count_pos = reply.len;
 	msg_append_u16(&reply, 0);
 
@@ -138,7 +138,7 @@ static void handle_state_refresh(masqued_t *m, int handle) {
 	log_db("STATE_REFRESH: re-read config");
 	if (m->config) config_free(m->config);
 	m->config = config_load(NULL);
-	msg_buf_t reply = msg_begin(MSG_CMD_ACK, 0);
+	msg_buf_t reply = msg_begin(CMD_STATE, SUB_STATE_ACK, 0, 0, 0, 0, 0);
 	msg_append_u8(&reply, 1);
 	msg_append_str(&reply, "ok");
 	msg_send(m->bind_srv, handle, &reply);
@@ -158,7 +158,7 @@ static void lang_collect(const char *lang, void *ud) {
 }
 
 static void handle_state_languages(masqued_t *m, int handle) {
-	msg_buf_t reply = msg_begin(MSG_STATE_LANGUAGES, 0);
+	msg_buf_t reply = msg_begin(CMD_STATE, SUB_STATE_LANGUAGES, 0, 0, 0, 0, 0);
 	uint16_t count_pos = reply.len;
 	msg_append_u16(&reply, 0);
 
@@ -188,7 +188,7 @@ static void trans_collect(const char *src_lang, const char *dst_lang,
 }
 
 static void handle_state_translations(masqued_t *m, int handle) {
-	msg_buf_t reply = msg_begin(MSG_STATE_TRANSLATIONS, 0);
+	msg_buf_t reply = msg_begin(CMD_STATE, SUB_STATE_TRANSLATIONS, 0, 0, 0, 0, 0);
 	uint16_t count_pos = reply.len;
 	msg_append_u16(&reply, 0);
 
@@ -217,7 +217,7 @@ static void font_collect(const char *type, const char *font_path,
 }
 
 static void handle_state_fonts(masqued_t *m, int handle) {
-	msg_buf_t reply = msg_begin(MSG_STATE_FONTS, 0);
+	msg_buf_t reply = msg_begin(CMD_STATE, SUB_STATE_FONTS, 0, 0, 0, 0, 0);
 	uint16_t count_pos = reply.len;
 	msg_append_u16(&reply, 0);
 
@@ -232,7 +232,7 @@ static void handle_state_fonts(masqued_t *m, int handle) {
 /* --- STATE_SESSIONS --- */
 
 static void handle_state_sessions(masqued_t *m, int handle) {
-	msg_buf_t reply = msg_begin(MSG_STATE_SESSIONS, 0);
+	msg_buf_t reply = msg_begin(CMD_STATE, SUB_STATE_SESSIONS, 0, 0, 0, 0, 0);
 	uint16_t count_pos = reply.len;
 	msg_append_u16(&reply, 0);
 
@@ -264,18 +264,19 @@ static void handle_state_sessions(masqued_t *m, int handle) {
 
 /* --- Dispatch --- */
 
-int admin_state_handle(masqued_t *m, int handle, uint8_t msg_type,
+int admin_state_handle(masqued_t *m, int handle, uint8_t type, uint8_t sub,
                        const uint8_t *payload, uint16_t len) {
-	switch (msg_type) {
-	case MSG_STATE_BLUEPRINTS: handle_state_blueprints(m, handle); return 0;
-	case MSG_STATE_FACADES:    handle_state_facades(m, handle);    return 0;
-	case MSG_STATE_LOGICS:     handle_state_logics(m, handle);     return 0;
-	case MSG_STATE_PREFS:      handle_state_prefs(m, handle, payload, len); return 0;
-	case MSG_STATE_REFRESH:    handle_state_refresh(m, handle);    return 0;
-	case MSG_STATE_LANGUAGES:   handle_state_languages(m, handle);   return 0;
-	case MSG_STATE_TRANSLATIONS: handle_state_translations(m, handle); return 0;
-	case MSG_STATE_FONTS:        handle_state_fonts(m, handle);        return 0;
-	case MSG_STATE_SESSIONS:     handle_state_sessions(m, handle);     return 0;
+	if (type != CMD_STATE) return -1;
+	switch (sub) {
+	case SUB_STATE_BLUEPRINTS:   handle_state_blueprints(m, handle); return 0;
+	case SUB_STATE_FACADES:      handle_state_facades(m, handle);    return 0;
+	case SUB_STATE_LOGICS:       handle_state_logics(m, handle);     return 0;
+	case SUB_STATE_PREFS:        handle_state_prefs(m, handle, payload, len); return 0;
+	case SUB_STATE_REFRESH:      handle_state_refresh(m, handle);    return 0;
+	case SUB_STATE_LANGUAGES:    handle_state_languages(m, handle);   return 0;
+	case SUB_STATE_TRANSLATIONS: handle_state_translations(m, handle); return 0;
+	case SUB_STATE_FONTS:        handle_state_fonts(m, handle);        return 0;
+	case SUB_STATE_SESSIONS:     handle_state_sessions(m, handle);     return 0;
 	default: return -1;
 	}
 }

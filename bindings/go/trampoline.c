@@ -8,7 +8,7 @@ extern void goVarCB(void *ud, char *name, uint8_t type,
 extern void goFaceCrashedCB(void *ud);
 extern void goDisconnectedCB(void *ud);
 extern void goAckCB(void *ud, int ok, char *msg);
-extern void goStateCB(void *ud, uint8_t msg_type, uint8_t *payload, uint16_t len);
+extern void goStateCB(void *ud, uint8_t type, uint8_t sub, uint8_t *payload, uint16_t len);
 
 void c_signal_trampoline(masque_bind_t *b, const char *name,
                          uint8_t type, const void *val,
@@ -34,7 +34,7 @@ void c_ack_trampoline(masque_bind_t *b, int ok, const char *msg, void *ud) {
 	goAckCB(ud, ok, (char *)msg);
 }
 
-void c_state_trampoline(masque_bind_t *b, uint8_t msg_type,
+void c_state_trampoline(masque_bind_t *b, uint8_t type, uint8_t sub,
                         const uint8_t *payload, uint16_t len, void *ud) {
-	goStateCB(ud, msg_type, (uint8_t *)payload, len);
+	goStateCB(ud, type, sub, (uint8_t *)payload, len);
 }

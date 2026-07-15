@@ -26,7 +26,7 @@ struct face_binding {
 };
 
 typedef struct face_surface {
-	uint16_t surface_id;
+	uint32_t surface_id;
 	void    *user_data;
 	int      active;
 
@@ -84,15 +84,15 @@ void     pack_u16(uint8_t *buf, uint16_t val);
 uint16_t unpack_u16(const uint8_t *buf);
 
 /* Surface hash */
-uint32_t      surface_hash_fn(uint16_t id);
-face_surface_t *face_surface_lookup(masque_face_conn_t *f, uint16_t surface_id);
+uint32_t        surface_hash_fn(uint32_t id);
+face_surface_t *face_surface_lookup(masque_face_conn_t *f, uint32_t surface_id);
 
 /* Var hash */
 uint32_t var_hash_fn(const char *name);
 void     face_var_hash_insert(face_surface_t *s, uint32_t binding_idx);
 
 /* Tree parser (face_tree.c) */
-int face_parse_tree(masque_face_conn_t *f, uint16_t surface_id,
+int face_parse_tree(masque_face_conn_t *f, uint32_t surface_id,
                     const uint8_t *data, uint32_t len);
 
 /* Command channel (face_cmd.c) */

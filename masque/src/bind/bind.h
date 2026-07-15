@@ -24,7 +24,7 @@ typedef void (*masque_face_crashed_fn)(masque_bind_t *b, void *ud);
 typedef void (*masque_disconnected_fn)(masque_bind_t *b, void *ud);
 typedef void (*masque_ack_fn)(masque_bind_t *b, int ok,
                                const char *msg, void *ud);
-typedef void (*masque_state_fn)(masque_bind_t *b, uint8_t msg_type,
+typedef void (*masque_state_fn)(masque_bind_t *b, uint8_t type, uint8_t sub,
                                 const uint8_t *payload, uint16_t len, void *ud);
 
 /* --- Connection --- */

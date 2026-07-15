@@ -10,16 +10,22 @@
 
 static void dispatch_app(masque_face_conn_t *f, int client_handle,
                          const void *data, size_t len) {
-	if (!data || len < 3) return;
+	if (!data || len < WIRE_HEADER_SIZE) return;
 
 	const uint8_t *p = (const uint8_t *)data;
-	uint8_t msg_type = p[0];
-	uint16_t surface_id = unpack_u16(p + 1);
-	const uint8_t *payload = p + 3;
-	uint16_t payload_len = (uint16_t)(len - 3);
+	uint8_t type = p[0];
+	int32_t session_id = (int32_t)((uint32_t)p[1] | ((uint32_t)p[2] << 8) |
+	                                ((uint32_t)p[3] << 16) | ((uint32_t)p[4] << 24));
+	int16_t surface_id = (int16_t)((uint16_t)p[5] | ((uint16_t)p[6] << 8));
+	uint8_t sub = p[7];
+	(void)session_id;
+	const uint8_t *payload = p + WIRE_HEADER_SIZE;
+	uint16_t payload_len = (uint16_t)(len - WIRE_HEADER_SIZE);
 
-	switch (msg_type) {
-	case MSG_FACE_SIGNAL: {
+	switch (type) {
+	case CMD_FACE:
+	switch (sub) {
+	case SUB_FACE_SIGNAL: {
 		if (payload_len < 2) break;
 		uint16_t name_len = unpack_u16(payload);
 		if (name_len + 2 > payload_len) break;
@@ -31,15 +37,15 @@ static void dispatch_app(masque_face_conn_t *f, int client_handle,
 
 		uint16_t off = 2 + name_len;
 		if (off >= payload_len) break;
-		uint8_t type = payload[off++];
+		uint8_t val_type = payload[off++];
 		const void *val = &payload[off];
 		uint16_t val_len = payload_len - off;
 
 		if (f->on_signal)
-			f->on_signal(surface_id, name, type, val, val_len, f->signal_ud);
+			f->on_signal((uint32_t)surface_id, name, val_type, val, val_len, f->signal_ud);
 		break;
 	}
-	case MSG_FACE_VAR: {
+	case SUB_FACE_VAR: {
 		if (payload_len < 2) break;
 		uint16_t name_len = unpack_u16(payload);
 		if (name_len + 2 > payload_len) break;
@@ -51,20 +57,21 @@ static void dispatch_app(masque_face_conn_t *f, int client_handle,
 
 		uint16_t off = 2 + name_len;
 		if (off >= payload_len) break;
-		uint8_t type = payload[off++];
+		uint8_t val_type = payload[off++];
 		const void *val = &payload[off];
 		uint16_t val_len = payload_len - off;
 
 		/* Lookup binding by var name */
-		face_surface_t *s = face_surface_lookup(f, surface_id);
+		uint32_t sid = (uint32_t)(surface_id > 0 ? surface_id : -surface_id);
+		face_surface_t *s = face_surface_lookup(f, sid);
 		if (s) {
 			uint32_t h = var_hash_fn(name);
 			uint32_t idx = s->var_hash_head[h];
 			while (idx != UINT32_MAX) {
 				if (strcmp(s->bindings[idx].var_name, name) == 0) {
 					if (f->on_var) {
-						f->on_var(surface_id, s->bindings[idx].node_id,
-						          s->bindings[idx].prop_key, type,
+						f->on_var(sid, s->bindings[idx].node_id,
+						          s->bindings[idx].prop_key, val_type,
 						          val, val_len, f->var_ud);
 					}
 					return;
@@ -72,13 +79,19 @@ static void dispatch_app(masque_face_conn_t *f, int client_handle,
 				idx = s->var_hash_next[idx];
 			}
 			log_debug("face: var '%s' not bound (surface=%u, bindings=%u)",
-			          name, surface_id, s->binding_count);
+			          name, sid, s->binding_count);
 			break;
 		}
 		break;
 	}
 	default:
-		log_debug("face: unknown msg type %d from client %d len=%zu", msg_type, client_handle, len);
+		log_debug("face: unknown CMD_FACE sub %d from client %d", sub, client_handle);
+		break;
+	}
+	break;
+
+	default:
+		log_debug("face: unknown msg type %d sub %d from client %d len=%zu", type, sub, client_handle, len);
 		break;
 	}
 }

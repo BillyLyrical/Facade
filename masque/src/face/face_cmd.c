@@ -17,13 +17,26 @@ uint16_t unpack_u16(const uint8_t *buf) {
 	return (uint16_t)buf[0] | ((uint16_t)buf[1] << 8);
 }
 
+static uint32_t unpack_u32(const uint8_t *buf) {
+	return (uint32_t)buf[0] | ((uint32_t)buf[1] << 8) |
+	       ((uint32_t)buf[2] << 16) | ((uint32_t)buf[3] << 24);
+}
+
+static int16_t unpack_i16(const uint8_t *buf) {
+	return (int16_t)unpack_u16(buf);
+}
+
+static int32_t unpack_i32(const uint8_t *buf) {
+	return (int32_t)unpack_u32(buf);
+}
+
 /* --- Surface hash --- */
 
-uint32_t surface_hash_fn(uint16_t id) {
+uint32_t surface_hash_fn(uint32_t id) {
 	return id % FACE_SURFACE_HASH_SIZE;
 }
 
-face_surface_t *face_surface_lookup(masque_face_conn_t *f, uint16_t surface_id) {
+face_surface_t *face_surface_lookup(masque_face_conn_t *f, uint32_t surface_id) {
 	uint32_t h = surface_hash_fn(surface_id);
 	face_surface_t *s = f->surface_hash[h];
 	while (s) {
@@ -34,7 +47,7 @@ face_surface_t *face_surface_lookup(masque_face_conn_t *f, uint16_t surface_id) 
 	return NULL;
 }
 
-static face_surface_t *surface_alloc(masque_face_conn_t *f, uint16_t surface_id) {
+static face_surface_t *surface_alloc(masque_face_conn_t *f, uint32_t surface_id) {
 	if (f->surface_count >= FACE_MAX_SURFACES) return NULL;
 	if (face_surface_lookup(f, surface_id)) return NULL;
 
@@ -71,11 +84,13 @@ void face_var_hash_insert(face_surface_t *s, uint32_t binding_idx) {
 
 /* --- Dispatch --- */
 
-void dispatch_cmd(masque_face_conn_t *f, uint8_t msg_type,
-                  uint16_t surface_id, const uint8_t *payload,
+void dispatch_cmd(masque_face_conn_t *f, uint8_t type, uint8_t sub,
+                  uint32_t surface_id, const uint8_t *payload,
                   uint16_t payload_len) {
-	switch (msg_type) {
-	case MSG_NEW_SURFACE: {
+	switch (type) {
+	case CMD_SURFACE:
+	switch (sub) {
+	case SUB_NEW_SURFACE: {
 		if (payload_len < 5) break;
 		uint8_t has_style = payload[0];
 		uint16_t off = 1;
@@ -88,8 +103,7 @@ void dispatch_cmd(masque_face_conn_t *f, uint8_t msg_type,
 		if (has_style) {
 			if (off + 1 + 4 > payload_len) break;
 			dialect = payload[off++];
-			style_len = (uint32_t)payload[off] | ((uint32_t)payload[off+1] << 8) |
-			            ((uint32_t)payload[off+2] << 16) | ((uint32_t)payload[off+3] << 24);
+			style_len = unpack_u32(payload + off);
 			off += 4;
 			if (off + style_len > payload_len) break;
 			style_content = (const char *)(payload + off);
@@ -98,8 +112,7 @@ void dispatch_cmd(masque_face_conn_t *f, uint8_t msg_type,
 
 		/* Parse widget tree */
 		if (off + 4 > payload_len) break;
-		uint32_t tree_len = (uint32_t)payload[off] | ((uint32_t)payload[off+1] << 8) |
-		                    ((uint32_t)payload[off+2] << 16) | ((uint32_t)payload[off+3] << 24);
+		uint32_t tree_len = unpack_u32(payload + off);
 		off += 4;
 		if (off + tree_len > payload_len) break;
 		const uint8_t *tree = payload + off;
@@ -126,7 +139,7 @@ void dispatch_cmd(masque_face_conn_t *f, uint8_t msg_type,
 		          has_style ? "yes" : "no");
 		break;
 	}
-	case MSG_CLOSE_SURFACE: {
+	case SUB_CLOSE: {
 		face_surface_t *s = face_surface_lookup(f, surface_id);
 		if (s) {
 			log_debug("face: surface %u closed, cleaning up", surface_id);
@@ -149,13 +162,21 @@ void dispatch_cmd(masque_face_conn_t *f, uint8_t msg_type,
 		}
 		break;
 	}
-	case MSG_CLOSE_ACK: {
+	case SUB_CLOSE_ACK: {
 		log_info("face: close ACK for surface %u", surface_id);
 		if (f->on_close_ack)
 			f->on_close_ack(surface_id, f->close_ack_ud);
 		break;
 	}
-	case MSG_FACE_VAR_SET: {
+	default:
+		log_debug("face: unknown CMD_SURFACE sub %d", sub);
+		break;
+	}
+	break;
+
+	case CMD_VAR:
+	switch (sub) {
+	case SUB_VAR_SET: {
 		if (payload_len < 2) break;
 		uint16_t name_len = unpack_u16(payload);
 		if (name_len + 2 > payload_len) break;
@@ -167,7 +188,7 @@ void dispatch_cmd(masque_face_conn_t *f, uint8_t msg_type,
 
 		uint16_t off = 2 + name_len;
 		if (off >= payload_len) break;
-		uint8_t type = payload[off++];
+		uint8_t val_type = payload[off++];
 		const void *val = &payload[off];
 		uint16_t val_len = payload_len - off;
 
@@ -181,7 +202,7 @@ void dispatch_cmd(masque_face_conn_t *f, uint8_t msg_type,
 			if (strcmp(s->bindings[idx].var_name, name) == 0) {
 				if (f->on_var) {
 					f->on_var(surface_id, s->bindings[idx].node_id,
-					          s->bindings[idx].prop_key, type,
+					          s->bindings[idx].prop_key, val_type,
 					          val, val_len, f->var_ud);
 				}
 				return;
@@ -190,7 +211,15 @@ void dispatch_cmd(masque_face_conn_t *f, uint8_t msg_type,
 		}
 		break;
 	}
-	case MSG_FACE_SIGNAL: {
+	default:
+		log_debug("face: unknown CMD_VAR sub %d", sub);
+		break;
+	}
+	break;
+
+	case CMD_SIGNAL:
+	switch (sub) {
+	case SUB_SIGNAL_SEND: {
 		if (payload_len < 2) break;
 		uint16_t name_len = unpack_u16(payload);
 		if (name_len + 2 > payload_len) break;
@@ -202,26 +231,39 @@ void dispatch_cmd(masque_face_conn_t *f, uint8_t msg_type,
 
 		uint16_t off = 2 + name_len;
 		if (off >= payload_len) break;
-		uint8_t type = payload[off++];
+		uint8_t val_type = payload[off++];
 		const void *val = &payload[off];
 		uint16_t val_len = payload_len - off;
 
 		if (f->on_signal)
-			f->on_signal(surface_id, name, type, val, val_len, f->signal_ud);
+			f->on_signal(surface_id, name, val_type, val, val_len, f->signal_ud);
 		break;
 	}
-	case MSG_CONFIG: {
+	default:
+		log_debug("face: unknown CMD_SIGNAL sub %d", sub);
+		break;
+	}
+	break;
+
+	case CMD_CONFIG:
+	switch (sub) {
+	case SUB_CONFIG: {
 		if (payload_len < 5 || !f->on_config) break;
 		uint8_t dialect = payload[0];
-		uint32_t content_len = (uint32_t)payload[1] | ((uint32_t)payload[2] << 8) |
-		                       ((uint32_t)payload[3] << 16) | ((uint32_t)payload[4] << 24);
+		uint32_t content_len = unpack_u32(payload + 1);
 		if (5 + content_len > payload_len) break;
 		const char *content = (const char *)(payload + 5);
 		f->on_config(surface_id, dialect, content, content_len, f->config_ud);
 		break;
 	}
 	default:
-		log_debug("face: unknown cmd type %d", msg_type);
+		log_debug("face: unknown CMD_CONFIG sub %d", sub);
+		break;
+	}
+	break;
+
+	default:
+		log_debug("face: unknown cmd type %d sub %d", type, sub);
 		break;
 	}
 }
@@ -241,13 +283,20 @@ int drain_cmd(masque_face_conn_t *f) {
 			return -1;
 		}
 
-		if (evt->type == IPC_EVENT_MSG && evt->len >= 3) {
+		if (evt->type == IPC_EVENT_MSG && evt->len >= WIRE_HEADER_SIZE) {
 			const uint8_t *p = (const uint8_t *)evt->data;
-			uint8_t msg_type = p[0];
-			uint16_t surface_id = unpack_u16(p + 1);
-			const uint8_t *payload = p + 3;
-			uint16_t payload_len = (uint16_t)(evt->len - 3);
-			dispatch_cmd(f, msg_type, surface_id, payload, payload_len);
+			uint8_t type = p[0];
+			int32_t session_id = unpack_i32(p + 1);
+			int16_t surface_id = unpack_i16(p + 5);
+			uint8_t sub = p[7];
+			uint8_t flags = p[8];
+			int32_t seq = unpack_i32(p + 9);
+			int16_t corr_id = unpack_i16(p + 13);
+			(void)session_id; (void)flags; (void)seq; (void)corr_id;
+			const uint8_t *payload = p + WIRE_HEADER_SIZE;
+			uint16_t payload_len = (uint16_t)(evt->len - WIRE_HEADER_SIZE);
+			dispatch_cmd(f, type, sub, (uint32_t)surface_id,
+			             payload, payload_len);
 		}
 
 		ipc_event_free(evt);

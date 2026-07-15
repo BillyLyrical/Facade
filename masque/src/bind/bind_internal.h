@@ -86,13 +86,20 @@ struct masque_bind {
 
 /* --- Pack/unpack (bind.c) --- */
 void     bind_pack_u16(uint8_t *buf, uint16_t val);
+void     bind_pack_u32(uint8_t *buf, uint32_t val);
 uint16_t bind_unpack_u16(const uint8_t *buf);
 uint32_t bind_unpack_u32(const uint8_t *buf);
+void     bind_pack_i16(uint8_t *buf, int16_t val);
+void     bind_pack_i32(uint8_t *buf, int32_t val);
+int16_t  bind_unpack_i16(const uint8_t *buf);
+int32_t  bind_unpack_i32(const uint8_t *buf);
 size_t   bind_value_size(uint8_t type, const void *val);
 void     bind_pack_value(uint8_t *buf, uint8_t type, const void *val);
 
 /* --- Message builder (bind.c) --- */
-uint8_t *bind_build_msg(uint8_t msg_type, uint16_t surface_id,
+uint8_t *bind_build_msg(uint8_t type, uint8_t sub, int32_t session,
+                        int16_t surface, uint8_t flags,
+                        int32_t seq, int16_t corr_id,
                         const void *extra, uint16_t extra_len,
                         uint32_t *out_len);
 int      bind_append_str(uint8_t **buf, uint32_t *len, const char *s);
@@ -101,11 +108,11 @@ int      bind_append_value(uint8_t **buf, uint32_t *len,
                            uint8_t type, const void *val);
 
 /* --- Send (bind.c) --- */
-int      bind_send_to_face(masque_bind_t *b, uint8_t msg_type,
-                           const char *name, uint8_t type, const void *val);
+int      bind_send_to_face(masque_bind_t *b, uint8_t type, uint8_t sub,
+                           const char *name, uint8_t val_type, const void *val);
 int      bind_send_to_surface(masque_bind_t *b, uint16_t surface_id,
-                              uint8_t msg_type, const char *name,
-                              uint8_t type, const void *val);
+                              uint8_t type, uint8_t sub, const char *name,
+                              uint8_t val_type, const void *val);
 
 /* --- Var cache (bind.c) — per-surface --- */
 void     bind_var_cache_update(bind_surface_t *s, const char *name,

@@ -209,7 +209,7 @@ int masqued_handle_hello(masqued_t *m, int handle,
 	log_info("HELLO: session %u app='%s' identity='%s' admin=%d pid=%d",
 	         s->id, s->app_name, s->app_identity, s->is_admin, s->app_pid);
 
-	msg_buf_t msg = msg_begin(MSG_OK_GET_READY, 0);
+	msg_buf_t msg = msg_begin(CMD_OK, SUB_OK_HELLO, 0, 0, 0, 0, 0);
 	msg_append_u32(&msg, s->id);
 	return msg_send(m->bind_srv, handle, &msg);
 }
@@ -268,7 +268,7 @@ int masqued_handle_register(masqued_t *m, int handle,
 	if (!face_find(m, face_type)) {
 		if (masque_spawn_face(m, s, surf) < 0) {
 			log_error("REGISTER: failed to spawn FACE");
-			msg_buf_t err = msg_begin(MSG_ERROR, 0);
+			msg_buf_t err = msg_begin(CMD_OK, SUB_ERROR, 0, 0, 0, 0, 0);
 			msg_append_str(&err, "failed to spawn facade");
 			msg_send(m->bind_srv, handle, &err);
 			surface_free(surf);
@@ -306,9 +306,9 @@ int masqued_handle_quit(masqued_t *m, int handle) {
 		if (surf->face_idx != UINT32_MAX && surf->face_idx < m->face_count) {
 			masque_face_t *f = &m->faces[surf->face_idx];
 			if (f->face_pid > 0 && surf->id > 0) {
-				msg_buf_t msg = msg_begin(MSG_CLOSE_SURFACE, surf->id);
+				msg_buf_t msg = msg_begin(CMD_SURFACE, SUB_CLOSE, 0, (int16_t)surf->id, 0, 0, 0);
 				msg_send(m->face_srv, f->face_handle, &msg);
-				log_debug("QUIT: sent CLOSE_SURFACE %u to FACE pid=%d", surf->id, f->face_pid);
+				log_debug("QUIT: sent CLOSE %u to FACE pid=%d", surf->id, f->face_pid);
 			}
 
 			if (f->ref_count > 0) f->ref_count--;
@@ -347,9 +347,9 @@ int masqued_handle_disconnect(masqued_t *m, int handle) {
 		if (surf->face_idx != UINT32_MAX && surf->face_idx < m->face_count) {
 			masque_face_t *f = &m->faces[surf->face_idx];
 			if (f->face_pid > 0 && surf->id > 0) {
-				msg_buf_t msg = msg_begin(MSG_CLOSE_SURFACE, surf->id);
+				msg_buf_t msg = msg_begin(CMD_SURFACE, SUB_CLOSE, 0, (int16_t)surf->id, 0, 0, 0);
 				msg_send(m->face_srv, f->face_handle, &msg);
-				log_debug("DISCONNECT: sent CLOSE_SURFACE %u to FACE pid=%d", surf->id, f->face_pid);
+				log_debug("DISCONNECT: sent CLOSE %u to FACE pid=%d", surf->id, f->face_pid);
 			}
 
 			if (f->ref_count > 0) f->ref_count--;
@@ -391,7 +391,7 @@ int masqued_handle_close_surface(masqued_t *m, int handle,
 	if (surf->face_idx != UINT32_MAX && surf->face_idx < m->face_count) {
 		masque_face_t *f = &m->faces[surf->face_idx];
 		if (f->face_pid > 0) {
-			msg_buf_t msg = msg_begin(MSG_CLOSE_SURFACE, surf->id);
+			msg_buf_t msg = msg_begin(CMD_SURFACE, SUB_CLOSE, 0, (int16_t)surf->id, 0, 0, 0);
 			msg_send(m->face_srv, f->face_handle, &msg);
 		}
 
@@ -407,5 +407,23 @@ int masqued_handle_close_surface(masqued_t *m, int handle,
 	}
 
 	surface_free(surf);
+	return 0;
+}
+
+/* --- SEND_BLUEPRINT handler (stub) --- */
+
+int masqued_handle_send_blueprint(masqued_t *m, int handle,
+                                   const uint8_t *payload, uint16_t len) {
+	(void)m; (void)handle; (void)payload; (void)len;
+	log_warn("SEND_BLUEPRINT: not yet implemented");
+	return 0;
+}
+
+/* --- USE_BLUEPRINT handler (stub) --- */
+
+int masqued_handle_use_blueprint(masqued_t *m, int handle,
+                                  const uint8_t *payload, uint16_t len) {
+	(void)m; (void)handle; (void)payload; (void)len;
+	log_warn("USE_BLUEPRINT: not yet implemented");
 	return 0;
 }

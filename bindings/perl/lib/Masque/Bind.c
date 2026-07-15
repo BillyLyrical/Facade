@@ -104,13 +104,14 @@ static void ack_trampoline(masque_bind_t *b, int ok,
     FREETMPS; LEAVE;
 }
 
-static void state_trampoline(masque_bind_t *b, uint8_t msg_type,
+static void state_trampoline(masque_bind_t *b, uint8_t type, uint8_t sub,
                              const uint8_t *payload, uint16_t len, void *ud) {
     PerlCallbacks *cb = get_cb(b);
     if (!cb || !cb->state_cb) return;
     dSP; ENTER; SAVETMPS;
     PUSHMARK(SP);
-    XPUSHs(sv_2mortal(newSViv(msg_type)));
+    XPUSHs(sv_2mortal(newSViv(type)));
+    XPUSHs(sv_2mortal(newSViv(sub)));
     if (payload && len > 0)
         XPUSHs(sv_2mortal(newSVpvn((const char *)payload, len)));
     else

@@ -17,6 +17,14 @@ static void pack_u32(uint8_t *buf, uint32_t val) {
 	buf[3] = (uint8_t)((val >> 24) & 0xFF);
 }
 
+static void pack_i16(uint8_t *buf, int16_t val) {
+	pack_u16(buf, (uint16_t)val);
+}
+
+static void pack_i32(uint8_t *buf, int32_t val) {
+	pack_u32(buf, (uint32_t)val);
+}
+
 static size_t value_size(uint8_t type, const void *val) {
 	switch (type) {
 	case TAG_INT:    return 8;
@@ -90,16 +98,23 @@ static int append_value(uint8_t **buf, uint32_t *len,
 	return 0;
 }
 
-static uint8_t *build_msg(uint8_t msg_type, uint16_t surface_id,
-                           const void *extra, uint16_t extra_len,
-                           uint32_t *out_len) {
-	uint32_t len = 1 + 2 + extra_len;
+static uint8_t *build_msg(uint8_t type, uint8_t sub, int32_t session,
+                          int16_t surface, uint8_t flags,
+                          int32_t seq, int16_t corr_id,
+                          const void *extra, uint16_t extra_len,
+                          uint32_t *out_len) {
+	uint32_t len = WIRE_HEADER_SIZE + extra_len;
 	uint8_t *buf = malloc(len);
 	if (!buf) { *out_len = 0; return NULL; }
-	buf[0] = msg_type;
-	pack_u16(buf + 1, surface_id);
+	buf[0] = type;
+	pack_i32(buf + 1, session);
+	pack_i16(buf + 5, surface);
+	buf[7] = sub;
+	buf[8] = flags;
+	pack_i32(buf + 9, seq);
+	pack_i16(buf + 13, corr_id);
 	if (extra && extra_len > 0)
-		memcpy(buf + 3, extra, extra_len);
+		memcpy(buf + WIRE_HEADER_SIZE, extra, extra_len);
 	*out_len = len;
 	return buf;
 }
@@ -173,7 +188,7 @@ int masque_face_hello(masque_face_conn_t *f, const char *listen_uri) {
 	}
 
 	uint32_t msg_len = 0;
-	uint8_t *msg = build_msg(MSG_FACE_HELLO, 0, extra, extra_len, &msg_len);
+	uint8_t *msg = build_msg(CMD_FACE, SUB_FACE_HELLO, 0, 0, 0, 0, 0, extra, extra_len, &msg_len);
 	free(extra);
 	if (!msg) return MASQUE_FACE_ERR_NOMEM;
 
@@ -190,7 +205,7 @@ int masque_face_ready(masque_face_conn_t *f, uint16_t surface_id) {
 	if (!f || !f->conn) return MASQUE_FACE_ERR_CONN;
 
 	uint32_t msg_len = 0;
-	uint8_t *msg = build_msg(MSG_FACE_READY, surface_id, NULL, 0, &msg_len);
+	uint8_t *msg = build_msg(CMD_FACE, SUB_FACE_READY, 0, (int16_t)surface_id, 0, 0, 0, NULL, 0, &msg_len);
 	if (!msg) return MASQUE_FACE_ERR_NOMEM;
 
 	pthread_mutex_lock(&f->send_lock);
@@ -204,7 +219,7 @@ int masque_face_close(masque_face_conn_t *f, uint16_t surface_id) {
 	if (!f || !f->conn) return MASQUE_FACE_ERR_CONN;
 
 	uint32_t msg_len = 0;
-	uint8_t *msg = build_msg(MSG_CLOSE_SURFACE, surface_id, NULL, 0, &msg_len);
+	uint8_t *msg = build_msg(CMD_SURFACE, SUB_CLOSE, 0, (int16_t)surface_id, 0, 0, 0, NULL, 0, &msg_len);
 	if (!msg) return MASQUE_FACE_ERR_NOMEM;
 
 	pthread_mutex_lock(&f->send_lock);
@@ -368,22 +383,22 @@ int masque_face_on_close_ack(masque_face_conn_t *f,
 
 /* --- Send --- */
 
-static int send_to_masqued(masque_face_conn_t *f, uint8_t msg_type,
+static int send_to_masqued(masque_face_conn_t *f, uint8_t type, uint8_t sub,
                             uint16_t surface_id, const char *name,
-                            uint8_t type, const void *val) {
+                            uint8_t val_type, const void *val) {
 	if (!f || !f->conn) return MASQUE_FACE_ERR_CONN;
 
 	uint32_t extra_len = 0;
 	uint8_t *extra = NULL;
 
 	if (append_str(&extra, &extra_len, name) < 0) { free(extra); return MASQUE_FACE_ERR_NOMEM; }
-	if (append_u8(&extra, &extra_len, type) < 0) { free(extra); return MASQUE_FACE_ERR_NOMEM; }
-	if (val && type != 0) {
-		if (append_value(&extra, &extra_len, type, val) < 0) { free(extra); return MASQUE_FACE_ERR_NOMEM; }
+	if (append_u8(&extra, &extra_len, val_type) < 0) { free(extra); return MASQUE_FACE_ERR_NOMEM; }
+	if (val && val_type != 0) {
+		if (append_value(&extra, &extra_len, val_type, val) < 0) { free(extra); return MASQUE_FACE_ERR_NOMEM; }
 	}
 
 	uint32_t msg_len = 0;
-	uint8_t *msg = build_msg(msg_type, surface_id, extra, extra_len, &msg_len);
+	uint8_t *msg = build_msg(type, sub, 0, (int16_t)surface_id, 0, 0, 0, extra, extra_len, &msg_len);
 	free(extra);
 	if (!msg) return MASQUE_FACE_ERR_NOMEM;
 
@@ -394,9 +409,9 @@ static int send_to_masqued(masque_face_conn_t *f, uint8_t msg_type,
 	return rc == 0 ? 0 : MASQUE_FACE_ERR_SEND;
 }
 
-static int send_to_apps(masque_face_conn_t *f, uint8_t msg_type,
+static int send_to_apps(masque_face_conn_t *f, uint8_t type, uint8_t sub,
                          uint16_t surface_id, const char *name,
-                         uint8_t type, const void *val) {
+                         uint8_t val_type, const void *val) {
 	if (!f || !f->app_srv || f->app_count == 0) {
 		log_info("SEND_TO_APPS: no apps connected (srv=%p count=%d)",
 		         (void*)f, f ? f->app_count : 0);
@@ -407,13 +422,13 @@ static int send_to_apps(masque_face_conn_t *f, uint8_t msg_type,
 	uint8_t *extra = NULL;
 
 	if (append_str(&extra, &extra_len, name) < 0) { free(extra); return MASQUE_FACE_ERR_NOMEM; }
-	if (append_u8(&extra, &extra_len, type) < 0) { free(extra); return MASQUE_FACE_ERR_NOMEM; }
-	if (val && type != 0) {
-		if (append_value(&extra, &extra_len, type, val) < 0) { free(extra); return MASQUE_FACE_ERR_NOMEM; }
+	if (append_u8(&extra, &extra_len, val_type) < 0) { free(extra); return MASQUE_FACE_ERR_NOMEM; }
+	if (val && val_type != 0) {
+		if (append_value(&extra, &extra_len, val_type, val) < 0) { free(extra); return MASQUE_FACE_ERR_NOMEM; }
 	}
 
 	uint32_t msg_len = 0;
-	uint8_t *msg = build_msg(msg_type, surface_id, extra, extra_len, &msg_len);
+	uint8_t *msg = build_msg(type, sub, 0, (int16_t)surface_id, 0, 0, 0, extra, extra_len, &msg_len);
 	free(extra);
 	if (!msg) return MASQUE_FACE_ERR_NOMEM;
 
@@ -430,13 +445,13 @@ static int send_to_apps(masque_face_conn_t *f, uint8_t msg_type,
 
 int masque_face_send_var(masque_face_conn_t *f, uint16_t surface_id,
                          const char *name, uint8_t type, const void *val) {
-	return send_to_apps(f, MSG_FACE_VAR, surface_id, name, type, val);
+	return send_to_apps(f, CMD_FACE, SUB_FACE_VAR, surface_id, name, type, val);
 }
 
 int masque_face_send_signal(masque_face_conn_t *f, uint16_t surface_id,
-                            const char *name, uint8_t type, const void *val) {
+                             const char *name, uint8_t type, const void *val) {
 	log_info("SIGNAL_OUT: face sending signal='%s' type=%d to %d apps", name, type, f ? f->app_count : 0);
-	return send_to_apps(f, MSG_FACE_SIGNAL, surface_id, name, type, val);
+	return send_to_apps(f, CMD_FACE, SUB_FACE_SIGNAL, surface_id, name, type, val);
 }
 
 int masque_face_send_var_string(masque_face_conn_t *f, uint16_t surface_id,

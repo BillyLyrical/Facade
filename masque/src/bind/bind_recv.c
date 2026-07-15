@@ -1,5 +1,5 @@
 /* bind_recv.c */
-/* Message dispatch: recv_one, signal/var handlers, MSG_RECONNECT */
+/* Message dispatch: recv_one, signal/var handlers, OK_SURFACE reconnect */
 
 #include "bind_internal.h"
 #include "../log.h"
@@ -147,39 +147,43 @@ int bind_recv_one(masque_bind_t *b, ipc_client_t *src) {
 		return MASQUE_BIND_ERR_RECV;
 	}
 
-	if (evt->type != IPC_EVENT_MSG || evt->len < 3) {
+	if (evt->type != IPC_EVENT_MSG || evt->len < WIRE_HEADER_SIZE) {
 		ipc_event_free(evt);
 		return 0;
 	}
 
 	const uint8_t *p = (const uint8_t *)evt->data;
-	uint8_t msg_type = p[0];
-	uint16_t msg_surface_id = bind_unpack_u16(p + 1);
-	const uint8_t *payload = p + 3;
-	uint16_t payload_len = (uint16_t)(evt->len - 3);
+	uint8_t type = p[0];
+	int32_t session_id = bind_unpack_i32(p + 1);
+	int16_t surface_id = bind_unpack_i16(p + 5);
+	uint8_t sub = p[7];
+	uint8_t flags = p[8];
+	int32_t seq = bind_unpack_i32(p + 9);
+	int16_t corr_id = bind_unpack_i16(p + 13);
+	(void)session_id; (void)flags; (void)seq; (void)corr_id;
+	const uint8_t *payload = p + WIRE_HEADER_SIZE;
+	uint16_t payload_len = (uint16_t)(evt->len - WIRE_HEADER_SIZE);
+	uint32_t wire_surface = (uint32_t)(surface_id > 0 ? surface_id : -surface_id);
 
 	int result = 0;
 
 	if (src == b->conn) {
 		/* Messages from MASQUED */
-		switch (msg_type) {
-		case MSG_OK_GET_READY:
+		switch (type) {
+		case CMD_OK:
+		switch (sub) {
+		case SUB_OK_HELLO:
 			if (payload_len >= 4) {
 				b->session_id = bind_unpack_u32(payload);
 				b->state = BIND_WAITING_READY;
-				log_debug("bind: OK_GET_READY, session=%u", b->session_id);
+				log_debug("bind: OK_HELLO, session=%u", b->session_id);
 			}
 			break;
-		case MSG_OK_SURFACE:
-			result = auto_connect_face(b, msg_surface_id, payload, payload_len);
-			break;
-		case MSG_FACE_CRASHED:
-			b->state = BIND_DEAD;
-			if (b->on_face_crashed)
-				b->on_face_crashed(b, b->face_crashed_ud);
-			log_warn("bind: FACE disconnected");
-			break;
-		case MSG_RECONNECT: {
+		case SUB_OK_SURFACE: {
+			/* OK_SURFACE: first connect or reconnect (hot reload) */
+			bind_surface_t *existing = bind_surface_find(b, wire_surface);
+			if (existing && existing->face_conn) {
+				/* Reconnect: close old, open new */
 				uint16_t uri_len = bind_unpack_u16(payload);
 				if (uri_len + 2 > payload_len) break;
 				char *uri = malloc(uri_len + 1);
@@ -187,34 +191,79 @@ int bind_recv_one(masque_bind_t *b, ipc_client_t *src) {
 				memcpy(uri, payload + 2, uri_len);
 				uri[uri_len] = '\0';
 
-				log_info("bind: MSG_RECONNECT surface=%u uri='%s'", msg_surface_id, uri);
+				log_info("bind: OK_SURFACE reconnect surface=%u uri='%s'", wire_surface, uri);
 
 				ipc_client_t *new_conn = ipc_client_connect(uri);
 				free(uri);
 				if (!new_conn) {
-					log_error("bind: RECONNECT failed to connect");
+					log_error("bind: reconnect failed to connect");
 					result = MASQUE_BIND_ERR_CONN;
 					break;
 				}
 
 				pthread_mutex_lock(&b->send_lock);
-				bind_surface_t *s = bind_surface_find(b, msg_surface_id);
-				if (s) {
-					if (s->face_conn) ipc_client_destroy(s->face_conn);
-					s->face_conn = new_conn;
-				} else {
-					bind_surface_add(b, msg_surface_id, new_conn);
-				}
+				if (existing->face_conn) ipc_client_destroy(existing->face_conn);
+				existing->face_conn = new_conn;
 				pthread_mutex_unlock(&b->send_lock);
 
-				/* Replay only this surface's var cache */
-				s = bind_surface_find(b, msg_surface_id);
-				if (s) bind_var_cache_replay(s);
+				/* Replay var cache */
+				bind_var_cache_replay(existing);
 
-				log_info("bind: RECONNECT complete for surface %u", msg_surface_id);
+				log_info("bind: reconnect complete for surface %u", wire_surface);
+			} else {
+				/* First connect */
+				result = auto_connect_face(b, wire_surface, payload, payload_len);
 			}
 			break;
-		case MSG_CMD_ACK:
+		}
+		case SUB_FACE_CRASHED:
+			b->state = BIND_DEAD;
+			if (b->on_face_crashed)
+				b->on_face_crashed(b, b->face_crashed_ud);
+			log_warn("bind: FACE disconnected");
+			break;
+		case SUB_ERROR:
+			if (payload_len >= 2) {
+				uint16_t msg_len = bind_unpack_u16(payload);
+				if (msg_len > 0 && msg_len + 2 <= payload_len) {
+					char err[256];
+					if (msg_len >= sizeof(err)) msg_len = sizeof(err) - 1;
+					memcpy(err, payload + 2, msg_len);
+					err[msg_len] = '\0';
+					log_error("bind: ERROR from masqued: %s", err);
+				}
+			}
+			result = MASQUE_BIND_ERR_PROTO;
+			break;
+		default:
+			log_debug("bind: unknown CMD_OK sub %d", sub);
+			break;
+		}
+		break;
+
+		case CMD_FACE:
+		switch (sub) {
+		case SUB_FACE_SIGNAL:
+			dispatch_signal(b, wire_surface, payload, payload_len);
+			break;
+		case SUB_FACE_VAR:
+			dispatch_var(b, wire_surface, payload, payload_len);
+			break;
+		case SUB_FACE_CRASHED:
+			b->state = BIND_DEAD;
+			if (b->on_face_crashed)
+				b->on_face_crashed(b, b->face_crashed_ud);
+			log_warn("bind: FACE disconnected");
+			break;
+		default:
+			log_debug("bind: unknown CMD_FACE sub %d from masqued", sub);
+			break;
+		}
+		break;
+
+		case CMD_STATE:
+		switch (sub) {
+		case SUB_STATE_ACK:
 			if (b->on_ack && payload_len >= 1) {
 				int ok = payload[0];
 				const char *msg = "";
@@ -231,40 +280,44 @@ int bind_recv_one(masque_bind_t *b, ipc_client_t *src) {
 				b->on_ack(b, ok, msg, b->ack_ud);
 			}
 			break;
-		case MSG_STATE_BLUEPRINTS:
-		case MSG_STATE_FACADES:
-		case MSG_STATE_LOGICS:
-		case MSG_STATE_PREFS:
-		case MSG_STATE_LANGUAGES:
-		case MSG_STATE_TRANSLATIONS:
+		case SUB_STATE_BLUEPRINTS:
+		case SUB_STATE_FACADES:
+		case SUB_STATE_LOGICS:
+		case SUB_STATE_PREFS:
+		case SUB_STATE_LANGUAGES:
+		case SUB_STATE_TRANSLATIONS:
 			if (b->on_state)
-				b->on_state(b, msg_type, payload, payload_len, b->state_ud);
+				b->on_state(b, type, sub, payload, payload_len, b->state_ud);
 			break;
-		case MSG_ERROR:
-			if (payload_len >= 2) {
-				uint16_t msg_len = bind_unpack_u16(payload);
-				if (msg_len > 0 && msg_len + 2 <= payload_len) {
-					char err[256];
-					if (msg_len >= sizeof(err)) msg_len = sizeof(err) - 1;
-					memcpy(err, payload + 2, msg_len);
-					err[msg_len] = '\0';
-					log_error("bind: ERROR from masqued: %s", err);
-				}
-			}
-			result = MASQUE_BIND_ERR_PROTO;
+		default:
+			log_debug("bind: unknown CMD_STATE sub %d", sub);
+			break;
+		}
+		break;
+
+		default:
+			log_debug("bind: unknown msg type %d sub %d from masqued", type, sub);
 			break;
 		}
 	} else {
 		/* Messages from FACE */
-		switch (msg_type) {
-		case MSG_FACE_SIGNAL:
-			dispatch_signal(b, msg_surface_id, payload, payload_len);
+		switch (type) {
+		case CMD_FACE:
+		switch (sub) {
+		case SUB_FACE_SIGNAL:
+			dispatch_signal(b, wire_surface, payload, payload_len);
 			break;
-		case MSG_FACE_VAR:
-			dispatch_var(b, msg_surface_id, payload, payload_len);
+		case SUB_FACE_VAR:
+			dispatch_var(b, wire_surface, payload, payload_len);
 			break;
 		default:
-			log_debug("bind: unknown FACE msg type %d", msg_type);
+			log_debug("bind: unknown CMD_FACE sub %d from face", sub);
+			break;
+		}
+		break;
+
+		default:
+			log_debug("bind: unknown msg type %d sub %d from face", type, sub);
 			break;
 		}
 	}

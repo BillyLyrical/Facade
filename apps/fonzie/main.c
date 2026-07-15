@@ -903,10 +903,10 @@ static void handle_state_fonts(const uint8_t *payload, uint16_t len) {
 		masque_bind_send_var_string(bind, "status", "font assignments loaded");
 }
 
-static void on_state(masque_bind_t *b, uint8_t msg_type,
+static void on_state(masque_bind_t *b, uint8_t type, uint8_t sub,
                      const uint8_t *payload, uint16_t len, void *ud) {
 	(void)b; (void)ud;
-	if (msg_type == MSG_STATE_FONTS)
+	if (type == CMD_STATE && sub == SUB_STATE_FONTS)
 		handle_state_fonts(payload, len);
 }
 

@@ -300,7 +300,7 @@ static int parse_node(staged_tree_t *tree, const uint8_t *data,
 
 /* --- Public: parse tree and fire callbacks --- */
 
-int face_parse_tree(masque_face_conn_t *f, uint16_t surface_id,
+int face_parse_tree(masque_face_conn_t *f, uint32_t surface_id,
                     const uint8_t *data, uint32_t len) {
 	if (!f || !data || len < 4) return MASQUE_FACE_ERR_TREE;
 

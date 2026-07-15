@@ -188,15 +188,16 @@ static void handle_state_translations(const uint8_t *payload, uint16_t len) {
 	if (g_surface_id && bind) masque_bind_send_var_string(bind, "trans_list", options);
 }
 
-static void on_state(masque_bind_t *b, uint8_t msg_type,
+static void on_state(masque_bind_t *b, uint8_t type, uint8_t sub,
                      const uint8_t *payload, uint16_t len, void *ud) {
 	(void)b; (void)ud;
-	switch (msg_type) {
-	case MSG_STATE_BLUEPRINTS:   handle_state_blueprints(payload, len);   break;
-	case MSG_STATE_FACADES:      handle_state_facades(payload, len);      break;
-	case MSG_STATE_LOGICS:       handle_state_logics(payload, len);       break;
-	case MSG_STATE_LANGUAGES:    handle_state_languages(payload, len);    break;
-	case MSG_STATE_TRANSLATIONS: handle_state_translations(payload, len); break;
+	if (type != CMD_STATE) return;
+	switch (sub) {
+	case SUB_STATE_BLUEPRINTS:   handle_state_blueprints(payload, len);   break;
+	case SUB_STATE_FACADES:      handle_state_facades(payload, len);      break;
+	case SUB_STATE_LOGICS:       handle_state_logics(payload, len);       break;
+	case SUB_STATE_LANGUAGES:    handle_state_languages(payload, len);    break;
+	case SUB_STATE_TRANSLATIONS: handle_state_translations(payload, len); break;
 	default: break;
 	}
 }

@@ -35,15 +35,38 @@ uint32_t unpack_u32(const uint8_t *buf) {
 	       ((uint32_t)buf[2] << 16) | ((uint32_t)buf[3] << 24);
 }
 
+void pack_i16(uint8_t *buf, int16_t val) {
+	pack_u16(buf, (uint16_t)val);
+}
+
+void pack_i32(uint8_t *buf, int32_t val) {
+	pack_u32(buf, (uint32_t)val);
+}
+
+int16_t unpack_i16(const uint8_t *buf) {
+	return (int16_t)unpack_u16(buf);
+}
+
+int32_t unpack_i32(const uint8_t *buf) {
+	return (int32_t)unpack_u32(buf);
+}
+
 /* --- Message builder --- */
 
-msg_buf_t msg_begin(uint8_t msg_type, uint16_t surface_id) {
+msg_buf_t msg_begin(uint8_t type, uint8_t sub, int32_t session,
+                    int16_t surface, uint8_t flags,
+                    int32_t seq, int16_t corr_id) {
 	msg_buf_t m = {0};
-	m.len = 1 + 2; /* type + surface_id */
+	m.len = WIRE_HEADER_SIZE;
 	m.data = malloc(m.len);
 	if (m.data) {
-		m.data[0] = msg_type;
-		pack_u16(m.data + 1, surface_id);
+		m.data[0] = type;
+		pack_i32(m.data + 1, session);
+		pack_i16(m.data + 5, surface);
+		m.data[7] = sub;
+		m.data[8] = flags;
+		pack_i32(m.data + 9, seq);
+		pack_i16(m.data + 13, corr_id);
 	}
 	return m;
 }
@@ -295,44 +318,80 @@ int masqued_poll(masqued_t *m, int timeout_ms) {
 			case IPC_EVENT_MSG: {
 				const uint8_t *p = (const uint8_t *)evt->data;
 				uint16_t plen = (uint16_t)evt->len;
-				if (plen < 3) break;
-				uint8_t msg_type = p[0];
-				/* uint16_t surface_id = unpack_u16(p + 1); */
-				const uint8_t *payload = p + 3;
-				uint16_t payload_len = plen - 3;
+				if (plen < WIRE_HEADER_SIZE) break;
+				uint8_t type = p[0];
+				int32_t session_id = unpack_i32(p + 1);
+				int16_t surface_id = unpack_i16(p + 5);
+				uint8_t sub = p[7];
+				uint8_t flags = p[8];
+				int32_t seq = unpack_i32(p + 9);
+				int16_t corr_id = unpack_i16(p + 13);
+				(void)session_id; (void)flags; (void)seq; (void)corr_id;
+				const uint8_t *payload = p + WIRE_HEADER_SIZE;
+				uint16_t payload_len = plen - WIRE_HEADER_SIZE;
 
-				switch (msg_type) {
-				case MSG_HELLO:
+				switch (type) {
+				case CMD_SYSTEM:
+				switch (sub) {
+				case SUB_HELLO:
 					masqued_handle_hello(m, evt->client_handle,
 					                      payload, payload_len);
 					break;
-				case MSG_REGISTER:
+				case SUB_QUIT:
+					masqued_handle_quit(m, evt->client_handle);
+					break;
+				case SUB_SHUTDOWN:
+					log_info("SHUTDOWN: requested by client %d", evt->client_handle);
+					g_running = 0;
+					break;
+				default:
+					log_warn("BIND: unknown CMD_SYSTEM sub %d", sub);
+					break;
+				}
+				break;
+
+				case CMD_BLUEPRINT:
+				switch (sub) {
+				case SUB_SEND_BLUEPRINT:
+					masqued_handle_send_blueprint(m, evt->client_handle,
+					                              payload, payload_len);
+					break;
+				case SUB_USE_BLUEPRINT:
+					masqued_handle_use_blueprint(m, evt->client_handle,
+					                             payload, payload_len);
+					break;
+				default:
+					log_warn("BIND: unknown CMD_BLUEPRINT sub %d", sub);
+					break;
+				}
+				break;
+
+				case CMD_SURFACE:
+				switch (sub) {
+				case SUB_REGISTER:
 					masqued_handle_register(m, evt->client_handle,
 					                         payload, payload_len);
 					break;
-				case MSG_QUIT:
-					masqued_handle_quit(m, evt->client_handle);
-					break;
-				case MSG_CLOSE_SURFACE: {
-					uint16_t close_sid = unpack_u16(p + 1);
+				case SUB_CLOSE: {
+					uint16_t close_sid = (uint16_t)(surface_id > 0 ? surface_id : -surface_id);
 					masqued_handle_close_surface(m, evt->client_handle,
 					                             close_sid);
 					break;
 				}
-				case MSG_SHUTDOWN:
-					log_info("SHUTDOWN: requested by client %d", evt->client_handle);
-					g_running = 0;
+				default:
+					log_warn("BIND: unknown CMD_SURFACE sub %d", sub);
 					break;
-			default:
-				if ((msg_type >= MSG_CMD_ADD_BLUEPRINT &&
-				     msg_type <= MSG_CMD_SWITCH_FACADE) ||
-				    (msg_type >= MSG_STATE_BLUEPRINTS &&
-				     msg_type <= MSG_STATE_TRANSLATIONS)) {
-					admin_handle(m, evt->client_handle,
-					                      msg_type, payload, payload_len);
-				} else {
-					log_warn("BIND: unknown msg type %d", msg_type);
 				}
+				break;
+
+				case CMD_ADMIN:
+				case CMD_STATE:
+					admin_handle(m, evt->client_handle,
+					             type, sub, payload, payload_len);
+					break;
+
+				default:
+					log_warn("BIND: unknown msg type %d sub %d", type, sub);
 					break;
 				}
 			}
@@ -356,30 +415,50 @@ int masqued_poll(masqued_t *m, int timeout_ms) {
 			case IPC_EVENT_MSG: {
 				const uint8_t *p = (const uint8_t *)evt->data;
 				uint16_t plen = (uint16_t)evt->len;
-				if (plen < 3) break;
-				uint8_t msg_type = p[0];
-				const uint8_t *payload = p + 3;
-				uint16_t payload_len = plen - 3;
+				if (plen < WIRE_HEADER_SIZE) break;
+				uint8_t type = p[0];
+				int32_t session_id = unpack_i32(p + 1);
+				int16_t surface_id = unpack_i16(p + 5);
+				uint8_t sub = p[7];
+				(void)session_id;
+				const uint8_t *payload = p + WIRE_HEADER_SIZE;
+				uint16_t payload_len = plen - WIRE_HEADER_SIZE;
 
-				switch (msg_type) {
-				case MSG_FACE_HELLO:
+				switch (type) {
+				case CMD_FACE:
+				switch (sub) {
+				case SUB_FACE_HELLO:
 					masqued_handle_face_hello(m, evt->client_handle,
 					                          payload, payload_len);
 					break;
-				case MSG_FACE_READY: {
-					uint16_t msg_sid = unpack_u16(p + 1);
+				case SUB_FACE_READY: {
+					uint16_t msg_sid = (uint16_t)(surface_id > 0 ? surface_id : -surface_id);
 					masqued_handle_face_ready(m, evt->client_handle,
 					                          msg_sid);
 					break;
 				}
-				case MSG_CLOSE_SURFACE: {
-					uint16_t msg_sid = unpack_u16(p + 1);
-					log_info("FACE: CLOSE_SURFACE from handle=%d surface=%u", evt->client_handle, msg_sid);
+				default:
+					log_warn("FACE: unknown CMD_FACE sub %d", sub);
+					break;
+				}
+				break;
+
+				case CMD_SURFACE:
+				switch (sub) {
+				case SUB_CLOSE: {
+					uint16_t msg_sid = (uint16_t)(surface_id > 0 ? surface_id : -surface_id);
+					log_info("FACE: CLOSE from handle=%d surface=%u", evt->client_handle, msg_sid);
 					masqued_handle_face_close(m, evt->client_handle, msg_sid);
 					break;
 				}
-			default:
-					log_warn("FACE: unknown msg type %d", msg_type);
+				default:
+					log_warn("FACE: unknown CMD_SURFACE sub %d", sub);
+					break;
+				}
+				break;
+
+				default:
+					log_warn("FACE: unknown msg type %d sub %d", type, sub);
 					break;
 				}
 			}
@@ -404,24 +483,36 @@ int masqued_poll(masqued_t *m, int timeout_ms) {
 			case IPC_EVENT_MSG: {
 				const uint8_t *p = (const uint8_t *)evt->data;
 				uint16_t plen = (uint16_t)evt->len;
-				if (plen < 3) break;
-				uint8_t msg_type = p[0];
-				const uint8_t *payload = p + 3;
-				uint16_t payload_len = plen - 3;
+				if (plen < WIRE_HEADER_SIZE) break;
+				uint8_t type = p[0];
+				int32_t session_id = unpack_i32(p + 1);
+				int16_t surface_id = unpack_i16(p + 5);
+				uint8_t sub = p[7];
+				(void)session_id;
+				const uint8_t *payload = p + WIRE_HEADER_SIZE;
+				uint16_t payload_len = plen - WIRE_HEADER_SIZE;
 
-				switch (msg_type) {
-				case MSG_FACE_HELLO:
+				switch (type) {
+				case CMD_FACE:
+				switch (sub) {
+				case SUB_FACE_HELLO:
 					masqued_handle_face_hello(m, evt->client_handle,
 					                          payload, payload_len);
 					break;
-				case MSG_FACE_READY: {
-					uint16_t msg_sid = unpack_u16(p + 1);
+				case SUB_FACE_READY: {
+					uint16_t msg_sid = (uint16_t)(surface_id > 0 ? surface_id : -surface_id);
 					masqued_handle_face_ready(m, evt->client_handle,
 					                          msg_sid);
 					break;
 				}
 				default:
-					log_warn("QUIC: unknown msg type %d", msg_type);
+					log_warn("QUIC: unknown CMD_FACE sub %d", sub);
+					break;
+				}
+				break;
+
+				default:
+					log_warn("QUIC: unknown msg type %d sub %d", type, sub);
 					break;
 				}
 			}
