@@ -1,0 +1,43 @@
+Window[
+    title("Countdown Timer")
+    width(400)
+    height(250)
+    Box[
+        orientation("vertical")
+        Title[
+            text(Var[bind("count") default("100")])
+            size(72)
+            font("mono")
+            style("bold")
+        ]
+        Separator[]
+        Box[
+            orientation("horizontal")
+            Button[ text("Start") onclick("start") ]
+            Button[ text("Stop") onclick("stop") ]
+            Button[ text("Reset") onclick("reset") ]
+            Button[ text("Toggle View") onclick("toggle") ]
+        ]
+        Label[
+            text(Var[bind("status") default("Ready")])
+        ]
+    ]
+]
+
+Window[
+    title("Countdown Log")
+    width(300)
+    height(200)
+    Box[
+        orientation("vertical")
+        Title[
+            text("Event Log")
+            size(18)
+            font("sans")
+            style("bold")
+        ]
+        Label[
+            text(Var[bind("log") default("No events yet")])
+        ]
+    ]
+]

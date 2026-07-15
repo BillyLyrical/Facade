@@ -1,5 +1,5 @@
 /* countdown.c */
-/* countdown — simple countdown timer, v0.2 */
+/* countdown — simple countdown timer with multi-window support */
 
 #define _DEFAULT_SOURCE
 #define MASQUE_LOG_FILE
@@ -17,9 +17,11 @@ static masque_bind_t *bind = NULL;
 static uint16_t g_surface_id = 0;
 
 static volatile int g_running = 1;
-static int g_count = 10;
+static int g_count = 100;
 static int g_timer_active = 0;
 static char g_status[64] = "Ready";
+static int g_two_window = 0;
+static const char *g_masque_home = NULL;
 
 static void sighandler(int sig) { (void)sig; g_running = 0; }
 
@@ -38,6 +40,14 @@ static char *read_file(const char *path) {
 	return buf;
 }
 
+/* --- Blueprint path helper --- */
+
+static void bp_path_for_app(char *out, size_t outcap,
+                            const char *masque_home, const char *bp_file) {
+	snprintf(out, outcap, "%s/apps/countdown/%s",
+	         masque_home, bp_file);
+}
+
 static void push_display(void) {
 	if (!g_surface_id || !bind) return;
 	char buf[32];
@@ -46,11 +56,32 @@ static void push_display(void) {
 	masque_bind_send_var_string(bind, "status", g_status);
 }
 
+static void reload_blueprint(void) {
+	if (!bind || !g_masque_home) return;
+
+	const char *bp_file = g_two_window ? "countdown2.blueprint" : "countdown.blueprint";
+	char bp_path[512];
+	snprintf(bp_path, sizeof(bp_path), "%s/apps/countdown/%s", g_masque_home, bp_file);
+
+	char *bp_text = read_file(bp_path);
+	if (!bp_text) {
+		log_error("countdown: failed to load %s", bp_path);
+		return;
+	}
+
+	int rc = masque_bind_cmd_reload_blueprint(bind, "countdown");
+	free(bp_text);
+	if (rc != 0)
+		log_error("countdown: reload failed: %s", masque_bind_error_string(rc));
+	else
+		log_info("countdown: triggered blueprint reload to %s", bp_file);
+}
+
 static void on_signal(masque_bind_t *b, uint16_t surface_id, const char *name,
                       uint8_t type, const void *val,
                       uint16_t val_len, void *ud) {
 	(void)type; (void)val; (void)val_len; (void)ud;
-	(void)b;
+	(void)b; (void)surface_id;
 
 	if (strcmp(name, "start") == 0) {
 		if (!g_timer_active && g_count > 0) {
@@ -64,9 +95,14 @@ static void on_signal(masque_bind_t *b, uint16_t surface_id, const char *name,
 		log_info("countdown: paused at %d", g_count);
 	} else if (strcmp(name, "reset") == 0) {
 		g_timer_active = 0;
-		g_count = 10;
+		g_count = 100;
 		snprintf(g_status, sizeof(g_status), "Ready");
 		log_info("countdown: reset to %d", g_count);
+	} else if (strcmp(name, "toggle") == 0) {
+		g_two_window = !g_two_window;
+		log_info("countdown: switching to %s blueprint",
+		         g_two_window ? "two-window" : "one-window");
+		reload_blueprint();
 	}
 	push_display();
 }
@@ -81,14 +117,6 @@ static void on_disconnected(masque_bind_t *b, void *ud) {
 	(void)b; (void)ud;
 	log_error("countdown: disconnected");
 	g_running = 0;
-}
-
-/* --- Blueprint path helper --- */
-
-static void bp_path_for_app(char *out, size_t outcap,
-                            const char *masque_home, const char *bp_file) {
-	snprintf(out, outcap, "%s/apps/countdown/%s",
-	         masque_home, bp_file);
 }
 
 int main(int argc, char **argv) {
@@ -108,6 +136,8 @@ int main(int argc, char **argv) {
 		snprintf(mbuf, sizeof(mbuf), "%s/.masque", h ? h : "/tmp");
 		mh = mbuf;
 	}
+	g_masque_home = mh;
+
 	if (!uri) {
 		static char buf[512];
 		snprintf(buf, sizeof(buf), "unix://%s/sock/masqued.sock", mh);
@@ -132,6 +162,7 @@ int main(int argc, char **argv) {
 	masque_bind_on_signal(bind, "start", on_signal, NULL);
 	masque_bind_on_signal(bind, "stop", on_signal, NULL);
 	masque_bind_on_signal(bind, "reset", on_signal, NULL);
+	masque_bind_on_signal(bind, "toggle", on_signal, NULL);
 	masque_bind_on_face_crashed(bind, on_face_crashed, NULL);
 	masque_bind_on_disconnected(bind, on_disconnected, NULL);
 
@@ -143,7 +174,8 @@ int main(int argc, char **argv) {
 	}
 
 	char bp_path[512];
-	bp_path_for_app(bp_path, sizeof(bp_path), mh, "countdown.blueprint");
+	const char *bp_file = g_two_window ? "countdown2.blueprint" : "countdown.blueprint";
+	bp_path_for_app(bp_path, sizeof(bp_path), mh, bp_file);
 
 	char *bp_text = read_file(bp_path);
 	if (!bp_text) {
