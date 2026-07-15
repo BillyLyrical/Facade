@@ -1,5 +1,32 @@
 # Masque Installation & Configuration
 
+## Prerequisites (Debian/Ubuntu)
+
+```bash
+sudo apt install \
+  build-essential pkg-config \
+  libsqlite3-dev libssl-dev \
+  libgtk-3-dev libcmark-dev
+```
+
+| Package | Required by | Why |
+|---------|-------------|-----|
+| `build-essential` | all | gcc, make |
+| `pkg-config` | veneer, fonzie | library detection |
+| `libsqlite3-dev` | masqued | database (`sqlite3.h`) |
+| `libssl-dev` | masqued | TLS/QUIC (`libssl`, `libcrypto`) |
+| `libgtk-3-dev` | veneer | GTK3 facade |
+| `libcmark-dev` | veneer | CommonMark/Markdown widget |
+
+**Vendored (no system install needed):**
+- NNG (IPC transport) — `nng/`
+- picoquic (QUIC transport) — `picoquic/`
+- Clay + raylib (rapture facade) — `facades/rapture/`
+- wxWidgets (waxeye facade) — built from source
+
+**Optional:**
+- `libmagickwand-dev` — fonzie app (image processing)
+
 ## Quick Setup
 
 ```bash
