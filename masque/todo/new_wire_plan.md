@@ -195,6 +195,12 @@ static cmd_handler_t cmd_handlers[256] = {
 | 2 | FACE_SIGNAL | Face→Broker | — |
 | 3 | FACE_VAR | Face→Broker | — |
 | 4 | FACE_LOG | Face→Broker | — |
+| 5 | FACE_CRASHED | Face→Broker | — (face detected own failure) |
+
+**FACE_CRASHED vs ERROR_SPAWN:**
+- ERROR_SPAWN: masqued couldn't spawn the face process
+- FACE_CRASHED: face was running but detected its own failure
+  (widget parsing failed, resource exhaustion, etc.)
 
 ### CMD_SURFACE (0x31) — Surface lifecycle
 
@@ -206,6 +212,11 @@ static cmd_handler_t cmd_handlers[256] = {
 | 3 | LAST_SURFACE | Broker→App | QUIT or REGISTER |
 | 4 | SURFACE_GONE | Broker→Face | — |
 | 5 | REGISTER | App→Broker | OK(sub=REGISTER) |
+| 6 | INIT | Broker→Face | FACE_READY |
+
+**INIT** carries session config (session_id, session-level settings)
+to the face BEFORE the widget tree. Face needs its session identity
+before receiving NEW_SURFACE.
 
 ### CMD_VAR (0x32) — Variable operations
 
@@ -228,6 +239,28 @@ static cmd_handler_t cmd_handlers[256] = {
 | SUB | Name | Dir | Ack |
 |-----|------|-----|-----|
 | 0 | CONFIG | Broker→Face | — |
+
+### CMD_BLUEPRINT (0x35) — Blueprint text delivery
+
+| SUB | Name | Dir | Ack |
+|-----|------|-----|-----|
+| 0 | SEND_BLUEPRINT | App→Broker | OK(sub=BLUEPRINT) |
+| 1 | USE_BLUEPRINT | App→Broker | OK(sub=BLUEPRINT) |
+
+**Two distinct operations:**
+
+- **SEND_BLUEPRINT**: "Here's raw text, parse it." App sends raw
+  .masque text. Masqued parses, validates, caches. Returns parsed
+  tree ID. App doesn't need to know where the blueprint file lives.
+
+- **USE_BLUEPRINT**: "Please use this named blueprint." App tells
+  masqued to use a blueprint by name (from store or prior
+  SEND_BLUEPRINT). Carries blueprint name + facade preference.
+
+**Why separate from CMD_ADMIN:** Admin commands manage the store
+(add, remove, save, list). Blueprint delivery is a normal app
+operation — apps send their UI definition to masqued. Separate
+concerns.
 
 ### CMD_CROSSAPP (0x40) — Inter-app communication
 
@@ -283,10 +316,41 @@ Private apps define their own sub-commands.
 
 ---
 
-## Three-Body Protocol (Close Lifecycle)
+## Three-Body Protocol
 
-The RESPAWN BUG happened because three bodies (APP, MASQUED, FACE)
-were not all in the conversation. The fix:
+### Full lifecycle
+
+```
+APP                        MASQUED                    FACE
+  │                          │                          │
+  │── HELLO ────────────────→│                          │
+  │←── OK_HELLO ─────────────│                          │
+  │                          │                          │
+  │── USE_BLUEPRINT ────────→│                          │
+  │←── OK_BLUEPRINT ─────────│                          │
+  │                          │                          │
+  │── REGISTER ─────────────→│                          │
+  │←── OK_SURFACE ───────────│                          │
+  │                          │── (spawns face) ────────→│
+  │                          │                          │
+  │                          │←── FACE_HELLO ───────────│
+  │                          │── OK_FACE_HELLO ────────→│
+  │                          │                          │
+  │                          │── INIT ─────────────────→│
+  │                          │←── FACE_READY ───────────│
+  │                          │                          │
+  │                          │── NEW_SURFACE ──────────→│
+  │                          │←── FACE_READY ───────────│
+  │                          │                          │
+  │←── OK_SURFACE ───────────│ (app connects to face)   │
+  │                          │                          │
+  │         (app ↔ face: signals, vars — direct)         │
+```
+
+### Close lifecycle (three-body dance)
+
+The RESPAWN BUG happened because three bodies were not all in the
+conversation. The fix is an explicit three-body dance:
 
 ```
 FACE                      MASQUED                    APP
@@ -306,40 +370,13 @@ FACE                      MASQUED                    APP
   │                          │   (session ends)        │
 ```
 
-### State machines
-
-**APP:**
-```
-RUNNING → (receives LAST_SURFACE) → DECIDING
-DECIDING → (sends QUIT) → DONE
-DECIDING → (sends REGISTER) → RUNNING (new surface)
-```
-
-**FACE:**
-```
-RUNNING → (sends CLOSE REQ) → CLOSING
-CLOSING → (receives ACK) → DYING
-CLOSING → (receives NEW_SURFACE) → RUNNING (new tree)
-DYING → (sends SURFACE_GONE) → DEAD
-```
-
-**MASQUED:**
-```
-RUNNING → (receives CLOSE from FACE) → CLOSING
-CLOSING → (sends LAST_SURFACE to APP) → WAITING
-WAITING → (receives QUIT from APP) → CLEANUP
-WAITING → (receives REGISTER from APP) → RUNNING (new surface)
-CLEANUP → (sends CLOSE ACK to FACE) → DEAD
-```
-
 ### Key principles
 
 - Every body is in the conversation
 - Every transition has a message
 - Every message has a handler
 - Every handler has a state check
-
-### Ack semantics
+- No implicit assumptions about who's alive or dead
 
 State-changing commands get acks. Informational commands are
 fire-and-forget.
@@ -347,17 +384,22 @@ fire-and-forget.
 | Command | Ack | Why |
 |---------|-----|-----|
 | HELLO | OK_HELLO | Session creation must succeed |
+| USE_BLUEPRINT | OK_BLUEPRINT | Blueprint lookup must succeed |
 | REGISTER | OK_SURFACE | Surface creation must succeed |
 | QUIT | OK_QUIT or LAST_SURFACE | Session end must be confirmed |
 | SHUTDOWN | OK_SHUTDOWN | Shutdown must be confirmed |
 | FACE_HELLO | OK_FACE_HELLO | Face registration must succeed |
+| INIT | FACE_READY | Face acknowledges session config |
 | CLOSE | CLOSE_ACK | Close must be confirmed |
 | ADMIN_* | STATE_ACK | Admin operations must be confirmed |
 | FACE_SIGNAL | — | Fire-and-forget |
 | FACE_VAR | — | Fire-and-forget |
+| FACE_LOG | — | Fire-and-forget |
+| FACE_CRASHED | — | Notification (face reports own failure) |
 | VAR_SET | — | Fire-and-forget |
 | SIGNAL_SEND | — | Fire-and-forget |
 | CONFIG | — | Fire-and-forget |
+| SEND_BLUEPRINT | OK_BLUEPRINT | Parse must succeed |
 
 LAST_SURFACE is a notification (not an ack). App responds with QUIT
 or REGISTER, which gets its own ack.
