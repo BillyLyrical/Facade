@@ -7,38 +7,24 @@ The face exits before masqued processes the close message.
 
 ## Current Architecture
 
-### Two channels per face
 ```
 Command channel: face ↔ masqued (FACE socket)
 Data channel:    face ↔ app    (direct, after handoff)
 ```
 
-### Wire format
-```
-[type:u8] [surface_id:u16] [payload...]
-```
-3 bytes header. Session_id is NOT on the wire — it's internal state.
+Current wire format: `[type:u8] [surface_id:u16] [payload...]` (3 bytes).
+Session_id is NOT on the wire — it's internal state.
 
-### Connection model
-- Per-surface: each surface gets its own IPC socket
-- Face listens, masqued connects to face's listen socket
-- After handoff, app connects DIRECTLY to face's listen socket
-- Routing is implicit — one connection = one surface
-
-### Why the current model breaks with shared faces
-
-If one veneer handles multiple apps:
-- App A (session=1) connects to veneer's listen socket
-- App B (session=2) connects to veneer's listen socket
-- veneer receives signals — but which session? Which surface?
-- No way to tell without session_id + surface_id on the wire
+Routing is implicit (one connection = one surface). This breaks with
+shared faces: one veneer handling multiple apps can't tell which
+session or surface a message belongs to.
 
 ---
 
 ## New Wire Format
 
 ```
-[type:u8][session:u32][surface:u16][sub:u8][flags:u8][seq:u32][corr_id:u32]
+[type:u8][session:u32][surface:u16][sub:u8][flags:u8][seq:u32][corr_id:i16]
 ```
 
 **16 bytes.** Every field is there for a reason.
@@ -46,159 +32,70 @@ If one veneer handles multiple apps:
 | Field | Size | Purpose |
 |-------|------|---------|
 | type | 1 byte | Command family (256) |
-| session | 4 bytes | Session routing (+ positive = literal, − negative = named binding) |
-| surface | 2 bytes | Surface routing (+ positive = literal, − negative = named binding) |
+| session | 4 bytes | Signed. +routable, −local-only |
+| surface | 2 bytes | Signed. +forward (windows), −backward (contexts) |
 | sub | 1 byte | Sub-command (256 per family) |
 | flags | 1 byte | Per-message boolean flags (8 bits) |
-| seq | 4 bytes | Sequence number (+ app→face, − face→app) |
-| corr_id | 2 bytes | Correlation ID (+ app→face, − face→app, 0 = unused) |
+| seq | 4 bytes | Signed. +app→face, −face→app |
+| corr_id | 2 bytes | Signed. +app→face, −face→app, 0=unused |
 
 ### Design Principles
 
-**Explicit routing, implicit connection.** The wire header carries full
-routing context (session + surface). Connections are just transport —
-they don't define identity or routing.
+**Explicit routing, implicit connection.** Header carries full routing
+context. Connections are just transport.
 
-**Jump table dispatch.** Two-level dispatch: type → handler, sub →
-sub-handler. O(1), 2KB tables, L1 cache. No if-else chains.
+**Jump table dispatch.** Two-level: type→handler, sub→sub-handler.
+O(1), 2KB tables, L1 cache.
 
-**Signed integers for routing.** Positive = literal ID (known at send
-time). Negative = named binding (resolved by broker). Same pattern as
-TAG_BIND_* in value types.
+**Signed integers.** Positive = literal ID. Negative = named binding
+(resolved by broker) for session/surface, direction indicator for
+seq/corr_id.
 
 **Sequence numbers are cheap tracing.** Per-source, independent, no
-coordination. Collisions happen when both ends fire simultaneously —
-that's useful diagnostic info. Much cheaper than timestamps (no kernel
-syscall, no clock_gettime).
+coordination. Collisions = "events got hectic." Much cheaper than
+timestamps (no kernel syscall).
 
-**Correlation IDs for request/response.** 0 = fire-and-forget. Non-zero
-= ties a query to its response. Enables agent queries, conditional
-logic, debugging.
+**Correlation IDs for request/response.** 0 = fire-and-forget.
+Non-zero = ties query to response.
 
 ---
 
-## Command Families
+## Signed Session/Surface IDs
 
-### Command family constants (type byte)
+### Session ID
 
-```c
-/* System commands */
-#define CMD_HELLO       0x01  /* app → broker: identify, get session */
-#define CMD_REGISTER    0x02  /* app → broker: register blueprint */
-#define CMD_QUIT        0x04  /* app → broker: close session */
-#define CMD_SHUTDOWN    0x05  /* app → broker: shut down masqued */
-
-/* Broker → app responses */
-#define CMD_OK          0x10  /* session ready, surface created, etc */
-#define CMD_ERROR       0x12  /* error message */
-
-/* Face commands */
-#define CMD_FACE_HELLO  0x20  /* face → broker: identify session */
-#define CMD_FACE_READY  0x21  /* face → broker: tree rendered */
-#define CMD_FACE_SIGNAL 0x22  /* face → broker: user interaction */
-#define CMD_FACE_VAR    0x23  /* face → broker: widget state update */
-#define CMD_FACE_LOG    0x24  /* face → broker: log message */
-
-/* Broker → face commands */
-#define CMD_INIT        0x30  /* broker → face: initialize */
-#define CMD_NEW_SURFACE 0x31  /* broker → face: widget tree */
-#define CMD_CLOSE       0x32  /* bidirectional: close lifecycle */
-#define CMD_VAR_SET     0x34  /* broker → face: update var */
-#define CMD_SIGNAL_SEND 0x35  /* broker → face: inject signal */
-#define CMD_CONFIG      0x36  /* broker → face: stylesheet/config */
-#define CMD_RECONNECT   0x40  /* broker → app: facade swapped */
-
-/* Cross-app commands */
-#define CMD_CROSSAPP    0x40  /* inter-app communication */
-
-/* Admin commands */
-#define CMD_ADMIN       0x50  /* admin commands (blueprints, facades) */
-#define CMD_STATE       0x60  /* state responses (lists, acks) */
-
-/* 8 private command families (248-255) — app-specific, opaque to masqued.
-   We define nothing about what they mean or how they're used.
-   Private apps define their own sub-commands. */
-#define CMD_PRIVATE_0   0xF8
-#define CMD_PRIVATE_1   0xF9
-#define CMD_PRIVATE_2   0xFA
-#define CMD_PRIVATE_3   0xFB
-#define CMD_PRIVATE_4   0xFC
-#define CMD_PRIVATE_5   0xFD
-#define CMD_PRIVATE_6   0xFE
-#define CMD_PRIVATE_7   0xFF
+```
+> 0: live, routable session (forwarded to sasquatch, Dexterity)
+= 0: session-level message (no specific session)
+< 0: local-only, not routable (never leaves this masqued)
 ```
 
-### Sub-command constants (sub byte)
+Tentative negative values (not final):
 
-Each command family defines its own sub-commands:
+| Range | Meaning |
+|-------|---------|
+| −1 | Broadcast (all local sessions) |
+| −2 | Bootstrap (before session assignment) |
+| −10 to −99 | Private/replay sessions (debugging) |
+| −100 to −199 | Agent sessions (synthetic) |
+| −200 | Blackhole (drop message) |
 
-```c
-/* --- CMD_CLOSE sub-commands --- */
-#define CLOSE_REQUEST   0  /* close this surface */
-#define CLOSE_ACK       1  /* close confirmed */
-#define CLOSE_LAST      2  /* last surface in session */
-#define CLOSE_GONE      3  /* all surfaces gone, exit */
+### Surface ID
 
-/* --- CMD_CROSSAPP sub-commands --- */
-#define CROSSAPP_CONNECT    0  /* initial handshake */
-#define CROSSAPP_VAR_GET    1  /* read var from other app */
-#define CROSSAPP_VAR_SET    2  /* write var to other app */
-#define CROSSAPP_SIGNAL     3  /* send signal to other app */
-
-/* --- CMD_ADMIN sub-commands --- */
-#define ADMIN_ADD_BLUEPRINT     0
-#define ADMIN_REMOVE_BLUEPRINT  1
-#define ADMIN_SAVE_BLUEPRINT    2
-#define ADMIN_ADD_FACADE        3
-#define ADMIN_REMOVE_FACADE     4
-#define ADMIN_SET_DEFAULT_FACADE 5
-#define ADMIN_SET_PREF          6
-#define ADMIN_REGISTER_LOGIC    7
-#define ADMIN_REMOVE_LOGIC     8
-#define ADMIN_ADD_TRANSLATION   9
-#define ADMIN_SET_LANGUAGE     10
-#define ADMIN_CLEAR_CACHE      11
-#define ADMIN_IMPORT_I18N      12
-#define ADMIN_SET_FONT         13
-#define ADMIN_SWITCH_FACADE    14
-#define ADMIN_RELOAD_BLUEPRINT 15
-#define ADMIN_CLOSE_SURFACE    16
-
-/* --- CMD_STATE sub-commands --- */
-#define STATE_BLUEPRINTS    0
-#define STATE_FACADES       1
-#define STATE_LOGICS        2
-#define STATE_PREFS         3
-#define STATE_ACK           4
-#define STATE_REFRESH       5
-#define STATE_LANGUAGES     6
-#define STATE_TRANSLATIONS  7
-#define STATE_FONTS         8
-#define STATE_SESSIONS      9
+```
+> 0: forward — toward receiver (windows, rendered surfaces)
+= 0: session-level message (no specific surface)
+< 0: backward — toward sender (contexts, processes, workers)
 ```
 
-### Jump table dispatch
+App-defined semantics (we route, they define):
+- Multi-threaded app: −1=thread1, −2=thread2
+- sasquatch worker: −45=process #45 in chain
+- Service app: −1=file picker, −2=clipboard
+- Inter-app: negative surface = specific worker slice
 
-```c
-typedef void (*cmd_handler_t)(session_t *s, uint8_t sub,
-                              uint8_t *payload, size_t len);
-
-static cmd_handler_t cmd_handlers[256] = {
-    [CMD_HELLO]      = handle_hello,
-    [CMD_REGISTER]   = handle_register,
-    [CMD_QUIT]       = handle_quit,
-    [CMD_CLOSE]      = handle_close,
-    [CMD_CROSSAPP]   = handle_crossapp,
-    [CMD_ADMIN]      = handle_admin,
-    /* NULL for unused slots */
-};
-
-void dispatch(session_t *s, uint8_t type, uint8_t sub,
-              uint8_t *payload, size_t len) {
-    cmd_handler_t handler = cmd_handlers[type];
-    if (handler) handler(s, sub, payload, len);
-}
-```
+**Global agreed flow.** Upstream/downstream fixed at connection time.
+Positive always flows forward, negative always flows backward.
 
 ---
 
@@ -208,13 +105,13 @@ void dispatch(session_t *s, uint8_t type, uint8_t sub,
 
 | Bit | Flag | Purpose |
 |-----|------|---------|
-| 0 | priority | Semantic urgency (not transport priority) |
+| 0 | priority | Semantic urgency |
 | 1 | ack-required | Receiver must acknowledge |
 | 2 | recorded | Message is from a replay |
-| 3 | injected | Message is from an agent, not a user |
+| 3 | injected | Message is from an agent |
 | 4 | compressed | Payload is compressed (lz4/zstd) |
-| 5 | end-of-batch | Last message in a batch, receiver processes all accumulated |
-| 6 | trace | Log this message through every hop (live debugging) |
+| 5 | end-of-batch | Last message in batch, process all accumulated |
+| 6 | trace | Log this message through every hop |
 | 7 | reserved | — |
 
 ---
@@ -223,120 +120,247 @@ void dispatch(session_t *s, uint8_t type, uint8_t sub,
 
 uint32 per message. Per-source, independent, no coordination.
 
-- Positive seq: App → Face direction (outbound from app)
-- Negative seq: Face → App direction (outbound from face)
-- Each source increments based on the absolute highest seq it has seen
-- No shared state, no central sequencer — zero latency cost
-- Collisions are fine — they won't break anything
-- Collisions tell you "events got hectic, both ends firing at the same time" — useful diagnostic info
-- Much cheaper than timestamps (4 bytes vs 8+, no kernel call)
-- Mostly interleaved naturally (1, -2, 3, -4, 5, -6...)
-- The alternative (central sequencer) would kill latency
+- Positive seq: App → Face direction
+- Negative seq: Face → App direction
+- Each source increments based on absolute highest seq seen
+- Collisions = useful diagnostic info ("both ends firing at once")
+- Mostly interleaved naturally (1, −2, 3, −4, 5, −6...)
 
 ---
 
 ## Correlation IDs
 
-int16 per message. Ties a request to its response.
+int16 per message. Ties request to response.
 
 - 0 = no correlation (fire-and-forget)
-- Positive = query came from App → Face direction (mirrors seq sign)
-- Negative = query came from Face → App direction (mirrors seq sign)
-- Response carries the same sign as the original query
-- Enables: agent queries, conditional logic, debugging, shared sessions
-- int16 range: 32,767 queries per direction — more than enough
-- Cost: 2 bytes per message (0 when unused)
+- Positive = query from App → Face direction (mirrors seq sign)
+- Negative = query from Face → App direction (mirrors seq sign)
+- Response carries same sign as original query
 
 ---
 
-## Signed Session/Surface IDs
+## Command Tree
 
-Session and surface IDs use signed integers:
+TYPE selects the command family. SUB selects the variant.
 
+### Dispatch (indexed jump table)
+
+```c
+typedef void (*cmd_handler_t)(session_t *s, uint8_t sub,
+                              uint8_t *payload, size_t len);
+
+static cmd_handler_t cmd_handlers[256] = {
+    [CMD_SYSTEM]    = handle_system,
+    [CMD_FACE]      = handle_face,
+    [CMD_SURFACE]   = handle_surface,
+    [CMD_VAR]       = handle_var,
+    [CMD_SIGNAL]    = handle_signal,
+    [CMD_CONFIG]    = handle_config,
+    [CMD_CROSSAPP]  = handle_crossapp,
+    [CMD_ADMIN]     = handle_admin,
+    [CMD_STATE]     = handle_state,
+    [CMD_PRIVATE_0] = handle_private_0,
+};
 ```
-session_id:
-  > 0: live, routable session (can be forwarded to sasquatch, Dexterity)
-  = 0: session-level message (no specific session)
-  < 0: local-only, not routable (never leaves this masqued)
 
-surface_id:
-  > 0: forward — toward receiver (windows, rendered surfaces)
-  = 0: session-level message (no specific surface)
-  < 0: backward — toward sender (contexts, processes, workers)
-```
+### CMD_SYSTEM (0x01) — Handshake, lifecycle
 
-**Session ID — Positive/Negative:**
+| SUB | Name | Dir | Ack |
+|-----|------|-----|-----|
+| 0 | HELLO | App→Broker | OK(sub=HELLO) |
+| 1 | QUIT | App→Broker | OK(sub=QUIT) or CLOSE(sub=LAST) |
+| 2 | SHUTDOWN | App→Broker | OK(sub=SHUTDOWN) |
 
-Positive = live, routable session. Can be forwarded to sasquatch,
-Dexterity, remote masqueds. Visible to other components. Persistent.
+### CMD_OK (0x10) — Acknowledgements and errors
 
-Negative = local-only, not routable. Never forwarded upstream. Scoped
-to this masqued instance. Ephemeral by nature.
+| SUB | Name | Dir | Purpose |
+|-----|------|-----|---------|
+| 0x00 | OK | Broker→App | Generic ack |
+| 0x01 | ERROR | Broker→App | Generic error |
+| 0x10 | OK_HELLO | Broker→App | Ack for HELLO |
+| 0x11 | OK_SURFACE | Broker→App | Ack for REGISTER |
+| 0x12 | OK_READY | Broker→App | Session ready |
+| 0x13 | OK_SHUTDOWN | Broker→App | Ack for SHUTDOWN |
+| 0x14 | OK_QUIT | Broker→App | Ack for QUIT |
+| 0x20 | ERROR_DENIED | Broker→App | Permission denied |
+| 0x21 | ERROR_PARSE | Broker→App | Blueprint parse error |
+| 0x22 | ERROR_SPAWN | Broker→App | Face spawn failed |
 
-Tentative negative values (not final):
+### CMD_FACE (0x20) — Face ↔ broker
 
-| Range | Meaning |
-|-------|---------|
-| 0 | Loopback/self |
-| -1 | Broadcast (all local sessions) |
-| -2 | Bootstrap (before session assignment) |
-| -10 to -99 | Private/replay sessions (from disc, for debugging) |
-| -100 to -199 | Agent sessions (synthetic, not human-initiated) |
-| -200 | Blackhole (drop this message) |
+| SUB | Name | Dir | Ack |
+|-----|------|-----|-----|
+| 0 | FACE_HELLO | Face→Broker | OK(sub=FACE_HELLO) |
+| 1 | FACE_READY | Face→Broker | — |
+| 2 | FACE_SIGNAL | Face→Broker | — |
+| 3 | FACE_VAR | Face→Broker | — |
+| 4 | FACE_LOG | Face→Broker | — |
 
-**Surface ID — Positive/Negative:**
+### CMD_SURFACE (0x31) — Surface lifecycle
 
-Positive = forward direction — toward receiver. A window on a face.
-The traditional surface: a rendered widget tree.
+| SUB | Name | Dir | Ack |
+|-----|------|-----|-----|
+| 0 | NEW_SURFACE | Broker→Face | FACE_READY |
+| 1 | CLOSE | Bidirectional | CLOSE(sub=ACK) |
+| 2 | CLOSE_ACK | Bidirectional | — |
+| 3 | LAST_SURFACE | Broker→App | QUIT or REGISTER |
+| 4 | SURFACE_GONE | Broker→Face | — |
+| 5 | REGISTER | App→Broker | OK(sub=REGISTER) |
 
-Negative = backward direction — toward sender. A context, process,
-or worker within the app. NOT a rendered window. A logical endpoint.
+### CMD_VAR (0x32) — Variable operations
 
-App-defined semantics (like facades — we route, they define):
-- Multi-threaded app: -1 = thread1, -2 = thread2, -3 = thread3
-- sasquatch worker: -45 = process #45 in the chain
-- Service app: -1 = file picker endpoint, -2 = clipboard endpoint
-- Inter-app: negative surface = specific worker slice to address
+| SUB | Name | Dir | Ack |
+|-----|------|-----|-----|
+| 0 | VAR_SET | Broker→Face | — |
+| 1 | VAR_GET | App→Broker | VAR_SET (with value) |
+| 2 | VAR_DELETE | Broker→Face | — |
+| 3 | VAR_LIST | App→Broker | STATE(sub=VARS) |
 
-**Global agreed flow (fixed direction):**
+### CMD_SIGNAL (0x33) — Signal operations
 
-Upstream/downstream is agreed at connection time and fixed for the
-session. Positive always flows one way (toward downstream/receiver).
-Negative always flows the other way (toward upstream/sender).
+| SUB | Name | Dir | Ack |
+|-----|------|-----|-----|
+| 0 | SIGNAL_SEND | Broker→Face | — |
+| 1 | SIGNAL | Face→Broker | — |
 
-In a chain: A → B → C
-- Positive surfaces flow forward (A→B→C)
-- Negative surfaces flow backward (C→B→A)
+### CMD_CONFIG (0x34) — Configuration
 
-Each peer interprets positive/negative relative to the agreed flow
-direction, not relative to who's sending. The direction is stable
-across the entire chain.
+| SUB | Name | Dir | Ack |
+|-----|------|-----|-----|
+| 0 | CONFIG | Broker→Face | — |
+
+### CMD_CROSSAPP (0x40) — Inter-app communication
+
+| SUB | Name | Dir | Ack |
+|-----|------|-----|-----|
+| 0 | CROSSAPP_CONNECT | App→App | OK(sub=CROSSAPP) |
+| 1 | CROSSAPP_VAR_GET | App→App | VAR_SET (with value) |
+| 2 | CROSSAPP_VAR_SET | App→App | OK(sub=CROSSAPP) |
+| 3 | CROSSAPP_SIGNAL | App→App | — |
+
+### CMD_ADMIN (0x50) — Admin commands
+
+| SUB | Name | Dir | Ack |
+|-----|------|-----|-----|
+| 0 | ADD_BLUEPRINT | App→Broker | STATE(sub=ACK) |
+| 1 | REMOVE_BLUEPRINT | App→Broker | STATE(sub=ACK) |
+| 2 | SAVE_BLUEPRINT | App→Broker | STATE(sub=ACK) |
+| 3 | ADD_FACADE | App→Broker | STATE(sub=ACK) |
+| 4 | REMOVE_FACADE | App→Broker | STATE(sub=ACK) |
+| 5 | SET_DEFAULT_FACADE | App→Broker | STATE(sub=ACK) |
+| 6 | SET_PREF | App→Broker | STATE(sub=ACK) |
+| 7 | REGISTER_LOGIC | App→Broker | STATE(sub=ACK) |
+| 8 | REMOVE_LOGIC | App→Broker | STATE(sub=ACK) |
+| 9 | ADD_TRANSLATION | App→Broker | STATE(sub=ACK) |
+| 0x0A | SET_LANGUAGE | App→Broker | STATE(sub=ACK) |
+| 0x0B | CLEAR_CACHE | App→Broker | STATE(sub=ACK) |
+| 0x0C | IMPORT_I18N | App→Broker | STATE(sub=ACK) |
+| 0x0D | SET_FONT | App→Broker | STATE(sub=ACK) |
+| 0x0E | SWITCH_FACADE | App→Broker | STATE(sub=ACK) |
+| 0x0F | RELOAD_BLUEPRINT | App→Broker | STATE(sub=ACK) |
+| 0x10 | CLOSE_SURFACE | App→Broker | STATE(sub=ACK) |
+
+### CMD_STATE (0x51) — State responses
+
+| SUB | Name | Dir | Purpose |
+|-----|------|-----|---------|
+| 0 | ACK | Broker→App | Command acknowledgement |
+| 1 | BLUEPRINTS | Broker→App | List of blueprints |
+| 2 | FACADES | Broker→App | List of facades |
+| 3 | LOGICS | Broker→App | List of app→facade bindings |
+| 4 | PREFS | Broker→App | Facade preferences |
+| 5 | REFRESH | Broker→App | Trigger state refresh |
+| 6 | LANGUAGES | Broker→App | Available languages |
+| 7 | TRANSLATIONS | Broker→App | Translation entries |
+| 8 | FONTS | Broker→App | Installed fonts |
+| 9 | SESSIONS | Broker→App | Active sessions |
+| 0x0A | VARS | Broker→App | All vars |
+
+### CMD_PRIVATE (0xF8-0xFF) — App-defined, opaque to masqued
+
+8 families × 256 sub-commands. We define nothing about what they mean.
+Private apps define their own sub-commands.
 
 ---
 
-## Surface Close Lifecycle
+## Three-Body Protocol (Close Lifecycle)
 
-### New wire commands (sub-commands of CMD_CLOSE)
-
-| Sub-command | Name | Direction | Purpose |
-|-------------|------|-----------|---------|
-| CLOSE_REQUEST (0) | Close Request | face→broker | Face wants to close |
-| CLOSE_ACK (1) | Close ACK | broker→face | Close confirmed, safe to exit |
-| CLOSE_LAST (2) | Last Surface | broker→app | Last surface in session |
-| CLOSE_GONE (3) | Surface Gone | broker→face | All surfaces gone, exit |
-
-### State Machine
+The RESPAWN BUG happened because three bodies (APP, MASQUED, FACE)
+were not all in the conversation. The fix:
 
 ```
-Surface states:
-  INIT → WAITING_FACE → WAITING_READY → RUNNING → CLOSING → DEAD
-
-CLOSING (new):
-  - Face sent CLOSE_SURFACE, ACK received
-  - masqued sent CLOSE_LAST to app (if last surface)
-  - Waiting for app decision (quit or new surface)
-  - Timeout → DEAD → face can exit
+FACE                      MASQUED                    APP
+  │                          │                         │
+  │── CLOSE(sub=REQ) ───────→│                         │
+  │                          │── LAST_SURFACE ────────→│
+  │                          │                         │ (decide:
+  │                          │                         │  quit? new surface?)
+  │                          │←── QUIT or REGISTER ────│
+  │                          │                         │
+  │←── CLOSE(sub=ACK) ───────│                         │
+  │   or NEW_SURFACE ────────│ (if new surface)        │
+  │                          │                         │
+  │── FACE_READY ───────────→│ (if new surface)        │
+  │── SURFACE_GONE ─────────→│ (if quit)               │
+  │   (face exits)           │── OK_QUIT ─────────────→│
+  │                          │   (session ends)        │
 ```
+
+### State machines
+
+**APP:**
+```
+RUNNING → (receives LAST_SURFACE) → DECIDING
+DECIDING → (sends QUIT) → DONE
+DECIDING → (sends REGISTER) → RUNNING (new surface)
+```
+
+**FACE:**
+```
+RUNNING → (sends CLOSE REQ) → CLOSING
+CLOSING → (receives ACK) → DYING
+CLOSING → (receives NEW_SURFACE) → RUNNING (new tree)
+DYING → (sends SURFACE_GONE) → DEAD
+```
+
+**MASQUED:**
+```
+RUNNING → (receives CLOSE from FACE) → CLOSING
+CLOSING → (sends LAST_SURFACE to APP) → WAITING
+WAITING → (receives QUIT from APP) → CLEANUP
+WAITING → (receives REGISTER from APP) → RUNNING (new surface)
+CLEANUP → (sends CLOSE ACK to FACE) → DEAD
+```
+
+### Key principles
+
+- Every body is in the conversation
+- Every transition has a message
+- Every message has a handler
+- Every handler has a state check
+
+### Ack semantics
+
+State-changing commands get acks. Informational commands are
+fire-and-forget.
+
+| Command | Ack | Why |
+|---------|-----|-----|
+| HELLO | OK_HELLO | Session creation must succeed |
+| REGISTER | OK_SURFACE | Surface creation must succeed |
+| QUIT | OK_QUIT or LAST_SURFACE | Session end must be confirmed |
+| SHUTDOWN | OK_SHUTDOWN | Shutdown must be confirmed |
+| FACE_HELLO | OK_FACE_HELLO | Face registration must succeed |
+| CLOSE | CLOSE_ACK | Close must be confirmed |
+| ADMIN_* | STATE_ACK | Admin operations must be confirmed |
+| FACE_SIGNAL | — | Fire-and-forget |
+| FACE_VAR | — | Fire-and-forget |
+| VAR_SET | — | Fire-and-forget |
+| SIGNAL_SEND | — | Fire-and-forget |
+| CONFIG | — | Fire-and-forget |
+
+LAST_SURFACE is a notification (not an ack). App responds with QUIT
+or REGISTER, which gets its own ack.
 
 ---
 
@@ -345,14 +369,12 @@ CLOSING (new):
 | Phase | What | Depends on |
 |-------|------|-----------|
 | 1 | Wire protocol restructure (16-byte header) | — |
-| 2 | Surface close lifecycle (CLOSING state) | Phase 1 |
+| 2 | Surface close lifecycle (three-body protocol) | Phase 1 |
 | 3 | Inter-app communication (CMD_CROSSAPP) | Phase 1 |
 | 4 | Remote transport (QUIC, Dexterity) | Phase 1 |
 | 5 | SubSurface widget (embedded sessions) | Phase 1, 3 |
 | 6 | Sasquatch integration (multi-user) | Phase 1, 3 |
 | 7 | Meta-tools and protocol observability | Phase 1 |
-
-Each phase builds on Phase 1. Phase 1 is the foundation.
 
 ---
 
@@ -360,65 +382,50 @@ Each phase builds on Phase 1. Phase 1 is the foundation.
 
 ### Phase 1: Wire Protocol
 
-#### Core wire layer
-| File | Change |
-|------|--------|
-| `masque/src/com/wire.h` | New header format, command families, sub-commands |
-| `masque/src/masqued/masqued.c` | `msg_begin(type, sub, session, surface, flags, seq, corr_id)` |
-| `masque/src/masqued/masqued.h` | Message parsing structs: all header fields |
+**Core wire layer:**
+- `masque/src/com/wire.h` — New header format, command families
+- `masque/src/masqued/masqued.c` — `msg_begin(type, sub, session, surface, flags, seq, corr_id)`
+- `masque/src/masqued/masqued.h` — Message parsing structs
 
-#### masqued (broker)
-| File | Change |
-|------|--------|
-| `masque/src/masqued/masqued.c` | Event loop dispatch: extract all header fields |
-| `masque/src/masqued/session/session.c` | Parse session/surface/sub from incoming messages |
-| `masque/src/masqued/session/face_handlers.c` | Parse session/surface/sub from face messages |
-| `masque/src/masqued/session/surface.c` | Include all header fields in outgoing messages |
-| `masque/src/masqued/admin/admin_cmd.c` | Include all header fields in admin responses |
-| `masque/src/masqued/admin/admin_state.c` | Include all header fields in state responses |
-| `masque/src/masqued/spawn.c` | Pass session_id to spawned faces |
+**masqued:**
+- `masque/src/masqued/masqued.c` — Event loop dispatch
+- `masque/src/masqued/session/session.c` — Parse header fields
+- `masque/src/masqued/session/face_handlers.c` — Parse face messages
+- `masque/src/masqued/session/surface.c` — Header fields in outgoing
+- `masque/src/masqued/admin/admin_cmd.c` — Header fields in admin
+- `masque/src/masqued/admin/admin_state.c` — Header fields in state
+- `masque/src/masqued/spawn.c` — Pass session_id to faces
 
-#### bind library (app-facing)
-| File | Change |
-|------|--------|
-| `masque/src/bind/bind.c` | `bind_build_msg(type, sub, session, surface, flags, seq, corr_id)` |
-| `masque/src/bind/bind_internal.h` | Message building: all header fields |
-| `masque/src/bind/bind_recv.c` | Extract all header fields, route by session+surface |
-| `masque/src/bind/bind_admin.c` | Include all header fields in admin commands |
+**bind library:**
+- `masque/src/bind/bind.c` — `bind_build_msg()`
+- `masque/src/bind/bind_internal.h` — Message building
+- `masque/src/bind/bind_recv.c` — Extract header fields
+- `masque/src/bind/bind_admin.c` — Header in admin commands
 
-#### face library (facade-facing)
-| File | Change |
-|------|--------|
-| `masque/src/face/face_cmd.c` | Extract all header fields from masqued messages |
-| `masque/src/face/face_data.c` | Extract all header fields from app messages |
-| `masque/src/face/face_internal.h` | Add session_id, seq, corr_id to surface struct |
-| `masque/src/face/face_tree.c` | Pass session_id through tree parsing |
+**face library:**
+- `masque/src/face/face_cmd.c` — Extract from masqued messages
+- `masque/src/face/face_data.c` — Extract from app messages
+- `masque/src/face/face_internal.h` — Add fields to surface struct
+- `masque/src/face/face_tree.c` — Pass session_id through
 
-#### facades
-| File | Change |
-|------|--------|
-| `facades/veneer/main.c` | Route callbacks by session_id + surface_id |
-| `facades/rapture/main.c` | Same |
-| `facades/waxeye/main.c` | Same |
+**facades:**
+- `facades/veneer/main.c` — Route by session+surface
+- `facades/rapture/main.c` — Same
+- `facades/waxeye/main.c` — Same
 
 ### Phase 2: Surface Close Lifecycle
 
-| File | Change |
-|------|--------|
-| `masque/src/masqued/session/face_handlers.c` | CLOSE: send ACK, check if last surface |
-| `masque/src/masqued/session/session.c` | CLOSE: CLOSING state, don't kill face immediately |
-| `masque/src/masqued/session/face_handlers.c` | DISCONNECT: if CLOSING/DEAD, don't respawn |
-| `facades/veneer/main.c` | Wait for ACK + instructions before exiting |
-| `masque/src/bind/bind.h` | `masque_bind_on_last_surface()` callback |
-| `masque/src/bind/bind_recv.c` | Handle CLOSE_LAST from broker |
+- `masque/src/masqued/session/face_handlers.c` — CLOSE: ACK, last surface check
+- `masque/src/masqued/session/session.c` — CLOSING state
+- `facades/veneer/main.c` — Wait for ACK before exiting
+- `masque/src/bind/bind.h` — `masque_bind_on_last_surface()` callback
+- `masque/src/bind/bind_recv.c` — Handle CLOSE_LAST
 
 ### Phase 3: Inter-App Communication
 
-| File | Change |
-|------|--------|
-| `masque/src/bind/bind_crossapp.c` | New file: cross-app logic |
-| `masque/src/masqued/session/crossapp.c` | New file: cross-app registry |
-| `masque/src/masqued/masqued.h` | Add cross-app types |
+- `masque/src/bind/bind_crossapp.c` — New file
+- `masque/src/masqued/session/crossapp.c` — New file
+- `masque/src/masqued/masqued.h` — Cross-app types
 
 ---
 
@@ -427,21 +434,21 @@ Each phase builds on Phase 1. Phase 1 is the foundation.
 ### Phase 1
 1. Build all components
 2. Run groucho — all existing functionality works
-3. All messages use new 18-byte header
-4. Named bindings work (negative session/surface IDs)
+3. All messages use new 16-byte header
+4. Signed IDs work (negative session/surface)
 
 ### Phase 2
 1. Close veneer window — should NOT respawn
-2. groucho receives CLOSE_LAST → sends CMD_QUIT → exits
+2. groucho receives LAST_SURFACE → sends QUIT → exits
 3. Face receives CLOSE_GONE → exits cleanly
 4. No zombie processes
-5. Multi-surface app: close one window → other stays
-6. Timeout: close window, app doesn't respond → face exits
-7. Shared veneer: groucho + fonzie → one veneer, both work
+5. Multi-surface: close one window → other stays
+6. Timeout: app doesn't respond → face exits
+7. Shared veneer: groucho + fonzie → one veneer
 
 ### Phase 3
 1. Two apps establish cross-app connection
 2. App A reads App B's exposed vars
 3. App A writes to App B's accepted vars
 4. App A sends signal to App B
-5. Named binding: App A references App B by name
+5. Crash recovery: App B crashes → App A gets CLOSE notification
