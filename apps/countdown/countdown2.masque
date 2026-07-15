@@ -9,6 +9,7 @@ Window[
             size(72)
             font("mono")
             style("bold")
+            align("center")
         ]
         Separator[]
         Box[
