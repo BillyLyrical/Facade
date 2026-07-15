@@ -32,12 +32,12 @@ Workers are **external processes** (any language, any binary). Communication via
 │              │                                          │
 │              │ IPC (wire protocol over UDS/QUIC)        │
 │              ▼                                          │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐  │
-│  │  Worker A    │  │  Worker B    │  │  Worker C    │  │
-│  │  (external)  │  │  (external)  │  │  (external)  │  │
-│  │  own event   │  │  own event   │  │  own event   │  │
-│  │  loop        │  │  loop        │  │  loop        │  │
-│  └──────────────┘  └──────────────┘  └──────────────┘  │
+│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐   │
+│  │  Worker A    │  │  Worker B    │  │  Worker C    │   │
+│  │  (external)  │  │  (external)  │  │  (external)  │   │
+│  │  own event   │  │  own event   │  │  own event   │   │
+│  │  loop        │  │  loop        │  │  loop        │   │
+│  └──────────────┘  └──────────────┘  └──────────────┘   │
 │                                                         │
 │  State store (pluggable): Redis / PostgreSQL / SQLite   │
 └─────────────────────────────────────────────────────────┘
