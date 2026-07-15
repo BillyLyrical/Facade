@@ -406,6 +406,235 @@ or REGISTER, which gets its own ack.
 
 ---
 
+## Declarative State Machines
+
+Declarative = table-driven. Every transition is a row in a table.
+No switch statements. No if-else chains. Easier to debug, easier to
+verify, impossible to have "missed case" bugs.
+
+### Pattern
+
+```c
+typedef enum { STATE_A, STATE_B, STATE_C, STATE_COUNT } state_t;
+typedef enum { EV_X, EV_Y, EV_Z, EV_COUNT } event_t;
+
+typedef state_t (*handler_t)(void *ctx);
+
+typedef struct {
+    handler_t fn;
+    state_t   next;
+} transition_t;
+
+// [state][event] → {handler, next_state}
+// NULL entry = invalid transition (silently rejected)
+static const transition_t table[STATE_COUNT][EV_COUNT] = {
+    [STATE_A][EV_X] = { handle_x, STATE_B },
+    [STATE_A][EV_Y] = { handle_y, STATE_C },
+    // [STATE_A][EV_Z] = NULL  — invalid, rejected
+};
+
+state_t sm_run(state_t state, event_t ev, void *ctx) {
+    const transition_t *t = &table[state][ev];
+    if (t->fn) t->fn(ctx);
+    return t->next;
+}
+```
+
+Invalid transitions (NULL entries) are caught at compile time if the
+table is static const — the compiler warns about uninitialized fields.
+This is the "foolproof" property.
+
+### CMD→EVENT mapping
+
+Each CMD_TYPE+SUB maps to a state machine event. The command dispatch
+table routes to the handler, which calls sm_run with the event:
+
+```c
+// Command dispatch
+void on_cmd(session_t *s, uint8_t type, uint8_t sub, ...) {
+    switch (type) {
+    case CMD_SYSTEM:  sm_run(&s->sm, EV_HELLO, s); break;
+    case CMD_SURFACE: sm_run(&s->sm, EV_REGISTER, s); break;
+    // ...
+    }
+}
+```
+
+### APP state machine
+
+```c
+typedef enum {
+    APP_IDLE,         // not connected
+    APP_CONNECTED,    // HELLO sent, OK_HELLO received
+    APP_BLUEPRINTED,  // USE_BLUEPRINT sent, OK_BLUEPRINT received
+    APP_RUNNING,      // REGISTER sent, OK_SURFACE received, surface alive
+    APP_DECIDING,     // received LAST_SURFACE, deciding quit or new surface
+    APP_STATE_COUNT
+} app_state_t;
+
+typedef enum {
+    EV_HELLO,
+    EV_USE_BLUEPRINT,
+    EV_REGISTER,
+    EV_LAST_SURFACE,
+    EV_QUIT,
+    EV_TIMEOUT,
+    APP_EV_COUNT
+} app_event_t;
+
+static const transition_t app_table[APP_STATE_COUNT][APP_EV_COUNT] = {
+    [APP_IDLE] = {
+        [EV_HELLO] = { app_on_hello, APP_CONNECTED },
+    },
+    [APP_CONNECTED] = {
+        [EV_USE_BLUEPRINT] = { app_on_blueprint, APP_BLUEPRINTED },
+    },
+    [APP_BLUEPRINTED] = {
+        [EV_REGISTER] = { app_on_register, APP_RUNNING },
+    },
+    [APP_RUNNING] = {
+        [EV_LAST_SURFACE] = { app_on_last_surface, APP_DECIDING },
+    },
+    [APP_DECIDING] = {
+        [EV_QUIT]   = { app_on_quit,   APP_IDLE },
+        [EV_REGISTER] = { app_on_register, APP_RUNNING },
+        [EV_TIMEOUT]  = { app_on_timeout,  APP_IDLE },
+    },
+};
+```
+
+### FACE state machine
+
+```c
+typedef enum {
+    FACE_DEAD,        // not running
+    FACE_WAITING,     // spawned, FACE_HELLO sent
+    FACE_READY,       // INIT received, sent FACE_READY
+    FACE_RENDERING,   // NEW_SURFACE received, tree built
+    FACE_CLOSING,     // CLOSE sent, received CLOSE_ACK
+    FACE_STATE_COUNT
+} face_state_t;
+
+typedef enum {
+    EV_FACE_HELLO,
+    EV_INIT,
+    EV_NEW_SURFACE,
+    EV_FACE_READY,
+    EV_CLOSE,
+    EV_CLOSE_ACK,
+    EV_SURFACE_GONE,
+    FACE_EV_COUNT
+} face_event_t;
+
+static const transition_t face_table[FACE_STATE_COUNT][FACE_EV_COUNT] = {
+    [FACE_DEAD] = {
+        [EV_FACE_HELLO] = { face_on_hello, FACE_WAITING },
+    },
+    [FACE_WAITING] = {
+        [EV_INIT] = { face_on_init, FACE_READY },
+    },
+    [FACE_READY] = {
+        [EV_NEW_SURFACE] = { face_on_surface, FACE_RENDERING },
+    },
+    [FACE_RENDERING] = {
+        [EV_CLOSE] = { face_on_close, FACE_CLOSING },
+        [EV_FACE_READY] = { face_on_ready, FACE_RENDERING }, // ready for next tree
+    },
+    [FACE_CLOSING] = {
+        [EV_CLOSE_ACK] = { face_on_ack, FACE_DEAD },
+        [EV_NEW_SURFACE] = { face_on_surface, FACE_RENDERING }, // new surface instead
+        [EV_SURFACE_GONE] = { face_on_gone, FACE_DEAD },
+    },
+};
+```
+
+### MASQUED session state machine
+
+```c
+typedef enum {
+    MS_IDLE,          // waiting for app
+    MS_APP_HERE,      // HELLO received
+    MS_BLUEPRINTED,   // USE_BLUEPRINT received
+    MS_SPAWNING,      // REGISTER received, spawning face
+    MS_FACE_HERE,     // FACE_HELLO received
+    MS_READY,         // INIT sent, FACE_READY received
+    MS_RUNNING,       // NEW_SURFACE sent, FACE_READY received
+    MS_CLOSING,       // CLOSE received from face
+    MS_WAITING,       // LAST_SURFACE sent to app, waiting for decision
+    MS_STATE_COUNT
+} ms_state_t;
+
+typedef enum {
+    MS_EV_HELLO,
+    MS_EV_USE_BLUEPRINT,
+    MS_EV_REGISTER,
+    MS_EV_FACE_HELLO,
+    MS_EV_FACE_READY,
+    MS_EV_CLOSE,
+    MS_EV_QUIT,
+    MS_EV_REGISTER_NEW,
+    MS_EV_TIMEOUT,
+    MS_EV_COUNT
+} ms_event_t;
+
+static const transition_t ms_table[MS_STATE_COUNT][MS_EV_COUNT] = {
+    [MS_IDLE] = {
+        [MS_EV_HELLO] = { ms_on_hello, MS_APP_HERE },
+    },
+    [MS_APP_HERE] = {
+        [MS_EV_USE_BLUEPRINT] = { ms_on_blueprint, MS_BLUEPRINTED },
+    },
+    [MS_BLUEPRINTED] = {
+        [MS_EV_REGISTER] = { ms_on_register, MS_SPAWNING },
+    },
+    [MS_SPAWNING] = {
+        [MS_EV_FACE_HELLO] = { ms_on_face_hello, MS_FACE_HERE },
+    },
+    [MS_FACE_HERE] = {
+        [MS_EV_FACE_READY] = { ms_on_init_done, MS_READY },
+    },
+    [MS_READY] = {
+        [MS_EV_FACE_READY] = { ms_on_surface_done, MS_RUNNING },
+    },
+    [MS_RUNNING] = {
+        [MS_EV_CLOSE] = { ms_on_close, MS_CLOSING },
+    },
+    [MS_CLOSING] = {
+        [MS_EV_QUIT] = { ms_on_quit, MS_IDLE },
+        [MS_EV_REGISTER_NEW] = { ms_on_new_surface, MS_READY },
+        [MS_EV_TIMEOUT] = { ms_on_timeout, MS_IDLE },
+    },
+    [MS_WAITING] = {
+        [MS_EV_QUIT] = { ms_on_quit, MS_IDLE },
+        [MS_EV_REGISTER_NEW] = { ms_on_new_surface, MS_READY },
+        [MS_EV_TIMEOUT] = { ms_on_timeout, MS_IDLE },
+    },
+};
+```
+
+### Debugging declarative state machines
+
+**Logging:** Every transition can be logged uniformly:
+
+```c
+state_t sm_run(state_t state, event_t ev, void *ctx) {
+    const transition_t *t = &table[state][ev];
+    log("sm: %s + %s → %s", state_name(state), event_name(ev),
+        t->fn ? state_name(t->next) : "REJECTED");
+    if (t->fn) t->fn(ctx);
+    return t->next;
+}
+```
+
+**Validation:** Check for unreachable states, missing transitions,
+and dead entries at startup (one-time scan of the table).
+
+**Recording:** Log every transition for replay. The declarative
+table makes this trivial — no code paths to instrument, just
+table entries.
+
+---
+
 ## Implementation Phases
 
 | Phase | What | Depends on |
