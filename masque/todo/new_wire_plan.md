@@ -710,9 +710,9 @@ table entries.
 
 ### Phase 2
 - [x] Close veneer window — should NOT respawn
-- [ ] groucho receives LAST_SURFACE → sends QUIT → exits
-- [ ] Face receives SURFACE_GONE → exits cleanly
-- [ ] No zombie processes
+- [x] groucho receives LAST_SURFACE → sends QUIT → exits
+- [x] Face receives SURFACE_GONE → exits cleanly
+- [x] No zombie processes
 - [ ] Multi-surface: close one window → other stays
 - [ ] Timeout: app doesn't respond → face exits
 - [ ] Shared veneer: groucho + fonzie → one veneer
