@@ -50,6 +50,13 @@ struct masque_surface {
 	time_t          close_deadline;    /* SURFACE_CLOSING: deadline for app response */
 };
 
+#define CROSSAPP_MAX_VARS 32
+
+/* --- Cross-app var declarations --- */
+typedef struct {
+	char name[64];
+} crossapp_var_t;
+
 /* --- Session --- */
 typedef struct masque_session masque_session_t;
 struct masque_session {
@@ -64,6 +71,14 @@ struct masque_session {
 	masque_surface_t *surfaces;
 	uint32_t        surface_count;
 	uint32_t        surface_cap;
+
+	/* Cross-app: vars this session exposes to other apps */
+	crossapp_var_t  exposed[CROSSAPP_MAX_VARS];
+	uint32_t        exposed_count;
+
+	/* Cross-app: vars this session accepts from other apps */
+	crossapp_var_t  accepted[CROSSAPP_MAX_VARS];
+	uint32_t        accepted_count;
 };
 
 /* --- FACE process --- */

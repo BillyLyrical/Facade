@@ -279,6 +279,36 @@ int bind_recv_one(masque_bind_t *b, ipc_client_t *src) {
 		}
 		break;
 
+		case CMD_CROSSAPP:
+		/* Cross-app message relayed from another app via masqued */
+		if (b->on_crossapp) {
+			/* payload: [name] [type] [value] — same format as signal/var */
+			if (payload_len >= 2) {
+				uint16_t name_len = bind_unpack_u16(payload);
+				if (name_len + 2 <= payload_len) {
+					char name[64];
+					if (name_len >= sizeof(name)) name_len = sizeof(name) - 1;
+					memcpy(name, payload + 2, name_len);
+					name[name_len] = '\0';
+
+					uint16_t off = 2 + name_len;
+					uint8_t val_type = 0;
+					const void *val = NULL;
+					uint16_t val_len = 0;
+					if (off < payload_len) {
+						val_type = payload[off++];
+						val = &payload[off];
+						val_len = payload_len - off;
+					}
+					b->on_crossapp(b, (uint16_t)session_id, name, val_type,
+					               val, val_len, b->crossapp_ud);
+				}
+			}
+		} else {
+			log_debug("bind: CROSSAPP message but no callback registered");
+		}
+		break;
+
 		case CMD_STATE:
 		switch (sub) {
 		case SUB_STATE_ACK:

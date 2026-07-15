@@ -81,6 +81,9 @@ struct masque_bind {
 	masque_last_surface_fn on_last_surface;
 	void *last_surface_ud;
 
+	masque_signal_fn on_crossapp;
+	void *crossapp_ud;
+
 	/* Multi-surface tracking */
 	bind_surface_t surfaces[BIND_MAX_SURFACES];
 	int surface_count;

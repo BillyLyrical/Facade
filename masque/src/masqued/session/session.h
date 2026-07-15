@@ -49,4 +49,13 @@ int masqued_handle_face_close(masqued_t *m, int handle,
 /* Facade swap (face_swap.c) */
 int session_switch_facade(masqued_t *m, const char *new_face_type);
 
+/* Cross-app communication (crossapp.c) */
+int masqued_handle_crossapp(masqued_t *m, int handle, uint8_t sub,
+                            int32_t target_session, int16_t target_surface,
+                            const uint8_t *payload, uint16_t len);
+int masqued_handle_declare_vars(masqued_t *m, int handle,
+                                 const uint8_t *payload, uint16_t len,
+                                 uint8_t is_exposed);
+int masqued_handle_query_targets(masqued_t *m, int handle);
+
 #endif /* MASQUE_SESSION_H */

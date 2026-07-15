@@ -139,6 +139,8 @@
 #define SUB_SWITCH_FACADE      0x0E
 #define SUB_RELOAD_BLUEPRINT   0x0F
 #define SUB_ADMIN_CLOSE_SURFACE 0x10
+#define SUB_DECLARE_EXPOSED    0x11
+#define SUB_DECLARE_ACCEPTED   0x12
 
 /* --- CMD_STATE sub-commands --- */
 #define SUB_STATE_ACK           0

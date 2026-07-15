@@ -40,6 +40,19 @@ MASQUE_API int masque_bind_register(masque_bind_t *b, const char *bp_name_or_tex
 MASQUE_API int masque_bind_close_surface(masque_bind_t *b, uint16_t surface_id);
 MASQUE_API int masque_bind_quit(masque_bind_t *b);
 
+/* --- Cross-app communication --- */
+MASQUE_API int masque_bind_declare_exposed(masque_bind_t *b, const char *var_name);
+MASQUE_API int masque_bind_declare_accepted(masque_bind_t *b, const char *var_name);
+MASQUE_API int masque_bind_query_targets(masque_bind_t *b);
+MASQUE_API int masque_bind_crossapp_connect(masque_bind_t *b, uint32_t target_session);
+MASQUE_API int masque_bind_crossapp_var_get(masque_bind_t *b, uint32_t target_session,
+                                            const char *var_name);
+MASQUE_API int masque_bind_crossapp_var_set(masque_bind_t *b, uint32_t target_session,
+                                            const char *var_name, uint8_t type, const void *val);
+MASQUE_API int masque_bind_crossapp_signal(masque_bind_t *b, uint32_t target_session,
+                                           const char *name, uint8_t type, const void *val);
+MASQUE_API int masque_bind_on_crossapp(masque_bind_t *b, masque_signal_fn fn, void *ud);
+
 /* --- Surface management --- */
 MASQUE_API uint16_t       masque_bind_surface_id(const masque_bind_t *b);
 MASQUE_API int            masque_bind_set_surface(masque_bind_t *b, uint16_t surface_id);

@@ -592,6 +592,8 @@ int admin_handle(masqued_t *m, int handle, uint8_t type, uint8_t sub,
 		case SUB_SWITCH_FACADE:      return handle_switch_facade(m, handle, payload, len);
 		case SUB_RELOAD_BLUEPRINT:   return handle_reload_blueprint(m, handle, payload, len);
 		case SUB_ADMIN_CLOSE_SURFACE: return handle_close_surface(m, handle, payload, len);
+		case SUB_DECLARE_EXPOSED:    return masqued_handle_declare_vars(m, handle, payload, len, 1);
+		case SUB_DECLARE_ACCEPTED:   return masqued_handle_declare_vars(m, handle, payload, len, 0);
 		default:
 			log_warn("ADMIN: unknown CMD_ADMIN sub %d", sub);
 			return -1;

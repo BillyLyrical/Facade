@@ -417,6 +417,12 @@ int masqued_poll(masqued_t *m, int timeout_ms) {
 					             type, sub, payload, payload_len);
 					break;
 
+				case CMD_CROSSAPP:
+					masqued_handle_crossapp(m, evt->client_handle, sub,
+					                        session_id, surface_id,
+					                        payload, payload_len);
+					break;
+
 				default:
 					log_warn("BIND: unknown msg type %d sub %d", type, sub);
 					break;
