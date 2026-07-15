@@ -697,3 +697,209 @@ capture them. Migrators can move them.
 | 5 | SubSurface widget (embedded sessions) | Phase 1, 3 |
 | 6 | Sasquatch integration (multi-user) | Phase 1, 3 |
 | 7 | Meta-tools and protocol observability | Phase 1 |
+
+---
+
+# Addendum: The 8th Byte — Header Extension Options
+
+> Status: To be considered
+> Source: Design discussion on header size, type field, sub-states
+> Depends on: Phase 1 (header design)
+
+## The Question
+
+The proposed 7-byte header is:
+```
+[type:u8][session_id:u32][surface_id:u16][payload...]
+```
+
+If we go to 8 bytes, what does the extra byte buy us? Three models
+have been discussed.
+
+## Model A: 8 Flags (bitfield)
+
+```
+[type:u8][session_id:u32][surface_id:u16][flags:u8][payload...]
+```
+
+The flags byte is a bitfield — 8 independent boolean flags:
+
+```
+76543210
+││││││││
+│││││││└─ priority     (0=normal, 1=high)
+││││││└── ack-required (receiver must acknowledge)
+││││└──── compressed   (payload is compressed)
+│││└───── fragmented   (part of a larger message)
+││└────── recorded     (message is from replay)
+│└─────── injected     (message is from an agent)
+└──────── reserved
+```
+
+### Pros
+- Every message carries its own metadata
+- Agents can tag messages as "injected"
+- Recorders can tag messages as "recorded"
+- Debuggers can filter by flag
+- No extra round-trips for metadata
+
+### Cons
+- QUIC already handles most transport concerns (priority, fragmentation)
+- Flags accumulate complexity — each message type interprets differently
+- Only 8 flags — runs out eventually
+- Most flags are only relevant for specific use cases
+
+### Verdict
+Useful but QUIC already handles priority and fragmentation. The
+"recorded" and "injected" flags are valuable for meta-tools. Worth
+doing if we're already adding the byte.
+
+## Model B: 255 App-Specific Opcodes
+
+```
+[type:u8][session_id:u32][surface_id:u16][app_op:u8][payload...]
+```
+
+The type byte has a special value (0xFF = "extended opcode"). When
+type=0xFF, the next byte (app_op) is the real opcode:
+
+```
+type=0x00-0xFE: system opcodes (masque protocol)
+type=0xFF:      app-op mode → app_op byte defines the message
+```
+
+Third-party apps define their own opcodes without touching wire.h:
+
+```
+App A sends: [0xFF][session=1][surface=3][app_op=42][payload...]
+App B sends: [0xFF][session=2][surface=1][app_op=1][payload...]
+```
+
+### Pros
+- Extensible without modifying wire.h
+- Third-party apps get their own opcode space
+- Inter-app comms becomes just another set of app-opcodes
+- Clean separation: system opcodes (0x00-0xFE) vs app opcodes (0xFF+app_op)
+
+### Cons
+- Two-level indirection (type → app_op) adds parsing complexity
+- Only 255 app-opcodes per type byte (but 255 is plenty)
+- App-opcodes are invisible to system tools (filtering harder)
+- Breaking change if app-opcodes conflict with future system opcodes
+
+### Verdict
+Interesting for extensibility but over-engineered. Inter-app comms
+already has system opcodes (80-83). Third-party extensibility can
+wait until we have real use cases.
+
+## Model C: Sub-States per Opcode
+
+```
+[type:u8][session_id:u32][surface_id:u16][sub:u8][payload...]
+```
+
+Each opcode family has up to 256 sub-states. The type byte identifies
+the family, the sub byte identifies the variant:
+
+```
+MSG_CLOSE_SURFACE(32) sub=0: REQUEST     — close this surface
+MSG_CLOSE_SURFACE(32) sub=1: ACK         — close confirmed
+MSG_CLOSE_SURFACE(32) sub=2: LAST        — last surface in session
+MSG_CLOSE_SURFACE(32) sub=3: GONE        — all surfaces gone, exit
+
+MSG_CROSSAPP(80) sub=0: CONNECT         — initial handshake
+MSG_CROSSAPP(80) sub=1: VAR_GET         — read var from other app
+MSG_CROSSAPP(80) sub=2: VAR_SET         — write var to other app
+MSG_CROSSAPP(80) sub=3: SIGNAL          — send signal to other app
+
+MSG_FACE_VAR(23) sub=0: SET             — update var
+MSG_FACE_VAR(23) sub=1: GET             — query var
+MSG_FACE_VAR(23) sub=2: DELETE          — remove var
+MSG_FACE_VAR(23) sub=3: LIST            — list all vars
+```
+
+### Pros
+- Collapses related messages into families (4 CLOSE_SURFACE variants
+  become 1 opcode + 4 sub-states)
+- Reduces opcode sprawl (we're at 50, growing fast)
+- 256 variants per family — "never think about it again"
+- Sub-state is semantically meaningful (close/ack/last/gone)
+- Easy to filter: "all CLOSE_SURFACE messages" = type=32
+
+### Cons
+- All messages in a family share the same type byte (filtering is coarser)
+- Sub-state interpretation depends on the opcode (each family defines its own)
+- More complex parser (two levels of dispatch)
+- Sub-state 0 convention needed (what does sub=0 mean for each opcode?)
+
+### Verdict
+Most powerful. Reduces opcode sprawl, makes related messages obvious,
+and 256 variants per family is more than enough. The sub-state byte
+is the most useful single byte we could add.
+
+## Analysis: Which Model Wins?
+
+### Current opcode growth
+
+```
+Current: 50 opcodes (system + admin)
+Phase 1: +0 (restructure, no new opcodes)
+Phase 2: +2 (MSG_LAST_SURFACE, MSG_SURFACE_GONE)
+Phase 3: +4 (MSG_CROSSAPP_*)
+Phase 4: +0 (transport, no new opcodes)
+Phase 5: +0 (SubSurface, uses existing)
+Phase 6: +0 (sasquatch, reuses masque opcodes)
+Phase 7: +3 (MSG_SNAPSHOT, MSG_RECORD, MSG_REPLAY)
+
+Total: ~59 opcodes after all phases
+```
+
+59 opcodes fits in uint8 (256 max). But the growth won't stop.
+Each new feature adds 2-4 opcodes. In 2 years we could be at 100+.
+
+### Model C solves the growth problem
+
+With sub-states, CLOSE_SURFACE is 1 opcode + 4 sub-states instead
+of 4 opcodes. Cross-app is 1 opcode + 4 sub-states instead of 4
+opcodes. That's 7 fewer opcodes, and the pattern scales: any new
+variant just needs a new sub-state, not a new opcode.
+
+### Recommended: Model C + Flags from Model A
+
+```
+[type:u8][session_id:u32][surface_id:u16][sub:u8][payload...]
+```
+
+8 bytes. Clean. Every field is power-of-2 aligned:
+- type: 1 byte (256 opcodes × 256 sub-states = 65K combinations)
+- session_id: 4 bytes (4 billion sessions)
+- surface_id: 2 bytes (65K surfaces per session)
+- sub: 1 byte (256 variants per opcode family)
+
+Total: 8 bytes. The "tidy" number. And the flags from Model A can
+be encoded in the sub byte's high bits if needed later:
+
+```
+sub byte: [flags:4][sub_type:4]
+  flags: priority, ack, recorded, injected
+  sub_type: 16 variants per opcode family
+```
+
+This gives us 16 sub-states (enough for most families) AND 4 flags
+in a single byte. Future-proof without over-engineering.
+
+## Revised Header Format
+
+If we go with 8 bytes:
+
+```
+[type:u8][session_id:u32][surface_id:u16][sub:u8][payload...]
+```
+
+Where `sub` encodes:
+- Bits 7-4: flags (priority, ack, recorded, injected)
+- Bits 3-0: sub-state (0-15 variants per opcode family)
+
+This is the recommended path. It's clean, extensible, and
+"never think about it again" for both opcode growth and per-message
+metadata.
