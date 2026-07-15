@@ -1,11 +1,11 @@
-# Respawn Bug + Wire Protocol Restructure
+# Wire Protocol Restructure
 
 ## Problem
 
 When the user closes the veneer window, masqued respawns it.
 The face exits before masqued processes the close message.
 
-## Current Architecture (from docs)
+## Current Architecture
 
 ### Two channels per face
 ```
@@ -25,15 +25,6 @@ Data channel:    face ↔ app    (direct, after handoff)
 - After handoff, app connects DIRECTLY to face's listen socket
 - Routing is implicit — one connection = one surface
 
-### Face library internals
-```c
-struct face_surface {
-    uint16_t surface_id;
-    int      app_fd;        // direct connection to app
-    // ... bindings, widget tree, etc.
-};
-```
-
 ### Why the current model breaks with shared faces
 
 If one veneer handles multiple apps:
@@ -42,116 +33,299 @@ If one veneer handles multiple apps:
 - veneer receives signals — but which session? Which surface?
 - No way to tell without session_id + surface_id on the wire
 
-## Wire Protocol Sanity Check
+---
 
-### What MUST change
+## New Wire Format
 
-The wire header MUST carry both session_id and surface_id.
-
-**Why:** One veneer process handles multiple apps. The data channel
-(app ↔ face) is direct — masqued isn't in the path. Without
-session_id on the wire, veneer can't route messages to the correct
-session.
-
-**New format:**
 ```
-[type:u8] [session_id:u32] [surface_id:u16] [payload...]
+[type:u8][session:u32][surface:u16][sub:u8][flags:u8][seq:u32][corr_id:u32]
 ```
-7 bytes header. Downside: 4 extra bytes per message. Upside: explicit
-routing, no implicit connection model.
 
-### What stays the same
+**16 bytes.** Every field is there for a reason.
 
-- The two-channel architecture (command + data)
-- The handoff model (app connects directly to face)
-- The message types (existing opcodes)
-- The value type tags (TAG_STRING, TAG_INT, etc.)
-- The face library API (callbacks, event loop)
+| Field | Size | Purpose |
+|-------|------|---------|
+| type | 1 byte | Command family (256) |
+| session | 4 bytes | Session routing (+ positive = literal, − negative = named binding) |
+| surface | 2 bytes | Surface routing (+ positive = literal, − negative = named binding) |
+| sub | 1 byte | Sub-command (256 per family) |
+| flags | 1 byte | Per-message boolean flags (8 bits) |
+| seq | 4 bytes | Sequence number (+ app→face, − face→app) |
+| corr_id | 2 bytes | Correlation ID (+ app→face, − face→app, 0 = unused) |
 
-### What changes
+### Design Principles
 
-- `msg_begin()` — new signature: `(type, session_id, surface_id)`
-- `bind_build_msg()` — same change
-- All message parsers — extract session_id from header
-- All message handlers — use session_id for routing
-- Face library — track session_id per surface
-- Facades — route callbacks by session_id + surface_id
+**Explicit routing, implicit connection.** The wire header carries full
+routing context (session + surface). Connections are just transport —
+they don't define identity or routing.
 
-### Migration: backward compatibility NOT needed
+**Jump table dispatch.** Two-level dispatch: type → handler, sub →
+sub-handler. O(1), 2KB tables, L1 cache. No if-else chains.
 
-This is a breaking change. All components must be rebuilt together.
-No version negotiation, no fallback. Just update everything.
+**Signed integers for routing.** Positive = literal ID (known at send
+time). Negative = named binding (resolved by broker). Same pattern as
+TAG_BIND_* in value types.
 
-## Files to Modify (Phase 1: Wire Protocol)
+**Sequence numbers are cheap tracing.** Per-source, independent, no
+coordination. Collisions happen when both ends fire simultaneously —
+that's useful diagnostic info. Much cheaper than timestamps (no kernel
+syscall, no clock_gettime).
 
-### Core wire layer
-| File | Change |
-|------|--------|
-| `masque/src/com/wire.h` | Header: `[type:u8][session_id:u32][surface_id:u16]` |
-| `masque/src/masqued/masqued.c` | `msg_begin(type, session_id, surface_id)` |
-| `masque/src/masqued/masqued.h` | Message parsing structs: add session_id |
+**Correlation IDs for request/response.** 0 = fire-and-forget. Non-zero
+= ties a query to its response. Enables agent queries, conditional
+logic, debugging.
 
-### masqued (broker)
-| File | Change |
-|------|--------|
-| `masque/src/masqued/masqued.c` | Event loop dispatch: extract session_id from header, pass to handlers |
-| `masque/src/masqued/session/session.c` | Parse session_id from incoming messages |
-| `masque/src/masqued/session/face_handlers.c` | Parse session_id from face messages |
-| `masque/src/masqued/session/surface.c` | Include session_id in outgoing messages |
-| `masque/src/masqued/admin/admin_cmd.c` | Include session_id in admin responses |
-| `masque/src/masqued/admin/admin_state.c` | Include session_id in state responses |
-| `masque/src/masqued/spawn.c` | Pass session_id to spawned faces |
+---
 
-### bind library (app-facing)
-| File | Change |
-|------|--------|
-| `masque/src/bind/bind.c` | `bind_build_msg(type, session_id, surface_id, ...)` |
-| `masque/src/bind/bind_internal.h` | Message building: include session_id |
-| `masque/src/bind/bind_recv.c` | Extract session_id from header, route by session+surface |
-| `masque/src/bind/bind_admin.c` | Include session_id in admin commands |
+## Command Families
 
-### face library (facade-facing)
-| File | Change |
-|------|--------|
-| `masque/src/face/face_cmd.c` | Extract session_id from masqued messages |
-| `masque/src/face/face_data.c` | Extract session_id from app messages, route correctly |
-| `masque/src/face/face_internal.h` | Add session_id to surface struct |
-| `masque/src/face/face_tree.c` | Pass session_id through tree parsing |
+### Command family constants (type byte)
 
-### facades
-| File | Change |
-|------|--------|
-| `facades/veneer/main.c` | Route callbacks by session_id + surface_id |
-| `facades/rapture/main.c` | Same |
-| `facades/waxeye/main.c` | Same |
+```c
+/* System commands */
+#define CMD_HELLO       0x01  /* app → broker: identify, get session */
+#define CMD_REGISTER    0x02  /* app → broker: register blueprint */
+#define CMD_QUIT        0x04  /* app → broker: close session */
+#define CMD_SHUTDOWN    0x05  /* app → broker: shut down masqued */
 
-## Files to Modify (Phase 2: Surface Close Lifecycle)
+/* Broker → app responses */
+#define CMD_OK          0x10  /* session ready, surface created, etc */
+#define CMD_ERROR       0x12  /* error message */
 
-### New wire commands
-| File | Change |
-|------|--------|
-| `masque/src/com/wire.h` | `MSG_LAST_SURFACE` (41), `MSG_SURFACE_GONE` (42) |
-| `masque/src/masqued/masqued.h` | `SURFACE_CLOSING` state |
+/* Face commands */
+#define CMD_FACE_HELLO  0x20  /* face → broker: identify session */
+#define CMD_FACE_READY  0x21  /* face → broker: tree rendered */
+#define CMD_FACE_SIGNAL 0x22  /* face → broker: user interaction */
+#define CMD_FACE_VAR    0x23  /* face → broker: widget state update */
+#define CMD_FACE_LOG    0x24  /* face → broker: log message */
 
-### masqued
-| File | Change |
-|------|--------|
-| `masqued/src/masqued/session/face_handlers.c` | `FACE_CLOSE`: send ACK, check if last surface, notify app |
-| `masqued/src/masqued/session/session.c` | `CLOSE_SURFACE`: CLOSING state, don't kill face immediately |
-| `masqued/src/masqued/session/face_handlers.c` | `FACE_DISCONNECT`: if CLOSING/DEAD, don't respawn |
+/* Broker → face commands */
+#define CMD_INIT        0x30  /* broker → face: initialize */
+#define CMD_NEW_SURFACE 0x31  /* broker → face: widget tree */
+#define CMD_CLOSE       0x32  /* bidirectional: close lifecycle */
+#define CMD_VAR_SET     0x34  /* broker → face: update var */
+#define CMD_SIGNAL_SEND 0x35  /* broker → face: inject signal */
+#define CMD_CONFIG      0x36  /* broker → face: stylesheet/config */
+#define CMD_RECONNECT   0x40  /* broker → app: facade swapped */
 
-### facades
-| File | Change |
-|------|--------|
-| `facades/veneer/main.c` | Wait for ACK + instructions before exiting, configurable timeout |
+/* Cross-app commands */
+#define CMD_CROSSAPP    0x40  /* inter-app communication */
 
-### bind library
-| File | Change |
-|------|--------|
-| `masque/src/bind/bind.h` | `masque_bind_on_last_surface()` callback |
-| `masque/src/bind/bind_recv.c` | Handle `MSG_LAST_SURFACE` from broker |
+/* Admin commands */
+#define CMD_ADMIN       0x50  /* admin commands (blueprints, facades) */
+#define CMD_STATE       0x60  /* state responses (lists, acks) */
 
-## State Machine
+/* 8 private command families (248-255) — app-specific, opaque to masqued.
+   We define nothing about what they mean or how they're used.
+   Private apps define their own sub-commands. */
+#define CMD_PRIVATE_0   0xF8
+#define CMD_PRIVATE_1   0xF9
+#define CMD_PRIVATE_2   0xFA
+#define CMD_PRIVATE_3   0xFB
+#define CMD_PRIVATE_4   0xFC
+#define CMD_PRIVATE_5   0xFD
+#define CMD_PRIVATE_6   0xFE
+#define CMD_PRIVATE_7   0xFF
+```
+
+### Sub-command constants (sub byte)
+
+Each command family defines its own sub-commands:
+
+```c
+/* --- CMD_CLOSE sub-commands --- */
+#define CLOSE_REQUEST   0  /* close this surface */
+#define CLOSE_ACK       1  /* close confirmed */
+#define CLOSE_LAST      2  /* last surface in session */
+#define CLOSE_GONE      3  /* all surfaces gone, exit */
+
+/* --- CMD_CROSSAPP sub-commands --- */
+#define CROSSAPP_CONNECT    0  /* initial handshake */
+#define CROSSAPP_VAR_GET    1  /* read var from other app */
+#define CROSSAPP_VAR_SET    2  /* write var to other app */
+#define CROSSAPP_SIGNAL     3  /* send signal to other app */
+
+/* --- CMD_ADMIN sub-commands --- */
+#define ADMIN_ADD_BLUEPRINT     0
+#define ADMIN_REMOVE_BLUEPRINT  1
+#define ADMIN_SAVE_BLUEPRINT    2
+#define ADMIN_ADD_FACADE        3
+#define ADMIN_REMOVE_FACADE     4
+#define ADMIN_SET_DEFAULT_FACADE 5
+#define ADMIN_SET_PREF          6
+#define ADMIN_REGISTER_LOGIC    7
+#define ADMIN_REMOVE_LOGIC     8
+#define ADMIN_ADD_TRANSLATION   9
+#define ADMIN_SET_LANGUAGE     10
+#define ADMIN_CLEAR_CACHE      11
+#define ADMIN_IMPORT_I18N      12
+#define ADMIN_SET_FONT         13
+#define ADMIN_SWITCH_FACADE    14
+#define ADMIN_RELOAD_BLUEPRINT 15
+#define ADMIN_CLOSE_SURFACE    16
+
+/* --- CMD_STATE sub-commands --- */
+#define STATE_BLUEPRINTS    0
+#define STATE_FACADES       1
+#define STATE_LOGICS        2
+#define STATE_PREFS         3
+#define STATE_ACK           4
+#define STATE_REFRESH       5
+#define STATE_LANGUAGES     6
+#define STATE_TRANSLATIONS  7
+#define STATE_FONTS         8
+#define STATE_SESSIONS      9
+```
+
+### Jump table dispatch
+
+```c
+typedef void (*cmd_handler_t)(session_t *s, uint8_t sub,
+                              uint8_t *payload, size_t len);
+
+static cmd_handler_t cmd_handlers[256] = {
+    [CMD_HELLO]      = handle_hello,
+    [CMD_REGISTER]   = handle_register,
+    [CMD_QUIT]       = handle_quit,
+    [CMD_CLOSE]      = handle_close,
+    [CMD_CROSSAPP]   = handle_crossapp,
+    [CMD_ADMIN]      = handle_admin,
+    /* NULL for unused slots */
+};
+
+void dispatch(session_t *s, uint8_t type, uint8_t sub,
+              uint8_t *payload, size_t len) {
+    cmd_handler_t handler = cmd_handlers[type];
+    if (handler) handler(s, sub, payload, len);
+}
+```
+
+---
+
+## Flags
+
+1 byte, 8 bits. Per-message boolean flags.
+
+| Bit | Flag | Purpose |
+|-----|------|---------|
+| 0 | priority | Semantic urgency (not transport priority) |
+| 1 | ack-required | Receiver must acknowledge |
+| 2 | recorded | Message is from a replay |
+| 3 | injected | Message is from an agent, not a user |
+| 4 | compressed | Payload is compressed (lz4/zstd) |
+| 5 | end-of-batch | Last message in a batch, receiver processes all accumulated |
+| 6 | trace | Log this message through every hop (live debugging) |
+| 7 | reserved | — |
+
+---
+
+## Sequence Numbers
+
+uint32 per message. Per-source, independent, no coordination.
+
+- Positive seq: App → Face direction (outbound from app)
+- Negative seq: Face → App direction (outbound from face)
+- Each source increments based on the absolute highest seq it has seen
+- No shared state, no central sequencer — zero latency cost
+- Collisions are fine — they won't break anything
+- Collisions tell you "events got hectic, both ends firing at the same time" — useful diagnostic info
+- Much cheaper than timestamps (4 bytes vs 8+, no kernel call)
+- Mostly interleaved naturally (1, -2, 3, -4, 5, -6...)
+- The alternative (central sequencer) would kill latency
+
+---
+
+## Correlation IDs
+
+int16 per message. Ties a request to its response.
+
+- 0 = no correlation (fire-and-forget)
+- Positive = query came from App → Face direction (mirrors seq sign)
+- Negative = query came from Face → App direction (mirrors seq sign)
+- Response carries the same sign as the original query
+- Enables: agent queries, conditional logic, debugging, shared sessions
+- int16 range: 32,767 queries per direction — more than enough
+- Cost: 2 bytes per message (0 when unused)
+
+---
+
+## Signed Session/Surface IDs
+
+Session and surface IDs use signed integers:
+
+```
+session_id:
+  > 0: live, routable session (can be forwarded to sasquatch, Dexterity)
+  = 0: session-level message (no specific session)
+  < 0: local-only, not routable (never leaves this masqued)
+
+surface_id:
+  > 0: forward — toward receiver (windows, rendered surfaces)
+  = 0: session-level message (no specific surface)
+  < 0: backward — toward sender (contexts, processes, workers)
+```
+
+**Session ID — Positive/Negative:**
+
+Positive = live, routable session. Can be forwarded to sasquatch,
+Dexterity, remote masqueds. Visible to other components. Persistent.
+
+Negative = local-only, not routable. Never forwarded upstream. Scoped
+to this masqued instance. Ephemeral by nature.
+
+Tentative negative values (not final):
+
+| Range | Meaning |
+|-------|---------|
+| 0 | Loopback/self |
+| -1 | Broadcast (all local sessions) |
+| -2 | Bootstrap (before session assignment) |
+| -10 to -99 | Private/replay sessions (from disc, for debugging) |
+| -100 to -199 | Agent sessions (synthetic, not human-initiated) |
+| -200 | Blackhole (drop this message) |
+
+**Surface ID — Positive/Negative:**
+
+Positive = forward direction — toward receiver. A window on a face.
+The traditional surface: a rendered widget tree.
+
+Negative = backward direction — toward sender. A context, process,
+or worker within the app. NOT a rendered window. A logical endpoint.
+
+App-defined semantics (like facades — we route, they define):
+- Multi-threaded app: -1 = thread1, -2 = thread2, -3 = thread3
+- sasquatch worker: -45 = process #45 in the chain
+- Service app: -1 = file picker endpoint, -2 = clipboard endpoint
+- Inter-app: negative surface = specific worker slice to address
+
+**Global agreed flow (fixed direction):**
+
+Upstream/downstream is agreed at connection time and fixed for the
+session. Positive always flows one way (toward downstream/receiver).
+Negative always flows the other way (toward upstream/sender).
+
+In a chain: A → B → C
+- Positive surfaces flow forward (A→B→C)
+- Negative surfaces flow backward (C→B→A)
+
+Each peer interprets positive/negative relative to the agreed flow
+direction, not relative to who's sending. The direction is stable
+across the entire chain.
+
+---
+
+## Surface Close Lifecycle
+
+### New wire commands (sub-commands of CMD_CLOSE)
+
+| Sub-command | Name | Direction | Purpose |
+|-------------|------|-----------|---------|
+| CLOSE_REQUEST (0) | Close Request | face→broker | Face wants to close |
+| CLOSE_ACK (1) | Close ACK | broker→face | Close confirmed, safe to exit |
+| CLOSE_LAST (2) | Last Surface | broker→app | Last surface in session |
+| CLOSE_GONE (3) | Surface Gone | broker→face | All surfaces gone, exit |
+
+### State Machine
 
 ```
 Surface states:
@@ -159,747 +333,115 @@ Surface states:
 
 CLOSING (new):
   - Face sent CLOSE_SURFACE, ACK received
-  - masqued sent MSG_LAST_SURFACE to app (if last surface)
+  - masqued sent CLOSE_LAST to app (if last surface)
   - Waiting for app decision (quit or new surface)
   - Timeout → DEAD → face can exit
 ```
 
-## Implementation Order
-
-1. **Phase 1**: Wire protocol restructure (session_id on wire)
-   - Update wire.h
-   - Update masqued send/receive
-   - Update bind library send/receive
-   - Update face library send/receive
-   - Update facades
-   - Test: all existing tests pass with new format
-
-2. **Phase 2**: Surface close lifecycle
-   - Add MSG_LAST_SURFACE, MSG_SURFACE_GONE, SURFACE_CLOSING
-   - Update face close handler (ACK, last surface check)
-   - Update face disconnect handler (no respawn on CLOSING/DEAD)
-   - Update veneer (wait for ACK, timeout, exit protocol)
-   - Add callback to bind library
-   - Test: close window → no respawn, app quits cleanly
-
-## Verification
-
-1. Build all components
-2. Run groucho — all existing functionality works
-3. Close veneer window — should NOT respawn
-4. groucho receives MSG_LAST_SURFACE → sends MSG_QUIT → exits
-5. Face receives MSG_SURFACE_GONE → exits cleanly
-6. No zombie processes
-7. Test with multi-surface app: close one window → other stays
-8. Test timeout: close window, app doesn't respond → face exits
-9. Test shared veneer: groucho + fonzie → one veneer, both work
-
 ---
-
-# Addendum: Inter-App Communication (Phase 3)
-
-> Status: To be considered
-> Source: `inter_app_comms.md`, `sasquatch.md`
-> Depends on: Phase 1 (session_id on wire)
-
-## Overview
-
-Cross-app communication enables apps to talk to each other through
-masqued-brokered connections. This is Phase 3 of the wire protocol
-restructure — it builds on the session_id + surface_id header.
-
-**Key insight:** Cross-app messages (MSG_CROSSAPP_*) need session_id
-routing because App A and App B are in different sessions. Without
-session_id on the wire, cross-app messaging doesn't work.
-
-## New Wire Commands
-
-| Opcode | Name | Direction | Purpose |
-|--------|------|-----------|---------|
-| 80 | MSG_CROSSAPP_CONNECT | App→App | Initial connection, handshake |
-| 81 | MSG_CROSSAPP_VAR_GET | App→App | Read a var from other app |
-| 82 | MSG_CROSSAPP_VAR_SET | App→App | Write a var to other app |
-| 83 | MSG_CROSSAPP_SIGNAL | App→App | Send signal to other app |
-
-## Cross-App Routing
-
-```
-App A (session=1, surface=3) → MSG_CROSSAPP_VAR_SET
-  → masqued receives, extracts session_id=1, surface_id=3
-  → looks up cross-app target (App B, session=2)
-  → forwards to App B with session_id=2
-  → App B receives, routes to correct handler
-```
-
-The 7-byte header makes this trivial. No implicit connection model
-needed. Each message carries full routing context.
-
-## Use Cases
-
-- **SubSurface** — embed another app's UI inside your window
-- **Service apps** — file picker, clipboard, notifications
-- **Admin monitoring** — groucho monitors other apps
-- **App collaboration** — shared state between apps
-
-## Security
-
-- masqued enforces a per-app allowlist (configurable via groucho)
-- Each app declares exposed/accepted vars via bind API
-- Cross-app var reads are cached locally (push-based)
-
-## Files to Modify
-
-| File | Change |
-|------|--------|
-| `masque/src/com/wire.h` | Add MSG_CROSSAPP_* opcodes (80-83) |
-| `masque/src/bind/bind.h` | Add cross-app API |
-| `masque/src/bind/bind_crossapp.c` | New file: cross-app logic |
-| `masque/src/masqued/session/crossapp.c` | New file: cross-app registry |
-| `masque/src/masqued/masqued.h` | Add cross-app types |
-
-## Relationship to Phase 1
-
-Phase 1 adds session_id to the wire header. Phase 3 uses that
-session_id for cross-app routing. Phase 3 is impossible without
-Phase 1. Phase 1 enables Phase 3.
-
----
-
-# Addendum: Remote Transport (Phase 4)
-
-> Status: To be considered
-> Source: `proxy.md`, `dexterity.md`
-> Depends on: Phase 1 (session_id on wire)
-
-## Overview
-
-The wire protocol must work over remote transports (QUIC, SSH,
-WebSocket, Dexterity relay). The session_id + surface_id header
-enables this because routing is explicit — no reliance on connection
-identity.
-
-## Transport Stack
-
-```
-masqued A ←→ [session_id][surface_id][payload] ←→ masqued B
-         ↓                                        ↑
-      QUIC transport                       QUIC transport
-      (local or remote)                    (local or remote)
-```
-
-The wire format is transport-agnostic. Whether over UDS, QUIC, SSH
-tunnel, or Dexterity relay, the 7-byte header is the same.
-
-## Relay and Dexterity
-
-Dexterity operates at the QUIC packet level — it forwards encrypted
-packets without decrypting. The wire format is invisible to Dexterity.
-Dexterity routes based on QUIC connection metadata, not masque
-message content.
-
-**However**, for control-plane messages (Dexterity needs to understand
-routing requests), the session_id in the header enables Dexterity to
-make routing decisions without decrypting the data plane.
-
-## WebSocket Fallback
-
-For networks that block UDP:
-```
-App ──WSS──→ WebSocket proxy ──WSS──→ masqued
-```
-
-Same wire format, different transport. The 7-byte header works
-identically over WebSocket frames.
-
-## Multi-Hop Relay Chains
-
-```
-App (container)
-  → Dexterity 1 (container host, public IP)
-    → Dexterity 2 (internet relay)
-      → Dexterity 3 (NAT gateway)
-        → Facade (home laptop)
-```
-
-Each Dexterity only knows its neighbors. The 7-byte header is
-forwarded intact — Dexterity doesn't parse it, just routes QUIC
-packets.
-
-## Files to Modify
-
-| File | Change |
-|------|--------|
-| `masque/src/com/quic_transport.c` | Handle 7-byte header in QUIC transport |
-| `masque/src/com/nng_transport.c` | Handle 7-byte header in NNG transport |
-| `masque/todo/proxy.md` | Update relay protocol for new header |
-
----
-
-# Addendum: SubSurface Widget (Phase 5)
-
-> Status: To be considered
-> Source: `inter_app_comms.md`
-> Depends on: Phase 1 (session_id), Phase 3 (inter-app comms)
-
-## Overview
-
-SubSurface embeds another app's UI inside a parent app's window.
-The embedded app is in a DIFFERENT session. The 7-byte header
-enables SubSurface to work because the facade can route embedded
-widget trees to the correct session.
-
-## How SubSurface Uses Session Routing
-
-```
-Parent App (session=1, surface=1)
-  → SubSurface widget embedded in parent's tree
-  → masqued spawns Fonzie (session=2)
-  → masqued sends embedded tree to parent's face
-     with session_id=2, surface_id=embedded_surface_id
-  → parent's face routes embedded widgets to session=2
-  → signals from embedded widgets carry session_id=2
-  → parent's face routes signals back to session=2
-```
-
-Without session_id on the wire, SubSurface can't distinguish between
-parent widgets and embedded widgets. The 7-byte header makes this
-trivial.
-
-## Widget Syntax
-
-```
-SubSurface[ app("fonzie") ]
-SubSurface[ app(Var[bind("target_app")]) fallback(Label[ text("Loading...")]) ]
-```
-
-## Files to Modify
-
-| File | Change |
-|------|--------|
-| `masque/src/masqued/session/surface.c` | Handle SubSurface embedding (session_id for embedded) |
-| `facades/veneer/widget.c` | Add `w_surface()` for SubSurface |
-| `facades/veneer/main.c` | Handle embedded app sessions |
-| `masque/spec/Widgets.d/W0036-SubSurface.spec` | Widget definition |
-
----
-
-# Addendum: Sasquatch Integration (Phase 6)
-
-> Status: To be considered
-> Source: `sasquatch.md`
-> Depends on: Phase 1 (session_id), Phase 3 (inter-app comms)
-
-## Overview
-
-sasquatch is the remote server tier. It shares the wire protocol
-with masqued. The 7-byte header works identically for sasquatch
-because sasquatch is just another broker — same protocol, different
-deployment model.
-
-## How sasquatch Uses Session Routing
-
-```
-Remote Facade ←→ QUIC ←→ sasquatch ←→ Worker
-                  ↓
-          [session_id][surface_id][payload]
-```
-
-sasquatch routes messages by session_id + surface_id, just like
-masqued. The wire format is identical. Workers are separate binaries
-that speak the same protocol.
-
-## Multi-User Sessions
-
-sasquatch handles many concurrent sessions. The session_id in the
-header enables:
-- Session isolation (different users, different sessions)
-- Worker routing (which worker handles which session)
-- State management (per-session state in Redis/PostgreSQL)
-- Hot reload (swap worker without dropping sessions)
-
-## Scaling Path
-
-```
-v0.1: Single sasquatch, multiple workers (same machine)
-    → Heavy mode, round-robin routing, SQLite state
-
-v0.2: Single sasquatch, multiple workers (cross-machine)
-    → QUIC internal IPC, Redis state, latency-aware routing
-
-v0.3: Multiple sasquatch instances (clustered)
-    → Load balancing across sasquatch instances
-
-v0.4: Geographic distribution
-    → Edge sasquatch instances, content delivery
-```
-
-## Files to Modify
-
-| File | Change |
-|------|--------|
-| `masque/src/sasquatch/front_end.c` | Route by session_id + surface_id |
-| `masque/src/sasquatch/session.c` | Parse 7-byte header |
-| `masque/src/sasquatch/relay.c` | Handle new header in relay |
-
----
-
-# Addendum: Wire Format Summary
-
-> Status: To be considered
-> Consolidates all phases into a single reference
-
-## Complete Header Format
-
-```
-[type:u8] [session_id:u32] [surface_id:u16] [payload...]
-```
-
-7 bytes header. Used by ALL components:
-- masqued (broker)
-- bind library (app-facing)
-- face library (facade-facing)
-- sasquatch (remote server)
-- Dexterity (relay — sees QUIC packets, not wire format)
-
-## Message Categories
-
-### Session-level messages (surface_id=0)
-- MSG_HELLO, MSG_QUIT, MSG_SHUTDOWN
-- MSG_OK_GET_READY, MSG_ERROR, MSG_FACE_CRASHED
-- MSG_FACE_HELLO, MSG_INIT
-- MSG_LAST_SURFACE, MSG_SURFACE_GONE
-- MSG_RECONNECT
-
-### Surface-level messages (surface_id>0)
-- MSG_REGISTER, MSG_OK_SURFACE
-- MSG_NEW_SURFACE, MSG_CLOSE_SURFACE, MSG_CLOSE_ACK
-- MSG_FACE_READY, MSG_FACE_SIGNAL, MSG_FACE_VAR
-- MSG_FACE_VAR_SET, MSG_FACE_SIGNAL_SEND, MSG_CONFIG
-
-### Cross-app messages (session_id identifies target)
-- MSG_CROSSAPP_CONNECT, MSG_CROSSAPP_VAR_GET
-- MSG_CROSSAPP_VAR_SET, MSG_CROSSAPP_SIGNAL
-
-## Key Design Principle
-
-**Explicit routing, implicit connection.** The wire header carries
-full routing context (session_id + surface_id). Connections are just
-transport — they don't define identity or routing. This enables:
-- Shared face processes (multiple sessions per face)
-- Cross-app messaging (different sessions)
-- Remote transport (routing over QUIC, SSH, WebSocket)
-- SubSurface embedding (mixed sessions in one window)
-- sasquatch integration (same protocol, different deployment)
 
 ## Implementation Phases
 
 | Phase | What | Depends on |
 |-------|------|-----------|
-| 1 | Wire protocol restructure (7-byte header) | — |
+| 1 | Wire protocol restructure (16-byte header) | — |
 | 2 | Surface close lifecycle (CLOSING state) | Phase 1 |
-| 3 | Inter-app communication (4 opcodes) | Phase 1 |
-| 4 | Remote transport (QUIC, relay, Dexterity) | Phase 1 |
+| 3 | Inter-app communication (CMD_CROSSAPP) | Phase 1 |
+| 4 | Remote transport (QUIC, Dexterity) | Phase 1 |
 | 5 | SubSurface widget (embedded sessions) | Phase 1, 3 |
 | 6 | Sasquatch integration (multi-user) | Phase 1, 3 |
+| 7 | Meta-tools and protocol observability | Phase 1 |
 
 Each phase builds on Phase 1. Phase 1 is the foundation.
 
 ---
 
-# Addendum: Meta-Tools and Protocol Observability (Phase 7)
-
-> Status: To be considered
-> Source: Design discussion on debuggability, replay, agents, shared sessions
-> Depends on: Phase 1 (session_id on wire)
-
-## Why Previous GUI Meta-Tools Failed
-
-| Attempt | Problem |
-|---------|---------|
-| X11 protocol | Too low-level (pixels, events), no semantic structure |
-| VNC/RDP | Pixel stream, no understanding of widgets or state |
-| HTML DOM inspection | JavaScript-dependent, browser-specific, fragile |
-| Apple Accessibility | Platform-specific, limited query model |
-| Accessibility APIs | Read-only, no injection, no replay |
-| Squid terminal recording | Byte stream, no semantic replay |
-| Selenium/Playwright | Browser-specific, brittle selectors |
-| AI agent frameworks | Too high-level (natural language), too low-level (DOM) |
-
-## What Masque's Semantic Protocol Enables
-
-Masque messages are NOT pixels, NOT DOM nodes, NOT natural language.
-They are **semantic**:
-
-- "counter increased by 1" (var update)
-- "user clicked OK" (signal)
-- "window title is Groucho" (var set)
-- "close this surface" (lifecycle)
-
-This means tools can UNDERSTAND the GUI, not just observe it.
-
-| Capability | What it means |
-|------------|--------------|
-| Traceable | Every message has session, surface, sequence number |
-| Categorizable | Type byte encodes message category |
-| Filterable | Flags for priority, source, intent |
-| Recordable | Timestamped log format captures full session |
-| Replayable | Deterministic replay of recorded sessions |
-| Observable | Agents can watch, query, and inject |
-
-## Wire Protocol Extensions for Meta-Tools
-
-### Header extensions (Phase 7)
-
-```
-[type:u8][session_id:u32][surface_id:u16][flags:u8][seq:u32][payload...]
-```
-
-12 bytes. Adds:
-- **flags** (uint8): per-message options (priority, ack, recorded, injected)
-- **seq** (uint32): monotonically increasing sequence number
-
-The seq number enables:
-- **Replay**: "replay messages 1000-2000"
-- **Causality**: "what happened after this event?"
-- **Shared sessions**: "sync to sequence 5000"
-- **Debugging**: "where did the state diverge?"
-
-### Flags byte
-
-```
-0x01: priority      — real-time signal vs batch update
-0x02: ack-required  — receiver must acknowledge
-0x04: recorded      — message is from a replay, not live
-0x08: injected      — message is from an agent, not a user
-0x10-0x80: reserved
-```
-
-Flags make the protocol observable by design. An agent can tag its
-messages as "injected". A recorder can tag messages as "recorded".
-A debugger can filter by flag.
-
-### Message categories (type byte encoding)
-
-```
-0x00-0x0F: System      (HELLO, QUIT, SHUTDOWN)
-0x10-0x1F: Lifecycle   (REGISTER, READY, CLOSE)
-0x20-0x2F: State       (VAR, VAR_SET, VAR_GET)
-0x30-0x3F: Intent      (SIGNAL, SIGNAL_SEND)
-0x40-0x4F: Cross-app   (CONNECT, VAR_GET, VAR_SET, SIGNAL)
-0x50-0x5F: Admin       (CMD_*, STATE_*)
-0x60-0x6F: Observability (SNAPSHOT, RECORD, REPLAY, INJECT)
-0x70-0x7F: Reserved
-0x80-0xFF: App-specific (sub-types)
-```
-
-An agent can filter: "show me all signals from session 3" — just look
-at type bytes 0x30-0x3F.
-
-### State snapshots
-
-New message type: `MSG_SNAPSHOT`
-
-```
-App → masqued: MSG_SNAPSHOT (request state dump)
-masqued → App: MSG_SNAPSHOT (all vars, all surfaces, all sessions)
-```
-
-Enables:
-- **Debugging**: "what's the current state?"
-- **Migration**: "snapshot state, move to new machine, restore"
-- **Shared sessions**: "sync to this snapshot"
-- **Agent context**: "agent connects, gets current state, starts helping"
-
-### Recording format
-
-A recording is a sequence of messages with timestamps:
-
-```
-[timestamp:u64][seq:u32][type:u8][session:u32][surface:u16][flags:u8][payload...]
-```
-
-This is NOT the wire format. This is the recording format.
-The wire format stays lean. The recording format adds metadata.
-
-Replay is deterministic: feed the same messages in the same order,
-get the same result.
-
-### Command injection (agents)
-
-Agents need to send signals and set vars, just like a user.
-The bind library already supports this:
-```c
-masque_bind_send_signal_string(b, "clicked", "ok");
-masque_bind_send_var_string(b, "counter", "42");
-```
-
-But agents also need:
-- **Query current state**: MSG_SNAPSHOT
-- **Observe changes**: filter by type category, watch specific vars
-- **Inject events**: send signals with `injected` flag set
-- **Conditional logic**: "if counter > 10, click reset"
-
-### Shared sessions
-
-Two users view the same session. One user makes changes, the other
-sees them in real-time. This requires:
-- Session state is accessible (MSG_SNAPSHOT)
-- Messages are routed to multiple viewers
-- One viewer is "active" (can inject), others are "observers"
-
-### Migration
-
-Move a session from screen A to screen B:
-1. Snapshot state on A (MSG_SNAPSHOT)
-2. Restore on B (MSG_RESTORE)
-3. Hand off the session (MSG_RECONNECT)
-4. A disconnects, B takes over
-
-This is already in proxy.md (session handoff). The wire protocol
-supports it because sessions are identified by session_id, not
-by connection.
-
 ## Files to Modify
+
+### Phase 1: Wire Protocol
+
+#### Core wire layer
+| File | Change |
+|------|--------|
+| `masque/src/com/wire.h` | New header format, command families, sub-commands |
+| `masque/src/masqued/masqued.c` | `msg_begin(type, sub, session, surface, flags, seq, corr_id)` |
+| `masque/src/masqued/masqued.h` | Message parsing structs: all header fields |
+
+#### masqued (broker)
+| File | Change |
+|------|--------|
+| `masque/src/masqued/masqued.c` | Event loop dispatch: extract all header fields |
+| `masque/src/masqued/session/session.c` | Parse session/surface/sub from incoming messages |
+| `masque/src/masqued/session/face_handlers.c` | Parse session/surface/sub from face messages |
+| `masque/src/masqued/session/surface.c` | Include all header fields in outgoing messages |
+| `masque/src/masqued/admin/admin_cmd.c` | Include all header fields in admin responses |
+| `masque/src/masqued/admin/admin_state.c` | Include all header fields in state responses |
+| `masque/src/masqued/spawn.c` | Pass session_id to spawned faces |
+
+#### bind library (app-facing)
+| File | Change |
+|------|--------|
+| `masque/src/bind/bind.c` | `bind_build_msg(type, sub, session, surface, flags, seq, corr_id)` |
+| `masque/src/bind/bind_internal.h` | Message building: all header fields |
+| `masque/src/bind/bind_recv.c` | Extract all header fields, route by session+surface |
+| `masque/src/bind/bind_admin.c` | Include all header fields in admin commands |
+
+#### face library (facade-facing)
+| File | Change |
+|------|--------|
+| `masque/src/face/face_cmd.c` | Extract all header fields from masqued messages |
+| `masque/src/face/face_data.c` | Extract all header fields from app messages |
+| `masque/src/face/face_internal.h` | Add session_id, seq, corr_id to surface struct |
+| `masque/src/face/face_tree.c` | Pass session_id through tree parsing |
+
+#### facades
+| File | Change |
+|------|--------|
+| `facades/veneer/main.c` | Route callbacks by session_id + surface_id |
+| `facades/rapture/main.c` | Same |
+| `facades/waxeye/main.c` | Same |
+
+### Phase 2: Surface Close Lifecycle
 
 | File | Change |
 |------|--------|
-| `masque/src/com/wire.h` | Add flags, seq, SNAPSHOT/RECORD/REPLAY opcodes |
-| `masque/src/masqued/masqued.c` | Sequence number generation, snapshot handling |
-| `masque/src/masqued/session/session.c` | Snapshot state collection |
-| `masque/src/bind/bind.h` | Add snapshot/replay API |
-| `masque/src/bind/bind_recv.c` | Handle snapshot/replay messages |
+| `masque/src/masqued/session/face_handlers.c` | CLOSE: send ACK, check if last surface |
+| `masque/src/masqued/session/session.c` | CLOSE: CLOSING state, don't kill face immediately |
+| `masque/src/masqued/session/face_handlers.c` | DISCONNECT: if CLOSING/DEAD, don't respawn |
+| `facades/veneer/main.c` | Wait for ACK + instructions before exiting |
+| `masque/src/bind/bind.h` | `masque_bind_on_last_surface()` callback |
+| `masque/src/bind/bind_recv.c` | Handle CLOSE_LAST from broker |
 
-## Key Design Principle
+### Phase 3: Inter-App Communication
 
-**The wire protocol should be designed for TOOLS, not just for apps.**
-
-Every message should be:
-1. **Traceable** — sequence number, session, surface
-2. **Categorizable** — type encodes category
-3. **Filterable** — flags for priority, source, intent
-4. **Recordable** — timestamped log format
-5. **Replayable** — deterministic, injectable
-6. **Observable** — agents can watch, query, and inject
-
-This is what Masque's semantic protocol enables that X11, VNC, DOM,
-and accessibility APIs never could. The messages mean something.
-Tools can understand them. Agents can drive them. Recorders can
-capture them. Migrators can move them.
-
-## Implementation Phases (Updated)
-
-| Phase | What | Depends on |
-|-------|------|-----------|
-| 1 | Wire protocol restructure (7-byte header) | — |
-| 2 | Surface close lifecycle (CLOSING state) | Phase 1 |
-| 3 | Inter-app communication (4 opcodes) | Phase 1 |
-| 4 | Remote transport (QUIC, relay, Dexterity) | Phase 1 |
-| 5 | SubSurface widget (embedded sessions) | Phase 1, 3 |
-| 6 | Sasquatch integration (multi-user) | Phase 1, 3 |
-| 7 | Meta-tools and protocol observability | Phase 1 |
+| File | Change |
+|------|--------|
+| `masque/src/bind/bind_crossapp.c` | New file: cross-app logic |
+| `masque/src/masqued/session/crossapp.c` | New file: cross-app registry |
+| `masque/src/masqued/masqued.h` | Add cross-app types |
 
 ---
 
-# Addendum: The 8th Byte — Header Extension Options
+## Verification
 
-> Status: To be considered
-> Source: Design discussion on header size, type field, sub-states
-> Depends on: Phase 1 (header design)
+### Phase 1
+1. Build all components
+2. Run groucho — all existing functionality works
+3. All messages use new 18-byte header
+4. Named bindings work (negative session/surface IDs)
 
-## The Question
+### Phase 2
+1. Close veneer window — should NOT respawn
+2. groucho receives CLOSE_LAST → sends CMD_QUIT → exits
+3. Face receives CLOSE_GONE → exits cleanly
+4. No zombie processes
+5. Multi-surface app: close one window → other stays
+6. Timeout: close window, app doesn't respond → face exits
+7. Shared veneer: groucho + fonzie → one veneer, both work
 
-The proposed 7-byte header is:
-```
-[type:u8][session_id:u32][surface_id:u16][payload...]
-```
-
-If we go to 8 bytes, what does the extra byte buy us? Three models
-have been discussed.
-
-## Model A: 8 Flags (bitfield)
-
-```
-[type:u8][session_id:u32][surface_id:u16][flags:u8][payload...]
-```
-
-The flags byte is a bitfield — 8 independent boolean flags:
-
-```
-76543210
-││││││││
-│││││││└─ priority     (0=normal, 1=high)
-││││││└── ack-required (receiver must acknowledge)
-││││└──── compressed   (payload is compressed)
-│││└───── fragmented   (part of a larger message)
-││└────── recorded     (message is from replay)
-│└─────── injected     (message is from an agent)
-└──────── reserved
-```
-
-### Pros
-- Every message carries its own metadata
-- Agents can tag messages as "injected"
-- Recorders can tag messages as "recorded"
-- Debuggers can filter by flag
-- No extra round-trips for metadata
-
-### Cons
-- QUIC already handles most transport concerns (priority, fragmentation)
-- Flags accumulate complexity — each message type interprets differently
-- Only 8 flags — runs out eventually
-- Most flags are only relevant for specific use cases
-
-### Verdict
-Useful but QUIC already handles priority and fragmentation. The
-"recorded" and "injected" flags are valuable for meta-tools. Worth
-doing if we're already adding the byte.
-
-## Model B: 255 App-Specific Opcodes
-
-```
-[type:u8][session_id:u32][surface_id:u16][app_op:u8][payload...]
-```
-
-The type byte has a special value (0xFF = "extended opcode"). When
-type=0xFF, the next byte (app_op) is the real opcode:
-
-```
-type=0x00-0xFE: system opcodes (masque protocol)
-type=0xFF:      app-op mode → app_op byte defines the message
-```
-
-Third-party apps define their own opcodes without touching wire.h:
-
-```
-App A sends: [0xFF][session=1][surface=3][app_op=42][payload...]
-App B sends: [0xFF][session=2][surface=1][app_op=1][payload...]
-```
-
-### Pros
-- Extensible without modifying wire.h
-- Third-party apps get their own opcode space
-- Inter-app comms becomes just another set of app-opcodes
-- Clean separation: system opcodes (0x00-0xFE) vs app opcodes (0xFF+app_op)
-
-### Cons
-- Two-level indirection (type → app_op) adds parsing complexity
-- Only 255 app-opcodes per type byte (but 255 is plenty)
-- App-opcodes are invisible to system tools (filtering harder)
-- Breaking change if app-opcodes conflict with future system opcodes
-
-### Verdict
-Interesting for extensibility but over-engineered. Inter-app comms
-already has system opcodes (80-83). Third-party extensibility can
-wait until we have real use cases.
-
-## Model C: Sub-States per Opcode
-
-```
-[type:u8][session_id:u32][surface_id:u16][sub:u8][payload...]
-```
-
-Each opcode family has up to 256 sub-states. The type byte identifies
-the family, the sub byte identifies the variant:
-
-```
-MSG_CLOSE_SURFACE(32) sub=0: REQUEST     — close this surface
-MSG_CLOSE_SURFACE(32) sub=1: ACK         — close confirmed
-MSG_CLOSE_SURFACE(32) sub=2: LAST        — last surface in session
-MSG_CLOSE_SURFACE(32) sub=3: GONE        — all surfaces gone, exit
-
-MSG_CROSSAPP(80) sub=0: CONNECT         — initial handshake
-MSG_CROSSAPP(80) sub=1: VAR_GET         — read var from other app
-MSG_CROSSAPP(80) sub=2: VAR_SET         — write var to other app
-MSG_CROSSAPP(80) sub=3: SIGNAL          — send signal to other app
-
-MSG_FACE_VAR(23) sub=0: SET             — update var
-MSG_FACE_VAR(23) sub=1: GET             — query var
-MSG_FACE_VAR(23) sub=2: DELETE          — remove var
-MSG_FACE_VAR(23) sub=3: LIST            — list all vars
-```
-
-### Pros
-- Collapses related messages into families (4 CLOSE_SURFACE variants
-  become 1 opcode + 4 sub-states)
-- Reduces opcode sprawl (we're at 50, growing fast)
-- 256 variants per family — "never think about it again"
-- Sub-state is semantically meaningful (close/ack/last/gone)
-- Easy to filter: "all CLOSE_SURFACE messages" = type=32
-
-### Cons
-- All messages in a family share the same type byte (filtering is coarser)
-- Sub-state interpretation depends on the opcode (each family defines its own)
-- More complex parser (two levels of dispatch)
-- Sub-state 0 convention needed (what does sub=0 mean for each opcode?)
-
-### Verdict
-Most powerful. Reduces opcode sprawl, makes related messages obvious,
-and 256 variants per family is more than enough. The sub-state byte
-is the most useful single byte we could add.
-
-## Analysis: Which Model Wins?
-
-### Current opcode growth
-
-```
-Current: 50 opcodes (system + admin)
-Phase 1: +0 (restructure, no new opcodes)
-Phase 2: +2 (MSG_LAST_SURFACE, MSG_SURFACE_GONE)
-Phase 3: +4 (MSG_CROSSAPP_*)
-Phase 4: +0 (transport, no new opcodes)
-Phase 5: +0 (SubSurface, uses existing)
-Phase 6: +0 (sasquatch, reuses masque opcodes)
-Phase 7: +3 (MSG_SNAPSHOT, MSG_RECORD, MSG_REPLAY)
-
-Total: ~59 opcodes after all phases
-```
-
-59 opcodes fits in uint8 (256 max). But the growth won't stop.
-Each new feature adds 2-4 opcodes. In 2 years we could be at 100+.
-
-### Model C solves the growth problem
-
-With sub-states, CLOSE_SURFACE is 1 opcode + 4 sub-states instead
-of 4 opcodes. Cross-app is 1 opcode + 4 sub-states instead of 4
-opcodes. That's 7 fewer opcodes, and the pattern scales: any new
-variant just needs a new sub-state, not a new opcode.
-
-### Recommended: Model C + Flags from Model A
-
-```
-[type:u8][session_id:u32][surface_id:u16][sub:u8][payload...]
-```
-
-8 bytes. Clean. Every field is power-of-2 aligned:
-- type: 1 byte (256 opcodes × 256 sub-states = 65K combinations)
-- session_id: 4 bytes (4 billion sessions)
-- surface_id: 2 bytes (65K surfaces per session)
-- sub: 1 byte (256 variants per opcode family)
-
-Total: 8 bytes. The "tidy" number. And the flags from Model A can
-be encoded in the sub byte's high bits if needed later:
-
-```
-sub byte: [flags:4][sub_type:4]
-  flags: priority, ack, recorded, injected
-  sub_type: 16 variants per opcode family
-```
-
-This gives us 16 sub-states (enough for most families) AND 4 flags
-in a single byte. Future-proof without over-engineering.
-
-## Revised Header Format
-
-If we go with 8 bytes:
-
-```
-[type:u8][session_id:u32][surface_id:u16][sub:u8][payload...]
-```
-
-Where `sub` encodes:
-- Bits 7-4: flags (priority, ack, recorded, injected)
-- Bits 3-0: sub-state (0-15 variants per opcode family)
-
-This is the recommended path. It's clean, extensible, and
-"never think about it again" for both opcode growth and per-message
-metadata.
+### Phase 3
+1. Two apps establish cross-app connection
+2. App A reads App B's exposed vars
+3. App A writes to App B's accepted vars
+4. App A sends signal to App B
+5. Named binding: App A references App B by name
