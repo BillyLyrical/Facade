@@ -69,12 +69,23 @@ static void reload_blueprint(void) {
 		return;
 	}
 
-	int rc = masque_bind_cmd_reload_blueprint(bind, "countdown");
+	uint16_t old_sid = g_surface_id;
+
+	int rc = masque_bind_register(bind, bp_text);
 	free(bp_text);
-	if (rc != 0)
-		log_error("countdown: reload failed: %s", masque_bind_error_string(rc));
-	else
-		log_info("countdown: triggered blueprint reload to %s", bp_file);
+	if (rc != 0) {
+		log_error("countdown: register failed: %s", masque_bind_error_string(rc));
+		return;
+	}
+
+	/* Close old surface now that new one is registered */
+	if (old_sid) {
+		masque_bind_close_surface(bind, old_sid);
+		log_info("countdown: closed old surface %u", old_sid);
+	}
+
+	g_surface_id = 0;
+	log_info("countdown: switching to %s", bp_file);
 }
 
 static void on_signal(masque_bind_t *b, uint16_t surface_id, const char *name,

@@ -17,6 +17,7 @@ Window[
             Button[ text("Start") onclick("start") ]
             Button[ text("Stop") onclick("stop") ]
             Button[ text("Reset") onclick("reset") ]
+            Button[ text("Toggle View") onclick("toggle") ]
         ]
         Label[
             text(Var[bind("status") default("Ready")])
