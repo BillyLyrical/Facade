@@ -92,7 +92,13 @@ static void on_signal(masque_bind_t *b, uint16_t surface_id, const char *name,
                       uint8_t type, const void *val,
                       uint16_t val_len, void *ud) {
 	(void)type; (void)val; (void)val_len; (void)ud;
-	(void)b; (void)surface_id;
+	(void)b;
+
+	if (surface_id != g_surface_id) {
+		log_warn("countdown: ignoring signal '%s' from old surface %u (current=%u)",
+		         name, surface_id, g_surface_id);
+		return;
+	}
 
 	if (strcmp(name, "start") == 0) {
 		if (!g_timer_active && g_count > 0) {
@@ -121,6 +127,17 @@ static void on_signal(masque_bind_t *b, uint16_t surface_id, const char *name,
 static void on_face_crashed(masque_bind_t *b, void *ud) {
 	(void)b; (void)ud;
 	log_error("countdown: face crashed");
+	g_running = 0;
+}
+
+static void on_last_surface(masque_bind_t *b, uint16_t surface_id,
+                            uint32_t running, void *ud) {
+	(void)b; (void)surface_id; (void)running; (void)ud;
+	if (g_surface_id == 0) {
+		log_info("countdown: LAST_SURFACE during toggle, ignoring");
+		return;
+	}
+	log_info("countdown: last surface closed, exiting");
 	g_running = 0;
 }
 
@@ -176,6 +193,7 @@ int main(int argc, char **argv) {
 	masque_bind_on_signal(bind, "toggle", on_signal, NULL);
 	masque_bind_on_face_crashed(bind, on_face_crashed, NULL);
 	masque_bind_on_disconnected(bind, on_disconnected, NULL);
+	masque_bind_on_last_surface(bind, on_last_surface, NULL);
 
 	int rc = masque_bind_hello(bind, "countdown", 0);
 	if (rc != 0) {

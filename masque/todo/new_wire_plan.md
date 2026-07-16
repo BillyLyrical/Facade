@@ -722,4 +722,4 @@ table entries.
 - [ ] App A reads App B's exposed vars
 - [ ] App A writes to App B's accepted vars
 - [ ] App A sends signal to App B
-5. Crash recovery: App B crashes → App A gets CLOSE notification
+- [ ] Crash recovery: App B crashes → App A gets CLOSE notification

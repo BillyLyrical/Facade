@@ -1,5 +1,5 @@
 Window[
-    title("Countdown Timer")
+    title("Countdown - Single")
     width(400)
     height(250)
     Box[

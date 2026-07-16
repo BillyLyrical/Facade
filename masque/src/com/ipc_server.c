@@ -103,8 +103,8 @@ static void pipe_notify_cb(nng_pipe pipe, nng_pipe_ev ev, void *arg)
 	} else if (ev == NNG_PIPE_EV_REM_POST) {
 		int h = handle_map_find(srv, pipe);
 		handle_map_remove(srv, pipe);
+		log_warn("server pipe_remove: handle=%d pipe=%d (mapped=%d)", h, pipe.id, h);
 		if (h > 0) {
-			log_ipc("server disconnect: handle=%d", h);
 			event_write(srv->event_pipe[1], IPC_EVENT_DISCONNECT, h, NULL, 0);
 		}
 	}

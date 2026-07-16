@@ -11,23 +11,23 @@ reads/writes them directly.
 ## Architecture
 
 ```
-                        ┌──────────────────────────────┐
+                        ┌───────────────────────────────┐
                         │         masqued               │
                         │                               │
-  App A ──BIND────────▶│  Session Manager              │
-  App B ──BIND────────▶│  Blueprint Parser             │
-  Admin ──BIND────────▶│  FACE Spawner                 │
+  App A ──BIND────────▶│  Session Manager               │
+  App B ──BIND────────▶│  Blueprint Parser              │
+  Admin ──BIND────────▶│  FACE Spawner                  │
                         │  DB/Config Owner (sole owner) │
                         │  i18n Translation             │
                         │                               │
-                        └──────────┬───────────────────┘
+                        └──────────┬────────────────────┘
                                    │
                     ┌──────────────┼──────────────┐
                     ▼              ▼              ▼
               ┌─────────┐   ┌─────────┐   ┌─────────┐
               │ FACE 1  │   │ FACE 2  │   │ FACE 3  │
               │ (veneer)│   │(rapture)│   │(veneer) │
-              └────┬────┘   └────┬────┘   └────┬─────┘
+              └────┬────┘   └────┬────┘   └────┬────┘
                    │             │             │
               App A connects  App B connects  App C connects
               directly to     directly to     directly to
@@ -39,6 +39,18 @@ reads/writes them directly.
 - After setup, masqued steps aside — apps talk directly to facades
 - One FACE process can serve multiple apps (multiple surfaces)
 - Admin apps connect via BIND — config whitelist grants CMD_* permission
+
+## Running
+
+systemd (production):
+```bash
+systemctl --user enable --now masqued
+```
+
+masquerade script (development):
+```bash
+~/.masque/masquerade start|stop|restart|status
+```
 
 ## Session / Surface Model
 

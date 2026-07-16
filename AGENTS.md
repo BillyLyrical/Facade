@@ -41,12 +41,10 @@ so we can revisit these ideas when you're not busy.
 always use a timeout when running pkill and other long commands that may hang
 
 
-systemd user services don't inherit DISPLAY from the graphical session.
-When masqued spawns a facade via posix_spawn, the child gets masqued's environment — no display → no window → silent death.
-Fixed with PassEnvironment=DISPLAY WAYLAND_DISPLAY XDG_RUNTIME_DIR in the service file...
- `systemctl --user import-environment DISPLAY WAYLAND_DISPLAY XDG_RUNTIME_DIR`
+# from apps/masquerade/
+~/.masque/masquerade  {start|stop|restart|status}
 
-`grep -ri` (recursive and case insensitive) is a great way to find things.
+
 
 $! stores the PID of the most recent background command 
 `setsid cmd </dev/null >/dev/null 2>&1 & echo "PID: $!"` then check with `kill -0 $PID`

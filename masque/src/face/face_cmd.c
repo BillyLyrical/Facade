@@ -91,7 +91,8 @@ void dispatch_cmd(masque_face_conn_t *f, uint8_t type, uint8_t sub,
 	case CMD_SURFACE:
 	switch (sub) {
 	case SUB_NEW_SURFACE: {
-		if (payload_len < 5) break;
+		log_info("face: NEW_SURFACE surface=%u payload_len=%u", surface_id, payload_len);
+		if (payload_len < 5) { log_warn("face: NEW_SURFACE payload too short %u", payload_len); break; }
 		uint8_t has_style = payload[0];
 		uint16_t off = 1;
 
@@ -101,20 +102,22 @@ void dispatch_cmd(masque_face_conn_t *f, uint8_t type, uint8_t sub,
 		uint32_t style_len = 0;
 
 		if (has_style) {
-			if (off + 1 + 4 > payload_len) break;
+			if (off + 1 + 4 > payload_len) { log_warn("face: NEW_SURFACE style header overflow"); break; }
 			dialect = payload[off++];
 			style_len = unpack_u32(payload + off);
 			off += 4;
-			if (off + style_len > payload_len) break;
+			if (off + style_len > payload_len) { log_warn("face: NEW_SURFACE style overflow style_len=%u off=%u", style_len, off); break; }
 			style_content = (const char *)(payload + off);
 			off += style_len;
 		}
 
 		/* Parse widget tree */
-		if (off + 4 > payload_len) break;
+		if (off + 4 > payload_len) { log_warn("face: NEW_SURFACE tree header overflow off=%u payload_len=%u", off, payload_len); break; }
 		uint32_t tree_len = unpack_u32(payload + off);
 		off += 4;
-		if (off + tree_len > payload_len) break;
+		log_info("face: NEW_SURFACE has_style=%u style_len=%u tree_len=%u off=%u payload_len=%u",
+		         has_style, style_len, tree_len, off, payload_len);
+		if (off + tree_len > payload_len) { log_warn("face: NEW_SURFACE tree overflow tree_len=%u off=%u payload_len=%u", tree_len, off, payload_len); break; }
 		const uint8_t *tree = payload + off;
 
 		face_surface_t *s = surface_alloc(f, surface_id);

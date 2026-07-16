@@ -377,14 +377,18 @@ int masque_bind_close_surface(masque_bind_t *b, uint16_t surface_id) {
 	uint8_t *msg = bind_build_msg(CMD_SURFACE, SUB_CLOSE, 0, (int16_t)surface_id, 0, 0, 0, NULL, 0, &msg_len);
 	if (!msg) return MASQUE_BIND_ERR_NOMEM;
 
+	log_info("bind: sending CLOSE_SURFACE %u (msg_len=%u)", surface_id, msg_len);
 	pthread_mutex_lock(&b->send_lock);
 	int rc = ipc_client_send(b->conn, msg, msg_len);
 	pthread_mutex_unlock(&b->send_lock);
+	log_info("bind: CLOSE_SURFACE %u send rc=%d", surface_id, rc);
 	free(msg);
 
 	if (rc == 0) {
 		pthread_mutex_lock(&b->send_lock);
+		log_debug("bind: CLOSE removing surface %u (surfaces=%d)", surface_id, b->surface_count);
 		bind_surface_remove(b, surface_id);
+		log_debug("bind: CLOSE surface removed (surfaces=%d)", b->surface_count);
 		pthread_mutex_unlock(&b->send_lock);
 	}
 

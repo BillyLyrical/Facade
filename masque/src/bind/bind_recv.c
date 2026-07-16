@@ -141,10 +141,16 @@ int bind_recv_one(masque_bind_t *b, ipc_client_t *src) {
 	if (!evt) return 0;
 
 	if (evt->type == IPC_EVENT_DISCONNECT) {
+		log_warn("bind_recv: DISCONNECT from %s (src=%p, conn=%p, surfaces=%d)",
+		         src == b->conn ? "MASQUED" : "FACE",
+		         (void*)src, (void*)b->conn, b->surface_count);
 		ipc_event_free(evt);
-		if (b->on_disconnected)
-			b->on_disconnected(b, b->disconnected_ud);
-		return MASQUE_BIND_ERR_RECV;
+		if (src == b->conn) {
+			if (b->on_disconnected)
+				b->on_disconnected(b, b->disconnected_ud);
+			return MASQUE_BIND_ERR_RECV;
+		}
+		return 0;
 	}
 
 	if (evt->type != IPC_EVENT_MSG || evt->len < WIRE_HEADER_SIZE) {

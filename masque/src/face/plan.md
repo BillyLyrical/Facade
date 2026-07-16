@@ -8,7 +8,7 @@ Facade-facing shared library. All protocol complexity lives here —
 ## Design Principles
 
 - **Complexity inside, simplicity outside.** Facade devs never see raw messages.
-- **Callback-driven.** on_widget, on_prop, on_done, on_close, on_var, on_signal.
+- **Callback-driven.** on_widget, on_prop, on_done, on_close, on_close_ack, on_var, on_signal.
 - **Non-blocking.** poll/drain drives the event loop.
 - **Surface multiplexer.** One connection, N surfaces, O(1) routing by surface_id.
 - **All callbacks receive surface_id** — identifies which surface the event is from.
@@ -20,11 +20,20 @@ face/
 ├── face.h             # Public API (MASQUE_API visibility)
 ├── face_internal.h    # Struct internals, surface hash, binding table
 ├── face.c             # Core: connect, poll, drain, surface mgmt, send
-├── face_cmd.c         # MASQUED channel: NEW_SURFACE, CLOSE_SURFACE, VAR_SET
+├── face_cmd.c         # MASQUED channel: NEW_SURFACE, CLOSE, CLOSE_ACK, VAR_SET
 ├── face_data.c        # App channel: accept apps, dispatch signals/vars
 ├── face_tree.c        # Widget tree parser (bytecode → callbacks)
 └── plan.md
 ```
+
+## Wire Format
+
+16-byte header:
+```
+[type:u8][session:i32][surface:i16][sub:u8][flags:u8][seq:i32][corr_id:i16]
+```
+
+All face messages use CMD_SURFACE, CMD_VAR, CMD_SIGNAL, CMD_FACE families.
 
 ## Public API
 
@@ -43,6 +52,7 @@ int masque_face_on_widget(masque_face_conn_t *f, face_widget_fn fn, void *ud);
 int masque_face_on_prop(masque_face_conn_t *f, face_prop_fn fn, void *ud);
 int masque_face_on_done(masque_face_conn_t *f, face_done_fn fn, void *ud);
 int masque_face_on_close(masque_face_conn_t *f, face_close_fn fn, void *ud);
+int masque_face_on_close_ack(masque_face_conn_t *f, void (*fn)(uint16_t, void*), void *ud);
 int masque_face_on_var(masque_face_conn_t *f, face_var_fn fn, void *ud);
 int masque_face_on_signal(masque_face_conn_t *f, face_signal_fn fn, void *ud);
 int masque_face_on_config(masque_face_conn_t *f, face_config_fn fn, void *ud);
@@ -56,19 +66,111 @@ int masque_face_poll(masque_face_conn_t *f, int timeout_ms);
 int masque_face_drain(masque_face_conn_t *f);
 ```
 
-## Close Callback (Hot Reload)
+## Window Close Protocol (Three-Body)
 
-When masqued sends MSG_CLOSE_SURFACE, the face library calls
-`on_close(surface_id)` before marking the surface inactive.
+### Close lifecycle
 
-**Facade must only destroy widgets for that surface.**
+```
+FACADE                          MASQUED                        APP
+  │                               │                              │
+  │ user closes window            │                              │
+  │ → on_window_destroy fires     │                              │
+  │ → masque_face_close(sid)      │                              │
+  │                               │                              │
+  │ ← CMD_SURFACE(CLOSE) ────────│                              │
+  │                               │── LAST_SURFACE ────────────→│
+  │                               │                              │ decides:
+  │                               │                              │   QUIT or
+  │                               │                              │   REGISTER
+  │                               │←── QUIT or REGISTER ────────│
+  │                               │                              │
+  │ ← CMD_SURFACE(CLOSE_ACK) ────│  (or NEW_SURFACE)            │
+  │                               │                              │
+  │ on_close_ack fires            │                              │
+  │ → gtk_main_quit()            │                              │
+  │   (or continue if multi)     │                              │
+```
+
+### Key rules for facades
+
+1. **on_window_destroy** must NOT call exit/quit immediately.
+   Send CLOSE, set a flag, wait for CLOSE_ACK.
+
+2. **on_close** means masqued is destroying the surface tree
+   (hot reload, admin command). Destroy widgets for that surface only.
+   The face stays alive — new tree may follow.
+
+3. **on_close_ack** means the close request is confirmed.
+   Facade can exit. This fires after masqued gets the app's decision.
+
+4. **Timeout**: If app doesn't respond in 5s, masqued sends CLOSE_ACK
+   anyway. Facade should also have its own timeout fallback.
+
+### close_ack callback
 
 ```c
-void on_close(uint16_t surface_id, void *ud) {
-    /* Destroy windows for this surface_id only */
-    /* Do NOT destroy other surfaces' windows */
+void (*on_close_ack)(uint16_t surface_id, void *ud);
+```
+
+Fires when masqued confirms the close. Facade should clean up windows
+and exit (or continue for multi-surface).
+
+### Typical facade close flow (veneer)
+
+```c
+static int closing = 0;
+
+static void on_window_destroy(GtkWidget *w, gpointer data) {
+    VeneerSurface *surf = data;
+    (void)w;
+    if (!gtk_running || closing) return;
+
+    if (surf->face && surf->id) {
+        masque_face_close(surf->face, surf->id);
+        closing = 1;  /* wait for CLOSE_ACK, not exit immediately */
+    }
+}
+
+static void on_close_ack(uint16_t sid, void *ud) {
+    (void)ud;
+    /* Clean up windows for this surface */
+    /* ... */
+    closing = 0;
+    gtk_main_quit();
+}
+
+static gboolean ipc_poll(gpointer data) {
+    (void)data;
+    if (closing) {
+        /* ACK timeout fallback — exit after 2s even without ACK */
+        static int wait_count = 0;
+        if (++wait_count > 200) {
+            log_warn("veneer: close ACK timeout, forcing exit");
+            gtk_main_quit();
+        }
+    }
+    masque_face_drain(face);
+    return TRUE;
 }
 ```
+
+## Hot Reload
+
+Hot reload replaces a surface's widget tree without restarting:
+
+1. masqued sends CMD_SURFACE(CLOSE) → face destroys widgets
+2. masqued sends CMD_SURFACE(INIT) → face receives session config
+3. masqued sends CMD_SURFACE(NEW_SURFACE) → face builds new tree
+4. face sends CMD_FACE(FACE_READY) → done
+
+The on_close callback fires in step 1. The face stays alive.
+New tree arrives in step 3. No face restart needed.
+
+For facade-level hot reload (swap facade type):
+1. masqued spawns new face process
+2. New face sends FACE_HELLO, receives INIT + NEW_SURFACE
+3. Old face receives CLOSE_ACK, exits
+4. App receives OK_SURFACE with new face URI, reconnects
 
 ## Message Handling
 
@@ -76,18 +178,19 @@ void on_close(uint16_t surface_id, void *ud) {
 
 | Message | Action |
 |---------|--------|
-| MSG_NEW_SURFACE | Create surface, parse tree, call on_widget/on_prop/on_done |
-| MSG_CLOSE_SURFACE | Call on_close, mark surface inactive |
-| MSG_FACE_VAR_SET | Lookup binding, fire on_var |
-| MSG_FACE_SIGNAL | Fire on_signal |
-| MSG_CONFIG | Fire on_config (stylesheet) |
+| CMD_SURFACE + SUB_NEW_SURFACE | Create surface, parse tree, call on_widget/on_prop/on_done |
+| CMD_SURFACE + SUB_CLOSE | Call on_close, mark surface inactive (hot reload) |
+| CMD_SURFACE + SUB_CLOSE_ACK | Call on_close_ack, facade can exit |
+| CMD_VAR + SUB_VAR_SET | Lookup binding, fire on_var |
+| CMD_SIGNAL + SUB_SIGNAL_SEND | Fire on_signal |
+| CMD_CONFIG + SUB_CONFIG | Fire on_config (stylesheet) |
 
 ### From apps (face_data.c)
 
 | Message | Action |
 |---------|--------|
-| MSG_FACE_SIGNAL | Fire on_signal callback |
-| MSG_FACE_VAR | Fire on_var callback |
+| CMD_FACE + SUB_FACE_SIGNAL | Fire on_signal callback |
+| CMD_FACE + SUB_FACE_VAR | Fire on_var callback |
 
 ## Thread Safety
 
@@ -100,7 +203,8 @@ Facades are currently single-threaded — no changes needed.
 
 ## Gotchas
 
-- `msg_begin()` puts surface_id in the 3-byte header, not the payload.
-- After handoff, app uses opcodes 22/23, NOT 33/34.
-- MSG_RECONNECT is intercepted by the bind library — facade never sees it.
-- Multiple rapid MSG_NEW_SURFACE → use idle callback to avoid re-entrancy.
+- Surface IDs are uint32_t internally, int16_t on wire.
+- CMD_SURFACE(SUB_CLOSE) is bidirectional — face sends request, masqued ACKs.
+- on_close = tree being replaced (hot reload). on_close_ack = exit confirmed.
+- Multiple rapid CMD_SURFACE(NEW_SURFACE) → use idle callback to avoid re-entrancy.
+- Don't exit in on_window_destroy — send CLOSE, wait for ACK.

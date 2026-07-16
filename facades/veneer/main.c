@@ -88,7 +88,8 @@ static void on_done(uint16_t sid, void *ud) {
 	surf->tree_ready = 1;
 	log_info("veneer: surface %u tree done", sid);
 
-	if (surf->rebuilding) {
+	if (surf->rebuilding || (gtk_running && !surf->windows[0])) {
+		surf->rebuilding = 1;
 		g_idle_add(rebuild_tree, surf);
 	}
 }
@@ -263,6 +264,8 @@ static void on_close_ack(uint16_t sid, void *ud) {
 	gtk_main_quit();
 }
 
+static int last_activity = 0;
+
 static gboolean ipc_poll(gpointer data) {
 	(void)data;
 	if (closing) {
@@ -273,7 +276,31 @@ static gboolean ipc_poll(gpointer data) {
 			gtk_main_quit();
 		}
 	}
-	masque_face_drain(face);
+
+	int rc = masque_face_drain(face);
+
+	if (rc < 0) {
+		log_warn("veneer: face drain error %d, exiting", rc);
+		gtk_main_quit();
+		return TRUE;
+	}
+
+	if (rc > 0)
+		last_activity = 0;
+	else
+		last_activity++;
+
+	/* No IPC activity for 5s with no visible windows = orphaned, exit */
+	if (last_activity > 500) {
+		int total_windows = 0;
+		for (int i = 0; i < surface_count; i++)
+			total_windows += surfaces[i].window_count;
+		if (total_windows == 0) {
+			log_warn("veneer: no activity (idle=%d) and no windows for 5s, exiting", last_activity);
+			gtk_main_quit();
+		}
+	}
+
 	return TRUE;
 }
 

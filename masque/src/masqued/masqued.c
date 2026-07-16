@@ -339,7 +339,7 @@ int masqued_poll(masqued_t *m, int timeout_ms) {
 				log_debug("BIND: client %d connected", evt->client_handle);
 				break;
 			case IPC_EVENT_DISCONNECT:
-				log_debug("BIND: client %d disconnected", evt->client_handle);
+				log_warn("MASQUED: BIND client %d disconnected from IPC server", evt->client_handle);
 				masqued_handle_disconnect(m, evt->client_handle);
 				break;
 			case IPC_EVENT_MSG: {
@@ -400,6 +400,7 @@ int masqued_poll(masqued_t *m, int timeout_ms) {
 					                         payload, payload_len);
 					break;
 				case SUB_CLOSE: {
+					log_info("BIND: received CMD_SURFACE+SUB_CLOSE surface=%d client=%d", surface_id, evt->client_handle);
 					uint16_t close_sid = (uint16_t)(surface_id > 0 ? surface_id : -surface_id);
 					masqued_handle_close_surface(m, evt->client_handle,
 					                             close_sid);

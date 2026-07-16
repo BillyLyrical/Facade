@@ -152,5 +152,16 @@ int resolve_and_send_surface(masqued_t *m, masque_surface_t *surf,
 	         surf->id, tree_size,
 	         has_style ? "masque-kv" : "none");
 
+	log_info("BLUEPRINT: msg total %u bytes (header=16 has_style=%u style_len=%u tree_len=%u)",
+	         msg.len, has_style, style_len, tree_size);
+
+	/* Hex dump first 16 bytes of tree data in message */
+	if (stream.bytes && stream.size >= 16) {
+		const uint8_t *t = (const uint8_t *)msg.data + msg.len - stream.size;
+		log_info("BLUEPRINT: tree data [0..15]: %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x %02x",
+		         t[0], t[1], t[2], t[3], t[4], t[5], t[6], t[7],
+		         t[8], t[9], t[10], t[11], t[12], t[13], t[14], t[15]);
+	}
+
 	return msg_send(m->face_srv, f->face_handle, &msg);
 }

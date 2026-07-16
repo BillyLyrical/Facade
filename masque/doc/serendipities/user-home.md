@@ -8,6 +8,7 @@ No `/etc`. No `/var`. No system services. Just a directory with files.
 ```
 ~/.masque/
 ├── config                  # INI config
+├── masqued.pid             # PID file (masquerade script)
 ├── db/masque.db            # SQLite database
 ├── lib/                    # shared libraries
 ├── log/                    # log files
@@ -252,11 +253,25 @@ masqued &  # that's it
 systemd user services are optional (for boot-time startup). The
 binary works without systemd.
 
+For development without systemd, `~/.masquerade` provides pid-file
+management:
+
+```bash
+~/.masque/masquerade start     # start masqued, write pid file
+~/.masque/masquerade stop      # SIGTERM → wait → SIGKILL
+~/.masque/masquerade restart   # stop + start
+~/.masque/masquerade status    # check if running
+```
+
+PID file at `~/.masque/masqued.pid`. Logs append to `~/.masque/log/`.
+Same `$MASQUE_HOME` contract — nothing outside the tree.
+
 This means:
 - **No root needed** — user installs and runs everything
 - **No system pollution** — nothing in `/etc/systemd/`
 - **No package manager** — copy binaries, run them
 - **Containers** — just run the binary in the container
+- **Dev-friendly** — masquerade for when systemd is in the way
 
 ## The user tree is the contract
 

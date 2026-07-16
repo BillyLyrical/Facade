@@ -211,7 +211,8 @@ static void write_node(Buf *b, const MasqueTree *tree, uint32_t node_idx, uint32
 	uint32_t emit_pos = b->size;
 	buf_write_i32(b, node->opcode);
 
-	log_ops_emit_node(node_idx, node->opcode, depth, emit_pos, node->child_count, 0);
+	log_info("Emit [%u] widget=%d depth=%u pos=%u children=%u child_start=%u",
+	        node_idx, node->opcode, depth, emit_pos, node->child_count, node->child_start);
 
 	/* Properties */
 	uint32_t prop_count = 0;
@@ -225,14 +226,14 @@ static void write_node(Buf *b, const MasqueTree *tree, uint32_t node_idx, uint32
 	/* Children */
 	for (uint32_t i = 0; i < node->child_count; i++) {
 		uint32_t child_idx = tree->children[node->child_start + i];
-		log_ops_emit_child(node_idx, node->opcode, i, child_idx);
+		log_ops("Emit [%u] widget=%d child[%u]=%u", node_idx, node->opcode, i, child_idx);
 		write_node(b, tree, child_idx, depth + 1);
 	}
 
 	/* Terminator */
 	buf_write_i32(b, 0);
 
-	log_ops_emit_done(node_idx, node->opcode, b->size - emit_pos);
+	log_ops("Emit [%u] widget=%d DONE pos=%u emitted=%u bytes", node_idx, node->opcode, emit_pos, b->size - emit_pos);
 }
 
 /* --- Public API --- */

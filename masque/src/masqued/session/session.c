@@ -348,7 +348,10 @@ int masqued_handle_disconnect(masqued_t *m, int handle) {
 	/* Close all surfaces */
 	for (uint32_t i = 0; i < s->surface_count; i++) {
 		masque_surface_t *surf = &s->surfaces[i];
-		if (surf->state == SURFACE_DEAD) continue;
+		if (surf->state == SURFACE_DEAD) {
+			log_debug("DISCONNECT: session %u surface %u already DEAD, skipping", s->id, surf->id);
+			continue;
+		}
 
 		if (surf->face_idx != UINT32_MAX && surf->face_idx < m->face_count) {
 			masque_face_t *f = &m->faces[surf->face_idx];
@@ -365,6 +368,7 @@ int masqued_handle_disconnect(masqued_t *m, int handle) {
 			}
 
 			if (f->ref_count > 0) f->ref_count--;
+			log_debug("DISCONNECT: face %d ref_count now %d", surf->face_idx, f->ref_count);
 
 			if (f->ref_count == 0 && f->face_pid > 0) {
 				log_info("DISCONNECT: killing FACE pid=%d (no more users)", f->face_pid);
@@ -397,7 +401,12 @@ int masqued_handle_close_surface(masqued_t *m, int handle,
 		return 0;
 	}
 
-	log_info("CLOSE_SURFACE: session %u closing surface %u", s->id, surface_id);
+	log_info("CLOSE_SURFACE: session %u closing surface %u (face_idx=%d, face_pid=%d, ref_count=%d)",
+	         s->id, surface_id, surf->face_idx,
+	         (surf->face_idx != UINT32_MAX && surf->face_idx < m->face_count) ?
+	             m->faces[surf->face_idx].face_pid : -1,
+	         (surf->face_idx != UINT32_MAX && surf->face_idx < m->face_count) ?
+	             m->faces[surf->face_idx].ref_count : -1);
 
 	/* Forward to face */
 	if (surf->face_idx != UINT32_MAX && surf->face_idx < m->face_count) {
