@@ -290,13 +290,13 @@ static gboolean ipc_poll(gpointer data) {
 	else
 		last_activity++;
 
-	/* No IPC activity for 5s with no visible windows = orphaned, exit */
-	if (last_activity > 500) {
+	/* No IPC activity for 60s with no visible windows = orphaned, exit */
+	if (last_activity > 6000) {
 		int total_windows = 0;
 		for (int i = 0; i < surface_count; i++)
 			total_windows += surfaces[i].window_count;
 		if (total_windows == 0) {
-			log_warn("veneer: no activity (idle=%d) and no windows for 5s, exiting", last_activity);
+			log_warn("veneer: no activity (idle=%d) and no windows for 60s, exiting", last_activity);
 			gtk_main_quit();
 		}
 	}

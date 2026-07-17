@@ -34,6 +34,14 @@ int masqued_handle_face_disconnect(masqued_t *m, int handle) {
 	char *crash_face_type = f->face_type ? strdup(f->face_type) : NULL;
 	uint32_t crash_face_idx = (uint32_t)(f - m->faces);
 
+	/* Clean up the dead face entry BEFORE respawning.
+	 * spawn.c:face_find() must NOT find this stale entry,
+	 * or it gets reused then immediately zeroed — killing
+	 * the new face_pid and causing an infinite respawn loop. */
+	free(f->face_type);
+	free(f->face_uri);
+	memset(f, 0, sizeof(*f));
+
 	/* Find all surfaces using this face */
 	for (uint32_t i = 0; i < m->session_count; i++) {
 		masque_session_t *s = &m->sessions[i];
@@ -78,9 +86,6 @@ int masqued_handle_face_disconnect(masqued_t *m, int handle) {
 		}
 	}
 
-	free(f->face_type);
-	free(f->face_uri);
-	memset(f, 0, sizeof(*f));
 	free(crash_face_type);
 
 	return 0;
