@@ -26,7 +26,10 @@ Each code directory should have a plan.md file where you explain this directory 
 
 assume ~/dev/Masque as your base directory
 read masque/doc/ai_intro.md
-use tests/tmp/ for temp files NOT /tmp/
+use test/NAME/tmp/ for a tests' temp files
+and test/NAME/tmp/ for a tests' log files
+use test/.masque/ as a test masque home dir
+
 use ~/.masque/ as your masque home dir
 clear ~/.masque/log/ before every test
 use systemctl to manage masqued
