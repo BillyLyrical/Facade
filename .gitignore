@@ -9,6 +9,8 @@
 *.swp
 .DS_Store
 Thumbs.db
+tmp/
+log/
 lookups.c
 opcodes.h
 
