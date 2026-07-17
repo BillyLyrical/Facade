@@ -1,0 +1,10 @@
+Window[
+    title("Test Window")
+    width(400)
+    height(300)
+    Box[
+        orientation("vertical")
+        Label[ text("Hello World") ]
+        Button[ text("Click Me") onclick("clicked") tooltip("Click this button") ]
+    ]
+]

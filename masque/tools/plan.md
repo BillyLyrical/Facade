@@ -1,8 +1,8 @@
 # masque/tools — Code Generation Scripts
 
 > **DO NOT hand-edit generated files** (`*.master`, `*.gperf`, `opcodes.h`,
-> `lookups.c`, `allowed_props.h`). Edit the `.spec` files in `Widgets.d/`
-> and `properties.d/`, then run the pipeline.
+> `lookups.c`, `reverse_opcodes.h`, `allowed_props.h`). Edit the `.spec`
+> files in `Widgets.d/` and `properties.d/`, then run the pipeline.
 
 ## Pipeline
 
@@ -10,7 +10,7 @@
 Widgets.d/*.spec   ─┐
                      ├─ make_master_spec.pl ─→ *.master, *.gperf
 properties.d/*.spec ─┘                              │
-                                                   ├─ compile_spec.pl ─→ opcodes.h, lookups.c
+                                                   ├─ compile_spec.pl ─→ opcodes.h, lookups.c, reverse_opcodes.h
                                                    └─ make_validate.pl ─→ allowed_props.h
 ```
 
@@ -31,7 +31,7 @@ perl tools/make_master_spec.pl
 
 ### compile_spec.pl
 
-Generates C opcodes header and name→opcode lookup functions.
+Generates C opcodes header, name→opcode lookup functions, and opcode→name reverse lookups.
 
 ```bash
 cd masque/
@@ -39,7 +39,7 @@ perl tools/compile_spec.pl
 ```
 
 **Reads:** `spec/widgets.master`, `spec/properties.master`
-**Writes:** `src/masqued/parse/opcodes.h`, `src/masqued/parse/lookups.c`
+**Writes:** `src/masqued/parse/opcodes.h`, `src/masqued/parse/lookups.c`, `src/masqued/parse/reverse_opcodes.h`
 
 ### make_validate.pl
 
@@ -82,6 +82,7 @@ perl tools/make_validate.pl       # generate allowed_props.h (bitmap schema)
 | `spec/properties.gperf` | `make_master_spec.pl` | gperf input for property lookup |
 | `src/masqued/parse/opcodes.h` | `compile_spec.pl` | C `#define` for all opcodes |
 | `src/masqued/parse/lookups.c` | `compile_spec.pl` | String→opcode lookup functions |
+| `src/masqued/parse/reverse_opcodes.h` | `compile_spec.pl` | Opcode→string reverse lookups (for error messages) |
 | `src/masqued/parse/allowed_props.h` | `make_validate.pl` | Widget→allowed properties schema |
 
 ## Rules

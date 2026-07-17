@@ -20,6 +20,22 @@ static const char *fpath(const char *name) {
 	return buf;
 }
 
+static const char *fpath_squiz(void) {
+	static char buf[512];
+	char exe[512];
+	ssize_t len = readlink("/proc/self/exe", exe, sizeof(exe) - 1);
+	if (len > 0) {
+		exe[len] = '\0';
+		char *sl = strrchr(exe, '/');
+		if (sl) {
+			*sl = '\0';
+			snprintf(buf, sizeof(buf), "%s/../../masque/src/squiz/squiz", exe);
+			return buf;
+		}
+	}
+	return "../../masque/src/squiz/squiz";
+}
+
 static void init_fixture_dir(void) {
 	char exe[512];
 	ssize_t len = readlink("/proc/self/exe", exe, sizeof(exe) - 1);
