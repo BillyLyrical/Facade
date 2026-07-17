@@ -408,6 +408,13 @@ If you don't respond within 5 seconds, masqued sends `CLOSE_ACK`
 anyway and the face exits. This prevents zombie processes when the app
 hangs.
 
+**Face reuse and kill deadlines.** When a surface closes and the face's
+ref_count drops to 0, masqued starts a 3-second kill deadline for the
+face process. If a new surface is registered before the deadline fires,
+the face is reused — masqued clears the kill deadline. Apps that toggle
+blueprints (close surface + register new) within 3 seconds rely on this
+behaviour. The face must not be killed mid-transition.
+
 ### Reloading a blueprint
 
 To switch your app's UI to a different blueprint at runtime, use
