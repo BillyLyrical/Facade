@@ -23,7 +23,14 @@ admin = groucho, fonzie
 
 [facade]
 default =
-font = /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
+# font = /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
+#
+# Font recovery override (normally commented out):
+# When uncommented, this single font overrides ALL font type resolution.
+# Use this when the DB font_types table is corrupted or missing.
+# Normal operation uses the DB for 9 individual font types (led, pixel,
+# mono, sans, serif, display, small, cursive, system). This override
+# forces all types to use one font — functional but not ideal.
 font_size = 14
 bg = #FFF8E8
 surface = #FFFDF0
@@ -83,10 +90,46 @@ CREATE TABLE IF NOT EXISTS recent_apps (
   created_at TEXT DEFAULT (datetime('now')),
   last_used TEXT DEFAULT (datetime('now')), use_count INTEGER DEFAULT 1
 );
+CREATE TABLE IF NOT EXISTS font_types (
+  facade TEXT, theme TEXT, app TEXT,
+  type TEXT NOT NULL, font_path TEXT NOT NULL, font_name TEXT,
+  PRIMARY KEY (facade, theme, app, type)
+);
 SQL
 	echo "initialized $DB"
 else
 	echo "$DB already exists, skipping init"
+fi
+
+# Seed default font types (9 standard types) if table is empty
+EXISTING_FONTS=$(sqlite3 "$DB" "SELECT COUNT(*) FROM font_types;" 2>/dev/null || echo "0")
+if [ "$EXISTING_FONTS" = "0" ]; then
+	# Find best available font for each type via fontconfig
+	SANS=$(fc-match 'sans-serif:style=Regular' --format='%{file}' 2>/dev/null || echo "")
+	SERIF=$(fc-match 'serif:style=Regular' --format='%{file}' 2>/dev/null || echo "")
+	MONO=$(fc-match 'monospace:style=Regular' --format='%{file}' 2>/dev/null || echo "")
+	DISPLAY=$(fc-match 'sans-serif:style=Bold' --format='%{file}' 2>/dev/null || echo "$SANS")
+	SYSTEM=$(fc-match 'system-ui:style=Regular' --format='%{file}' 2>/dev/null || echo "$SANS")
+	CURSIVE=$(fc-match 'cursive:style=Regular' --format='%{file}' 2>/dev/null || echo "")
+	SMALL=$(fc-match 'sans-serif:style=Light' --format='%{file}' 2>/dev/null || echo "$SANS")
+	# Px fonts for LED/pixel, fall back to mono
+	LED=$(fc-match 'Px ToshibaLCD' --format='%{file}' 2>/dev/null || echo "$MONO")
+	PIXEL=$(fc-match 'Px ATI 8x8' --format='%{file}' 2>/dev/null || echo "$MONO")
+
+	seed_font() {
+		local type="$1" path="$2" name="$3"
+		[ -n "$path" ] && sqlite3 "$DB" "INSERT OR IGNORE INTO font_types (facade, theme, app, type, font_path, font_name) VALUES (NULL, NULL, NULL, '$type', '$path', '$name');"
+	}
+	seed_font "sans"    "$SANS"    "Sans"
+	seed_font "serif"   "$SERIF"   "Serif"
+	seed_font "mono"    "$MONO"    "Mono"
+	seed_font "display" "$DISPLAY" "Display"
+	seed_font "system"  "$SYSTEM"  "System"
+	seed_font "cursive" "$CURSIVE" "Cursive"
+	seed_font "small"   "$SMALL"   "Small"
+	seed_font "led"     "$LED"     "LED"
+	seed_font "pixel"   "$PIXEL"   "Pixel"
+	echo "seeded 9 default font types"
 fi
 
 # Seed facades from ~/bin if table is empty
