@@ -62,14 +62,9 @@ int masque_bind_on_var(masque_bind_t *b, const char *name,
                         masque_var_fn fn, void *ud);
 
 /* Send to face (direct, after handoff) */
-int masque_bind_send_signal(masque_bind_t *b, const char *name,
-                             uint8_t type, const void *val);
-int masque_bind_send_var(masque_bind_t *b, const char *name,
-                          uint8_t type, const void *val);
-
 /* Typed convenience wrappers */
-int masque_bind_send_signal_string(masque_bind_t *b, const char *name, const char *val);
-int masque_bind_send_var_string(masque_bind_t *b, const char *name, const char *val);
+int masque_bind_send_signal_string_to(masque_bind_t *b, int surface_id, const char *name, const char *val);
+int masque_bind_send_var_string_to(masque_bind_t *b, int surface_id, const char *name, const char *val);
 
 /* Event loop */
 int masque_bind_fd(const masque_bind_t *b);

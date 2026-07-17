@@ -83,8 +83,8 @@ Label[ text(Var[ bind("sel_sans") default("--") ]) ]
 Apps push var updates via the bind library:
 
 ```c
-masque_bind_send_var_string(b, "status_text", "Hello");
-masque_bind_send_var_int(b, "count", 42);
+masque_bind_send_var_string_to(b, surface_id, "status_text", "Hello");
+masque_bind_send_var_int_to(b, surface_id, "count", 42);
 ```
 
 The facade receives the update and refreshes the bound widget.

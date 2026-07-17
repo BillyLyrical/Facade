@@ -297,7 +297,7 @@ Pushing `var_string("current_tab", "1")` switches to the second tab.
 ComboBox options are updated by pushing a comma-separated string:
 
 ```c
-masque_bind_send_var_string(b, "languages", "en,fr,de,es");
+masque_bind_send_var_string_to(b, surface_id, "languages", "en,fr,de,es");
 ```
 
 The facade rebuilds the dropdown with the new options.

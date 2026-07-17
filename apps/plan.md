@@ -83,10 +83,10 @@ label, a combobox's options by sending a var.
 
 ```c
 /* Update a label */
-masque_bind_send_var_string(b, "my_label", "New text");
+masque_bind_send_var_string_to(b, surface_id, "my_label", "New text");
 
 /* Update a combobox options list */
-masque_bind_send_var_string(b, "my_combo", "option1,option2,option3");
+masque_bind_send_var_string_to(b, surface_id, "my_combo", "option1,option2,option3");
 ```
 
 ## Event loop

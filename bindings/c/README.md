@@ -77,8 +77,8 @@ while (running) {
 }
 
 /* Send */
-masque_bind_send_var_string(b, "counter", "42");
-masque_bind_send_signal_string(b, "click", "pressed");
+masque_bind_send_var_string_to(b, surface_id, "counter", "42");
+masque_bind_send_signal_string_to(b, surface_id, "click", "pressed");
 
 /* Cleanup */
 masque_bind_disconnect(b);

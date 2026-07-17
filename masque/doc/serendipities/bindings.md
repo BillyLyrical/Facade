@@ -110,13 +110,11 @@ This means:
 ## Typed wrappers are convenience, not protocol
 
 ```c
-masque_bind_send_var_int(b, "count", 42);
-// is equivalent to:
-masque_bind_send_var(b, "count", TAG_INT, &val);
+masque_bind_send_var_int_to(b, surface_id, "count", 42);
 ```
 
-The typed wrappers (`send_var_string`, `send_var_int`, `send_var_float`,
-`send_var_bool`) set the type tag and call the generic send. No special
+The typed wrappers (`send_var_string_to`, `send_var_int_to`, `send_var_float_to`,
+`send_var_bool_to`) set the type tag and marshal the value. No special
 protocol handling. No different message types. Just convenience.
 
 This means:
@@ -131,8 +129,8 @@ The bind library caches every `send_var()` call. The app doesn't know.
 On MSG_RECONNECT, the library replays the cache. The app doesn't know.
 
 ```c
-masque_bind_send_var_int(b, "count", 42);  // cached internally
-masque_bind_send_var_string(b, "name", "Alice");  // cached internally
+masque_bind_send_var_int_to(b, surface_id, "count", 42);  // cached internally
+masque_bind_send_var_string_to(b, surface_id, "name", "Alice");  // cached internally
 // ... facade crash, MSG_RECONNECT ...
 // library replays both vars to new facade automatically
 ```
@@ -156,7 +154,7 @@ types. Different callbacks. Different directions.
 masque_bind_on_signal(b, "click", on_click, NULL);
 
 // App sends vars
-masque_bind_send_var_int(b, "count", 42);
+masque_bind_send_var_int_to(b, surface_id, "count", 42);
 
 // Facade receives vars
 masque_face_on_var(f, on_var, NULL);
@@ -311,7 +309,7 @@ errors. No errno dependency. No exception mechanism. No error strings
 in the return value.
 
 ```c
-int rc = masque_bind_send_var_int(b, "count", 42);
+int rc = masque_bind_send_var_int_to(b, surface_id, "count", 42);
 if (rc < 0)
     fprintf(stderr, "error: %s\n", masque_bind_error_string(rc));
 ```

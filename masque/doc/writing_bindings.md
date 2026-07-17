@@ -113,18 +113,14 @@ After the handoff (when `on_done` fires), send signals and vars directly to the 
 
 ```c
 /* Typed convenience wrappers */
-masque_bind_send_signal_string(b, "clicked", "ok");
-masque_bind_send_signal_int(b, "count", 42);
-masque_bind_send_signal_none(b, "refresh");
+masque_bind_send_signal_string_to(b, surface_id, "clicked", "ok");
+masque_bind_send_signal_int_to(b, surface_id, "count", 42);
+masque_bind_send_signal_none_to(b, surface_id, "refresh");
 
-masque_bind_send_var_string(b, "label", "Hello");
-masque_bind_send_var_int(b, "count", 42);
-masque_bind_send_var_float(b, "ratio", 3.14);
-masque_bind_send_var_bool(b, "enabled", 1);
-
-/* Generic send */
-masque_bind_send_signal(b, "name", TAG_STRING, "value");
-masque_bind_send_var(b, "name", TAG_INT, &int_val);
+masque_bind_send_var_string_to(b, surface_id, "label", "Hello");
+masque_bind_send_var_int_to(b, surface_id, "count", 42);
+masque_bind_send_var_float_to(b, surface_id, "ratio", 3.14);
+masque_bind_send_var_bool_to(b, surface_id, "enabled", 1);
 ```
 
 ### Event Loop
