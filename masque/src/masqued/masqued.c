@@ -129,18 +129,14 @@ static int handle_crossapp_signal(masqued_t *m, int handle,
 	                               session_id, surface_id, payload, payload_len);
 }
 
-static int handle_cmd_admin(masqued_t *m, int handle,
-                            uint16_t session_id, uint8_t surface_id,
-                            const uint8_t *payload, uint16_t payload_len) {
-	(void)session_id; (void)surface_id;
-	return admin_handle(m, handle, CMD_ADD_BLUEPRINT, payload, payload_len);
+/* --- Admin/state command range check --- */
+
+static inline int is_admin_cmd(uint8_t cmd) {
+	return cmd >= CMD_ADD_BLUEPRINT && cmd <= CMD_DECLARE_ACCEPTED;
 }
 
-static int handle_cmd_state(masqued_t *m, int handle,
-                            uint16_t session_id, uint8_t surface_id,
-                            const uint8_t *payload, uint16_t payload_len) {
-	(void)session_id; (void)surface_id;
-	return admin_handle(m, handle, CMD_STATE_ACK, payload, payload_len);
+static inline int is_state_cmd(uint8_t cmd) {
+	return cmd >= CMD_STATE_ACK && cmd <= CMD_STATE_VARS;
 }
 
 /* --- BIND command jump table --- */
@@ -157,8 +153,6 @@ static cmd_handler_t bind_handlers[CMD_COUNT] = {
 	[CMD_CROSSAPP_VAR_GET] = handle_crossapp_var_get,
 	[CMD_CROSSAPP_VAR_SET] = handle_crossapp_var_set,
 	[CMD_CROSSAPP_SIGNAL]  = handle_crossapp_signal,
-	[CMD_ADD_BLUEPRINT] = handle_cmd_admin,
-	[CMD_STATE_ACK]     = handle_cmd_state,
 };
 
 /* --- FACE command handlers --- */
@@ -399,6 +393,13 @@ int masqued_poll(masqued_t *m, int timeout_ms) {
 				}
 
 				uint8_t cmd = (uint8_t)cmd_raw;
+
+				if (is_admin_cmd(cmd) || is_state_cmd(cmd)) {
+					admin_handle(m, evt->client_handle, cmd,
+					             payload, payload_len);
+					break;
+				}
+
 				if (cmd >= CMD_COUNT || !bind_handlers[cmd]) {
 					log_warn("BIND: unknown cmd %d", cmd_raw);
 					break;
