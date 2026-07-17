@@ -13,7 +13,12 @@ static void dispatch_app(masque_face_conn_t *f, int client_handle,
 	if (!data || len < WIRE_HEADER_SIZE) return;
 
 	const uint8_t *p = (const uint8_t *)data;
-	uint8_t cmd = p[0];
+	int8_t cmd_raw = (int8_t)p[0];
+	if (cmd_raw < 0) {
+		log_warn("face: expanded header not yet implemented (cmd=%d)", cmd_raw);
+		return;
+	}
+	uint8_t cmd = (uint8_t)cmd_raw;
 	uint16_t session_id = (uint16_t)p[1] | ((uint16_t)p[2] << 8);
 	uint8_t surface_id = p[3];
 	(void)session_id;
