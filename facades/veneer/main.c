@@ -266,9 +266,15 @@ static void on_close_ack(uint16_t sid, void *ud) {
 }
 
 static int last_activity = 0;
+static volatile int g_running = 1;
 
 static gboolean ipc_poll(gpointer data) {
 	(void)data;
+	if (!g_running) {
+		log_info("veneer: received signal, exiting");
+		gtk_main_quit();
+		return FALSE;
+	}
 	if (closing) {
 		/* ACK timeout fallback — exit after 2s even without ACK */
 		static int wait_count = 0;
@@ -338,7 +344,6 @@ static gboolean rebuild_tree(gpointer data) {
 	return FALSE;
 }
 
-static volatile int g_running = 1;
 static void sighandler(int sig) { (void)sig; g_running = 0; }
 
 int main(int argc, char **argv) {
