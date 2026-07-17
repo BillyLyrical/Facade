@@ -31,7 +31,9 @@ typedef void (*face_signal_fn)(uint16_t surface_id, const char *name,
                                uint16_t val_len, void *ud);
 typedef void (*face_log_fn)(int level, const char *msg, void *ud);
 typedef void (*face_config_fn)(uint16_t surface_id, uint8_t dialect,
-                               const char *content, uint32_t len, void *ud);
+                                const char *content, uint32_t len, void *ud);
+typedef void (*face_close_fn)(uint16_t surface_id, void *ud);
+typedef void (*face_capture_fn)(uint16_t surface_id, void *ud);
 
 /* --- Connection --- */
 MASQUE_API masque_face_conn_t *masque_face_connect(const char *masqued_uri, uint32_t session_id);
@@ -61,6 +63,10 @@ MASQUE_API int masque_face_on_var(masque_face_conn_t *f, face_var_fn fn, void *u
 MASQUE_API int masque_face_on_signal(masque_face_conn_t *f, face_signal_fn fn, void *ud);
 MASQUE_API int masque_face_set_log(masque_face_conn_t *f, face_log_fn fn, void *ud);
 MASQUE_API int masque_face_on_config(masque_face_conn_t *f, face_config_fn fn, void *ud);
+MASQUE_API int masque_face_on_close(masque_face_conn_t *f, face_close_fn fn, void *ud);
+MASQUE_API int masque_face_on_close_ack(masque_face_conn_t *f,
+                                         void (*fn)(uint16_t surface_id, void *ud), void *ud);
+MASQUE_API int masque_face_on_capture(masque_face_conn_t *f, face_capture_fn fn, void *ud);
 
 /* --- Stylesheet parser (default masque-kv format) --- */
 typedef struct masque_stylesheet masque_stylesheet_t;
@@ -92,6 +98,10 @@ MASQUE_API int masque_face_send_signal_int(masque_face_conn_t *f, uint16_t surfa
                                 const char *name, int32_t val);
 MASQUE_API int masque_face_send_signal_none(masque_face_conn_t *f, uint16_t surface_id,
                                  const char *name);
+
+/* --- Capture --- */
+MASQUE_API int masque_face_send_capture_image(masque_face_conn_t *f, uint16_t surface_id,
+                                   const uint8_t *png, uint32_t png_len);
 
 /* --- App connections --- */
 MASQUE_API int masque_face_accept_app(masque_face_conn_t *f);

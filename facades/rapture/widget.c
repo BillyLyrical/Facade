@@ -15,6 +15,10 @@
 #include <stdlib.h>
 #include <stdio.h>
 
+extern volatile int g_capture_pending;
+extern volatile uint16_t g_capture_surface;
+#include <stdio.h>
+
 /* --- Theme --- */
 
 typedef struct {
@@ -808,6 +812,23 @@ void render_loop(RaptureTree *tree, masque_face_conn_t *face, uint16_t surface_i
 		ClearBackground((Color){ (int)g_theme.bg.r, (int)g_theme.bg.g, (int)g_theme.bg.b, (int)g_theme.bg.a });
 		Clay_Raylib_Render(cmds, g_fonts);
 		EndDrawing();
+
+		if (g_capture_pending) {
+			g_capture_pending = 0;
+			uint16_t cap_sid = g_capture_surface;
+			Image img = LoadImageFromScreen();
+			int png_len = 0;
+			unsigned char *png = ExportImageToMemory(img, ".png", &png_len);
+			UnloadImage(img);
+			if (png && png_len > 0) {
+				log_info("rapture: surface %u captured %d bytes PNG", cap_sid, png_len);
+				masque_face_send_capture_image(g_face, cap_sid, png, (uint32_t)png_len);
+				MemFree(png);
+			} else {
+				log_warn("rapture: capture PNG encode failed for surface %u", cap_sid);
+				masque_face_send_capture_image(g_face, cap_sid, NULL, 0);
+			}
+		}
 	}
 
 	masque_face_send_signal_string(face, surface_id, "exit", NULL);

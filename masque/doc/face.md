@@ -71,6 +71,7 @@ masque_face_on_done(f, on_done_fn, ud);
 masque_face_on_var(f, on_var_fn, ud);
 masque_face_on_signal(f, on_signal_fn, ud);
 masque_face_on_config(f, on_config_fn, ud);   /* stylesheet delivery */
+masque_face_on_capture(f, on_capture_fn, ud); /* window capture request */
 masque_face_set_log(f, on_log_fn, ud);
 ```
 
@@ -169,6 +170,25 @@ masque_face_send_var_bool(f, surface_id, "enabled", 1);
 /* Log to masqued */
 masque_face_send_log(f, LOG_LEVEL_INFO, "surface ready");
 ```
+
+### Capture Response
+
+When a capture request arrives, send the PNG back:
+
+```c
+void on_capture(uint16_t surface_id, void *ud) {
+    /* Capture using native toolkit, encode to PNG */
+    uint8_t *png; uint32_t png_len;
+    /* ... capture and encode ... */
+
+    masque_face_send_capture_image(f, surface_id, png, png_len);
+    /* Or on failure: masque_face_send_capture_image(f, surface_id, NULL, 0); */
+}
+```
+
+- `png_len = 0` signals unsupported or error
+- PNG encoding is facade-specific (GDK, Raylib, wxWidgets)
+- See `capture.md` for implementation details per facade
 
 ### Event Loop
 

@@ -359,6 +359,15 @@ int masque_face_on_close_ack(masque_face_conn_t *f,
 	return 0;
 }
 
+int masque_face_on_capture(masque_face_conn_t *f, face_capture_fn fn, void *ud) {
+	if (!f) return MASQUE_FACE_ERR_CONN;
+	pthread_mutex_lock(&f->recv_lock);
+	f->on_capture = fn;
+	f->capture_ud = ud;
+	pthread_mutex_unlock(&f->recv_lock);
+	return 0;
+}
+
 /* --- Send --- */
 
 static int send_to_apps(masque_face_conn_t *f, uint8_t cmd,
@@ -440,6 +449,30 @@ int masque_face_send_signal_int(masque_face_conn_t *f, uint16_t surface_id,
 int masque_face_send_signal_none(masque_face_conn_t *f, uint16_t surface_id,
                                  const char *name) {
 	return masque_face_send_signal(f, surface_id, name, 0, NULL);
+}
+
+int masque_face_send_capture_image(masque_face_conn_t *f, uint16_t surface_id,
+                                   const uint8_t *png, uint32_t png_len) {
+	if (!f || !f->conn) return MASQUE_FACE_ERR_CONN;
+
+	uint32_t extra_len = 4 + png_len;
+	uint8_t *extra = malloc(extra_len);
+	if (!extra) return MASQUE_FACE_ERR_NOMEM;
+	pack_u32(extra, png_len);
+	if (png && png_len > 0)
+		memcpy(extra + 4, png, png_len);
+
+	uint32_t msg_len = 0;
+	uint8_t *msg = build_msg(CMD_CAPTURE_IMAGE, 0, (uint8_t)surface_id,
+	                         extra, extra_len, &msg_len);
+	free(extra);
+	if (!msg) return MASQUE_FACE_ERR_NOMEM;
+
+	pthread_mutex_lock(&f->send_lock);
+	int rc = ipc_client_send(f->conn, msg, msg_len);
+	pthread_mutex_unlock(&f->send_lock);
+	free(msg);
+	return rc == 0 ? 0 : MASQUE_FACE_ERR_SEND;
 }
 
 /* --- App connections --- */

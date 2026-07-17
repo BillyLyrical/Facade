@@ -13,6 +13,7 @@ typedef struct {
  PyObject *disconnected_cb;
  PyObject *ack_cb;
  PyObject *state_cb;
+ PyObject *capture_cb;
  PyObject *exc_type;
  PyObject *exc_value;
  PyObject *exc_tb;
@@ -177,6 +178,29 @@ static void state_trampoline(masque_bind_t *b, uint8_t cmd,
  }
 }
 
+static void capture_trampoline(masque_bind_t *b, uint16_t surface_id,
+ const uint8_t *png, uint32_t png_len, void *ud) {
+ MasqueBind *self = (MasqueBind *)ud;
+ if (self->capture_cb && PyCallable_Check(self->capture_cb)) {
+  PyObject *pydata = (png && png_len > 0)
+   ? PyBytes_FromStringAndSize((const char *)png, png_len)
+   : PyBytes_FromStringAndSize("", 0);
+   PyObject *args = Py_BuildValue("(HO)", surface_id, pydata);
+  PyObject *result = PyObject_CallObject(self->capture_cb, args);
+  if (!result) {
+   Py_XDECREF(self->exc_type);
+   Py_XDECREF(self->exc_value);
+   Py_XDECREF(self->exc_tb);
+   PyErr_Fetch(&self->exc_type, &self->exc_value, &self->exc_tb);
+   PyErr_Clear();
+  } else {
+   Py_DECREF(result);
+  }
+  Py_DECREF(args);
+  Py_DECREF(pydata);
+ }
+}
+
 static int MasqueBind_init(MasqueBind *self, PyObject *args, PyObject *kwds) {
  const char *uri;
  static char *kwlist[] = {"uri", NULL};
@@ -194,6 +218,7 @@ static int MasqueBind_init(MasqueBind *self, PyObject *args, PyObject *kwds) {
  self->disconnected_cb = NULL;
  self->ack_cb = NULL;
  self->state_cb = NULL;
+ self->capture_cb = NULL;
  self->exc_type = NULL;
  self->exc_value = NULL;
  self->exc_tb = NULL;
@@ -209,6 +234,7 @@ static void MasqueBind_dealloc(MasqueBind *self) {
  Py_XDECREF(self->disconnected_cb);
  Py_XDECREF(self->ack_cb);
  Py_XDECREF(self->state_cb);
+ Py_XDECREF(self->capture_cb);
  Py_XDECREF(self->exc_type);
  Py_XDECREF(self->exc_value);
  Py_XDECREF(self->exc_tb);
@@ -371,6 +397,37 @@ static PyObject *MasqueBind_on_state(MasqueBind *self, PyObject *args) {
  int rc = masque_bind_on_state(self->bind, state_trampoline, self);
  if (rc != 0) {
   PyErr_Format(PyExc_RuntimeError, "on_state failed: %s", masque_bind_error_string(rc));
+  return NULL;
+ }
+ Py_RETURN_NONE;
+}
+
+static PyObject *MasqueBind_on_capture(MasqueBind *self, PyObject *args) {
+ PyObject *callback;
+ if (!PyArg_ParseTuple(args, "O", &callback))
+  return NULL;
+ if (!PyCallable_Check(callback)) {
+  PyErr_SetString(PyExc_TypeError, "callback must be callable");
+  return NULL;
+ }
+ Py_INCREF(callback);
+ Py_XDECREF(self->capture_cb);
+ self->capture_cb = callback;
+ int rc = masque_bind_on_capture(self->bind, capture_trampoline, self);
+ if (rc != 0) {
+  PyErr_Format(PyExc_RuntimeError, "on_capture failed: %s", masque_bind_error_string(rc));
+  return NULL;
+ }
+ Py_RETURN_NONE;
+}
+
+static PyObject *MasqueBind_capture_surface(MasqueBind *self, PyObject *args) {
+ uint16_t surface_id;
+ if (!PyArg_ParseTuple(args, "H", &surface_id))
+  return NULL;
+ int rc = masque_bind_capture_surface(self->bind, surface_id);
+ if (rc != 0) {
+  PyErr_Format(PyExc_RuntimeError, "capture_surface failed: %s", masque_bind_error_string(rc));
   return NULL;
  }
  Py_RETURN_NONE;
@@ -566,6 +623,8 @@ static PyMethodDef MasqueBind_methods[] = {
  {"on_disconnected", (PyCFunction)MasqueBind_on_disconnected, METH_VARARGS, "Register disconnected callback"},
  {"on_ack", (PyCFunction)MasqueBind_on_ack, METH_VARARGS, "Register ack callback"},
  {"on_state", (PyCFunction)MasqueBind_on_state, METH_VARARGS, "Register state callback"},
+ {"on_capture", (PyCFunction)MasqueBind_on_capture, METH_VARARGS, "Register capture callback"},
+ {"capture_surface", (PyCFunction)MasqueBind_capture_surface, METH_VARARGS, "Request surface capture"},
  {"send_signal_string", (PyCFunction)MasqueBind_send_signal_string, METH_VARARGS, "Send string signal"},
  {"send_signal_int", (PyCFunction)MasqueBind_send_signal_int, METH_VARARGS, "Send int signal"},
  {"send_signal_float", (PyCFunction)MasqueBind_send_signal_float, METH_VARARGS, "Send float signal"},

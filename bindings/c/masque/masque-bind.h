@@ -25,7 +25,11 @@ typedef void (*masque_disconnected_fn)(masque_bind_t *b, void *ud);
 typedef void (*masque_ack_fn)(masque_bind_t *b, int ok,
                                const char *msg, void *ud);
 typedef void (*masque_state_fn)(masque_bind_t *b, uint8_t msg_type,
-                                const uint8_t *payload, uint16_t len, void *ud);
+                                 const uint8_t *payload, uint16_t len, void *ud);
+typedef void (*masque_last_surface_fn)(masque_bind_t *b, uint16_t surface_id,
+                                       uint32_t running, void *ud);
+typedef void (*masque_capture_fn)(masque_bind_t *b, uint16_t surface_id,
+                                  const uint8_t *png, uint32_t png_len, void *ud);
 
 /* --- Connection --- */
 MASQUE_API masque_bind_t *masque_bind_connect(const char *masqued_uri);
@@ -54,6 +58,11 @@ MASQUE_API int masque_bind_on_disconnected(masque_bind_t *b,
 /* --- Admin callbacks --- */
 MASQUE_API int masque_bind_on_ack(masque_bind_t *b, masque_ack_fn fn, void *ud);
 MASQUE_API int masque_bind_on_state(masque_bind_t *b, masque_state_fn fn, void *ud);
+MASQUE_API int masque_bind_on_last_surface(masque_bind_t *b, masque_last_surface_fn fn, void *ud);
+MASQUE_API int masque_bind_on_capture(masque_bind_t *b, masque_capture_fn fn, void *ud);
+
+/* --- Capture --- */
+MASQUE_API int masque_bind_capture_surface(masque_bind_t *b, uint16_t surface_id);
 
 /* --- Send to specific surface (after handoff, direct to FACE) --- */
 MASQUE_API int masque_bind_send_signal_to(masque_bind_t *b, uint16_t surface_id,

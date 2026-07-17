@@ -272,6 +272,20 @@ void on_var(uint16_t sid, uint32_t node_id, int32_t pkey,
 }
 ```
 
+## Handling Capture Requests
+
+Apps can request a PNG image of any surface via `masque_bind_capture_surface()`.
+The request arrives as `CMD_CAPTURE_REQUEST` on the command channel.
+
+The facade must:
+1. Look up the surface by `surface_id` from the header
+2. Capture using its native API (GDK, Raylib, wxWidgets)
+3. Encode to PNG
+4. Send `CMD_CAPTURE_IMAGE` with `[u32 len][bytes]` payload
+5. On failure or unsupported: send `CMD_CAPTURE_IMAGE` with `len = 0`
+
+See `capture.md` for wire format and per-facade implementation details.
+
 ## Multi-Surface
 
 One facade process can render multiple surfaces. Each surface gets

@@ -116,6 +116,47 @@ static void on_close(uint16_t sid, void *ud) {
 	log_info("veneer: surface %u ready for new tree", sid);
 }
 
+static void on_capture(uint16_t sid, void *ud) {
+	(void)ud;
+	VeneerSurface *surf = find_surface(sid);
+	if (!surf || !surf->windows[0]) {
+		log_warn("on_capture: surface %u not ready", sid);
+		masque_face_send_capture_image(face, sid, NULL, 0);
+		return;
+	}
+
+	GdkWindow *gdk_win = gtk_widget_get_window(surf->windows[0]);
+	if (!gdk_win) {
+		log_warn("on_capture: no GdkWindow for surface %u", sid);
+		masque_face_send_capture_image(face, sid, NULL, 0);
+		return;
+	}
+
+	GdkPixbuf *pix = gdk_pixbuf_get_from_window(gdk_win, 0, 0, -1, -1);
+	if (!pix) {
+		log_warn("on_capture: gdk_pixbuf_get_from_window failed for surface %u", sid);
+		masque_face_send_capture_image(face, sid, NULL, 0);
+		return;
+	}
+
+	gchar *buf = NULL;
+	gsize len = 0;
+	GError *err = NULL;
+	gdk_pixbuf_save_to_buffer(pix, &buf, &len, "png", &err, NULL);
+	g_object_unref(pix);
+
+	if (err) {
+		log_warn("on_capture: PNG encode failed: %s", err->message);
+		g_error_free(err);
+		masque_face_send_capture_image(face, sid, NULL, 0);
+		return;
+	}
+
+	log_info("on_capture: surface %u captured %zu bytes PNG", sid, len);
+	masque_face_send_capture_image(face, sid, (const uint8_t *)buf, (uint32_t)len);
+	g_free(buf);
+}
+
 static void on_var(uint16_t sid, uint32_t nid, int32_t pkey,
                    uint8_t type, const void *val, uint16_t len, void *ud) {
 	(void)len; (void)ud;
@@ -396,6 +437,7 @@ int main(int argc, char **argv) {
 	masque_face_on_config(face, on_config, NULL);
 	masque_face_on_close(face, on_close, NULL);
 	masque_face_on_close_ack(face, on_close_ack, NULL);
+	masque_face_on_capture(face, on_capture, NULL);
 	masque_face_set_log(face, on_log, NULL);
 
 	char listen_path[128];

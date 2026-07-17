@@ -17,6 +17,8 @@
 static RaptureTree tree;
 static masque_face_conn_t *face = NULL;
 static uint16_t g_surface_id = 0;
+volatile int g_capture_pending = 0;
+volatile uint16_t g_capture_surface = 0;
 
 static void on_widget(uint16_t sid, int32_t wtype, uint32_t nid,
                       uint8_t child_count, const uint32_t *child_ids, void *ud) {
@@ -104,6 +106,12 @@ static void on_close_ack(uint16_t sid, void *ud) {
 	(void)sid; (void)ud;
 }
 
+static void on_capture(uint16_t sid, void *ud) {
+	(void)ud;
+	g_capture_surface = sid;
+	g_capture_pending = 1;
+}
+
 int main(int argc, char **argv) {
 	const char *uri = NULL;
 	uint32_t session_id = 0;
@@ -148,6 +156,7 @@ int main(int argc, char **argv) {
 	masque_face_on_done(face, on_done, &tree);
 	masque_face_on_close(face, on_close, NULL);
 	masque_face_on_close_ack(face, on_close_ack, NULL);
+	masque_face_on_capture(face, on_capture, NULL);
 	masque_face_on_var(face, on_var, &tree);
 	masque_face_on_signal(face, on_signal, &tree);
 	masque_face_set_log(face, on_log, NULL);

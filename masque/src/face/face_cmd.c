@@ -249,6 +249,15 @@ static void dispatch_cmd(masque_face_conn_t *f, uint8_t cmd,
 		break;
 	}
 
+	case CMD_CAPTURE_REQUEST: {
+		log_info("face: CAPTURE_REQUEST for surface %u", surface_id);
+		if (f->on_capture)
+			f->on_capture(surface_id, f->capture_ud);
+		else
+			masque_face_send_capture_image(f, surface_id, NULL, 0);
+		break;
+	}
+
 	default:
 		log_debug("face: unknown cmd %d", cmd);
 		break;

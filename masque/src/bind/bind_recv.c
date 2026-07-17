@@ -323,6 +323,15 @@ int bind_recv_one(masque_bind_t *b, ipc_client_t *src) {
 		case CMD_FACE_VAR:
 			dispatch_var(b, wire_surface, payload, payload_len);
 			break;
+		case CMD_CAPTURE_IMAGE: {
+			if (payload_len < 4) break;
+			uint32_t png_len = bind_unpack_u32(payload);
+			const uint8_t *png = (png_len > 0 && 4 + png_len <= payload_len)
+			                     ? payload + 4 : NULL;
+			if (b->on_capture)
+				b->on_capture(b, (uint16_t)wire_surface, png, png_len, b->capture_ud);
+			break;
+		}
 		default:
 			log_debug("bind: unknown cmd %d from face", cmd);
 			break;

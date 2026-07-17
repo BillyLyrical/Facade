@@ -8,6 +8,8 @@
 #include <unistd.h>
 #include <wx/wx.h>
 #include <wx/timer.h>
+#include <wx/dcbuffer.h>
+#include <wx/mstream.h>
 #include "waxeye.h"
 #include "dispatch.h"
 #include "../../masque/src/masqued/parse/opcodes.h"
@@ -105,6 +107,45 @@ static void on_close_ack(uint16_t sid, void *ud) {
 	(void)sid; (void)ud;
 }
 
+static void on_capture(uint16_t sid, void *ud) {
+	(void)ud;
+	waxeye_surface_t *surf = waxeye_surface_get(sid);
+	if (!surf || !surf->frame) {
+		log_warn("on_capture: surface %u not ready", sid);
+		masque_face_send_capture_image(g_waxeye.face, sid, NULL, 0);
+		return;
+	}
+
+	wxFrame *frame = (wxFrame *)surf->frame;
+	wxSize sz = frame->GetSize();
+	wxBitmap bmp(sz.x, sz.y);
+	wxMemoryDC mem;
+	wxScreenDC screen;
+	mem.Blit(0, 0, sz.x, sz.y, &screen,
+	         frame->GetPosition().x, frame->GetPosition().y);
+	mem.SelectObject(wxNullBitmap);
+
+	wxImage img = bmp.ConvertToImage();
+	wxMemoryOutputStream stream;
+	if (!img.SaveFile(stream, wxBITMAP_TYPE_PNG)) {
+		log_warn("on_capture: PNG encode failed for surface %u", sid);
+		masque_face_send_capture_image(g_waxeye.face, sid, NULL, 0);
+		return;
+	}
+
+	size_t len = stream.GetSize();
+	unsigned char *buf = (unsigned char *)malloc(len);
+	if (!buf) {
+		masque_face_send_capture_image(g_waxeye.face, sid, NULL, 0);
+		return;
+	}
+	stream.CopyTo(buf, len);
+
+	log_info("on_capture: surface %u captured %zu bytes PNG", sid, len);
+	masque_face_send_capture_image(g_waxeye.face, sid, buf, (uint32_t)len);
+	free(buf);
+}
+
 static void on_config(uint16_t sid, uint8_t dialect, const char *content,
                        uint32_t len, void *ud) {
 	(void)sid; (void)dialect; (void)content; (void)len; (void)ud;
@@ -194,6 +235,7 @@ int main(int argc, char **argv) {
 	masque_face_on_done(face, on_done, NULL);
 	masque_face_on_close(face, on_close, NULL);
 	masque_face_on_close_ack(face, on_close_ack, NULL);
+	masque_face_on_capture(face, on_capture, NULL);
 	masque_face_on_var(face, on_var, NULL);
 	masque_face_on_signal(face, on_signal, NULL);
 	masque_face_on_config(face, on_config, NULL);

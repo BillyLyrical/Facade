@@ -18,6 +18,8 @@ extern void c_disconnected_trampoline(masque_bind_t *b, void *ud);
 extern void c_ack_trampoline(masque_bind_t *b, int ok, const char *msg, void *ud);
 extern void c_state_trampoline(masque_bind_t *b, uint8_t msg_type,
                                 const uint8_t *payload, uint16_t len, void *ud);
+extern void c_capture_trampoline(masque_bind_t *b, uint16_t surface_id,
+                                 const uint8_t *png, uint32_t png_len, void *ud);
 */
 import "C"
 
@@ -41,6 +43,7 @@ type handlerSet struct {
 	disconnected func()
 	ack          func(ok bool, msg string)
 	state        func(msgType uint8, payload []byte)
+	capture      func(png []byte)
 }
 
 //export goSignalCB
@@ -121,6 +124,21 @@ func goStateCB(ud unsafe.Pointer, msgType C.uint8_t, payload *C.uint8_t, len C.u
 			data = C.GoBytes(unsafe.Pointer(payload), C.int(len))
 		}
 		h.state(uint8(msgType), data)
+	}
+}
+
+//export goCaptureCB
+func goCaptureCB(ud unsafe.Pointer, surfaceID C.uint16_t, png *C.uint8_t, pngLen C.uint32_t) {
+	id := uintptr(ud)
+	mu.Lock()
+	h, ok := handlers[id]
+	mu.Unlock()
+	if ok && h.capture != nil {
+		var data []byte
+		if png != nil && pngLen > 0 {
+			data = C.GoBytes(unsafe.Pointer(png), C.int(pngLen))
+		}
+		h.capture(data)
 	}
 }
 
@@ -261,6 +279,20 @@ func (b *Bind) OnState(fn func(uint8, []byte)) {
 	b.hset.state = fn
 	C.masque_bind_on_state(b.ptr,
 		(C.masque_state_fn)(unsafe.Pointer(C.c_state_trampoline)), unsafe.Pointer(b.id))
+}
+
+func (b *Bind) OnCapture(fn func([]byte)) {
+	b.hset.capture = fn
+	C.masque_bind_on_capture(b.ptr,
+		(C.masque_capture_fn)(unsafe.Pointer(C.c_capture_trampoline)), unsafe.Pointer(b.id))
+}
+
+func (b *Bind) CaptureSurface(surfaceID uint16) error {
+	rc := C.masque_bind_capture_surface(b.ptr, C.uint16_t(surfaceID))
+	if rc != 0 {
+		return errors.New(C.GoString(C.masque_bind_error_string(rc)))
+	}
+	return nil
 }
 
 func (b *Bind) SendSignalString(name, val string) error {

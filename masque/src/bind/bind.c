@@ -648,6 +648,31 @@ int masque_bind_on_last_surface(masque_bind_t *b, masque_last_surface_fn fn, voi
 	return 0;
 }
 
+int masque_bind_on_capture(masque_bind_t *b, masque_capture_fn fn, void *ud) {
+	if (!b) return MASQUE_BIND_ERR_CONN;
+	pthread_mutex_lock(&b->recv_lock);
+	b->on_capture = fn;
+	b->capture_ud = ud;
+	pthread_mutex_unlock(&b->recv_lock);
+	return 0;
+}
+
+int masque_bind_capture_surface(masque_bind_t *b, uint16_t surface_id) {
+	bind_surface_t *s = b ? bind_surface_find(b, surface_id) : NULL;
+	if (!s || !s->face_conn) return MASQUE_BIND_ERR_CONN;
+
+	uint32_t msg_len = 0;
+	uint8_t *msg = bind_build_msg(CMD_CAPTURE_REQUEST, 0, (uint8_t)surface_id,
+	                             NULL, 0, &msg_len);
+	if (!msg) return MASQUE_BIND_ERR_NOMEM;
+
+	if (b) pthread_mutex_lock(&b->send_lock);
+	int rc = ipc_client_send(s->face_conn, msg, msg_len);
+	if (b) pthread_mutex_unlock(&b->send_lock);
+	free(msg);
+	return rc == 0 ? 0 : MASQUE_BIND_ERR_SEND;
+}
+
 /* --- Event loop --- */
 
 int masque_bind_poll(masque_bind_t *b, int timeout_ms) {

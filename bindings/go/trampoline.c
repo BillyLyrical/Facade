@@ -9,6 +9,7 @@ extern void goFaceCrashedCB(void *ud);
 extern void goDisconnectedCB(void *ud);
 extern void goAckCB(void *ud, int ok, char *msg);
 extern void goStateCB(void *ud, uint8_t type, uint8_t sub, uint8_t *payload, uint16_t len);
+extern void goCaptureCB(void *ud, uint16_t surface_id, uint8_t *png, uint32_t png_len);
 
 void c_signal_trampoline(masque_bind_t *b, const char *name,
                          uint8_t type, const void *val,
@@ -37,4 +38,9 @@ void c_ack_trampoline(masque_bind_t *b, int ok, const char *msg, void *ud) {
 void c_state_trampoline(masque_bind_t *b, uint8_t type, uint8_t sub,
                         const uint8_t *payload, uint16_t len, void *ud) {
 	goStateCB(ud, type, sub, (uint8_t *)payload, len);
+}
+
+void c_capture_trampoline(masque_bind_t *b, uint16_t surface_id,
+                          const uint8_t *png, uint32_t png_len, void *ud) {
+	goCaptureCB(ud, surface_id, (uint8_t *)png, png_len);
 }

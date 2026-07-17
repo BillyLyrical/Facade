@@ -165,6 +165,34 @@ masque_bind_send_shutdown(b);
 masque_bind_disconnect(b);
 ```
 
+### Capture
+
+```c
+typedef void (*masque_capture_fn)(masque_bind_t *b, uint16_t surface_id,
+                                  const uint8_t *png, uint32_t png_len, void *ud);
+
+int masque_bind_capture_surface(masque_bind_t *b, uint16_t surface_id);
+```
+
+Request a PNG image of a rendered surface. The callback fires once
+with the image data, or `png_len = 0` if the facade does not support
+capture or the request failed.
+
+```c
+static void on_capture(masque_bind_t *b, uint16_t surface_id,
+                       const uint8_t *png, uint32_t png_len, void *ud) {
+    if (png_len == 0) return;
+    FILE *f = fopen("screenshot.png", "wb");
+    fwrite(png, 1, png_len, f);
+    fclose(f);
+}
+
+masque_bind_on_capture(b, on_capture, NULL);
+masque_bind_capture_surface(b, surface_id);
+```
+
+See `capture.md` for wire protocol details.
+
 ## Error Handling
 
 All functions return 0 on success, negative error code on failure:

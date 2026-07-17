@@ -32,7 +32,7 @@
  * System       0x00    0x02      3
  * Cross-app    0x03    0x06      4
  * OK           0x10    0x1A     11
- * Face         0x20    0x25      6
+ * Face         0x20    0x27      8
  * Surface      0x30    0x36      7
  * Var          0x40    0x43      4
  * Admin        0x44    0x56     19
@@ -41,7 +41,7 @@
  * State        0x61    0x6B     11
  * Blueprint    0x70    0x71      2
  * ─────────────────────────────────
- * Total                     70
+ * Total                     72
  */
 
 /* System: handshake, lifecycle */
@@ -75,6 +75,8 @@
 #define CMD_FACE_VAR           0x23
 #define CMD_FACE_LOG           0x24
 #define CMD_FACE_CRASHED       0x25
+#define CMD_CAPTURE_REQUEST    0x26
+#define CMD_CAPTURE_IMAGE      0x27
 
 /* Surface: surface lifecycle */
 #define CMD_NEW_SURFACE        0x30
@@ -137,7 +139,7 @@
 #define CMD_USE_BLUEPRINT      0x71
 
 /* CMD_COUNT: jump table size (must cover all commands) */
-#define CMD_COUNT              0x72
+#define CMD_COUNT              0x73
 
 /* --- Stylesheet dialects --- */
 #define STYLE_DIALECT_NONE      0

@@ -112,6 +112,18 @@ After handshake, apps and facades communicate directly.
 4. MASQUED kills FACE if no more sessions
 ```
 
+## Window Capture (direct app↔FACE)
+
+```
+1. App → FACE: CAPTURE_REQUEST (cmd=0x26, surface in header, no payload)
+2. FACE captures window natively, encodes to PNG
+3. FACE → APP: CAPTURE_IMAGE (cmd=0x27, u32 png_len, u8[] png_data)
+   - png_len=0 means unsupported or error
+```
+
+Capture goes directly between app and face — no masqued relay.
+Same channel as signals and vars (established in step 13 above).
+
 ## Stylesheet Delivery
 
 Stylesheets are delivered in two ways:
