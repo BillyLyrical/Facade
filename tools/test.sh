@@ -25,7 +25,7 @@ run_test() {
 	# Run from the binary's dir — each test gets its own log/ and tmp/
 	bindir="$(dirname "$binary")"
 	basedir="$(cd "$bindir" && pwd)"
-	OUTPUT=$(cd "$basedir" && ~/bin/suck -t 30 "./$(basename "$binary")" "$@" 2>&1)
+	OUTPUT=$(cd "$basedir" && timeout 30 "./$(basename "$binary")" "$@" 2>&1)
 	if [ $? -eq 0 ]; then
 		echo "PASS"
 		PASS=$((PASS + 1))
@@ -40,7 +40,7 @@ build_and_run() {
 	name="$1"; shift
 	dir="$1"; shift
 	make -C "$dir" clean >/dev/null 2>&1
-	if ! ~/bin/suck -t 60 make -C "$dir" >/dev/null 2>&1; then
+	if ! timeout 60 make -C "$dir" >/dev/null 2>&1; then
 		printf "%-20s " "$name"
 		echo "FAIL (build)"
 		FAIL=$((FAIL + 1))
