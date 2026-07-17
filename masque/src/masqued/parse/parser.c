@@ -125,7 +125,8 @@ static void masque_tree_clear(MasqueTree *tree) {
 	tree->node_count = tree->prop_count = tree->child_count = 0;
 }
 
-MasqueTree *masque_parse(const char *source, const char **err_msg, int *err_line, int *err_col) {
+MasqueTree *masque_parse(const char *source, const char *app_name,
+                         const char **err_msg, int *err_line, int *err_col) {
 	Parser p;
 	memset(&p, 0, sizeof(Parser));
 	p.scanner = scanner_init(source);
@@ -139,7 +140,11 @@ MasqueTree *masque_parse(const char *source, const char **err_msg, int *err_line
 		masque_tree_clear(&p.tree);
 		return NULL;
 	}
-	p.tree.root_idx = root_idx;
+
+	/* Collect any sibling top-level widgets */
+	uint32_t siblings[64];
+	uint32_t num_siblings = 0;
+	siblings[num_siblings++] = root_idx;
 
 	while (!p.has_error) {
 		scanner_skip_ws(&p.scanner);
@@ -148,13 +153,66 @@ MasqueTree *masque_parse(const char *source, const char **err_msg, int *err_line
 		if (!isupper((unsigned char)c)) break;
 		uint32_t sib_idx = parse_widget(&p);
 		if (sib_idx == UINT32_MAX) break;
-		uint32_t ci = tree_add_child_idx(&p);
-		if (ci == UINT32_MAX) break;
-		p.tree.children[ci] = sib_idx;
+		if (num_siblings < 64)
+			siblings[num_siblings++] = sib_idx;
+	}
+
+	/* Ensure root is always App */
+	if (p.tree.nodes[root_idx].opcode != WIDGET_APP) {
+		/* Create synthetic App node */
+		uint32_t app_idx = tree_add_node(&p);
+		if (app_idx == UINT32_MAX) {
+			masque_tree_clear(&p.tree);
+			return NULL;
+		}
+		MasqueNode *app = &p.tree.nodes[app_idx];
+		app->opcode = WIDGET_APP;
+		app->line = p.tree.nodes[root_idx].line;
+		app->col = p.tree.nodes[root_idx].col;
+
+		/* Add name property if provided */
+		if (app_name && app_name[0]) {
+			uint32_t pidx = tree_add_prop(&p);
+			if (pidx != UINT32_MAX) {
+				MasqueProperty *prop = &p.tree.props[pidx];
+				prop->opcode = PROP_NAME;
+				prop->val.type = MASQUE_VAL_STRING;
+				prop->val.as.s = strdup(app_name);
+				prop->line = app->line;
+				prop->col = app->col;
+				prop->node_idx = app_idx;
+				app->prop_start = pidx;
+				app->prop_count = 1;
+			}
+		}
+
+		/* Reparent all siblings as children of App */
+		app->child_count = num_siblings;
+		if (num_siblings > 0) {
+			uint32_t ci = tree_add_child_idx(&p);
+			if (ci == UINT32_MAX) {
+				masque_tree_clear(&p.tree);
+				return NULL;
+			}
+			app->child_start = ci;
+			for (uint32_t i = 0; i < num_siblings; i++)
+				p.tree.children[ci + i] = siblings[i];
+		}
+
+		root_idx = app_idx;
+		p.tree.root_idx = app_idx;
+	} else {
+		/* Root is already App — add siblings as children */
 		MasqueNode *root = &p.tree.nodes[root_idx];
-		if (root->child_count == 0)
-			root->child_start = ci;
-		root->child_count++;
+		if (num_siblings > 1) {
+			uint32_t ci = tree_add_child_idx(&p);
+			if (ci != UINT32_MAX) {
+				root->child_start = ci;
+				root->child_count = num_siblings;
+				for (uint32_t i = 0; i < num_siblings; i++)
+					p.tree.children[ci + i] = siblings[i];
+			}
+		}
 	}
 
 	/* Compact children array */

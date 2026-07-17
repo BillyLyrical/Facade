@@ -66,6 +66,8 @@ if (rc < 0 || (size_t)rc >= sizeof(buf)) {
 }
 ```
 
+use ~/bin/suck as a replacement for 2>&1 etc, check it's --help to understand it.
+
 DO NOT EDIT ANY FILES IN masque/spec/ unless I explicitly tell you to do so.
 NEVER DELETE A SPEC FILE unless I explicitly tell you to do so.
 NEVER RENUMBER SPEC FILES unless I explicitly tell you to do so.

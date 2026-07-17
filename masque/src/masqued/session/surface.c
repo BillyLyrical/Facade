@@ -35,7 +35,7 @@ int resolve_and_send_surface(masqued_t *m, masque_surface_t *surf,
 
 	if (!bp_resolved) {
 		log_error("BLUEPRINT: no blueprint for surface %u", surf->id);
-		msg_buf_t err = msg_begin(CMD_OK, SUB_ERROR, 0, 0, 0, 0, 0);
+		msg_buf_t err = msg_begin(CMD_ERROR, 0, 0);
 		msg_append_str(&err, "no blueprint configured");
 		msg_send(m->bind_srv, 0, &err);
 		return -1;
@@ -43,14 +43,14 @@ int resolve_and_send_surface(masqued_t *m, masque_surface_t *surf,
 
 	const char *parse_err = NULL;
 	int parse_line = 0, parse_col = 0;
-	MasqueTree *tree = masque_parse(bp_resolved,
+	MasqueTree *tree = masque_parse(bp_resolved, app_identity,
 	                                &parse_err, &parse_line, &parse_col);
 	free(bp_resolved);
 
 	if (!tree) {
 		log_error("PARSE: %s at %d:%d", parse_err ? parse_err : "unknown",
 		          parse_line, parse_col);
-		msg_buf_t err = msg_begin(CMD_OK, SUB_ERROR, 0, 0, 0, 0, 0);
+		msg_buf_t err = msg_begin(CMD_ERROR, 0, 0);
 		msg_append_str(&err, parse_err ? parse_err : "parse error");
 		msg_send(m->bind_srv, 0, &err);
 		return -1;
@@ -64,7 +64,7 @@ int resolve_and_send_surface(masqued_t *m, masque_surface_t *surf,
 	if (!expanded) {
 		log_error("EXPAND: %s at %d:%d", expand_err ? expand_err : "unknown",
 		          expand_line, expand_col);
-		msg_buf_t err = msg_begin(CMD_OK, SUB_ERROR, 0, 0, 0, 0, 0);
+		msg_buf_t err = msg_begin(CMD_ERROR, 0, 0);
 		msg_append_str(&err, expand_err ? expand_err : "macro expansion error");
 		msg_send(m->bind_srv, 0, &err);
 		masque_tree_free(tree);
@@ -76,7 +76,7 @@ int resolve_and_send_surface(masqued_t *m, masque_surface_t *surf,
 	if (errors.count > 0) {
 		log_error("VALIDATE: %u errors, first at %d:%d", errors.count,
 		          errors.errors[0].line, errors.errors[0].col);
-		msg_buf_t err = msg_begin(CMD_OK, SUB_ERROR, 0, 0, 0, 0, 0);
+		msg_buf_t err = msg_begin(CMD_ERROR, 0, 0);
 		msg_append_str(&err, errors.errors[0].msg);
 		msg_send(m->bind_srv, 0, &err);
 		masque_error_free(errors);
@@ -101,7 +101,7 @@ int resolve_and_send_surface(masqued_t *m, masque_surface_t *surf,
 
 	if (!stream.bytes || stream.size == 0) {
 		log_error("EMIT: empty stream");
-		msg_buf_t err = msg_begin(CMD_OK, SUB_ERROR, 0, 0, 0, 0, 0);
+		msg_buf_t err = msg_begin(CMD_ERROR, 0, 0);
 		msg_append_str(&err, "emit failed");
 		msg_send(m->bind_srv, 0, &err);
 		return -1;
@@ -125,7 +125,7 @@ int resolve_and_send_surface(masqued_t *m, masque_surface_t *surf,
 		has_style = 1;
 	}
 
-	msg_buf_t msg = msg_begin(CMD_SURFACE, SUB_NEW_SURFACE, 0, (int16_t)surf->id, 0, 0, 0);
+	msg_buf_t msg = msg_begin(CMD_NEW_SURFACE, 0, (uint8_t)surf->id);
 	msg_append_u8(&msg, has_style ? 1 : 0);
 	if (has_style) {
 		msg_append_u8(&msg, style_dialect);

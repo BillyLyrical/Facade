@@ -7,30 +7,7 @@
 #include <string.h>
 #include <stdio.h>
 
-/* Value type tags (from generated opcodes.h) */
-#ifndef TAG_END
-#define TAG_END          0
-#endif
-#ifndef TAG_STRING
-#define TAG_STRING       1
-#endif
-#ifndef TAG_INT
-#define TAG_INT          2
-#endif
-#ifndef TAG_FLOAT
-#define TAG_FLOAT        3
-#endif
-#ifndef TAG_BOOL
-#define TAG_BOOL         4
-#endif
-#ifndef TAG_BIND_STRING
-#define TAG_BIND_STRING -1
-#endif
-
-/* Widget opcodes */
-#ifndef WIDGET_BLUEPRINT
-#define WIDGET_BLUEPRINT -1
-#endif
+/* Value type tags and widget opcodes — canonical definitions in opcodes.h */
 
 /* OPS logging helpers */
 static const char *ops_val_name(int type) {

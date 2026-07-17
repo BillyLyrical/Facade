@@ -3,6 +3,7 @@
 
 #include <stdint.h>
 #include <stddef.h>
+#include "opcodes.h"
 
 /* Value types for property data (matches TAG_* in opcodes.h) */
 typedef enum {
@@ -78,7 +79,7 @@ typedef struct {
 
 /* --- Pass 1: Parse --- */
 
-MasqueTree *masque_parse(const char *source,
+MasqueTree *masque_parse(const char *source, const char *app_name,
                          const char **err_msg, int *err_line, int *err_col);
 void        masque_tree_free(MasqueTree *tree);
 

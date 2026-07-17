@@ -24,61 +24,88 @@ groucho ──BIND──▶ masqued ──admin/──▶ store (DB)
                     └── STATE_* (reads): query DB, respond with lists
 ```
 
+## Wire Format
+
+4-byte small header: `[cmd:u8][session:u16][surface:u8]`
+Each command is a flat byte. Jump table dispatch via `admin_handlers[CMD_COUNT]`.
+
 ## Protocol
 
 ### Write commands (CMD_*)
 
-| MSG | Opcode | Payload | ACK |
-|-----|--------|---------|-----|
-| CMD_ADD_BLUEPRINT | 50 | `[logic][name][path]` | `[ok:1][msg]` |
-| CMD_REMOVE_BLUEPRINT | 51 | `[logic][name]` | `[ok:1][msg]` |
-| CMD_SAVE_BLUEPRINT | 52 | `[logic][name][text]` | `[ok:1][msg]` |
-| CMD_ADD_FACADE | 53 | `[id][path][name]` | `[ok:1][msg]` |
-| CMD_REMOVE_FACADE | 54 | `[id]` | `[ok:1][msg]` |
-| CMD_SET_DEFAULT_FACADE | 55 | `[id]` | `[ok:1][msg]` |
-| CMD_SET_PREF | 56 | `[facade][key][value]` | `[ok:1][msg]` |
-| CMD_REGISTER_LOGIC | 57 | `[logic][bp][facade][auto:1]` | `[ok:1][msg]` |
-| CMD_REMOVE_LOGIC | 58 | `[logic]` | `[ok:1][msg]` |
-| CMD_ADD_TRANSLATION | 59 | `[src_lang][dst_lang][src][dst]` | `[ok:1][msg]` |
-| CMD_SET_LANGUAGE | 60 | `[facade][lang]` | `[ok:1][msg]` |
-| CMD_CLEAR_CACHE | 61 | `[identity]` | `[ok:1][msg]` |
-| CMD_IMPORT_I18N | 62 | `[identity]` | `[ok:1][msg]` |
-| CMD_SET_FONT | 63 | `[type][path][name]` | `[ok:1][msg]` |
-| CMD_SWITCH_FACADE | 64 | `[facade_type]` | `[ok:1][msg]` |
-| CMD_RELOAD_BLUEPRINT | 65 | `[app_filter]` | `[ok:1][msg]` |
-| CMD_CLOSE_SURFACE | 66 | `[uint16 surface_id]` | `[ok:1][msg]` |
+| Command | CMD byte | Payload | ACK |
+|---------|----------|---------|-----|
+| ADD_BLUEPRINT | 0x44 | `[logic][name][path]` | STATE_ACK |
+| REMOVE_BLUEPRINT | 0x45 | `[logic][name]` | STATE_ACK |
+| SAVE_BLUEPRINT | 0x46 | `[logic][name][text]` | STATE_ACK |
+| ADD_FACADE | 0x47 | `[id][path][name]` | STATE_ACK |
+| REMOVE_FACADE | 0x48 | `[id]` | STATE_ACK |
+| SET_DEFAULT_FACADE | 0x49 | `[id]` | STATE_ACK |
+| SET_PREF | 0x4A | `[facade][key][value]` | STATE_ACK |
+| REGISTER_LOGIC | 0x4B | `[logic][bp][facade][auto:1]` | STATE_ACK |
+| REMOVE_LOGIC | 0x4C | `[logic]` | STATE_ACK |
+| ADD_TRANSLATION | 0x4D | `[src_lang][dst_lang][src][dst]` | STATE_ACK |
+| SET_LANGUAGE | 0x4E | `[facade][lang]` | STATE_ACK |
+| CLEAR_CACHE | 0x4F | `[identity]` | STATE_ACK |
+| IMPORT_I18N | 0x50 | `[identity]` | STATE_ACK |
+| SET_FONT | 0x51 | `[type][path][name]` | STATE_ACK |
+| SWITCH_FACADE | 0x52 | `[facade_type]` | STATE_ACK |
+| RELOAD_BLUEPRINT | 0x53 | `[app_filter]` | STATE_ACK |
+| ADMIN_CLOSE_SURFACE | 0x54 | `[uint16 surface_id]` | STATE_ACK |
+| DECLARE_EXPOSED | 0x55 | `[var_name]` | STATE_ACK |
+| DECLARE_ACCEPTED | 0x56 | `[var_name]` | STATE_ACK |
 
 ### Read queries (STATE_*)
 
-| MSG | Opcode | Request | Response |
-|-----|--------|---------|----------|
-| STATE_BLUEPRINTS | 70 | empty | `[count][{logic}{name}{path}]...` |
-| STATE_FACADES | 71 | empty | `[count][{id}{path}{name}{is_default}]...` |
-| STATE_LOGICS | 72 | empty | `[count][{logic}{bp}{facade}{auto}]...` |
-| STATE_PREFS | 73 | `[facade]` | `[count][{key}{value}]...` |
-| STATE_REFRESH | 75 | empty | re-read config, ACK |
-| STATE_LANGUAGES | 76 | empty | `[count][{lang}]...` |
-| STATE_TRANSLATIONS | 77 | empty | `[count][{src_lang}{dst_lang}{src}{dst}]...` |
-| STATE_FONTS | 78 | empty | `[count][{type}{path}{name}]...` |
-| STATE_SESSIONS | 79 | empty | `[count][{session_id}{name}{identity}{admin}{surface_count}]...` |
+| Command | CMD byte | Request | Response |
+|---------|----------|---------|----------|
+| STATE_BLUEPRINTS | 0x62 | empty | `[count][{logic}{name}{path}]...` |
+| STATE_FACADES | 0x63 | empty | `[count][{id}{path}{name}{is_default}]...` |
+| STATE_LOGICS | 0x64 | empty | `[count][{logic}{bp}{facade}{auto}]...` |
+| STATE_PREFS | 0x65 | `[facade]` | `[count][{key}{value}]...` |
+| STATE_REFRESH | 0x66 | empty | re-read config, ACK |
+| STATE_LANGUAGES | 0x67 | empty | `[count][{lang}]...` |
+| STATE_TRANSLATIONS | 0x68 | empty | `[count][{src_lang}{dst_lang}{src}{dst}]...` |
+| STATE_FONTS | 0x69 | empty | `[count][{type}{path}{name}]...` |
+| STATE_SESSIONS | 0x6A | empty | `[count][{session_id}{name}{identity}{admin}{surface_count}]...` |
 
 ## Files
 
 ```
 admin/
 ├── admin.h           # Entry point: admin_handle()
-├── admin_cmd.c       # CMD_* handlers (writes + surface control)
-├── admin_state.c     # STATE_* handlers (reads)
+├── admin_cmd.c       # CMD_* handlers (writes + surface control), jump table
+├── admin_state.c     # STATE_* handlers (reads), jump table
 └── plan.md           # This file
+```
+
+## Dispatch
+
+```c
+typedef int (*cmd_handler_t)(masqued_t *m, int handle,
+                             uint16_t session_id, uint8_t surface_id,
+                             const uint8_t *payload, uint16_t payload_len);
+
+static cmd_handler_t admin_handlers[CMD_COUNT] = {
+    [CMD_ADD_BLUEPRINT]    = handle_add_blueprint,
+    [CMD_REMOVE_BLUEPRINT] = handle_remove_blueprint,
+    // ...
+};
+
+int admin_handle(masqued_t *m, int handle, uint8_t cmd,
+                 const uint8_t *payload, uint16_t len) {
+    if (cmd >= CMD_COUNT || !admin_handlers[cmd]) return -1;
+    /* extract session_id and surface_id from header, call handler */
+}
 ```
 
 ## Design decisions
 
-1. **Admin gate dispatch** — masqued.c passes CMD_* and STATE_* to admin_handle(). Self-contained.
+1. **Admin gate dispatch** — masqued.c passes CMD_* to admin_handle(). Self-contained.
 2. **config_admin_allowed** — stays in config.c. Allowlist ONLY in config, never DB.
 3. **STATE_* response format** — reuse wire string encoding. No new format.
 4. **STATE_SESSIONS** — lists all active sessions with surface counts for groucho.
-5. **CMD_CLOSE_SURFACE** — admin can forcibly close any surface by id.
+5. **CMD_ADMIN_CLOSE_SURFACE** — admin can forcibly close any surface by id.
 6. **CMD_RELOAD_BLUEPRINT** — re-parses and re-sends tree to all matching surfaces.
 
 ## Security

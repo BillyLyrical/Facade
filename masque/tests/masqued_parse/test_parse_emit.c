@@ -31,7 +31,7 @@ static void test_emit_simple(void) {
     const char *src = "Window[ title(\"A\") ]";
     const char *err;
     int line, col;
-    MasqueTree *t = masque_parse(src, &err, &line, &col);
+    MasqueTree *t = masque_parse(src, NULL, &err, &line, &col);
     ASSERT(t != NULL, "parse simple");
     if (!t) return;
 
@@ -63,7 +63,7 @@ static void test_emit_string_value(void) {
     const char *src = "Label[ text(\"Hello\") ]";
     const char *err;
     int line, col;
-    MasqueTree *t = masque_parse(src, &err, &line, &col);
+    MasqueTree *t = masque_parse(src, NULL, &err, &line, &col);
     ASSERT(t != NULL, "parse label");
     if (!t) return;
 
@@ -87,7 +87,7 @@ static void test_emit_int_value(void) {
     const char *src = "Window[ width(400) ]";
     const char *err;
     int line, col;
-    MasqueTree *t = masque_parse(src, &err, &line, &col);
+    MasqueTree *t = masque_parse(src, NULL, &err, &line, &col);
     ASSERT(t != NULL, "parse window with width");
     if (!t) return;
 
@@ -112,7 +112,7 @@ static void test_emit_bool_value(void) {
     const char *src = "Entry[ password(true) ]";
     const char *err;
     int line, col;
-    MasqueTree *t = masque_parse(src, &err, &line, &col);
+    MasqueTree *t = masque_parse(src, NULL, &err, &line, &col);
     ASSERT(t != NULL, "parse entry with password");
     if (!t) return;
 
@@ -136,7 +136,7 @@ static void test_emit_negative_opcode(void) {
     const char *src = "Window[ title(\"A\") ]";
     const char *err;
     int line, col;
-    MasqueTree *t = masque_parse(src, &err, &line, &col);
+    MasqueTree *t = masque_parse(src, NULL, &err, &line, &col);
     ASSERT(t != NULL, "parse window");
     if (!t) return;
 
@@ -162,7 +162,7 @@ static void test_emit_nesting(void) {
     const char *src = "Window[ Box[ Label[ text(\"X\") ] ] ]";
     const char *err;
     int line, col;
-    MasqueTree *t = masque_parse(src, &err, &line, &col);
+    MasqueTree *t = masque_parse(src, NULL, &err, &line, &col);
     ASSERT(t != NULL, "parse nested");
     if (!t) return;
 

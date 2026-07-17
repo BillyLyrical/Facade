@@ -57,7 +57,7 @@ int main(int argc, char **argv) {
 
 	const char *err_msg = NULL;
 	int err_line = 0, err_col = 0;
-	MasqueTree *tree = masque_parse(text, &err_msg, &err_line, &err_col);
+	MasqueTree *tree = masque_parse(text, NULL, &err_msg, &err_line, &err_col);
 	free((void *)text);
 
 	if (!tree) {

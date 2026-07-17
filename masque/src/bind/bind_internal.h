@@ -5,6 +5,7 @@
 #include "../com/ipc.h"
 #include "../com/ipc_client.h"
 #include "../com/wire.h"
+#include "../masqued/parse/opcodes.h"
 #include <pthread.h>
 
 #define BIND_MAX_SIGNALS 64
@@ -103,9 +104,7 @@ size_t   bind_value_size(uint8_t type, const void *val);
 void     bind_pack_value(uint8_t *buf, uint8_t type, const void *val);
 
 /* --- Message builder (bind.c) --- */
-uint8_t *bind_build_msg(uint8_t type, uint8_t sub, int32_t session,
-                        int16_t surface, uint8_t flags,
-                        int32_t seq, int16_t corr_id,
+uint8_t *bind_build_msg(uint8_t cmd, uint16_t session, uint8_t surface,
                         const void *extra, uint16_t extra_len,
                         uint32_t *out_len);
 int      bind_append_str(uint8_t **buf, uint32_t *len, const char *s);
@@ -114,10 +113,10 @@ int      bind_append_value(uint8_t **buf, uint32_t *len,
                            uint8_t type, const void *val);
 
 /* --- Send (bind.c) --- */
-int      bind_send_to_face(masque_bind_t *b, uint8_t type, uint8_t sub,
+int      bind_send_to_face(masque_bind_t *b, uint8_t cmd,
                            const char *name, uint8_t val_type, const void *val);
 int      bind_send_to_surface(masque_bind_t *b, uint16_t surface_id,
-                              uint8_t type, uint8_t sub, const char *name,
+                              uint8_t cmd, const char *name,
                               uint8_t val_type, const void *val);
 
 /* --- Var cache (bind.c) — per-surface --- */

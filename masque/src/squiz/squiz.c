@@ -432,7 +432,7 @@ int main(int argc, char **argv) {
 	/* Parse */
 	const char *parse_err = NULL;
 	int parse_line = 0, parse_col = 0;
-	MasqueTree *tree = masque_parse(bp_text, &parse_err, &parse_line, &parse_col);
+	MasqueTree *tree = masque_parse(bp_text, NULL, &parse_err, &parse_line, &parse_col);
 	if (!tree) {
 		free(bp_text);
 		log_error("parse: %s at %d:%d", parse_err ? parse_err : "unknown",

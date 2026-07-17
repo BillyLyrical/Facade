@@ -1,9 +1,9 @@
 #include "ipc_server.h"
+#include "socket.h"
 #include "../log.h"
 
 #include <errno.h>
 #include <pthread.h>
-#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -19,7 +19,7 @@ struct ipc_server {
 	nng_socket   sock;
 	nng_listener listener;
 	char         url[IPC_URL_MAX];
-	int          event_pipe[2];
+	event_pipe_t event_pipe;
 	pthread_t    recv_thread;
 	int          running;
 	nng_mtx     *map_lock;
@@ -28,12 +28,7 @@ struct ipc_server {
 	int          next_handle;
 };
 
-static void ignore_sigpipe(void)
-{
-	signal(SIGPIPE, SIG_IGN);
-}
-
-static void event_write(int fd, ipc_event_type_t type, int handle,
+static void event_write(ipc_server_t *srv, ipc_event_type_t type, int handle,
     const void *data, size_t len)
 {
 	ipc_event_t *evt = malloc(sizeof(*evt) + len);
@@ -44,7 +39,8 @@ static void event_write(int fd, ipc_event_type_t type, int handle,
 	evt->len           = len;
 	if (data && len > 0)
 		memcpy(evt->data, data, len);
-	(void) write(fd, &evt, sizeof(evt));
+	event_pipe_write(&srv->event_pipe, evt, sizeof(*evt));
+	free(evt);
 }
 
 static int handle_map_find(const ipc_server_t *srv, nng_pipe pipe)
@@ -98,14 +94,14 @@ static void pipe_notify_cb(nng_pipe pipe, nng_pipe_ev ev, void *arg)
 		int h = handle_map_add(srv, pipe);
 		if (h > 0) {
 			log_ipc("server connect: handle=%d pipe=%d", h, pipe.id);
-			event_write(srv->event_pipe[1], IPC_EVENT_CONNECT, h, NULL, 0);
+			event_write(srv, IPC_EVENT_CONNECT, h, NULL, 0);
 		}
 	} else if (ev == NNG_PIPE_EV_REM_POST) {
 		int h = handle_map_find(srv, pipe);
 		handle_map_remove(srv, pipe);
 		log_warn("server pipe_remove: handle=%d pipe=%d (mapped=%d)", h, pipe.id, h);
 		if (h > 0) {
-			event_write(srv->event_pipe[1], IPC_EVENT_DISCONNECT, h, NULL, 0);
+			event_write(srv, IPC_EVENT_DISCONNECT, h, NULL, 0);
 		}
 	}
 
@@ -115,8 +111,6 @@ static void pipe_notify_cb(nng_pipe pipe, nng_pipe_ev ev, void *arg)
 static void *recv_thread(void *arg)
 {
 	ipc_server_t *srv = arg;
-
-	ignore_sigpipe();
 
 	while (srv->running) {
 		nng_msg *msg = NULL;
@@ -133,7 +127,7 @@ static void *recv_thread(void *arg)
 		nng_mtx_unlock(srv->map_lock);
 
 		if (h > 0)
-			event_write(srv->event_pipe[1], IPC_EVENT_MSG, h, body, len);
+			event_write(srv, IPC_EVENT_MSG, h, body, len);
 		log_ipc("server recv: handle=%d len=%zu", h, len);
 
 		nng_msg_free(msg);
@@ -145,7 +139,7 @@ static void *recv_thread(void *arg)
 ipc_server_t *ipc_server_init(const char *path, int flags)
 {
 	(void) flags;
-	ignore_sigpipe();
+	socket_ignore_sigpipe();
 
 	static int nng_inited = 0;
 	if (!nng_inited) {
@@ -163,17 +157,13 @@ ipc_server_t *ipc_server_init(const char *path, int flags)
 
 	snprintf(srv->url, sizeof(srv->url), "ipc://%s", p);
 
-	srv->event_pipe[0] = -1;
-	srv->event_pipe[1] = -1;
-
-	if (pipe(srv->event_pipe) != 0) {
+	if (event_pipe_init(&srv->event_pipe) != 0) {
 		free(srv);
 		return NULL;
 	}
 
 	if (nng_mtx_alloc(&srv->map_lock) != 0) {
-		close(srv->event_pipe[0]);
-		close(srv->event_pipe[1]);
+		event_pipe_close(&srv->event_pipe);
 		free(srv);
 		return NULL;
 	}
@@ -182,8 +172,7 @@ ipc_server_t *ipc_server_init(const char *path, int flags)
 	if (rv != 0) {
 		log_error("nng_pair1_open_poly failed: %s", nng_strerror(rv));
 		nng_mtx_free(srv->map_lock);
-		close(srv->event_pipe[0]);
-		close(srv->event_pipe[1]);
+		event_pipe_close(&srv->event_pipe);
 		free(srv);
 		return NULL;
 	}
@@ -192,8 +181,7 @@ ipc_server_t *ipc_server_init(const char *path, int flags)
 	if (rv != 0) {
 		nng_socket_close(srv->sock);
 		nng_mtx_free(srv->map_lock);
-		close(srv->event_pipe[0]);
-		close(srv->event_pipe[1]);
+		event_pipe_close(&srv->event_pipe);
 		free(srv);
 		return NULL;
 	}
@@ -202,8 +190,7 @@ ipc_server_t *ipc_server_init(const char *path, int flags)
 	if (rv != 0) {
 		nng_socket_close(srv->sock);
 		nng_mtx_free(srv->map_lock);
-		close(srv->event_pipe[0]);
-		close(srv->event_pipe[1]);
+		event_pipe_close(&srv->event_pipe);
 		free(srv);
 		return NULL;
 	}
@@ -213,8 +200,7 @@ ipc_server_t *ipc_server_init(const char *path, int flags)
 		log_error("nng_listener_create failed: %s", nng_strerror(rv));
 		nng_socket_close(srv->sock);
 		nng_mtx_free(srv->map_lock);
-		close(srv->event_pipe[0]);
-		close(srv->event_pipe[1]);
+		event_pipe_close(&srv->event_pipe);
 		free(srv);
 		return NULL;
 	}
@@ -225,8 +211,7 @@ ipc_server_t *ipc_server_init(const char *path, int flags)
 		nng_listener_close(srv->listener);
 		nng_socket_close(srv->sock);
 		nng_mtx_free(srv->map_lock);
-		close(srv->event_pipe[0]);
-		close(srv->event_pipe[1]);
+		event_pipe_close(&srv->event_pipe);
 		free(srv);
 		return NULL;
 	}
@@ -237,18 +222,17 @@ ipc_server_t *ipc_server_init(const char *path, int flags)
 		nng_listener_close(srv->listener);
 		nng_socket_close(srv->sock);
 		nng_mtx_free(srv->map_lock);
-		close(srv->event_pipe[0]);
-		close(srv->event_pipe[1]);
+		event_pipe_close(&srv->event_pipe);
 		free(srv);
 		return NULL;
 	}
 
-	log_info("ipc server listening on %s", srv->url);
+	log_info("ipc_server: listening on %s", srv->url);
 	return srv;
 }
 
-int ipc_server_send(ipc_server_t *srv, int client_handle, const void *data,
-    size_t len)
+int ipc_server_send(ipc_server_t *srv, int client_handle,
+    const void *data, size_t len)
 {
 	if (!srv)
 		return -EINVAL;
@@ -260,21 +244,8 @@ int ipc_server_send(ipc_server_t *srv, int client_handle, const void *data,
 	if (pipe.id == 0)
 		return -EINVAL;
 
-	nng_msg *msg = NULL;
-	int      rv  = nng_msg_alloc(&msg, len);
-	if (rv != 0)
-		return -rv;
-
-	memcpy(nng_msg_body(msg), data, len);
-	nng_msg_set_pipe(msg, pipe);
-
-	rv = nng_sendmsg(srv->sock, msg, 0);
-	if (rv != 0) {
-		nng_msg_free(msg);
-		return -rv;
-	}
-	log_ipc("server send: handle=%d len=%zu", client_handle, len);
-	return 0;
+	int rv = nng_send(srv->sock, data, len, 0);
+	return rv == 0 ? 0 : -rv;
 }
 
 int ipc_server_broadcast(ipc_server_t *srv, const void *data, size_t len)
@@ -289,7 +260,7 @@ int ipc_server_get_event_fd(const ipc_server_t *srv)
 {
 	if (!srv)
 		return -1;
-	return srv->event_pipe[0];
+	return event_pipe_fd(&srv->event_pipe);
 }
 
 ipc_event_t *ipc_server_read_event(const ipc_server_t *srv)
@@ -297,7 +268,7 @@ ipc_event_t *ipc_server_read_event(const ipc_server_t *srv)
 	if (!srv)
 		return NULL;
 	ipc_event_t *evt = NULL;
-	if (read(srv->event_pipe[0], &evt, sizeof(evt)) != sizeof(evt))
+	if (event_pipe_read((event_pipe_t *)&srv->event_pipe, &evt, sizeof(evt)) != 0)
 		return NULL;
 	return evt;
 }
@@ -331,9 +302,6 @@ void ipc_server_destroy(ipc_server_t *srv)
 	nng_socket_close(srv->sock);
 	pthread_join(srv->recv_thread, NULL);
 	nng_mtx_free(srv->map_lock);
-	close(srv->event_pipe[0]);
-	close(srv->event_pipe[1]);
+	event_pipe_close(&srv->event_pipe);
 	free(srv);
 }
-
-

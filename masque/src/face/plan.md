@@ -28,12 +28,13 @@ face/
 
 ## Wire Format
 
-16-byte header:
+4-byte small header:
 ```
-[type:u8][session:i32][surface:i16][sub:u8][flags:u8][seq:i32][corr_id:i16]
+[cmd:u8][session:u16][surface:u8]
 ```
 
-All face messages use CMD_SURFACE, CMD_VAR, CMD_SIGNAL, CMD_FACE families.
+Flat command dispatch. Each command is one unique byte. No family+sub hierarchy.
+Expanded 16-byte header stubbed for future (negative cmd byte).
 
 ## Public API
 
@@ -77,14 +78,14 @@ FACADE                          MASQUED                        APP
   │ → on_window_destroy fires     │                              │
   │ → masque_face_close(sid)      │                              │
   │                               │                              │
-  │ ← CMD_SURFACE(CLOSE) ────────│                              │
-  │                               │── LAST_SURFACE ────────────→│
+   │ ← CMD_CLOSE ──────────────│                              │
+   │                               │── LAST_SURFACE ────────────→│
   │                               │                              │ decides:
   │                               │                              │   QUIT or
   │                               │                              │   REGISTER
   │                               │←── QUIT or REGISTER ────────│
   │                               │                              │
-  │ ← CMD_SURFACE(CLOSE_ACK) ────│  (or NEW_SURFACE)            │
+   │ ← CMD_CLOSE_ACK ───────────│  (or NEW_SURFACE)            │
   │                               │                              │
   │ on_close_ack fires            │                              │
   │ → gtk_main_quit()            │                              │
@@ -158,10 +159,10 @@ static gboolean ipc_poll(gpointer data) {
 
 Hot reload replaces a surface's widget tree without restarting:
 
-1. masqued sends CMD_SURFACE(CLOSE) → face destroys widgets
-2. masqued sends CMD_SURFACE(INIT) → face receives session config
-3. masqued sends CMD_SURFACE(NEW_SURFACE) → face builds new tree
-4. face sends CMD_FACE(FACE_READY) → done
+1. masqued sends CMD_CLOSE (0x31) → face destroys widgets
+2. masqued sends CMD_INIT (0x36) → face receives session config
+3. masqued sends CMD_NEW_SURFACE (0x30) → face builds new tree
+4. face sends CMD_FACE_READY (0x21) → done
 
 The on_close callback fires in step 1. The face stays alive.
 New tree arrives in step 3. No face restart needed.
@@ -176,21 +177,21 @@ For facade-level hot reload (swap facade type):
 
 ### From masqued (face_cmd.c)
 
-| Message | Action |
-|---------|--------|
-| CMD_SURFACE + SUB_NEW_SURFACE | Create surface, parse tree, call on_widget/on_prop/on_done |
-| CMD_SURFACE + SUB_CLOSE | Call on_close, mark surface inactive (hot reload) |
-| CMD_SURFACE + SUB_CLOSE_ACK | Call on_close_ack, facade can exit |
-| CMD_VAR + SUB_VAR_SET | Lookup binding, fire on_var |
-| CMD_SIGNAL + SUB_SIGNAL_SEND | Fire on_signal |
-| CMD_CONFIG + SUB_CONFIG | Fire on_config (stylesheet) |
+| CMD byte | Command | Action |
+|----------|---------|--------|
+| 0x30 | NEW_SURFACE | Create surface, parse tree, call on_widget/on_prop/on_done |
+| 0x31 | CLOSE | Call on_close, mark surface inactive (hot reload) |
+| 0x32 | CLOSE_ACK | Call on_close_ack, facade can exit |
+| 0x40 | VAR_SET | Lookup binding, fire on_var |
+| 0x59 | SIGNAL_SEND | Fire on_signal |
+| 0x60 | CONFIG | Fire on_config (stylesheet) |
 
 ### From apps (face_data.c)
 
-| Message | Action |
-|---------|--------|
-| CMD_FACE + SUB_FACE_SIGNAL | Fire on_signal callback |
-| CMD_FACE + SUB_FACE_VAR | Fire on_var callback |
+| CMD byte | Command | Action |
+|----------|---------|--------|
+| 0x22 | FACE_SIGNAL | Fire on_signal callback |
+| 0x23 | FACE_VAR | Fire on_var callback |
 
 ## Thread Safety
 
@@ -203,8 +204,8 @@ Facades are currently single-threaded — no changes needed.
 
 ## Gotchas
 
-- Surface IDs are uint32_t internally, int16_t on wire.
-- CMD_SURFACE(SUB_CLOSE) is bidirectional — face sends request, masqued ACKs.
+- Surface IDs are uint8_t on wire (uint32_t internally in face lib).
+- CMD_CLOSE is bidirectional — face sends request, masqued ACKs.
 - on_close = tree being replaced (hot reload). on_close_ack = exit confirmed.
-- Multiple rapid CMD_SURFACE(NEW_SURFACE) → use idle callback to avoid re-entrancy.
+- Multiple rapid CMD_NEW_SURFACE → use idle callback to avoid re-entrancy.
 - Don't exit in on_window_destroy — send CLOSE, wait for ACK.

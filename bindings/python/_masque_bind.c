@@ -156,12 +156,12 @@ static void ack_trampoline(masque_bind_t *b, int ok, const char *msg, void *ud) 
  }
 }
 
-static void state_trampoline(masque_bind_t *b, uint8_t type, uint8_t sub,
+static void state_trampoline(masque_bind_t *b, uint8_t cmd,
  const uint8_t *payload, uint16_t len, void *ud) {
  MasqueBind *self = (MasqueBind *)ud;
  if (self->state_cb && PyCallable_Check(self->state_cb)) {
   PyObject *pydata = PyBytes_FromStringAndSize((const char *)payload, len);
-  PyObject *args = Py_BuildValue("(bbO)", type, sub, pydata);
+  PyObject *args = Py_BuildValue("(bO)", cmd, pydata);
   PyObject *result = PyObject_CallObject(self->state_cb, args);
   if (!result) {
    Py_XDECREF(self->exc_type);

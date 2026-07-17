@@ -209,7 +209,7 @@ int masqued_handle_hello(masqued_t *m, int handle,
 	log_info("HELLO: session %u app='%s' identity='%s' admin=%d pid=%d",
 	         s->id, s->app_name, s->app_identity, s->is_admin, s->app_pid);
 
-	msg_buf_t msg = msg_begin(CMD_OK, SUB_OK_HELLO, 0, 0, 0, 0, 0);
+	msg_buf_t msg = msg_begin(CMD_OK_HELLO, 0, 0);
 	msg_append_u32(&msg, s->id);
 	return msg_send(m->bind_srv, handle, &msg);
 }
@@ -268,7 +268,7 @@ int masqued_handle_register(masqued_t *m, int handle,
 	if (!face_find(m, face_type)) {
 		if (masque_spawn_face(m, s, surf) < 0) {
 			log_error("REGISTER: failed to spawn FACE");
-			msg_buf_t err = msg_begin(CMD_OK, SUB_ERROR, 0, 0, 0, 0, 0);
+			msg_buf_t err = msg_begin(CMD_ERROR, 0, 0);
 			msg_append_str(&err, "failed to spawn facade");
 			msg_send(m->bind_srv, handle, &err);
 			surface_free(surf);
@@ -308,11 +308,11 @@ int masqued_handle_quit(masqued_t *m, int handle) {
 
 			if (surf->state == SURFACE_CLOSING) {
 				/* App responded QUIT to LAST_SURFACE — send CLOSE_ACK to face */
-				msg_buf_t ack = msg_begin(CMD_SURFACE, SUB_CLOSE_ACK, 0, (int16_t)surf->id, 0, 0, 0);
+				msg_buf_t ack = msg_begin(CMD_CLOSE_ACK, 0, (uint8_t)surf->id);
 				msg_send(m->face_srv, f->face_handle, &ack);
 				log_info("QUIT: sent CLOSE_ACK for CLOSING surface %u to FACE pid=%d", surf->id, f->face_pid);
 			} else if (f->face_pid > 0 && surf->id > 0) {
-				msg_buf_t msg = msg_begin(CMD_SURFACE, SUB_CLOSE, 0, (int16_t)surf->id, 0, 0, 0);
+				msg_buf_t msg = msg_begin(CMD_CLOSE, 0, (uint8_t)surf->id);
 				msg_send(m->face_srv, f->face_handle, &msg);
 				log_debug("QUIT: sent CLOSE %u to FACE pid=%d", surf->id, f->face_pid);
 			}
@@ -358,11 +358,11 @@ int masqued_handle_disconnect(masqued_t *m, int handle) {
 
 			if (surf->state == SURFACE_CLOSING) {
 				/* App disconnected during CLOSING — send CLOSE_ACK to face */
-				msg_buf_t ack = msg_begin(CMD_SURFACE, SUB_CLOSE_ACK, 0, (int16_t)surf->id, 0, 0, 0);
+				msg_buf_t ack = msg_begin(CMD_CLOSE_ACK, 0, (uint8_t)surf->id);
 				msg_send(m->face_srv, f->face_handle, &ack);
 				log_info("DISCONNECT: sent CLOSE_ACK for CLOSING surface %u to FACE pid=%d", surf->id, f->face_pid);
 			} else if (f->face_pid > 0 && surf->id > 0) {
-				msg_buf_t msg = msg_begin(CMD_SURFACE, SUB_CLOSE, 0, (int16_t)surf->id, 0, 0, 0);
+				msg_buf_t msg = msg_begin(CMD_CLOSE, 0, (uint8_t)surf->id);
 				msg_send(m->face_srv, f->face_handle, &msg);
 				log_debug("DISCONNECT: sent CLOSE %u to FACE pid=%d", surf->id, f->face_pid);
 			}
@@ -412,7 +412,7 @@ int masqued_handle_close_surface(masqued_t *m, int handle,
 	if (surf->face_idx != UINT32_MAX && surf->face_idx < m->face_count) {
 		masque_face_t *f = &m->faces[surf->face_idx];
 		if (f->face_pid > 0) {
-			msg_buf_t msg = msg_begin(CMD_SURFACE, SUB_CLOSE, 0, (int16_t)surf->id, 0, 0, 0);
+			msg_buf_t msg = msg_begin(CMD_CLOSE, 0, (uint8_t)surf->id);
 			msg_send(m->face_srv, f->face_handle, &msg);
 		}
 

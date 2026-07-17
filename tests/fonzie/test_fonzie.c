@@ -46,7 +46,7 @@ int main(void) {
     /* Pass 1: Parse */
     const char *err;
     int line, col;
-    MasqueTree *tree = masque_parse(src, &err, &line, &col);
+    MasqueTree *tree = masque_parse(src, NULL, &err, &line, &col);
     ASSERT(tree != NULL, "parse fonzie.blueprint");
     if (!tree) {
         log_error("  parse error: %s at %d:%d", err, line, col);

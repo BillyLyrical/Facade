@@ -41,7 +41,7 @@ static void test_var_as_child(void) {
 
 	const char *err;
 	int line, col;
-	MasqueTree *t = masque_parse(src, &err, &line, &col);
+	MasqueTree *t = masque_parse(src, NULL, &err, &line, &col);
 	ASSERT(t != NULL, "parse binding.masque");
 	if (!t) { free(src); return; }
 
@@ -77,7 +77,7 @@ static void test_bind_rejected_on_label(void) {
 	const char *src = "Window[ Label[ text(\"0\") bind(\"counter\") ] ]";
 	const char *err;
 	int line, col;
-	MasqueTree *t = masque_parse(src, &err, &line, &col);
+	MasqueTree *t = masque_parse(src, NULL, &err, &line, &col);
 	ASSERT(t != NULL, "parse succeeds (validation is separate)");
 	if (!t) return;
 
@@ -93,7 +93,7 @@ static void test_bind_rejected_on_button(void) {
 	const char *src = "Window[ Button[ text(\"X\") bind(\"x\") ] ]";
 	const char *err;
 	int line, col;
-	MasqueTree *t = masque_parse(src, &err, &line, &col);
+	MasqueTree *t = masque_parse(src, NULL, &err, &line, &col);
 	ASSERT(t != NULL, "parse succeeds");
 	if (!t) return;
 
@@ -111,7 +111,7 @@ static void test_var_with_default(void) {
 
 	const char *err;
 	int line, col;
-	MasqueTree *t = masque_parse(src, &err, &line, &col);
+	MasqueTree *t = masque_parse(src, NULL, &err, &line, &col);
 	ASSERT(t != NULL, "parse var_default.masque");
 	if (!t) { free(src); return; }
 
@@ -150,7 +150,7 @@ static void test_var_int_default(void) {
 	const char *src = "Window[ Slider[ value(50) Var[ bind(\"vol\") default(50) ] ] ]";
 	const char *err;
 	int line, col;
-	MasqueTree *t = masque_parse(src, &err, &line, &col);
+	MasqueTree *t = masque_parse(src, NULL, &err, &line, &col);
 	ASSERT(t != NULL, "parse slider with int default");
 	if (!t) return;
 
@@ -185,7 +185,7 @@ static void test_var_with_signal(void) {
 	const char *src = "Window[ Entry[ placeholder(\"Search...\") Var[ bind(\"query\") ] onchange(\"on_search\") ] ]";
 	const char *err;
 	int line, col;
-	MasqueTree *t = masque_parse(src, &err, &line, &col);
+	MasqueTree *t = masque_parse(src, NULL, &err, &line, &col);
 	ASSERT(t != NULL, "parse entry with Var + onchange");
 	if (!t) return;
 

@@ -117,7 +117,6 @@ static int auto_connect_face(masque_bind_t *b, uint16_t surface_id,
 
 	pthread_mutex_lock(&b->send_lock);
 	bind_surface_add(b, surface_id, face_conn);
-	/* Set as active surface if first one */
 	if (b->active_surface_idx < 0) {
 		for (int i = 0; i < b->surface_count; i++) {
 			if (b->surfaces[i].surface_id == surface_id) {
@@ -159,37 +158,29 @@ int bind_recv_one(masque_bind_t *b, ipc_client_t *src) {
 	}
 
 	const uint8_t *p = (const uint8_t *)evt->data;
-	uint8_t type = p[0];
-	int32_t session_id = bind_unpack_i32(p + 1);
-	int16_t surface_id = bind_unpack_i16(p + 5);
-	uint8_t sub = p[7];
-	uint8_t flags = p[8];
-	int32_t seq = bind_unpack_i32(p + 9);
-	int16_t corr_id = bind_unpack_i16(p + 13);
-	(void)session_id; (void)flags; (void)seq; (void)corr_id;
+	uint8_t cmd = p[0];
+	uint16_t session_id = (uint16_t)p[1] | ((uint16_t)p[2] << 8);
+	uint8_t surface_id = p[3];
+	(void)session_id;
 	const uint8_t *payload = p + WIRE_HEADER_SIZE;
 	uint16_t payload_len = (uint16_t)(evt->len - WIRE_HEADER_SIZE);
-	uint32_t wire_surface = (uint32_t)(surface_id > 0 ? surface_id : -surface_id);
+	uint32_t wire_surface = (uint32_t)surface_id;
 
 	int result = 0;
 
 	if (src == b->conn) {
-		/* Messages from MASQUED */
-		switch (type) {
-		case CMD_OK:
-		switch (sub) {
-		case SUB_OK_HELLO:
+		switch (cmd) {
+		case CMD_OK_HELLO:
 			if (payload_len >= 4) {
 				b->session_id = bind_unpack_u32(payload);
 				b->state = BIND_WAITING_READY;
 				log_debug("bind: OK_HELLO, session=%u", b->session_id);
 			}
 			break;
-		case SUB_OK_SURFACE: {
-			/* OK_SURFACE: first connect or reconnect (hot reload) */
+
+		case CMD_OK_SURFACE: {
 			bind_surface_t *existing = bind_surface_find(b, wire_surface);
 			if (existing && existing->face_conn) {
-				/* Reconnect: close old, open new */
 				uint16_t uri_len = bind_unpack_u16(payload);
 				if (uri_len + 2 > payload_len) break;
 				char *uri = malloc(uri_len + 1);
@@ -212,23 +203,23 @@ int bind_recv_one(masque_bind_t *b, ipc_client_t *src) {
 				existing->face_conn = new_conn;
 				pthread_mutex_unlock(&b->send_lock);
 
-				/* Replay var cache */
 				bind_var_cache_replay(existing);
 
 				log_info("bind: reconnect complete for surface %u", wire_surface);
 			} else {
-				/* First connect */
 				result = auto_connect_face(b, wire_surface, payload, payload_len);
 			}
 			break;
 		}
-		case SUB_FACE_CRASHED:
+
+		case CMD_FACE_CRASHED:
 			b->state = BIND_DEAD;
 			if (b->on_face_crashed)
 				b->on_face_crashed(b, b->face_crashed_ud);
 			log_warn("bind: FACE disconnected");
 			break;
-		case SUB_ERROR:
+
+		case CMD_ERROR:
 			if (payload_len >= 2) {
 				uint16_t msg_len = bind_unpack_u16(payload);
 				if (msg_len > 0 && msg_len + 2 <= payload_len) {
@@ -241,36 +232,16 @@ int bind_recv_one(masque_bind_t *b, ipc_client_t *src) {
 			}
 			result = MASQUE_BIND_ERR_PROTO;
 			break;
-		default:
-			log_debug("bind: unknown CMD_OK sub %d", sub);
-			break;
-		}
-		break;
 
-		case CMD_FACE:
-		switch (sub) {
-		case SUB_FACE_SIGNAL:
+		case CMD_FACE_SIGNAL:
 			dispatch_signal(b, wire_surface, payload, payload_len);
 			break;
-		case SUB_FACE_VAR:
+
+		case CMD_FACE_VAR:
 			dispatch_var(b, wire_surface, payload, payload_len);
 			break;
-		case SUB_FACE_CRASHED:
-			b->state = BIND_DEAD;
-			if (b->on_face_crashed)
-				b->on_face_crashed(b, b->face_crashed_ud);
-			log_warn("bind: FACE disconnected");
-			break;
-		default:
-			log_debug("bind: unknown CMD_FACE sub %d from masqued", sub);
-			break;
-		}
-		break;
 
-		case CMD_SURFACE:
-		switch (sub) {
-		case SUB_LAST_SURFACE: {
-			/* LAST_SURFACE: face closing, app must decide quit or register */
+		case CMD_LAST_SURFACE: {
 			uint32_t running = 0;
 			if (payload_len >= 4)
 				running = bind_unpack_u32(payload);
@@ -279,99 +250,66 @@ int bind_recv_one(masque_bind_t *b, ipc_client_t *src) {
 				b->on_last_surface(b, (uint16_t)wire_surface, running, b->last_surface_ud);
 			break;
 		}
-		default:
-			log_debug("bind: unknown CMD_SURFACE sub %d from masqued", sub);
-			break;
-		}
-		break;
 
-		case CMD_CROSSAPP:
-		/* Cross-app message relayed from another app via masqued */
-		if (b->on_crossapp) {
-			/* payload: [name] [type] [value] — same format as signal/var */
-			if (payload_len >= 2) {
-				uint16_t name_len = bind_unpack_u16(payload);
-				if (name_len + 2 <= payload_len) {
-					char name[64];
-					if (name_len >= sizeof(name)) name_len = sizeof(name) - 1;
-					memcpy(name, payload + 2, name_len);
-					name[name_len] = '\0';
-
-					uint16_t off = 2 + name_len;
-					uint8_t val_type = 0;
-					const void *val = NULL;
-					uint16_t val_len = 0;
-					if (off < payload_len) {
-						val_type = payload[off++];
-						val = &payload[off];
-						val_len = payload_len - off;
-					}
-					b->on_crossapp(b, (uint16_t)session_id, name, val_type,
-					               val, val_len, b->crossapp_ud);
-				}
-			}
-		} else {
-			log_debug("bind: CROSSAPP message but no callback registered");
-		}
-		break;
-
-		case CMD_STATE:
-		switch (sub) {
-		case SUB_STATE_ACK:
-			if (b->on_ack && payload_len >= 1) {
-				int ok = payload[0];
-				const char *msg = "";
-				if (payload_len >= 3) {
-					uint16_t ml = bind_unpack_u16(payload + 1);
-					if (ml > 0 && ml + 2 <= payload_len) {
-						static char ack_buf[256];
-						if (ml >= sizeof(ack_buf)) ml = sizeof(ack_buf) - 1;
-						memcpy(ack_buf, payload + 3, ml);
-						ack_buf[ml] = '\0';
-						msg = ack_buf;
-					}
-				}
-				b->on_ack(b, ok, msg, b->ack_ud);
-			}
-			break;
-		case SUB_STATE_BLUEPRINTS:
-		case SUB_STATE_FACADES:
-		case SUB_STATE_LOGICS:
-		case SUB_STATE_PREFS:
-		case SUB_STATE_LANGUAGES:
-		case SUB_STATE_TRANSLATIONS:
+		case CMD_STATE_ACK:
+		case CMD_STATE_BLUEPRINTS:
+		case CMD_STATE_FACADES:
+		case CMD_STATE_LOGICS:
+		case CMD_STATE_PREFS:
+		case CMD_STATE_LANGUAGES:
+		case CMD_STATE_TRANSLATIONS:
+		case CMD_STATE_FONTS:
+		case CMD_STATE_SESSIONS:
+		case CMD_STATE_VARS:
 			if (b->on_state)
-				b->on_state(b, type, sub, payload, payload_len, b->state_ud);
+				b->on_state(b, cmd, payload, payload_len, b->state_ud);
 			break;
-		default:
-			log_debug("bind: unknown CMD_STATE sub %d", sub);
+
+		case CMD_CROSSAPP_CONNECT:
+		case CMD_CROSSAPP_VAR_GET:
+		case CMD_CROSSAPP_VAR_SET:
+		case CMD_CROSSAPP_SIGNAL:
+			if (b->on_crossapp) {
+				if (payload_len >= 2) {
+					uint16_t name_len = bind_unpack_u16(payload);
+					if (name_len + 2 <= payload_len) {
+						char name[64];
+						if (name_len >= sizeof(name)) name_len = sizeof(name) - 1;
+						memcpy(name, payload + 2, name_len);
+						name[name_len] = '\0';
+
+						uint16_t off = 2 + name_len;
+						uint8_t val_type = 0;
+						const void *val = NULL;
+						uint16_t val_len = 0;
+						if (off < payload_len) {
+							val_type = payload[off++];
+							val = &payload[off];
+							val_len = payload_len - off;
+						}
+						b->on_crossapp(b, (uint16_t)session_id, name, val_type,
+						               val, val_len, b->crossapp_ud);
+					}
+				}
+			} else {
+				log_debug("bind: CROSSAPP message but no callback registered");
+			}
 			break;
-		}
-		break;
 
 		default:
-			log_debug("bind: unknown msg type %d sub %d from masqued", type, sub);
+			log_debug("bind: unknown cmd %d from masqued", cmd);
 			break;
 		}
 	} else {
-		/* Messages from FACE */
-		switch (type) {
-		case CMD_FACE:
-		switch (sub) {
-		case SUB_FACE_SIGNAL:
+		switch (cmd) {
+		case CMD_FACE_SIGNAL:
 			dispatch_signal(b, wire_surface, payload, payload_len);
 			break;
-		case SUB_FACE_VAR:
+		case CMD_FACE_VAR:
 			dispatch_var(b, wire_surface, payload, payload_len);
 			break;
 		default:
-			log_debug("bind: unknown CMD_FACE sub %d from face", sub);
-			break;
-		}
-		break;
-
-		default:
-			log_debug("bind: unknown msg type %d sub %d from face", type, sub);
+			log_debug("bind: unknown cmd %d from face", cmd);
 			break;
 		}
 	}

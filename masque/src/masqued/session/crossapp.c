@@ -73,7 +73,7 @@ int masqued_handle_declare_vars(masqued_t *m, int handle,
 		s->accepted_count = count;
 
 	/* ACK */
-	msg_buf_t ack = msg_begin(CMD_OK, SUB_OK, 0, 0, 0, 0, 0);
+	msg_buf_t ack = msg_begin(CMD_OK, 0, 0);
 	msg_append_u8(&ack, 1);
 	msg_send(m->bind_srv, handle, &ack);
 	return 0;
@@ -83,7 +83,7 @@ int masqued_handle_declare_vars(masqued_t *m, int handle,
 /* Returns list of all sessions with their exposed/accepted vars */
 
 int masqued_handle_query_targets(masqued_t *m, int handle) {
-	msg_buf_t msg = msg_begin(CMD_STATE, SUB_STATE_SESSIONS, 0, 0, 0, 0, 0);
+	msg_buf_t msg = msg_begin(CMD_STATE_SESSIONS, 0, 0);
 	uint16_t count_pos = msg.len;
 	msg_append_u16(&msg, 0);
 
@@ -130,7 +130,7 @@ int masqued_handle_crossapp(masqued_t *m, int handle, uint8_t sub,
 	masque_session_t *dst = xapp_find_by_id(m, (uint32_t)target_session);
 	if (!dst) {
 		log_warn("CROSSAPP: target session %d not found", target_session);
-		msg_buf_t err = msg_begin(CMD_OK, SUB_ERROR, 0, 0, 0, 0, 0);
+		msg_buf_t err = msg_begin(CMD_ERROR, 0, 0);
 		msg_append_str(&err, "target session not found");
 		msg_send(m->bind_srv, handle, &err);
 		return -1;
@@ -141,9 +141,9 @@ int masqued_handle_crossapp(masqued_t *m, int handle, uint8_t sub,
 	(void)target_surface;
 
 	/* Forward: reconstruct message with src session as source */
-	msg_buf_t fwd = msg_begin(CMD_CROSSAPP, sub,
-	                           (int32_t)src->id,
-	                           0, 0, 0, 0);
+	msg_buf_t fwd = msg_begin(CMD_CROSSAPP_CONNECT + sub,
+	                           src->id,
+	                           0);
 	/* Append original payload after header */
 	if (payload && len > 0) {
 		uint8_t *tmp = realloc(fwd.data, fwd.len + len);
@@ -154,12 +154,8 @@ int masqued_handle_crossapp(masqued_t *m, int handle, uint8_t sub,
 		}
 	}
 
-	log_info("CROSSAPP: relaying %s from session %u '%s' to session %u '%s' (payload=%u)",
-	         sub == SUB_CROSSAPP_CONNECT ? "CONNECT" :
-	         sub == SUB_CROSSAPP_VAR_GET ? "VAR_GET" :
-	         sub == SUB_CROSSAPP_VAR_SET ? "VAR_SET" :
-	         sub == SUB_CROSSAPP_SIGNAL ? "SIGNAL" : "???",
-	         src->id, src->app_name, dst->id, dst->app_name, len);
+	log_info("CROSSAPP: relaying cmd %d from session %u '%s' to session %u '%s' (payload=%u)",
+	         sub, src->id, src->app_name, dst->id, dst->app_name, len);
 
 	int rc = msg_send(m->bind_srv, dst->app_handle, &fwd);
 	return rc;

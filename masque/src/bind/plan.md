@@ -21,25 +21,26 @@ bind/
 ├── bind_internal.h    # Struct internals, bind_surface_t, shared functions
 ├── bind.c             # Core: connect, session, multi-surface, callbacks, send, event loop
 ├── bind_recv.c        # Recv dispatch: OK_SURFACE reconnect, CROSSAPP, per-surface routing
-├── bind_admin.c       # Admin commands: all CMD_ADMIN/CMD_STATE wrappers
+├── bind_admin.c       # Admin commands: all CMD_* and CMD_STATE_* wrappers
 ├── bind_crossapp.c    # Cross-app: declare vars, query targets, send/recv cross-app messages
 └── plan.md
 ```
 
 ## Wire Format
 
-16-byte header:
+4-byte small header:
 ```
-[type:u8][session:i32][surface:i16][sub:u8][flags:u8][seq:i32][corr_id:i16]
+[cmd:u8][session:u16][surface:u8]
 ```
 
-Signed IDs: positive = routable, negative = local-only/directional.
-seq/corr_id always 0 for now (infrastructure for Phase 7 meta-tools).
+Flat command dispatch. Each command is one unique byte. No family+sub hierarchy.
+`bind_build_msg(cmd, session, surface, extra, extra_len, out_len)` builds messages.
+Expanded 16-byte header stubbed for future (negative cmd byte).
 
 ## Multi-Surface Tracking
 
 Each surface has its own face_conn and var cache.
-surface_id is uint16_t internally (wire uses int16_t).
+surface_id is uint8_t on wire and internally.
 
 ## Thread Safety
 
@@ -75,7 +76,7 @@ App flow:
 
 ### App quit sequence
 
-1. App calls `masque_bind_quit()` — sends CMD_SYSTEM + SUB_QUIT
+1. App calls `masque_bind_quit()` — sends CMD_QUIT (0x01)
 2. masqued closes all surfaces, kills face processes
 3. masqued sends CLOSE_ACK to any face in CLOSING state
 4. masqued cleans up session
@@ -202,7 +203,7 @@ int masque_bind_drain(masque_bind_t *b);
 
 ## Gotchas
 
-- OK_SURFACE serves both first-connect and reconnect (MSG_RECONNECT eliminated).
-- Admin commands use CMD_ADMIN + SUB_*, state queries use CMD_STATE + SUB_*.
+- OK_SURFACE serves both first-connect and reconnect.
+- Admin commands use flat CMD_* bytes (0x44–0x56). State queries use flat CMD_STATE_* (0x61–0x6B).
 - Cross-app messages go through masqued relay, not direct.
 - Var cache is per-surface. On reconnect, only that surface's cache replays.

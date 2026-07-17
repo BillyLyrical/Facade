@@ -13,128 +13,6 @@
 #include <poll.h>
 #include <time.h>
 
-/* --- Pack/unpack --- */
-
-void pack_u16(uint8_t *buf, uint16_t val) {
-	buf[0] = (uint8_t)(val & 0xFF);
-	buf[1] = (uint8_t)((val >> 8) & 0xFF);
-}
-
-void pack_u32(uint8_t *buf, uint32_t val) {
-	buf[0] = (uint8_t)(val & 0xFF);
-	buf[1] = (uint8_t)((val >> 8) & 0xFF);
-	buf[2] = (uint8_t)((val >> 16) & 0xFF);
-	buf[3] = (uint8_t)((val >> 24) & 0xFF);
-}
-
-uint16_t unpack_u16(const uint8_t *buf) {
-	return (uint16_t)buf[0] | ((uint16_t)buf[1] << 8);
-}
-
-uint32_t unpack_u32(const uint8_t *buf) {
-	return (uint32_t)buf[0] | ((uint32_t)buf[1] << 8) |
-	       ((uint32_t)buf[2] << 16) | ((uint32_t)buf[3] << 24);
-}
-
-void pack_i16(uint8_t *buf, int16_t val) {
-	pack_u16(buf, (uint16_t)val);
-}
-
-void pack_i32(uint8_t *buf, int32_t val) {
-	pack_u32(buf, (uint32_t)val);
-}
-
-int16_t unpack_i16(const uint8_t *buf) {
-	return (int16_t)unpack_u16(buf);
-}
-
-int32_t unpack_i32(const uint8_t *buf) {
-	return (int32_t)unpack_u32(buf);
-}
-
-/* --- Message builder --- */
-
-msg_buf_t msg_begin(uint8_t type, uint8_t sub, int32_t session,
-                    int16_t surface, uint8_t flags,
-                    int32_t seq, int16_t corr_id) {
-	msg_buf_t m = {0};
-	m.len = WIRE_HEADER_SIZE;
-	m.data = malloc(m.len);
-	if (m.data) {
-		m.data[0] = type;
-		pack_i32(m.data + 1, session);
-		pack_i16(m.data + 5, surface);
-		m.data[7] = sub;
-		m.data[8] = flags;
-		pack_i32(m.data + 9, seq);
-		pack_i16(m.data + 13, corr_id);
-	}
-	return m;
-}
-
-int msg_append_u8(msg_buf_t *m, uint8_t val) {
-	uint8_t *tmp = realloc(m->data, m->len + 1);
-	if (!tmp) return -1;
-	tmp[m->len] = val;
-	m->data = tmp;
-	m->len++;
-	return 0;
-}
-
-int msg_append_u16(msg_buf_t *m, uint16_t val) {
-	uint8_t *tmp = realloc(m->data, m->len + 2);
-	if (!tmp) return -1;
-	pack_u16(tmp + m->len, val);
-	m->data = tmp;
-	m->len += 2;
-	return 0;
-}
-
-int msg_append_u32(msg_buf_t *m, uint32_t val) {
-	uint8_t *tmp = realloc(m->data, m->len + 4);
-	if (!tmp) return -1;
-	pack_u32(tmp + m->len, val);
-	m->data = tmp;
-	m->len += 4;
-	return 0;
-}
-
-int msg_append_str(msg_buf_t *m, const char *s) {
-	uint16_t len = s ? (uint16_t)strlen(s) : 0;
-	if (msg_append_u16(m, len) < 0) return -1;
-	if (len > 0) {
-		uint8_t *tmp = realloc(m->data, m->len + len);
-		if (!tmp) return -1;
-		memcpy(tmp + m->len, s, len);
-		m->data = tmp;
-		m->len += len;
-	}
-	return 0;
-}
-
-int msg_send(ipc_server_t *srv, int handle, msg_buf_t *m) {
-	int rc = ipc_server_send(srv, handle, m->data, m->len);
-	free(m->data);
-	m->data = NULL;
-	m->len = 0;
-	return rc;
-}
-
-/* --- String reader --- */
-
-const char *read_str(const uint8_t *payload, uint16_t len, uint16_t *offset) {
-	if (*offset + 2 > len) return NULL;
-	uint16_t slen = unpack_u16(payload + *offset);
-	*offset += 2;
-	if (*offset + slen > len) return NULL;
-	char *s = malloc(slen + 1);
-	if (!s) return NULL;
-	memcpy(s, payload + *offset, slen);
-	s[slen] = '\0';
-	*offset += slen;
-	return s;
-}
-
 /* --- Forward declarations for session handlers --- */
 
 int masqued_handle_hello(masqued_t *m, int handle,
@@ -150,10 +28,172 @@ int masqued_handle_face_ready(masqued_t *m, int handle,
                                uint32_t surface_id);
 int masqued_handle_disconnect(masqued_t *m, int handle);
 int masqued_handle_face_disconnect(masqued_t *m, int handle);
+int masqued_handle_send_blueprint(masqued_t *m, int handle,
+                                   const uint8_t *payload, uint16_t len);
+int masqued_handle_use_blueprint(masqued_t *m, int handle,
+                                  const uint8_t *payload, uint16_t len);
+int masqued_handle_crossapp(masqued_t *m, int handle, uint8_t sub,
+                             int32_t session_id, int16_t surface_id,
+                             const uint8_t *payload, uint16_t len);
+int admin_handle(masqued_t *m, int handle, uint8_t cmd,
+                 const uint8_t *payload, uint16_t len);
+
+/* --- Forward declaration for g_running --- */
+static volatile sig_atomic_t g_running = 1;
+
+/* --- Command handler type --- */
+
+typedef int (*cmd_handler_t)(masqued_t *m, int handle,
+                             uint16_t session_id, uint8_t surface_id,
+                             const uint8_t *payload, uint16_t payload_len);
+
+/* --- BIND command handlers --- */
+
+static int handle_hello(masqued_t *m, int handle,
+                        uint16_t session_id, uint8_t surface_id,
+                        const uint8_t *payload, uint16_t payload_len) {
+	(void)session_id; (void)surface_id;
+	return masqued_handle_hello(m, handle, payload, payload_len);
+}
+
+static int handle_quit(masqued_t *m, int handle,
+                       uint16_t session_id, uint8_t surface_id,
+                       const uint8_t *payload, uint16_t payload_len) {
+	(void)session_id; (void)surface_id; (void)payload; (void)payload_len;
+	return masqued_handle_quit(m, handle);
+}
+
+static int handle_shutdown(masqued_t *m, int handle,
+                           uint16_t session_id, uint8_t surface_id,
+                           const uint8_t *payload, uint16_t payload_len) {
+	(void)session_id; (void)surface_id; (void)payload; (void)payload_len;
+	log_info("SHUTDOWN: requested by client %d", handle);
+	g_running = 0;
+	return 0;
+}
+
+static int handle_send_blueprint(masqued_t *m, int handle,
+                                 uint16_t session_id, uint8_t surface_id,
+                                 const uint8_t *payload, uint16_t payload_len) {
+	(void)session_id; (void)surface_id;
+	return masqued_handle_send_blueprint(m, handle, payload, payload_len);
+}
+
+static int handle_use_blueprint(masqued_t *m, int handle,
+                                uint16_t session_id, uint8_t surface_id,
+                                const uint8_t *payload, uint16_t payload_len) {
+	(void)session_id; (void)surface_id;
+	return masqued_handle_use_blueprint(m, handle, payload, payload_len);
+}
+
+static int handle_register(masqued_t *m, int handle,
+                           uint16_t session_id, uint8_t surface_id,
+                           const uint8_t *payload, uint16_t payload_len) {
+	(void)session_id; (void)surface_id;
+	return masqued_handle_register(m, handle, payload, payload_len);
+}
+
+static int handle_close(masqued_t *m, int handle,
+                        uint16_t session_id, uint8_t surface_id,
+                        const uint8_t *payload, uint16_t payload_len) {
+	(void)session_id; (void)payload; (void)payload_len;
+	log_info("BIND: CLOSE surface=%d client=%d", surface_id, handle);
+	return masqued_handle_close_surface(m, handle, surface_id);
+}
+
+static int handle_crossapp_connect(masqued_t *m, int handle,
+                                   uint16_t session_id, uint8_t surface_id,
+                                   const uint8_t *payload, uint16_t payload_len) {
+	return masqued_handle_crossapp(m, handle, 0,
+	                               session_id, surface_id, payload, payload_len);
+}
+
+static int handle_crossapp_var_get(masqued_t *m, int handle,
+                                   uint16_t session_id, uint8_t surface_id,
+                                   const uint8_t *payload, uint16_t payload_len) {
+	return masqued_handle_crossapp(m, handle, 1,
+	                               session_id, surface_id, payload, payload_len);
+}
+
+static int handle_crossapp_var_set(masqued_t *m, int handle,
+                                   uint16_t session_id, uint8_t surface_id,
+                                   const uint8_t *payload, uint16_t payload_len) {
+	return masqued_handle_crossapp(m, handle, 2,
+	                               session_id, surface_id, payload, payload_len);
+}
+
+static int handle_crossapp_signal(masqued_t *m, int handle,
+                                  uint16_t session_id, uint8_t surface_id,
+                                  const uint8_t *payload, uint16_t payload_len) {
+	return masqued_handle_crossapp(m, handle, 3,
+	                               session_id, surface_id, payload, payload_len);
+}
+
+static int handle_cmd_admin(masqued_t *m, int handle,
+                            uint16_t session_id, uint8_t surface_id,
+                            const uint8_t *payload, uint16_t payload_len) {
+	(void)session_id; (void)surface_id;
+	return admin_handle(m, handle, CMD_ADD_BLUEPRINT, payload, payload_len);
+}
+
+static int handle_cmd_state(masqued_t *m, int handle,
+                            uint16_t session_id, uint8_t surface_id,
+                            const uint8_t *payload, uint16_t payload_len) {
+	(void)session_id; (void)surface_id;
+	return admin_handle(m, handle, CMD_STATE_ACK, payload, payload_len);
+}
+
+/* --- BIND command jump table --- */
+
+static cmd_handler_t bind_handlers[CMD_COUNT] = {
+	[CMD_HELLO]         = handle_hello,
+	[CMD_QUIT]          = handle_quit,
+	[CMD_SHUTDOWN]      = handle_shutdown,
+	[CMD_SEND_BLUEPRINT] = handle_send_blueprint,
+	[CMD_USE_BLUEPRINT]  = handle_use_blueprint,
+	[CMD_REGISTER]      = handle_register,
+	[CMD_CLOSE]         = handle_close,
+	[CMD_CROSSAPP_CONNECT] = handle_crossapp_connect,
+	[CMD_CROSSAPP_VAR_GET] = handle_crossapp_var_get,
+	[CMD_CROSSAPP_VAR_SET] = handle_crossapp_var_set,
+	[CMD_CROSSAPP_SIGNAL]  = handle_crossapp_signal,
+	[CMD_ADD_BLUEPRINT] = handle_cmd_admin,
+	[CMD_STATE_ACK]     = handle_cmd_state,
+};
+
+/* --- FACE command handlers --- */
+
+static int handle_face_hello(masqued_t *m, int handle,
+                             uint16_t session_id, uint8_t surface_id,
+                             const uint8_t *payload, uint16_t payload_len) {
+	(void)session_id; (void)surface_id;
+	return masqued_handle_face_hello(m, handle, payload, payload_len);
+}
+
+static int handle_face_ready(masqued_t *m, int handle,
+                             uint16_t session_id, uint8_t surface_id,
+                             const uint8_t *payload, uint16_t payload_len) {
+	(void)session_id; (void)payload; (void)payload_len;
+	return masqued_handle_face_ready(m, handle, surface_id);
+}
+
+static int handle_face_close(masqued_t *m, int handle,
+                             uint16_t session_id, uint8_t surface_id,
+                             const uint8_t *payload, uint16_t payload_len) {
+	(void)session_id; (void)payload; (void)payload_len;
+	log_info("FACE: CLOSE from handle=%d surface=%u", handle, surface_id);
+	return masqued_handle_face_close(m, handle, surface_id);
+}
+
+/* --- FACE command jump table --- */
+
+static cmd_handler_t face_handlers[CMD_COUNT] = {
+	[CMD_FACE_HELLO] = handle_face_hello,
+	[CMD_FACE_READY] = handle_face_ready,
+	[CMD_CLOSE]      = handle_face_close,
+};
 
 /* --- Signal handling --- */
-
-static volatile sig_atomic_t g_running = 1;
 
 static void handle_signal(int sig) {
 	(void)sig;
@@ -315,7 +355,7 @@ int masqued_poll(masqued_t *m, int timeout_ms) {
 				log_warn("CLOSE_TIMEOUT: surface %u CLOSING too long, sending CLOSE_ACK", surf->id);
 				if (surf->face_idx != UINT32_MAX && surf->face_idx < m->face_count) {
 					masque_face_t *f = &m->faces[surf->face_idx];
-					msg_buf_t ack = msg_begin(CMD_SURFACE, SUB_CLOSE_ACK, 0, (int16_t)surf->id, 0, 0, 0);
+					msg_buf_t ack = msg_begin(CMD_CLOSE_ACK, 0, (uint8_t)surf->id);
 					msg_send(m->face_srv, f->face_handle, &ack);
 					if (f->ref_count > 0) f->ref_count--;
 					if (f->ref_count == 0 && f->face_pid > 0) {
@@ -346,88 +386,27 @@ int masqued_poll(masqued_t *m, int timeout_ms) {
 				const uint8_t *p = (const uint8_t *)evt->data;
 				uint16_t plen = (uint16_t)evt->len;
 				if (plen < WIRE_HEADER_SIZE) break;
-				uint8_t type = p[0];
-				int32_t session_id = unpack_i32(p + 1);
-				int16_t surface_id = unpack_i16(p + 5);
-				uint8_t sub = p[7];
-				uint8_t flags = p[8];
-				int32_t seq = unpack_i32(p + 9);
-				int16_t corr_id = unpack_i16(p + 13);
-				(void)session_id; (void)flags; (void)seq; (void)corr_id;
+				int8_t cmd_raw = (int8_t)p[0];
+				uint16_t session_id = unpack_u16(p + 1);
+				uint8_t surface_id = p[3];
 				const uint8_t *payload = p + WIRE_HEADER_SIZE;
 				uint16_t payload_len = plen - WIRE_HEADER_SIZE;
 
-				switch (type) {
-				case CMD_SYSTEM:
-				switch (sub) {
-				case SUB_HELLO:
-					masqued_handle_hello(m, evt->client_handle,
-					                      payload, payload_len);
-					break;
-				case SUB_QUIT:
-					masqued_handle_quit(m, evt->client_handle);
-					break;
-				case SUB_SHUTDOWN:
-					log_info("SHUTDOWN: requested by client %d", evt->client_handle);
-					g_running = 0;
-					break;
-				default:
-					log_warn("BIND: unknown CMD_SYSTEM sub %d", sub);
+				/* Negative cmd = expanded header (stubbed) */
+				if (cmd_raw < 0) {
+					log_warn("BIND: expanded header not yet implemented (cmd=%d)", cmd_raw);
 					break;
 				}
-				break;
 
-				case CMD_BLUEPRINT:
-				switch (sub) {
-				case SUB_SEND_BLUEPRINT:
-					masqued_handle_send_blueprint(m, evt->client_handle,
-					                              payload, payload_len);
-					break;
-				case SUB_USE_BLUEPRINT:
-					masqued_handle_use_blueprint(m, evt->client_handle,
-					                             payload, payload_len);
-					break;
-				default:
-					log_warn("BIND: unknown CMD_BLUEPRINT sub %d", sub);
+				uint8_t cmd = (uint8_t)cmd_raw;
+				if (cmd >= CMD_COUNT || !bind_handlers[cmd]) {
+					log_warn("BIND: unknown cmd %d", cmd_raw);
 					break;
 				}
-				break;
 
-				case CMD_SURFACE:
-				switch (sub) {
-				case SUB_REGISTER:
-					masqued_handle_register(m, evt->client_handle,
-					                         payload, payload_len);
-					break;
-				case SUB_CLOSE: {
-					log_info("BIND: received CMD_SURFACE+SUB_CLOSE surface=%d client=%d", surface_id, evt->client_handle);
-					uint16_t close_sid = (uint16_t)(surface_id > 0 ? surface_id : -surface_id);
-					masqued_handle_close_surface(m, evt->client_handle,
-					                             close_sid);
-					break;
-				}
-				default:
-					log_warn("BIND: unknown CMD_SURFACE sub %d", sub);
-					break;
-				}
-				break;
-
-				case CMD_ADMIN:
-				case CMD_STATE:
-					admin_handle(m, evt->client_handle,
-					             type, sub, payload, payload_len);
-					break;
-
-				case CMD_CROSSAPP:
-					masqued_handle_crossapp(m, evt->client_handle, sub,
-					                        session_id, surface_id,
-					                        payload, payload_len);
-					break;
-
-				default:
-					log_warn("BIND: unknown msg type %d sub %d", type, sub);
-					break;
-				}
+				bind_handlers[cmd](m, evt->client_handle,
+				                   session_id, surface_id,
+				                   payload, payload_len);
 			}
 			}
 			ipc_event_free(evt);
@@ -450,51 +429,26 @@ int masqued_poll(masqued_t *m, int timeout_ms) {
 				const uint8_t *p = (const uint8_t *)evt->data;
 				uint16_t plen = (uint16_t)evt->len;
 				if (plen < WIRE_HEADER_SIZE) break;
-				uint8_t type = p[0];
-				int32_t session_id = unpack_i32(p + 1);
-				int16_t surface_id = unpack_i16(p + 5);
-				uint8_t sub = p[7];
-				(void)session_id;
+				int8_t cmd_raw = (int8_t)p[0];
+				uint16_t session_id = unpack_u16(p + 1);
+				uint8_t surface_id = p[3];
 				const uint8_t *payload = p + WIRE_HEADER_SIZE;
 				uint16_t payload_len = plen - WIRE_HEADER_SIZE;
 
-				switch (type) {
-				case CMD_FACE:
-				switch (sub) {
-				case SUB_FACE_HELLO:
-					masqued_handle_face_hello(m, evt->client_handle,
-					                          payload, payload_len);
-					break;
-				case SUB_FACE_READY: {
-					uint16_t msg_sid = (uint16_t)(surface_id > 0 ? surface_id : -surface_id);
-					masqued_handle_face_ready(m, evt->client_handle,
-					                          msg_sid);
+				if (cmd_raw < 0) {
+					log_warn("FACE: expanded header not yet implemented (cmd=%d)", cmd_raw);
 					break;
 				}
-				default:
-					log_warn("FACE: unknown CMD_FACE sub %d", sub);
-					break;
-				}
-				break;
 
-				case CMD_SURFACE:
-				switch (sub) {
-				case SUB_CLOSE: {
-					uint16_t msg_sid = (uint16_t)(surface_id > 0 ? surface_id : -surface_id);
-					log_info("FACE: CLOSE from handle=%d surface=%u", evt->client_handle, msg_sid);
-					masqued_handle_face_close(m, evt->client_handle, msg_sid);
+				uint8_t cmd = (uint8_t)cmd_raw;
+				if (cmd >= CMD_COUNT || !face_handlers[cmd]) {
+					log_warn("FACE: unknown cmd %d", cmd_raw);
 					break;
 				}
-				default:
-					log_warn("FACE: unknown CMD_SURFACE sub %d", sub);
-					break;
-				}
-				break;
 
-				default:
-					log_warn("FACE: unknown msg type %d sub %d", type, sub);
-					break;
-				}
+				face_handlers[cmd](m, evt->client_handle,
+				                   session_id, surface_id,
+				                   payload, payload_len);
 			}
 			}
 			ipc_event_free(evt);
@@ -518,37 +472,26 @@ int masqued_poll(masqued_t *m, int timeout_ms) {
 				const uint8_t *p = (const uint8_t *)evt->data;
 				uint16_t plen = (uint16_t)evt->len;
 				if (plen < WIRE_HEADER_SIZE) break;
-				uint8_t type = p[0];
-				int32_t session_id = unpack_i32(p + 1);
-				int16_t surface_id = unpack_i16(p + 5);
-				uint8_t sub = p[7];
-				(void)session_id;
+				int8_t cmd_raw = (int8_t)p[0];
+				uint16_t session_id = unpack_u16(p + 1);
+				uint8_t surface_id = p[3];
 				const uint8_t *payload = p + WIRE_HEADER_SIZE;
 				uint16_t payload_len = plen - WIRE_HEADER_SIZE;
 
-				switch (type) {
-				case CMD_FACE:
-				switch (sub) {
-				case SUB_FACE_HELLO:
-					masqued_handle_face_hello(m, evt->client_handle,
-					                          payload, payload_len);
-					break;
-				case SUB_FACE_READY: {
-					uint16_t msg_sid = (uint16_t)(surface_id > 0 ? surface_id : -surface_id);
-					masqued_handle_face_ready(m, evt->client_handle,
-					                          msg_sid);
+				if (cmd_raw < 0) {
+					log_warn("QUIC: expanded header not yet implemented (cmd=%d)", cmd_raw);
 					break;
 				}
-				default:
-					log_warn("QUIC: unknown CMD_FACE sub %d", sub);
-					break;
-				}
-				break;
 
-				default:
-					log_warn("QUIC: unknown msg type %d sub %d", type, sub);
+				uint8_t cmd = (uint8_t)cmd_raw;
+				if (cmd >= CMD_COUNT || !face_handlers[cmd]) {
+					log_warn("QUIC: unknown cmd %d", cmd_raw);
 					break;
 				}
+
+				face_handlers[cmd](m, evt->client_handle,
+				                   session_id, surface_id,
+				                   payload, payload_len);
 			}
 			}
 			ipc_event_free(evt);

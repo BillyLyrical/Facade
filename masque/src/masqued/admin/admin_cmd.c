@@ -12,6 +12,43 @@
 #include <string.h>
 #include <signal.h>
 
+/* --- Forward declarations for admin handlers --- */
+
+static int handle_add_blueprint(masqued_t *m, int handle,
+                                const uint8_t *payload, uint16_t len);
+static int handle_remove_blueprint(masqued_t *m, int handle,
+                                   const uint8_t *payload, uint16_t len);
+static int handle_save_blueprint(masqued_t *m, int handle,
+                                 const uint8_t *payload, uint16_t len);
+static int handle_add_facade(masqued_t *m, int handle,
+                             const uint8_t *payload, uint16_t len);
+static int handle_remove_facade(masqued_t *m, int handle,
+                                const uint8_t *payload, uint16_t len);
+static int handle_set_default_facade(masqued_t *m, int handle,
+                                     const uint8_t *payload, uint16_t len);
+static int handle_set_pref(masqued_t *m, int handle,
+                           const uint8_t *payload, uint16_t len);
+static int handle_register_logic(masqued_t *m, int handle,
+                                 const uint8_t *payload, uint16_t len);
+static int handle_remove_logic(masqued_t *m, int handle,
+                               const uint8_t *payload, uint16_t len);
+static int handle_add_translation(masqued_t *m, int handle,
+                                  const uint8_t *payload, uint16_t len);
+static int handle_set_language(masqued_t *m, int handle,
+                               const uint8_t *payload, uint16_t len);
+static int handle_clear_cache(masqued_t *m, int handle,
+                              const uint8_t *payload, uint16_t len);
+static int handle_import_i18n(masqued_t *m, int handle,
+                              const uint8_t *payload, uint16_t len);
+static int handle_set_font(masqued_t *m, int handle,
+                           const uint8_t *payload, uint16_t len);
+static int handle_switch_facade(masqued_t *m, int handle,
+                                const uint8_t *payload, uint16_t len);
+static int handle_reload_blueprint(masqued_t *m, int handle,
+                                   const uint8_t *payload, uint16_t len);
+static int handle_close_surface(masqued_t *m, int handle,
+                                const uint8_t *payload, uint16_t len);
+
 /* --- Admin check --- */
 
 static int is_admin(masqued_t *m, int handle) {
@@ -26,7 +63,7 @@ static int is_admin(masqued_t *m, int handle) {
 /* --- Send CMD_ACK --- */
 
 static void send_ack(masqued_t *m, int handle, int ok, const char *msg) {
-	msg_buf_t reply = msg_begin(CMD_STATE, SUB_STATE_ACK, 0, 0, 0, 0, 0);
+	msg_buf_t reply = msg_begin(CMD_STATE_ACK, 0, 0);
 	msg_append_u8(&reply, ok ? 1 : 0);
 	msg_append_str(&reply, msg);
 	msg_send(m->bind_srv, handle, &reply);
@@ -534,7 +571,7 @@ static int handle_close_surface(masqued_t *m, int handle,
 	if (surf->face_idx != UINT32_MAX && surf->face_idx < m->face_count) {
 		masque_face_t *f = &m->faces[surf->face_idx];
 		if (f->face_pid > 0) {
-			msg_buf_t msg = msg_begin(CMD_SURFACE, SUB_CLOSE, 0, (int16_t)surf->id, 0, 0, 0);
+			msg_buf_t msg = msg_begin(CMD_CLOSE, 0, (uint8_t)surf->id);
 			msg_send(m->face_srv, f->face_handle, &msg);
 		}
 
@@ -551,7 +588,7 @@ static int handle_close_surface(masqued_t *m, int handle,
 
 	/* Notify app */
 	if (s) {
-		msg_buf_t msg = msg_begin(CMD_FACE, SUB_FACE_CRASHED, 0, 0, 0, 0, 0);
+		msg_buf_t msg = msg_begin(CMD_FACE_CRASHED, 0, 0);
 		msg_send(m->bind_srv, s->app_handle, &msg);
 	}
 
@@ -562,43 +599,63 @@ static int handle_close_surface(masqued_t *m, int handle,
 
 /* --- Dispatch --- */
 
-int admin_state_handle(masqued_t *m, int handle, uint8_t type, uint8_t sub,
+int admin_state_handle(masqued_t *m, int handle, uint8_t cmd,
                        const uint8_t *payload, uint16_t len);
 
-int admin_handle(masqued_t *m, int handle, uint8_t type, uint8_t sub,
+/* Admin sub-command handler type */
+typedef int (*admin_handler_t)(masqued_t *m, int handle,
+                               const uint8_t *payload, uint16_t len);
+
+/* Declare exposed vars (wrapper for different flag values) */
+static int handle_declare_exposed(masqued_t *m, int handle,
+                                  const uint8_t *payload, uint16_t len) {
+	return masqued_handle_declare_vars(m, handle, payload, len, 1);
+}
+
+static int handle_declare_accepted(masqued_t *m, int handle,
+                                   const uint8_t *payload, uint16_t len) {
+	return masqued_handle_declare_vars(m, handle, payload, len, 0);
+}
+
+/* Admin command jump table */
+static admin_handler_t admin_handlers[CMD_COUNT] = {
+	[CMD_ADD_BLUEPRINT]      = handle_add_blueprint,
+	[CMD_REMOVE_BLUEPRINT]   = handle_remove_blueprint,
+	[CMD_SAVE_BLUEPRINT]     = handle_save_blueprint,
+	[CMD_ADD_FACADE]         = handle_add_facade,
+	[CMD_REMOVE_FACADE]      = handle_remove_facade,
+	[CMD_SET_DEFAULT_FACADE] = handle_set_default_facade,
+	[CMD_SET_PREF]           = handle_set_pref,
+	[CMD_REGISTER_LOGIC]     = handle_register_logic,
+	[CMD_REMOVE_LOGIC]       = handle_remove_logic,
+	[CMD_ADD_TRANSLATION]    = handle_add_translation,
+	[CMD_SET_LANGUAGE]       = handle_set_language,
+	[CMD_CLEAR_CACHE]        = handle_clear_cache,
+	[CMD_IMPORT_I18N]        = handle_import_i18n,
+	[CMD_SET_FONT]           = handle_set_font,
+	[CMD_SWITCH_FACADE]      = handle_switch_facade,
+	[CMD_RELOAD_BLUEPRINT]   = handle_reload_blueprint,
+	[CMD_ADMIN_CLOSE_SURFACE] = handle_close_surface,
+	[CMD_DECLARE_EXPOSED]    = handle_declare_exposed,
+	[CMD_DECLARE_ACCEPTED]   = handle_declare_accepted,
+};
+
+int admin_handle(masqued_t *m, int handle, uint8_t cmd,
                  const uint8_t *payload, uint16_t len) {
 	if (!is_admin(m, handle)) {
-		log_warn("ADMIN: rejected cmd %d/%d from non-admin client %d", type, sub, handle);
+		log_warn("ADMIN: rejected cmd %d from non-admin client %d", cmd, handle);
 		send_ack(m, handle, 0, "not admin");
 		return -1;
 	}
 
-	if (type == CMD_ADMIN) {
-		switch (sub) {
-		case SUB_ADD_BLUEPRINT:      return handle_add_blueprint(m, handle, payload, len);
-		case SUB_REMOVE_BLUEPRINT:   return handle_remove_blueprint(m, handle, payload, len);
-		case SUB_SAVE_BLUEPRINT:     return handle_save_blueprint(m, handle, payload, len);
-		case SUB_ADD_FACADE:         return handle_add_facade(m, handle, payload, len);
-		case SUB_REMOVE_FACADE:      return handle_remove_facade(m, handle, payload, len);
-		case SUB_SET_DEFAULT_FACADE: return handle_set_default_facade(m, handle, payload, len);
-		case SUB_SET_PREF:           return handle_set_pref(m, handle, payload, len);
-		case SUB_REGISTER_LOGIC:     return handle_register_logic(m, handle, payload, len);
-		case SUB_REMOVE_LOGIC:       return handle_remove_logic(m, handle, payload, len);
-		case SUB_ADD_TRANSLATION:    return handle_add_translation(m, handle, payload, len);
-		case SUB_SET_LANGUAGE:       return handle_set_language(m, handle, payload, len);
-		case SUB_CLEAR_CACHE:        return handle_clear_cache(m, handle, payload, len);
-		case SUB_IMPORT_I18N:        return handle_import_i18n(m, handle, payload, len);
-		case SUB_SET_FONT:           return handle_set_font(m, handle, payload, len);
-		case SUB_SWITCH_FACADE:      return handle_switch_facade(m, handle, payload, len);
-		case SUB_RELOAD_BLUEPRINT:   return handle_reload_blueprint(m, handle, payload, len);
-		case SUB_ADMIN_CLOSE_SURFACE: return handle_close_surface(m, handle, payload, len);
-		case SUB_DECLARE_EXPOSED:    return masqued_handle_declare_vars(m, handle, payload, len, 1);
-		case SUB_DECLARE_ACCEPTED:   return masqued_handle_declare_vars(m, handle, payload, len, 0);
-		default:
-			log_warn("ADMIN: unknown CMD_ADMIN sub %d", sub);
-			return -1;
-		}
+	/* Route to state handlers for CMD_STATE_* commands */
+	if (cmd >= CMD_STATE_ACK && cmd <= CMD_STATE_VARS) {
+		return admin_state_handle(m, handle, cmd, payload, len);
 	}
 
-	return admin_state_handle(m, handle, type, sub, payload, len);
+	if (cmd >= CMD_COUNT || !admin_handlers[cmd]) {
+		log_warn("ADMIN: unknown cmd %d", cmd);
+		return -1;
+	}
+	return admin_handlers[cmd](m, handle, payload, len);
 }

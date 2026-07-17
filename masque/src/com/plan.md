@@ -8,7 +8,7 @@ apps, masqued, and facades. Two transports:
 - **NNG** (`unix://`): Local UDS, fast, same-machine IPC
 - **picoquic** (`quic://`): Remote QUIC, encrypted, cross-network IPC
 
-Both carry the same wire protocol: `[uint8 msg_type][uint16 surface_id][payload...]`.
+Both carry the same wire protocol: `[cmd:u8][session:u16][surface:u8][payload...]` (4 bytes).
 
 ## Files
 

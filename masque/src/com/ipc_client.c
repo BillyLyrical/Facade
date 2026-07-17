@@ -1,9 +1,9 @@
 #include "ipc_client.h"
+#include "socket.h"
 #include "../log.h"
 
 #include <errno.h>
 #include <pthread.h>
-#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -15,18 +15,13 @@
 
 struct ipc_client {
 	nng_socket  sock;
-	int         event_pipe[2];
+	event_pipe_t event_pipe;
 	pthread_t   recv_thread;
 	int         running;
 };
 
-static void ignore_sigpipe(void)
-{
-	signal(SIGPIPE, SIG_IGN);
-}
-
-static void event_write(int fd, ipc_event_type_t type, const void *data,
-    size_t len)
+static void event_write(ipc_client_t *cli, ipc_event_type_t type,
+    const void *data, size_t len)
 {
 	ipc_event_t *evt = malloc(sizeof(*evt) + len);
 	if (!evt)
@@ -36,14 +31,13 @@ static void event_write(int fd, ipc_event_type_t type, const void *data,
 	evt->len           = len;
 	if (data && len > 0)
 		memcpy(evt->data, data, len);
-	(void) write(fd, &evt, sizeof(evt));
+	event_pipe_write(&cli->event_pipe, evt, sizeof(*evt));
+	free(evt);
 }
 
 static void *recv_thread(void *arg)
 {
 	ipc_client_t *cli = arg;
-
-	ignore_sigpipe();
 
 	while (cli->running) {
 		nng_msg *msg = NULL;
@@ -52,19 +46,19 @@ static void *recv_thread(void *arg)
 			break;
 		size_t len  = nng_msg_len(msg);
 		void  *body = nng_msg_body(msg);
-		event_write(cli->event_pipe[1], IPC_EVENT_MSG, body, len);
+		event_write(cli, IPC_EVENT_MSG, body, len);
 		log_ipc("client recv: len=%zu", len);
 		nng_msg_free(msg);
 	}
 
-	event_write(cli->event_pipe[1], IPC_EVENT_DISCONNECT, NULL, 0);
+	event_write(cli, IPC_EVENT_DISCONNECT, NULL, 0);
 	log_ipc("client disconnected");
 	return NULL;
 }
 
 ipc_client_t *ipc_client_connect(const char *path)
 {
-	ignore_sigpipe();
+	socket_ignore_sigpipe();
 
 	static int nng_inited = 0;
 	if (!nng_inited) {
@@ -76,19 +70,15 @@ ipc_client_t *ipc_client_connect(const char *path)
 	if (!cli)
 		return NULL;
 
-	cli->event_pipe[0] = -1;
-	cli->event_pipe[1] = -1;
-
-	if (pipe(cli->event_pipe) != 0) {
+	if (event_pipe_init(&cli->event_pipe) != 0) {
 		free(cli);
 		return NULL;
 	}
 
-	int 	rv = nng_pair1_open(&cli->sock);
+	int rv = nng_pair1_open(&cli->sock);
 	if (rv != 0) {
 		log_error("nng_pair1_open failed: %s", nng_strerror(rv));
-		close(cli->event_pipe[0]);
-		close(cli->event_pipe[1]);
+		event_pipe_close(&cli->event_pipe);
 		free(cli);
 		return NULL;
 	}
@@ -102,8 +92,7 @@ ipc_client_t *ipc_client_connect(const char *path)
 	if (rv != 0) {
 		log_error("nng_dial to %s failed: %s", url, nng_strerror(rv));
 		nng_socket_close(cli->sock);
-		close(cli->event_pipe[0]);
-		close(cli->event_pipe[1]);
+		event_pipe_close(&cli->event_pipe);
 		free(cli);
 		return NULL;
 	}
@@ -113,8 +102,7 @@ ipc_client_t *ipc_client_connect(const char *path)
 		log_error("pthread_create failed");
 		cli->running = 0;
 		nng_socket_close(cli->sock);
-		close(cli->event_pipe[0]);
-		close(cli->event_pipe[1]);
+		event_pipe_close(&cli->event_pipe);
 		free(cli);
 		return NULL;
 	}
@@ -137,7 +125,7 @@ int ipc_client_get_event_fd(const ipc_client_t *cli)
 {
 	if (!cli)
 		return -1;
-	return cli->event_pipe[0];
+	return event_pipe_fd(&cli->event_pipe);
 }
 
 ipc_event_t *ipc_client_read_event(const ipc_client_t *cli)
@@ -145,7 +133,7 @@ ipc_event_t *ipc_client_read_event(const ipc_client_t *cli)
 	if (!cli)
 		return NULL;
 	ipc_event_t *evt = NULL;
-	if (read(cli->event_pipe[0], &evt, sizeof(evt)) != sizeof(evt))
+	if (event_pipe_read((event_pipe_t *)&cli->event_pipe, &evt, sizeof(evt)) != 0)
 		return NULL;
 	return evt;
 }
@@ -157,9 +145,6 @@ void ipc_client_destroy(ipc_client_t *cli)
 	cli->running = 0;
 	nng_socket_close(cli->sock);
 	pthread_join(cli->recv_thread, NULL);
-	close(cli->event_pipe[0]);
-	close(cli->event_pipe[1]);
+	event_pipe_close(&cli->event_pipe);
 	free(cli);
 }
-
-

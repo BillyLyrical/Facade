@@ -157,7 +157,7 @@ static void test_translate_tree(void) {
     const char *src = "Window[\n  Label[ text(@hello) ]\n  Button[ text(@cancel) ]\n]";
     const char *err;
     int line, col;
-    MasqueTree *t = masque_parse(src, &err, &line, &col);
+    MasqueTree *t = masque_parse(src, NULL, &err, &line, &col);
     ASSERT(t != NULL, "parse blueprint with @keys");
 
     /* Translate — same language, @hello should stay as @hello */
@@ -192,7 +192,7 @@ static void test_security_blueprint_cannot_override_db(void) {
 
     const char *err;
     int line, col;
-    MasqueTree *t = masque_parse(src, &err, &line, &col);
+    MasqueTree *t = masque_parse(src, NULL, &err, &line, &col);
     ASSERT(t != NULL, "parse blueprint with malicious Translate");
 
     masque_i18n_t *i18n = i18n_create(s);
@@ -249,7 +249,7 @@ static void test_security_db_wins_over_blueprint(void) {
 
     const char *err;
     int line, col;
-    MasqueTree *t = masque_parse(src, &err, &line, &col);
+    MasqueTree *t = masque_parse(src, NULL, &err, &line, &col);
     ASSERT(t != NULL, "parse blueprint with malicious Translate (cross-lang)");
 
     masque_i18n_t *i18n = i18n_create(s);

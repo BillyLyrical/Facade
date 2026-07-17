@@ -1,9 +1,9 @@
 #include "quic_transport.h"
+#include "socket.h"
 #include "../log.h"
 
 #include <errno.h>
 #include <pthread.h>
-#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -119,7 +119,7 @@ static void handle_map_set_stream(quic_handle_map_t *map, picoquic_cnx_t *cnx,
 
 /* --- Self-pipe event helpers --- */
 
-static void event_write(int fd, ipc_event_type_t type, int handle,
+static void event_write(event_pipe_t *ep, ipc_event_type_t type, int handle,
     const void *data, size_t len)
 {
 	ipc_event_t *evt = malloc(sizeof(*evt) + len);
@@ -130,14 +130,15 @@ static void event_write(int fd, ipc_event_type_t type, int handle,
 	evt->len           = len;
 	if (data && len > 0)
 		memcpy(evt->data, data, len);
-	(void) write(fd, &evt, sizeof(evt));
+	event_pipe_write(ep, evt, sizeof(*evt));
+	free(evt);
 }
 
 /* --- Server context --- */
 
 typedef struct {
 	picoquic_quic_t   *quic;
-	int                event_pipe[2];
+	event_pipe_t       event_pipe;
 	pthread_t          loop_thread;
 	int                running;
 	quic_handle_map_t  map;
@@ -161,7 +162,7 @@ static int server_stream_callback(picoquic_cnx_t *cnx, uint64_t stream_id,
 				uint64_t sid = picoquic_get_next_local_stream_id(cnx, 0);
 				handle_map_set_stream(&ctx->map, cnx, sid);
 				log_ipc("quic server: client connected, handle=%d stream=%lu", h, sid);
-				event_write(ctx->event_pipe[1], IPC_EVENT_CONNECT, h,
+				event_write(&ctx->event_pipe, IPC_EVENT_CONNECT, h,
 				    NULL, 0);
 			}
 		}
@@ -171,13 +172,13 @@ static int server_stream_callback(picoquic_cnx_t *cnx, uint64_t stream_id,
 	case picoquic_callback_stream_fin:
 		/* Data received on stream — forward to consumer */
 		{
-			int h = handle_map_find(&ctx->map, cnx);
-			if (h > 0 && length > 0) {
-				event_write(ctx->event_pipe[1], IPC_EVENT_MSG, h,
-				    bytes, length);
-				log_ipc("quic server: recv handle=%d len=%zu",
-				    h, length);
-			}
+		int h = handle_map_find(&ctx->map, cnx);
+		if (h > 0 && length > 0) {
+			event_write(&ctx->event_pipe, IPC_EVENT_MSG, h,
+			    bytes, length);
+			log_ipc("quic server: recv handle=%d len=%zu",
+			    h, length);
+		}
 		}
 		break;
 
@@ -185,13 +186,13 @@ static int server_stream_callback(picoquic_cnx_t *cnx, uint64_t stream_id,
 	case picoquic_callback_application_close:
 		/* Connection closed — unmap and notify consumer */
 		{
-			int h = handle_map_find(&ctx->map, cnx);
-			handle_map_remove(&ctx->map, cnx);
-			if (h > 0) {
-				log_ipc("quic server: client disconnected, handle=%d", h);
-				event_write(ctx->event_pipe[1], IPC_EVENT_DISCONNECT,
-				    h, NULL, 0);
-			}
+		int h = handle_map_find(&ctx->map, cnx);
+		handle_map_remove(&ctx->map, cnx);
+		if (h > 0) {
+			log_ipc("quic server: client disconnected, handle=%d", h);
+			event_write(&ctx->event_pipe, IPC_EVENT_DISCONNECT,
+			    h, NULL, 0);
+		}
 		}
 		break;
 
@@ -234,7 +235,7 @@ static void *server_loop_thread(void *arg)
 {
 	quic_server_ctx_t *ctx = arg;
 
-	signal(SIGPIPE, SIG_IGN);
+	socket_ignore_sigpipe();
 
 	/* This blocks until the loop terminates */
 	picoquic_packet_loop(ctx->quic, LISTEN_PORT, AF_INET, 0,
@@ -295,7 +296,7 @@ static int quic_server_init(masque_transport_t *t, const char *uri, int flags)
 	}
 
 	/* Create self-pipe */
-	if (pipe(ctx->event_pipe) != 0) {
+	if (event_pipe_init(&ctx->event_pipe) != 0) {
 		free(ctx);
 		return -1;
 	}
@@ -326,8 +327,7 @@ static int quic_server_init(masque_transport_t *t, const char *uri, int flags)
 
 	if (!ctx->quic) {
 		log_error("quic server: picoquic_create failed");
-		close(ctx->event_pipe[0]);
-		close(ctx->event_pipe[1]);
+		event_pipe_close(&ctx->event_pipe);
 		free(ctx);
 		return -1;
 	}
@@ -337,8 +337,7 @@ static int quic_server_init(masque_transport_t *t, const char *uri, int flags)
 	if (pthread_create(&ctx->loop_thread, NULL, server_loop_thread, ctx) != 0) {
 		log_error("quic server: pthread_create failed");
 		picoquic_free(ctx->quic);
-		close(ctx->event_pipe[0]);
-		close(ctx->event_pipe[1]);
+		event_pipe_close(&ctx->event_pipe);
 		free(ctx);
 		return -1;
 	}
@@ -408,7 +407,7 @@ static int quic_server_broadcast(masque_transport_t *t, const void *data,
 static int quic_server_get_event_fd(const masque_transport_t *t)
 {
 	const quic_server_ctx_t *ctx = t->ctx;
-	return ctx ? ctx->event_pipe[0] : -1;
+	return ctx ? event_pipe_fd(&ctx->event_pipe) : -1;
 }
 
 static ipc_event_t *quic_server_read_event(const masque_transport_t *t)
@@ -418,7 +417,7 @@ static ipc_event_t *quic_server_read_event(const masque_transport_t *t)
 		return NULL;
 
 	ipc_event_t *evt = NULL;
-	if (read(ctx->event_pipe[0], &evt, sizeof(evt)) != sizeof(evt))
+	if (event_pipe_read((event_pipe_t *)&ctx->event_pipe, &evt, sizeof(evt)) != 0)
 		return NULL;
 	return evt;
 }
@@ -443,8 +442,7 @@ static void quic_server_destroy(masque_transport_t *t)
 	pthread_join(ctx->loop_thread, NULL);
 	picoquic_free(ctx->quic);
 	handle_map_destroy(&ctx->map);
-	close(ctx->event_pipe[0]);
-	close(ctx->event_pipe[1]);
+	event_pipe_close(&ctx->event_pipe);
 	free(ctx);
 	t->ctx = NULL;
 }
@@ -466,7 +464,7 @@ typedef struct {
 	picoquic_quic_t *quic;
 	picoquic_cnx_t  *cnx;
 	uint64_t         stream_id;
-	int              event_pipe[2];
+	event_pipe_t     event_pipe;
 	pthread_t        loop_thread;
 	int              running;
 } quic_client_ctx_t;
@@ -485,14 +483,14 @@ static int client_stream_callback(picoquic_cnx_t *cnx, uint64_t stream_id,
 		/* Connection ready */
 		ctx->stream_id = stream_id;
 		log_ipc("quic client: connected, stream=%lu", stream_id);
-		event_write(ctx->event_pipe[1], IPC_EVENT_CONNECT, 0, NULL, 0);
+		event_write(&ctx->event_pipe, IPC_EVENT_CONNECT, 0, NULL, 0);
 		break;
 
 	case picoquic_callback_stream_data:
 	case picoquic_callback_stream_fin:
 		/* Data received */
 		if (length > 0) {
-			event_write(ctx->event_pipe[1], IPC_EVENT_MSG, 0,
+			event_write(&ctx->event_pipe, IPC_EVENT_MSG, 0,
 			    bytes, length);
 			log_ipc("quic client: recv len=%zu", length);
 		}
@@ -502,7 +500,7 @@ static int client_stream_callback(picoquic_cnx_t *cnx, uint64_t stream_id,
 	case picoquic_callback_application_close:
 		/* Connection closed */
 		log_ipc("quic client: disconnected");
-		event_write(ctx->event_pipe[1], IPC_EVENT_DISCONNECT, 0,
+		event_write(&ctx->event_pipe, IPC_EVENT_DISCONNECT, 0,
 		    NULL, 0);
 		break;
 
@@ -540,7 +538,7 @@ static void *client_loop_thread(void *arg)
 {
 	quic_client_ctx_t *ctx = arg;
 
-	signal(SIGPIPE, SIG_IGN);
+	socket_ignore_sigpipe();
 
 	picoquic_packet_loop(ctx->quic, 0, AF_INET, 0,
 	    0, 0, client_loop_callback, ctx);
@@ -569,7 +567,7 @@ static int quic_client_connect(masque_transport_t *t, const char *uri)
 	}
 
 	/* Create self-pipe */
-	if (pipe(ctx->event_pipe) != 0) {
+	if (event_pipe_init(&ctx->event_pipe) != 0) {
 		free(ctx);
 		return -1;
 	}
@@ -594,8 +592,7 @@ static int quic_client_connect(masque_transport_t *t, const char *uri)
 
 	if (!ctx->quic) {
 		log_error("quic client: picoquic_create failed");
-		close(ctx->event_pipe[0]);
-		close(ctx->event_pipe[1]);
+		event_pipe_close(&ctx->event_pipe);
 		free(ctx);
 		return -1;
 	}
@@ -623,8 +620,7 @@ static int quic_client_connect(masque_transport_t *t, const char *uri)
 	if (!ctx->cnx) {
 		log_error("quic client: picoquic_create_client_cnx failed");
 		picoquic_free(ctx->quic);
-		close(ctx->event_pipe[0]);
-		close(ctx->event_pipe[1]);
+		event_pipe_close(&ctx->event_pipe);
 		free(ctx);
 		return -1;
 	}
@@ -635,8 +631,7 @@ static int quic_client_connect(masque_transport_t *t, const char *uri)
 		log_error("quic client: pthread_create failed");
 		picoquic_close(ctx->cnx, 0);
 		picoquic_free(ctx->quic);
-		close(ctx->event_pipe[0]);
-		close(ctx->event_pipe[1]);
+		event_pipe_close(&ctx->event_pipe);
 		free(ctx);
 		return -1;
 	}
@@ -667,7 +662,7 @@ static int quic_client_send(masque_transport_t *t, const void *data, size_t len)
 static int quic_client_get_event_fd(const masque_transport_t *t)
 {
 	const quic_client_ctx_t *ctx = t->ctx;
-	return ctx ? ctx->event_pipe[0] : -1;
+	return ctx ? event_pipe_fd(&ctx->event_pipe) : -1;
 }
 
 static ipc_event_t *quic_client_read_event(const masque_transport_t *t)
@@ -677,7 +672,7 @@ static ipc_event_t *quic_client_read_event(const masque_transport_t *t)
 		return NULL;
 
 	ipc_event_t *evt = NULL;
-	if (read(ctx->event_pipe[0], &evt, sizeof(evt)) != sizeof(evt))
+	if (event_pipe_read((event_pipe_t *)&ctx->event_pipe, &evt, sizeof(evt)) != 0)
 		return NULL;
 	return evt;
 }
@@ -694,8 +689,7 @@ static void quic_client_destroy(masque_transport_t *t)
 	pthread_join(ctx->loop_thread, NULL);
 	if (ctx->quic)
 		picoquic_free(ctx->quic);
-	close(ctx->event_pipe[0]);
-	close(ctx->event_pipe[1]);
+	event_pipe_close(&ctx->event_pipe);
 	free(ctx);
 	t->ctx = NULL;
 }

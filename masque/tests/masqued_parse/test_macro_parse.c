@@ -33,7 +33,7 @@ static const MasqueProperty *find_prop(const MasqueTree *t, uint32_t node_idx, i
 /* Helper: parse + expand macros */
 static MasqueTree *parse_and_expand(const char *src, const char **err) {
 	int line, col;
-	MasqueTree *t = masque_parse(src, err, &line, &col);
+	MasqueTree *t = masque_parse(src, NULL, err, &line, &col);
 	if (!t) return NULL;
 
 	MasqueTree *expanded = masque_expand_macros(t, err, &line, &col);
@@ -246,7 +246,7 @@ static void test_unknown_widget_error(void) {
 	const char *src = "Window[ NoSuchWidget[ text(\"x\") ] ]";
 	const char *err;
 	int line, col;
-	MasqueTree *t = masque_parse(src, &err, &line, &col);
+	MasqueTree *t = masque_parse(src, NULL, &err, &line, &col);
 	ASSERT(t != NULL, "parse succeeds (unknown widgets allowed)");
 	if (!t) return;
 

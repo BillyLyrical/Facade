@@ -32,19 +32,22 @@ All include `session.h` for shared types.
 
 ## Wire Format
 
-All messages use the 16-byte header:
+4-byte small header:
 ```
-[type:u8][session:i32][surface:i16][sub:u8][flags:u8][seq:i32][corr_id:i16]
+[cmd:u8][session:u16][surface:u8]
 ```
 
-CMD families handled by this module:
-- CMD_SYSTEM (0x01): HELLO, QUIT, SHUTDOWN
-- CMD_OK (0x10): OK_HELLO, OK_SURFACE, OK_BLUEPRINT, ERROR
-- CMD_FACE (0x20): FACE_HELLO, FACE_READY, FACE_CRASHED
-- CMD_SURFACE (0x31): REGISTER, NEW_SURFACE, CLOSE, CLOSE_ACK, LAST_SURFACE, SURFACE_GONE, INIT
-- CMD_BLUEPRINT (0x35): SEND_BLUEPRINT, USE_BLUEPRINT (stubs)
-- CMD_CROSSAPP (0x40): CONNECT, VAR_GET, VAR_SET, SIGNAL (masqued relay)
-- CMD_ADMIN (0x50): DECLARE_EXPOSED, DECLARE_ACCEPTED (cross-app var registration)
+Flat command dispatch (no family+sub hierarchy). Each command is one unique byte.
+Expanded 16-byte header stubbed for future (negative cmd byte).
+
+Commands handled by this module:
+- CMD_HELLO (0x00), CMD_QUIT (0x01), CMD_SHUTDOWN (0x02)
+- CMD_OK_HELLO (0x12), CMD_OK_SURFACE (0x13)
+- CMD_FACE_HELLO (0x20), CMD_FACE_READY (0x21), CMD_FACE_CRASHED (0x25)
+- CMD_NEW_SURFACE (0x30), CMD_CLOSE (0x31), CMD_CLOSE_ACK (0x32), CMD_LAST_SURFACE (0x33), CMD_SURFACE_GONE (0x34), CMD_REGISTER (0x35), CMD_INIT (0x36)
+- CMD_SEND_BLUEPRINT (0x70), CMD_USE_BLUEPRINT (0x71)
+- CMD_CROSSAPP_CONNECT (0x03), CMD_CROSSAPP_VAR_GET (0x04), CMD_CROSSAPP_VAR_SET (0x05), CMD_CROSSAPP_SIGNAL (0x06)
+- CMD_DECLARE_EXPOSED (0x55), CMD_DECLARE_ACCEPTED (0x56)
 
 ## Responsibilities
 
@@ -64,7 +67,7 @@ CMD families handled by this module:
 ### surface.c — Blueprint pipeline
 
 - `resolve_and_send_surface(m, surf, f)` — bp_resolve → parse → expand_macros → validate → i18n → emit → send
-- Sends CMD_SURFACE(SUB_NEW_SURFACE) to face with tree + stylesheet
+- Sends CMD_NEW_SURFACE (0x30) to face with tree + stylesheet
 
 ### face_handlers.c — FACE protocol (three-body close)
 
@@ -85,7 +88,7 @@ CMD families handled by this module:
 
 - `masqued_handle_declare_vars` — store exposed/accepted vars per session
 - `masqued_handle_query_targets` — return sessions with cross-app vars
-- `masqued_handle_crossapp` — relay CMD_CROSSAPP messages between sessions
+- `masqued_handle_crossapp` — relay CMD_CROSSAPP_* messages between sessions
 - Security: routing only, no data inspection (relay model)
 
 ## Key structures (masqued.h)
@@ -141,12 +144,12 @@ INIT → WAITING_FACE → WAITING_READY → RUNNING
 
 ```
 FACE                         MASQUED                       APP
-  │── CLOSE(sub=REQ) ────────→│                              │
+  │── CLOSE ─────────────────→│                              │
   │                           │── LAST_SURFACE ─────────────→│
   │                           │                              │ decide:
   │                           │                              │ QUIT or REGISTER
   │                           │←── QUIT ─────────────────────│
-  │←── CLOSE(sub=ACK) ────────│                              │
+  │←── CLOSE_ACK ─────────────│                              │
   │   (face exits)            │                              │
 ```
 

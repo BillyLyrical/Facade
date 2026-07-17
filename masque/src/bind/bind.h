@@ -2,6 +2,7 @@
 #define MASQUE_BIND_H
 
 #include <stdint.h>
+#include "../masqued/parse/opcodes.h"
 
 #define MASQUE_API __attribute__((visibility("default")))
 
@@ -24,7 +25,7 @@ typedef void (*masque_face_crashed_fn)(masque_bind_t *b, void *ud);
 typedef void (*masque_disconnected_fn)(masque_bind_t *b, void *ud);
 typedef void (*masque_ack_fn)(masque_bind_t *b, int ok,
                                const char *msg, void *ud);
-typedef void (*masque_state_fn)(masque_bind_t *b, uint8_t type, uint8_t sub,
+typedef void (*masque_state_fn)(masque_bind_t *b, uint8_t cmd,
                                 const uint8_t *payload, uint16_t len, void *ud);
 typedef void (*masque_last_surface_fn)(masque_bind_t *b, uint16_t surface_id,
                                        uint32_t running, void *ud);

@@ -78,6 +78,7 @@ Previously faces were orphaned.
 2. **FACE sharing** — one FACE process per type, ref_count tracks usage.
 3. **Blueprint pipeline** — resolve → parse → expand_macros → validate → i18n → emit → send.
 4. **Admin gate** — config allowlist, not DB. Prevents privilege escalation.
-5. **Crash recovery** — FACE crash → auto-respawn → MSG_RECONNECT → var cache replay.
+5. **Crash recovery** — FACE crash → auto-respawn → var cache replay.
 6. **Hot reload** — CMD_RELOAD_BLUEPRINT re-parses and re-sends trees.
 7. **Shutdown cleanup** — SIGTERM all faces on exit.
+8. **Flat command dispatch** — jump tables indexed by cmd byte (CMD_COUNT=114). O(1), no nested switch.

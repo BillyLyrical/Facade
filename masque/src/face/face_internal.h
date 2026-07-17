@@ -6,7 +6,8 @@
 #include "../com/ipc.h"
 #include "../com/ipc_client.h"
 #include "../com/ipc_server.h"
-#include "../com/wire.h"
+#include "../com/message.h"
+#include "../masqued/parse/opcodes.h"
 #include <poll.h>
 #include <pthread.h>
 

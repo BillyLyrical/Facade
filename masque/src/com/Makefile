@@ -27,7 +27,7 @@ endif
 .PHONY: all clean nng
 
 # Core objects (always built)
-CORE_OBJS := ipc.o ipc_server.o ipc_client.o log.o
+CORE_OBJS := ipc.o ipc_server.o ipc_client.o log.o message.o socket.o
 
 # Transport abstraction (always built)
 TRANSPORT_OBJS := transport.o nng_transport.o
@@ -53,7 +53,13 @@ ipc_server.o: ipc_server.c ipc_server.h ipc.h
 ipc_client.o: ipc_client.c ipc_client.h ipc.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
-log.o: log.c
+log.o: log.c ../log.h
+	$(CC) $(CFLAGS) -c $< -o $@
+
+message.o: message.c message.h wire.h
+	$(CC) $(CFLAGS) -c $< -o $@
+
+socket.o: socket.c socket.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 transport.o: transport.c transport.h ipc.h

@@ -130,7 +130,7 @@ static int test_blueprint(const char *name, const char *source) {
 
 	const char *err = NULL;
 	int line = 0, col = 0;
-	MasqueTree *tree = masque_parse(source, &err, &line, &col);
+	MasqueTree *tree = masque_parse(source, NULL, &err, &line, &col);
 	if (!tree) {
 		printf("FAIL: parse error: %s at %d:%d\n", err ? err : "?", line, col);
 		return 1;

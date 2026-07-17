@@ -8,6 +8,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <time.h>
 #include <signal.h>
 
 /* --- FACE disconnect handler (FACE crash + recovery) --- */
@@ -61,18 +62,18 @@ int masqued_handle_face_disconnect(masqued_t *m, int handle) {
 				surf->face_handle = -1;
 				if (masque_spawn_face(m, s, surf) < 0) {
 					log_error("FACE_DISCONNECT: respawn failed for session %u surface %u", s->id, surf->id);
-					msg_buf_t msg = msg_begin(CMD_FACE, SUB_FACE_CRASHED, 0, 0, 0, 0, 0);
-					msg_send(m->bind_srv, s->app_handle, &msg);
-					surf->state = SURFACE_DEAD;
-					free(surf->switch_face_type);
-					surf->switch_face_type = NULL;
+				msg_buf_t msg = msg_begin(CMD_FACE_CRASHED, 0, 0);
+				msg_send(m->bind_srv, s->app_handle, &msg);
+				surf->state = SURFACE_DEAD;
+				free(surf->switch_face_type);
+				surf->switch_face_type = NULL;
 				}
 			} else {
 				log_info("FACE_DISCONNECT: session %u surface %u app='%s' — not running, marking dead",
 				         s->id, surf->id, s->app_name);
-				msg_buf_t msg = msg_begin(CMD_FACE, SUB_FACE_CRASHED, 0, 0, 0, 0, 0);
-				msg_send(m->bind_srv, s->app_handle, &msg);
-				surf->state = SURFACE_DEAD;
+			msg_buf_t msg = msg_begin(CMD_FACE_CRASHED, 0, 0);
+			msg_send(m->bind_srv, s->app_handle, &msg);
+			surf->state = SURFACE_DEAD;
 			}
 		}
 	}
@@ -216,14 +217,14 @@ int masqued_handle_face_ready(masqued_t *m, int handle,
 	if (surf->switch_face_type) {
 		log_info("FACE_READY: session %u surface %u swapping to '%s', sending OK_SURFACE uri='%s'",
 		         s ? s->id : 0, surface_id, surf->switch_face_type, f->face_uri);
-		msg_buf_t msg = msg_begin(CMD_OK, SUB_OK_SURFACE, 0, (int16_t)surface_id, 0, 0, 0);
+		msg_buf_t msg = msg_begin(CMD_OK_SURFACE, 0, (uint8_t)surface_id);
 		msg_append_str(&msg, f->face_uri);
 		free(surf->switch_face_type);
 		surf->switch_face_type = NULL;
 		return msg_send(m->bind_srv, s->app_handle, &msg);
 	}
 
-	msg_buf_t msg = msg_begin(CMD_OK, SUB_OK_SURFACE, 0, (int16_t)surface_id, 0, 0, 0);
+	msg_buf_t msg = msg_begin(CMD_OK_SURFACE, 0, (uint8_t)surface_id);
 	msg_append_str(&msg, f->face_uri);
 	return msg_send(m->bind_srv, s->app_handle, &msg);
 }
@@ -264,7 +265,7 @@ int masqued_handle_face_close(masqued_t *m, int handle,
 
 	if (!s) {
 		log_warn("FACE_CLOSE: no session for surface %u, sending ACK anyway", surface_id);
-		msg_buf_t ack = msg_begin(CMD_SURFACE, SUB_CLOSE_ACK, 0, (int16_t)surface_id, 0, 0, 0);
+		msg_buf_t ack = msg_begin(CMD_CLOSE_ACK, 0, (uint8_t)surface_id);
 		msg_send(m->face_srv, handle, &ack);
 		surf->state = SURFACE_DEAD;
 		return 0;
@@ -279,7 +280,7 @@ int masqued_handle_face_close(masqued_t *m, int handle,
 	}
 
 	/* Send LAST_SURFACE to app — asks whether to quit or create new surface */
-	msg_buf_t msg = msg_begin(CMD_SURFACE, SUB_LAST_SURFACE, 0, (int16_t)surface_id, 0, 0, 0);
+	msg_buf_t msg = msg_begin(CMD_LAST_SURFACE, 0, (uint8_t)surface_id);
 	msg_append_u32(&msg, running);
 	msg_send(m->bind_srv, s->app_handle, &msg);
 	log_info("FACE_CLOSE: sent LAST_SURFACE to app '%s' for surface %u (running=%u)",

@@ -16,7 +16,7 @@ int masque_bind_declare_exposed(masque_bind_t *b, const char *var_name) {
 	if (bind_append_str(&extra, &extra_len, var_name) < 0) { free(extra); return MASQUE_BIND_ERR_NOMEM; }
 
 	uint32_t msg_len = 0;
-	uint8_t *msg = bind_build_msg(CMD_ADMIN, SUB_DECLARE_EXPOSED, 0, 0, 0, 0, 0,
+	uint8_t *msg = bind_build_msg(CMD_DECLARE_EXPOSED, 0, 0,
 	                              extra, extra_len, &msg_len);
 	free(extra);
 	if (!msg) return MASQUE_BIND_ERR_NOMEM;
@@ -36,7 +36,7 @@ int masque_bind_declare_accepted(masque_bind_t *b, const char *var_name) {
 	if (bind_append_str(&extra, &extra_len, var_name) < 0) { free(extra); return MASQUE_BIND_ERR_NOMEM; }
 
 	uint32_t msg_len = 0;
-	uint8_t *msg = bind_build_msg(CMD_ADMIN, SUB_DECLARE_ACCEPTED, 0, 0, 0, 0, 0,
+	uint8_t *msg = bind_build_msg(CMD_DECLARE_ACCEPTED, 0, 0,
 	                              extra, extra_len, &msg_len);
 	free(extra);
 	if (!msg) return MASQUE_BIND_ERR_NOMEM;
@@ -52,7 +52,7 @@ int masque_bind_query_targets(masque_bind_t *b) {
 	if (!b || !b->conn) return MASQUE_BIND_ERR_CONN;
 
 	uint32_t msg_len = 0;
-	uint8_t *msg = bind_build_msg(CMD_STATE, SUB_STATE_SESSIONS, 0, 0, 0, 0, 0,
+	uint8_t *msg = bind_build_msg(CMD_STATE_SESSIONS, 0, 0,
 	                              NULL, 0, &msg_len);
 	if (!msg) return MASQUE_BIND_ERR_NOMEM;
 
@@ -65,8 +65,8 @@ int masque_bind_query_targets(masque_bind_t *b) {
 
 /* --- Send cross-app messages (via masqued relay) --- */
 
-static int send_crossapp(masque_bind_t *b, uint8_t sub,
-                         int32_t target_session, const char *name,
+static int send_crossapp(masque_bind_t *b, uint8_t cmd,
+                         uint16_t target_session, const char *name,
                          uint8_t type, const void *val) {
 	if (!b || !b->conn) return MASQUE_BIND_ERR_CONN;
 
@@ -84,7 +84,7 @@ static int send_crossapp(masque_bind_t *b, uint8_t sub,
 	}
 
 	uint32_t msg_len = 0;
-	uint8_t *msg = bind_build_msg(CMD_CROSSAPP, sub, target_session, 0, 0, 0, 0,
+	uint8_t *msg = bind_build_msg(cmd, target_session, 0,
 	                              extra, extra_len, &msg_len);
 	free(extra);
 	if (!msg) return MASQUE_BIND_ERR_NOMEM;
@@ -97,22 +97,22 @@ static int send_crossapp(masque_bind_t *b, uint8_t sub,
 }
 
 int masque_bind_crossapp_connect(masque_bind_t *b, uint32_t target_session) {
-	return send_crossapp(b, SUB_CROSSAPP_CONNECT, (int32_t)target_session, NULL, 0, NULL);
+	return send_crossapp(b, CMD_CROSSAPP_CONNECT, (uint16_t)target_session, NULL, 0, NULL);
 }
 
 int masque_bind_crossapp_var_get(masque_bind_t *b, uint32_t target_session,
                                  const char *var_name) {
-	return send_crossapp(b, SUB_CROSSAPP_VAR_GET, (int32_t)target_session, var_name, 0, NULL);
+	return send_crossapp(b, CMD_CROSSAPP_VAR_GET, (uint16_t)target_session, var_name, 0, NULL);
 }
 
 int masque_bind_crossapp_var_set(masque_bind_t *b, uint32_t target_session,
                                  const char *var_name, uint8_t type, const void *val) {
-	return send_crossapp(b, SUB_CROSSAPP_VAR_SET, (int32_t)target_session, var_name, type, val);
+	return send_crossapp(b, CMD_CROSSAPP_VAR_SET, (uint16_t)target_session, var_name, type, val);
 }
 
 int masque_bind_crossapp_signal(masque_bind_t *b, uint32_t target_session,
                                 const char *name, uint8_t type, const void *val) {
-	return send_crossapp(b, SUB_CROSSAPP_SIGNAL, (int32_t)target_session, name, type, val);
+	return send_crossapp(b, CMD_CROSSAPP_SIGNAL, (uint16_t)target_session, name, type, val);
 }
 
 /* --- Cross-app callback --- */

@@ -40,7 +40,7 @@ static void test_simple(void) {
 
     const char *err;
     int line, col;
-    MasqueTree *t = masque_parse(src, &err, &line, &col);
+    MasqueTree *t = masque_parse(src, NULL, &err, &line, &col);
     ASSERT(t != NULL, "parse simple.masque");
     if (!t) { free(src); return; }
 
@@ -67,7 +67,7 @@ static void test_nested(void) {
 
     const char *err;
     int line, col;
-    MasqueTree *t = masque_parse(src, &err, &line, &col);
+    MasqueTree *t = masque_parse(src, NULL, &err, &line, &col);
     ASSERT(t != NULL, "parse nested.masque");
     if (!t) { free(src); return; }
 
@@ -93,7 +93,7 @@ static void test_comments(void) {
 
     const char *err;
     int line, col;
-    MasqueTree *t = masque_parse(src, &err, &line, &col);
+    MasqueTree *t = masque_parse(src, NULL, &err, &line, &col);
     ASSERT(t != NULL, "parse comments.masque");
     if (!t) { free(src); return; }
 
@@ -111,7 +111,7 @@ static void test_negative_values(void) {
 
     const char *err;
     int line, col;
-    MasqueTree *t = masque_parse(src, &err, &line, &col);
+    MasqueTree *t = masque_parse(src, NULL, &err, &line, &col);
     ASSERT(t != NULL, "parse negative.masque");
     if (!t) { free(src); return; }
 
@@ -142,7 +142,7 @@ static void test_multiple_top_level(void) {
     const char *src = "Window[ title(\"A\") ] Window[ title(\"B\") ]";
     const char *err;
     int line, col;
-    MasqueTree *t = masque_parse(src, &err, &line, &col);
+    MasqueTree *t = masque_parse(src, NULL, &err, &line, &col);
     ASSERT(t != NULL, "parse two top-level widgets");
     if (!t) return;
 
@@ -158,7 +158,7 @@ static void test_empty_widget(void) {
     const char *src = "Window[]";
     const char *err;
     int line, col;
-    MasqueTree *t = masque_parse(src, &err, &line, &col);
+    MasqueTree *t = masque_parse(src, NULL, &err, &line, &col);
     ASSERT(t != NULL, "parse empty Window");
     if (!t) return;
 
@@ -173,7 +173,7 @@ static void test_line_col_tracking(void) {
     const char *src = "Window[\n  title(\"A\")\n  Label[ text(\"B\") ]\n]";
     const char *err;
     int line, col;
-    MasqueTree *t = masque_parse(src, &err, &line, &col);
+    MasqueTree *t = masque_parse(src, NULL, &err, &line, &col);
     ASSERT(t != NULL, "parse with line tracking");
     if (!t) return;
 

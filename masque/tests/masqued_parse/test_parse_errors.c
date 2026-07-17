@@ -20,7 +20,7 @@ static int tests_passed = 0;
 } while(0)
 
 static MasqueTree *try_parse(const char *src, const char **err, int *line, int *col) {
-    return masque_parse(src, err, line, col);
+    return masque_parse(src, NULL, err, line, col);
 }
 
 static void test_unknown_widget(void) {
@@ -120,7 +120,7 @@ static void test_property_not_allowed(void) {
     char *src = "Label[ orientation(\"vertical\") text(\"hi\") ]";
     const char *err;
     int line, col;
-    MasqueTree *t = masque_parse(src, &err, &line, &col);
+    MasqueTree *t = masque_parse(src, NULL, &err, &line, &col);
     ASSERT(t != NULL, "parse succeeds (validation is separate)");
     if (t) {
         MasqueErrorList errs = masque_validate(t);

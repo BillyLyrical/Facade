@@ -40,7 +40,7 @@ static void test_translate_parse(void) {
 
     const char *err;
     int line, col;
-    MasqueTree *t = masque_parse(src, &err, &line, &col);
+    MasqueTree *t = masque_parse(src, NULL, &err, &line, &col);
     ASSERT(t != NULL, "parse translate.masque");
     if (!t) { free(src); return; }
 
@@ -92,7 +92,7 @@ static void test_translate_replace(void) {
 
     const char *err;
     int line, col;
-    MasqueTree *t = masque_parse(src, &err, &line, &col);
+    MasqueTree *t = masque_parse(src, NULL, &err, &line, &col);
     ASSERT(t != NULL, "parse translate.masque");
     if (!t) { free(src); return; }
 
