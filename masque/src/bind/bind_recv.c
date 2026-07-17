@@ -158,7 +158,13 @@ int bind_recv_one(masque_bind_t *b, ipc_client_t *src) {
 	}
 
 	const uint8_t *p = (const uint8_t *)evt->data;
-	uint8_t cmd = p[0];
+	int8_t cmd_raw = (int8_t)p[0];
+	if (cmd_raw < 0) {
+		log_warn("bind_recv: expanded header not yet implemented (cmd=%d)", cmd_raw);
+		ipc_event_free(evt);
+		return 0;
+	}
+	uint8_t cmd = (uint8_t)cmd_raw;
 	uint16_t session_id = (uint16_t)p[1] | ((uint16_t)p[2] << 8);
 	uint8_t surface_id = p[3];
 	(void)session_id;

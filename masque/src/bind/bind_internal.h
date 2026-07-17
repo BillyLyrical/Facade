@@ -113,11 +113,9 @@ int      bind_append_value(uint8_t **buf, uint32_t *len,
                            uint8_t type, const void *val);
 
 /* --- Send (bind.c) --- */
-int      bind_send_to_face(masque_bind_t *b, uint8_t cmd,
-                           const char *name, uint8_t val_type, const void *val);
 int      bind_send_to_surface(masque_bind_t *b, uint16_t surface_id,
-                              uint8_t cmd, const char *name,
-                              uint8_t val_type, const void *val);
+                               uint8_t cmd, const char *name,
+                               uint8_t val_type, const void *val);
 
 /* --- Var cache (bind.c) — per-surface --- */
 void     bind_var_cache_update(bind_surface_t *s, const char *name,
