@@ -147,15 +147,37 @@ myapp: main.o
 
 Link against `libmasque-bind.so` in `masque/lib/`.
 
-## Shutdown
+## Close protocol
 
-When the user clicks an exit button, the facade sends a signal to your
-app. Your app decides when to quit — send `MSG_QUIT` to masqued
-politely, then disconnect.
+When the user clicks X on the window, the three-body close protocol runs:
+
+1. Face sends `CMD_CLOSE` to masqued
+2. Masqued sends `LAST_SURFACE` to your app
+3. Your app decides: exit or create a new surface
+4. Masqued sends `CLOSE_ACK` to the face
+
+You **must** register an `on_last_surface` callback. Without it, the
+message is silently dropped and your app stays alive with no window.
 
 ```c
-masque_bind_disconnect(b);  /* sends QUIT to masqued */
+static void on_last_surface(masque_bind_t *b, uint16_t surface_id,
+                            uint32_t running, void *ud) {
+    (void)b; (void)running; (void)ud;
+    log_info("app: LAST_SURFACE surface=%u running=%u", surface_id, running);
+    g_running = 0;
+}
+
+/* In main, before the event loop: */
+masque_bind_on_last_surface(bind, on_last_surface, NULL);
 ```
+
+If `running > 0`, other surfaces are still open — your app can keep going.
+If `running == 0`, this was the last surface — exit.
+
+Masqued has a 5-second timeout. If your app doesn't respond, masqued
+sends `CLOSE_ACK` anyway and the face exits.
+
+When the app exits (BIND disconnect), masqued cleans up the session.
 
 ## Existing apps
 

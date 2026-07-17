@@ -353,14 +353,24 @@ int masqued_poll(masqued_t *m, int timeout_ms) {
 					msg_send(m->face_srv, f->face_handle, &ack);
 					if (f->ref_count > 0) f->ref_count--;
 					if (f->ref_count == 0 && f->face_pid > 0) {
-						kill(f->face_pid, SIGTERM);
-						free(f->face_type);
-						free(f->face_uri);
-						memset(f, 0, sizeof(*f));
+						f->kill_deadline = now + 3;
 					}
 				}
 				surf->state = SURFACE_DEAD;
 			}
+		}
+	}
+
+	/* Check for pending face kills (non-blocking) */
+	for (uint32_t i = 0; i < m->face_count; i++) {
+		masque_face_t *f = &m->faces[i];
+		if (f->kill_deadline > 0 && now >= f->kill_deadline) {
+			log_info("KILL_TIMEOUT: FACE pid=%d force killing", f->face_pid);
+			if (f->face_pid > 0)
+				kill(f->face_pid, SIGKILL);
+			free(f->face_type);
+			free(f->face_uri);
+			memset(f, 0, sizeof(*f));
 		}
 	}
 

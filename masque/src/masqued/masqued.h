@@ -91,6 +91,7 @@ struct masque_face {
 	uint32_t        ref_count;      /* sessions using this FACE */
 	uint8_t         style_dialects[4]; /* preferred style dialects, highest first */
 	uint8_t         style_dialect_count;
+	time_t          kill_deadline;  /* non-blocking face kill: 0 = no pending kill */
 };
 
 /* --- Masqued (daemon state) --- */

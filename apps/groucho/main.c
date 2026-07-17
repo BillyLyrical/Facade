@@ -410,6 +410,13 @@ static void on_signal(masque_bind_t *b, uint16_t surface_id, const char *name,
 
 /* --- Misc --- */
 
+static void on_last_surface(masque_bind_t *b, uint16_t surface_id,
+                            uint32_t running, void *ud) {
+	(void)b; (void)running; (void)ud;
+	log_info("groucho: LAST_SURFACE surface=%u running=%u", surface_id, running);
+	g_running = 0;
+}
+
 static void on_face_crashed(masque_bind_t *b, void *ud) {
 	(void)b; (void)ud;
 	log_warn("groucho: FACE disconnected");
@@ -536,6 +543,7 @@ int main(int argc, char **argv) {
 	masque_bind_on_signal(bind, "exit", on_signal, NULL);
 
 	masque_bind_on_face_crashed(bind, on_face_crashed, NULL);
+	masque_bind_on_last_surface(bind, on_last_surface, NULL);
 	masque_bind_on_disconnected(bind, on_disconnected, NULL);
 
 	int rc = masque_bind_hello(bind, "groucho", 1);

@@ -98,6 +98,7 @@ static void on_close(uint16_t sid, void *ud) {
 	(void)ud;
 	VeneerSurface *surf = find_surface(sid);
 	if (!surf) return;
+	closing = 0;
 	log_info("veneer: surface %u close received, destroying windows", sid);
 
 	for (int i = 0; i < surf->window_count; i++) {
@@ -272,15 +273,11 @@ static void on_window_destroy(GtkWidget *window, gpointer user_data) {
 	if (!surf) return;
 	surf->window_count--;
 
-	/* Ignore destroy events during startup — GTK may send spurious destroys */
 	if (!gtk_running) return;
 
-	if (surf->rebuilding) return;
-
-	/* Send CLOSE to masqued — wait for CLOSE_ACK or timeout */
-	if (surf->face && surf->id && !closing) {
+	if (face && surf->id && !closing) {
 		log_info("veneer: window destroyed, sending CLOSE for surface %u", surf->id);
-		masque_face_close(surf->face, surf->id);
+		masque_face_close(face, surf->id);
 		closing = 1;
 	}
 }

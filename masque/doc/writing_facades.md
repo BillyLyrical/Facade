@@ -300,7 +300,7 @@ its own widget tree, its own windows, its own lifecycle.
 
 ### Close Callback
 
-When a surface is closed (by app or admin), facade receives
+When a surface is closed by masqued (hot reload or admin), facade receives
 `on_close(surface_id)`. **Only destroy widgets for that surface.**
 
 ```c
@@ -310,6 +310,48 @@ void on_close(uint16_t surface_id, void *ud) {
     /* Do NOT destroy other surfaces' windows */
 }
 ```
+
+### Window Close (User Clicks X)
+
+When the user clicks X, the facade sends `CMD_CLOSE` to masqued. Masqued
+enters `SURFACE_CLOSING`, sends `LAST_SURFACE` to the app, and waits for
+the app to decide (quit or new surface). Then masqued sends `CLOSE_ACK`
+back to the facade.
+
+The facade must:
+
+1. **Detect the window close** — GTK: `delete-event` or `destroy` signal.
+2. **Send `CMD_CLOSE`** — `masque_face_close(face, surface_id)`.
+3. **Wait for `CLOSE_ACK`** — Don't call `exit()` immediately.
+4. **On `CLOSE_ACK`** — Clean up and exit (or render new surface).
+
+```c
+void on_window_destroy(GtkWidget *window, gpointer user_data) {
+    VeneerSurface *surf = user_data;
+    if (!surf || !face || !surf->id) return;
+
+    masque_face_close(face, surf->id);
+}
+
+void on_close_ack(uint16_t sid, void *ud) {
+    /* Clean up surface, exit */
+    gtk_main_quit();
+}
+```
+
+**Don't kill the process in the same call as sending `CMD_CLOSE`.**
+The message is buffered in the IPC pipe. If the process exits before
+draining, the message is lost — masqued never sees `CLOSE_ACK` and
+the app never receives `LAST_SURFACE`.
+
+**Don't block the event loop waiting for `CLOSE_ACK`.** Use a timeout
+(fallback exit after 2s) or let masqued's 3s `kill_deadline` handle it.
+Masqued is single-threaded with `poll()` — blocking freezes the entire
+broker.
+
+**Reset the `closing` flag in `on_close`.** When masqued sends `CMD_CLOSE`
+to the face (not `CLOSE_ACK`), reset `closing = 0` so subsequent
+close attempts work across sessions.
 
 ### Re-Entrant Tree Build
 

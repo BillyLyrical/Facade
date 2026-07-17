@@ -382,9 +382,27 @@ message has a handler, and no participant exits without permission.
 When `LAST_SURFACE` arrives (via the `on_last_surface` callback or
 equivalent), your app must decide:
 
-- **QUIT**: Call `masque_bind_quit()`. The session ends, the face exits.
+- **QUIT**: Exit your event loop. Masqued detects the BIND disconnect and cleans up.
 - **REGISTER**: Call `masque_bind_register()` with a new blueprint.
   The face stays alive and renders the new surface.
+
+**You must register the callback.** Without `masque_bind_on_last_surface()`,
+the message is silently dropped. Your app stays alive with no window:
+
+```c
+static void on_last_surface(masque_bind_t *b, uint16_t surface_id,
+                            uint32_t running, void *ud) {
+    (void)b; (void)running; (void)ud;
+    log_info("app: LAST_SURFACE surface=%u running=%u", surface_id, running);
+    g_running = 0;
+}
+
+/* In main, before the event loop: */
+masque_bind_on_last_surface(bind, on_last_surface, NULL);
+```
+
+If `running > 0`, other surfaces are still open — your app can keep going.
+If `running == 0`, this was the last surface — exit.
 
 If you don't respond within 5 seconds, masqued sends `CLOSE_ACK`
 anyway and the face exits. This prevents zombie processes when the app

@@ -11,6 +11,7 @@
 #include <unistd.h>
 #include <signal.h>
 #include <sys/wait.h>
+#include <time.h>
 
 /* --- Surface management --- */
 
@@ -321,11 +322,8 @@ int masqued_handle_quit(masqued_t *m, int handle) {
 			if (f->ref_count > 0) f->ref_count--;
 
 			if (f->ref_count == 0 && f->face_pid > 0) {
-				log_info("QUIT: killing FACE pid=%d (no more users)", f->face_pid);
-				kill(f->face_pid, SIGTERM);
-				free(f->face_type);
-				free(f->face_uri);
-				memset(f, 0, sizeof(*f));
+				log_info("QUIT: face pid=%d scheduled cleanup in 3s", f->face_pid);
+				f->kill_deadline = time(NULL) + 3;
 			}
 		}
 
@@ -372,11 +370,8 @@ int masqued_handle_disconnect(masqued_t *m, int handle) {
 			log_debug("DISCONNECT: face %d ref_count now %d", surf->face_idx, f->ref_count);
 
 			if (f->ref_count == 0 && f->face_pid > 0) {
-				log_info("DISCONNECT: killing FACE pid=%d (no more users)", f->face_pid);
-				kill(f->face_pid, SIGTERM);
-				free(f->face_type);
-				free(f->face_uri);
-				memset(f, 0, sizeof(*f));
+				log_info("DISCONNECT: face pid=%d scheduled cleanup in 3s", f->face_pid);
+				f->kill_deadline = time(NULL) + 3;
 			}
 		}
 
@@ -420,17 +415,8 @@ int masqued_handle_close_surface(masqued_t *m, int handle,
 		if (f->ref_count > 0) f->ref_count--;
 
 		if (f->ref_count == 0 && f->face_pid > 0) {
-			log_info("CLOSE_SURFACE: killing FACE pid=%d (no more users)", f->face_pid);
-			kill(f->face_pid, SIGTERM);
-			/* Non-blocking reap: if the face exits promptly, great.
-			 * If not (e.g. GTK main loop), the IPC disconnect will be
-			 * detected on the next poll cycle. The face entry is already
-			 * zeroed so face_find() won't match it. */
-			int status;
-			waitpid(f->face_pid, &status, WNOHANG);
-			free(f->face_type);
-			free(f->face_uri);
-			memset(f, 0, sizeof(*f));
+			log_info("CLOSE_SURFACE: face pid=%d scheduled cleanup in 3s", f->face_pid);
+			f->kill_deadline = time(NULL) + 3;
 		}
 	}
 
