@@ -14,7 +14,9 @@
 #include "../../masque/src/log.h"
 
 static masque_bind_t *bind = NULL;
-static uint16_t g_surface_id = 0;
+#define MAX_SURFACES 4
+static uint16_t g_surfaces[MAX_SURFACES];
+static int g_surface_count = 0;
 
 static volatile int g_running = 1;
 static int g_count = 100;
@@ -48,12 +50,34 @@ static void bp_path_for_app(char *out, size_t outcap,
 	         masque_home, bp_file);
 }
 
+static int has_surface(uint16_t sid) {
+	for (int i = 0; i < g_surface_count; i++)
+		if (g_surfaces[i] == sid) return 1;
+	return 0;
+}
+
+static void add_surface(uint16_t sid) {
+	if (g_surface_count >= MAX_SURFACES || has_surface(sid)) return;
+	g_surfaces[g_surface_count++] = sid;
+}
+
+static void remove_surface(uint16_t sid) {
+	for (int i = 0; i < g_surface_count; i++) {
+		if (g_surfaces[i] == sid) {
+			g_surfaces[i] = g_surfaces[--g_surface_count];
+			return;
+		}
+	}
+}
+
 static void push_display(void) {
-	if (!g_surface_id || !bind) return;
+	if (!g_surface_count || !bind) return;
 	char buf[32];
 	snprintf(buf, sizeof(buf), "%d", g_count);
-	masque_bind_send_var_string(bind, "count", buf);
-	masque_bind_send_var_string(bind, "status", g_status);
+	for (int i = 0; i < g_surface_count; i++) {
+		masque_bind_send_var_string_to(bind, g_surfaces[i], "count", buf);
+		masque_bind_send_var_string_to(bind, g_surfaces[i], "status", g_status);
+	}
 }
 
 static void reload_blueprint(void) {
@@ -69,7 +93,12 @@ static void reload_blueprint(void) {
 		return;
 	}
 
-	uint16_t old_sid = g_surface_id;
+	/* Close all old surfaces */
+	for (int i = 0; i < g_surface_count; i++) {
+		masque_bind_close_surface(bind, g_surfaces[i]);
+		log_info("countdown: closed old surface %u", g_surfaces[i]);
+	}
+	g_surface_count = 0;
 
 	int rc = masque_bind_register(bind, bp_text);
 	free(bp_text);
@@ -78,13 +107,6 @@ static void reload_blueprint(void) {
 		return;
 	}
 
-	/* Close old surface now that new one is registered */
-	if (old_sid) {
-		masque_bind_close_surface(bind, old_sid);
-		log_info("countdown: closed old surface %u", old_sid);
-	}
-
-	g_surface_id = 0;
 	log_info("countdown: switching to %s", bp_file);
 }
 
@@ -94,9 +116,9 @@ static void on_signal(masque_bind_t *b, uint16_t surface_id, const char *name,
 	(void)type; (void)val; (void)val_len; (void)ud;
 	(void)b;
 
-	if (surface_id != g_surface_id) {
-		log_warn("countdown: ignoring signal '%s' from old surface %u (current=%u)",
-		         name, surface_id, g_surface_id);
+	if (!has_surface(surface_id)) {
+		log_warn("countdown: ignoring signal '%s' from unknown surface %u",
+		         name, surface_id);
 		return;
 	}
 
@@ -132,13 +154,16 @@ static void on_face_crashed(masque_bind_t *b, void *ud) {
 
 static void on_last_surface(masque_bind_t *b, uint16_t surface_id,
                             uint32_t running, void *ud) {
-	(void)b; (void)surface_id; (void)running; (void)ud;
-	if (g_surface_id == 0) {
-		log_info("countdown: LAST_SURFACE during toggle, ignoring");
+	(void)b; (void)running; (void)ud;
+	if (!has_surface(surface_id)) {
+		log_info("countdown: LAST_SURFACE for unknown surface %u, ignoring", surface_id);
 		return;
 	}
-	log_info("countdown: last surface closed, exiting");
-	g_running = 0;
+	remove_surface(surface_id);
+	if (g_surface_count == 0) {
+		log_info("countdown: all surfaces closed, exiting");
+		g_running = 0;
+	}
 }
 
 static void on_disconnected(masque_bind_t *b, void *ud) {
@@ -232,10 +257,11 @@ int main(int argc, char **argv) {
 			break;
 		}
 
-		if (g_surface_id == 0) {
-			g_surface_id = masque_bind_surface_id(bind);
-			if (g_surface_id) {
-				log_info("countdown: surface %u ready", g_surface_id);
+		if (g_surface_count == 0) {
+			uint16_t sid = masque_bind_surface_id(bind);
+			if (sid) {
+				add_surface(sid);
+				log_info("countdown: surface %u ready", sid);
 				push_display();
 			}
 		}
