@@ -282,6 +282,7 @@ int masqued_handle_register(masqued_t *m, int handle,
 		surf->face_handle = f->face_handle;
 		surf->state = SURFACE_WAITING_READY;
 		f->ref_count++;
+		f->kill_deadline = 0;
 		log_info("REGISTER: session %u surface %u reusing FACE '%s' (ref_count=%u)",
 		         s->id, surf->id, face_type, f->ref_count);
 		return resolve_and_send_surface(m, surf, f);
