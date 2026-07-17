@@ -122,6 +122,18 @@ To switch a surface to a different blueprint:
 
 Don't close old first — it may trigger LAST_SURFACE. Register new, then close old.
 
+**Preferred:** Use `masque_bind_reload()` which does both atomically and
+suppresses LAST_SURFACE and FACE_CRASHED callbacks during the transition:
+
+```c
+masque_bind_reload(b, new_bp_text);
+```
+
+Without the reload helper, apps must track a `g_reloading` flag and
+suppress `on_last_surface` / `on_face_crashed` during the transition.
+This is a common source of crashes — the old surface's LAST_SURFACE
+arrives before the new surface is ready, causing premature exit.
+
 ## Cross-App Communication (Phase 3)
 
 Masqued-relayed. Apps talk to each other through masqued.
@@ -168,6 +180,7 @@ int masque_bind_quit(masque_bind_t *b);
 
 /* Surface management */
 int      masque_bind_close_surface(masque_bind_t *b, uint16_t surface_id);
+int      masque_bind_reload(masque_bind_t *b, const char *bp_text);
 int      masque_bind_set_surface(masque_bind_t *b, uint16_t surface_id);
 uint32_t masque_bind_surface_count(const masque_bind_t *b);
 uint16_t masque_bind_surface_at(const masque_bind_t *b, int index);
@@ -182,10 +195,9 @@ int masque_bind_on_ack(masque_bind_t *b, masque_ack_fn fn, void *ud);
 int masque_bind_on_state(masque_bind_t *b, masque_state_fn fn, void *ud);
 int masque_bind_on_crossapp(masque_bind_t *b, masque_signal_fn fn, void *ud);
 
-/* Send */
-int masque_bind_send_var(masque_bind_t *b, const char *name, uint8_t type, const void *val);
-int masque_bind_send_var_to(masque_bind_t *b, uint16_t surface_id, ...);
-int masque_bind_send_signal(masque_bind_t *b, const char *name, uint8_t type, const void *val);
+/* Send — all require explicit surface_id */
+int masque_bind_send_var_to(masque_bind_t *b, uint16_t surface_id, const char *name, uint8_t type, const void *val);
+int masque_bind_send_signal_to(masque_bind_t *b, uint16_t surface_id, const char *name, uint8_t type, const void *val);
 
 /* Cross-app */
 int masque_bind_declare_exposed(masque_bind_t *b, const char *var_name);

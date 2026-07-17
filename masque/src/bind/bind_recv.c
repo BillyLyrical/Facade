@@ -185,6 +185,7 @@ int bind_recv_one(masque_bind_t *b, ipc_client_t *src) {
 			break;
 
 		case CMD_OK_SURFACE: {
+			b->reloading = 0;
 			bind_surface_t *existing = bind_surface_find(b, wire_surface);
 			if (existing && existing->face_conn) {
 				uint16_t uri_len = bind_unpack_u16(payload);
@@ -219,6 +220,10 @@ int bind_recv_one(masque_bind_t *b, ipc_client_t *src) {
 		}
 
 		case CMD_FACE_CRASHED:
+			if (b->reloading) {
+				log_info("bind: FACE disconnected during reload, ignoring");
+				break;
+			}
 			b->state = BIND_DEAD;
 			if (b->on_face_crashed)
 				b->on_face_crashed(b, b->face_crashed_ud);
@@ -252,6 +257,10 @@ int bind_recv_one(masque_bind_t *b, ipc_client_t *src) {
 			if (payload_len >= 4)
 				running = bind_unpack_u32(payload);
 			log_info("bind: LAST_SURFACE surface=%u running=%u", wire_surface, running);
+			if (b->reloading) {
+				log_info("bind: LAST_SURFACE during reload, ignoring");
+				break;
+			}
 			if (b->on_last_surface)
 				b->on_last_surface(b, (uint16_t)wire_surface, running, b->last_surface_ud);
 			break;

@@ -78,6 +78,9 @@ struct masque_face_client {
 	face_close_fn  on_close;    void *close_ud;
 	void           (*on_close_ack)(uint16_t surface_id, void *ud);
 	void           *close_ack_ud;
+
+	/* Startup helper — set by on_done during tree parse */
+	int tree_received;
 };
 
 /* Pack/unpack */

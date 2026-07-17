@@ -1,8 +1,4 @@
 
-test files
-uint8_cmd
-
-
 ## What's broken
 
 ### countdown2.masque (2-window mode) — veneer crashes
@@ -13,16 +9,10 @@ uint8_cmd
 
 ### countdown toggle 2→1 — veneer crashes on respawn
 
-**Symptom:** Toggle from 2-window to 1-window: countdown closes surface, registers `countdown.masque`, masqued spawns new veneer, veneer crashes receiving single-window tree.
-
-**Likely same root cause** as above — veneer startup race with `on_done` / `rebuild_tree`.
+**FIXED:** Added `g_reloading` flag to countdown — `on_face_crashed` and `on_last_surface` now ignore disconnects during blueprint reload.
 
 ### Title not showing in "Countdown Log" (2-window mode)
 
-**Symptom:** In `countdown2.masque`, the "Countdown Log" window has `Title[ text(Var[bind("count") default("100")]) ]` but the count never appears.
-
-**Likely cause:** `push_display()` sends vars only to `active_surface_idx` (first surface). Vars for `count` and `status` never reach the second surface.
-
-**Fix:** Use `masque_bind_send_var_string_to(surface_id, ...)` to send vars to each surface explicitly.
+**FIXED:** `push_display()` already uses `masque_bind_send_var_string_to()` for all surfaces (from the footgun fix).
 
 

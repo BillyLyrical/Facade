@@ -47,12 +47,32 @@ Two IPC channels:
 7. masque_face_on_var(f, on_var, ud)
 8. masque_face_on_signal(f, on_signal, ud)
 9. masque_face_on_config(f, on_config, ud)
-10. [event loop: masque_face_drain()]
-11. masque_face_disconnect()
+10. masque_face_wait_for_tree(f, timeout_ms)  /* recommended for startup */
+11. [event loop: masque_face_drain()]
+12. masque_face_disconnect()
 ```
 
 Key: register callbacks **before** calling `hello()`. The tree arrives
 as a stream of `on_widget` + `on_prop` callbacks, then `on_done`.
+
+### Startup: use masque_face_wait_for_tree()
+
+**Do NOT hand-roll the startup wait loop.** There are timing subtleties
+between `on_done`, idle callbacks (e.g. `g_idle_add`), and the main event
+loop (`gtk_main`) that cause crashes when done incorrectly. The helper
+handles this correctly:
+
+```c
+int got_tree = masque_face_wait_for_tree(f, 2000);
+if (got_tree <= 0) {
+    log_error("no tree received");
+    masque_face_disconnect(f);
+    return 1;
+}
+/* Safe to build widgets now */
+build_widgets(f);
+masque_face_ready(f, surface_id);
+```
 
 ## Building the Widget Tree
 

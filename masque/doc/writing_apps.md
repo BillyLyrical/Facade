@@ -176,12 +176,12 @@ callbacks:
 ```c
 masque_bind_on_signal(b, "increment", on_signal, NULL);
 
-void on_signal(masque_bind_t *b, const char *name,
+void on_signal(masque_bind_t *b, uint16_t surface_id, const char *name,
                uint8_t type, const void *val,
                uint16_t val_len, void *ud) {
     if (strcmp(name, "increment") == 0) {
         count++;
-        masque_bind_send_var_int(b, "count", count);
+        masque_bind_send_var_int_to(b, surface_id, "count", count);
     }
 }
 ```
@@ -192,12 +192,21 @@ vars are the runtime communication.
 
 ## Sending Data to the Facade
 
+All send functions require an explicit surface_id. This prevents silent
+data loss when an app has multiple windows:
+
 ```c
-masque_bind_send_var_string(b, "label", "Hello");
-masque_bind_send_var_int(b, "count", 42);
-masque_bind_send_var_float(b, "ratio", 3.14);
-masque_bind_send_var_bool(b, "enabled", 1);
+masque_bind_send_var_string_to(b, surface_id, "label", "Hello");
+masque_bind_send_var_int_to(b, surface_id, "count", 42);
+masque_bind_send_var_float_to(b, surface_id, "ratio", 3.14);
+masque_bind_send_var_bool_to(b, surface_id, "enabled", 1);
 ```
+
+**Why surface_id is required:** Old versions of the API had implicit
+functions (`masque_bind_send_var_string`) that routed to a hidden
+"active surface". This was a footgun — a single-window app that later
+added a second window would silently lose var updates on the new window.
+Always pass surface_id explicitly.
 
 Variables update bound properties. When you push `var_int("count", 5)`,
 every widget with `Var[ bind("count") ]` updates its display. You do not
@@ -300,7 +309,7 @@ The facade rebuilds the dropdown with the new options.
 
 ```
 # Sending: update a label
-masque_bind_send_var_string(b, "status", "Loading...");
+masque_bind_send_var_string_to(b, surface_id, "status", "Loading...");
 
 # Receiving: user typed in search box
 masque_bind_on_var(b, "query", on_query, NULL);
@@ -311,7 +320,7 @@ masque_bind_on_var(b, "query", on_query, NULL);
 ```c
 masque_bind_on_var(b, "query", on_query, NULL);
 
-void on_query(masque_bind_t *b, const char *name,
+void on_query(masque_bind_t *b, uint16_t surface_id, const char *name,
               uint8_t type, const void *val,
               uint16_t val_len, void *ud) {
     /* val is a string — the user typed something */
@@ -380,6 +389,25 @@ equivalent), your app must decide:
 If you don't respond within 5 seconds, masqued sends `CLOSE_ACK`
 anyway and the face exits. This prevents zombie processes when the app
 hangs.
+
+### Reloading a blueprint
+
+To switch your app's UI to a different blueprint at runtime, use
+`masque_bind_reload()`. It closes all current surfaces, registers the
+new blueprint, and suppresses `on_last_surface` / `on_face_crashed`
+callbacks during the transition:
+
+```c
+char *bp_text = read_file("countdown2.blueprint");
+masque_bind_reload(b, bp_text);
+free(bp_text);
+```
+
+**Why not close + register manually?** Closing old surfaces sends
+`LAST_SURFACE` callbacks before the new surface arrives. Without the
+reload helper, apps must track a `g_reloading` flag and suppress these
+callbacks. Getting this wrong causes the app to exit mid-transition —
+a common and hard-to-debug crash.
 
 ### Face responsibilities
 
@@ -596,16 +624,17 @@ For masqued itself, logs are already at debug level (see
 #include <string.h>
 
 static int count = 0;
+static uint16_t g_surface_id = 0;
 
-void on_signal(masque_bind_t *b, const char *name,
+void on_signal(masque_bind_t *b, uint16_t surface_id, const char *name,
                uint8_t type, const void *val,
                uint16_t val_len, void *ud) {
     if (strcmp(name, "increment") == 0) {
         count++;
-        masque_bind_send_var_int(b, "count", count);
+        masque_bind_send_var_int_to(b, surface_id, "count", count);
     } else if (strcmp(name, "reset") == 0) {
         count = 0;
-        masque_bind_send_var_int(b, "count", count);
+        masque_bind_send_var_int_to(b, surface_id, "count", count);
     }
 }
 
@@ -617,11 +646,15 @@ int main(void) {
     masque_bind_on_signal(b, "reset", on_signal, NULL);
 
     masque_bind_hello(b, "counter", 0);
-    masque_bind_register(b, "counter.masque", NULL);
+    masque_bind_register(b, "counter.masque");
 
     while (1) {
         int rc = masque_bind_poll(b, 100);
         if (rc < 0) break;
+
+        if (g_surface_id == 0) {
+            g_surface_id = masque_bind_surface_id(b);
+        }
     }
 
     masque_bind_disconnect(b);
@@ -711,7 +744,7 @@ value in your signal handler:
 ```c
 static char g_search[256] = "";
 
-void on_signal(masque_bind_t *b, const char *name,
+void on_signal(masque_bind_t *b, uint16_t surface_id, const char *name,
                uint8_t type, const void *val,
                uint16_t val_len, void *ud) {
     if (strcmp(name, "search") == 0 && val && type == TAG_STRING) {
@@ -744,7 +777,7 @@ CAPTURE("email", g_email);
 ComboBoxes accept a comma-separated string of options:
 
 ```c
-masque_bind_send_var_string(b, "my_combo", "option1,option2,option3");
+masque_bind_send_var_string_to(b, surface_id, "my_combo", "option1,option2,option3");
 ```
 
 The facade renders these as a dropdown. When the user selects one,

@@ -40,6 +40,7 @@ MASQUE_API int masque_bind_hello(masque_bind_t *b, const char *app_name, int is_
 MASQUE_API int masque_bind_register(masque_bind_t *b, const char *bp_name_or_text);
 MASQUE_API int masque_bind_close_surface(masque_bind_t *b, uint16_t surface_id);
 MASQUE_API int masque_bind_quit(masque_bind_t *b);
+MASQUE_API int masque_bind_reload(masque_bind_t *b, const char *bp_text);
 
 /* --- Cross-app communication --- */
 MASQUE_API int masque_bind_declare_exposed(masque_bind_t *b, const char *var_name);

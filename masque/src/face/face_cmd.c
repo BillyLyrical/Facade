@@ -109,6 +109,8 @@ static void dispatch_surface(masque_face_conn_t *f, uint8_t cmd,
 		if (f->on_done)
 			f->on_done(surface_id, f->done_ud);
 
+		f->tree_received = 1;
+
 		log_debug("face: surface %u ready (%u bytes tree, style=%s)",
 		          surface_id, tree_len,
 		          has_style ? "yes" : "no");

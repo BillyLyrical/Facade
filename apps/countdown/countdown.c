@@ -23,6 +23,7 @@ static int g_count = 100;
 static int g_timer_active = 0;
 static char g_status[64] = "Ready";
 static int g_two_window = 0;
+static int g_reloading = 0;
 static const char *g_masque_home = NULL;
 
 static void sighandler(int sig) { (void)sig; g_running = 0; }
@@ -94,6 +95,7 @@ static void reload_blueprint(void) {
 	}
 
 	/* Close all old surfaces */
+	g_reloading = 1;
 	for (int i = 0; i < g_surface_count; i++) {
 		masque_bind_close_surface(bind, g_surfaces[i]);
 		log_info("countdown: closed old surface %u", g_surfaces[i]);
@@ -148,6 +150,10 @@ static void on_signal(masque_bind_t *b, uint16_t surface_id, const char *name,
 
 static void on_face_crashed(masque_bind_t *b, void *ud) {
 	(void)b; (void)ud;
+	if (g_reloading) {
+		log_info("countdown: face disconnected during reload, ignoring");
+		return;
+	}
 	log_error("countdown: face crashed");
 	g_running = 0;
 }
@@ -160,6 +166,10 @@ static void on_last_surface(masque_bind_t *b, uint16_t surface_id,
 		return;
 	}
 	remove_surface(surface_id);
+	if (g_reloading) {
+		log_info("countdown: surface %u closed during reload (%u remaining)", surface_id, g_surface_count);
+		return;
+	}
 	if (g_surface_count == 0) {
 		log_info("countdown: all surfaces closed, exiting");
 		g_running = 0;
@@ -261,6 +271,7 @@ int main(int argc, char **argv) {
 			uint16_t sid = masque_bind_surface_id(bind);
 			if (sid) {
 				add_surface(sid);
+				g_reloading = 0;
 				log_info("countdown: surface %u ready", sid);
 				push_display();
 			}

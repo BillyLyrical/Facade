@@ -112,6 +112,17 @@ MASQUE_API int masque_face_app_fd(masque_face_conn_t *f);
 MASQUE_API int masque_face_poll(masque_face_conn_t *f, int timeout_ms);
 MASQUE_API int masque_face_drain(masque_face_conn_t *f);
 
+/* --- Startup helper --- */
+/* Wait for the first tree from masqued after FACE_HELLO.
+ * Calls drain_cmd internally. Returns >0 if a tree arrived,
+ * 0 on timeout, <0 on error/disconnect.
+ *
+ * WARNING: Do NOT hand-roll the startup wait loop yourself.
+ * The on_done callback fires during drain, and there are timing
+ * subtleties between on_done, g_idle_add, and gtk_main that cause
+ * subtle crashes. Use this helper instead. */
+MASQUE_API int masque_face_wait_for_tree(masque_face_conn_t *f, int timeout_ms);
+
 /* --- Binding introspection --- */
 typedef struct face_binding face_binding_t;
 MASQUE_API uint32_t        face_binding_count(const masque_face_conn_t *f, uint16_t surface_id);

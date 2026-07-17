@@ -520,6 +520,24 @@ int masque_face_drain(masque_face_conn_t *f) {
 	return count;
 }
 
+int masque_face_wait_for_tree(masque_face_conn_t *f, int timeout_ms) {
+	if (!f) return MASQUE_FACE_ERR_CONN;
+
+	f->tree_received = 0;
+	int elapsed = 0;
+	int step = 10;
+
+	while (elapsed < timeout_ms) {
+		int n = masque_face_drain(f);
+		if (n < 0) return n;
+		if (f->tree_received) return 1;
+		poll(NULL, 0, step);
+		elapsed += step;
+	}
+
+	return 0;
+}
+
 /* --- Binding introspection --- */
 
 uint32_t face_binding_count(const masque_face_conn_t *f, uint16_t surface_id) {

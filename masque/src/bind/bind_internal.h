@@ -89,6 +89,9 @@ struct masque_bind {
 	bind_surface_t surfaces[BIND_MAX_SURFACES];
 	int surface_count;
 	int active_surface_idx;  /* index into surfaces[], -1 = none */
+
+	/* Reload guard — suppresses face_crashed and last_surface during reload */
+	int reloading;
 };
 
 /* --- Pack/unpack (bind.c) --- */

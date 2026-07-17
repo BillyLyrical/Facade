@@ -390,6 +390,25 @@ int masque_bind_close_surface(masque_bind_t *b, uint16_t surface_id) {
 	return rc == 0 ? 0 : MASQUE_BIND_ERR_SEND;
 }
 
+int masque_bind_reload(masque_bind_t *b, const char *bp_text) {
+	if (!b || !b->conn || !bp_text) return MASQUE_BIND_ERR_CONN;
+
+	/* Suppress last_surface and face_crashed during the transition.
+	 * Apps using reload() should NOT call close_surface + register manually.
+	 * The reload flag is cleared when the new surface arrives. */
+	b->reloading = 1;
+
+	/* Close all current surfaces */
+	for (int i = 0; i < b->surface_count; i++) {
+		uint16_t sid = b->surfaces[i].surface_id;
+		masque_bind_close_surface(b, sid);
+		log_info("bind: reload closed surface %u", sid);
+	}
+
+	/* Register the new blueprint */
+	return masque_bind_register(b, bp_text);
+}
+
 int masque_bind_set_surface(masque_bind_t *b, uint16_t surface_id) {
 	if (!b) return MASQUE_BIND_ERR_CONN;
 
