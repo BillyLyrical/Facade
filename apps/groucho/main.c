@@ -80,7 +80,7 @@ static struct timeval g_status_time = {0, 0};
 
 static void status(masque_bind_t *b, const char *msg) {
 	if (g_surface_id) {
-		masque_bind_send_var_string(b, "status", msg);
+		masque_bind_send_var_string_to(b, g_surface_id, "status", msg);
 		gettimeofday(&g_status_time, NULL);
 	}
 }
@@ -92,7 +92,7 @@ static void status_check_expire(masque_bind_t *b) {
 	long elapsed = (now.tv_sec - g_status_time.tv_sec) * 1000
 	             + (now.tv_usec - g_status_time.tv_usec) / 1000;
 	if (elapsed >= 5000) {
-		masque_bind_send_var_string(b, "status", "");
+		masque_bind_send_var_string_to(b, g_surface_id, "status", "");
 		g_status_time.tv_sec = 0;
 	}
 }
@@ -112,7 +112,7 @@ static void handle_state_blueprints(const uint8_t *payload, uint16_t len) {
 		if (w > 0 && pos + w < (int)sizeof(options)) pos += w;
 	}
 	if (pos > 0) options[--pos] = '\0';
-	if (g_surface_id && bind) masque_bind_send_var_string(bind, "bp_select", options);
+	if (g_surface_id && bind) masque_bind_send_var_string_to(bind, g_surface_id, "bp_select", options);
 }
 
 static void handle_state_facades(const uint8_t *payload, uint16_t len) {
@@ -130,8 +130,8 @@ static void handle_state_facades(const uint8_t *payload, uint16_t len) {
 	}
 	if (pos > 0) options[--pos] = '\0';
 	if (g_surface_id && bind) {
-		masque_bind_send_var_string(bind, "fac_select", options);
-		masque_bind_send_var_string(bind, "fac_list", options);
+		masque_bind_send_var_string_to(bind, g_surface_id, "fac_select", options);
+		masque_bind_send_var_string_to(bind, g_surface_id, "fac_list", options);
 	}
 }
 
@@ -149,7 +149,7 @@ static void handle_state_logics(const uint8_t *payload, uint16_t len) {
 		if (w > 0 && pos + w < (int)sizeof(options)) pos += w;
 	}
 	if (pos > 0) options[--pos] = '\0';
-	if (g_surface_id && bind) masque_bind_send_var_string(bind, "logic_select", options);
+	if (g_surface_id && bind) masque_bind_send_var_string_to(bind, g_surface_id, "logic_select", options);
 }
 
 static void handle_state_languages(const uint8_t *payload, uint16_t len) {
@@ -164,8 +164,8 @@ static void handle_state_languages(const uint8_t *payload, uint16_t len) {
 	}
 	if (pos > 0) options[--pos] = '\0';
 	if (g_surface_id && bind) {
-		masque_bind_send_var_string(bind, "i18n_lang_select", options);
-		masque_bind_send_var_string(bind, "i18n_lang_select2", options);
+		masque_bind_send_var_string_to(bind, g_surface_id, "i18n_lang_select", options);
+		masque_bind_send_var_string_to(bind, g_surface_id, "i18n_lang_select2", options);
 	}
 }
 
@@ -185,7 +185,7 @@ static void handle_state_translations(const uint8_t *payload, uint16_t len) {
 		if (w > 0 && pos + w < (int)sizeof(options)) pos += w;
 	}
 	if (pos > 0) options[--pos] = '\0';
-	if (g_surface_id && bind) masque_bind_send_var_string(bind, "trans_list", options);
+	if (g_surface_id && bind) masque_bind_send_var_string_to(bind, g_surface_id, "trans_list", options);
 }
 
 static void on_state(masque_bind_t *b, uint8_t cmd,
@@ -265,13 +265,13 @@ static void on_signal(masque_bind_t *b, uint16_t surface_id, const char *name,
 	if (strcmp(name, "i18n_lang_select") == 0 && val && type == TAG_STRING) {
 		int n = val_len < (int)sizeof(g_i18n_lang) - 1 ? val_len : (int)sizeof(g_i18n_lang) - 1;
 		memcpy(g_i18n_lang, val, n); g_i18n_lang[n] = '\0';
-		if (g_surface_id && bind) masque_bind_send_var_string(bind, "i18n_lang", g_i18n_lang);
+		if (g_surface_id && bind) masque_bind_send_var_string_to(bind, g_surface_id, "i18n_lang", g_i18n_lang);
 		return;
 	}
 	if (strcmp(name, "i18n_lang_select2") == 0 && val && type == TAG_STRING) {
 		int n = val_len < (int)sizeof(g_i18n_lang) - 1 ? val_len : (int)sizeof(g_i18n_lang) - 1;
 		memcpy(g_i18n_lang, val, n); g_i18n_lang[n] = '\0';
-		if (g_surface_id && bind) masque_bind_send_var_string(bind, "i18n_lang", g_i18n_lang);
+		if (g_surface_id && bind) masque_bind_send_var_string_to(bind, g_surface_id, "i18n_lang", g_i18n_lang);
 		return;
 	}
 

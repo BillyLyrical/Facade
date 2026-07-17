@@ -380,7 +380,8 @@ static PyObject *MasqueBind_send_signal_string(MasqueBind *self, PyObject *args)
  const char *name, *val;
  if (!PyArg_ParseTuple(args, "sz", &name, &val))
   return NULL;
- int rc = masque_bind_send_signal_string(self->bind, name, val);
+ uint16_t sid = masque_bind_surface_id(self->bind);
+ int rc = masque_bind_send_signal_string_to(self->bind, sid, name, val);
  if (rc != 0) {
   PyErr_Format(PyExc_RuntimeError, "send_signal_string failed: %s", masque_bind_error_string(rc));
   return NULL;
@@ -394,7 +395,8 @@ static PyObject *MasqueBind_send_signal_int(MasqueBind *self, PyObject *args) {
  if (!PyArg_ParseTuple(args, "sl", &name, &val))
   return NULL;
  int32_t v = (int32_t)val;
- int rc = masque_bind_send_signal(self->bind, name, TAG_INT, &v);
+ uint16_t sid = masque_bind_surface_id(self->bind);
+ int rc = masque_bind_send_signal_int_to(self->bind, sid, name, v);
  if (rc != 0) {
   PyErr_Format(PyExc_RuntimeError, "send_signal_int failed: %s", masque_bind_error_string(rc));
   return NULL;
@@ -407,7 +409,8 @@ static PyObject *MasqueBind_send_signal_float(MasqueBind *self, PyObject *args) 
  double val;
  if (!PyArg_ParseTuple(args, "sd", &name, &val))
   return NULL;
- int rc = masque_bind_send_signal(self->bind, name, TAG_FLOAT, &val);
+ uint16_t sid = masque_bind_surface_id(self->bind);
+ int rc = masque_bind_send_signal_float_to(self->bind, sid, name, val);
  if (rc != 0) {
   PyErr_Format(PyExc_RuntimeError, "send_signal_float failed: %s", masque_bind_error_string(rc));
   return NULL;
@@ -419,7 +422,8 @@ static PyObject *MasqueBind_send_signal_none(MasqueBind *self, PyObject *args) {
  const char *name;
  if (!PyArg_ParseTuple(args, "s", &name))
   return NULL;
- int rc = masque_bind_send_signal_none(self->bind, name);
+ uint16_t sid = masque_bind_surface_id(self->bind);
+ int rc = masque_bind_send_signal_none_to(self->bind, sid, name);
  if (rc != 0) {
   PyErr_Format(PyExc_RuntimeError, "send_signal_none failed: %s", masque_bind_error_string(rc));
   return NULL;
@@ -431,7 +435,8 @@ static PyObject *MasqueBind_send_var_string(MasqueBind *self, PyObject *args) {
  const char *name, *val;
  if (!PyArg_ParseTuple(args, "sz", &name, &val))
   return NULL;
- int rc = masque_bind_send_var_string(self->bind, name, val);
+ uint16_t sid = masque_bind_surface_id(self->bind);
+ int rc = masque_bind_send_var_string_to(self->bind, sid, name, val);
  if (rc != 0) {
   PyErr_Format(PyExc_RuntimeError, "send_var_string failed: %s", masque_bind_error_string(rc));
   return NULL;
@@ -445,7 +450,8 @@ static PyObject *MasqueBind_send_var_int(MasqueBind *self, PyObject *args) {
  if (!PyArg_ParseTuple(args, "sl", &name, &val))
   return NULL;
  int32_t v = (int32_t)val;
- int rc = masque_bind_send_var(self->bind, name, TAG_INT, &v);
+ uint16_t sid = masque_bind_surface_id(self->bind);
+ int rc = masque_bind_send_var_int_to(self->bind, sid, name, v);
  if (rc != 0) {
   PyErr_Format(PyExc_RuntimeError, "send_var_int failed: %s", masque_bind_error_string(rc));
   return NULL;
@@ -458,7 +464,8 @@ static PyObject *MasqueBind_send_var_float(MasqueBind *self, PyObject *args) {
  double val;
  if (!PyArg_ParseTuple(args, "sd", &name, &val))
   return NULL;
- int rc = masque_bind_send_var(self->bind, name, TAG_FLOAT, &val);
+ uint16_t sid = masque_bind_surface_id(self->bind);
+ int rc = masque_bind_send_var_float_to(self->bind, sid, name, val);
  if (rc != 0) {
   PyErr_Format(PyExc_RuntimeError, "send_var_float failed: %s", masque_bind_error_string(rc));
   return NULL;
@@ -472,7 +479,8 @@ static PyObject *MasqueBind_send_var_bool(MasqueBind *self, PyObject *args) {
  if (!PyArg_ParseTuple(args, "sO", &name, &val))
   return NULL;
  int b = PyObject_IsTrue(val);
- int rc = masque_bind_send_var_bool(self->bind, name, b);
+ uint16_t sid = masque_bind_surface_id(self->bind);
+ int rc = masque_bind_send_var_bool_to(self->bind, sid, name, b);
  if (rc != 0) {
   PyErr_Format(PyExc_RuntimeError, "send_var_bool failed: %s", masque_bind_error_string(rc));
   return NULL;

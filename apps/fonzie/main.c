@@ -208,7 +208,7 @@ static void do_font_scan(void) {
         /* Store options for index→name lookup */
         snprintf(g_font_options[t], sizeof(g_font_options[t]), "%s", opts);
         if (g_surface_id && bind)
-            masque_bind_send_var_string(bind, vname, opts);
+            masque_bind_send_var_string_to(bind, g_surface_id, vname, opts);
     }
 
     font_list_free(list);
@@ -252,7 +252,7 @@ static void send_dlg_options(void) {
 	}
 	filtered[pos] = '\0';
 	log_info("fonzie: dlg_combo send %d bytes, picking=%d", pos, g_picking_type);
-	masque_bind_send_var_string(bind, "dlg_combo", filtered);
+	masque_bind_send_var_string_to(bind, g_surface_id, "dlg_combo", filtered);
 }
 
 static void apply_font_filter(void) {
@@ -280,7 +280,7 @@ static void apply_font_filter(void) {
 		filtered[pos] = '\0';
 		char vname[64];
 		snprintf(vname, sizeof(vname), "font_%s", FONT_TYPES[t]);
-		masque_bind_send_var_string(bind, vname, filtered);
+		masque_bind_send_var_string_to(bind, g_surface_id, vname, filtered);
 	}
 }
 
@@ -436,7 +436,7 @@ static void preview_render(const char *font_family, const char *font_style) {
 	struct stat st;
 	if (stat(path, &st) == 0 && st.st_size > 0) {
 		if (g_surface_id && bind)
-			masque_bind_send_var_string(bind, "dlg_preview_img", path);
+			masque_bind_send_var_string_to(bind, g_surface_id, "dlg_preview_img", path);
 		return;
 	}
 
@@ -488,7 +488,7 @@ static void preview_render(const char *font_family, const char *font_style) {
 	DestroyMagickWand(wand);
 
 	if (g_surface_id && bind)
-		masque_bind_send_var_string(bind, "dlg_preview_img", path);
+		masque_bind_send_var_string_to(bind, g_surface_id, "dlg_preview_img", path);
 }
 
 static void preview_parse_and_render(const char *label) {
@@ -514,7 +514,7 @@ static void preview_parse_and_render(const char *label) {
 	}
 	preview_render(family, style);
 	if (g_surface_id && bind)
-		masque_bind_send_var_string(bind, "dlg_preview_name", label);
+		masque_bind_send_var_string_to(bind, g_surface_id, "dlg_preview_name", label);
 }
 
 static void preview_clear_cache(void) {
@@ -558,7 +558,7 @@ static void load_font_dirs(void) {
 		size_t olen = strlen(opts);
 		if (olen > 0 && opts[olen-1] == ',') opts[olen-1] = '\0';
 		if (g_surface_id && bind)
-			masque_bind_send_var_string(bind, "font_dir_list", opts);
+			masque_bind_send_var_string_to(bind, g_surface_id, "font_dir_list", opts);
 	}
 }
 
@@ -713,12 +713,12 @@ static void on_signal(masque_bind_t *b, uint16_t surface_id, const char *name,
 				char title[128];
 				snprintf(title, sizeof(title), "Select a %s font", FONT_TYPES[i]);
 				log_info("fonzie: sending picker_title...");
-				int rc1 = masque_bind_send_var_string(bind, "picker_title", title);
+				int rc1 = masque_bind_send_var_string_to(bind, g_surface_id, "picker_title", title);
 				log_info("fonzie: sending picker_current rc1=%d...", rc1);
-				int rc2 = masque_bind_send_var_string(bind, "picker_current",
+				int rc2 = masque_bind_send_var_string_to(bind, g_surface_id, "picker_current",
 					g_font_selections[i][0] ? g_font_selections[i] : "--");
 				log_info("fonzie: sending notebook_page rc2=%d...", rc2);
-				int rc3 = masque_bind_send_var_string(bind, "notebook_page", "1");
+				int rc3 = masque_bind_send_var_string_to(bind, g_surface_id, "notebook_page", "1");
 				log_info("fonzie: all done rc3=%d", rc3);
 			} else {
 				log_warn("fonzie: surface_id=%u bind=%p — skipping var sends",
@@ -758,7 +758,7 @@ static void on_signal(masque_bind_t *b, uint16_t surface_id, const char *name,
 			char vname[64];
 			snprintf(vname, sizeof(vname), "sel_%s", FONT_TYPES[g_picking_type]);
 			if (g_surface_id && bind)
-				masque_bind_send_var_string(bind, vname, g_font_selections[g_picking_type]);
+				masque_bind_send_var_string_to(bind, g_surface_id, vname, g_font_selections[g_picking_type]);
 
 			/* Update preview */
 			preview_parse_and_render(g_font_selections[g_picking_type]);
@@ -769,13 +769,13 @@ static void on_signal(masque_bind_t *b, uint16_t surface_id, const char *name,
 	/* Done picking — switch back to tab 0 */
 	if (strcmp(name, "pick_done") == 0) {
 		if (g_surface_id && bind) {
-			masque_bind_send_var_string(bind, "notebook_page", "0");
+			masque_bind_send_var_string_to(bind, g_surface_id, "notebook_page", "0");
 			if (g_picking_type >= 0) {
 				char msg[128];
 				snprintf(msg, sizeof(msg), "%s: %s", FONT_TYPES[g_picking_type],
 				         g_font_selections[g_picking_type][0] ?
 				         g_font_selections[g_picking_type] : "--");
-				masque_bind_send_var_string(bind, "status", msg);
+				masque_bind_send_var_string_to(bind, g_surface_id, "status", msg);
 			}
 		}
 		return;
@@ -794,8 +794,8 @@ static void on_signal(masque_bind_t *b, uint16_t surface_id, const char *name,
 			if (g_surface_id && bind) {
 				char vname[64];
 				snprintf(vname, sizeof(vname), "sel_%s", FONT_TYPES[g_picking_type]);
-				masque_bind_send_var_string(bind, vname, g_font_selections[g_picking_type]);
-				masque_bind_send_var_string(bind, "notebook_page", "0");
+				masque_bind_send_var_string_to(bind, g_surface_id, vname, g_font_selections[g_picking_type]);
+				masque_bind_send_var_string_to(bind, g_surface_id, "notebook_page", "0");
 			}
 		}
 		return;
@@ -804,25 +804,25 @@ static void on_signal(masque_bind_t *b, uint16_t surface_id, const char *name,
 	/* Button clicks */
 	if (strcmp(name, "font_dir_add") == 0) {
 		if (!*g_font_dir_add) {
-			if (g_surface_id && bind) masque_bind_send_var_string(b, "status", "Enter a directory path first");
+			if (g_surface_id && bind) masque_bind_send_var_string_to(b, g_surface_id, "status", "Enter a directory path first");
 			return;
 		}
 		save_font_dir(g_font_dir_add);
-		if (g_surface_id && bind) masque_bind_send_var_string(b, "status", "directory added — click Rescan");
+		if (g_surface_id && bind) masque_bind_send_var_string_to(b, g_surface_id, "status", "directory added — click Rescan");
 		g_font_dir_add[0] = '\0';
 	} else if (strcmp(name, "font_dir_remove") == 0) {
 		if (!*g_font_dir_selected) {
-			if (g_surface_id && bind) masque_bind_send_var_string(b, "status", "Select a directory first");
+			if (g_surface_id && bind) masque_bind_send_var_string_to(b, g_surface_id, "status", "Select a directory first");
 			return;
 		}
 		remove_font_dir(g_font_dir_selected);
 		g_font_dir_selected[0] = '\0';
-		if (g_surface_id && bind) masque_bind_send_var_string(b, "status", "directory removed");
+		if (g_surface_id && bind) masque_bind_send_var_string_to(b, g_surface_id, "status", "directory removed");
 	} else if (strcmp(name, "font_rescan") == 0) {
 		unlink(get_cache_path());
 		preview_clear_cache();
 		do_font_scan();
-		if (g_surface_id && bind) masque_bind_send_var_string(b, "status", "fonts rescanned");
+		if (g_surface_id && bind) masque_bind_send_var_string_to(b, g_surface_id, "status", "fonts rescanned");
 	} else if (strcmp(name, "font_apply") == 0) {
 		int saved = 0;
 		for (int i = 0; i < FONT_TYPE_COUNT; i++) {
@@ -834,11 +834,11 @@ static void on_signal(masque_bind_t *b, uint16_t surface_id, const char *name,
 		}
 		char msg[128];
 		snprintf(msg, sizeof(msg), "saved %d font assignment%s", saved, saved != 1 ? "s" : "");
-		if (g_surface_id && bind) masque_bind_send_var_string(b, "status", msg);
+		if (g_surface_id && bind) masque_bind_send_var_string_to(b, g_surface_id, "status", msg);
 	} else if (strcmp(name, "font_reset") == 0) {
 		if (g_surface_id && bind) {
 			masque_bind_cmd_query_fonts(bind);
-			masque_bind_send_var_string(b, "status", "loading from database...");
+			masque_bind_send_var_string_to(b, g_surface_id, "status", "loading from database...");
 		}
 	} else if (strcmp(name, "exit") == 0) {
 		g_running = 0;
@@ -888,7 +888,7 @@ static void handle_state_fonts(const uint8_t *payload, uint16_t len) {
 			char vname[64];
 			snprintf(vname, sizeof(vname), "sel_%s", FONT_TYPES[t]);
 			if (g_surface_id && bind)
-				masque_bind_send_var_string(bind, vname, g_font_selections[t]);
+				masque_bind_send_var_string_to(bind, g_surface_id, vname, g_font_selections[t]);
 
 			/* Render preview for first loaded font */
 			if (!preview_done && g_surface_id && bind && g_font_selections[t][0]) {
@@ -900,7 +900,7 @@ static void handle_state_fonts(const uint8_t *payload, uint16_t len) {
 	}
 
 	if (g_surface_id && bind)
-		masque_bind_send_var_string(bind, "status", "font assignments loaded");
+		masque_bind_send_var_string_to(bind, g_surface_id, "status", "font assignments loaded");
 }
 
 static void on_state(masque_bind_t *b, uint8_t cmd,

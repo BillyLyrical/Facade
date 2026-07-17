@@ -144,7 +144,7 @@ int main(void) {
 		"        Button[ text(\"count up\") onclick(\"inc\") ]\n";
 
 	log_info("registering blueprint...");
-	rc = masque_bind_register(b, bp, MOCK_BIN);
+	rc = masque_bind_register(b, bp);
 	log_info("register rc=%d", rc);
 
 	/* Set up callbacks */
@@ -162,8 +162,8 @@ int main(void) {
 
 	/* Send test signals */
 	log_info("sending test signals...");
-	masque_bind_send_signal_string(b, "hi", "hello from C app");
-	masque_bind_send_var_string(b, "greeting", "updated by C");
+	masque_bind_send_signal_string_to(b, masque_bind_surface_id(b), "hi", "hello from C app");
+	masque_bind_send_var_string_to(b, masque_bind_surface_id(b), "greeting", "updated by C");
 
 	/* Let things settle */
 	for (int i = 0; i < 20 && !timed_out; i++) {

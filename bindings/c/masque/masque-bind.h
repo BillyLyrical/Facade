@@ -14,8 +14,8 @@
 typedef struct masque_bind masque_bind_t;
 
 /* Callback types */
-typedef void (*masque_signal_fn)(masque_bind_t *b, const char *name,
-                                 uint8_t type, const void *val,
+typedef void (*masque_signal_fn)(masque_bind_t *b, uint16_t surface_id,
+                                 const char *name, uint8_t type, const void *val,
                                  uint16_t val_len, void *ud);
 typedef void (*masque_var_fn)(masque_bind_t *b, const char *name,
                                uint8_t type, const void *val,
@@ -52,22 +52,29 @@ MASQUE_API int masque_bind_on_disconnected(masque_bind_t *b,
 MASQUE_API int masque_bind_on_ack(masque_bind_t *b, masque_ack_fn fn, void *ud);
 MASQUE_API int masque_bind_on_state(masque_bind_t *b, masque_state_fn fn, void *ud);
 
-/* --- Send (after handoff, direct to FACE) --- */
-MASQUE_API int masque_bind_send_signal(masque_bind_t *b, const char *name,
-                            uint8_t type, const void *val);
-MASQUE_API int masque_bind_send_var(masque_bind_t *b, const char *name,
-                         uint8_t type, const void *val);
+/* --- Send to specific surface (after handoff, direct to FACE) --- */
+MASQUE_API int masque_bind_send_signal_to(masque_bind_t *b, uint16_t surface_id,
+                               const char *name, uint8_t type, const void *val);
+MASQUE_API int masque_bind_send_var_to(masque_bind_t *b, uint16_t surface_id,
+                            const char *name, uint8_t type, const void *val);
 
-/* Typed convenience wrappers */
-MASQUE_API int masque_bind_send_signal_string(masque_bind_t *b, const char *name, const char *val);
-MASQUE_API int masque_bind_send_signal_int(masque_bind_t *b, const char *name, int32_t val);
-MASQUE_API int masque_bind_send_signal_float(masque_bind_t *b, const char *name, double val);
-MASQUE_API int masque_bind_send_signal_none(masque_bind_t *b, const char *name);
-
-MASQUE_API int masque_bind_send_var_string(masque_bind_t *b, const char *name, const char *val);
-MASQUE_API int masque_bind_send_var_int(masque_bind_t *b, const char *name, int32_t val);
-MASQUE_API int masque_bind_send_var_float(masque_bind_t *b, const char *name, double val);
-MASQUE_API int masque_bind_send_var_bool(masque_bind_t *b, const char *name, int val);
+/* Typed convenience wrappers — specific surface */
+MASQUE_API int masque_bind_send_signal_string_to(masque_bind_t *b, uint16_t surface_id,
+                                      const char *name, const char *val);
+MASQUE_API int masque_bind_send_signal_int_to(masque_bind_t *b, uint16_t surface_id,
+                                    const char *name, int32_t val);
+MASQUE_API int masque_bind_send_signal_float_to(masque_bind_t *b, uint16_t surface_id,
+                                      const char *name, double val);
+MASQUE_API int masque_bind_send_signal_none_to(masque_bind_t *b, uint16_t surface_id,
+                                    const char *name);
+MASQUE_API int masque_bind_send_var_string_to(masque_bind_t *b, uint16_t surface_id,
+                                   const char *name, const char *val);
+MASQUE_API int masque_bind_send_var_int_to(masque_bind_t *b, uint16_t surface_id,
+                               const char *name, int32_t val);
+MASQUE_API int masque_bind_send_var_float_to(masque_bind_t *b, uint16_t surface_id,
+                                 const char *name, double val);
+MASQUE_API int masque_bind_send_var_bool_to(masque_bind_t *b, uint16_t surface_id,
+                                const char *name, int val);
 
 /* --- Admin commands (via BIND socket) --- */
 MASQUE_API int masque_bind_cmd_add_blueprint(masque_bind_t *b, const char *logic,

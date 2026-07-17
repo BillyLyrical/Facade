@@ -502,18 +502,7 @@ int masque_bind_on_state(masque_bind_t *b, masque_state_fn fn, void *ud) {
 	return 0;
 }
 
-/* --- Send (active surface) --- */
-
-int bind_send_to_face(masque_bind_t *b, uint8_t cmd,
-                      const char *name, uint8_t val_type, const void *val) {
-	if (!b || b->active_surface_idx < 0 || b->active_surface_idx >= b->surface_count)
-		return MASQUE_BIND_ERR_CONN;
-
-	bind_surface_t *s = &b->surfaces[b->active_surface_idx];
-	if (!s->face_conn) return MASQUE_BIND_ERR_CONN;
-
-	return bind_send_to_surface(b, s->surface_id, cmd, name, val_type, val);
-}
+/* --- Send to specific surface --- */
 
 int bind_send_to_surface(masque_bind_t *b, uint16_t surface_id,
                          uint8_t cmd, const char *name,
@@ -554,66 +543,47 @@ int masque_bind_send_var_to(masque_bind_t *b, uint16_t surface_id,
 	return bind_send_to_surface(b, surface_id, CMD_FACE_VAR, name, type, val);
 }
 
-int masque_bind_send_signal(masque_bind_t *b, const char *name,
-                             uint8_t type, const void *val) {
-	return bind_send_to_face(b, CMD_FACE_SIGNAL, name, type, val);
-}
-
-int masque_bind_send_var(masque_bind_t *b, const char *name,
-                         uint8_t type, const void *val) {
-	if (!b || b->active_surface_idx < 0 || b->active_surface_idx >= b->surface_count)
-		return MASQUE_BIND_ERR_CONN;
-
-	bind_surface_t *s = &b->surfaces[b->active_surface_idx];
-	bind_var_cache_update(s, name, type, val);
-	return bind_send_to_face(b, CMD_FACE_VAR, name, type, val);
-}
-
 /* --- Typed convenience wrappers --- */
 
-int masque_bind_send_signal_string(masque_bind_t *b, const char *name, const char *val) {
-	return masque_bind_send_signal(b, name, TAG_STRING, val);
-}
-
-int masque_bind_send_signal_int(masque_bind_t *b, const char *name, int32_t val) {
-	return masque_bind_send_signal(b, name, TAG_INT, &val);
-}
-
-int masque_bind_send_signal_float(masque_bind_t *b, const char *name, double val) {
-	return masque_bind_send_signal(b, name, TAG_FLOAT, &val);
-}
-
-int masque_bind_send_signal_none(masque_bind_t *b, const char *name) {
-	return masque_bind_send_signal(b, name, 0, NULL);
-}
-
-int masque_bind_send_var_string(masque_bind_t *b, const char *name, const char *val) {
-	return masque_bind_send_var(b, name, TAG_STRING, val);
-}
-
-int masque_bind_send_var_int(masque_bind_t *b, const char *name, int32_t val) {
-	return masque_bind_send_var(b, name, TAG_INT, &val);
-}
-
-int masque_bind_send_var_float(masque_bind_t *b, const char *name, double val) {
-	return masque_bind_send_var(b, name, TAG_FLOAT, &val);
-}
-
-int masque_bind_send_var_bool(masque_bind_t *b, const char *name, int val) {
-	uint8_t bv = val ? 1 : 0;
-	return masque_bind_send_var(b, name, TAG_BOOL, &bv);
-}
-
-/* --- Typed convenience wrappers — specific surface --- */
-
 int masque_bind_send_signal_string_to(masque_bind_t *b, uint16_t surface_id,
-                                      const char *name, const char *val) {
+                                       const char *name, const char *val) {
 	return masque_bind_send_signal_to(b, surface_id, name, TAG_STRING, val);
 }
 
+int masque_bind_send_signal_int_to(masque_bind_t *b, uint16_t surface_id,
+                                    const char *name, int32_t val) {
+	return masque_bind_send_signal_to(b, surface_id, name, TAG_INT, &val);
+}
+
+int masque_bind_send_signal_float_to(masque_bind_t *b, uint16_t surface_id,
+                                      const char *name, double val) {
+	return masque_bind_send_signal_to(b, surface_id, name, TAG_FLOAT, &val);
+}
+
+int masque_bind_send_signal_none_to(masque_bind_t *b, uint16_t surface_id,
+                                     const char *name) {
+	return masque_bind_send_signal_to(b, surface_id, name, 0, NULL);
+}
+
 int masque_bind_send_var_string_to(masque_bind_t *b, uint16_t surface_id,
-                                   const char *name, const char *val) {
+                                    const char *name, const char *val) {
 	return masque_bind_send_var_to(b, surface_id, name, TAG_STRING, val);
+}
+
+int masque_bind_send_var_int_to(masque_bind_t *b, uint16_t surface_id,
+                                 const char *name, int32_t val) {
+	return masque_bind_send_var_to(b, surface_id, name, TAG_INT, &val);
+}
+
+int masque_bind_send_var_float_to(masque_bind_t *b, uint16_t surface_id,
+                                   const char *name, double val) {
+	return masque_bind_send_var_to(b, surface_id, name, TAG_FLOAT, &val);
+}
+
+int masque_bind_send_var_bool_to(masque_bind_t *b, uint16_t surface_id,
+                                  const char *name, int val) {
+	uint8_t bv = val ? 1 : 0;
+	return masque_bind_send_var_to(b, surface_id, name, TAG_BOOL, &bv);
 }
 
 /* --- Shutdown request (for testing harness) --- */

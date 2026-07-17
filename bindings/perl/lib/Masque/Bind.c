@@ -518,7 +518,7 @@ XS_EUPXS(XS_Masque__Bind_send_signal_string)
 	int	RETVAL;
 	dXSTARG;
 #line 228 "lib/Masque/Bind.xs"
-        RETVAL = masque_bind_send_signal_string(BIND_PTR(self), name, val);
+        RETVAL = masque_bind_send_signal_string_to(BIND_PTR(self), masque_bind_surface_id(BIND_PTR(self)), name, val);
 #line 522 "lib/Masque/Bind.c"
 	XSprePUSH;
 	PUSHi((IV)RETVAL);
@@ -543,7 +543,7 @@ XS_EUPXS(XS_Masque__Bind_send_var_string)
 	int	RETVAL;
 	dXSTARG;
 #line 238 "lib/Masque/Bind.xs"
-        RETVAL = masque_bind_send_var_string(BIND_PTR(self), name, val);
+        RETVAL = masque_bind_send_var_string_to(BIND_PTR(self), masque_bind_surface_id(BIND_PTR(self)), name, val);
 #line 547 "lib/Masque/Bind.c"
 	XSprePUSH;
 	PUSHi((IV)RETVAL);
