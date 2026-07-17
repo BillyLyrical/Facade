@@ -19,7 +19,9 @@ static int parse_property(Parser *p, uint32_t node_idx) {
 
 	int32_t key = resolve_property(name_buf, len);
 	if (key == 0) {
-		parser_error(p, "unknown property");
+		static char errmsg[128];
+		snprintf(errmsg, sizeof(errmsg), "unknown property '%s'", name_buf);
+		parser_error(p, errmsg);
 		return 0;
 	}
 

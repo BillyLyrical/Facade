@@ -437,16 +437,19 @@ int main(int argc, char **argv) {
 	MasqueTree *tree = masque_parse(bp_text, NULL, &parse_err, &parse_line, &parse_col);
 	if (!tree) {
 		free(bp_text);
-		log_error("parse: %s at %d:%d", parse_err ? parse_err : "unknown",
-		          parse_line, parse_col);
+		fprintf(stderr, "PARSE ERROR %d:%d: %s\n", parse_line, parse_col,
+		        parse_err ? parse_err : "unknown");
 		return 1;
 	}
 
 	/* Validate */
 	MasqueErrorList errors = masque_validate(tree);
 	if (errors.count > 0) {
-		log_error("validate: %u errors, first at %d:%d", errors.count,
-		          errors.errors[0].line, errors.errors[0].col);
+		for (uint32_t i = 0; i < errors.count; i++) {
+			fprintf(stderr, "VALIDATE ERROR %d:%d: %s\n",
+			        errors.errors[i].line, errors.errors[i].col,
+			        errors.errors[i].msg);
+		}
 		masque_error_free(errors);
 		masque_tree_free(tree);
 		free(bp_text);
@@ -466,13 +469,12 @@ int main(int argc, char **argv) {
 			else
 				fprintf(stderr, "WARN: %s\n", warnings.errors[i].msg);
 		}
-		if (lint_only) {
-			masque_error_free(warnings);
-			masque_tree_free(tree);
-			return warnings.count > 0 ? 1 : 0;
-		}
 	}
 	masque_error_free(warnings);
+	if (lint_only) {
+		masque_tree_free(tree);
+		return warnings.count > 0 ? 1 : 0;
+	}
 
 	/* Translate: resolve @key references from .i18n files or Blueprint maps */
 	i18n_map_t i18n_map;
@@ -771,17 +773,49 @@ int main(int argc, char **argv) {
 						uint16_t plen = (uint16_t)evt->len;
 						if (plen >= WIRE_HEADER_SIZE) {
 							uint8_t msg_type = p[0];
+
+							if (msg_type == CMD_FACE_READY && !got_ready) {
+								got_ready = 1;
+								log_info("FACE_READY received");
+
+								/* If logic already registered, send OK_SURFACE now */
+								if (got_register) {
+									sq_buf_t msg = sq_begin(CMD_OK_SURFACE, 1, 1);
+									sq_append_str(&msg, facade_app_uri);
+									ipc_server_send(bind_srv, logic_handle, msg.data, msg.len);
+									free(msg.data);
+									log_info("OK_SURFACE sent (uri=%s)", facade_app_uri);
+								}
+							}
+						}
+					} else if (evt->type == IPC_EVENT_DISCONNECT) {
+						log_info("facade disconnected");
+					}
+					ipc_event_free(evt);
+				}
+			}
+
+			/* Process bind server events (logic connection) */
+			if (nfds > 1 && (fds[1].revents & POLLIN)) {
+				ipc_event_t *evt = ipc_server_read_event(bind_srv);
+				if (evt) {
+					if (evt->type == IPC_EVENT_CONNECT) {
+						logic_handle = evt->client_handle;
+						log_info("logic connected (handle=%d)", logic_handle);
+					} else if (evt->type == IPC_EVENT_MSG) {
+						const uint8_t *p = (const uint8_t *)evt->data;
+						uint16_t plen = (uint16_t)evt->len;
+						if (plen >= WIRE_HEADER_SIZE) {
+							uint8_t msg_type = p[0];
 							const uint8_t *payload = p + WIRE_HEADER_SIZE;
 							uint16_t payload_len = plen - WIRE_HEADER_SIZE;
 
 							if (msg_type == CMD_HELLO && !got_hello) {
-								/* Extract app name */
 								uint16_t off = 0;
 								char *name = read_str(payload, payload_len, &off);
 								log_info("HELLO: app='%s'", name ? name : "?");
 								free(name);
 
-								/* Send OK_GET_READY with session_id=1 */
 								sq_buf_t msg = sq_begin(CMD_OK_READY, 1, 0);
 								sq_append_u32(&msg, 1);
 								ipc_server_send(bind_srv, logic_handle, msg.data, msg.len);
@@ -789,14 +823,12 @@ int main(int argc, char **argv) {
 								got_hello = 1;
 								log_info("OK_GET_READY sent");
 							} else if (msg_type == CMD_REGISTER && got_hello && !got_register) {
-								/* Extract blueprint (ignore — we already have it) */
 								uint16_t off = 0;
 								char *bp = read_str(payload, payload_len, &off);
 								log_info("REGISTER: blueprint='%s'", bp ? bp : "(text)");
 								free(bp);
 								got_register = 1;
 
-								/* If facade already ready, send OK_SURFACE now */
 								if (got_ready) {
 									sq_buf_t msg = sq_begin(CMD_OK_SURFACE, 1, 1);
 									sq_append_str(&msg, facade_app_uri);
@@ -810,7 +842,6 @@ int main(int argc, char **argv) {
 						}
 					} else if (evt->type == IPC_EVENT_DISCONNECT) {
 						log_info("logic disconnected");
-						/* Don't break — logic may reconnect or we may still be running */
 					}
 					ipc_event_free(evt);
 				}

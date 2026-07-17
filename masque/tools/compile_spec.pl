@@ -7,6 +7,7 @@
 #         spec/properties.master
 # Writes: src/masqued/parse/opcodes.h
 #         src/masqued/parse/lookups.c
+#         src/masqued/parse/reverse_opcodes.h
 
 use strict;
 use warnings;
@@ -153,5 +154,44 @@ print $out "    return 0;\n}\n";
 
 close $out;
 print "Generated $lookups\n";
+
+# ------------------------------------------
+# Generate reverse_opcodes.h
+
+my $reverse = 'src/masqued/parse/reverse_opcodes.h';
+open $out, '>', $reverse or die "Cannot write $reverse: $!";
+print $out <<EOF;
+/* Automatically generated from spec — DO NOT EDIT */
+/* Regenerate: cd masque && perl tools/compile_spec.pl */
+#ifndef MASQUE_REVERSE_OPCODES_H
+#define MASQUE_REVERSE_OPCODES_H
+
+#include "opcodes.h"
+
+EOF
+
+# Widget reverse lookup
+print $out "static inline const char *widget_name(int32_t opcode) {\n";
+print $out "    switch (opcode) {\n";
+for my $w (sort { $a->{id} <=> $b->{id} } @widgets) {
+    printf $out "        case %-32s return \"%s\";\n",
+        uc("WIDGET_" . $w->{name}) . ":", $w->{name};
+}
+print $out "        default:                        return \"Unknown\";\n";
+print $out "    }\n}\n\n";
+
+# Property reverse lookup
+print $out "static inline const char *property_name(int32_t opcode) {\n";
+print $out "    switch (opcode) {\n";
+for my $p (sort { $a->{id} <=> $b->{id} } @properties) {
+    printf $out "        case %-32s return \"%s\";\n",
+        uc("PROP_" . $p->{name}) . ":", $p->{name};
+}
+print $out "        default:                        return \"unknown\";\n";
+print $out "    }\n}\n\n";
+
+print $out "#endif /* MASQUE_REVERSE_OPCODES_H */\n";
+close $out;
+print "Generated $reverse\n";
 
 exit 0;

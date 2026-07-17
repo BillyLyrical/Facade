@@ -19,6 +19,7 @@
 
 #include "opcodes.h"
 #include "allowed_props.h"
+#include "reverse_opcodes.h"
 
 MasqueErrorList masque_validate(const MasqueTree *tree) {
 	MasqueErrorList result = {NULL, 0};
@@ -31,10 +32,10 @@ MasqueErrorList masque_validate(const MasqueTree *tree) {
 	for (uint32_t i = 0; i < tree->prop_count; i++) {
 		const MasqueProperty *prop = &tree->props[i];
 		const MasqueNode *node = &tree->nodes[prop->node_idx];
-		/* Skip meta widgets (negative opcodes), WIDGET_END, and removed properties (opcode 0) */
+		/* Skip meta widgets (negative opcodes) and WIDGET_END */
 		if (node->opcode <= 0) continue;
-		if (prop->opcode == 0) continue;
-		if (!prop_allowed(node->opcode, prop->opcode)) {
+		/* Unknown property (opcode 0) — not a recognized property name */
+		if (prop->opcode == 0) {
 			if (result.count >= err_cap) {
 				err_cap *= 2;
 				MasqueError *tmp = realloc(result.errors, err_cap * sizeof(MasqueError));
@@ -43,9 +44,26 @@ MasqueErrorList masque_validate(const MasqueTree *tree) {
 			}
 			result.errors[result.count].line = prop->line;
 			result.errors[result.count].col = prop->col;
-			result.errors[result.count].msg = "property not allowed for this widget";
-			log_debug("validation: property %d not allowed on widget %d at %d:%d",
-			          prop->opcode, node->opcode, prop->line, prop->col);
+			result.errors[result.count].msg = "unknown property";
+			log_debug("validation: unknown property on widget '%s' at %d:%d",
+			          widget_name(node->opcode), prop->line, prop->col);
+			result.count++;
+			continue;
+		}
+		if (!prop_allowed(node->opcode, prop->opcode)) {
+			if (result.count >= err_cap) {
+				err_cap *= 2;
+				MasqueError *tmp = realloc(result.errors, err_cap * sizeof(MasqueError));
+				if (!tmp) break;
+				result.errors = tmp;
+			}
+			static char errmsg[256];
+			snprintf(errmsg, sizeof(errmsg), "property '%s' not allowed on widget '%s'",
+			         property_name(prop->opcode), widget_name(node->opcode));
+			result.errors[result.count].line = prop->line;
+			result.errors[result.count].col = prop->col;
+			result.errors[result.count].msg = errmsg;
+			log_debug("validation: %s at %d:%d", errmsg, prop->line, prop->col);
 			result.count++;
 		}
 	}
