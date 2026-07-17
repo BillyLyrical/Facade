@@ -10,6 +10,7 @@
 #include <string.h>
 #include <unistd.h>
 #include <signal.h>
+#include <sys/wait.h>
 
 /* --- Surface management --- */
 
@@ -421,6 +422,11 @@ int masqued_handle_close_surface(masqued_t *m, int handle,
 		if (f->ref_count == 0 && f->face_pid > 0) {
 			log_info("CLOSE_SURFACE: killing FACE pid=%d (no more users)", f->face_pid);
 			kill(f->face_pid, SIGTERM);
+			/* Wait for face to exit so its IPC connection is cleaned up
+			 * before a new face can connect. Without this, the old face's
+			 * IPC socket lingers and the new face gets the tree. */
+			int status;
+			waitpid(f->face_pid, &status, 0);
 			free(f->face_type);
 			free(f->face_uri);
 			memset(f, 0, sizeof(*f));

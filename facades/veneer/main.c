@@ -120,9 +120,9 @@ static void on_var(uint16_t sid, uint32_t nid, int32_t pkey,
                    uint8_t type, const void *val, uint16_t len, void *ud) {
 	(void)len; (void)ud;
 	VeneerSurface *surf = find_surface(sid);
-	if (!surf) return;
+	if (!surf) { log_warn("on_var: no surface %u", sid); return; }
 	VeneerWidget *w = veneer_find(&surf->tree, nid);
-	if (!w || !w->gtk) return;
+	if (!w || !w->gtk) { log_warn("on_var: no widget for node %u (gtk=%p)", nid, w ? (void*)w->gtk : NULL); return; }
 
 	if (type != TAG_STRING || !val) return;
 	const char *str = (const char *)val;
@@ -140,9 +140,10 @@ static void on_var(uint16_t sid, uint32_t nid, int32_t pkey,
 					md->source_text = g_strdup(str);
 				}
 			}
-		} else if (GTK_IS_LABEL(w->gtk))
+		} else if (GTK_IS_LABEL(w->gtk)) {
+			log_debug("on_var: surface=%u node=%u label text='%s'", sid, nid, str);
 			gtk_label_set_text(GTK_LABEL(w->gtk), str);
-		else if (GTK_IS_BUTTON(w->gtk))
+		} else if (GTK_IS_BUTTON(w->gtk))
 			gtk_button_set_label(GTK_BUTTON(w->gtk), str);
 		else if (GTK_IS_WINDOW(w->gtk))
 			gtk_window_set_title(GTK_WINDOW(w->gtk), str);
@@ -414,6 +415,7 @@ int main(int argc, char **argv) {
 
 		VeneerCtx ctx = { .face = face, .surface_id = surf->id,
 		                  .surface = surf };
+		log_info("building surface %u...", surf->id);
 		widget_build_tree(&ctx);
 
 		if (!surf->windows[0]) {
@@ -422,6 +424,7 @@ int main(int argc, char **argv) {
 		}
 
 		if (surf->pending_style && surf->pending_style_len > 0) {
+			log_info("applying stylesheet for surface %u", surf->id);
 			veneer_stylesheet_apply(surf->windows[0], surf->pending_dialect,
 			                        surf->pending_style, surf->pending_style_len,
 			                        &surf->css_provider);
@@ -430,8 +433,8 @@ int main(int argc, char **argv) {
 			surf->pending_style_len = 0;
 		}
 
+		log_info("sending FACE_READY for surface %u", surf->id);
 		masque_face_ready(face, surf->id);
-		log_info("FACE_READY sent for surface %u", surf->id);
 
 		for (int j = 0; j < surf->window_count; j++) {
 			if (surf->windows[j]) {
