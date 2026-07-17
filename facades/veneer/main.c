@@ -400,13 +400,8 @@ int main(int argc, char **argv) {
 
 	/* Wait for first surface tree */
 	log_info("waiting for tree...");
-	for (int i = 0; i < 200; i++) {
-		masque_face_drain(face);
-		if (surface_count > 0 && surfaces[0].tree_ready) break;
-		usleep(10000);
-	}
-
-	if (surface_count == 0 || !surfaces[0].tree_ready) {
+	int got_tree = masque_face_wait_for_tree(face, 2000);
+	if (got_tree <= 0) {
 		log_error("no tree received");
 		masque_face_disconnect(face);
 		return 1;
