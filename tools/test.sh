@@ -10,30 +10,122 @@
 REPO="${REPO:-$HOME/dev/Masque}"
 cd "$REPO"
 PASS=0; FAIL=0; SKIP=0
+TMPDIR="test/tmp"
+mkdir -p "$TMPDIR"
 
 run_test() {
 	name="$1"; shift
+	binary="$1"; shift
 	printf "%-20s " "$name"
-	if [ ! -f "$1" ]; then
+	if [ ! -f "$binary" ]; then
 		echo "SKIP (not built)"
 		SKIP=$((SKIP + 1))
 		return
 	fi
-	OUTPUT=$("$@" 2>&1)
+	# Run from the binary's dir — each test gets its own log/ and tmp/
+	bindir="$(dirname "$binary")"
+	basedir="$(cd "$bindir" && pwd)"
+	OUTPUT=$(cd "$basedir" && ~/bin/suck -t 10 "./$(basename "$binary")" "$@" 2>&1)
 	if [ $? -eq 0 ]; then
 		echo "PASS"
 		PASS=$((PASS + 1))
 	else
 		echo "FAIL"
-		echo "$OUTPUT" | tail -5
+		echo "$OUTPUT" | tail -10
 		FAIL=$((FAIL + 1))
 	fi
 }
 
-run_test "parse" masque/tests/test_parse masque/tests/test_parse
-run_test "i18n"  masque/tests/i18n/test_i18n masque/tests/i18n/test_i18n
-run_test "python" python3 tests/python/test_bind.py
-run_test "go"    go test -v -count=1 ./tests/go/
+build_and_run() {
+	name="$1"; shift
+	dir="$1"; shift
+	make -C "$dir" clean >/dev/null 2>&1
+	if ! ~/bin/suck -t 60 make -C "$dir" >/dev/null 2>&1; then
+		printf "%-20s " "$name"
+		echo "FAIL (build)"
+		FAIL=$((FAIL + 1))
+		return
+	fi
+	# Find the test binary
+	binary="$(ls "$dir"/test_* "$dir"/*_test 2>/dev/null | head -1)"
+	if [ -z "$binary" ]; then
+		printf "%-20s " "$name"
+		echo "SKIP (no test binary)"
+		SKIP=$((SKIP + 1))
+		return
+	fi
+	run_test "$name" "$binary"
+}
+
+case "${1:-all}" in
+	all)
+		build_and_run "parse" test/masqued_parse
+		build_and_run "i18n" test/i18n
+		build_and_run "store" test/masqued_store
+		build_and_run "blueprint" test/blueprint
+		build_and_run "cache" test/cache
+		build_and_run "config" test/config
+		# python and go need specific runners
+		printf "%-20s " "python"
+		if [ -f test/python/test_bind.py ]; then
+			OUTPUT=$(cd test/python && python3 test_bind.py 2>&1)
+			if [ $? -eq 0 ]; then echo "PASS"; PASS=$((PASS + 1))
+			else echo "FAIL"; echo "$OUTPUT" | tail -5; FAIL=$((FAIL + 1)); fi
+		else
+			echo "SKIP (not built)"; SKIP=$((SKIP + 1))
+		fi
+		printf "%-20s " "go"
+		if [ -d test/go ]; then
+			OUTPUT=$(go test -v -count=1 ./test/go/ 2>&1)
+			if [ $? -eq 0 ]; then echo "PASS"; PASS=$((PASS + 1))
+			else echo "FAIL"; echo "$OUTPUT" | tail -5; FAIL=$((FAIL + 1)); fi
+		else
+			echo "SKIP (not built)"; SKIP=$((SKIP + 1))
+		fi
+		;;
+	parse)
+		build_and_run "parse" test/masqued_parse
+		;;
+	i18n)
+		build_and_run "i18n" test/i18n
+		;;
+	store)
+		build_and_run "store" test/masqued_store
+		;;
+	blueprint)
+		build_and_run "blueprint" test/blueprint
+		;;
+	cache)
+		build_and_run "cache" test/cache
+		;;
+	config)
+		build_and_run "config" test/config
+		;;
+	python)
+		printf "%-20s " "python"
+		if [ -f test/python/test_bind.py ]; then
+			OUTPUT=$(cd test/python && python3 test_bind.py 2>&1)
+			if [ $? -eq 0 ]; then echo "PASS"; PASS=$((PASS + 1))
+			else echo "FAIL"; echo "$OUTPUT" | tail -5; FAIL=$((FAIL + 1)); fi
+		else
+			echo "SKIP (not built)"; SKIP=$((SKIP + 1))
+		fi
+		;;
+	go)
+		printf "%-20s " "go"
+		if [ -d test/go ]; then
+			OUTPUT=$(go test -v -count=1 ./test/go/ 2>&1)
+			if [ $? -eq 0 ]; then echo "PASS"; PASS=$((PASS + 1))
+			else echo "FAIL"; echo "$OUTPUT" | tail -5; FAIL=$((FAIL + 1)); fi
+		else
+			echo "SKIP (not built)"; SKIP=$((SKIP + 1))
+		fi
+		;;
+	*)
+		echo "usage: test.sh [all|parse|i18n|store|blueprint|cache|config|python|go]"
+		exit 1
+		;;
+esac
 
 echo ""
 echo "results: $PASS passed, $FAIL failed, $SKIP skipped"

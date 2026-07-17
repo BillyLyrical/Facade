@@ -8,6 +8,10 @@
  *   MASQUE_LOG_LEVEL  0=off 1=error 2=warn 3=info 4=debug 5=trace
  *   MASQUE_LOG_COLOR  1=ANSI colors (default), 0=plain
  *   MASQUE_LOG_FILE   define to log to file only (no stderr)
+ *   MASQUE_LOG_TESTING  define for tests: log_init(NULL) → tests/tmp/masque.log
+ *                       masque/src tests live in masque/tests/
+ *                       apps/facades/tests live in tests/ (repo root)
+ *                       All test logs go to tests/tmp/
  *   MASQUE_LOG_TIME   1=prepend microsecond timestamps
  *   MASQUE_LOG_IPC    1=enable log_ipc() messages (send/recv/drain)
  *   MASQUE_LOG_OPS    1=enable log_ops() messages (opcode emit/parse)
@@ -55,7 +59,15 @@ void masque_log_write(int level, const char *file, int line,
 #ifdef MASQUE_LOG_FILE
 void masque_log_open(const char *path);
 void masque_log_close(void);
+#ifdef MASQUE_LOG_TESTING
+#include <sys/stat.h>
+#define log_init(path) do { \
+	mkdir("log", 0755); \
+	masque_log_open((path) ? (path) : "log/masque.log"); \
+} while(0)
+#else
 #define log_init(path) masque_log_open(path)
+#endif
 #define log_close()    masque_log_close()
 #endif
 

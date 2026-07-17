@@ -56,7 +56,7 @@ rsync -az "$REPO"/tools/ "$TARGET":~/dev/Masque/tools/ 2>/dev/null || true
 # if --dev, sync repo
 if [ "$2" = "--dev" ]; then
 	echo "syncing repo..."
-	rsync -az --exclude='.git' --exclude='tests/tmp' \
+	rsync -az --exclude='.git' --exclude='test/tmp' \
 		"$REPO"/ "$TARGET":"$REPO"/
 fi
 

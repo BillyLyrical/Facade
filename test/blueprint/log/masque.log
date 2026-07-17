@@ -1,0 +1,24 @@
+[INF] blueprint_test.c:311: === blueprint_test ===
+[DBG] blueprint_test.c:50: test_filesystem_fallback...
+[INF] store.c:59: store: opened tmp/.masque/log/blueprint_test.db
+[ERR] blueprint_test.c:70: FAIL: filesystem fallback resolves (line 70)
+[DBG] blueprint_test.c:83: test_db_pin_checksum...
+[INF] store.c:59: store: opened tmp/.masque/log/blueprint_test.db
+[DBG] blueprint.c:133: BLUEPRINT: resolved 'main' from DB pin: tmp/.masque/apps/showcase=a1b2c/blueprints/main=v1.0.masque
+[DBG] blueprint_test.c:130: test_checksum_mismatch_detection...
+[INF] store.c:59: store: opened tmp/.masque/log/blueprint_test.db
+[WRN] blueprint.c:126: BLUEPRINT: checksum mismatch for 'main': DB=0000000000000000000000000000000000000000000000000000000000000000 disk=72610db91a9347a5247a59b639dc1c5f7b6c13c87c489571fe125f0168a916a8, updating
+[DBG] blueprint.c:133: BLUEPRINT: resolved 'main' from DB pin: tmp/.masque/apps/showcase=a1b2c/blueprints/main=v1.0.masque
+[DBG] blueprint_test.c:173: test_inline_text_override...
+[INF] store.c:59: store: opened tmp/.masque/log/blueprint_test.db
+[DBG] blueprint.c:108: BLUEPRINT: using inline text from app
+[DBG] blueprint_test.c:200: test_real_blueprints...
+[INF] store.c:59: store: opened tmp/.masque/log/blueprint_test.db
+[ERR] blueprint_test.c:232: FAIL: real counter resolves (line 232)
+[ERR] blueprint_test.c:240: FAIL: real showcase resolves (line 240)
+[WRN] blueprint.c:136: BLUEPRINT: DB pinned file not readable: tmp/.masque/apps/showcase=a1b2c/blueprints/showcase=v1.0.masque
+[ERR] blueprint_test.c:254: FAIL: DB-pinned showcase resolves (line 254)
+[DBG] blueprint_test.c:264: test_store_blueprint_save...
+[INF] store.c:59: store: opened tmp/.masque/log/blueprint_test.db
+[DBG] blueprint.c:133: BLUEPRINT: resolved 'saved' from DB pin: tmp/.masque/apps/testapp=fffff/blueprints/saved.masque
+[INF] blueprint_test.c:320: 27/31 passed

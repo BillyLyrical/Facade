@@ -82,7 +82,7 @@ echo "  bins -> $BIN_DIR/"
 # --- clean logs ---
 echo "cleaning logs..."
 rm -f "$MASQUE_HOME"/log/*.log
-rm -f "$REPO"/tests/tmp/veneer-*.log 2>/dev/null || true
+rm -f "$REPO"/test/tmp/veneer-*.log 2>/dev/null || true
 rm -f ~/dev/tmp/veneer-*.log 2>/dev/null || true
 rm -f ~/dev/tmp/groucho.log 2>/dev/null || true
 echo "  logs cleaned"

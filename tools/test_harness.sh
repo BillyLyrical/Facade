@@ -1,5 +1,5 @@
 #!/bin/sh
-# test_harness.sh — set up tests/tmp/.masque as a self-contained dev environment
+# test_harness.sh — set up test/tmp/.masque as a self-contained dev environment
 #
 # Usage:
 #   tools/test_harness.sh              # setup + run masqued + groucho
@@ -14,7 +14,7 @@
 set -e
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
-HARNESS="$REPO/tests/tmp/.masque"
+HARNESS="$REPO/test/tmp/.masque"
 MASQUED="$REPO/masque/src/masqued/masqued"
 GROUPCHO="$REPO/apps/groucho/groucho"
 FACADES="$REPO/facades"

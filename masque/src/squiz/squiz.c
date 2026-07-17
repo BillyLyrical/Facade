@@ -245,13 +245,15 @@ typedef struct {
 	uint32_t len;
 } sq_buf_t;
 
-static sq_buf_t sq_begin(uint8_t msg_type, uint16_t surface_id) {
+static sq_buf_t sq_begin(uint8_t cmd, uint16_t session, uint8_t surface) {
 	sq_buf_t m = {0};
-	m.len = 3;
-	m.data = malloc(3);
+	m.len = WIRE_HEADER_SIZE;
+	m.data = malloc(WIRE_HEADER_SIZE);
 	if (m.data) {
-		m.data[0] = msg_type;
-		pack_u16(m.data + 1, surface_id);
+		m.data[0] = cmd;
+		m.data[1] = (uint8_t)(session & 0xFF);
+		m.data[2] = (uint8_t)((session >> 8) & 0xFF);
+		m.data[3] = surface;
 	}
 	return m;
 }
@@ -610,10 +612,10 @@ int main(int argc, char **argv) {
 			} else if (evt->type == IPC_EVENT_MSG) {
 				const uint8_t *p = (const uint8_t *)evt->data;
 				uint16_t plen = (uint16_t)evt->len;
-				if (plen >= 3 && p[0] == MSG_FACE_HELLO) {
+				if (plen >= WIRE_HEADER_SIZE && p[0] == CMD_FACE_HELLO) {
 					/* Payload: [session_id(4)][uri_str] */
-					const uint8_t *payload = p + 3;
-					uint16_t payload_len = plen - 3;
+					const uint8_t *payload = p + WIRE_HEADER_SIZE;
+					uint16_t payload_len = plen - WIRE_HEADER_SIZE;
 					if (payload_len >= 4) {
 						uint16_t off = 4; /* skip session_id */
 						char *uri = read_str(payload, payload_len, &off);
@@ -640,7 +642,7 @@ int main(int argc, char **argv) {
 
 	/* Send NEW_SURFACE back on the face server connection */
 	{
-		sq_buf_t msg = sq_begin(MSG_NEW_SURFACE, 1);
+		sq_buf_t msg = sq_begin(CMD_NEW_SURFACE, 1, 1);
 		sq_append_u8(&msg, style_text ? 1 : 0);
 		if (style_text) {
 			/* Detect dialect from file extension */
@@ -767,48 +769,12 @@ int main(int argc, char **argv) {
 					if (evt->type == IPC_EVENT_MSG) {
 						const uint8_t *p = (const uint8_t *)evt->data;
 						uint16_t plen = (uint16_t)evt->len;
-						if (plen >= 3) {
+						if (plen >= WIRE_HEADER_SIZE) {
 							uint8_t msg_type = p[0];
-							if (msg_type == MSG_FACE_READY) {
-								got_ready = 1;
-								log_info("FACE_READY received");
-								/* If logic already registered, send OK_SURFACE now */
-								if (got_register && logic_handle >= 0) {
-									sq_buf_t msg = sq_begin(MSG_OK_SURFACE, 1);
-									sq_append_str(&msg, facade_app_uri);
-									ipc_server_send(bind_srv, logic_handle, msg.data, msg.len);
-									free(msg.data);
-									log_info("OK_SURFACE sent to logic (uri=%s)", facade_app_uri);
-								}
-							} else if (msg_type == MSG_FACE_SIGNAL || msg_type == MSG_FACE_VAR) {
-								log_debug("face msg type=%d (logic handles directly)", msg_type);
-							}
-						}
-					} else if (evt->type == IPC_EVENT_DISCONNECT) {
-						log_info("facade disconnected");
-						ipc_event_free(evt);
-						break;
-					}
-					ipc_event_free(evt);
-				}
-			}
+							const uint8_t *payload = p + WIRE_HEADER_SIZE;
+							uint16_t payload_len = plen - WIRE_HEADER_SIZE;
 
-		 /* Process bind server events (logic app) */
-			if (bind_fd >= 0 && (fds[1].revents & POLLIN)) {
-				ipc_event_t *evt = ipc_server_read_event(bind_srv);
-				if (evt) {
-					if (evt->type == IPC_EVENT_CONNECT) {
-						logic_handle = evt->client_handle;
-						log_info("logic connected (handle=%d)", logic_handle);
-					} else if (evt->type == IPC_EVENT_MSG) {
-						const uint8_t *p = (const uint8_t *)evt->data;
-						uint16_t plen = (uint16_t)evt->len;
-						if (plen >= 3) {
-							uint8_t msg_type = p[0];
-							const uint8_t *payload = p + 3;
-							uint16_t payload_len = plen - 3;
-
-							if (msg_type == MSG_HELLO && !got_hello) {
+							if (msg_type == CMD_HELLO && !got_hello) {
 								/* Extract app name */
 								uint16_t off = 0;
 								char *name = read_str(payload, payload_len, &off);
@@ -816,13 +782,13 @@ int main(int argc, char **argv) {
 								free(name);
 
 								/* Send OK_GET_READY with session_id=1 */
-								sq_buf_t msg = sq_begin(MSG_OK_GET_READY, 0);
+								sq_buf_t msg = sq_begin(CMD_OK_READY, 1, 0);
 								sq_append_u32(&msg, 1);
 								ipc_server_send(bind_srv, logic_handle, msg.data, msg.len);
 								free(msg.data);
 								got_hello = 1;
 								log_info("OK_GET_READY sent");
-							} else if (msg_type == MSG_REGISTER && got_hello && !got_register) {
+							} else if (msg_type == CMD_REGISTER && got_hello && !got_register) {
 								/* Extract blueprint (ignore — we already have it) */
 								uint16_t off = 0;
 								char *bp = read_str(payload, payload_len, &off);
@@ -832,7 +798,7 @@ int main(int argc, char **argv) {
 
 								/* If facade already ready, send OK_SURFACE now */
 								if (got_ready) {
-									sq_buf_t msg = sq_begin(MSG_OK_SURFACE, 1);
+									sq_buf_t msg = sq_begin(CMD_OK_SURFACE, 1, 1);
 									sq_append_str(&msg, facade_app_uri);
 									ipc_server_send(bind_srv, logic_handle, msg.data, msg.len);
 									free(msg.data);

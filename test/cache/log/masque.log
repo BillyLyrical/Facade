@@ -1,0 +1,18 @@
+[INF] cache_test.c:214: === cache_test ===
+[DBG] cache_test.c:61: test_cache_miss_then_hit...
+[INF] store.c:59: store: opened tmp/.masque/log/cache_test.db
+[DBG] cache.c:104: CACHE: stored tmp/.masque/apps/test=abc12/source.mkv → tmp/.masque/apps/test=abc12/cache/64603701/64603701.compiled_style
+[DBG] cache.c:64: CACHE: hit for tmp/.masque/apps/test=abc12/source.mkv (checksum match)
+[DBG] cache_test.c:92: test_checksum_invalidation...
+[INF] store.c:59: store: opened tmp/.masque/log/cache_test.db
+[DBG] cache.c:104: CACHE: stored tmp/.masque/apps/test=abc12/source.mkv → tmp/.masque/apps/test=abc12/cache/64603701/64603701.compiled_style
+[DBG] cache.c:104: CACHE: stored tmp/.masque/apps/test=abc12/source.mkv → tmp/.masque/apps/test=abc12/cache/e1b99308/e1b99308.compiled_style
+[DBG] cache_test.c:126: test_cache_clear...
+[INF] store.c:59: store: opened tmp/.masque/log/cache_test.db
+[DBG] cache.c:104: CACHE: stored tmp/.masque/apps/test=abc12/source.mkv → tmp/.masque/apps/test=abc12/cache/64603701/64603701.compiled_style
+[DBG] cache.c:104: CACHE: stored tmp/.masque/apps/test=abc12/source.mkv → tmp/.masque/apps/test=abc12/cache/64603701/64603701.compiled_style
+[DBG] cache_test.c:175: test_cache_clear_all...
+[INF] store.c:59: store: opened tmp/.masque/log/cache_test.db
+[DBG] cache.c:104: CACHE: stored tmp/.masque/apps/test=abc12/a.mkv → tmp/.masque/apps/test=abc12/cache/cb78bd8a/cb78bd8a.compiled_style
+[DBG] cache.c:104: CACHE: stored tmp/.masque/apps/test=abc12/b.mkv → tmp/.masque/apps/test=abc12/cache/17dd98c9/17dd98c9.compiled_style
+[INF] cache_test.c:220: 21/21 passed

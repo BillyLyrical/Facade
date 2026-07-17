@@ -36,7 +36,7 @@ Build order: com → bind → face → masqued → squiz → polyglot → veneer
 ### clean.sh — remove build artifacts and logs
 
 Removes `.o` files, built binaries in source tree, and all log files
-(`$MASQUE_HOME/log/*.log`, `tests/tmp/veneer-*.log`, `~/dev/tmp/veneer-*.log`).
+(`$MASQUE_HOME/log/*.log`, `test/tmp/veneer-*.log`, `~/dev/tmp/veneer-*.log`).
 
 ```bash
 tools/clean.sh        # clean everything
@@ -84,7 +84,7 @@ tools/test.sh go        # go bindings
 
 ### test_harness.sh — dev test environment
 
-Sets up a self-contained MASQUE_HOME at `tests/tmp/.masque` for development
+Sets up a self-contained MASQUE_HOME at `test/tmp/.masque` for development
 testing. Starts masqued + groucho with isolated config, DB, and sockets.
 
 ```bash

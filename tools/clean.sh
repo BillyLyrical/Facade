@@ -20,7 +20,7 @@ find . -name "*.o" -delete 2>/dev/null || true
 echo "  done"
 
 echo "cleaning test logs..."
-rm -f tests/tmp/veneer-*.log 2>/dev/null || true
+rm -f test/tmp/veneer-*.log 2>/dev/null || true
 rm -f ~/dev/tmp/veneer-*.log 2>/dev/null || true
 rm -f ~/dev/tmp/groucho.log 2>/dev/null || true
 
