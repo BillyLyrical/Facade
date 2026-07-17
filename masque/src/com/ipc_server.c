@@ -39,8 +39,7 @@ static void event_write(ipc_server_t *srv, ipc_event_type_t type, int handle,
 	evt->len           = len;
 	if (data && len > 0)
 		memcpy(evt->data, data, len);
-	event_pipe_write(&srv->event_pipe, evt, sizeof(*evt));
-	free(evt);
+	event_pipe_write(&srv->event_pipe, &evt, sizeof(evt));
 }
 
 static int handle_map_find(const ipc_server_t *srv, nng_pipe pipe)

@@ -31,8 +31,7 @@ static void event_write(ipc_client_t *cli, ipc_event_type_t type,
 	evt->len           = len;
 	if (data && len > 0)
 		memcpy(evt->data, data, len);
-	event_pipe_write(&cli->event_pipe, evt, sizeof(*evt));
-	free(evt);
+	event_pipe_write(&cli->event_pipe, &evt, sizeof(evt));
 }
 
 static void *recv_thread(void *arg)
