@@ -9,23 +9,29 @@
 *.swp
 .DS_Store
 Thumbs.db
-bin/
 lookups.c
 opcodes.h
-mock_face
-test_bind_face
-test_cbind
-test_ipc
-tests/tmp/
 
-# Test binaries
-masque/tests/**/*_test
-masque/tests/**/test_*
+# Test artifacts
+test/*/log/
+test/*/tmp/
+test/*/*_test
+test/*/test_*
+test/*/config_test
+test/*/store_test
+test/*/blueprint_test
+test/*/cache_test
+test/quic/test_quic
+test/com/test_ipc
+test/facebind/mock_face
+test/facebind/test_bind_face
+
+# Built binaries (install to ~/bin/ via update.sh)
+masque/src/masqued/masqued
+masque/src/squiz/squiz
 masque/src/polyglot/polyglot
-masque/src/config/config_test
-tests/*/test_*
-
-# App binaries
+facades/veneer/veneer
+facades/rapture/rapture
 apps/fonzie/fonzie
 apps/groucho/groucho
 apps/countdown/countdown

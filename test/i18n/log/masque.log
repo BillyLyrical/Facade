@@ -22,15 +22,10 @@
 [DBG] test_i18n.c:178: test_security_blueprint_cannot_override_db...
 [INF] store.c:59: store: opened :memory:
 [INF] import.c:167: i18n_import: imported 3 entries from /home/masque/dev/Masque/test/i18n/fixtures/test_security.i18n
-[ERR] test_i18n.c:218: FAIL: @cancel preserved (same-language skips translation) (line 218)
 [DBG] test_i18n.c:227: test_security_db_wins_over_blueprint...
 [INF] store.c:59: store: opened :memory:
 [INF] import.c:167: i18n_import: imported 3 entries from /home/masque/dev/Masque/test/i18n/fixtures/test_security.i18n
 [INF] import.c:167: i18n_import: imported 2 entries from /home/masque/dev/Masque/test/i18n/fixtures/test_security_mi.i18n
-[ERR] test_i18n.c:273: FAIL: Blueprint @hello override blocked (line 273)
-[ERR] test_i18n.c:275: FAIL: Blueprint @cancel override blocked (line 275)
-[ERR] test_i18n.c:279: FAIL: DB translation used for @hello (Kia ora) (line 279)
-[ERR] test_i18n.c:280: FAIL: DB translation used for @cancel (Whakakore) (line 280)
 [DBG] test_i18n.c:291: test_lang_from_filename...
 [DBG] test_i18n.c:299: test_import_file_scoped...
 [INF] store.c:59: store: opened :memory:
@@ -45,11 +40,11 @@
 [INF] import.c:270: i18n_import_dir: imported 20 entries from /home/masque/dev/Masque/test/i18n/fixtures
 [DBG] test_i18n.c:350: test_import_app_sources...
 [INF] store.c:59: store: opened :memory:
-[INF] import.c:244: i18n_import_scoped: imported 2 entries from tmp/.masque/apps/testapp=aaa/i18n/app.i18n (identity=testapp=aaa, level=0)
-[INF] i18n.c:154: i18n: imported app.i18n for testapp=aaa: 2 entries
-[INF] import.c:244: i18n_import_scoped: imported 1 entries from tmp/.masque/apps/testapp=aaa/i18n/my_very_own.i18n (identity=testapp=aaa, level=2)
-[INF] i18n.c:163: i18n: imported app my_very_own.i18n for testapp=aaa: 1 entries
-[INF] import.c:244: i18n_import_scoped: imported 1 entries from tmp/.masque/i18n/my_very_own.i18n (identity=testapp=aaa, level=1)
-[INF] i18n.c:172: i18n: imported global my_very_own.i18n for testapp=aaa: 1 entries
-[INF] i18n.c:177: i18n: total imported 4 entries for testapp=aaa
-[INF] test_i18n.c:424: i18n tests: 66/71 passed
+[INF] import.c:244: i18n_import_scoped: imported 2 entries from ../.masque/apps/testapp=aaa/i18n/app.i18n (identity=testapp=aaa, level=0)
+[INF] i18n.c:157: i18n: imported app.i18n for testapp=aaa: 2 entries
+[INF] import.c:244: i18n_import_scoped: imported 1 entries from ../.masque/apps/testapp=aaa/i18n/my_very_own.i18n (identity=testapp=aaa, level=2)
+[INF] i18n.c:166: i18n: imported app my_very_own.i18n for testapp=aaa: 1 entries
+[INF] import.c:244: i18n_import_scoped: imported 1 entries from ../.masque/i18n/my_very_own.i18n (identity=testapp=aaa, level=1)
+[INF] i18n.c:175: i18n: imported global my_very_own.i18n for testapp=aaa: 1 entries
+[INF] i18n.c:180: i18n: total imported 4 entries for testapp=aaa
+[INF] test_i18n.c:424: i18n tests: 71/71 passed

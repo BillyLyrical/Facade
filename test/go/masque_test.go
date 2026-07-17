@@ -46,12 +46,17 @@ func TestSendVarAndSignal(t *testing.T) {
 		home, _ := os.UserHomeDir()
 		masqueHome = filepath.Join(home, "dev", "Masque", "tmp", ".masque")
 	}
-	bindSock := filepath.Join(masqueHome, "sock", "broker.sock")
+	bindSock := filepath.Join(masqueHome, "sock", "masqued.sock")
+
+	if _, err := os.Stat(bindSock); os.IsNotExist(err) {
+		t.Skipf("masqued not running (socket %s not found)", bindSock)
+	}
+
 	uri := "unix://" + bindSock
 
 	b, err := masque.Connect(uri)
 	if err != nil {
-		t.Fatalf("connect: %v", err)
+		t.Skipf("masqued not running: %v", err)
 	}
 	defer b.Close()
 

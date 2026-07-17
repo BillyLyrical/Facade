@@ -1,0 +1,12 @@
+App[
+    title("Counter Test")
+    Window[
+        title("Counter")
+        width(400)
+        height(200)
+        Label[
+            text(Var[ bind("count") default("0") ])
+        ]
+        Button[ text("Increment") onclick("inc") ]
+    ]
+]

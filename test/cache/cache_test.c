@@ -23,19 +23,19 @@ static int tests_passed = 0;
 	} \
 } while(0)
 
-static const char *TEST_DB = "tmp/.masque/log/cache_test.db";
-static const char *CACHE_DIR = "tmp/.masque/apps/test=abc12/cache";
-static const char *SOURCE_DIR = "tmp/.masque/apps/test=abc12";
+static const char *TEST_DB = "../.masque/log/cache_test.db";
+static const char *CACHE_DIR = "../.masque/apps/testapp/cache";
+static const char *SOURCE_DIR = "../.masque/apps/testapp";
 
 static char p[1024];
 
 static void setup(void) {
 	remove(TEST_DB);
 	mkdir("/home/masque/dev/Masque/tmp", 0755);
-	mkdir("tmp", 0755);
-	mkdir("tmp/.masque", 0755);
-	mkdir("tmp/.masque/log", 0755);
-	mkdir("tmp/.masque/apps", 0755);
+	mkdir("../.masque", 0755);
+	mkdir("../.masque", 0755);
+	mkdir("../.masque/log", 0755);
+	mkdir("../.masque/apps", 0755);
 	mkdir(SOURCE_DIR, 0755);
 	mkdir(CACHE_DIR, 0755);
 }
@@ -69,7 +69,7 @@ static void test_cache_miss_then_hit(void) {
 
 	/* First call: cache miss, regen called */
 	regen_called = 0;
-	char *result = cache_get_or_regenerate(s, CACHE_DIR, "test=abc12",
+	char *result = cache_get_or_regenerate(s, CACHE_DIR, "testapp",
 	                                       p, "compiled_style",
 	                                       simple_regenerate, NULL);
 	ASSERT(result != NULL, "first call returns result");
@@ -78,7 +78,7 @@ static void test_cache_miss_then_hit(void) {
 
 	/* Second call: cache hit, regen NOT called */
 	regen_called = 0;
-	result = cache_get_or_regenerate(s, CACHE_DIR, "test=abc12",
+	result = cache_get_or_regenerate(s, CACHE_DIR, "testapp",
 	                                p, "compiled_style",
 	                                simple_regenerate, NULL);
 	ASSERT(result != NULL, "second call returns result");
@@ -100,7 +100,7 @@ static void test_checksum_invalidation(void) {
 
 	/* Prime cache */
 	regen_called = 0;
-	char *result = cache_get_or_regenerate(s, CACHE_DIR, "test=abc12",
+	char *result = cache_get_or_regenerate(s, CACHE_DIR, "testapp",
 	                                       p, "compiled_style",
 	                                       simple_regenerate, NULL);
 	ASSERT(result != NULL, "cache primed");
@@ -112,7 +112,7 @@ static void test_checksum_invalidation(void) {
 
 	/* Should detect mismatch, re-regenerate */
 	regen_called = 0;
-	result = cache_get_or_regenerate(s, CACHE_DIR, "test=abc12",
+	result = cache_get_or_regenerate(s, CACHE_DIR, "testapp",
 	                                p, "compiled_style",
 	                                simple_regenerate, NULL);
 	ASSERT(result != NULL, "returns result after invalidation");
@@ -133,23 +133,23 @@ static void test_cache_clear(void) {
 	ASSERT(s != NULL, "store_open");
 
 	/* Prime cache */
-	cache_get_or_regenerate(s, CACHE_DIR, "test=abc12",
+	cache_get_or_regenerate(s, CACHE_DIR, "testapp",
 	                        p, "compiled_style",
 	                        simple_regenerate, NULL);
 
 	/* Verify cache entry exists */
 	char cached_path[1024], stored_cs[65];
-	int found = store_cache_get(s, "test=abc12", p,
+	int found = store_cache_get(s, "testapp", p,
 	                            cached_path, sizeof(cached_path),
 	                            stored_cs, sizeof(stored_cs));
 	ASSERT(found == 1, "cache entry exists before clear");
 
 	/* Clear cache */
-	int rc = cache_clear(s, "test=abc12");
+	int rc = cache_clear(s, "testapp");
 	ASSERT(rc == 0, "cache_clear succeeds");
 
 	/* Verify entry removed */
-	found = store_cache_get(s, "test=abc12", p,
+	found = store_cache_get(s, "testapp", p,
 	                       cached_path, sizeof(cached_path),
 	                       stored_cs, sizeof(stored_cs));
 	ASSERT(found == 0, "cache entry removed after clear");
@@ -161,7 +161,7 @@ static void test_cache_clear(void) {
 
 	/* Next call should re-generate */
 	regen_called = 0;
-	char *result = cache_get_or_regenerate(s, CACHE_DIR, "test=abc12",
+	char *result = cache_get_or_regenerate(s, CACHE_DIR, "testapp",
 	                                       p, "compiled_style",
 	                                       simple_regenerate, NULL);
 	ASSERT(result != NULL, "regenerates after clear");
@@ -190,9 +190,9 @@ static void test_cache_clear_all(void) {
 	ASSERT(s != NULL, "store_open");
 
 	/* Prime both */
-	cache_get_or_regenerate(s, CACHE_DIR, "test=abc12", path_a,
+	cache_get_or_regenerate(s, CACHE_DIR, "testapp", path_a,
 	                        "compiled_style", simple_regenerate, NULL);
-	cache_get_or_regenerate(s, CACHE_DIR, "test=abc12", path_b,
+	cache_get_or_regenerate(s, CACHE_DIR, "testapp", path_b,
 	                        "compiled_style", simple_regenerate, NULL);
 
 	/* Clear all (NULL identity) */
@@ -201,9 +201,9 @@ static void test_cache_clear_all(void) {
 
 	/* Both entries gone */
 	char cached_path[1024], stored_cs[65];
-	ASSERT(store_cache_get(s, "test=abc12", path_a, cached_path, sizeof(cached_path),
+	ASSERT(store_cache_get(s, "testapp", path_a, cached_path, sizeof(cached_path),
 	       stored_cs, sizeof(stored_cs)) == 0, "entry A removed");
-	ASSERT(store_cache_get(s, "test=abc12", path_b, cached_path, sizeof(cached_path),
+	ASSERT(store_cache_get(s, "testapp", path_b, cached_path, sizeof(cached_path),
 	       stored_cs, sizeof(stored_cs)) == 0, "entry B removed");
 
 	store_close(s);

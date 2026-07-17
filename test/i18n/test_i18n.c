@@ -350,25 +350,25 @@ static void test_import_app_sources(void) {
     log_debug("test_import_app_sources...");
 
     /* Create test directory structure */
-    system("mkdir -p tmp/.masque/apps/testapp=aaa/i18n");
-    system("mkdir -p tmp/.masque/i18n");
+    system("mkdir -p ../.masque/apps/testapp=aaa/i18n");
+    system("mkdir -p ../.masque/i18n");
 
     /* Write app.i18n — language derived from filename = "app" */
-    FILE *f = fopen("tmp/.masque/apps/testapp=aaa/i18n/app.i18n", "w");
+    FILE *f = fopen("../.masque/apps/testapp=aaa/i18n/app.i18n", "w");
     if (f) {
         fprintf(f, "[translations]\nhello = Hola\nsave = Guardar\n");
         fclose(f);
     }
 
     /* Write app-specific my_very_own.i18n — language = "my_very_own" */
-    f = fopen("tmp/.masque/apps/testapp=aaa/i18n/my_very_own.i18n", "w");
+    f = fopen("../.masque/apps/testapp=aaa/i18n/my_very_own.i18n", "w");
     if (f) {
         fprintf(f, "[translations]\nhello = Hola personal\n");
         fclose(f);
     }
 
     /* Write global my_very_own.i18n — language = "my_very_own" */
-    f = fopen("tmp/.masque/i18n/my_very_own.i18n", "w");
+    f = fopen("../.masque/i18n/my_very_own.i18n", "w");
     if (f) {
         fprintf(f, "[translations]\nhello = Hello global override\n");
         fclose(f);
@@ -377,9 +377,9 @@ static void test_import_app_sources(void) {
     masque_store_t *s = store_open(":memory:");
     ASSERT(s != NULL, "open in-memory store");
 
-    int total = i18n_import_app_sources(s, "tmp/.masque/apps",
+    int total = i18n_import_app_sources(s, "../.masque/apps",
                                         "testapp=aaa",
-                                        "tmp/.masque/i18n");
+                                        "../.masque/i18n");
     ASSERT(total > 0, "imported app sources");
 
     char out[256];

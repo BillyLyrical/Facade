@@ -1,0 +1,10 @@
+App[
+    title("Masque Countdown")
+    Window[
+        title("Countdown")
+        width(400)
+        height(300)
+        Label[ text(Var[ bind("count") default("100") ]) ]
+        Button[ text("Start") onclick("start") ]
+    ]
+]

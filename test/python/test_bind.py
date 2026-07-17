@@ -1,11 +1,13 @@
 import sys
 import os
+import socket
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "bindings", "python"))
 from masque import Bind
 
 passed = 0
 failed = 0
+skipped = 0
 
 
 def check(name, cond, detail=""):
@@ -18,9 +20,26 @@ def check(name, cond, detail=""):
         print(f"  FAIL  {name}  {detail}")
 
 
+def skip(name, reason=""):
+    global skipped
+    skipped += 1
+    detail = f"  ({reason})" if reason else ""
+    print(f"  SKIP  {name}{detail}")
+
+
+def masqued_running(path):
+    s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    try:
+        s.connect(path)
+        s.close()
+        return True
+    except (ConnectionRefusedError, FileNotFoundError, PermissionError):
+        return False
+
+
 def main():
     masque_home = os.environ.get("MASQUE_HOME", os.path.expanduser("~/dev/Masque/tmp/.masque"))
-    bind_sock = os.path.join(masque_home, "sock", "broker.sock")
+    bind_sock = os.path.join(masque_home, "sock", "masqued.sock")
     uri = f"unix://{bind_sock}"
 
     print("TestConnectFail...")
@@ -31,12 +50,17 @@ def main():
         check("returns error on bad uri", True)
 
     print("TestConnectMasqued...")
+    if not masqued_running(bind_sock):
+        skip("connected to masqued", "masqued not running")
+        print(f"\n{passed} passed, {failed} failed, {skipped} skipped")
+        return 0
+
     try:
         b = Bind(uri)
         check("connected to masqued", True)
     except Exception as e:
         check("connected to masqued", False, str(e))
-        print(f"\n{passed} passed, {failed} failed")
+        print(f"\n{passed} passed, {failed} failed, {skipped} skipped")
         return 1
 
     print("TestFd...")
@@ -132,7 +156,7 @@ def main():
     else:
         check("received signals", False, "no signals received")
 
-    print(f"\n{passed} passed, {failed} failed")
+    print(f"\n{passed} passed, {failed} failed, {skipped} skipped")
     return 0 if failed == 0 else 1
 
 

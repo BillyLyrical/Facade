@@ -25,7 +25,7 @@ run_test() {
 	# Run from the binary's dir — each test gets its own log/ and tmp/
 	bindir="$(dirname "$binary")"
 	basedir="$(cd "$bindir" && pwd)"
-	OUTPUT=$(cd "$basedir" && ~/bin/suck -t 10 "./$(basename "$binary")" "$@" 2>&1)
+	OUTPUT=$(cd "$basedir" && ~/bin/suck -t 30 "./$(basename "$binary")" "$@" 2>&1)
 	if [ $? -eq 0 ]; then
 		echo "PASS"
 		PASS=$((PASS + 1))

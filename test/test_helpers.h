@@ -5,12 +5,14 @@
 #ifndef TEST_HELPERS_H
 #define TEST_HELPERS_H
 
+#define _POSIX_C_SOURCE 200809L
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 
 static char test_fixture_dir[512];
+static char test_home_dir[512];
 
 static const char *fpath(const char *name) {
 	static char buf[512];
@@ -27,10 +29,11 @@ static void init_fixture_dir(void) {
 		if (sl) {
 			*sl = '\0';
 			snprintf(test_fixture_dir, sizeof(test_fixture_dir), "%s/fixtures", exe);
-			return;
 		}
+	} else {
+		snprintf(test_fixture_dir, sizeof(test_fixture_dir), "fixtures");
 	}
-	snprintf(test_fixture_dir, sizeof(test_fixture_dir), "fixtures");
+	snprintf(test_home_dir, sizeof(test_home_dir), "../.masque");
 }
 
 #endif /* TEST_HELPERS_H */

@@ -38,7 +38,7 @@ static void test_defaults(void) {
 
 static void test_parse(void) {
 	log_debug("test_parse...");
-	mkdir("tmp", 0755);
+	mkdir("../.masque", 0755);
 	const char *path = "tmp/masque_test_config.ini";
 	FILE *f = fopen(path, "w");
 	ASSERT(f != NULL, "create temp config file");

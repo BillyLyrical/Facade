@@ -19,13 +19,13 @@ static int tests_passed = 0;
 	} \
 } while(0)
 
-static const char *TEST_DB = "tmp/.masque/log/store_test.db";
+static const char *TEST_DB = "../.masque/log/store_test.db";
 
 static void cleanup(void) { remove(TEST_DB); }
 
 static void test_open_close(void) {
 	log_debug("test_open_close...");
-	system("mkdir -p tmp/.masque/log");
+	system("mkdir -p ../.masque/log");
 	cleanup();
 	masque_store_t *s = store_open(TEST_DB);
 	ASSERT(s != NULL, "store_open succeeds");
@@ -41,17 +41,17 @@ static void test_blueprints(void) {
 
 	ASSERT(store_blueprint_count(s) == 0, "initial count = 0");
 
-	ASSERT(store_blueprint_add(s, "counter=abc12", "main", "/tmp/main.masque",
+	ASSERT(store_blueprint_add(s, "counter", "main", "/tmp/main.masque",
 	       "deadbeef", NULL) == 0, "add blueprint");
 	ASSERT(store_blueprint_count(s) == 1, "count = 1 after add");
 
 	char path[256], checksum[65];
-	ASSERT(store_blueprint_get(s, "counter=abc12", "main", path, sizeof(path),
+	ASSERT(store_blueprint_get(s, "counter", "main", path, sizeof(path),
 	       checksum, sizeof(checksum)) == 1, "get blueprint");
 	ASSERT(strcmp(path, "/tmp/main.masque") == 0, "correct path");
 	ASSERT(strcmp(checksum, "deadbeef") == 0, "correct checksum");
 
-	ASSERT(store_blueprint_remove(s, "counter=abc12", "main") == 0, "remove blueprint");
+	ASSERT(store_blueprint_remove(s, "counter", "main") == 0, "remove blueprint");
 	ASSERT(store_blueprint_count(s) == 0, "count = 0 after remove");
 
 	store_close(s);

@@ -113,10 +113,12 @@ static char *replace_at_keys(const char *s, const TransMap *map,
 				key[klen++] = *src++;
 			key[klen] = '\0';
 
-			/* Look up translation — TransMap (Blueprint) first, then store */
-			const char *translated = trans_map_lookup(map, key);
-			if (!translated && lookup)
+			/* Look up translation — DB (store) first, then Blueprint map */
+			const char *translated = NULL;
+			if (lookup)
 				translated = lookup(source_lang, target_lang, key, ud);
+			if (!translated)
+				translated = trans_map_lookup(map, key);
 			if (translated) {
 				uint32_t tlen = (uint32_t)strlen(translated);
 				memcpy(dst, translated, tlen);

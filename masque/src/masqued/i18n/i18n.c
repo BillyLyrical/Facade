@@ -112,10 +112,13 @@ const char *i18n_lookup(const char *source_lang, const char *target_lang,
 int i18n_translate_tree(masque_i18n_t *i18n, MasqueTree *tree) {
 	if (!tree) return -1;
 
-	/* Always run translate — Blueprint Translate blocks need resolution
-	   even when source == target language (inline @key -> value mapping) */
 	const char *src_lang = i18n ? i18n->source_lang : "en";
 	const char *tgt_lang = i18n ? i18n->target_lang : "en";
+
+	/* Same language — no translation needed, Blueprint blocks are metadata only */
+	if (src_lang && tgt_lang && strcmp(src_lang, tgt_lang) == 0)
+		return 0;
+
 	TranslationLookupFn fn = i18n ? i18n_lookup : NULL;
 
 	MasqueTree *result = masque_translate(tree, src_lang, tgt_lang, fn, i18n);
