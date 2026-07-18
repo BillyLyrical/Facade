@@ -1,11 +1,11 @@
 # facade-parse — Parser & Emitter
 
-Internal library used by `facaded` to parse `.facade` Blueprint files into a binary wire format for Faces.
+Internal library used by `facaded` to parse `.face` Blueprint files into a binary wire format for Faces.
 
 ## Pipeline
 
 ```
-.facade text → Parse → Macro Expand → Validate → Translate → Emit → binary stream
+.face text → Parse → Macro Expand → Validate → Translate → Emit → binary stream
 ```
 
 Five passes, each independent:

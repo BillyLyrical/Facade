@@ -236,7 +236,7 @@ a set of functions in the same library. No separate admin protocol.
 No separate admin connection. Same socket, same wire protocol.
 
 ```c
-facade_bind_cmd_add_blueprint(b, "myapp", "main", "/path/to/main.facade");
+facade_bind_cmd_add_blueprint(b, "myapp", "main", "/path/to/main.face");
 facade_bind_cmd_switch_face(b, "veneer");
 ```
 

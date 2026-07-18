@@ -155,7 +155,7 @@ font_size = 14
 For development, set `FACADE_HOME` to a separate directory:
 
 ```bash
-export FACADE_HOME=/home/masque/dev/Facade/tests/tmp/.facade
+export FACADE_HOME=/home/masque/dev/Facade/tests/tmp/.face
 ```
 
 Then create `$FACADE_HOME/config`:

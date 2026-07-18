@@ -193,7 +193,7 @@ static int i18n_load_file(i18n_map_t *m, const char *path) {
 	return count;
 }
 
-/* Scan ~/.facade/styles/ for .facade-kv files and print to stderr */
+/* Scan ~/.facade/styles/ for .face-kv files and print to stderr */
 static void show_stylesheets(void) {
 	const char *home = getenv("HOME");
 	if (!home) { fprintf(stderr, "no HOME set\n"); return; }
@@ -235,7 +235,7 @@ static void show_stylesheets(void) {
 	closedir(d);
 
 	if (!found)
-		fprintf(stderr, "no .facade-kv files found in %s/\n", styles_dir);
+		fprintf(stderr, "no .face-kv files found in %s/\n", styles_dir);
 }
 
 /* --- Message builder --- */
@@ -326,9 +326,9 @@ static char *read_file(const char *path, uint32_t *out_len) {
 
 static void usage(const char *prog) {
 	fprintf(stderr,
-		"usage: %s -f <face> -b <blueprint.facade> [-l <logic>] [-s <style.facade-kv>] [-i <lang>] [-t <timeout_ms>] [-r] [-v] [--lint] [--show-stylesheets] [-- <logic-args...>]\n"
+		"usage: %s -f <face> -b <blueprint.face> [-l <logic>] [-s <style.face-kv>] [-i <lang>] [-t <timeout_ms>] [-r] [-v] [--lint] [--show-stylesheets] [-- <logic-args...>]\n"
 		"  -i <lang>       language for i18n (loads ~/.facade/i18n/<lang>.i18n)\n"
-		"  --show-stylesheets  list available .facade-kv stylesheets\n"
+		"  --show-stylesheets  list available .face-kv stylesheets\n"
 		"  -v              verbose: show log output on stderr\n",
 		prog);
 }

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Handles finding and loading `.facade` blueprint files for app sessions.
+Handles finding and loading `.face` blueprint files for app sessions.
 Replaces the inline resolution logic that was scattered across session.c.
 
 ## Resolution Pipeline
@@ -11,10 +11,10 @@ When an app registers with a blueprint name, this module resolves the actual
 text through a layered pipeline:
 
 ```
-1. Inline text     — app sent raw .facade text directly
+1. Inline text     — app sent raw .face text directly
 2. DB pin          — (app_identity, bp_name) → pinned file path → read file
                      → verify SHA256 checksum, re-read + update if mismatch
-3. Filesystem scan — {blueprint_dir}/{identity}/{bp_name}=*.facade, last lex wins
+3. Filesystem scan — {blueprint_dir}/{identity}/{bp_name}=*.face, last lex wins
 4. NULL            — no blueprint found (caller sends error)
 ```
 
@@ -23,14 +23,14 @@ Priority: user (DB) > convention (filesystem) > app (inline) > error.
 ## Filesystem Layout
 
 ```
-~/.facade/apps/{identity}/blueprints/{bp_name}={version}.facade
+~/.facade/apps/{identity}/blueprints/{bp_name}={version}.face
 ```
 
 Examples:
 ```
-~/.facade/apps/groucho=a3f2b/blueprints/admin=v0.1.facade
-~/.facade/apps/groucho=a3f2b/blueprints/main=v2.0.facade
-~/.facade/apps/chieftan=56423/blueprints/calc=v1.0.facade
+~/.facade/apps/groucho=a3f2b/blueprints/admin=v0.1.face
+~/.facade/apps/groucho=a3f2b/blueprints/main=v2.0.face
+~/.facade/apps/chieftan=56423/blueprints/calc=v1.0.face
 ```
 
 Version naming is human-readable, not functional. The DB is the authority.

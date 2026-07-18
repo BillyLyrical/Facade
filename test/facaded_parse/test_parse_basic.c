@@ -41,13 +41,13 @@ static char *read_file(const char *path) {
 
 static void test_simple(void) {
     log_debug("test_simple...");
-    char *src = read_file(fpath("simple.facade"));
-    ASSERT(src != NULL, "read simple.facade");
+    char *src = read_file(fpath("simple.face"));
+    ASSERT(src != NULL, "read simple.face");
 
     const char *err;
     int line, col;
     FacadeTree *t = facade_parse(src, NULL, &err, &line, &col);
-    ASSERT(t != NULL, "parse simple.facade");
+    ASSERT(t != NULL, "parse simple.face");
     if (!t) { free(src); return; }
 
     ASSERT(t->node_count == 3, "3 nodes (App + Window + Label)");
@@ -68,13 +68,13 @@ static void test_simple(void) {
 
 static void test_nested(void) {
     log_debug("test_nested...");
-    char *src = read_file(fpath("nested.facade"));
-    ASSERT(src != NULL, "read nested.facade");
+    char *src = read_file(fpath("nested.face"));
+    ASSERT(src != NULL, "read nested.face");
 
     const char *err;
     int line, col;
     FacadeTree *t = facade_parse(src, NULL, &err, &line, &col);
-    ASSERT(t != NULL, "parse nested.facade");
+    ASSERT(t != NULL, "parse nested.face");
     if (!t) { free(src); return; }
 
     ASSERT(t->node_count == 9, "9 nodes");
@@ -94,13 +94,13 @@ static void test_nested(void) {
 
 static void test_comments(void) {
     log_debug("test_comments...");
-    char *src = read_file(fpath("comments.facade"));
-    ASSERT(src != NULL, "read comments.facade");
+    char *src = read_file(fpath("comments.face"));
+    ASSERT(src != NULL, "read comments.face");
 
     const char *err;
     int line, col;
     FacadeTree *t = facade_parse(src, NULL, &err, &line, &col);
-    ASSERT(t != NULL, "parse comments.facade");
+    ASSERT(t != NULL, "parse comments.face");
     if (!t) { free(src); return; }
 
     ASSERT(t->node_count == 2, "2 nodes (App + Window)");
@@ -112,13 +112,13 @@ static void test_comments(void) {
 
 static void test_negative_values(void) {
     log_debug("test_negative_values...");
-    char *src = read_file(fpath("negative.facade"));
-    ASSERT(src != NULL, "read negative.facade");
+    char *src = read_file(fpath("negative.face"));
+    ASSERT(src != NULL, "read negative.face");
 
     const char *err;
     int line, col;
     FacadeTree *t = facade_parse(src, NULL, &err, &line, &col);
-    ASSERT(t != NULL, "parse negative.facade");
+    ASSERT(t != NULL, "parse negative.face");
     if (!t) { free(src); return; }
 
     FacadeNode *win = first_child_of_root(t);

@@ -7,7 +7,7 @@ Widget(
 
 ### About
 
-Compile-time only. Container for meta-properties describing a .facade layout file.
+Compile-time only. Container for meta-properties describing a .face layout file.
 
 ### Role
 

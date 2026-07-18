@@ -59,11 +59,11 @@ See `tools/about.md` for all available scripts.
     gtk3/                 # GTK CSS stylesheets
   apps/                   # per-app directories
     groucho/              # admin app
-      admin-v0.1.facade   # blueprint files (by extension)
+      admin-v0.1.face   # blueprint files (by extension)
     fonzie/               # font selector app
-      fonzie.facade
+      fonzie.face
     countdown/            # timer app
-      countdown.facade
+      countdown.face
   i18n/                   # personal translation overrides (preserved)
 ```
 
@@ -90,7 +90,7 @@ All paths derive from `$FACADE_HOME`. Defaults to `~/.facade`.
 
 ```bash
 # Dev mode
-export FACADE_HOME=/home/masque/dev/Facade/tests/tmp/.facade
+export FACADE_HOME=/home/masque/dev/Facade/tests/tmp/.face
 
 # Production (default)
 unset FACADE_HOME

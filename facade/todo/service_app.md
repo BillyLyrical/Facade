@@ -20,8 +20,8 @@ A file picker that other apps can invoke. App sends `"pick_file"` signal,
 service opens native dialog, sends result back.
 
 ```
-App sends: signal "pick_file" { mode: "open", filter: "*.facade" }
-Service sends: signal "file_picked" { path: "/home/user/file.facade" }
+App sends: signal "pick_file" { mode: "open", filter: "*.face" }
+Service sends: signal "file_picked" { path: "/home/user/file.face" }
 ```
 
 **Scope:**

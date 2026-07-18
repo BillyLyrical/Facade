@@ -157,7 +157,7 @@ timeout = 30
 
 ## Service discovery
 
-Directory-based: scan `~sasquatch/services/` on startup. Each subdirectory is a service with `config`, optional `blueprint.facade`, optional `app/` with worker binary.
+Directory-based: scan `~sasquatch/services/` on startup. Each subdirectory is a service with `config`, optional `blueprint.face`, optional `app/` with worker binary.
 
 ## Transports
 

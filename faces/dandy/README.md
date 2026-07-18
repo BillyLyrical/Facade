@@ -36,7 +36,7 @@ Requires the facade libraries built in `../../facade/lib/`.
 ### With squiz (single-app preview)
 
 ```sh
-squiz -f ./dandy -b app.facade -l app_logic
+squiz -f ./dandy -b app.face -l app_logic
 ```
 
 ### Auto-open

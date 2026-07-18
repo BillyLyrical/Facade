@@ -1024,7 +1024,7 @@ int main(int argc, char **argv) {
 	}
 
 	/* Register main font selector window */
-	bp_path_for_app(bp_path, sizeof(bp_path), mh3, "fonzie.facade");
+	bp_path_for_app(bp_path, sizeof(bp_path), mh3, "fonzie.face");
 	char *bp_text = read_file(bp_path);
 	if (!bp_text) {
 		log_error("failed to load blueprint from %s", bp_path);
@@ -1042,7 +1042,7 @@ int main(int argc, char **argv) {
 	}
 
 	/* Register info window (second surface) */
-	bp_path_for_app(bp_path, sizeof(bp_path), mh3, "fonzie-info.facade");
+	bp_path_for_app(bp_path, sizeof(bp_path), mh3, "fonzie-info.face");
 	bp_text = read_file(bp_path);
 	if (bp_text) {
 		log_info("fonzie: loaded info blueprint (%zu bytes)", strlen(bp_text));

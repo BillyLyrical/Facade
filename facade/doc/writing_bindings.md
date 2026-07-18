@@ -241,7 +241,7 @@ int main(void) {
     facade_bind_on_signal(b, "quit", on_signal, NULL);
 
     facade_bind_hello(b, "my-app", 0);
-    facade_bind_register(b, "main.facade", "rapture");
+    facade_bind_register(b, "main.face", "rapture");
 
     while (1) {
         int rc = facade_bind_poll(b, 100);

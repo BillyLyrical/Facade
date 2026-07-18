@@ -41,14 +41,14 @@ static void test_blueprints(void) {
 
 	ASSERT(store_blueprint_count(s) == 0, "initial count = 0");
 
-	ASSERT(store_blueprint_add(s, "counter", "main", "/tmp/main.facade",
+	ASSERT(store_blueprint_add(s, "counter", "main", "/tmp/main.face",
 	       "deadbeef", NULL) == 0, "add blueprint");
 	ASSERT(store_blueprint_count(s) == 1, "count = 1 after add");
 
 	char path[256], checksum[65];
 	ASSERT(store_blueprint_get(s, "counter", "main", path, sizeof(path),
 	       checksum, sizeof(checksum)) == 1, "get blueprint");
-	ASSERT(strcmp(path, "/tmp/main.facade") == 0, "correct path");
+	ASSERT(strcmp(path, "/tmp/main.face") == 0, "correct path");
 	ASSERT(strcmp(checksum, "deadbeef") == 0, "correct checksum");
 
 	ASSERT(store_blueprint_remove(s, "counter", "main") == 0, "remove blueprint");
@@ -89,7 +89,7 @@ static void test_logic(void) {
 	ASSERT(s != NULL, "store_open");
 	if (!s) return;
 
-	ASSERT(store_logic_register(s, "counter", "main", "/tmp/main.facade", "gtk", 1) == 0, "register logic");
+	ASSERT(store_logic_register(s, "counter", "main", "/tmp/main.face", "gtk", 1) == 0, "register logic");
 
 	char bp[64], fac[64];
 	ASSERT(store_logic_get(s, "counter", bp, sizeof(bp), fac, sizeof(fac)) == 1, "get logic");

@@ -76,7 +76,7 @@ systemctl --user start groucho
 
 ## Hot Reload vs Restart
 
-- **Blueprint changes** (edit `.facade` file): Just restart the app service.
+- **Blueprint changes** (edit `.face` file): Just restart the app service.
   The new blueprint is loaded from disk on startup.
 - **Face code changes** (edit veneer/rapture C code): Rebuild the face,
   then restart the app service. Facaded spawns a fresh face process.

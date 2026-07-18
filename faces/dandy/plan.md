@@ -126,7 +126,7 @@ Minimal, clean design. Stylesheet from facade can override via WebSocket CSS mes
 dandy --facaded-socket unix:///path/to/face.sock --session-id 1
 
 # With squiz (single-app preview)
-squiz -f dandy -b app.facade -l app_logic
+squiz -f dandy -b app.face -l app_logic
 
 # Options
 --port <port>      HTTP server port (default 8080)

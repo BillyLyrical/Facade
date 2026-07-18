@@ -36,13 +36,13 @@ static char *read_file(const char *path) {
 
 static void test_translate_parse(void) {
     log_debug("test_translate_parse...");
-    char *src = read_file(fpath("translate.facade"));
-    ASSERT(src != NULL, "read translate.facade");
+    char *src = read_file(fpath("translate.face"));
+    ASSERT(src != NULL, "read translate.face");
 
     const char *err;
     int line, col;
     FacadeTree *t = facade_parse(src, NULL, &err, &line, &col);
-    ASSERT(t != NULL, "parse translate.facade");
+    ASSERT(t != NULL, "parse translate.face");
     if (!t) { free(src); return; }
 
     /* App(1) + Blueprint(1) + Window(1) + Label(1) + Button(1) + Translate(1) = 6 nodes */
@@ -88,13 +88,13 @@ static void test_translate_parse(void) {
 
 static void test_translate_replace(void) {
     log_debug("test_translate_replace...");
-    char *src = read_file(fpath("translate.facade"));
-    ASSERT(src != NULL, "read translate.facade");
+    char *src = read_file(fpath("translate.face"));
+    ASSERT(src != NULL, "read translate.face");
 
     const char *err;
     int line, col;
     FacadeTree *t = facade_parse(src, NULL, &err, &line, &col);
-    ASSERT(t != NULL, "parse translate.facade");
+    ASSERT(t != NULL, "parse translate.face");
     if (!t) { free(src); return; }
 
     /* Translate with source=fr, target=en */

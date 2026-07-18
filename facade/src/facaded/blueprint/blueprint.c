@@ -58,7 +58,7 @@ static char *bp_dir_for_app(const char *blueprint_dir, const char *identity) {
 	return NULL;
 }
 
-/* Find the latest blueprint file matching {bp_name}=*.facade in dir.
+/* Find the latest blueprint file matching {bp_name}=*.face in dir.
  * Lexicographic sort, last wins (matches `ls` default order). */
 static char *find_latest_bp(const char *dir, const char *bp_name) {
 	DIR *d = opendir(dir);
@@ -71,10 +71,10 @@ static char *find_latest_bp(const char *dir, const char *bp_name) {
 	struct dirent *ent;
 	while ((ent = readdir(d)) != NULL) {
 		const char *name = ent->d_name;
-		/* Must start with {bp_name}= and end with .facade */
+		/* Must start with {bp_name}= and end with .face */
 		if (strncmp(name, prefix, strlen(prefix)) != 0) continue;
 		const char *ext = strrchr(name, '.');
-		if (!ext || strcmp(ext, ".facade") != 0) continue;
+		if (!ext || strcmp(ext, ".face") != 0) continue;
 		/* Lexicographic: last wins */
 		snprintf(latest, sizeof(latest), "%s/%s", dir, name);
 	}
@@ -136,7 +136,7 @@ char *bp_resolve(facade_store_t *store, const char *blueprint_dir,
 		log_warn("BLUEPRINT: DB pinned file not readable: %s", bp_path);
 	}
 
-	/* 3. Filesystem scan — {blueprint_dir}/{identity}/{bp_name}=*.facade */
+	/* 3. Filesystem scan — {blueprint_dir}/{identity}/{bp_name}=*.face */
 	if (blueprint_dir) {
 		char *app_dir = bp_dir_for_app(blueprint_dir, app_identity);
 		if (app_dir) {

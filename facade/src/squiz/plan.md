@@ -3,7 +3,7 @@
 ## What
 
 squiz is a one-shot C binary that acts as a cut-down specialized facaded.
-It reads a `.facade` blueprint, spawns a face, sends it the widget tree,
+It reads a `.face` blueprint, spawns a face, sends it the widget tree,
 and optionally runs a logic process — handling the full bind protocol for
 the logic just like facaded does.
 
@@ -21,7 +21,7 @@ the session broker for a single app.
 ## Usage
 
 ```
-squiz -f <face> -b <blueprint.facade> [-l <logic>] [-s <style.facade-kv>] [-t <timeout_ms>] [-r] [-- <logic-args...>]
+squiz -f <face> -b <blueprint.face> [-l <logic>] [-s <style.face-kv>] [-t <timeout_ms>] [-r] [-- <logic-args...>]
 ```
 
 Every path is explicit. No defaults, no config, no DB lookups.
@@ -29,7 +29,7 @@ Every path is explicit. No defaults, no config, no DB lookups.
 | Flag | Required | Description |
 |------|----------|-------------|
 | `-f` | yes | Face binary path |
-| `-b` | yes | `.facade` blueprint file path |
+| `-b` | yes | `.face` blueprint file path |
 | `-l` | no | Logic binary path (omit for preview mode) |
 | `-s` | no | facade-kv stylesheet file (font, colors) |
 | `-t` | no | Timeout in ms (omit to wait forever) |
@@ -39,15 +39,15 @@ Everything after `--` is passed through to the logic binary as-is.
 
 Examples:
 ```
-squiz -f rapture -b myapp.facade -l ./mylogic
-squiz -f veneer -b myapp.facade -s theme.facade-kv -t 5000
-squiz -f rapture -b myapp.facade -l ./mylogic -s theme.facade-kv -r -- --port 8080
+squiz -f rapture -b myapp.face -l ./mylogic
+squiz -f veneer -b myapp.face -s theme.face-kv -t 5000
+squiz -f rapture -b myapp.face -l ./mylogic -s theme.face-kv -r -- --port 8080
 ```
 
 ## Flow
 
 ```
-1. squiz reads .facade file into memory
+1. squiz reads .face file into memory
 2. facade_parse() → facade_validate() → facade_emit() → binary wire format
 3. If -s: read stylesheet file into memory
 4. mkdtemp(/tmp/squiz-XXXXXX)
@@ -86,7 +86,7 @@ just without the persistence and multiplexing layers.
 ## Dependencies
 
 Internal — reuses facaded's own code paths:
-- `parse/` — parser + emitter (.facade → binary wire format)
+- `parse/` — parser + emitter (.face → binary wire format)
 - `face/` — face IPC (connect, hello, send tree)
 - `com/` — IPC transport (NNG sockets)
 - `spawn.c` — fork+exec face process

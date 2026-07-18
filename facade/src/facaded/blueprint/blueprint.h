@@ -13,7 +13,7 @@ char *bp_compute_identity(const char *app_name, int app_pid);
  * Pipeline (in priority order):
  *   1. Inline text from app (bp_inline) — used as-is
  *   2. DB pin — (identity, bp_name) → file path → read file
- *   3. Filesystem scan — {blueprint_dir}/{identity}/blueprints/{bp_name}=*.facade, last lex wins
+ *   3. Filesystem scan — {blueprint_dir}/{identity}/blueprints/{bp_name}=*.face, last lex wins
  *
  * identity is "app_name=hash[0:5]" format.
  * Returns malloc'd text (caller frees), or NULL if not found. */

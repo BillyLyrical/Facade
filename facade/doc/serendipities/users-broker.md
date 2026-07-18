@@ -141,8 +141,8 @@ statements, INSERT OR REPLACE, or schema migrations. The admin layer
 handles all of that.
 
 ```
-groucho: CMD_ADD_BLUEPRINT("myapp", "main", "/path/to/main.facade")
-admin/:  → store_blueprint_add(store, "myapp", "main", "/path/to/main.facade")
+groucho: CMD_ADD_BLUEPRINT("myapp", "main", "/path/to/main.face")
+admin/:  → store_blueprint_add(store, "myapp", "main", "/path/to/main.face")
 store/:  → INSERT OR REPLACE INTO blueprints ...
 ```
 

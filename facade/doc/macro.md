@@ -103,7 +103,7 @@ validate their own properties as usual.
 | Priority | Source | Scope |
 |----------|--------|-------|
 | 1 | Standard widget opcode | Global (opcodes.h) |
-| 2 | File-scoped `Macro[...]` blocks | Single .facade file |
+| 2 | File-scoped `Macro[...]` blocks | Single .face file |
 | 3 | DB macro table | System-wide, pre-parsed |
 | 4 | Unknown widget | Parse error |
 
@@ -111,11 +111,11 @@ validate their own properties as usual.
 
 - **System macros** ship with facaded, installed to `~/.facade/macros/`
 - **User macros** created via groucho, stored in DB
-- **Inline macros** defined in a `.facade` file, local to that file only
+- **Inline macros** defined in a `.face` file, local to that file only
 
 ### Inline (File-Scoped) Macros
 
-Macros can be defined directly in a `.facade` file. They're parsed
+Macros can be defined directly in a `.face` file. They're parsed
 first, registered in the parser's local registry, and available for
 the rest of that file only. Not stored in DB, not shared.
 
@@ -147,7 +147,7 @@ The `@key` references pass through substitution as strings — the
 translate pass runs after macro expansion and handles them.
 
 Inline macros have no version, no DB entry, no filesystem file.
-They exist only while the parser is processing that `.facade` file.
+They exist only while the parser is processing that `.face` file.
 
 ### System Macros
 
@@ -158,11 +158,11 @@ source of truth for the parser.
 
 ```
 ~/.facade/macros/
-    FilePicker.macro.facade
-    ColourPicker.macro.facade
+    FilePicker.macro.face
+    ColourPicker.macro.face
 ```
 
-Versioned: `{Name}=v{version}.macro.facade`. DB pins which version
+Versioned: `{Name}=v{version}.macro.face`. DB pins which version
 is active.
 
 ### User Macros

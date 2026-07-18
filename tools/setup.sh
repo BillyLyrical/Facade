@@ -172,11 +172,11 @@ fi
 
 # Bootstrap groucho in DB if not registered
 if [ -d "$FACADE_HOME/apps/groucho" ]; then
-	GROUCHO_BP=$(ls "$FACADE_HOME/apps/groucho/"*.facade 2>/dev/null | head -1)
+	GROUCHO_BP=$(ls "$FACADE_HOME/apps/groucho/"*.face 2>/dev/null | head -1)
 	if [ -n "$GROUCHO_BP" ]; then
 		EXISTING_G=$(sqlite3 "$DB" "SELECT COUNT(*) FROM logic_registrations WHERE logic_name='groucho';" 2>/dev/null || echo "0")
 		if [ "$EXISTING_G" = "0" ]; then
-			BP_NAME=$(basename "$GROUCHO_BP" .facade)
+			BP_NAME=$(basename "$GROUCHO_BP" .face)
 			sqlite3 "$DB" "INSERT INTO logic_registrations (logic_name, blueprint_name, blueprint_path, face_id) VALUES ('groucho', '$BP_NAME', '$GROUCHO_BP', 'veneer');"
 			sqlite3 "$DB" "INSERT OR IGNORE INTO blueprints (app_identity, bp_name, file_path, face) VALUES ('groucho', '$BP_NAME', '$GROUCHO_BP', 'veneer');"
 			echo "bootstrapped groucho: $BP_NAME on veneer"

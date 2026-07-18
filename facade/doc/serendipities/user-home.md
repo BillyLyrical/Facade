@@ -16,7 +16,7 @@ No `/etc`. No `/var`. No system services. Just a directory with files.
 ├── styles/                 # stylesheets
 ├── apps/                   # per-app identity directories
 │   └── {name}={hash}/
-│       ├── blueprints/     # versioned .facade files
+│       ├── blueprints/     # versioned .face files
 │       └── i18n/           # app translations
 └── i18n/                   # global translation overrides
 ```
@@ -49,7 +49,7 @@ Blueprints: `{home}/apps/`
 One environment variable. One root. Every path is relative to it.
 
 This means:
-- **Dev mode** — `export FACADE_HOME=tests/tmp/.facade`
+- **Dev mode** — `export FACADE_HOME=tests/tmp/.face`
 - **Testing** — each test gets its own isolated home
 - **Multi-instance** — two terminals, two home dirs, two facadeds
 - **Containers** — mount the home directory, everything works
@@ -101,9 +101,9 @@ This means:
 Each app gets its own directory: `~/.facade/apps/{name}={hash}/`
 
 ```
-~/.facade/apps/groucho=4d77c/blueprints/admin=v0.1.facade
-~/.facade/apps/groucho=4d77c/blueprints/main=v2.0.facade
-~/.facade/apps/counter=dead1/blueprints/counter=v1.0.facade
+~/.facade/apps/groucho=4d77c/blueprints/admin=v0.1.face
+~/.facade/apps/groucho=4d77c/blueprints/main=v2.0.face
+~/.facade/apps/counter=dead1/blueprints/counter=v1.0.face
 ```
 
 The identity is computed from the executable path: `name=fnv1a(exe_path)[0:5]`.
@@ -121,7 +121,7 @@ Blueprints live on disk. The database points to them. The filesystem
 IS the cache — no separate cache layer.
 
 ```
-DB says: "groucho=admin, file=/home/user/.facade/apps/groucho=4d77c/blueprints/admin=v0.1.facade"
+DB says: "groucho=admin, file=/home/user/.facade/apps/groucho=4d77c/blueprints/admin=v0.1.face"
 Filesystem: the file exists at that path
 ```
 
@@ -132,7 +132,7 @@ Cache invalidation:
 
 This means:
 - **No cache coherence problem** — the file IS the cache
-- **Human-readable** — `cat ~/.facade/apps/groucho=4d77c/blueprints/admin=v0.1.facade`
+- **Human-readable** — `cat ~/.facade/apps/groucho=4d77c/blueprints/admin=v0.1.face`
 - **Editable** — user edits the file, facaded picks up changes
 - **Versionable** — blueprints live in Git alongside the app
 
@@ -144,7 +144,7 @@ SQLite for the database. Sockets for IPC.
 | Data | Format | Location |
 |------|--------|----------|
 | Config | INI | `{home}/config` |
-| Blueprints | `.facade` text | `{home}/apps/{identity}/blueprints/` |
+| Blueprints | `.face` text | `{home}/apps/{identity}/blueprints/` |
 | Translations | `.i18n` text | `{home}/apps/{identity}/i18n/` |
 | Database | SQLite | `{home}/db/facade.db` |
 | Sockets | UDS | `{home}/sock/` |
@@ -182,7 +182,7 @@ This means:
 Every test gets its own isolated home:
 
 ```bash
-export FACADE_HOME=/home/masque/dev/Facade/tests/tmp/.facade
+export FACADE_HOME=/home/masque/dev/Facade/tests/tmp/.face
 ```
 
 The test creates its own config, database, blueprints. No interference

@@ -32,8 +32,8 @@ static char p[1024];
 static void setup(void) {
 	remove(TEST_DB);
 	mkdir("tmp", 0755);
-	mkdir("../.facade", 0755);
-	mkdir("../.facade", 0755);
+	mkdir("../.face", 0755);
+	mkdir("../.face", 0755);
 	mkdir("../.facade/log", 0755);
 	mkdir("../.facade/apps", 0755);
 	mkdir(SOURCE_DIR, 0755);

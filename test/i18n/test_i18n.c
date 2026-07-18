@@ -398,7 +398,7 @@ static void test_import_app_sources(void) {
     store_close(s);
 
     /* Cleanup */
-    system("rm -rf tmp/.facade");
+    system("rm -rf tmp/.face");
 }
 
 /* --- Main --- */

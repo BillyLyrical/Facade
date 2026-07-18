@@ -110,7 +110,7 @@ int main(int argc, char **argv) {
 			"Box[ orientation(\"vertical\") "
 			"Label[ text(\"FilePicker Test\") ] "
 			"FilePicker[ name(\"fp1\") text(\"Open File\") filter(\".txt\") mode(0) onchange(\"file_selected\") ] "
-			"FilePicker[ name(\"fp2\") text(\"Save As\") filter(\".facade\") mode(1) onchange(\"file_saved\") ] "
+			"FilePicker[ name(\"fp2\") text(\"Save As\") filter(\".face\") mode(1) onchange(\"file_saved\") ] "
 			"Separator[] "
 			"Label[ text(\"Sub-Window Test\") ] "
 			"] ] "

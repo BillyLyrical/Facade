@@ -288,7 +288,7 @@ by reading specs, which defeats the purpose of documentation.
 ### Meta Widgets & Properties
 
 Meta widgets (negative opcodes) are compile-time directives:
-- **Blueprint** (-1): metadata container for .facade files
+- **Blueprint** (-1): metadata container for .face files
 - **Macro** (-2): inline expansion at parse time
 - **Translate** (-3): i18n translation key-value entries
 - **Layout** (-4): container for macro body content

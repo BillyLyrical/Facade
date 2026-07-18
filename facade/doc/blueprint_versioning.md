@@ -49,14 +49,14 @@ non-Linux systems), facaded falls back to name-only identity with a warning.
 ## Storage Layout (REQUIRED)
 
 ```
-~/.facade/apps/{identity}/blueprints/{bp_name}={version}.facade
+~/.facade/apps/{identity}/blueprints/{bp_name}={version}.face
 ```
 
 Example:
 ```
-~/.facade/apps/groucho=4d77c/blueprints/admin=v0.1.facade
-~/.facade/apps/groucho=4d77c/blueprints/main=v2.0.facade
-~/.facade/apps/chieftan=56423/blueprints/main=v1.0.0.facade
+~/.facade/apps/groucho=4d77c/blueprints/admin=v0.1.face
+~/.facade/apps/groucho=4d77c/blueprints/main=v2.0.face
+~/.facade/apps/chieftan=56423/blueprints/main=v1.0.0.face
 ```
 
 Users find blueprints by app name: `ls ~/.facade/apps/groucho=*/blueprints/`
@@ -67,13 +67,13 @@ identity directory are not discovered by the filesystem fallback.
 ## Blueprint Naming
 
 ```
-{bp_name}={version}.facade
+{bp_name}={version}.face
 ```
 
 - Everything before `=` is the **logical name** (used for DB lookup)
 - Everything after is **version** — human-readable label
 - Version is for the user's benefit, not for resolution logic
-- Examples: `admin=v0.1.facade`, `main=v2.3.0.facade`, `test.facade`
+- Examples: `admin=v0.1.face`, `main=v2.3.0.face`, `test.face`
 
 ## DB Schema (REQUIRED)
 
@@ -83,7 +83,7 @@ The `blueprints` table maps identity + logical name to a pinned file:
 CREATE TABLE blueprints (
     app_identity TEXT,     -- "groucho=a3f2b1c8" (computed, never self-reported)
     bp_name TEXT,          -- "admin" (logical, without version guff)
-    file_path TEXT,        -- full path to .facade file
+    file_path TEXT,        -- full path to .face file
     checksum TEXT,         -- SHA256 of file contents
     face TEXT,           -- preferred face (or NULL for default)
     created_at TEXT,
@@ -108,7 +108,7 @@ When an app sends REGISTER with a blueprint name:
    → If found: use pinned file_path, verify checksum
    → If checksum mismatch: re-read file, update checksum
 3. If not in DB: scan filesystem
-   → ~/.facade/apps/{identity}/blueprints/{bp_name}=*.facade
+   → ~/.facade/apps/{identity}/blueprints/{bp_name}=*.face
    → Lexicographic sort, last wins (highest version number)
 4. If nothing found and app sent inline text: use text directly
 5. If none of the above: error — no blueprint configured
@@ -148,9 +148,9 @@ When no DB entry exists, the filesystem is the fallback. The "last wins"
 lexicographic sort means version naming matters for sort order:
 
 ```
-admin=v0.1.facade    ← sorts first  (ls shows this first)
-admin=v1.0.0.facade  ← sorts second
-admin=v2.0.0.facade  ← sorts third  (picked — last wins)
+admin=v0.1.face    ← sorts first  (ls shows this first)
+admin=v1.0.0.face  ← sorts second
+admin=v2.0.0.face  ← sorts third  (picked — last wins)
 ```
 
 Sort order matches `ls` output. Users can verify with `ls -1`.
@@ -165,7 +165,7 @@ Filesystem fallback is for first-run before the user has configured prefs.
 
 Apps should NOT embed blueprint text in their source code. Instead:
 
-1. App ships a `.facade` file alongside its binary
+1. App ships a `.face` file alongside its binary
 2. App reads the file at startup
 3. App sends the file **path** (or logical name) on registration
 4. Facaded resolves the blueprint
@@ -185,7 +185,7 @@ under the app's identity. The app never controls where files are written.
 
 ## User Workflow
 
-1. Install app → app ships `.facade` file
+1. Install app → app ships `.face` file
 2. App registers with facaded → identity computed from PID, blueprint resolved
 3. User opens groucho → sees registered blueprints by identity
 4. User pins a version → DB entry created, points to specific file
@@ -208,7 +208,7 @@ under the app's identity. The app never controls where files are written.
 
 ### Phase 3: Filesystem Fallback ✅
 
-7. Glob-based scan of `{blueprint_dir}/{identity}/{name}=*.facade`
+7. Glob-based scan of `{blueprint_dir}/{identity}/{name}=*.face`
 8. Lexicographic sort matching `ls` default order — last wins
 
 ### Phase 4: Groucho Integration ✅

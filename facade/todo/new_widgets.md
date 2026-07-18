@@ -352,12 +352,12 @@ translation list, settings tree, process monitor.
 ```
 ▸ Applications
   ▸ groucho
-    v0.2.7    groucho-admin-v0.2.7.facade    [pinned]
-    v0.2.4    groucho-0.2.4.facade
+    v0.2.7    groucho-admin-v0.2.7.face    [pinned]
+    v0.2.4    groucho-0.2.4.face
   ▸ fonzie
-    v0.2.2    fonzie.facade                   [pinned]
+    v0.2.2    fonzie.face                   [pinned]
   ▸ countdown
-    v1.0      countdown.facade
+    v1.0      countdown.face
 ```
 
 ### Why it's hard

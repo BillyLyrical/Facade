@@ -125,7 +125,7 @@ App[ Window[ title("Groucho v0.2.7") width(750) height(600) Box[ orientation("ve
       Box[ orientation("horizontal") margin(4)
         Entry[ onchange("bp_logic") placeholder("app name") tooltip("App that owns this blueprint") ]
         Entry[ onchange("bp_name") placeholder("blueprint name") tooltip("Logical blueprint name (e.g. main)") ]
-        Entry[ onchange("bp_path") placeholder("/path/to/file.facade") tooltip("Full path to the .facade file") ]
+        Entry[ onchange("bp_path") placeholder("/path/to/file.face") tooltip("Full path to the .face file") ]
         Button[ text("Pin") onclick("bp_add") tooltip("Pin this blueprint name to the file path") ]
       ]
     ]

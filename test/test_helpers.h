@@ -49,7 +49,7 @@ static void init_fixture_dir(void) {
 	} else {
 		snprintf(test_fixture_dir, sizeof(test_fixture_dir), "fixtures");
 	}
-	snprintf(test_home_dir, sizeof(test_home_dir), "../.facade");
+	snprintf(test_home_dir, sizeof(test_home_dir), "../.face");
 }
 
 #endif /* TEST_HELPERS_H */

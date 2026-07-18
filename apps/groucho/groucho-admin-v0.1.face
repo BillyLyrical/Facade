@@ -109,7 +109,7 @@ App[ Window[ title("Groucho") width(750) height(600) Box[ orientation("vertical"
       ]
       Box[ orientation("horizontal")
         Label[ text("Path") ]
-        Entry[ name("bp_path") onchange("bp_path") placeholder("~/.facade/blueprints/app/main=v1.0.facade") tooltip("Full path to the .facade file to pin") ]
+        Entry[ name("bp_path") onchange("bp_path") placeholder("~/.face/blueprints/app/main=v1.0.face") tooltip("Full path to the .face file to pin") ]
       ]
       Box[ orientation("horizontal")
         Button[ text("Pin") onclick("bp_add") tooltip("Pin this blueprint name to the specified file path") ]

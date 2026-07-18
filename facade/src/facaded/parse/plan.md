@@ -2,7 +2,7 @@
 
 ## Overview
 
-Five-pass pipeline: parse `.facade` text into a flat-array AST, expand macros, validate structure, translate i18n keys, and emit a compact binary stream.
+Five-pass pipeline: parse `.face` text into a flat-array AST, expand macros, validate structure, translate i18n keys, and emit a compact binary stream.
 
 ```
 Parse → Macro Expand → Validate → Translate → Emit

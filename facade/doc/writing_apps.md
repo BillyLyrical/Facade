@@ -162,7 +162,7 @@ rendering. `heft` accepts "small" (0.8x) or "large" (1.2x).
 
 facade_bind_t *b = facade_bind_connect("unix:///home/user/.facade/sock/broker.sock");
 facade_bind_hello(b, "my-app", 0);
-facade_bind_register(b, "main.facade", NULL);
+facade_bind_register(b, "main.face", NULL);
 ```
 
 The library manages two connections: one to facaded (for setup), one to the
@@ -493,7 +493,7 @@ This ensures app identity is tied to the executable, not user convention.
 ```
 ~/.facade/
   apps/{name}={hash}/
-    blueprints/      # your .facade files
+    blueprints/      # your .face files
     i18n/            # translation source
     styles/          # per-app stylesheets
     cache/           # regenerable facade artifacts
@@ -671,7 +671,7 @@ int main(void) {
     facade_bind_on_signal(b, "reset", on_signal, NULL);
 
     facade_bind_hello(b, "counter", 0);
-    facade_bind_register(b, "counter.facade");
+    facade_bind_register(b, "counter.face");
 
     while (1) {
         int rc = facade_bind_poll(b, 100);
@@ -713,7 +713,7 @@ if (!uri) {
     if (!mh || !*mh) {
         const char *h = getenv("HOME");
         static char mbuf[512];
-        snprintf(mbuf, sizeof(mbuf), "%s/.facade", h ? h : "/tmp");
+        snprintf(mbuf, sizeof(mbuf), "%s/.face", h ? h : "/tmp");
         mh = mbuf;
     }
     static char buf[512];
@@ -833,7 +833,7 @@ facade/tests/
   my_app/
     my_app_test.c      # test source
     Makefile            # build + link
-    fixtures/           # test data (.facade, .i18n files)
+    fixtures/           # test data (.face, .i18n files)
 ```
 
 ### Writing a Test
@@ -946,7 +946,7 @@ cd facade/tests/my_app && make test
 Use `tests/tmp/.facade/` for temporary test files. Clean up after
 yourself — the harness wipes this directory between runs.
 
-Fixture files (`.facade`, `.i18n`) live in `fixtures/` subdirectories.
+Fixture files (`.face`, `.i18n`) live in `fixtures/` subdirectories.
 Write them with `write_file()` helpers, not hardcoded strings, so
 you can inspect what went wrong.
 

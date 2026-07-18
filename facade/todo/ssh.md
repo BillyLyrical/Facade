@@ -198,7 +198,7 @@ Each is a `ssh://` URI in the service list.
 ### Deploy blueprints
 
 ```bash
-scp blueprint.facade user@host:~/.facade/bluelights/
+scp blueprint.face user@host:~/.facade/bluelights/
 ```
 
 Or via the transport layer: the broker could pull blueprints from

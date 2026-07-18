@@ -38,7 +38,7 @@ static void test_defaults(void) {
 
 static void test_parse(void) {
 	log_debug("test_parse...");
-	mkdir("../.facade", 0755);
+	mkdir("../.face", 0755);
 	const char *path = "tmp/facade_test_config.ini";
 	FILE *f = fopen(path, "w");
 	ASSERT(f != NULL, "create temp config file");

@@ -42,13 +42,13 @@ static char *read_file(const char *path) {
 /* Var[ bind("counter") ] as child widget of Label */
 static void test_var_as_child(void) {
 	log_debug("test_var_as_child...");
-	char *src = read_file(fpath("binding.facade"));
-	ASSERT(src != NULL, "read binding.facade");
+	char *src = read_file(fpath("binding.face"));
+	ASSERT(src != NULL, "read binding.face");
 
 	const char *err;
 	int line, col;
 	FacadeTree *t = facade_parse(src, NULL, &err, &line, &col);
-	ASSERT(t != NULL, "parse binding.facade");
+	ASSERT(t != NULL, "parse binding.face");
 	if (!t) { free(src); return; }
 
 	/* Validate — should pass */
@@ -112,13 +112,13 @@ static void test_bind_rejected_on_button(void) {
 /* Var[ bind("counter") default("0") ] with default */
 static void test_var_with_default(void) {
 	log_debug("test_var_with_default...");
-	char *src = read_file(fpath("var_default.facade"));
-	ASSERT(src != NULL, "read var_default.facade");
+	char *src = read_file(fpath("var_default.face"));
+	ASSERT(src != NULL, "read var_default.face");
 
 	const char *err;
 	int line, col;
 	FacadeTree *t = facade_parse(src, NULL, &err, &line, &col);
-	ASSERT(t != NULL, "parse var_default.facade");
+	ASSERT(t != NULL, "parse var_default.face");
 	if (!t) { free(src); return; }
 
 	FacadeErrorList errs = facade_validate(t);

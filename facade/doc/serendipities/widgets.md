@@ -12,7 +12,7 @@ with properties. That's it.
 
 This means:
 - **Safe** — the worst a malicious blueprint can do is be big and ugly
-- **Diffable** — `diff old.facade new.facade` shows exactly what changed
+- **Diffable** — `diff old.face new.face` shows exactly what changed
 - **Mergeable** — `git merge` works on blueprints like any text file
 - **Versionable** — blueprints live in Git, history is meaningful
 - **Queryable** — tools can parse and analyze blueprints without executing them

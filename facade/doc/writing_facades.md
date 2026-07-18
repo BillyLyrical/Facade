@@ -537,7 +537,7 @@ while you're still processing `on_widget` callbacks.
 `squiz` renders a blueprint to a preview window without facaded:
 
 ```bash
-facade/src/squiz/squiz -b my_blueprint.facade -f /path/to/veneer
+facade/src/squiz/squiz -b my_blueprint.face -f /path/to/veneer
 ```
 
 Validates parsing, emits the tree, launches the face, renders.
@@ -545,9 +545,9 @@ Use for quick iteration on widget/property implementation.
 
 ### Manual Testing
 
-1. Start facaded: `FACADE_HOME=tests/tmp/.facade facaded`
+1. Start facaded: `FACADE_HOME=tests/tmp/.face facaded`
 2. Start your face (or let facaded spawn it)
-3. Start an app: `FACADE_HOME=tests/tmp/.facade app_binary`
+3. Start an app: `FACADE_HOME=tests/tmp/.face app_binary`
 4. Check logs: `tests/tmp/.facade/log/`
 
 ## Reference

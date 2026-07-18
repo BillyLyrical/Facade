@@ -174,9 +174,9 @@ tools/deploy.sh user@other-host    # ship it
     gtk3/                 # GTK CSS stylesheets
   apps/                   # per-app directories
     groucho/              # admin app
-      admin-v0.1.facade   # blueprint files (by extension)
+      admin-v0.1.face   # blueprint files (by extension)
     fonzie/               # font selector app
-      fonzie.facade
+      fonzie.face
   i18n/                   # personal translation overrides (preserved)
 
 ~/bin/

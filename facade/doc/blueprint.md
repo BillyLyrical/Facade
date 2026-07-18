@@ -1,6 +1,6 @@
 # Facade Blueprint Format
 
-A Blueprint is a human-readable, UTF-8 text file with the `.facade` extension. It describes the structure, layout, and data bindings of a GUI.
+A Blueprint is a human-readable, UTF-8 text file with the `.face` extension. It describes the structure, layout, and data bindings of a GUI.
 
 ## Design Principles
 

@@ -1,4 +1,4 @@
-PREFIX ?= $(HOME)/.facade
+PREFIX ?= $(HOME)/.face
 
 .PHONY: install uninstall example
 

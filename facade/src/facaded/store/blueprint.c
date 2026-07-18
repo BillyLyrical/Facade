@@ -147,7 +147,7 @@ int store_blueprint_save(facade_store_t *s, const char *app_identity,
 	mkdir_p(dir);
 
 	char path[512];
-	snprintf(path, sizeof(path), "%s/%s.facade", dir, bp_name);
+	snprintf(path, sizeof(path), "%s/%s.face", dir, bp_name);
 
 	FILE *f = fopen(path, "r");
 	if (f) {

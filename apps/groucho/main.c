@@ -554,7 +554,7 @@ int main(int argc, char **argv) {
 	}
 
 	char bp_path[512];
-	const char *bp_file = "groucho-0.2.7.facade";
+	const char *bp_file = "groucho-0.2.4.face";
 	const char *mh = getenv("FACADE_HOME");
 	if (!mh || !*mh) {
 		const char *h = getenv("HOME");

@@ -1,5 +1,5 @@
 /* parser.c */
-/* Recursive descent parser for .facade syntax */
+/* Recursive descent parser for .face syntax */
 /* Multi-pass architecture: Parse → Expand → Validate → Translate → Emit */
 
 #define _POSIX_C_SOURCE 200809L

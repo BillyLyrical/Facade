@@ -126,14 +126,14 @@ cd facade/
 LD_LIBRARY_PATH=facade/lib:facade/lib \
   ./facade/src/squiz/squiz \
     -f faces/rapture/rapture \
-    -b tests/calculator/calculator.facade \
+    -b tests/calculator/calculator.face \
     -l tests/calculator/calculator \
-    -t 10000 -- tests/calculator/calculator.facade
+    -t 10000 -- tests/calculator/calculator.face
 ```
 
 ## Common Gotchas
 
-- **`FACADE_HOME`** defaults to `~/.facade`. Dev mode: `export FACADE_HOME=~/dev/Facade/tmp/.facade`
+- **`FACADE_HOME`** defaults to `~/.facade`. Dev mode: `export FACADE_HOME=~/dev/Facade/tmp/.face`
 - **`LD_LIBRARY_PATH`** must include `facade/lib` and `~/dev/nng/build`
 - **posix_spawn needs absolute paths** — squiz and facaded spawn faces via posix_spawn
 - **Blueprint nesting is bracket-based** — `Window[ Box[ ... ] ]`, NOT indentation

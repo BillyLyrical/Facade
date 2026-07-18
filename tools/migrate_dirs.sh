@@ -1,8 +1,8 @@
 #!/bin/bash
 # migrate_dirs.sh — Move blueprints from old layout to new identity-based layout
 #
-# Old: ~/.facade/blueprints/{app_name}/{bp_name}={version}.facade
-# New: ~/.facade/apps/{app_name}=manual/blueprints/{bp_name}={version}.facade
+# Old: ~/.facade/blueprints/{app_name}/{bp_name}={version}.face
+# New: ~/.facade/apps/{app_name}=manual/blueprints/{bp_name}={version}.face
 #
 # Identity is "name=manual" for migrated blueprints since we can't compute
 # the FNV-1a hash without the exe path. User should re-pin via groucho
@@ -38,7 +38,7 @@ for app_dir in "${OLD_DIR}"/*/; do
     
     count=0
     shopt -s nullglob
-    for bp in "${app_dir}"*.facade "${app_dir}"*.blueprint; do
+    for bp in "${app_dir}"*.face "${app_dir}"*.blueprint; do
         [ -f "$bp" ] || continue
         bp_basename=$(basename "$bp")
         cp "$bp" "${target}/${bp_basename}"
@@ -47,7 +47,7 @@ for app_dir in "${OLD_DIR}"/*/; do
     done
     
     if [ "$count" -eq 0 ]; then
-        echo "  (no .facade or .blueprint files found)"
+        echo "  (no .face or .blueprint files found)"
         rmdir "$target" 2>/dev/null || true
         rmdir "${NEW_DIR}/${identity}" 2>/dev/null || true
     fi
@@ -55,7 +55,7 @@ done
 
 # Migrate loose files in blueprints/ root
 shopt -s nullglob
-for bp in "${OLD_DIR}"/*.facade "${OLD_DIR}"/*.blueprint; do
+for bp in "${OLD_DIR}"/*.face "${OLD_DIR}"/*.blueprint; do
     [ -f "$bp" ] || continue
     bp_basename=$(basename "$bp")
     
@@ -69,8 +69,8 @@ for bp in "${OLD_DIR}"/*.facade "${OLD_DIR}"/*.blueprint; do
             bp_name="${bp_basename%.blueprint}"
             bp_name="${bp_name#*-}"  # strip "groucho-" prefix
             ;;
-        *.facade)
-            bp_name="${bp_basename%.facade}"
+        *.face)
+            bp_name="${bp_basename%.face}"
             ;;
         *)
             bp_name="$bp_basename"
@@ -81,15 +81,15 @@ for bp in "${OLD_DIR}"/*.facade "${OLD_DIR}"/*.blueprint; do
     target="${NEW_DIR}/${identity}/blueprints"
     mkdir -p "$target"
     
-    echo "Migrating loose file: ${bp_basename} → ${identity}/${bp_name}.facade"
-    cp "$bp" "${target}/${bp_name}.facade"
+    echo "Migrating loose file: ${bp_basename} → ${identity}/${bp_name}.face"
+    cp "$bp" "${target}/${bp_name}.face"
 done
 
 echo ""
 echo "Migration complete."
 echo ""
 echo "Files in new layout:"
-find "$NEW_DIR" -name "*.facade" -o -name "*.blueprint" | sort
+find "$NEW_DIR" -name "*.face" -o -name "*.blueprint" | sort
 echo ""
 echo "Note: identity is 'name=manual' for migrated files."
 echo "Run facaded to get proper identity from /proc/{pid}/exe."
