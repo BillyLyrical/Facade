@@ -1,24 +1,24 @@
-package masque
+package facade
 
 /*
-#cgo CFLAGS: -I../../masque/src/bind -I../../masque/src/com
-#cgo LDFLAGS: -L../../masque/lib -lmasque-bind -lnng
+#cgo CFLAGS: -I../../facade/src/bind -I../../facade/src/com
+#cgo LDFLAGS: -L../../facade/lib -lfacade-bind -lnng
 #include "bind.h"
 #include "wire.h"
 #include <stdlib.h>
 
-extern void c_signal_trampoline(masque_bind_t *b, const char *name,
+extern void c_signal_trampoline(facade_bind_t *b, const char *name,
                                  uint8_t type, const void *val,
                                  uint16_t val_len, void *ud);
-extern void c_var_trampoline(masque_bind_t *b, const char *name,
+extern void c_var_trampoline(facade_bind_t *b, const char *name,
                               uint8_t type, const void *val,
                               uint16_t val_len, void *ud);
-extern void c_face_crashed_trampoline(masque_bind_t *b, void *ud);
-extern void c_disconnected_trampoline(masque_bind_t *b, void *ud);
-extern void c_ack_trampoline(masque_bind_t *b, int ok, const char *msg, void *ud);
-extern void c_state_trampoline(masque_bind_t *b, uint8_t msg_type,
+extern void c_face_crashed_trampoline(facade_bind_t *b, void *ud);
+extern void c_disconnected_trampoline(facade_bind_t *b, void *ud);
+extern void c_ack_trampoline(facade_bind_t *b, int ok, const char *msg, void *ud);
+extern void c_state_trampoline(facade_bind_t *b, uint8_t msg_type,
                                 const uint8_t *payload, uint16_t len, void *ud);
-extern void c_capture_trampoline(masque_bind_t *b, uint16_t surface_id,
+extern void c_capture_trampoline(facade_bind_t *b, uint16_t surface_id,
                                  const uint8_t *png, uint32_t png_len, void *ud);
 */
 import "C"
@@ -177,7 +177,7 @@ func unmarshalValue(cType uint8, val unsafe.Pointer, valLen uint16) any {
 }
 
 type Bind struct {
-	ptr  *C.masque_bind_t
+	ptr  *C.facade_bind_t
 	id   uintptr
 	hset *handlerSet
 }
@@ -186,7 +186,7 @@ func Connect(uri string) (*Bind, error) {
 	cUri := C.CString(uri)
 	defer C.free(unsafe.Pointer(cUri))
 
-	p := C.masque_bind_connect(cUri)
+	p := C.facade_bind_connect(cUri)
 	if p == nil {
 		return nil, errors.New("connect failed")
 	}
@@ -203,7 +203,7 @@ func Connect(uri string) (*Bind, error) {
 
 func (b *Bind) Close() {
 	if b.ptr != nil {
-		C.masque_bind_disconnect(b.ptr)
+		C.facade_bind_disconnect(b.ptr)
 		b.ptr = nil
 		mu.Lock()
 		delete(handlers, b.id)
@@ -218,9 +218,9 @@ func (b *Bind) Hello(appName string, isAdmin bool) error {
 	if isAdmin {
 		admin = 1
 	}
-	rc := C.masque_bind_hello(b.ptr, cName, C.int(admin))
+	rc := C.facade_bind_hello(b.ptr, cName, C.int(admin))
 	if rc != 0 {
-		return errors.New(C.GoString(C.masque_bind_error_string(rc)))
+		return errors.New(C.GoString(C.facade_bind_error_string(rc)))
 	}
 	return nil
 }
@@ -228,9 +228,9 @@ func (b *Bind) Hello(appName string, isAdmin bool) error {
 func (b *Bind) Register(blueprint string) error {
 	cBp := C.CString(blueprint)
 	defer C.free(unsafe.Pointer(cBp))
-	rc := C.masque_bind_register(b.ptr, cBp)
+	rc := C.facade_bind_register(b.ptr, cBp)
 	if rc != 0 {
-		return errors.New(C.GoString(C.masque_bind_error_string(rc)))
+		return errors.New(C.GoString(C.facade_bind_error_string(rc)))
 	}
 	return nil
 }
@@ -239,58 +239,58 @@ func (b *Bind) OnSignal(name string, fn func(string, any)) {
 	cName := C.CString(name)
 	defer C.free(unsafe.Pointer(cName))
 	b.hset.signal = fn
-	C.masque_bind_on_signal(b.ptr, cName,
-		(C.masque_signal_fn)(unsafe.Pointer(C.c_signal_trampoline)), unsafe.Pointer(b.id))
+	C.facade_bind_on_signal(b.ptr, cName,
+		(C.facade_signal_fn)(unsafe.Pointer(C.c_signal_trampoline)), unsafe.Pointer(b.id))
 }
 
 func (b *Bind) OnVar(name string, fn func(string, any)) {
 	cName := C.CString(name)
 	defer C.free(unsafe.Pointer(cName))
 	b.hset.varCb = fn
-	C.masque_bind_on_var(b.ptr, cName,
-		(C.masque_var_fn)(unsafe.Pointer(C.c_var_trampoline)), unsafe.Pointer(b.id))
+	C.facade_bind_on_var(b.ptr, cName,
+		(C.facade_var_fn)(unsafe.Pointer(C.c_var_trampoline)), unsafe.Pointer(b.id))
 }
 
 func (b *Bind) OnVarAll(fn func(string, any)) {
 	b.hset.varAll = fn
-	C.masque_bind_on_var_all(b.ptr,
-		(C.masque_var_fn)(unsafe.Pointer(C.c_var_trampoline)), unsafe.Pointer(b.id))
+	C.facade_bind_on_var_all(b.ptr,
+		(C.facade_var_fn)(unsafe.Pointer(C.c_var_trampoline)), unsafe.Pointer(b.id))
 }
 
 func (b *Bind) OnFaceCrashed(fn func()) {
 	b.hset.faceCrashed = fn
-	C.masque_bind_on_face_crashed(b.ptr,
-		(C.masque_face_crashed_fn)(unsafe.Pointer(C.c_face_crashed_trampoline)), unsafe.Pointer(b.id))
+	C.facade_bind_on_face_crashed(b.ptr,
+		(C.facade_face_crashed_fn)(unsafe.Pointer(C.c_face_crashed_trampoline)), unsafe.Pointer(b.id))
 }
 
 func (b *Bind) OnDisconnected(fn func()) {
 	b.hset.disconnected = fn
-	C.masque_bind_on_disconnected(b.ptr,
-		(C.masque_disconnected_fn)(unsafe.Pointer(C.c_disconnected_trampoline)), unsafe.Pointer(b.id))
+	C.facade_bind_on_disconnected(b.ptr,
+		(C.facade_disconnected_fn)(unsafe.Pointer(C.c_disconnected_trampoline)), unsafe.Pointer(b.id))
 }
 
 func (b *Bind) OnAck(fn func(bool, string)) {
 	b.hset.ack = fn
-	C.masque_bind_on_ack(b.ptr,
-		(C.masque_ack_fn)(unsafe.Pointer(C.c_ack_trampoline)), unsafe.Pointer(b.id))
+	C.facade_bind_on_ack(b.ptr,
+		(C.facade_ack_fn)(unsafe.Pointer(C.c_ack_trampoline)), unsafe.Pointer(b.id))
 }
 
 func (b *Bind) OnState(fn func(uint8, []byte)) {
 	b.hset.state = fn
-	C.masque_bind_on_state(b.ptr,
-		(C.masque_state_fn)(unsafe.Pointer(C.c_state_trampoline)), unsafe.Pointer(b.id))
+	C.facade_bind_on_state(b.ptr,
+		(C.facade_state_fn)(unsafe.Pointer(C.c_state_trampoline)), unsafe.Pointer(b.id))
 }
 
 func (b *Bind) OnCapture(fn func([]byte)) {
 	b.hset.capture = fn
-	C.masque_bind_on_capture(b.ptr,
-		(C.masque_capture_fn)(unsafe.Pointer(C.c_capture_trampoline)), unsafe.Pointer(b.id))
+	C.facade_bind_on_capture(b.ptr,
+		(C.facade_capture_fn)(unsafe.Pointer(C.c_capture_trampoline)), unsafe.Pointer(b.id))
 }
 
 func (b *Bind) CaptureSurface(surfaceID uint16) error {
-	rc := C.masque_bind_capture_surface(b.ptr, C.uint16_t(surfaceID))
+	rc := C.facade_bind_capture_surface(b.ptr, C.uint16_t(surfaceID))
 	if rc != 0 {
-		return errors.New(C.GoString(C.masque_bind_error_string(rc)))
+		return errors.New(C.GoString(C.facade_bind_error_string(rc)))
 	}
 	return nil
 }
@@ -300,9 +300,9 @@ func (b *Bind) SendSignalString(name, val string) error {
 	defer C.free(unsafe.Pointer(cName))
 	cVal := C.CString(val)
 	defer C.free(unsafe.Pointer(cVal))
-	rc := C.masque_bind_send_signal_string(b.ptr, cName, cVal)
+	rc := C.facade_bind_send_signal_string(b.ptr, cName, cVal)
 	if rc != 0 {
-		return errors.New(C.GoString(C.masque_bind_error_string(rc)))
+		return errors.New(C.GoString(C.facade_bind_error_string(rc)))
 	}
 	return nil
 }
@@ -311,9 +311,9 @@ func (b *Bind) SendSignalInt(name string, val int32) error {
 	cName := C.CString(name)
 	defer C.free(unsafe.Pointer(cName))
 	v := C.int32_t(val)
-	rc := C.masque_bind_send_signal(b.ptr, cName, C.TAG_INT, unsafe.Pointer(&v))
+	rc := C.facade_bind_send_signal(b.ptr, cName, C.TAG_INT, unsafe.Pointer(&v))
 	if rc != 0 {
-		return errors.New(C.GoString(C.masque_bind_error_string(rc)))
+		return errors.New(C.GoString(C.facade_bind_error_string(rc)))
 	}
 	return nil
 }
@@ -322,9 +322,9 @@ func (b *Bind) SendSignalFloat(name string, val float64) error {
 	cName := C.CString(name)
 	defer C.free(unsafe.Pointer(cName))
 	v := C.double(val)
-	rc := C.masque_bind_send_signal(b.ptr, cName, C.TAG_FLOAT, unsafe.Pointer(&v))
+	rc := C.facade_bind_send_signal(b.ptr, cName, C.TAG_FLOAT, unsafe.Pointer(&v))
 	if rc != 0 {
-		return errors.New(C.GoString(C.masque_bind_error_string(rc)))
+		return errors.New(C.GoString(C.facade_bind_error_string(rc)))
 	}
 	return nil
 }
@@ -332,9 +332,9 @@ func (b *Bind) SendSignalFloat(name string, val float64) error {
 func (b *Bind) SendSignalNone(name string) error {
 	cName := C.CString(name)
 	defer C.free(unsafe.Pointer(cName))
-	rc := C.masque_bind_send_signal_none(b.ptr, cName)
+	rc := C.facade_bind_send_signal_none(b.ptr, cName)
 	if rc != 0 {
-		return errors.New(C.GoString(C.masque_bind_error_string(rc)))
+		return errors.New(C.GoString(C.facade_bind_error_string(rc)))
 	}
 	return nil
 }
@@ -344,9 +344,9 @@ func (b *Bind) SendVarString(name, val string) error {
 	defer C.free(unsafe.Pointer(cName))
 	cVal := C.CString(val)
 	defer C.free(unsafe.Pointer(cVal))
-	rc := C.masque_bind_send_var_string(b.ptr, cName, cVal)
+	rc := C.facade_bind_send_var_string(b.ptr, cName, cVal)
 	if rc != 0 {
-		return errors.New(C.GoString(C.masque_bind_error_string(rc)))
+		return errors.New(C.GoString(C.facade_bind_error_string(rc)))
 	}
 	return nil
 }
@@ -355,9 +355,9 @@ func (b *Bind) SendVarInt(name string, val int32) error {
 	cName := C.CString(name)
 	defer C.free(unsafe.Pointer(cName))
 	v := C.int32_t(val)
-	rc := C.masque_bind_send_var(b.ptr, cName, C.TAG_INT, unsafe.Pointer(&v))
+	rc := C.facade_bind_send_var(b.ptr, cName, C.TAG_INT, unsafe.Pointer(&v))
 	if rc != 0 {
-		return errors.New(C.GoString(C.masque_bind_error_string(rc)))
+		return errors.New(C.GoString(C.facade_bind_error_string(rc)))
 	}
 	return nil
 }
@@ -366,9 +366,9 @@ func (b *Bind) SendVarFloat(name string, val float64) error {
 	cName := C.CString(name)
 	defer C.free(unsafe.Pointer(cName))
 	v := C.double(val)
-	rc := C.masque_bind_send_var(b.ptr, cName, C.TAG_FLOAT, unsafe.Pointer(&v))
+	rc := C.facade_bind_send_var(b.ptr, cName, C.TAG_FLOAT, unsafe.Pointer(&v))
 	if rc != 0 {
-		return errors.New(C.GoString(C.masque_bind_error_string(rc)))
+		return errors.New(C.GoString(C.facade_bind_error_string(rc)))
 	}
 	return nil
 }
@@ -380,41 +380,41 @@ func (b *Bind) SendVarBool(name string, val bool) error {
 	if val {
 		v = 1
 	}
-	rc := C.masque_bind_send_var_bool(b.ptr, cName, v)
+	rc := C.facade_bind_send_var_bool(b.ptr, cName, v)
 	if rc != 0 {
-		return errors.New(C.GoString(C.masque_bind_error_string(rc)))
+		return errors.New(C.GoString(C.facade_bind_error_string(rc)))
 	}
 	return nil
 }
 
 func (b *Bind) SendShutdown() error {
-	rc := C.masque_bind_send_shutdown(b.ptr)
+	rc := C.facade_bind_send_shutdown(b.ptr)
 	if rc != 0 {
-		return errors.New(C.GoString(C.masque_bind_error_string(rc)))
+		return errors.New(C.GoString(C.facade_bind_error_string(rc)))
 	}
 	return nil
 }
 
 func (b *Bind) Poll(timeoutMs int) (int, error) {
-	rc := C.masque_bind_poll(b.ptr, C.int(timeoutMs))
+	rc := C.facade_bind_poll(b.ptr, C.int(timeoutMs))
 	if rc < 0 {
-		return 0, errors.New(C.GoString(C.masque_bind_error_string(rc)))
+		return 0, errors.New(C.GoString(C.facade_bind_error_string(rc)))
 	}
 	return int(rc), nil
 }
 
 func (b *Bind) Drain() (int, error) {
-	rc := C.masque_bind_drain(b.ptr)
+	rc := C.facade_bind_drain(b.ptr)
 	if rc < 0 {
-		return 0, errors.New(C.GoString(C.masque_bind_error_string(rc)))
+		return 0, errors.New(C.GoString(C.facade_bind_error_string(rc)))
 	}
 	return int(rc), nil
 }
 
 func (b *Bind) FD() int {
-	return int(C.masque_bind_fd(b.ptr))
+	return int(C.facade_bind_fd(b.ptr))
 }
 
 func (b *Bind) SurfaceID() uint16 {
-	return uint16(C.masque_bind_surface_id(b.ptr))
+	return uint16(C.facade_bind_surface_id(b.ptr))
 }

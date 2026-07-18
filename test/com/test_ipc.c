@@ -7,9 +7,9 @@
 
 #include "ipc_server.h"
 #include "ipc_client.h"
-#include "../../masque/src/log.h"
+#include "../../facade/src/log.h"
 
-#define SOCK_PATH "/home/masque/dev/Masque/sock/ipc_test.sock"
+static char SOCK_PATH[256];
 #define MAX_EVENTS 16
 
 static void run_server(void)
@@ -120,6 +120,10 @@ static void run_client(void)
 
 int main(int argc, char **argv)
 {
+	const char *home = getenv("HOME");
+	if (!home) { fprintf(stderr, "HOME not set\n"); return 1; }
+	snprintf(SOCK_PATH, sizeof(SOCK_PATH), "%s/test/tmp/ipc_test.sock", getenv("REPO") ? getenv("REPO") : ".");
+
 	log_init(NULL);
 	if (argc > 1 && strcmp(argv[1], "client") == 0) {
 		run_client();

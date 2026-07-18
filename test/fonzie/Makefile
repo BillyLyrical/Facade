@@ -1,6 +1,6 @@
 CC = gcc
-CFLAGS = -std=c99 -Wall -Wextra -pedantic -O2 -I../../masque/src
-PARSE_DIR = ../../masque/src/masqued/parse
+CFLAGS = -std=c99 -Wall -Wextra -pedantic -O2 -I../../facade/src
+PARSE_DIR = ../../facade/src/facaded/parse
 PARSE_OBJS = $(PARSE_DIR)/parser.o $(PARSE_DIR)/lookups.o \
              $(PARSE_DIR)/macro_serialize.o $(PARSE_DIR)/macro_registry.o \
              $(PARSE_DIR)/macro_expand.o $(PARSE_DIR)/macro_expand_pass.o

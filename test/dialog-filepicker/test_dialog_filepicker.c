@@ -1,10 +1,10 @@
 /* test_dialog_filepicker.c */
 /* Test Dialog and FilePicker parse + validation */
 
-#define MASQUE_LOG_FILE
-#include "../../masque/src/log.h"
+#define FACADE_LOG_FILE
+#include "../../facade/src/log.h"
 
-#include "../../masque/src/masqued/parse/parser.h"
+#include "../../facade/src/facaded/parse/parser.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -57,7 +57,7 @@ int main(int argc, char **argv) {
 
 	const char *err_msg = NULL;
 	int err_line = 0, err_col = 0;
-	MasqueTree *tree = masque_parse(text, NULL, &err_msg, &err_line, &err_col);
+	FacadeTree *tree = facade_parse(text, NULL, &err_msg, &err_line, &err_col);
 	free((void *)text);
 
 	if (!tree) {
@@ -69,7 +69,7 @@ int main(int argc, char **argv) {
 	printf("Parse: PASS (%u nodes, %u props)\n", tree->node_count, tree->prop_count);
 
 	printf("=== Validating ===\n");
-	MasqueErrorList verrs = masque_validate(tree);
+	FacadeErrorList verrs = facade_validate(tree);
 	if (verrs.count > 0) {
 		printf("VALIDATION ERRORS (%u):\n", verrs.count);
 		for (uint32_t i = 0; i < verrs.count; i++) {
@@ -77,15 +77,15 @@ int main(int argc, char **argv) {
 			       verrs.errors[i].line, verrs.errors[i].col,
 			       verrs.errors[i].msg);
 		}
-		masque_error_free(verrs);
-		masque_tree_free(tree);
+		facade_error_free(verrs);
+		facade_tree_free(tree);
 		log_close();
 		return 1;
 	}
 	printf("Validate: PASS (0 errors)\n");
 
 	printf("=== Emitter output ===\n");
-	MasqueStream stream = masque_emit(tree);
+	FacadeStream stream = facade_emit(tree);
 	printf("emitted %u bytes\n", stream.size);
 	for (uint32_t i = 0; i < stream.size; i++) {
 		if (i % 16 == 0) printf("\n  %04x: ", i);
@@ -95,7 +95,7 @@ int main(int argc, char **argv) {
 
 	printf("=== Widget tree ===\n");
 	for (uint32_t i = 0; i < tree->node_count; i++) {
-		const MasqueNode *n = &tree->nodes[i];
+		const FacadeNode *n = &tree->nodes[i];
 		const char *name = widget_name(n->opcode);
 		printf("  [%u] %s opcode=%d children=%u props=%u\n",
 		       i, name, n->opcode, n->child_count, n->prop_count);
@@ -103,7 +103,7 @@ int main(int argc, char **argv) {
 
 	printf("=== Children array ===\n");
 	for (uint32_t i = 0; i < tree->node_count; i++) {
-		const MasqueNode *n = &tree->nodes[i];
+		const FacadeNode *n = &tree->nodes[i];
 		if (n->child_count > 0) {
 			printf("  node[%u] %s child_start=%u children:", i, widget_name(n->opcode), n->child_start);
 			for (uint32_t j = 0; j < n->child_count; j++) {
@@ -114,8 +114,8 @@ int main(int argc, char **argv) {
 		}
 	}
 
-	masque_tree_free(tree);
-	masque_stream_free(stream);
+	facade_tree_free(tree);
+	facade_stream_free(stream);
 	log_close();
 	printf("=== ALL PASS ===\n");
 	return 0;

@@ -1,0 +1,211 @@
+# Facade Configuration
+
+## Config File Location
+
+Facade uses an INI-style config file. Location is resolved in order:
+
+1. `--config <path>` command-line argument
+2. `$FACADE_HOME/config` (if `FACADE_HOME` is set)
+3. `~/.facade/config` (default)
+
+See [install.md](install.md) for `FACADE_HOME` setup.
+
+## Command-Line Flags
+
+facaded accepts these flags (CLI overrides config file):
+
+| Flag | Description |
+|------|-------------|
+| `--config <path>` | Config file path |
+| `--face <path>` | Default face binary (overrides `[face] default`) |
+| `--bind <uri>` | BIND socket URI (overrides `[broker] listen`) |
+| `--blueprint <path>` | Default blueprint file (for testing) |
+| `--home <path>` | Facade home directory (overrides `FACADE_HOME` env) |
+
+**Example:**
+```sh
+facaded --config ./config.ini --face ./faces/veneer/veneer --bind ./facade.sock
+```
+
+## Format
+
+Standard INI format. Lines starting with `#` are comments. Whitespace around `=` is trimmed.
+
+```ini
+# This is a comment
+[section]
+key = value
+```
+
+## Sections
+
+### `[broker]`
+
+Core daemon settings. All paths derive from `$FACADE_HOME` if not set.
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `listen` | URI | `unix://$FACADE_HOME/sock/facaded.sock` | BIND socket — apps connect here |
+| `face_listen` | URI | `unix://$FACADE_HOME/sock/face.sock` | FACE socket — faces connect here |
+| `db_path` | path | `$FACADE_HOME/db/facade.db` | SQLite database for blueprints/faces |
+| `blueprint_dir` | path | `$FACADE_HOME/apps` | Base directory for per-app identity dirs |
+
+**Example:**
+```ini
+[broker]
+listen = unix:///home/user/.facade/sock/facaded.sock
+face_listen = unix:///home/user/.facade/sock/face.sock
+db_path = /home/user/.facade/db/facade.db
+blueprint_dir = /home/user/.facade/apps
+```
+
+### `[auth]`
+
+Authentication credentials (optional).
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `login` | string | (none) | Login username |
+| `password` | string | (none) | Login password |
+
+**Example:**
+```ini
+[auth]
+login = admin
+password = secret
+```
+
+### `[prefs]`
+
+Runtime preferences.
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `admin` | list | (none) | Comma-separated list of admin app names |
+
+**Example:**
+```ini
+[prefs]
+admin = chieftan, groucho
+```
+
+Admin apps can send `CMD_*` messages to modify database state. Regular apps are rejected.
+
+### `[face]`
+
+Settings for face renderers (rapture, waxeye, veneer, etc.).
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `default` | string | (none) | Default face for all sessions (path or DB-registered name) |
+| `font` | path | (empty) | Path to TTF/OTF font file |
+| `font_size` | int | `14` | Font size in pixels |
+
+**Example:**
+```ini
+[face]
+default = veneer
+font = /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
+font_size = 14
+```
+
+The `default` key specifies which face facaded uses for all sessions. Apps
+cannot request a specific face — facaded controls all face spawning. The
+value must be either:
+- A valid path to a face binary (e.g. `/usr/local/bin/veneer`)
+- A name registered in the DB via `CMD_ADD_FACE`
+
+If neither `--face` CLI flag nor `[face] default` is set, facaded errors
+at startup.
+
+CLI `--face` overrides config `[face] default`.
+
+If no font is configured or the path is invalid, faces fall back to the system default font.
+
+### Stylesheet Delivery
+
+The `[face]` config settings are bundled into the NEW_SURFACE message as a facade-kv stylesheet. This means faces receive the font configuration automatically — they don't need to read the config file directly.
+
+The stylesheet arrives before the widget tree, so faces can apply styles during initial parsing. For faces that support hot-reload (like GTK), facaded can also send MSG_CONFIG at runtime to change stylesheets on the fly.
+
+## Full Example Config
+
+```ini
+# ~/.facade/config
+
+[broker]
+listen = unix:///home/user/.facade/sock/facaded.sock
+face_listen = unix:///home/user/.facade/sock/face.sock
+db_path = /home/user/.facade/db/facade.db
+
+[auth]
+login = admin
+password = changeme
+
+[prefs]
+admin = chieftan
+
+[face]
+font = /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
+font_size = 14
+```
+
+## Development Config
+
+For development, set `FACADE_HOME` to a separate directory:
+
+```bash
+export FACADE_HOME=/home/masque/dev/Facade/tests/tmp/.facade
+```
+
+Then create `$FACADE_HOME/config`:
+
+```ini
+[broker]
+listen = unix:///home/masque/dev/Facade/tests/tmp/.facade/sock/facaded.sock
+face_listen = unix:///home/masque/dev/Facade/tests/tmp/.facade/sock/face.sock
+db_path = /home/masque/dev/Facade/tests/tmp/.facade/db/facade.db
+
+[face]
+font = /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
+font_size = 14
+```
+
+## URI Format
+
+Socket URIs use the `unix://` scheme:
+
+```
+unix:///path/to/socket.sock
+```
+
+The IPC layer strips `unix://` before passing to NNG (which prepends `ipc://` internally).
+
+## Environment Variables
+
+| Variable | Description |
+|----------|-------------|
+| `FACADE_HOME` | Base directory for all facade state. Defaults to `~/.facade` |
+| `HOME` | Fallback for `FACADE_HOME` if not set |
+
+## Config API (C)
+
+```c
+#include "config.h"
+
+/* Load config (derives from FACADE_HOME if path is NULL) */
+facade_config_t *cfg = config_load(NULL);
+
+/* Access fields directly */
+const char *font = cfg->font_path;
+int size = cfg->font_size;
+
+/* Or use generic getter */
+const char *val = config_get(cfg, "face", "font");
+
+/* Free when done */
+config_free(cfg);
+
+/* Get FACADE_HOME */
+const char *home = facade_home();
+```

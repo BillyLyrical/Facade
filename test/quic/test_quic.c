@@ -1,5 +1,5 @@
 /*
- * masque/tests/quic/test_quic.c — Minimal test for QUIC transport layer
+ * test/quic/test_quic.c — Minimal test for QUIC transport layer
  *
  * Tests:
  * 1. Server init with quic:// URI
@@ -8,8 +8,8 @@
  * 4. Server → Client reply
  * 5. Disconnect
  *
- * Run: make -C masque/src/com test_quic && masque/tests/quic/test_quic
- *   or: make -C masque/tests/quic
+ * Run: make -C facade/src/com test_quic && test/quic/test_quic
+ *   or: make -C test/quic
  */
 
 #include "com/transport.h"
@@ -26,25 +26,24 @@
 #define TEST_MSG    "hello from client"
 #define TEST_REPLY  "hello from server"
 
-#define PICOQUIC_DIR "/home/masque/dev/picoquic"
-#define SERVER_CERT  PICOQUIC_DIR "/certs/cert.pem"
-#define SERVER_KEY   PICOQUIC_DIR "/certs/key.pem"
+#define SERVER_CERT  "certs/cert.pem"
+#define SERVER_KEY   "certs/key.pem"
 
 static int test_server(void)
 {
 	printf("[server] init %s\n", TEST_URI);
 	printf("[server] cert=%s\n", SERVER_CERT);
 
-	setenv("MASQUE_QUIC_CERT", SERVER_CERT, 1);
-	setenv("MASQUE_QUIC_KEY", SERVER_KEY, 1);
+	setenv("FACADE_QUIC_CERT", SERVER_CERT, 1);
+	setenv("FACADE_QUIC_KEY", SERVER_KEY, 1);
 
-	const masque_server_ops_t *ops = transport_server_ops(TEST_URI);
+	const facade_server_ops_t *ops = transport_server_ops(TEST_URI);
 	if (!ops) {
 		fprintf(stderr, "FAIL: no server ops for %s\n", TEST_URI);
 		return 1;
 	}
 
-	masque_transport_t t = { .server_ops = ops };
+	facade_transport_t t = { .server_ops = ops };
 	int rv = ops->server_init(&t, TEST_URI, 0);
 	if (rv != 0) {
 		fprintf(stderr, "FAIL: server_init returned %d\n", rv);
@@ -125,13 +124,13 @@ static int test_client(void)
 {
 	printf("[client] connect %s\n", TEST_URI);
 
-	const masque_client_ops_t *ops = transport_client_ops(TEST_URI);
+	const facade_client_ops_t *ops = transport_client_ops(TEST_URI);
 	if (!ops) {
 		fprintf(stderr, "FAIL: no client ops for %s\n", TEST_URI);
 		return 1;
 	}
 
-	masque_transport_t t = { .client_ops = ops };
+	facade_transport_t t = { .client_ops = ops };
 	int rv = ops->client_connect(&t, TEST_URI);
 	if (rv != 0) {
 		fprintf(stderr, "FAIL: client_connect returned %d\n", rv);

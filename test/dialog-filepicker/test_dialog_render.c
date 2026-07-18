@@ -1,11 +1,11 @@
 /* test_dialog_render.c */
-/* Send Dialog/FilePicker blueprint to masqued, verify veneer builds both windows */
+/* Send Dialog/FilePicker blueprint to facaded, verify veneer builds both windows */
 
 #define _GNU_SOURCE
-#define MASQUE_LOG_FILE
-#include "../../masque/src/log.h"
-#include "../../masque/src/com/ipc_client.h"
-#include "../../masque/src/com/wire.h"
+#define FACADE_LOG_FILE
+#include "../../facade/src/log.h"
+#include "../../facade/src/com/ipc_client.h"
+#include "../../facade/src/com/wire.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -81,7 +81,7 @@ int main(int argc, char **argv) {
 	const char *bp_path = NULL;
 
 	for (int i = 1; i < argc; i++) {
-		if (strcmp(argv[i], "--masqued-socket") == 0 && i + 1 < argc)
+		if (strcmp(argv[i], "--facaded-socket") == 0 && i + 1 < argc)
 			bind_uri = argv[++i];
 		else if (strcmp(argv[i], "--blueprint") == 0 && i + 1 < argc)
 			bp_path = argv[++i];
@@ -110,7 +110,7 @@ int main(int argc, char **argv) {
 			"Box[ orientation(\"vertical\") "
 			"Label[ text(\"FilePicker Test\") ] "
 			"FilePicker[ name(\"fp1\") text(\"Open File\") filter(\".txt\") mode(0) onchange(\"file_selected\") ] "
-			"FilePicker[ name(\"fp2\") text(\"Save As\") filter(\".masque\") mode(1) onchange(\"file_saved\") ] "
+			"FilePicker[ name(\"fp2\") text(\"Save As\") filter(\".facade\") mode(1) onchange(\"file_saved\") ] "
 			"Separator[] "
 			"Label[ text(\"Sub-Window Test\") ] "
 			"] ] "

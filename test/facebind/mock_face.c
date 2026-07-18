@@ -2,12 +2,12 @@
 /* Minimal face process for integration testing */
 
 #define _GNU_SOURCE
-#define MASQUE_LOG_FILE
-#include "../../masque/src/log.h"
-#include "../../masque/src/com/ipc.h"
-#include "../../masque/src/com/ipc_client.h"
-#include "../../masque/src/com/ipc_server.h"
-#include "../../masque/src/com/wire.h"
+#define FACADE_LOG_FILE
+#include "../../facade/src/log.h"
+#include "../../facade/src/com/ipc.h"
+#include "../../facade/src/com/ipc_client.h"
+#include "../../facade/src/com/ipc_server.h"
+#include "../../facade/src/com/wire.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -53,25 +53,28 @@ int main(int argc, char **argv) {
 	log_init("tmp/mock_face.log");
 
 	uint32_t session_id = 0;
-	const char *masqued_uri = NULL;
-	const char *listen_uri = "unix:///home/masque/dev/Masque/tmp/mock-face-test.sock";
-	const char *listen_path = "tmp/mock-face-test.sock";
+	const char *facaded_uri = NULL;
+	const char *repo = getenv("REPO");
+	if (!repo) repo = ".";
+	char listen_uri[256];
+	snprintf(listen_uri, sizeof(listen_uri), "unix://%s/test/tmp/mock-face-test.sock", repo);
+	const char *listen_path = "test/tmp/mock-face-test.sock";
 
 	for (int i = 1; i < argc; i++) {
 		if (strcmp(argv[i], "--session-id") == 0 && i+1 < argc)
 			session_id = (uint32_t)atoi(argv[++i]);
-		else if (strcmp(argv[i], "--masqued-socket") == 0 && i+1 < argc)
-			masqued_uri = argv[++i];
+		else if (strcmp(argv[i], "--facaded-socket") == 0 && i+1 < argc)
+			facaded_uri = argv[++i];
 	}
 
 	char uri_buf[512];
-	if (masqued_uri && strncmp(masqued_uri, "unix://", 7) == 0) {
-		snprintf(uri_buf, sizeof(uri_buf), "%s", masqued_uri + 7);
-		masqued_uri = uri_buf;
+	if (facaded_uri && strncmp(facaded_uri, "unix://", 7) == 0) {
+		snprintf(uri_buf, sizeof(uri_buf), "%s", facaded_uri + 7);
+		facaded_uri = uri_buf;
 	}
 
-	if (!masqued_uri || session_id == 0) {
-		log_error("need --masqued-socket and --session-id");
+	if (!facaded_uri || session_id == 0) {
+		log_error("need --facaded-socket and --session-id");
 		return 1;
 	}
 
@@ -84,9 +87,9 @@ int main(int argc, char **argv) {
 	}
 	log_info("listening on %s", listen_path);
 
-	/* Connect to masqued FACE socket */
-	log_info("connecting to %s session=%u", masqued_uri, session_id);
-	ipc_client_t *c = ipc_client_connect(masqued_uri);
+	/* Connect to facaded FACE socket */
+	log_info("connecting to %s session=%u", facaded_uri, session_id);
+	ipc_client_t *c = ipc_client_connect(facaded_uri);
 	if (!c) {
 		log_error("connect failed");
 		ipc_server_destroy(srv);
@@ -109,12 +112,12 @@ int main(int argc, char **argv) {
 	int app_handle = -1;
 
 	for (int i = 0; i < 300; i++) {
-		/* Poll both masqued connection and listener */
-		int masqued_fd = ipc_client_get_event_fd(c);
+		/* Poll both facaded connection and listener */
+		int facaded_fd = ipc_client_get_event_fd(c);
 		int listen_fd = ipc_server_get_event_fd(srv);
 
 		struct pollfd pfds[2];
-		pfds[0].fd = masqued_fd;
+		pfds[0].fd = facaded_fd;
 		pfds[0].events = POLLIN;
 		pfds[1].fd = listen_fd;
 		pfds[1].events = POLLIN;
@@ -122,7 +125,7 @@ int main(int argc, char **argv) {
 
 		if (poll(pfds, nfds, 100) <= 0) continue;
 
-		/* Check masqued connection */
+		/* Check facaded connection */
 		if (pfds[0].revents & POLLIN) {
 			ipc_event_t *evt = ipc_client_read_event(c);
 			if (!evt) continue;
@@ -176,7 +179,7 @@ int main(int argc, char **argv) {
 					uint8_t vp[128];
 					const char *vn = "greeting";
 					uint16_t vlen = (uint16_t)strlen(vn);
-					const char *vv = "hello from facade";
+					const char *vv = "hello from face";
 					uint16_t vvl = (uint16_t)strlen(vv);
 					uint16_t off = 0;
 					pack_u16(vp + off, vlen); off += 2;
@@ -184,7 +187,7 @@ int main(int argc, char **argv) {
 					vp[off++] = TAG_STRING;
 					memcpy(vp + off, vv, vvl); off += vvl;
 					send_app_msg(srv, app_handle, MSG_FACE_VAR, 1, vp, off);
-					log_info("sent var greeting=hello from facade to app");
+					log_info("sent var greeting=hello from face to app");
 				}
 			} else if (evt->type == IPC_EVENT_MSG) {
 				uint8_t *m = (uint8_t *)evt->data;

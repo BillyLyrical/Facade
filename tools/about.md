@@ -1,42 +1,42 @@
-# Masque Tools
+# Facade Tools
 
-Helper scripts for building, running, and deploying Masque.
+Helper scripts for building, running, and deploying Facade.
 
-All scripts respect `$MASQUE_HOME` (defaults to `~/.masque`) and `$REPO` (defaults to `~/dev/Masque`).
+All scripts respect `$FACADE_HOME` (defaults to `~/.facade`) and `$REPO` (defaults to `~/dev/Facade`).
 
-read  `masque/doc/install.md`
+read  `facade/doc/install.md`
 
 ## Scripts
 
 ### setup.sh — first-time environment setup
 
-Creates the `$MASQUE_HOME` directory structure, default config, pre-initializes the
-SQLite DB (avoids glibc malloc corruption on fresh databases), installs NNG + masque
-libs to `$MASQUE_HOME/lib/`, and installs the systemd user service.
+Creates the `$FACADE_HOME` directory structure, default config, pre-initializes the
+SQLite DB (avoids glibc malloc corruption on fresh databases), installs NNG + facade
+libs to `$FACADE_HOME/lib/`, and installs the systemd user service.
 
 ```bash
-tools/setup.sh                    # set up ~/.masque
-MASQUE_HOME=/other/path tools/setup.sh  # custom home
+tools/setup.sh                    # set up ~/.facade
+FACADE_HOME=/other/path tools/setup.sh  # custom home
 ```
 
 Safe to re-run — skips existing config and DB.
 
 ### update.sh — rebuild and restart everything
 
-The main daily driver. Stops all running masque processes (systemctl + pkill),
-rebuilds every binary from source, installs libs to `$MASQUE_HOME/lib/` and
-binaries to `~/bin/`, cleans stale logs, and restarts masqued.
+The main daily driver. Stops all running facade processes (systemctl + pkill),
+rebuilds every binary from source, installs libs to `$FACADE_HOME/lib/` and
+binaries to `~/bin/`, cleans stale logs, and restarts facaded.
 
 ```bash
 tools/update.sh       # full rebuild + restart
 ```
 
-Build order: com → bind → face → masqued → squiz → polyglot → veneer → rapture → groucho.
+Build order: com → bind → face → facaded → squiz → polyglot → veneer → rapture → groucho.
 
 ### clean.sh — remove build artifacts and logs
 
 Removes `.o` files, built binaries in source tree, and all log files
-(`$MASQUE_HOME/log/*.log`, `test/tmp/veneer-*.log`, `~/dev/tmp/veneer-*.log`).
+(`$FACADE_HOME/log/*.log`, `test/tmp/veneer-*.log`, `~/dev/tmp/veneer-*.log`).
 
 ```bash
 tools/clean.sh        # clean everything
@@ -46,17 +46,17 @@ tools/clean.sh        # clean everything
 
 ```bash
 tools/logs.sh              # show last 20 lines of all logs
-tools/logs.sh masqued      # tail -f masqued log
+tools/logs.sh facaded      # tail -f facaded log
 tools/logs.sh groucho      # tail -f groucho log
 tools/logs.sh veneer       # tail -f latest veneer log
 tools/logs.sh --clear      # delete all log files
 ```
 
 Log locations:
-- `$MASQUE_HOME/log/masqued.log` — broker daemon
-- `$MASQUE_HOME/log/groucho.log` — admin app
-- `~/dev/tmp/veneer-*.log` — GTK3 facade (per-session)
-- `~/dev/tmp/rapture-*.log` — Clay/Raylib facade (per-session)
+- `$FACADE_HOME/log/facaded.log` — broker daemon
+- `$FACADE_HOME/log/groucho.log` — admin app
+- `~/dev/tmp/veneer-*.log` — GTK3 face (per-session)
+- `~/dev/tmp/rapture-*.log` — Clay/Raylib face (per-session)
 
 ### i18n.sh — manage translations via polyglot
 
@@ -68,7 +68,7 @@ tools/i18n.sh list               # list available translations
 tools/i18n.sh import-all         # import all 68 bundled translations into DB
 tools/i18n.sh import en.i18n     # import a single file
 tools/i18n.sh import i18n/       # import a directory
-tools/i18n.sh zip                # create masque-i18n.i18nz archive
+tools/i18n.sh zip                # create facade-i18n.i18nz archive
 tools/i18n.sh zip ~/out.i18nz   # custom output path
 ```
 
@@ -84,15 +84,15 @@ tools/test.sh go        # go bindings
 
 ### test_harness.sh — dev test environment
 
-Sets up a self-contained MASQUE_HOME at `test/tmp/.masque` for development
-testing. Starts masqued + groucho with isolated config, DB, and sockets.
+Sets up a self-contained FACADE_HOME at `test/tmp/.facade` for development
+testing. Starts facaded + groucho with isolated config, DB, and sockets.
 
 ```bash
-tools/test_harness.sh              # setup + start masqued + groucho
+tools/test_harness.sh              # setup + start facaded + groucho
 tools/test_harness.sh setup        # setup only
 tools/test_harness.sh start        # setup + start
 tools/test_harness.sh stop         # stop all
-tools/test_harness.sh log          # tail masqued log
+tools/test_harness.sh log          # tail facaded log
 tools/test_harness.sh status       # check processes
 tools/test_harness.sh env          # print env vars for sourcing
 ```
@@ -100,18 +100,18 @@ tools/test_harness.sh env          # print env vars for sourcing
 ### identity.sh — compute app identity (legacy)
 
 Computes the legacy `name=hash` identity string from the binary path.
-No longer needed — apps now use `~/.masque/apps/{name}/` directly.
+No longer needed — apps now use `~/.facade/apps/{name}/` directly.
 
 ```bash
 tools/identity.sh ~/bin/fonzie      # → fonzie=81a80 (legacy)
 ```
 
-For new installs, just create `~/.masque/apps/{name}/` and place blueprints there.
+For new installs, just create `~/.facade/apps/{name}/` and place blueprints there.
 
 ### migrate_dirs.sh — migrate blueprints to identity-based layout
 
-One-time migration from the old `~/.masque/blueprints/{app}/` layout to the
-new `~/.masque/apps/{name}=manual/blueprints/` structure. Uses `name=manual`
+One-time migration from the old `~/.facade/blueprints/{app}/` layout to the
+new `~/.facade/apps/{name}=manual/blueprints/` structure. Uses `name=manual`
 as identity since the exe path hash can't be computed retroactively.
 
 ```bash
@@ -123,7 +123,7 @@ After migration, re-pin blueprints via groucho to get proper identities.
 ### deploy.sh — deploy to a remote machine
 
 Copies binaries, libs, and tools to a remote host via rsync/ssh. Stops
-remote services first, syncs, runs setup, restarts masqued. Preserves
+remote services first, syncs, runs setup, restarts facaded. Preserves
 remote config, DB, i18n, and blueprints.
 
 ```bash
@@ -138,7 +138,7 @@ Requires: ssh key access, gcc/make/sqlite3 on remote.
 **Daily development:**
 ```bash
 tools/update.sh        # rebuild + restart, see your changes
-tools/logs.sh masqued  # watch masqued log
+tools/logs.sh facaded  # watch facaded log
 ```
 
 **Testing i18n changes:**
@@ -163,31 +163,31 @@ tools/deploy.sh user@other-host    # ship it
 ## Directory Layout
 
 ```
-~/.masque/                 # MASQUE_HOME — all runtime state
+~/.facade/                 # FACADE_HOME — all runtime state
   config                  # INI config (preserved across updates)
-  db/masque.db            # SQLite database (preserved)
+  db/facade.db            # SQLite database (preserved)
   lib/                    # shared libs — refreshed by update.sh
   log/                    # log files — cleaned by update.sh
   sock/                   # IPC sockets (created at runtime)
-  styles/                 # GTK3/CSS stylesheets for facades
-    masque-kv/            # generic key=value stylesheets
+  styles/                 # GTK3/CSS stylesheets for faces
+    facade-kv/            # generic key=value stylesheets
     gtk3/                 # GTK CSS stylesheets
   apps/                   # per-app directories
     groucho/              # admin app
-      admin-v0.1.masque   # blueprint files (by extension)
+      admin-v0.1.facade   # blueprint files (by extension)
     fonzie/               # font selector app
-      fonzie.masque
+      fonzie.facade
   i18n/                   # personal translation overrides (preserved)
 
 ~/bin/
-  masqued         # broker daemon
+  facaded         # broker daemon
   squiz           # single-app dev runtime
   polyglot        # i18n CLI tool
   groucho         # admin app
-  veneer          # GTK3 facade
-  rapture         # Clay/Raylib facade
+  veneer          # GTK3 face
+  rapture         # Clay/Raylib face
 ```
 
-**update.sh** refreshes: `~/bin/*`, `~/.masque/lib/*`
+**update.sh** refreshes: `~/bin/*`, `~/.facade/lib/*`
 **update.sh** preserves: config, DB, blueprints, i18n, logs (until --clear)
 **setup.sh** creates: dirs, config, DB, systemd service — never overwrites existing

@@ -1,0 +1,61 @@
+#ifndef FACADE_SESSION_H
+#define FACADE_SESSION_H
+
+#include "../facaded.h"
+
+/* Session management */
+facade_session_t *session_alloc(facaded_t *m);
+facade_session_t *session_find(facaded_t *m, uint32_t id);
+facade_session_t *session_find_by_handle(facaded_t *m, int handle);
+void              session_free(facade_session_t *s);
+
+/* Surface management */
+facade_surface_t *surface_alloc(facade_session_t *s);
+facade_surface_t *surface_find_by_id(facaded_t *m, uint32_t surface_id);
+facade_surface_t *surface_find_by_session(facade_session_t *s, uint32_t surface_id);
+void              surface_free(facade_surface_t *surf);
+
+/* FACE management */
+facade_face_t *face_find(facaded_t *m, const char *face_type);
+facade_face_t *face_alloc(facaded_t *m);
+
+/* Blueprint pipeline (surface.c) */
+int resolve_and_send_surface(facaded_t *m, facade_surface_t *surf,
+                             facade_face_t *f);
+
+/* BIND protocol handlers (session.c) */
+int facaded_handle_hello(facaded_t *m, int handle,
+                         const uint8_t *payload, uint16_t len);
+int facaded_handle_register(facaded_t *m, int handle,
+                             const uint8_t *payload, uint16_t len);
+int facaded_handle_quit(facaded_t *m, int handle);
+int facaded_handle_close_surface(facaded_t *m, int handle,
+                                  uint16_t surface_id);
+int facaded_handle_disconnect(facaded_t *m, int handle);
+int facaded_handle_send_blueprint(facaded_t *m, int handle,
+                                   const uint8_t *payload, uint16_t len);
+int facaded_handle_use_blueprint(facaded_t *m, int handle,
+                                  const uint8_t *payload, uint16_t len);
+
+/* FACE protocol handlers (face_handlers.c) */
+int facaded_handle_face_hello(facaded_t *m, int handle,
+                              const uint8_t *payload, uint16_t len);
+int facaded_handle_face_ready(facaded_t *m, int handle,
+                              uint32_t surface_id);
+int facaded_handle_face_disconnect(facaded_t *m, int handle);
+int facaded_handle_face_close(facaded_t *m, int handle,
+                               uint16_t surface_id);
+
+/* Face swap (face_swap.c) */
+int session_switch_face(facaded_t *m, const char *new_face_type);
+
+/* Cross-app communication (crossapp.c) */
+int facaded_handle_crossapp(facaded_t *m, int handle, uint8_t sub,
+                            int32_t target_session, int16_t target_surface,
+                            const uint8_t *payload, uint16_t len);
+int facaded_handle_declare_vars(facaded_t *m, int handle,
+                                 const uint8_t *payload, uint16_t len,
+                                 uint8_t is_exposed);
+int facaded_handle_query_targets(facaded_t *m, int handle);
+
+#endif /* FACADE_SESSION_H */

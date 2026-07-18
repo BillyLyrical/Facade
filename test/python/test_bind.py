@@ -3,7 +3,7 @@ import os
 import socket
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "bindings", "python"))
-from masque import Bind
+from facade import Bind
 
 passed = 0
 failed = 0
@@ -27,7 +27,7 @@ def skip(name, reason=""):
     print(f"  SKIP  {name}{detail}")
 
 
-def masqued_running(path):
+def facaded_running(path):
     s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     try:
         s.connect(path)
@@ -38,8 +38,8 @@ def masqued_running(path):
 
 
 def main():
-    masque_home = os.environ.get("MASQUE_HOME", os.path.expanduser("~/dev/Masque/tmp/.masque"))
-    bind_sock = os.path.join(masque_home, "sock", "masqued.sock")
+    facade_home = os.environ.get("FACADE_HOME", os.path.expanduser("~/dev/Facade/tmp/.facade"))
+    bind_sock = os.path.join(facade_home, "sock", "facaded.sock")
     uri = f"unix://{bind_sock}"
 
     print("TestConnectFail...")
@@ -49,17 +49,17 @@ def main():
     except Exception:
         check("returns error on bad uri", True)
 
-    print("TestConnectMasqued...")
-    if not masqued_running(bind_sock):
-        skip("connected to masqued", "masqued not running")
+    print("TestConnectFacaded...")
+    if not facaded_running(bind_sock):
+        skip("connected to facaded", "facaded not running")
         print(f"\n{passed} passed, {failed} failed, {skipped} skipped")
         return 0
 
     try:
         b = Bind(uri)
-        check("connected to masqued", True)
+        check("connected to facaded", True)
     except Exception as e:
-        check("connected to masqued", False, str(e))
+        check("connected to facaded", False, str(e))
         print(f"\n{passed} passed, {failed} failed, {skipped} skipped")
         return 1
 
@@ -119,7 +119,7 @@ def main():
     b.on_disconnected(on_disconnect)
     check("handlers registered", True)
 
-    print("Waiting for facade (OK_SURFACE)...")
+    print("Waiting for face (OK_SURFACE)...")
     for i in range(50):
         try:
             b.poll(200)
@@ -131,7 +131,7 @@ def main():
     check("OK_SURFACE received", got_surface[0])
 
     if got_surface[0]:
-        print("Sending var to facade...")
+        print("Sending var to face...")
         try:
             b.send_var_string("label_text", "from python")
             check("send_var_string", True)

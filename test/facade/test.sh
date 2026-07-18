@@ -1,18 +1,18 @@
 #!/bin/bash
-# Facade integration test: masqued + waxeye + Perl app
+# Face integration test: facaded + waxeye + Perl app
 # Tests: blueprint parsing, widget creation, signal forwarding, var updates
 
 set -e
 
-MASQUE_HOME="$HOME/dev/Masque"
-BIN="$MASQUE_HOME/bin"
-BINDINGS="$MASQUE_HOME/bindings/perl"
+FACADE_HOME="$HOME/dev/Facade"
+BIN="$FACADE_HOME/bin"
+BINDINGS="$FACADE_HOME/bindings/perl"
 NNG_LIB="$HOME/dev/nng/build"
 
-export LD_LIBRARY_PATH="$HOME/.masque/lib:$MASQUE_HOME/masque/src/face:$MASQUE_HOME/masque/src/com:$NNG_LIB:${LD_LIBRARY_PATH:-}"
+export LD_LIBRARY_PATH="$HOME/.facade/lib:$FACADE_HOME/facade/src/face:$FACADE_HOME/facade/src/com:$NNG_LIB:${LD_LIBRARY_PATH:-}"
 
-SOCK_DIR="$HOME/dev/tmp/masque-test-$$"
-MASQUED_SOCK="$SOCK_DIR/masqued.sock"
+SOCK_DIR="$HOME/dev/tmp/facade-test-$$"
+FACADED_SOCK="$SOCK_DIR/facaded.sock"
 FACE_SOCK="$SOCK_DIR/face.sock"
 DB_PATH="$SOCK_DIR/test.db"
 CONFIG="$SOCK_DIR/config.ini"
@@ -20,14 +20,14 @@ mkdir -p "$SOCK_DIR"
 
 cat > "$CONFIG" << CONF
 [broker]
-listen = unix://$MASQUED_SOCK
+listen = unix://$FACADED_SOCK
 face_listen = unix://$FACE_SOCK
 db_path = $DB_PATH
 CONF
 
 cleanup() {
     echo ""
-    [ -n "$MASQUED_PID" ] && kill $MASQUED_PID 2>/dev/null; wait $MASQUED_PID 2>/dev/null
+    [ -n "$FACADED_PID" ] && kill $FACADED_PID 2>/dev/null; wait $FACADED_PID 2>/dev/null
     [ -n "$WAXEYE_PID" ] && kill $WAXEYE_PID 2>/dev/null; wait $WAXEYE_PID 2>/dev/null
     rm -rf "$SOCK_DIR"
 }
@@ -39,26 +39,26 @@ log_ok()    { printf "${GRN}[ OK ]${RST} %s\n" "$*"; }
 log_fail()  { printf "${RED}[FAIL]${RST} %s\n" "$*"; }
 log_step()  { printf "${YLW}[STEP]${RST} %s\n" "$*"; }
 
-echo "=== facade integration test ==="
+echo "=== face integration test ==="
 echo "    dir: $SOCK_DIR"
 echo ""
 
-# --- Start masqued ---
-log_step "[1] starting masqued..."
-"$BIN/masqued" --config "$CONFIG" &
-MASQUED_PID=$!
+# --- Start facaded ---
+log_step "[1] starting facaded..."
+"$BIN/facaded" --config "$CONFIG" &
+FACADED_PID=$!
 sleep 1
 
-if ! kill -0 $MASQUED_PID 2>/dev/null; then
-    log_fail "masqued didn't start"
+if ! kill -0 $FACADED_PID 2>/dev/null; then
+    log_fail "facaded didn't start"
     exit 1
 fi
-log_ok "masqued pid=$MASQUED_PID"
+log_ok "facaded pid=$FACADED_PID"
 
 # --- Start waxeye ---
-log_step "[2] starting waxeye facade..."
+log_step "[2] starting waxeye face..."
 "$BIN/waxeye" \
-    --masqued-socket "unix://$FACE_SOCK" \
+    --facaded-socket "unix://$FACE_SOCK" \
     --session-id 1 &
 WAXEYE_PID=$!
 sleep 1
@@ -75,9 +75,9 @@ cd "$BINDINGS"
 PERL_OUTPUT=$(perl -Iblib/lib -Iblib/arch -e '
 use strict;
 use warnings;
-use Masque::Bind;
+use Facade::Bind;
 
-my $b = Masque::Bind->connect("unix::'"$MASQUED_SOCK"'");
+my $b = Facade::Bind->connect("unix::'"$FACADED_SOCK"'");
 die "connect failed" unless $b;
 
 $b->hello("counter-app", 0);

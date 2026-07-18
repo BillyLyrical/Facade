@@ -1,0 +1,141 @@
+#ifndef BIND_INTERNAL_H
+#define BIND_INTERNAL_H
+
+#include "bind.h"
+#include "../com/ipc.h"
+#include "../com/ipc_client.h"
+#include "../com/wire.h"
+#include "../facaded/parse/opcodes.h"
+#include <pthread.h>
+
+#define BIND_MAX_SIGNALS 64
+#define BIND_MAX_VARS    64
+#define BIND_VAR_CACHE   128
+#define BIND_MAX_SURFACES 16
+
+typedef struct {
+	char name[64];
+	facade_signal_fn fn;
+	void *ud;
+} bind_signal_entry_t;
+
+typedef struct {
+	char name[64];
+	facade_var_fn fn;
+	void *ud;
+	int is_catchall;
+} bind_var_entry_t;
+
+typedef struct {
+	char    name[128];
+	uint8_t type;
+	uint8_t *val;
+	uint16_t val_len;
+} var_cache_entry_t;
+
+/* --- Per-surface state --- */
+typedef struct {
+	uint16_t surface_id;
+	ipc_client_t *face_conn;
+	var_cache_entry_t var_cache[BIND_VAR_CACHE];
+	int var_cache_count;
+} bind_surface_t;
+
+typedef enum {
+	BIND_CONNECTING,
+	BIND_WAITING_FACE,
+	BIND_WAITING_READY,
+	BIND_RUNNING,
+	BIND_DEAD
+} bind_state_t;
+
+struct facade_bind {
+	ipc_client_t *conn;
+
+	uint32_t session_id;
+	bind_state_t state;
+
+	/* Thread safety — separate send/recv locks (recv_lock → send_lock order) */
+	pthread_mutex_t send_lock;
+	pthread_mutex_t recv_lock;
+
+	/* Signals and vars (global, shared across surfaces) */
+	bind_signal_entry_t signals[BIND_MAX_SIGNALS];
+	int signal_count;
+
+	bind_var_entry_t vars[BIND_MAX_VARS];
+	int var_count;
+
+	/* Callbacks */
+	facade_face_crashed_fn on_face_crashed;
+	void *face_crashed_ud;
+
+	facade_disconnected_fn on_disconnected;
+	void *disconnected_ud;
+
+	facade_ack_fn on_ack;
+	void *ack_ud;
+
+	facade_state_fn on_state;
+	void *state_ud;
+
+	facade_last_surface_fn on_last_surface;
+	void *last_surface_ud;
+
+	facade_signal_fn on_crossapp;
+	void *crossapp_ud;
+
+	facade_capture_fn on_capture;
+	void *capture_ud;
+
+	/* Multi-surface tracking */
+	bind_surface_t surfaces[BIND_MAX_SURFACES];
+	int surface_count;
+	int active_surface_idx;  /* index into surfaces[], -1 = none */
+
+	/* Reload guard — suppresses face_crashed and last_surface during reload */
+	int reloading;
+};
+
+/* --- Pack/unpack (bind.c) --- */
+void     bind_pack_u16(uint8_t *buf, uint16_t val);
+void     bind_pack_u32(uint8_t *buf, uint32_t val);
+uint16_t bind_unpack_u16(const uint8_t *buf);
+uint32_t bind_unpack_u32(const uint8_t *buf);
+void     bind_pack_i16(uint8_t *buf, int16_t val);
+void     bind_pack_i32(uint8_t *buf, int32_t val);
+int16_t  bind_unpack_i16(const uint8_t *buf);
+int32_t  bind_unpack_i32(const uint8_t *buf);
+size_t   bind_value_size(uint8_t type, const void *val);
+void     bind_pack_value(uint8_t *buf, uint8_t type, const void *val);
+
+/* --- Message builder (bind.c) --- */
+uint8_t *bind_build_msg(uint8_t cmd, uint16_t session, uint8_t surface,
+                        const void *extra, uint16_t extra_len,
+                        uint32_t *out_len);
+int      bind_append_str(uint8_t **buf, uint32_t *len, const char *s);
+int      bind_append_u8(uint8_t **buf, uint32_t *len, uint8_t val);
+int      bind_append_value(uint8_t **buf, uint32_t *len,
+                           uint8_t type, const void *val);
+
+/* --- Send (bind.c) --- */
+int      bind_send_to_surface(facade_bind_t *b, uint16_t surface_id,
+                               uint8_t cmd, const char *name,
+                               uint8_t val_type, const void *val);
+
+/* --- Var cache (bind.c) — per-surface --- */
+void     bind_var_cache_update(bind_surface_t *s, const char *name,
+                               uint8_t type, const void *val);
+void     bind_var_cache_free(bind_surface_t *s);
+void     bind_var_cache_replay(bind_surface_t *s);
+
+/* --- Surface helpers (bind.c) --- */
+bind_surface_t *bind_surface_find(facade_bind_t *b, uint16_t surface_id);
+bind_surface_t *bind_surface_add(facade_bind_t *b, uint16_t surface_id,
+                                 ipc_client_t *face_conn);
+void            bind_surface_remove(facade_bind_t *b, uint16_t surface_id);
+
+/* --- Recv dispatch (bind_recv.c) --- */
+int      bind_recv_one(facade_bind_t *b, ipc_client_t *src);
+
+#endif /* BIND_INTERNAL_H */

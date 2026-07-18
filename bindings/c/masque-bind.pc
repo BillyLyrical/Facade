@@ -1,11 +1,11 @@
-prefix=${HOME}/.masque
+prefix=${HOME}/.facade
 exec_prefix=${prefix}
 libdir=${exec_prefix}/lib
 includedir=${prefix}/include
 
-Name: masque-bind
-Description: App-facing IPC library for the Masque framework
+Name: facade-bind
+Description: App-facing IPC library for the Facade framework
 Version: 0.1.0
 Cflags: -I${includedir}
-Libs: -L${libdir} -lmasque-bind -lmasque-ipc
+Libs: -L${libdir} -lfacade-bind -lfacade-ipc
 Libs.private: -lnng -lpthread

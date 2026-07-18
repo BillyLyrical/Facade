@@ -4,16 +4,16 @@ set -e
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT_DIR="$SCRIPT_DIR/../.."
-MASQUED="$ROOT_DIR/bin/masqued"
-FACADE="$ROOT_DIR/facades/veneer/veneer"
+FACADED="$ROOT_DIR/bin/facaded"
+FACE="$ROOT_DIR/faces/veneer/veneer"
 
 TMP_DIR="$HOME/dev/tmp/dialog-fp-test"
 rm -rf "$TMP_DIR"
 mkdir -p "$TMP_DIR"/{sock,db,log,blueprints}
 
-BIND_URI="unix://$TMP_DIR/sock/masqued.sock"
+BIND_URI="unix://$TMP_DIR/sock/facaded.sock"
 FACE_URI="unix://$TMP_DIR/sock/face.sock"
-DB_PATH="$TMP_DIR/db/masque.db"
+DB_PATH="$TMP_DIR/db/facade.db"
 CONFIG="$TMP_DIR/config.ini"
 
 cat > "$CONFIG" <<EOF
@@ -23,22 +23,22 @@ face_listen = $FACE_URI
 db_path = $DB_PATH
 blueprint_dir = $TMP_DIR/apps
 
-[facade]
-default = $FACADE
+[face]
+default = $FACE
 font = /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
 font_size = 14
 EOF
 
-export MASQUE_HOME="$TMP_DIR"
-export LD_LIBRARY_PATH="$ROOT_DIR/masque/lib:$HOME/dev/nng/build:${LD_LIBRARY_PATH}"
+export FACADE_HOME="$TMP_DIR"
+export LD_LIBRARY_PATH="$ROOT_DIR/facade/lib:$HOME/dev/nng/build:${LD_LIBRARY_PATH}"
 
 cleanup() {
     kill $RENDER_PID 2>/dev/null || true
-    kill $MASQUED_PID 2>/dev/null || true
+    kill $FACADED_PID 2>/dev/null || true
     sleep 0.2
-    timeout 3 kill -9 $MASQUED_PID 2>/dev/null || true
+    timeout 3 kill -9 $FACADED_PID 2>/dev/null || true
     timeout 3 kill -9 $RENDER_PID 2>/dev/null || true
-    wait $MASQUED_PID 2>/dev/null || true
+    wait $FACADED_PID 2>/dev/null || true
     wait $RENDER_PID 2>/dev/null || true
 }
 trap cleanup EXIT
@@ -47,16 +47,16 @@ echo "=== Step 1: Parse + Validate ==="
 "$SCRIPT_DIR/test_dialog_filepicker" "$SCRIPT_DIR/test_dialog_filepicker.blueprint"
 echo ""
 
-echo "=== Step 2: Start masqued ==="
-"$MASQUED" --config "$CONFIG" &
-MASQUED_PID=$!
+echo "=== Step 2: Start facaded ==="
+"$FACADED" --config "$CONFIG" &
+FACADED_PID=$!
 sleep 0.5
 
-if ! kill -0 $MASQUED_PID 2>/dev/null; then
-    echo "FAIL: masqued did not start"
+if ! kill -0 $FACADED_PID 2>/dev/null; then
+    echo "FAIL: facaded did not start"
     exit 1
 fi
-echo "masqued running (pid $MASQUED_PID)"
+echo "facaded running (pid $FACADED_PID)"
 
 echo "=== Step 3: Send blueprint via IPC, test veneer rendering ==="
 "$SCRIPT_DIR/test_dialog_render" "$BIND_URI" --blueprint "$SCRIPT_DIR/test_dialog_filepicker.blueprint" &
@@ -76,10 +76,10 @@ fi
 
 echo ""
 echo "=== Step 4: Check logs ==="
-MASQUED_LOG="$TMP_DIR/log/masqued.log"
-if [ -f "$MASQUED_LOG" ]; then
-    echo "--- masqued.log ---"
-    cat "$MASQUED_LOG"
+FACADED_LOG="$TMP_DIR/log/facaded.log"
+if [ -f "$FACADED_LOG" ]; then
+    echo "--- facaded.log ---"
+    cat "$FACADED_LOG"
 fi
 
 RENDER_LOG="$HOME/dev/tmp/test_dialog_render.log"

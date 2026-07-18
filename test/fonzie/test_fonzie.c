@@ -2,9 +2,9 @@
 /* Verify fonzie.blueprint parses and expands through the multi-pass pipeline */
 
 #define _POSIX_C_SOURCE 200809L
-#include "../../masque/src/masqued/parse/parser.h"
-#include "../../masque/src/masqued/parse/opcodes.h"
-#include "../../masque/src/log.h"
+#include "../../facade/src/facaded/parse/parser.h"
+#include "../../facade/src/facaded/parse/opcodes.h"
+#include "../../facade/src/log.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -46,7 +46,7 @@ int main(void) {
     /* Pass 1: Parse */
     const char *err;
     int line, col;
-    MasqueTree *tree = masque_parse(src, NULL, &err, &line, &col);
+    FacadeTree *tree = facade_parse(src, NULL, &err, &line, &col);
     ASSERT(tree != NULL, "parse fonzie.blueprint");
     if (!tree) {
         log_error("  parse error: %s at %d:%d", err, line, col);
@@ -57,11 +57,11 @@ int main(void) {
              tree->node_count, tree->prop_count, tree->child_count);
 
     /* Pass 2: Macro Expand */
-    MasqueTree *expanded = masque_expand_macros(tree, &err, &line, &col);
+    FacadeTree *expanded = facade_expand_macros(tree, &err, &line, &col);
     ASSERT(expanded != NULL, "expand macros in fonzie.blueprint");
     if (!expanded) {
         log_error("  expand error: %s at %d:%d", err, line, col);
-        masque_tree_free(tree);
+        facade_tree_free(tree);
         free(src);
         return 1;
     }
@@ -91,7 +91,7 @@ int main(void) {
         for (uint32_t p = 0; p < expanded->prop_count; p++) {
             if (expanded->props[p].node_idx != i) continue;
             if (expanded->props[p].opcode != PROP_TEXT) continue;
-            if (expanded->props[p].val.type != MASQUE_VAL_STRING) continue;
+            if (expanded->props[p].val.type != FACADE_VAL_STRING) continue;
             const char *s = expanded->props[p].val.as.s;
             if (!s) continue;
             if (s[0] == '@') {
@@ -104,7 +104,7 @@ int main(void) {
     ASSERT(found_sans, "@sans_desc translation key preserved");
     ASSERT(found_mono, "@mono_desc translation key preserved");
 
-    masque_tree_free(expanded);
+    facade_tree_free(expanded);
     free(src);
 
     log_info("%d/%d passed", tests_passed, tests_run);

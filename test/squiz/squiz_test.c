@@ -2,7 +2,7 @@
 
 #define _POSIX_C_SOURCE 200809L
 #include "../test_helpers.h"
-#include "../../masque/src/log.h"
+#include "../../facade/src/log.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -38,11 +38,11 @@ static int run_cmd(const char *cmd, char *err_out, int err_cap) {
 static void test_lint_valid(void) {
     log_debug("test_lint_valid...");
     log_debug("squiz path: %s", fpath_squiz());
-    log_debug("fixture path: %s", fpath("valid.masque"));
+    log_debug("fixture path: %s", fpath("valid.facade"));
     char err[4096] = {0};
     char cmd[2048];
     snprintf(cmd, sizeof(cmd), "%s --lint -b %s",
-             fpath_squiz(), fpath("valid.masque"));
+             fpath_squiz(), fpath("valid.facade"));
     log_debug("cmd: %s", cmd);
     int rc = run_cmd(cmd, err, sizeof(err));
     log_debug("rc=%d err='%s'", rc, err);
@@ -57,7 +57,7 @@ static void test_lint_parse_error(void) {
     char err[4096] = {0};
     char cmd[1024];
     snprintf(cmd, sizeof(cmd), "%s --lint -b %s",
-             fpath_squiz(), fpath("parse_error.masque"));
+             fpath_squiz(), fpath("parse_error.facade"));
     int rc = run_cmd(cmd, err, sizeof(err));
     ASSERT(rc != 0, "parse error exits non-zero");
     ASSERT(strstr(err, "PARSE ERROR") != NULL, "reports PARSE ERROR");
@@ -70,7 +70,7 @@ static void test_lint_validate_error(void) {
     char err[4096] = {0};
     char cmd[1024];
     snprintf(cmd, sizeof(cmd), "%s --lint -b %s",
-             fpath_squiz(), fpath("validate_error.masque"));
+             fpath_squiz(), fpath("validate_error.facade"));
     int rc = run_cmd(cmd, err, sizeof(err));
     ASSERT(rc != 0, "validation error exits non-zero");
     ASSERT(strstr(err, "VALIDATE ERROR") != NULL, "reports VALIDATE ERROR");
@@ -84,7 +84,7 @@ static void test_missing_blueprint(void) {
     char err[4096] = {0};
     char cmd[1024];
     snprintf(cmd, sizeof(cmd), "%s --lint -b %s",
-             fpath_squiz(), "nonexistent.masque");
+             fpath_squiz(), "nonexistent.facade");
     int rc = run_cmd(cmd, err, sizeof(err));
     ASSERT(rc != 0, "missing file exits non-zero");
     ASSERT(strstr(err, "cannot read blueprint") != NULL, "reports missing file");
@@ -109,7 +109,7 @@ static void test_show_stylesheets(void) {
     int rc = run_cmd(cmd, err, sizeof(err));
     ASSERT(rc == 0, "show-stylesheets exits 0");
     /* Should list stylesheets or "no stylesheets found" */
-    ASSERT(strstr(err, ".css") != NULL || strstr(err, ".masque-kv") != NULL ||
+    ASSERT(strstr(err, ".css") != NULL || strstr(err, ".facade-kv") != NULL ||
            strstr(err, "no stylesheets") != NULL,
            "lists stylesheets or reports none");
 }
@@ -129,7 +129,7 @@ static void test_lint_with_style(void) {
     log_debug("test_lint_with_style...");
     /* Create a test stylesheet */
     char style_path[1024];
-    snprintf(style_path, sizeof(style_path), "%s/test_style.masque-kv", test_home_dir);
+    snprintf(style_path, sizeof(style_path), "%s/test_style.facade-kv", test_home_dir);
     FILE *f = fopen(style_path, "w");
     if (f) {
         fprintf(f, "font = /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf\n");
@@ -140,7 +140,7 @@ static void test_lint_with_style(void) {
     char err[4096] = {0};
     char cmd[1024];
     snprintf(cmd, sizeof(cmd), "%s --lint -b %s -s %s",
-             fpath_squiz(), fpath("valid.masque"), style_path);
+             fpath_squiz(), fpath("valid.facade"), style_path);
     int rc = run_cmd(cmd, err, sizeof(err));
     ASSERT(rc == 0, "lint with style exits 0");
 
@@ -154,7 +154,7 @@ static void test_i18n_missing(void) {
     char err[4096] = {0};
     char cmd[1024];
     snprintf(cmd, sizeof(cmd), "%s --lint -b %s -i en",
-             fpath_squiz(), fpath("valid.masque"));
+             fpath_squiz(), fpath("valid.facade"));
     int rc = run_cmd(cmd, err, sizeof(err));
     ASSERT(rc == 0, "i18n with missing file still exits 0");
 }
@@ -164,7 +164,7 @@ static void test_multiple_errors(void) {
     log_debug("test_multiple_errors...");
     /* Create blueprint with multiple bad properties */
     char bp_path[1024];
-    snprintf(bp_path, sizeof(bp_path), "%s/multi_error.masque", test_home_dir);
+    snprintf(bp_path, sizeof(bp_path), "%s/multi_error.facade", test_home_dir);
     FILE *f = fopen(bp_path, "w");
     if (f) {
         fprintf(f, "Label[ orientation(\"vertical\") align(\"left\") wrap(true) ]\n");

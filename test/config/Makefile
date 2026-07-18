@@ -1,6 +1,6 @@
 CC      ?= gcc
-CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2 -DMASQUE_LOG_FILE -DMASQUE_LOG_TESTING
-SRC_DIR = ../../masque/src
+CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2 -DFACADE_LOG_FILE -DFACADE_LOG_TESTING
+SRC_DIR = ../../facade/src
 
 CFLAGS  += -I$(SRC_DIR) -I$(SRC_DIR)/config
 
@@ -8,7 +8,7 @@ CFLAGS  += -I$(SRC_DIR) -I$(SRC_DIR)/config
 
 all: config_test
 
-config_test: config_test.o $(SRC_DIR)/config/config.o ../../masque/src/com/log.o
+config_test: config_test.o $(SRC_DIR)/config/config.o ../../facade/src/com/log.o
 	$(CC) $(CFLAGS) -o $@ $^
 
 config_test.o: config_test.c $(SRC_DIR)/config/config.h $(SRC_DIR)/log.h
@@ -17,8 +17,8 @@ config_test.o: config_test.c $(SRC_DIR)/config/config.h $(SRC_DIR)/log.h
 $(SRC_DIR)/config/config.o: $(SRC_DIR)/config/config.c $(SRC_DIR)/config/config.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
-../../masque/src/com/log.o:
-	$(MAKE) -C ../../masque/src/com log.o
+../../facade/src/com/log.o:
+	$(MAKE) -C ../../facade/src/com log.o
 
 test: config_test
 	./config_test

@@ -1,0 +1,175 @@
+# AI Intro to Facade
+
+Concise reference for AI agents working on this codebase.
+
+## What Facade Is
+
+A UI framework: broker daemon (facaded) mediates between apps and faces (renderers).
+Apps connect via BIND socket, faces via FACE socket. After handoff, app ↔ face
+communicate directly over IPC (NNG PAIR1 polyamorous over UDS).
+
+```
+app → bind library → facaded → face library → face (GTK3/Clay/Raylib)
+                        ↕
+                       DB (sqlite)
+```
+
+## Read For What
+
+| File | Tags |
+|------|------|
+| `tools/about.md` | Tools directory: setup, update, clean, logs, i18n, test, deploy scripts |
+| `facade/doc/ipc_flow.md` | IPC protocol, wire format, message types, handoff sequence |
+| `facade/doc/quic.md` | QUIC transport: picoquic, transport abstraction, remote faces |
+| `facade/doc/hot_reload.md` | Hot reload: var cache, MSG_RECONNECT, face swapping |
+| `facade/todo/ssh.md` | SSH transport: tunneling, auth, remote execution |
+| `facade/todo/transports.md` | Transport architecture: requirements, candidates, decision framework |
+| `facade/todo/proxy.md` | Remote faces: QUIC, relay, handoff, agent delegation |
+| `facade/todo/browsing.md` | face:// URI scheme: remote services, caching, overrides |
+| `facade/todo/session_model.md` | Session/surface split: multi-window, service modes, scaling |
+| `facade/todo/scale.md` | Scale: millions of sessions, protocol decisions, app engines |
+| `facade/todo/threadsafe.md` | Thread safety: concurrent bind library design |
+| `facade/todo/next.md` | Dev plan: phased implementation order |
+| `facade/src/facaded/plan.md` | facaded architecture, session lifecycle, config |
+| `facade/src/facaded/blueprint/plan.md` | Blueprint resolution: identity computation, DB/filesystem pipeline |
+| `facade/src/com/plan.md` | IPC transport layer: NNG, QUIC, server/client API |
+| `facade/src/facaded/bind/plan.md` | Bind protocol, app→facaded messages |
+| `facade/src/facaded/face/plan.md` | Face protocol, face→facaded messages, var bindings |
+| `facade/src/facaded/i18n/plan.md` | i18n design: import, pluralization, interpolation, fallback |
+| `facade/spec/plan.md` | Spec pipeline: how to add properties/widgets |
+| `facade/doc/blueprint.md` | Blueprint format, widget catalog, property table, i18n syntax |
+| `facade/doc/blueprint_versioning.md` | Blueprint resolution pipeline, identity scheme, storage layout |
+| `facade/doc/parser.md` | Parser internals, AST, emitter |
+| `facade/doc/macro.md` | Macro meta-widgets: expansion, registry, DB storage |
+| `facade/doc/translation.md` | User guide: writing .i18n translation files |
+| `facade/doc/ai_i18n.md` | AI guide: complete i18n key reference and format rules |
+| `facade/doc/install.md` | Installation, configuration, directory layout |
+| `facade/doc/config.md` | Config file format, sections, CLI flags |
+| `bindings/c/facade/facade-bind.h` | App-facing C API (public) |
+| `bindings/c/facade/facade-face.h` | Face-facing C API (public) |
+| `facade/src/bind/bind.h` | Bind internals (internal, not for apps) |
+| `facade/src/face/face.h` | Face internals (internal, not for faces) |
+
+## Architecture in 30 Seconds
+
+1. **facaded** — broker. Config at `$FACADE_HOME/config`. DB at `$FACADE_HOME/db/`.
+   Listens on BIND socket (apps) and FACE socket (faces). Spawns face processes.
+2. **libfacade-bind.so** — app-side library. Connects to facaded, does HELLO→REGISTER,
+   receives OK_SURFACE with face URI, connects directly to face.
+3. **libfacade-face.so** — face-side library. Connects to facaded, receives
+   NEW_SURFACE with widget tree, parses it, fires on_widget/on_prop/on_bind/on_done
+   callbacks.
+4. **Faces** — veneer (GTK3), rapture (Clay/Raylib), waxeye. Render widgets,
+   send signals back to apps, receive var updates.
+5. **squiz** — cut-down facaded for single-app dev. Handles full bind protocol
+   for one session. No DB, no config.
+
+## Wire Format
+
+All messages: `[uint8 msg_type][uint16 surface_id][payload...]`
+
+**After handoff, the 3-byte header is stripped.** Handlers receive payload starting
+at byte 3. MSG_FACE_READY has empty payload (surface_id only in header).
+
+## Two Channels Per Connection
+
+- **Facaded channel** (facaded↔face): NEW_SURFACE, CLOSE_SURFACE, FACE_HELLO,
+  FACE_READY, MSG_FACE_VAR_SET (33), MSG_FACE_SIGNAL_SEND (34)
+- **App channel** (app↔face, after handoff): MSG_FACE_VAR (23), MSG_FACE_SIGNAL (22)
+
+**CRITICAL: Apps use opcodes 22/23 on the app channel, NOT 33/34.**
+Using 33/34 sends to the facaded channel which the face doesn't dispatch.
+
+## Public API Visibility
+
+Both libs compile with `-fvisibility=hidden`. All public functions use
+`FACADE_API` (`__attribute__((visibility("default")))`). If a function is
+missing FACADE_API, it compiles but fails at runtime (undefined symbol).
+
+**Never remove `-fvisibility=hidden` from the Makefiles.**
+**Never remove FACADE_API from a public function declaration.**
+
+## Build & Deploy
+
+```bash
+# Quick rebuild + restart (the daily driver)
+tools/update.sh
+
+# Or manual build order
+cd facade/
+make -C src/com          # libipc.a (static, linked into everything)
+make -C src/bind         # libfacade-bind.so
+make -C src/face         # libfacade-face.so
+make -C src/facaded      # facaded binary
+make -C src/squiz        # squiz binary
+make -C ../faces/veneer   # veneer (GTK3)
+make -C ../faces/rapture  # rapture (Raylib)
+
+# Clean everything
+tools/clean.sh
+```
+
+## Running Tests
+
+```bash
+# Run all test suites
+tools/test.sh
+
+# Or individually
+tools/test.sh parse       # parser tests
+tools/test.sh i18n        # i18n tests
+tools/test.sh python      # python bindings
+tools/test.sh go          # go bindings
+
+# Calculator with squiz (simplest demo)
+cd facade/
+LD_LIBRARY_PATH=facade/lib:facade/lib \
+  ./facade/src/squiz/squiz \
+    -f faces/rapture/rapture \
+    -b tests/calculator/calculator.facade \
+    -l tests/calculator/calculator \
+    -t 10000 -- tests/calculator/calculator.facade
+```
+
+## Common Gotchas
+
+- **`FACADE_HOME`** defaults to `~/.facade`. Dev mode: `export FACADE_HOME=~/dev/Facade/tmp/.facade`
+- **`LD_LIBRARY_PATH`** must include `facade/lib` and `~/dev/nng/build`
+- **posix_spawn needs absolute paths** — squiz and facaded spawn faces via posix_spawn
+- **Blueprint nesting is bracket-based** — `Window[ Box[ ... ] ]`, NOT indentation
+- **`onclick()` not `signal()`** — old syntax is gone
+- **Var bindings** — `Label[ text(Var[bind("myvar") default("0")]) ]` creates a binding
+- **squiz needs `--` args** for logic binary — blueprint path must be absolute
+- **facaded drops sessions without face** — if no FACE_HELLO arrives, session is killed
+- **send_mode property on Entry** — `"change"` (every keystroke), `"enter"`, `"submit"`
+- **Config `[face]` passthrough** — all key=value pairs become raw stylesheet text
+- **App identity** — computed from `/proc/{pid}/exe` at HELLO time, format `name=hash[0:8]`. Anti-spoofing: facaded trusts the path, not the app's self-reported name
+- **Blueprint resolution** — pipeline: inline text → DB pin → filesystem scan → error. Code in `blueprint/` module, not session.c
+
+## Key Processes in a Working Session
+
+```
+1. facaded starts, listens on broker.sock + face.sock
+2. App connects to broker.sock, sends HELLO
+   → facaded gets PID via SO_PEERCRED, computes identity (name=hash)
+3. App sends REGISTER (blueprint name) → facaded spawns face
+   → per-app face from logic_registrations, else default
+4. Face connects to face.sock, sends FACE_HELLO (with app server URI)
+5. facaded resolves blueprint: bp_resolve(identity, name) → DB/filesystem/inline
+6. facaded parses, validates, i18n translates, emits widget tree
+7. facaded sends NEW_SURFACE (tree + style) to face
+8. facaded sends OK_SURFACE (face URI) to app
+9. App connects directly to face's app server
+10. App ↔ Face communicate directly — facaded is out of the path
+```
+
+## Spec Pipeline (Adding Properties/Widgets)
+
+1. Create `.spec` file in `spec/properties.d/` or `spec/Widgets.d/`
+2. `perl tools/make_master_spec.pl` → master + gperf files
+3. `perl tools/compile_spec.pl` → `src/facaded/parse/opcodes.h` + `lookups.c`
+4. Update `validate.c` schema
+5. Implement in faces
+6. Update `doc/blueprint.md`
+
+**Opcodes are sequential positive integers, never renumbered.**

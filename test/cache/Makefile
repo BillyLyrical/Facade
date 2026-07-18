@@ -1,44 +1,44 @@
 CC = gcc
-CFLAGS = -std=c99 -Wall -Wextra -pedantic -O2 -I../../masque/src -I../../masque/src/masqued -DMASQUE_LOG_FILE -DMASQUE_LOG_TESTING
+CFLAGS = -std=c99 -Wall -Wextra -pedantic -O2 -I../../facade/src -I../../facade/src/facaded -DFACADE_LOG_FILE -DFACADE_LOG_TESTING
 
-STORE_OBJS = ../../masque/src/masqued/store/store.o \
-             ../../masque/src/masqued/store/blueprint.o \
-             ../../masque/src/masqued/store/facade.o \
-             ../../masque/src/masqued/store/i18n.o \
-             ../../masque/src/masqued/store/cache.o \
-             ../../masque/src/masqued/store/font.o
+STORE_OBJS = ../../facade/src/facaded/store/store.o \
+             ../../facade/src/facaded/store/blueprint.o \
+             ../../facade/src/facaded/store/face.o \
+             ../../facade/src/facaded/store/i18n.o \
+             ../../facade/src/facaded/store/cache.o \
+             ../../facade/src/facaded/store/font.o
 
 all: cache_test
 
-cache_test: cache_test.o ../../masque/src/masqued/blueprint/cache.o $(STORE_OBJS) ../../masque/src/com/log.o
+cache_test: cache_test.o ../../facade/src/facaded/blueprint/cache.o $(STORE_OBJS) ../../facade/src/com/log.o
 	$(CC) $(CFLAGS) -o $@ $^ -lsqlite3
 
-cache_test.o: cache_test.c ../../masque/src/masqued/blueprint/cache.h ../../masque/src/masqued/store/store.h ../../masque/src/sha256.h
+cache_test.o: cache_test.c ../../facade/src/facaded/blueprint/cache.h ../../facade/src/facaded/store/store.h ../../facade/src/sha256.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
-../../masque/src/masqued/blueprint/cache.o:
-	$(MAKE) -C ../../masque/src/masqued/blueprint cache.o
+../../facade/src/facaded/blueprint/cache.o:
+	$(MAKE) -C ../../facade/src/facaded/blueprint cache.o
 
-../../masque/src/masqued/store/store.o:
-	$(MAKE) -C ../../masque/src/masqued/store
+../../facade/src/facaded/store/store.o:
+	$(MAKE) -C ../../facade/src/facaded/store
 
-../../masque/src/masqued/store/blueprint.o:
-	$(MAKE) -C ../../masque/src/masqued/store
+../../facade/src/facaded/store/blueprint.o:
+	$(MAKE) -C ../../facade/src/facaded/store
 
-../../masque/src/masqued/store/facade.o:
-	$(MAKE) -C ../../masque/src/masqued/store
+../../facade/src/facaded/store/face.o:
+	$(MAKE) -C ../../facade/src/facaded/store
 
-../../masque/src/masqued/store/i18n.o:
-	$(MAKE) -C ../../masque/src/masqued/store
+../../facade/src/facaded/store/i18n.o:
+	$(MAKE) -C ../../facade/src/facaded/store
 
-../../masque/src/masqued/store/cache.o:
-	$(MAKE) -C ../../masque/src/masqued/store
+../../facade/src/facaded/store/cache.o:
+	$(MAKE) -C ../../facade/src/facaded/store
 
-../../masque/src/masqued/store/font.o:
-	$(MAKE) -C ../../masque/src/masqued/store
+../../facade/src/facaded/store/font.o:
+	$(MAKE) -C ../../facade/src/facaded/store
 
-../../masque/src/com/log.o:
-	$(MAKE) -C ../../masque/src/com log.o
+../../facade/src/com/log.o:
+	$(MAKE) -C ../../facade/src/com log.o
 
 test: cache_test
 	./cache_test

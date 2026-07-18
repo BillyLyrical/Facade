@@ -22,7 +22,7 @@ static int tests_passed = 0;
 
 static void test_defaults(void) {
 	log_debug("test_defaults...");
-	masque_config_t *cfg = config_load("/nonexistent/file");
+	facade_config_t *cfg = config_load("/nonexistent/file");
 	ASSERT(cfg != NULL, "config_load returns defaults on missing file");
 	if (!cfg) return;
 
@@ -38,8 +38,8 @@ static void test_defaults(void) {
 
 static void test_parse(void) {
 	log_debug("test_parse...");
-	mkdir("../.masque", 0755);
-	const char *path = "tmp/masque_test_config.ini";
+	mkdir("../.facade", 0755);
+	const char *path = "tmp/facade_test_config.ini";
 	FILE *f = fopen(path, "w");
 	ASSERT(f != NULL, "create temp config file");
 	if (!f) return;
@@ -60,7 +60,7 @@ static void test_parse(void) {
 	);
 	fclose(f);
 
-	masque_config_t *cfg = config_load(path);
+	facade_config_t *cfg = config_load(path);
 	ASSERT(cfg != NULL, "config_load parses file");
 	if (!cfg) { remove(path); return; }
 
@@ -77,12 +77,12 @@ static void test_parse(void) {
 
 static void test_config_get(void) {
 	log_debug("test_config_get...");
-	const char *path = "tmp/masque_test_config2.ini";
+	const char *path = "tmp/facade_test_config2.ini";
 	FILE *f = fopen(path, "w");
 	fprintf(f, "[broker]\nlisten = unix:///tmp/x.sock\n");
 	fclose(f);
 
-	masque_config_t *cfg = config_load(path);
+	facade_config_t *cfg = config_load(path);
 	ASSERT(cfg != NULL, "load config");
 	if (!cfg) { remove(path); return; }
 
@@ -99,12 +99,12 @@ static void test_config_get(void) {
 
 static void test_admin_allowed(void) {
 	log_debug("test_admin_allowed...");
-	const char *path = "tmp/masque_test_config3.ini";
+	const char *path = "tmp/facade_test_config3.ini";
 	FILE *f = fopen(path, "w");
 	fprintf(f, "[prefs]\nadmin = chieftan,groucho\n");
 	fclose(f);
 
-	masque_config_t *cfg = config_load(path);
+	facade_config_t *cfg = config_load(path);
 	ASSERT(cfg != NULL, "load config");
 	if (!cfg) { remove(path); return; }
 
@@ -120,7 +120,7 @@ static void test_admin_allowed(void) {
 
 static void test_admin_empty(void) {
 	log_debug("test_admin_empty...");
-	masque_config_t *cfg = config_load("/nonexistent");
+	facade_config_t *cfg = config_load("/nonexistent");
 	ASSERT(cfg != NULL, "load defaults");
 	if (!cfg) return;
 

@@ -1,16 +1,16 @@
 #!/bin/sh
 # i18n.sh — polyglot wrapper for i18n management
 #   i18n.sh index              generate 00INDEX from [about] sections
-#   i18n.sh zip [out]          create .i18nz archive (default: i18n/masque-i18n.i18nz)
+#   i18n.sh zip [out]          create .i18nz archive (default: i18n/facade-i18n.i18nz)
 #   i18n.sh list               list available translations from 00INDEX
 #   i18n.sh import [file|dir]  import .i18n files into database
 #   i18n.sh import-all         import all 68 bundled translations
 
-REPO="${REPO:-$HOME/dev/Masque}"
-POLYGLOT="$REPO/masque/src/polyglot/polyglot"
+REPO="${REPO:-$HOME/dev/Facade}"
+POLYGLOT="$REPO/facade/src/polyglot/polyglot"
 
 if [ ! -f "$POLYGLOT" ]; then
-	echo "polyglot not built — run: make -C masque/src/polyglot"
+	echo "polyglot not built — run: make -C facade/src/polyglot"
 	exit 1
 fi
 

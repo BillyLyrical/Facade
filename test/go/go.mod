@@ -1,7 +1,7 @@
-module github.com/masque/tests/go
+module github.com/test/go
 
 go 1.24
 
-require github.com/masque/bindings/go v0.0.0
+require github.com/facade/bindings/go v0.0.0
 
-replace github.com/masque/bindings/go => ../../bindings/go
+replace github.com/facade/bindings/go => ../../bindings/go

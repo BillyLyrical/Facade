@@ -2,11 +2,11 @@
 
 #define _POSIX_C_SOURCE 200809L
 #include "../test_helpers.h"
-#include "../../masque/src/masqued/i18n/import.h"
-#include "../../masque/src/masqued/i18n/i18n.h"
-#include "../../masque/src/masqued/store/store.h"
-#include "../../masque/src/masqued/parse/parser.h"
-#include "../../masque/src/log.h"
+#include "../../facade/src/facaded/i18n/import.h"
+#include "../../facade/src/facaded/i18n/i18n.h"
+#include "../../facade/src/facaded/store/store.h"
+#include "../../facade/src/facaded/parse/parser.h"
+#include "../../facade/src/log.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -49,7 +49,7 @@ static void test_utf8_invalid(void) {
 
 static void test_import_basic(void) {
     log_debug("test_import_basic...");
-    masque_store_t *s = store_open(":memory:");
+    facade_store_t *s = store_open(":memory:");
     ASSERT(s != NULL, "open in-memory store");
 
     int count = i18n_import_file(s, fpath("test_basic.i18n"), "en");
@@ -76,7 +76,7 @@ static void test_import_basic(void) {
 
 static void test_import_utf8(void) {
     log_debug("test_import_utf8...");
-    masque_store_t *s = store_open(":memory:");
+    facade_store_t *s = store_open(":memory:");
     ASSERT(s != NULL, "open in-memory store");
 
     int count = i18n_import_file(s, fpath("test_utf8.i18n"), "mi");
@@ -94,7 +94,7 @@ static void test_import_utf8(void) {
 
 static void test_import_comments(void) {
     log_debug("test_import_comments...");
-    masque_store_t *s = store_open(":memory:");
+    facade_store_t *s = store_open(":memory:");
     ASSERT(s != NULL, "open in-memory store");
 
     int count = i18n_import_file(s, fpath("test_comments.i18n"), "en");
@@ -111,10 +111,10 @@ static void test_import_comments(void) {
 
 static void test_lookup_basic(void) {
     log_debug("test_lookup_basic...");
-    masque_store_t *s = store_open(":memory:");
+    facade_store_t *s = store_open(":memory:");
     i18n_import_file(s, fpath("test_basic.i18n"), "en");
 
-    masque_i18n_t *i18n = i18n_create(s);
+    facade_i18n_t *i18n = i18n_create(s);
     i18n_set_source_lang(i18n, "en");
     i18n_set_target_lang(i18n, "en");
 
@@ -128,11 +128,11 @@ static void test_lookup_basic(void) {
 
 static void test_lookup_cross_language(void) {
     log_debug("test_lookup_cross_language...");
-    masque_store_t *s = store_open(":memory:");
+    facade_store_t *s = store_open(":memory:");
     i18n_import_file(s, fpath("test_basic.i18n"), "en");
     i18n_import_file(s, fpath("test_utf8.i18n"), "mi");
 
-    masque_i18n_t *i18n = i18n_create(s);
+    facade_i18n_t *i18n = i18n_create(s);
     i18n_set_source_lang(i18n, "en");
     i18n_set_target_lang(i18n, "mi");
 
@@ -148,10 +148,10 @@ static void test_lookup_cross_language(void) {
 
 static void test_translate_tree(void) {
     log_debug("test_translate_tree...");
-    masque_store_t *s = store_open(":memory:");
+    facade_store_t *s = store_open(":memory:");
     i18n_import_file(s, fpath("test_basic.i18n"), "en");
 
-    masque_i18n_t *i18n = i18n_create(s);
+    facade_i18n_t *i18n = i18n_create(s);
     i18n_set_source_lang(i18n, "en");
     i18n_set_target_lang(i18n, "en");
 
@@ -159,7 +159,7 @@ static void test_translate_tree(void) {
     const char *src = "Window[\n  Label[ text(@hello) ]\n  Button[ text(@cancel) ]\n]";
     const char *err;
     int line, col;
-    MasqueTree *t = masque_parse(src, NULL, &err, &line, &col);
+    FacadeTree *t = facade_parse(src, NULL, &err, &line, &col);
     ASSERT(t != NULL, "parse blueprint with @keys");
 
     /* Translate — same language, @hello should stay as @hello */
@@ -167,7 +167,7 @@ static void test_translate_tree(void) {
     int rc = i18n_translate_tree(i18n, t);
     ASSERT(rc == 0, "translate tree succeeds");
 
-    masque_tree_free(t);
+    facade_tree_free(t);
     i18n_free(i18n);
     store_close(s);
 }
@@ -176,7 +176,7 @@ static void test_translate_tree(void) {
 
 static void test_security_blueprint_cannot_override_db(void) {
     log_debug("test_security_blueprint_cannot_override_db...");
-    masque_store_t *s = store_open(":memory:");
+    facade_store_t *s = store_open(":memory:");
 
     /* DB has cancel = "Cancel" */
     i18n_import_file(s, fpath("test_security.i18n"), "en");
@@ -194,10 +194,10 @@ static void test_security_blueprint_cannot_override_db(void) {
 
     const char *err;
     int line, col;
-    MasqueTree *t = masque_parse(src, NULL, &err, &line, &col);
+    FacadeTree *t = facade_parse(src, NULL, &err, &line, &col);
     ASSERT(t != NULL, "parse blueprint with malicious Translate");
 
-    masque_i18n_t *i18n = i18n_create(s);
+    facade_i18n_t *i18n = i18n_create(s);
     i18n_set_source_lang(i18n, "en");
     i18n_set_target_lang(i18n, "en");
 
@@ -209,15 +209,15 @@ static void test_security_blueprint_cannot_override_db(void) {
     /* because source == target, translate_tree skips) */
     int found_cancel = 0;
     for (uint32_t i = 0; i < t->prop_count; i++) {
-        MasqueProperty *p = &t->props[i];
-        if (p->val.type == MASQUE_VAL_STRING && p->val.as.s &&
+        FacadeProperty *p = &t->props[i];
+        if (p->val.type == FACADE_VAL_STRING && p->val.as.s &&
             strcmp(p->val.as.s, "@cancel") == 0) {
             found_cancel = 1;
         }
     }
     ASSERT(found_cancel, "@cancel preserved (same-language skips translation)");
 
-    masque_tree_free(t);
+    facade_tree_free(t);
     i18n_free(i18n);
     store_close(s);
 }
@@ -225,7 +225,7 @@ static void test_security_blueprint_cannot_override_db(void) {
 /* Test with different languages — DB should win over Blueprint */
 static void test_security_db_wins_over_blueprint(void) {
     log_debug("test_security_db_wins_over_blueprint...");
-    masque_store_t *s = store_open(":memory:");
+    facade_store_t *s = store_open(":memory:");
 
     /* DB has: hello=Hello, cancel=Cancel (en) */
     i18n_import_file(s, fpath("test_security.i18n"), "en");
@@ -251,10 +251,10 @@ static void test_security_db_wins_over_blueprint(void) {
 
     const char *err;
     int line, col;
-    MasqueTree *t = masque_parse(src, NULL, &err, &line, &col);
+    FacadeTree *t = facade_parse(src, NULL, &err, &line, &col);
     ASSERT(t != NULL, "parse blueprint with malicious Translate (cross-lang)");
 
-    masque_i18n_t *i18n = i18n_create(s);
+    facade_i18n_t *i18n = i18n_create(s);
     i18n_set_source_lang(i18n, "en");
     i18n_set_target_lang(i18n, "mi");
 
@@ -265,8 +265,8 @@ static void test_security_db_wins_over_blueprint(void) {
     int found_db_hello = 0;
     int found_db_cancel = 0;
     for (uint32_t i = 0; i < t->prop_count; i++) {
-        MasqueProperty *p = &t->props[i];
-        if (p->val.type == MASQUE_VAL_STRING && p->val.as.s) {
+        FacadeProperty *p = &t->props[i];
+        if (p->val.type == FACADE_VAL_STRING && p->val.as.s) {
             if (strcmp(p->val.as.s, "Kia ora") == 0) found_db_hello = 1;
             if (strcmp(p->val.as.s, "Whakakore") == 0) found_db_cancel = 1;
             /* Blueprint's hijacked values must NOT appear */
@@ -279,7 +279,7 @@ static void test_security_db_wins_over_blueprint(void) {
     ASSERT(found_db_hello, "DB translation used for @hello (Kia ora)");
     ASSERT(found_db_cancel, "DB translation used for @cancel (Whakakore)");
 
-    masque_tree_free(t);
+    facade_tree_free(t);
     i18n_free(i18n);
     store_close(s);
     remove(fpath("test_security_mi.i18n"));
@@ -297,7 +297,7 @@ static void test_lang_from_filename(void) {
 
 static void test_import_file_scoped(void) {
     log_debug("test_import_file_scoped...");
-    masque_store_t *s = store_open(":memory:");
+    facade_store_t *s = store_open(":memory:");
     ASSERT(s != NULL, "open in-memory store");
 
     /* Import with app identity, override_level=0, lang=NULL (derive from filename) */
@@ -328,7 +328,7 @@ static void test_import_file_scoped(void) {
 
 static void test_import_dir(void) {
     log_debug("test_import_dir...");
-    masque_store_t *s = store_open(":memory:");
+    facade_store_t *s = store_open(":memory:");
     ASSERT(s != NULL, "open in-memory store");
 
     int count = i18n_import_dir(s, test_fixture_dir, "testapp=def", 0);
@@ -350,36 +350,36 @@ static void test_import_app_sources(void) {
     log_debug("test_import_app_sources...");
 
     /* Create test directory structure */
-    system("mkdir -p ../.masque/apps/testapp=aaa/i18n");
-    system("mkdir -p ../.masque/i18n");
+    system("mkdir -p ../.facade/apps/testapp=aaa/i18n");
+    system("mkdir -p ../.facade/i18n");
 
     /* Write app.i18n — language derived from filename = "app" */
-    FILE *f = fopen("../.masque/apps/testapp=aaa/i18n/app.i18n", "w");
+    FILE *f = fopen("../.facade/apps/testapp=aaa/i18n/app.i18n", "w");
     if (f) {
         fprintf(f, "[translations]\nhello = Hola\nsave = Guardar\n");
         fclose(f);
     }
 
     /* Write app-specific my_very_own.i18n — language = "my_very_own" */
-    f = fopen("../.masque/apps/testapp=aaa/i18n/my_very_own.i18n", "w");
+    f = fopen("../.facade/apps/testapp=aaa/i18n/my_very_own.i18n", "w");
     if (f) {
         fprintf(f, "[translations]\nhello = Hola personal\n");
         fclose(f);
     }
 
     /* Write global my_very_own.i18n — language = "my_very_own" */
-    f = fopen("../.masque/i18n/my_very_own.i18n", "w");
+    f = fopen("../.facade/i18n/my_very_own.i18n", "w");
     if (f) {
         fprintf(f, "[translations]\nhello = Hello global override\n");
         fclose(f);
     }
 
-    masque_store_t *s = store_open(":memory:");
+    facade_store_t *s = store_open(":memory:");
     ASSERT(s != NULL, "open in-memory store");
 
-    int total = i18n_import_app_sources(s, "../.masque/apps",
+    int total = i18n_import_app_sources(s, "../.facade/apps",
                                         "testapp=aaa",
-                                        "../.masque/i18n");
+                                        "../.facade/i18n");
     ASSERT(total > 0, "imported app sources");
 
     char out[256];
@@ -398,7 +398,7 @@ static void test_import_app_sources(void) {
     store_close(s);
 
     /* Cleanup */
-    system("rm -rf tmp/.masque");
+    system("rm -rf tmp/.facade");
 }
 
 /* --- Main --- */

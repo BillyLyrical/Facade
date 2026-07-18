@@ -1,0 +1,153 @@
+#ifndef FACADE_FACE_H
+#define FACADE_FACE_H
+
+#include <stdint.h>
+
+#define FACADE_API __attribute__((visibility("default")))
+
+/*
+ * All functions below are public API — they MUST be exported from the .so.
+ * With -fvisibility=hidden (Makefile), only FACADE_API symbols survive.
+ * Never remove FACADE_API from a public function or the linker will strip it.
+ */
+
+typedef struct facade_face_client facade_face_conn_t;
+
+typedef void (*face_widget_fn)(uint16_t surface_id, int32_t widget_type,
+                               uint32_t node_id, uint8_t child_count,
+                               const uint32_t *child_ids, void *ud);
+typedef void (*face_prop_fn)(uint16_t surface_id, uint32_t node_id,
+                             int32_t prop_key, uint8_t type,
+                             const void *val, uint16_t val_len, void *ud);
+typedef void (*face_bind_fn)(uint16_t surface_id, uint32_t node_id,
+                             int32_t prop_key, uint8_t bind_type,
+                             const char *var_name, void *ud);
+typedef void (*face_done_fn)(uint16_t surface_id, void *ud);
+typedef void (*face_var_fn)(uint16_t surface_id, uint32_t node_id,
+                            int32_t prop_key, uint8_t type,
+                            const void *val, uint16_t val_len, void *ud);
+typedef void (*face_signal_fn)(uint16_t surface_id, const char *name,
+                               uint8_t type, const void *val,
+                               uint16_t val_len, void *ud);
+typedef void (*face_log_fn)(int level, const char *msg, void *ud);
+typedef void (*face_config_fn)(uint16_t surface_id, uint8_t dialect,
+                               const char *content, uint32_t len, void *ud);
+typedef void (*face_close_fn)(uint16_t surface_id, void *ud);
+typedef void (*face_capture_fn)(uint16_t surface_id, void *ud);
+
+/* --- Connection --- */
+FACADE_API facade_face_conn_t *facade_face_connect(const char *facaded_uri, uint32_t session_id);
+FACADE_API void                facade_face_disconnect(facade_face_conn_t *f);
+FACADE_API int                 facade_face_fd(const facade_face_conn_t *f);
+
+/* --- Lifecycle --- */
+FACADE_API int facade_face_hello(facade_face_conn_t *f, const char *listen_uri);
+FACADE_API int facade_face_ready(facade_face_conn_t *f, uint16_t surface_id);
+FACADE_API int facade_face_close(facade_face_conn_t *f, uint16_t surface_id);
+
+/* --- Capabilities --- */
+FACADE_API int facade_face_set_capabilities(facade_face_conn_t *f,
+                                   const uint32_t *widgets, uint32_t widget_count,
+                                   const uint32_t *props, uint32_t prop_count);
+
+/* --- Style dialect priorities --- */
+/* Set preferred style dialects in priority order (highest first).
+ * Example: facade_face_set_style_dialects(f, [STYLE_DIALECT_CSS, STYLE_DIALECT_FACADE_KV], 2)
+ * means "give me CSS if available, else facade-kv". */
+FACADE_API int facade_face_set_style_dialects(facade_face_conn_t *f,
+                                   const uint8_t *dialects, uint8_t count);
+
+/* --- Surface info --- */
+FACADE_API void *facade_face_surface_data(const facade_face_conn_t *f, uint16_t surface_id);
+FACADE_API int   facade_face_surface_active(const facade_face_conn_t *f, uint16_t surface_id);
+
+/* --- Callbacks --- */
+FACADE_API int facade_face_on_widget(facade_face_conn_t *f, face_widget_fn fn, void *ud);
+FACADE_API int facade_face_on_prop(facade_face_conn_t *f, face_prop_fn fn, void *ud);
+FACADE_API int facade_face_on_bind(facade_face_conn_t *f, face_bind_fn fn, void *ud);
+FACADE_API int facade_face_on_done(facade_face_conn_t *f, face_done_fn fn, void *ud);
+FACADE_API int facade_face_on_var(facade_face_conn_t *f, face_var_fn fn, void *ud);
+FACADE_API int facade_face_on_signal(facade_face_conn_t *f, face_signal_fn fn, void *ud);
+FACADE_API int facade_face_set_log(facade_face_conn_t *f, face_log_fn fn, void *ud);
+FACADE_API int facade_face_on_config(facade_face_conn_t *f, face_config_fn fn, void *ud);
+FACADE_API int facade_face_on_close(facade_face_conn_t *f, face_close_fn fn, void *ud);
+FACADE_API int facade_face_on_close_ack(facade_face_conn_t *f,
+                                         void (*fn)(uint16_t surface_id, void *ud), void *ud);
+FACADE_API int facade_face_on_capture(facade_face_conn_t *f, face_capture_fn fn, void *ud);
+
+/* --- Stylesheet parser (default facade-kv format) --- */
+typedef struct facade_stylesheet facade_stylesheet_t;
+FACADE_API facade_stylesheet_t *facade_stylesheet_alloc(void);
+FACADE_API void                 facade_stylesheet_free(facade_stylesheet_t *s);
+FACADE_API int                  facade_parse_stylesheet(const char *text, facade_stylesheet_t *out);
+FACADE_API int                  facade_stylesheet_has_font(const facade_stylesheet_t *s);
+FACADE_API const char          *facade_stylesheet_font(const facade_stylesheet_t *s);
+FACADE_API int                  facade_stylesheet_font_size(const facade_stylesheet_t *s);
+FACADE_API uint32_t             facade_stylesheet_color(const facade_stylesheet_t *s, const char *key, uint32_t def);
+
+/* --- Send --- */
+FACADE_API int facade_face_send_var(facade_face_conn_t *f, uint16_t surface_id,
+                         const char *name, uint8_t type, const void *val);
+FACADE_API int facade_face_send_signal(facade_face_conn_t *f, uint16_t surface_id,
+                            const char *name, uint8_t type, const void *val);
+
+FACADE_API int facade_face_send_var_string(facade_face_conn_t *f, uint16_t surface_id,
+                                const char *name, const char *val);
+FACADE_API int facade_face_send_var_int(facade_face_conn_t *f, uint16_t surface_id,
+                             const char *name, int32_t val);
+FACADE_API int facade_face_send_var_float(facade_face_conn_t *f, uint16_t surface_id,
+                               const char *name, double val);
+FACADE_API int facade_face_send_var_bool(facade_face_conn_t *f, uint16_t surface_id,
+                              const char *name, int val);
+FACADE_API int facade_face_send_signal_string(facade_face_conn_t *f, uint16_t surface_id,
+                                   const char *name, const char *val);
+FACADE_API int facade_face_send_signal_int(facade_face_conn_t *f, uint16_t surface_id,
+                                const char *name, int32_t val);
+FACADE_API int facade_face_send_signal_none(facade_face_conn_t *f, uint16_t surface_id,
+                                 const char *name);
+
+/* --- Capture --- */
+FACADE_API int facade_face_send_capture_image(facade_face_conn_t *f, uint16_t surface_id,
+                                   const uint8_t *png, uint32_t png_len);
+
+/* --- App connections --- */
+FACADE_API int facade_face_accept_app(facade_face_conn_t *f);
+FACADE_API int facade_face_app_fd(facade_face_conn_t *f);
+
+/* --- Event loop --- */
+FACADE_API int facade_face_poll(facade_face_conn_t *f, int timeout_ms);
+FACADE_API int facade_face_drain(facade_face_conn_t *f);
+
+/* --- Startup helper --- */
+/* Wait for the first tree from facaded after FACE_HELLO.
+ * Calls drain_cmd internally. Returns >0 if a tree arrived,
+ * 0 on timeout, <0 on error/disconnect.
+ *
+ * WARNING: Do NOT hand-roll the startup wait loop yourself.
+ * The on_done callback fires during drain, and there are timing
+ * subtleties between on_done, g_idle_add, and gtk_main that cause
+ * subtle crashes. Use this helper instead. */
+FACADE_API int facade_face_wait_for_tree(facade_face_conn_t *f, int timeout_ms);
+
+/* --- Binding introspection --- */
+typedef struct face_binding face_binding_t;
+FACADE_API uint32_t        face_binding_count(const facade_face_conn_t *f, uint16_t surface_id);
+FACADE_API struct face_binding *face_binding_at(const facade_face_conn_t *f, uint16_t surface_id, uint32_t idx);
+FACADE_API const char     *face_binding_var_name(const face_binding_t *b);
+FACADE_API uint32_t        face_binding_node_id(const face_binding_t *b);
+FACADE_API int32_t         face_binding_prop_key(const face_binding_t *b);
+FACADE_API uint8_t         face_binding_val_type(const face_binding_t *b);
+FACADE_API int             face_binding_has_default(const face_binding_t *b);
+FACADE_API const void     *face_binding_default(const face_binding_t *b);
+
+/* --- Error --- */
+#define FACADE_FACE_ERR_CONN   -1
+#define FACADE_FACE_ERR_SEND   -2
+#define FACADE_FACE_ERR_RECV   -3
+#define FACADE_FACE_ERR_PROTO  -4
+#define FACADE_FACE_ERR_NOMEM  -5
+#define FACADE_FACE_ERR_TREE   -6
+
+const char *facade_face_error_string(int err);
+
+#endif /* FACADE_FACE_H */

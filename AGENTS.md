@@ -24,28 +24,28 @@ Use Comments to communicate Implied Intent to your future self.
 If solving a repeated AI bug, note in the comments that this is tricky, why it's tricky, and what solution was chosen to solve it.  
 Each code directory should have a plan.md file where you explain this directory and it's files, and write your plans in.
 
-assume ~/dev/Masque as your base directory
-read masque/doc/ai_intro.md
+assume ~/dev/Facade as your base directory
+read facade/doc/ai_intro.md
 use test/NAME/tmp/ for a tests' temp files
 and test/NAME/tmp/ for a tests' log files
-use test/.masque/ as a test masque home dir
+use test/.facade/ as a test facade home dir
 
-use ~/.masque/ as your masque home dir
-clear ~/.masque/log/ before every test
-use systemctl to manage masqued
+use ~/.facade/ as your facade home dir
+clear ~/.facade/log/ before every test
+use systemctl to manage facaded
 put binaries in ~/bin/
 
 read tools/about.md
 and use our the tools their to install/deploy/update
 
-masque/todo/new_widgets.md is a place to append widget & properties requests and suggestions,
+facade/todo/new_widgets.md is a place to append widget & properties requests and suggestions,
 so we can revisit these ideas when you're not busy.
 
 always use a timeout when running pkill and other long commands that may hang
 
 
-# from apps/masquerade/
-~/.masque/masquerade  {start|stop|restart|status}
+# from apps/facaderade/
+~/.facade/facaderade  {start|stop|restart|status}
 
 
 
@@ -71,7 +71,7 @@ if (rc < 0 || (size_t)rc >= sizeof(buf)) {
 
 use `timeout` for long-running commands (e.g. `timeout 30 make -C ...`)
 
-DO NOT EDIT ANY FILES IN masque/spec/ unless I explicitly tell you to do so.
+DO NOT EDIT ANY FILES IN facade/spec/ unless I explicitly tell you to do so.
 NEVER DELETE A SPEC FILE unless I explicitly tell you to do so.
 NEVER RENUMBER SPEC FILES unless I explicitly tell you to do so.
 

@@ -1,5 +1,5 @@
 App[
-    title("Masque Countdown")
+    title("Facade Countdown")
     Window[
         title("Countdown")
         width(400)

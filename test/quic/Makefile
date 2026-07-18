@@ -1,9 +1,9 @@
 CC      ?= gcc
-CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2 -D_DEFAULT_SOURCE -DMASQUE_LOG_FILE -DMASQUE_LOG_TESTING
-COM_DIR  = ../../masque/src/com
+CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2 -D_DEFAULT_SOURCE -DFACADE_LOG_FILE -DFACADE_LOG_TESTING
+COM_DIR  = ../../facade/src/com
 
-NNG_DIR     ?= /home/masque/dev/nng
-PICOQUIC_DIR ?= /home/masque/dev/picoquic
+NNG_DIR     ?= $(HOME)/dev/nng
+PICOQUIC_DIR ?= $(HOME)/dev/picoquic
 PICOQUIC_BUILD = $(PICOQUIC_DIR)/build
 PICOTLS_BUILD  = $(PICOQUIC_BUILD)/_deps/picotls-build
 

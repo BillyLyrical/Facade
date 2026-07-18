@@ -1,10 +1,10 @@
 CC      ?= gcc
 CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2
 NNG_DIR ?= $(HOME)/dev/nng
-SRC_DIR  = ../../masque/src
-PARSE_DIR = $(SRC_DIR)/masqued/parse
+SRC_DIR  = ../../facade/src
+PARSE_DIR = $(SRC_DIR)/facaded/parse
 
-CFLAGS  += -I$(SRC_DIR) -I$(SRC_DIR)/masqued -I$(NNG_DIR)/include
+CFLAGS  += -I$(SRC_DIR) -I$(SRC_DIR)/facaded -I$(NNG_DIR)/include
 LDFLAGS += -L$(SRC_DIR)/com -lipc -L$(NNG_DIR)/build -lnng -lpthread
 
 PARSE_OBJS = $(PARSE_DIR)/parser.o $(PARSE_DIR)/validate.o $(PARSE_DIR)/emitter.o $(PARSE_DIR)/translate.o $(PARSE_DIR)/lookups.o

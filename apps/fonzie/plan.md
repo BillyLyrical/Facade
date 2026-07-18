@@ -2,17 +2,17 @@
 
 ## What is this?
 
-fonzie is a masque admin app for browsing, previewing, and assigning fonts
+fonzie is a facade admin app for browsing, previewing, and assigning fonts
 to the 9 standard Font Types defined in `todo/font_type.md`.
 
 ## Architecture
 
 ```
-fonzie ──BIND──▶ masqued ──admin/──▶ store (DB: font_types)
+fonzie ──BIND──▶ facaded ──admin/──▶ store (DB: font_types)
                    │
                    ├── font scan (fontconfig + user dirs)
                    ├── preview render (ImageMagick)
-                   └── signal/var: facade ↔ fonzie (via handoff)
+                   └── signal/var: face ↔ fonzie (via handoff)
 ```
 
 ## Font Types

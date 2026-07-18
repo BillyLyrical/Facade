@@ -1,16 +1,16 @@
 from setuptools import setup, Extension
 
 setup(
-    name="masque",
+    name="facade",
     version="0.1.0",
-    packages=["masque"],
+    packages=["facade"],
     ext_modules=[
         Extension(
-            "_masque_bind",
-            ["_masque_bind.c"],
-include_dirs=["../../masque/src/bind", "../../masque/src/com"],
-library_dirs=["../../masque/lib"],
-            libraries=["masque-bind"],
+            "_facade_bind",
+            ["_facade_bind.c"],
+include_dirs=["../../facade/src/bind", "../../facade/src/com"],
+library_dirs=["../../facade/lib"],
+            libraries=["facade-bind"],
         )
     ],
 )

@@ -1,9 +1,9 @@
 # Countdown App
 
-Simple countdown timer for masque.
+Simple countdown timer for facade.
 
 ## Files
-- `countdown.c` — main logic, connects to masqued, handles start/stop/reset signals
+- `countdown.c` — main logic, connects to facaded, handles start/stop/reset signals
 - `countdown.blueprint` — UI: count label, start/stop/reset buttons, status label
 - `Makefile` — builds countdown binary, install copies binary + blueprint
 
@@ -16,5 +16,5 @@ Simple countdown timer for masque.
 ## Build
 ```
 make          # compile
-make install  # copy to ~/bin/ and ~/.masque/apps/countdown=XXXXX/blueprints/
+make install  # copy to ~/bin/ and ~/.facade/apps/countdown=XXXXX/blueprints/
 ```

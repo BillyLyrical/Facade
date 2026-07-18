@@ -1,7 +1,7 @@
 CC = gcc
-CFLAGS = -std=c99 -Wall -Wextra -pedantic -O2 -D_DEFAULT_SOURCE -DMASQUE_LOG_FILE -D_POSIX_C_SOURCE=199309L
-LDFLAGS = -L../../masque/lib -lmasque-bind -L../../masque/src/com -lipc -L$(NNG_DIR)/build -lnng -lpthread
-LDFLAGS += -Wl,-rpath,$(HOME)/.masque/lib
+CFLAGS = -std=c99 -Wall -Wextra -pedantic -O2 -D_DEFAULT_SOURCE -DFACADE_LOG_FILE -D_POSIX_C_SOURCE=199309L
+LDFLAGS = -L../../facade/lib -lfacade-bind -L../../facade/src/com -lipc -L$(NNG_DIR)/build -lnng -lpthread
+LDFLAGS += -Wl,-rpath,$(HOME)/.facade/lib
 
 all: countdown
 
@@ -11,8 +11,8 @@ countdown: countdown.c
 install: countdown
 	cp countdown ~/bin/
 	@id=$$(../tools/identity.sh ~/bin/countdown); \
-	mkdir -p ~/.masque/apps/$$id/blueprints; \
-	cp countdown.blueprint ~/.masque/apps/$$id/blueprints/
+	mkdir -p ~/.facade/apps/$$id/blueprints; \
+	cp countdown.blueprint ~/.facade/apps/$$id/blueprints/
 
 clean:
 	rm -f countdown

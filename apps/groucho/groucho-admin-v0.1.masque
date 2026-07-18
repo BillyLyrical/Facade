@@ -7,18 +7,18 @@ App[ Window[ title("Groucho") width(750) height(600) Box[ orientation("vertical"
     Box[ text("Setup") orientation("vertical")
       Label[ text("First-time configuration wizard") ]
       Separator[]
-      Label[ text("Step 1: Discover facades") ]
-      Label[ text("Scan ~/bin for installed facade renderers") ]
+      Label[ text("Step 1: Discover faces") ]
+      Label[ text("Scan ~/bin for installed face renderers") ]
       Box[ orientation("horizontal")
         Button[ text("Scan") onclick("fac_scan") tooltip("Search ~/bin for veneer, rapture, waxeye and register any found") ]
-        Button[ text("Refresh") onclick("fac_refresh") tooltip("Reload the facade list after scanning") ]
+        Button[ text("Refresh") onclick("fac_refresh") tooltip("Reload the face list after scanning") ]
       ]
-      ComboBox[ name("fac_select") options("") tooltip("Facades found so far — select to set as default below") Var[ bind("fac_select") ] ]
+      ComboBox[ name("fac_select") options("") tooltip("Faces found so far — select to set as default below") Var[ bind("fac_select") ] ]
       Separator[]
-      Label[ text("Step 2: Pick default facade") ]
+      Label[ text("Step 2: Pick default face") ]
       Label[ text("This is the renderer used when an app doesn't specify one") ]
       Box[ orientation("horizontal")
-        Button[ text("Set Default") onclick("fac_default") tooltip("Make the selected facade the system default") ]
+        Button[ text("Set Default") onclick("fac_default") tooltip("Make the selected face the system default") ]
       ]
       Separator[]
       Label[ text("Step 3: Language and font") ]
@@ -44,7 +44,7 @@ App[ Window[ title("Groucho") width(750) height(600) Box[ orientation("vertical"
       ]
       Separator[]
       Label[ text("Step 4: Register an app (optional)") ]
-      Label[ text("Bind an app's blueprint to a facade so it can render") ]
+      Label[ text("Bind an app's blueprint to a face so it can render") ]
       Box[ orientation("horizontal")
         Label[ text("App") ]
         Entry[ name("logic_name") onchange("logic_name") placeholder("app name") tooltip("Logic name — must match the app's HELLO name") ]
@@ -54,26 +54,26 @@ App[ Window[ title("Groucho") width(750) height(600) Box[ orientation("vertical"
         Entry[ name("logic_bp") onchange("logic_bp") placeholder("blueprint name or path") tooltip("Blueprint identifier or file path") ]
       ]
       Box[ orientation("horizontal")
-        Label[ text("Facade") ]
-        Entry[ name("logic_fac") onchange("logic_fac") placeholder("veneer") tooltip("Facade to render this app") ]
+        Label[ text("Face") ]
+        Entry[ name("logic_fac") onchange("logic_fac") placeholder("veneer") tooltip("Face to render this app") ]
       ]
       Box[ orientation("horizontal")
-        Button[ text("Register") onclick("logic_register") tooltip("Bind app to blueprint and facade") ]
+        Button[ text("Register") onclick("logic_register") tooltip("Bind app to blueprint and face") ]
       ]
     ]
 
-    Box[ text("Facades") orientation("vertical")
-      Label[ text("Installed facades — renderers that display masque UIs") ]
-      ComboBox[ name("fac_list") options("") tooltip("Select a registered facade to view or manage") Var[ bind("fac_list") ] ]
+    Box[ text("Faces") orientation("vertical")
+      Label[ text("Installed faces — renderers that display facade UIs") ]
+      ComboBox[ name("fac_list") options("") tooltip("Select a registered face to view or manage") Var[ bind("fac_list") ] ]
       Separator[]
-      Label[ text("Register new facade") ]
+      Label[ text("Register new face") ]
       Box[ orientation("horizontal")
         Label[ text("ID") ]
         Entry[ name("fac_id") onchange("fac_id") placeholder("rapture") tooltip("Unique identifier (e.g. rapture, veneer)") ]
       ]
       Box[ orientation("horizontal")
         Label[ text("Path") ]
-        Entry[ name("fac_path") onchange("fac_path") placeholder("/path/to/binary") tooltip("Absolute path to the facade executable") ]
+        Entry[ name("fac_path") onchange("fac_path") placeholder("/path/to/binary") tooltip("Absolute path to the face executable") ]
       ]
       Box[ orientation("horizontal")
         Label[ text("Name") ]
@@ -81,15 +81,15 @@ App[ Window[ title("Groucho") width(750) height(600) Box[ orientation("vertical"
       ]
       Separator[]
       Box[ orientation("horizontal")
-        Button[ text("Add") onclick("fac_add") tooltip("Register a new facade") ]
-        Button[ text("Remove") onclick("fac_remove") tooltip("Remove the selected facade") ]
-        Button[ text("Set Default") onclick("fac_default") tooltip("Make this the system default facade") ]
-        Button[ text("Refresh") onclick("fac_refresh") tooltip("Reload the facade list") ]
+        Button[ text("Add") onclick("fac_add") tooltip("Register a new face") ]
+        Button[ text("Remove") onclick("fac_remove") tooltip("Remove the selected face") ]
+        Button[ text("Set Default") onclick("fac_default") tooltip("Make this the system default face") ]
+        Button[ text("Refresh") onclick("fac_refresh") tooltip("Reload the face list") ]
       ]
       Separator[]
-      Label[ text("Hot reload — switch all running apps to a different facade") ]
+      Label[ text("Hot reload — switch all running apps to a different face") ]
       Box[ orientation("horizontal")
-        Button[ text("Switch Facade") onclick("fac_switch") tooltip("Swap all running sessions to the selected facade without restarting apps") ]
+        Button[ text("Switch Face") onclick("fac_switch") tooltip("Swap all running sessions to the selected face without restarting apps") ]
       ]
     ]
 
@@ -109,7 +109,7 @@ App[ Window[ title("Groucho") width(750) height(600) Box[ orientation("vertical"
       ]
       Box[ orientation("horizontal")
         Label[ text("Path") ]
-        Entry[ name("bp_path") onchange("bp_path") placeholder("~/.masque/blueprints/app/main=v1.0.masque") tooltip("Full path to the .masque file to pin") ]
+        Entry[ name("bp_path") onchange("bp_path") placeholder("~/.facade/blueprints/app/main=v1.0.facade") tooltip("Full path to the .facade file to pin") ]
       ]
       Box[ orientation("horizontal")
         Button[ text("Pin") onclick("bp_add") tooltip("Pin this blueprint name to the specified file path") ]
@@ -117,9 +117,9 @@ App[ Window[ title("Groucho") width(750) height(600) Box[ orientation("vertical"
         Button[ text("Refresh") onclick("bp_refresh") tooltip("Reload the blueprint list") ]
       ]
       Separator[]
-      Label[ text("Map app to facade") ]
-      Label[ text("Choose which facade renders each app's blueprints") ]
-      ComboBox[ name("logic_select") options("") tooltip("Existing app-to-facade mappings") Var[ bind("logic_select") ] ]
+      Label[ text("Map app to face") ]
+      Label[ text("Choose which face renders each app's blueprints") ]
+      ComboBox[ name("logic_select") options("") tooltip("Existing app-to-face mappings") Var[ bind("logic_select") ] ]
       Box[ orientation("horizontal")
         Label[ text("App") ]
         Entry[ name("logic_name2") onchange("logic_name") placeholder("app name") tooltip("App to map (must match HELLO name)") ]
@@ -129,11 +129,11 @@ App[ Window[ title("Groucho") width(750) height(600) Box[ orientation("vertical"
         Entry[ name("logic_bp2") onchange("logic_bp") placeholder("blueprint name") tooltip("Blueprint this app uses") ]
       ]
       Box[ orientation("horizontal")
-        Label[ text("Facade") ]
-        Entry[ name("logic_fac2") onchange("logic_fac") placeholder("veneer") tooltip("Facade to render this app (leave empty for default)") ]
+        Label[ text("Face") ]
+        Entry[ name("logic_fac2") onchange("logic_fac") placeholder("veneer") tooltip("Face to render this app (leave empty for default)") ]
       ]
       Box[ orientation("horizontal")
-        Button[ text("Map") onclick("logic_register") tooltip("Map app to blueprint and facade") ]
+        Button[ text("Map") onclick("logic_register") tooltip("Map app to blueprint and face") ]
         Button[ text("Remove") onclick("logic_remove") tooltip("Remove the selected mapping") ]
         Button[ text("Refresh") onclick("logic_refresh") tooltip("Reload mapping list") ]
       ]
@@ -152,7 +152,7 @@ App[ Window[ title("Groucho") width(750) height(600) Box[ orientation("vertical"
         Button[ text("Refresh") onclick("bp_refresh") tooltip("Reload the blueprint list") ]
       ]
       Separator[]
-      Label[ text("Logic — bind blueprints to facades") ]
+      Label[ text("Logic — bind blueprints to faces") ]
       ComboBox[ name("logic_select") options("") tooltip("Select an existing logic binding") Var[ bind("logic_select") ] ]
       Box[ orientation("horizontal")
         Label[ text("Logic") ]
@@ -163,18 +163,18 @@ App[ Window[ title("Groucho") width(750) height(600) Box[ orientation("vertical"
         Entry[ name("logic_bp2") onchange("logic_bp") placeholder("blueprint name") tooltip("Blueprint this logic renders") ]
       ]
       Box[ orientation("horizontal")
-        Label[ text("Facade") ]
-        Entry[ name("logic_fac2") onchange("logic_fac") placeholder("facade id") tooltip("Facade to render this blueprint") ]
+        Label[ text("Face") ]
+        Entry[ name("logic_fac2") onchange("logic_fac") placeholder("face id") tooltip("Face to render this blueprint") ]
       ]
       Box[ orientation("horizontal")
-        Button[ text("Register") onclick("logic_register") tooltip("Bind blueprint to facade") ]
+        Button[ text("Register") onclick("logic_register") tooltip("Bind blueprint to face") ]
         Button[ text("Remove") onclick("logic_remove") tooltip("Remove the selected logic binding") ]
         Button[ text("Refresh") onclick("logic_refresh") tooltip("Reload logic list") ]
       ]
     ]
 
     Box[ text("Translations") orientation("vertical")
-      Label[ text("Translation entries — text displayed in masque UIs") ]
+      Label[ text("Translation entries — text displayed in facade UIs") ]
       ComboBox[ name("trans_list") options("") tooltip("Existing translations, filtered by language") Var[ bind("trans_list") ] ]
       Separator[]
       Label[ text("Add translation") ]
@@ -204,6 +204,6 @@ App[ Window[ title("Groucho") width(750) height(600) Box[ orientation("vertical"
 
   ]
 
-  StatusBar[ name("description") text("Start with the Setup tab to configure facades, language, and font") Var[ bind("description") ] ]
+  StatusBar[ name("description") text("Start with the Setup tab to configure faces, language, and font") Var[ bind("description") ] ]
   StatusBar[ name("status") text("Ready") Var[ bind("status") ] ]
 ] ] ]

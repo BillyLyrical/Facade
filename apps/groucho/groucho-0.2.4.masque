@@ -2,38 +2,38 @@ App[ Window[ title("Groucho v0.2.7") width(750) height(600) Box[ orientation("ve
 
   Notebook[
 
-    Box[ title("Facades") orientation("vertical") margin(10)
-      Label[ text("Discover and manage facades") bold(true) ]
+    Box[ title("Faces") orientation("vertical") margin(10)
+      Label[ text("Discover and manage faces") bold(true) ]
       Separator[]
       Box[ orientation("horizontal") margin(4)
         HSpacer[ width(100) expandable(true) ]
-        Label[ text("Installed facades") ]
-        ComboBox[ options(Var[ bind("fac_list") default("") ]) tooltip("Select a registered facade") ]
+        Label[ text("Installed faces") ]
+        ComboBox[ options(Var[ bind("fac_list") default("") ]) tooltip("Select a registered face") ]
         HSpacer[ width(100) expandable(true) ]
       ]
       Box[ orientation("horizontal") margin(4)
         HSpacer[ width(100) expandable(true) ]
         Button[ text("Scan") onclick("fac_scan") tooltip("Search ~/bin for veneer, rapture, waxeye") ]
-        Button[ text("Refresh") onclick("fac_refresh") tooltip("Reload facade list") ]
-        Button[ text("Set Default") onclick("fac_default") tooltip("Make selected facade the system default") ]
-        Button[ text("Remove") onclick("fac_remove") tooltip("Remove selected facade") ]
+        Button[ text("Refresh") onclick("fac_refresh") tooltip("Reload face list") ]
+        Button[ text("Set Default") onclick("fac_default") tooltip("Make selected face the system default") ]
+        Button[ text("Remove") onclick("fac_remove") tooltip("Remove selected face") ]
         HSpacer[ width(100) expandable(true) ]
       ]
       Separator[]
-      Label[ text("Register new facade") bold(true) ]
+      Label[ text("Register new face") bold(true) ]
       Box[ orientation("horizontal") margin(4)
         HSpacer[ width(100) expandable(true) ]
         Entry[ onchange("fac_id") placeholder("id") tooltip("Unique identifier (e.g. veneer)") ]
-        Entry[ onchange("fac_path") placeholder("/path/to/binary") tooltip("Absolute path to the facade executable") ]
-        Button[ text("Add") onclick("fac_add") tooltip("Register new facade") ]
+        Entry[ onchange("fac_path") placeholder("/path/to/binary") tooltip("Absolute path to the face executable") ]
+        Button[ text("Add") onclick("fac_add") tooltip("Register new face") ]
         HSpacer[ width(100) expandable(true) ]
       ]
       Separator[]
       Label[ text("Hot reload — switch all running apps") ]
       Box[ orientation("horizontal") margin(4)
         HSpacer[ width(100) expandable(true) ]
-        Button[ text("Switch Facade") onclick("fac_switch") tooltip("Swap all sessions to the selected facade") ]
-        Button[ text("Reload Blueprint") onclick("bp_reload") tooltip("Re-send current tree to all facades") ]
+        Button[ text("Switch Face") onclick("fac_switch") tooltip("Swap all sessions to the selected face") ]
+        Button[ text("Reload Blueprint") onclick("bp_reload") tooltip("Re-send current tree to all faces") ]
         HSpacer[ width(100) expandable(true) ]
       ]
     ]
@@ -88,7 +88,7 @@ App[ Window[ title("Groucho v0.2.7") width(750) height(600) Box[ orientation("ve
 
     Box[ title("Apps") orientation("vertical") margin(10)
       Label[ text("Discover and register apps") bold(true) ]
-      Label[ text("Scan for running masque apps or register manually") ]
+      Label[ text("Scan for running facade apps or register manually") ]
       Separator[]
       Label[ text("Running apps") heft("large") ]
       ComboBox[ options(Var[ bind("logic_select") default("") ]) tooltip("Registered app bindings") ]
@@ -107,11 +107,11 @@ App[ Window[ title("Groucho v0.2.7") width(750) height(600) Box[ orientation("ve
         Entry[ onchange("logic_bp") placeholder("blueprint name or path") tooltip("Blueprint identifier or file path") ]
       ]
       Box[ orientation("horizontal") margin(4)
-        Label[ text("Facade") ]
-        Entry[ onchange("logic_fac") placeholder("veneer") tooltip("Facade to render this app") ]
+        Label[ text("Face") ]
+        Entry[ onchange("logic_fac") placeholder("veneer") tooltip("Face to render this app") ]
       ]
       Box[ orientation("horizontal") margin(4)
-        Button[ text("Register") onclick("logic_register") tooltip("Bind app to blueprint and facade") ]
+        Button[ text("Register") onclick("logic_register") tooltip("Bind app to blueprint and face") ]
       ]
       Separator[]
       Label[ text("Blueprints") heft("large") ]
@@ -125,21 +125,21 @@ App[ Window[ title("Groucho v0.2.7") width(750) height(600) Box[ orientation("ve
       Box[ orientation("horizontal") margin(4)
         Entry[ onchange("bp_logic") placeholder("app name") tooltip("App that owns this blueprint") ]
         Entry[ onchange("bp_name") placeholder("blueprint name") tooltip("Logical blueprint name (e.g. main)") ]
-        Entry[ onchange("bp_path") placeholder("/path/to/file.masque") tooltip("Full path to the .masque file") ]
+        Entry[ onchange("bp_path") placeholder("/path/to/file.facade") tooltip("Full path to the .facade file") ]
         Button[ text("Pin") onclick("bp_add") tooltip("Pin this blueprint name to the file path") ]
       ]
     ]
 
     Box[ title("Prefs") orientation("vertical") margin(10)
-      Label[ text("Assign facades, blueprints, and styles to apps") bold(true) ]
+      Label[ text("Assign faces, blueprints, and styles to apps") bold(true) ]
       Separator[]
       Label[ text("Select app") heft("large") ]
       ComboBox[ options(Var[ bind("logic_select") default("") ]) tooltip("Choose an app to configure") ]
       Separator[]
-      Label[ text("Facade") heft("large") ]
+      Label[ text("Face") heft("large") ]
       Box[ orientation("horizontal") margin(4)
-        ComboBox[ options(Var[ bind("fac_list") default("") ]) tooltip("Facade to render this app") ]
-        Button[ text("Apply Facade") onclick("pref_apply") tooltip("Assign facade to selected app") ]
+        ComboBox[ options(Var[ bind("fac_list") default("") ]) tooltip("Face to render this app") ]
+        Button[ text("Apply Face") onclick("pref_apply") tooltip("Assign face to selected app") ]
       ]
       Separator[]
       Label[ text("Blueprint") heft("large") ]

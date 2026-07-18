@@ -6,11 +6,11 @@ import (
 	"os/signal"
 	"syscall"
 
-	masque "github.com/masque/bindings/go"
+	facade "github.com/facade/bindings/go"
 )
 
 func main() {
-	uri := "unix:///home/masque/.masque/sock/bind.sock"
+	uri := "unix:///home/facade/.facade/sock/bind.sock"
 	bp := `App[]
   Window[ title("Example") ]
     Box[ orientation("vertical") ]
@@ -27,7 +27,7 @@ func main() {
 	sigs := make(chan os.Signal, 1)
 	signal.Notify(sigs, syscall.SIGINT, syscall.SIGTERM)
 
-	b, err := masque.Connect(uri)
+	b, err := facade.Connect(uri)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "connect: %v\n", err)
 		os.Exit(1)

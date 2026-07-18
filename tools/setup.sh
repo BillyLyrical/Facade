@@ -1,27 +1,27 @@
 #!/bin/sh
-# masque-setup — create $MASQUE_HOME directory structure and default config
+# facade-setup — create $FACADE_HOME directory structure and default config
 
 set -e
 
-MASQUE_HOME="${MASQUE_HOME:-$HOME/.masque}"
+FACADE_HOME="${FACADE_HOME:-$HOME/.facade}"
 
-echo "setting up $MASQUE_HOME"
+echo "setting up $FACADE_HOME"
 
-mkdir -p "$MASQUE_HOME"/{sock,db,log,lib,apps,styles/masque-kv,styles/gtk3}
+mkdir -p "$FACADE_HOME"/{sock,db,log,lib,apps,styles/facade-kv,styles/gtk3}
 
 # Only write config if it doesn't already exist
-if [ ! -f "$MASQUE_HOME/config" ]; then
-	cat > "$MASQUE_HOME/config" <<EOF
+if [ ! -f "$FACADE_HOME/config" ]; then
+	cat > "$FACADE_HOME/config" <<EOF
 [broker]
-listen = unix://$MASQUE_HOME/sock/masqued.sock
-face_listen = unix://$MASQUE_HOME/sock/face.sock
-db_path = $MASQUE_HOME/db/masque.db
-blueprint_dir = $MASQUE_HOME/apps
+listen = unix://$FACADE_HOME/sock/facaded.sock
+face_listen = unix://$FACADE_HOME/sock/face.sock
+db_path = $FACADE_HOME/db/facade.db
+blueprint_dir = $FACADE_HOME/apps
 
 [prefs]
 admin = groucho, fonzie
 
-[facade]
+[face]
 default =
 # font = /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
 #
@@ -42,13 +42,13 @@ hover = #FFF0B4
 pressed = #DAA520
 sep = #DAA520
 EOF
-	echo "created $MASQUE_HOME/config"
+	echo "created $FACADE_HOME/config"
 else
-	echo "$MASQUE_HOME/config already exists, skipping"
+	echo "$FACADE_HOME/config already exists, skipping"
 fi
 
 # Pre-initialize DB (avoids glibc malloc corruption on fresh SQLite)
-DB="$MASQUE_HOME/db/masque.db"
+DB="$FACADE_HOME/db/facade.db"
 if [ ! -s "$DB" ]; then
 	sqlite3 "$DB" <<'SQL'
 CREATE TABLE IF NOT EXISTS blueprints (
@@ -56,19 +56,19 @@ CREATE TABLE IF NOT EXISTS blueprints (
   source_lang TEXT DEFAULT 'en', created_at TEXT DEFAULT (datetime('now')),
   PRIMARY KEY (logic_name, name)
 );
-CREATE TABLE IF NOT EXISTS facades (
+CREATE TABLE IF NOT EXISTS faces (
   id TEXT PRIMARY KEY, path TEXT NOT NULL, name TEXT,
   capabilities_widget BLOB, capabilities_props BLOB,
   is_default INTEGER DEFAULT 0, created_at TEXT DEFAULT (datetime('now'))
 );
 CREATE TABLE IF NOT EXISTS logic_registrations (
   logic_name TEXT PRIMARY KEY, blueprint_name TEXT, blueprint_path TEXT,
-  facade_id TEXT, auto_launch INTEGER DEFAULT 0,
+  face_id TEXT, auto_launch INTEGER DEFAULT 0,
   created_at TEXT DEFAULT (datetime('now'))
 );
 CREATE TABLE IF NOT EXISTS user_prefs (
-  facade_id TEXT NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL,
-  PRIMARY KEY (facade_id, key)
+  face_id TEXT NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL,
+  PRIMARY KEY (face_id, key)
 );
 CREATE TABLE IF NOT EXISTS translations (
   source_lang TEXT NOT NULL, target_lang TEXT NOT NULL,
@@ -86,14 +86,14 @@ CREATE TABLE IF NOT EXISTS surfaces (
   last_used TEXT DEFAULT (datetime('now')), use_count INTEGER DEFAULT 1
 );
 CREATE TABLE IF NOT EXISTS recent_apps (
-  logic_name TEXT, bp_name TEXT, facade_id TEXT,
+  logic_name TEXT, bp_name TEXT, face_id TEXT,
   created_at TEXT DEFAULT (datetime('now')),
   last_used TEXT DEFAULT (datetime('now')), use_count INTEGER DEFAULT 1
 );
 CREATE TABLE IF NOT EXISTS font_types (
-  facade TEXT, theme TEXT, app TEXT,
+  face TEXT, theme TEXT, app TEXT,
   type TEXT NOT NULL, font_path TEXT NOT NULL, font_name TEXT,
-  PRIMARY KEY (facade, theme, app, type)
+  PRIMARY KEY (face, theme, app, type)
 );
 SQL
 	echo "initialized $DB"
@@ -118,7 +118,7 @@ if [ "$EXISTING_FONTS" = "0" ]; then
 
 	seed_font() {
 		local type="$1" path="$2" name="$3"
-		[ -n "$path" ] && sqlite3 "$DB" "INSERT OR IGNORE INTO font_types (facade, theme, app, type, font_path, font_name) VALUES (NULL, NULL, NULL, '$type', '$path', '$name');"
+		[ -n "$path" ] && sqlite3 "$DB" "INSERT OR IGNORE INTO font_types (face, theme, app, type, font_path, font_name) VALUES (NULL, NULL, NULL, '$type', '$path', '$name');"
 	}
 	seed_font "sans"    "$SANS"    "Sans"
 	seed_font "serif"   "$SERIF"   "Serif"
@@ -132,17 +132,17 @@ if [ "$EXISTING_FONTS" = "0" ]; then
 	echo "seeded 9 default font types"
 fi
 
-# Seed facades from ~/bin if table is empty
+# Seed faces from ~/bin if table is empty
 BIN_DIR="$HOME/bin"
 if [ -d "$BIN_DIR" ]; then
-	EXISTING=$(sqlite3 "$DB" "SELECT COUNT(*) FROM facades;" 2>/dev/null || echo "0")
+	EXISTING=$(sqlite3 "$DB" "SELECT COUNT(*) FROM faces;" 2>/dev/null || echo "0")
 	if [ "$EXISTING" = "0" ]; then
 		for fac in veneer rapture; do
 			if [ -x "$BIN_DIR/$fac" ]; then
-				sqlite3 "$DB" "INSERT INTO facades (id, path, name, is_default) VALUES ('$fac', '$BIN_DIR/$fac', '$fac', $( [ "$fac" = "veneer" ] && echo 1 || echo 0 ));"
+				sqlite3 "$DB" "INSERT INTO faces (id, path, name, is_default) VALUES ('$fac', '$BIN_DIR/$fac', '$fac', $( [ "$fac" = "veneer" ] && echo 1 || echo 0 ));"
 			fi
 		done
-		# Set default facade in config
+		# Set default face in config
 		DEFAULT_FAC=""
 		for fac in veneer rapture; do
 			if [ -x "$BIN_DIR/$fac" ]; then
@@ -150,69 +150,69 @@ if [ -d "$BIN_DIR" ]; then
 				break
 			fi
 		done
-		if [ -n "$DEFAULT_FAC" ] && [ -f "$MASQUE_HOME/config" ]; then
-			sed -i "s|^default =.*|default = $DEFAULT_FAC|" "$MASQUE_HOME/config"
+		if [ -n "$DEFAULT_FAC" ] && [ -f "$FACADE_HOME/config" ]; then
+			sed -i "s|^default =.*|default = $DEFAULT_FAC|" "$FACADE_HOME/config"
 		fi
-		echo "seeded facades from $BIN_DIR"
+		echo "seeded faces from $BIN_DIR"
 	fi
 fi
 
 # Bootstrap groucho admin app (blueprint + logic registration)
 # Create stable symlink if old identity=hash directory exists
-if [ -d "$MASQUE_HOME/apps" ]; then
-	for d in "$MASQUE_HOME"/apps/groucho=*/; do
+if [ -d "$FACADE_HOME/apps" ]; then
+	for d in "$FACADE_HOME"/apps/groucho=*/; do
 		[ -d "$d" ] || continue
 		OLD_ID="$(basename "$d")"
-		if [ "$OLD_ID" != "groucho" ] && [ ! -e "$MASQUE_HOME/apps/groucho" ]; then
-			ln -sfn "$MASQUE_HOME/apps/$OLD_ID" "$MASQUE_HOME/apps/groucho"
+		if [ "$OLD_ID" != "groucho" ] && [ ! -e "$FACADE_HOME/apps/groucho" ]; then
+			ln -sfn "$FACADE_HOME/apps/$OLD_ID" "$FACADE_HOME/apps/groucho"
 			echo "created symlink: apps/groucho -> apps/$OLD_ID"
 		fi
 	done
 fi
 
 # Bootstrap groucho in DB if not registered
-if [ -d "$MASQUE_HOME/apps/groucho" ]; then
-	GROUCHO_BP=$(ls "$MASQUE_HOME/apps/groucho/"*.masque 2>/dev/null | head -1)
+if [ -d "$FACADE_HOME/apps/groucho" ]; then
+	GROUCHO_BP=$(ls "$FACADE_HOME/apps/groucho/"*.facade 2>/dev/null | head -1)
 	if [ -n "$GROUCHO_BP" ]; then
 		EXISTING_G=$(sqlite3 "$DB" "SELECT COUNT(*) FROM logic_registrations WHERE logic_name='groucho';" 2>/dev/null || echo "0")
 		if [ "$EXISTING_G" = "0" ]; then
-			BP_NAME=$(basename "$GROUCHO_BP" .masque)
-			sqlite3 "$DB" "INSERT INTO logic_registrations (logic_name, blueprint_name, blueprint_path, facade_id) VALUES ('groucho', '$BP_NAME', '$GROUCHO_BP', 'veneer');"
-			sqlite3 "$DB" "INSERT OR IGNORE INTO blueprints (app_identity, bp_name, file_path, facade) VALUES ('groucho', '$BP_NAME', '$GROUCHO_BP', 'veneer');"
+			BP_NAME=$(basename "$GROUCHO_BP" .facade)
+			sqlite3 "$DB" "INSERT INTO logic_registrations (logic_name, blueprint_name, blueprint_path, face_id) VALUES ('groucho', '$BP_NAME', '$GROUCHO_BP', 'veneer');"
+			sqlite3 "$DB" "INSERT OR IGNORE INTO blueprints (app_identity, bp_name, file_path, face) VALUES ('groucho', '$BP_NAME', '$GROUCHO_BP', 'veneer');"
 			echo "bootstrapped groucho: $BP_NAME on veneer"
 		fi
 	fi
 fi
 
-# Install libs to $MASQUE_HOME/lib (RPATH on binaries points here)
+# Install libs to $FACADE_HOME/lib (RPATH on binaries points here)
 NNG_BUILD="${NNG_BUILD:-$HOME/dev/nng/build}"
 if [ -d "$NNG_BUILD" ]; then
 	for f in "$NNG_BUILD"/libnng.so*; do
-		[ -f "$f" ] && cp -u "$f" "$MASQUE_HOME/lib/"
+		[ -f "$f" ] && cp -u "$f" "$FACADE_HOME/lib/"
 	done
 	echo "installed nng libs"
 fi
 
-SRC_LIB="${SRC_LIB:-$HOME/dev/Masque/masque/lib}"
+SRC_LIB="${SRC_LIB:-$HOME/dev/Facade/facade/lib}"
 if [ -d "$SRC_LIB" ]; then
-	for f in "$SRC_LIB"/libmasque-*.so*; do
-		[ -f "$f" ] && cp -u "$f" "$MASQUE_HOME/lib/"
+	for f in "$SRC_LIB"/libfacade-*.so*; do
+		[ -f "$f" ] && cp -u "$f" "$FACADE_HOME/lib/"
 	done
-	echo "installed masque libs"
+	echo "installed facade libs"
 fi
 
 # Install systemd user service
-if [ "$MASQUE_HOME" = "$HOME/.masque" ] || [ "$MASQUE_HOME" = "${HOME}/.masque" ]; then
+if [ "$FACADE_HOME" = "$HOME/.facade" ] || [ "$FACADE_HOME" = "${HOME}/.facade" ]; then
 	SVC_DIR="$HOME/.config/systemd/user"
 	mkdir -p "$SVC_DIR"
 	REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-	SRC_SVC="$REPO_DIR/masque/masqued.service"
+	SRC_SVC="$REPO_DIR/facade/facaded.service"
 	if [ -f "$SRC_SVC" ]; then
-		cp "$SRC_SVC" "$SVC_DIR/masqued.service"
+		cp "$SRC_SVC" "$SVC_DIR/facaded.service"
 		if command -v systemctl >/dev/null 2>&1; then
 			systemctl --user daemon-reload 2>/dev/null || true
 			systemctl --user import-environment DISPLAY WAYLAND_DISPLAY XDG_RUNTIME_DIR 2>/dev/null || true
-			echo "installed systemd service (run: systemctl --user enable --now masqued)"
+			echo "installed systemd service (run: systemctl --user enable --now facaded)"
 		fi
 	fi
 fi

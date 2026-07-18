@@ -1,8 +1,8 @@
 #!/bin/bash
 # migrate_dirs.sh — Move blueprints from old layout to new identity-based layout
 #
-# Old: ~/.masque/blueprints/{app_name}/{bp_name}={version}.masque
-# New: ~/.masque/apps/{app_name}=manual/blueprints/{bp_name}={version}.masque
+# Old: ~/.facade/blueprints/{app_name}/{bp_name}={version}.facade
+# New: ~/.facade/apps/{app_name}=manual/blueprints/{bp_name}={version}.facade
 #
 # Identity is "name=manual" for migrated blueprints since we can't compute
 # the FNV-1a hash without the exe path. User should re-pin via groucho
@@ -10,11 +10,11 @@
 
 set -e
 
-MASQUE_HOME="${HOME}/.masque"
-OLD_DIR="${MASQUE_HOME}/blueprints"
-NEW_DIR="${MASQUE_HOME}/apps"
+FACADE_HOME="${HOME}/.facade"
+OLD_DIR="${FACADE_HOME}/blueprints"
+NEW_DIR="${FACADE_HOME}/apps"
 
-echo "=== Masque directory migration ==="
+echo "=== Facade directory migration ==="
 echo "Old layout: ${OLD_DIR}/"
 echo "New layout: ${NEW_DIR}/"
 echo ""
@@ -38,7 +38,7 @@ for app_dir in "${OLD_DIR}"/*/; do
     
     count=0
     shopt -s nullglob
-    for bp in "${app_dir}"*.masque "${app_dir}"*.blueprint; do
+    for bp in "${app_dir}"*.facade "${app_dir}"*.blueprint; do
         [ -f "$bp" ] || continue
         bp_basename=$(basename "$bp")
         cp "$bp" "${target}/${bp_basename}"
@@ -47,7 +47,7 @@ for app_dir in "${OLD_DIR}"/*/; do
     done
     
     if [ "$count" -eq 0 ]; then
-        echo "  (no .masque or .blueprint files found)"
+        echo "  (no .facade or .blueprint files found)"
         rmdir "$target" 2>/dev/null || true
         rmdir "${NEW_DIR}/${identity}" 2>/dev/null || true
     fi
@@ -55,7 +55,7 @@ done
 
 # Migrate loose files in blueprints/ root
 shopt -s nullglob
-for bp in "${OLD_DIR}"/*.masque "${OLD_DIR}"/*.blueprint; do
+for bp in "${OLD_DIR}"/*.facade "${OLD_DIR}"/*.blueprint; do
     [ -f "$bp" ] || continue
     bp_basename=$(basename "$bp")
     
@@ -69,8 +69,8 @@ for bp in "${OLD_DIR}"/*.masque "${OLD_DIR}"/*.blueprint; do
             bp_name="${bp_basename%.blueprint}"
             bp_name="${bp_name#*-}"  # strip "groucho-" prefix
             ;;
-        *.masque)
-            bp_name="${bp_basename%.masque}"
+        *.facade)
+            bp_name="${bp_basename%.facade}"
             ;;
         *)
             bp_name="$bp_basename"
@@ -81,15 +81,15 @@ for bp in "${OLD_DIR}"/*.masque "${OLD_DIR}"/*.blueprint; do
     target="${NEW_DIR}/${identity}/blueprints"
     mkdir -p "$target"
     
-    echo "Migrating loose file: ${bp_basename} → ${identity}/${bp_name}.masque"
-    cp "$bp" "${target}/${bp_name}.masque"
+    echo "Migrating loose file: ${bp_basename} → ${identity}/${bp_name}.facade"
+    cp "$bp" "${target}/${bp_name}.facade"
 done
 
 echo ""
 echo "Migration complete."
 echo ""
 echo "Files in new layout:"
-find "$NEW_DIR" -name "*.masque" -o -name "*.blueprint" | sort
+find "$NEW_DIR" -name "*.facade" -o -name "*.blueprint" | sort
 echo ""
 echo "Note: identity is 'name=manual' for migrated files."
-echo "Run masqued to get proper identity from /proc/{pid}/exe."
+echo "Run facaded to get proper identity from /proc/{pid}/exe."

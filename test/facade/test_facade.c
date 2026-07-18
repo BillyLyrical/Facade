@@ -1,11 +1,11 @@
-/* test_facade.c */
-/* Connect to running masqued, register blueprint, test facade lifecycle */
+/* test_face.c */
+/* Connect to running facaded, register blueprint, test face lifecycle */
 
 #define _GNU_SOURCE
-#define MASQUE_LOG_FILE
-#include "../../masque/src/log.h"
-#include "../../masque/src/com/ipc_client.h"
-#include "../../masque/src/com/wire.h"
+#define FACADE_LOG_FILE
+#include "../../facade/src/log.h"
+#include "../../facade/src/com/ipc_client.h"
+#include "../../facade/src/com/wire.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -68,20 +68,20 @@ int main(int argc, char **argv) {
 	const char *bind_uri = NULL;
 
 	for (int i = 1; i < argc; i++) {
-		if (strcmp(argv[i], "--masqued-socket") == 0 && i + 1 < argc)
+		if (strcmp(argv[i], "--facaded-socket") == 0 && i + 1 < argc)
 			bind_uri = argv[++i];
 		else if (!bind_uri)
 			bind_uri = argv[i];
 	}
 
 	if (!bind_uri) {
-		fprintf(stderr, "usage: test_facade <bind-uri>\n");
+		fprintf(stderr, "usage: test_face <bind-uri>\n");
 		return 1;
 	}
 
 	char log_path[256];
 	const char *home = getenv("HOME");
-	snprintf(log_path, sizeof(log_path), "%s/dev/tmp/test_facade.log", home);
+	snprintf(log_path, sizeof(log_path), "%s/dev/tmp/test_face.log", home);
 	log_init(log_path);
 
 	log_info("connecting to %s", bind_uri);
@@ -95,7 +95,7 @@ int main(int argc, char **argv) {
 
 	/* HELLO */
 	uint8_t hp[128];
-	const char *name = "facade-test";
+	const char *name = "face-test";
 	uint16_t nl = (uint16_t)strlen(name);
 	pack_u16(hp, nl); memcpy(hp+2, name, nl); hp[2+nl] = 0;
 	send_msg(app, MSG_HELLO, 0, hp, 3+nl);
@@ -111,7 +111,7 @@ int main(int argc, char **argv) {
 	log_info("OK_GET_READY session=%u", session_id);
 
 	/* REGISTER */
-	const char *bp = "App[ Window[ title(\"Masque Test\") width(400) height(200) "
+	const char *bp = "App[ Window[ title(\"Facade Test\") width(400) height(200) "
 		"Box[ orientation(\"vertical\") "
 		"Label[ text(\"Press the button!\") ] "
 		"Button[ text(\"OK\") onclick(\"ok\") ] "
@@ -271,17 +271,17 @@ int main(int argc, char **argv) {
 	}
 
 	if (got_exit)
-		log_info("got exit signal — sending QUIT to masqued");
+		log_info("got exit signal — sending QUIT to facaded");
 	else if (face_dead)
-		log_info("face crashed/disconnected — sending QUIT to masqued");
+		log_info("face crashed/disconnected — sending QUIT to facaded");
 	else if (got_any_signal)
-		log_info("got signal from face — sending QUIT to masqued");
+		log_info("got signal from face — sending QUIT to facaded");
 	else
-		log_info("timeout — sending QUIT to masqued");
+		log_info("timeout — sending QUIT to facaded");
 
-	/* Managed shutdown: send QUIT to masqued */
+	/* Managed shutdown: send QUIT to facaded */
 	send_msg(app, MSG_QUIT, 0, NULL, 0);
-	log_info("sent MSG_QUIT to masqued");
+	log_info("sent MSG_QUIT to facaded");
 
 	ipc_client_destroy(face);
 	ipc_client_destroy(app);

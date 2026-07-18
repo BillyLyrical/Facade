@@ -1,11 +1,11 @@
 /* test_bind_face.c */
-/* Integration test: masqued ↔ mock_face ↔ app */
+/* Integration test: facaded ↔ mock_face ↔ app */
 
 #define _GNU_SOURCE
-#define MASQUE_LOG_FILE
-#include "../../masque/src/log.h"
-#include "../../masque/src/com/ipc_client.h"
-#include "../../masque/src/com/wire.h"
+#define FACADE_LOG_FILE
+#include "../../facade/src/log.h"
+#include "../../facade/src/com/ipc_client.h"
+#include "../../facade/src/com/wire.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -16,7 +16,7 @@
 #include <errno.h>
 #include <poll.h>
 
-#define TMP_DIR   "tmp/masque-test-bf"
+#define TMP_DIR   "tmp/facade-test-bf"
 #define BIND_SOCK TMP_DIR "/bind.sock"
 #define FACE_SOCK TMP_DIR "/face.sock"
 #define DB_PATH   TMP_DIR "/test.db"
@@ -61,7 +61,7 @@ int main(void) {
 		return 1;
 	}
 
-	/* Write config for masqued */
+	/* Write config for facaded */
 	char cfg_path[256];
 	snprintf(cfg_path, sizeof(cfg_path), "%s/config", TMP_DIR);
 	FILE *cf = fopen(cfg_path, "w");
@@ -71,13 +71,15 @@ int main(void) {
 		fclose(cf);
 	}
 
-	/* Start masqued */
-	log_info("starting masqued");
-	pid_t masqued_pid = fork();
-	if (masqued_pid == 0) {
-		setenv("LD_LIBRARY_PATH", "/home/masque/dev/nng/build", 1);
-		execl("src/masqued/masqued", "masqued", "--config", cfg_path, NULL);
-		log_error("exec masqued failed");
+	/* Start facaded */
+	log_info("starting facaded");
+	pid_t facaded_pid = fork();
+	if (facaded_pid == 0) {
+		char ld_path[512];
+		snprintf(ld_path, sizeof(ld_path), "%s/.facade/lib:%s/dev/nng/build", getenv("HOME"), getenv("HOME"));
+		setenv("LD_LIBRARY_PATH", ld_path, 1);
+		execl("src/facaded/facaded", "facaded", "--config", cfg_path, NULL);
+		log_error("exec facaded failed");
 		_exit(1);
 	}
 	usleep(300000);
@@ -86,7 +88,7 @@ int main(void) {
 	ipc_client_t *app = ipc_client_connect(BIND_SOCK);
 	if (!app) {
 		log_error("connect to BIND failed");
-		kill(masqued_pid, SIGTERM); cleanup(); return 1;
+		kill(facaded_pid, SIGTERM); cleanup(); return 1;
 	}
 	log_info("connected to BIND");
 
@@ -114,18 +116,18 @@ int main(void) {
 	}
 	if (!session_id) {
 		log_error("FAIL: no session_id");
-		ipc_client_destroy(app); kill(masqued_pid, SIGTERM); cleanup(); return 1;
+		ipc_client_destroy(app); kill(facaded_pid, SIGTERM); cleanup(); return 1;
 	}
 
-	/* REGISTER: blueprint text + facade_pref */
-	/* masqued will spawn mock_face via posix_spawn */
+	/* REGISTER: blueprint text + face_pref */
+	/* facaded will spawn mock_face via posix_spawn */
 	const char *bp = "App[]\n  Window[ title(\"test\") ]\n    Box[ orientation(\"vertical\") ]\n      Label[ text(\"hello\") ]\n";
-	const char *facade = MOCK_BIN;
+	const char *face = MOCK_BIN;
 	uint16_t bl = (uint16_t)strlen(bp);
-	uint16_t fl = (uint16_t)strlen(facade);
+	uint16_t fl = (uint16_t)strlen(face);
 	uint8_t rp[1024];
 	pack_u16(rp, bl); memcpy(rp+2, bp, bl);
-	pack_u16(rp+2+bl, fl); memcpy(rp+2+bl+2, facade, fl);
+	pack_u16(rp+2+bl, fl); memcpy(rp+2+bl+2, face, fl);
 	send_msg(app, MSG_REGISTER, 0, rp, 2+bl+2+fl);
 	log_info("sent REGISTER");
 
@@ -157,7 +159,7 @@ int main(void) {
 	}
 
 	ipc_client_destroy(app);
-	kill(masqued_pid, SIGTERM); waitpid(masqued_pid, NULL, 0);
+	kill(facaded_pid, SIGTERM); waitpid(facaded_pid, NULL, 0);
 
 	if (pass)
 		log_info("PASS");

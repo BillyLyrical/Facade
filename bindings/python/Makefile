@@ -1,27 +1,27 @@
 PYTHON  ?= python3
-BIND_DIR = ../../masque/src/bind
-LIB_DIR  = ../../masque/lib
+BIND_DIR = ../../facade/src/bind
+LIB_DIR  = ../../facade/lib
 
 EXT_SUFFIX = $(shell $(PYTHON) -c "import sysconfig; print(sysconfig.get_config_var('EXT_SUFFIX'))")
 
 .PHONY: all clean install
 
-all: _masque_bind$(EXT_SUFFIX)
+all: _facade_bind$(EXT_SUFFIX)
 
-_masque_bind$(EXT_SUFFIX): _masque_bind.o
-	$(CC) -shared -o $@ $^ -L$(LIB_DIR) -lmasque-bind
+_facade_bind$(EXT_SUFFIX): _facade_bind.o
+	$(CC) -shared -o $@ $^ -L$(LIB_DIR) -lfacade-bind
 
-_masque_bind.o: _masque_bind.c $(BIND_DIR)/bind.h
+_facade_bind.o: _facade_bind.c $(BIND_DIR)/bind.h
 	$(CC) -std=c99 -Wall -fPIC -O2 \
 		-I$(BIND_DIR) \
 		-I$(BIND_DIR)/../com \
 		-I$(shell $(PYTHON) -c "import sysconfig; print(sysconfig.get_path('include'))") \
 		-c $< -o $@
 
-install: _masque_bind$(EXT_SUFFIX)
+install: _facade_bind$(EXT_SUFFIX)
 	$(PYTHON) -c "import site; print(site.getsitepackages()[0])" | \
-		xargs -I{} cp _masque_bind$(EXT_SUFFIX) {}
-	cp -r masque {}
+		xargs -I{} cp _facade_bind$(EXT_SUFFIX) {}
+	cp -r facade {}
 
 clean:
-	rm -f *.o _masque_bind*.so
+	rm -f *.o _facade_bind*.so

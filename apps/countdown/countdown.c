@@ -2,7 +2,7 @@
 /* countdown — simple countdown timer with multi-window support */
 
 #define _DEFAULT_SOURCE
-#define MASQUE_LOG_FILE
+#define FACADE_LOG_FILE
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -10,10 +10,10 @@
 #include <unistd.h>
 #include <poll.h>
 
-#include "../../masque/src/bind/bind.h"
-#include "../../masque/src/log.h"
+#include "../../facade/src/bind/bind.h"
+#include "../../facade/src/log.h"
 
-static masque_bind_t *bind = NULL;
+static facade_bind_t *bind = NULL;
 #define MAX_SURFACES 4
 static uint16_t g_surfaces[MAX_SURFACES];
 static int g_surface_count = 0;
@@ -24,7 +24,7 @@ static int g_timer_active = 0;
 static char g_status[64] = "Ready";
 static int g_two_window = 0;
 static int g_reloading = 0;
-static const char *g_masque_home = NULL;
+static const char *g_facade_home = NULL;
 
 static void sighandler(int sig) { (void)sig; g_running = 0; }
 
@@ -46,9 +46,9 @@ static char *read_file(const char *path) {
 /* --- Blueprint path helper --- */
 
 static void bp_path_for_app(char *out, size_t outcap,
-                            const char *masque_home, const char *bp_file) {
+                            const char *facade_home, const char *bp_file) {
 	snprintf(out, outcap, "%s/apps/countdown/%s",
-	         masque_home, bp_file);
+	         facade_home, bp_file);
 }
 
 static int has_surface(uint16_t sid) {
@@ -76,17 +76,17 @@ static void push_display(void) {
 	char buf[32];
 	snprintf(buf, sizeof(buf), "%d", g_count);
 	for (int i = 0; i < g_surface_count; i++) {
-		masque_bind_send_var_string_to(bind, g_surfaces[i], "count", buf);
-		masque_bind_send_var_string_to(bind, g_surfaces[i], "status", g_status);
+		facade_bind_send_var_string_to(bind, g_surfaces[i], "count", buf);
+		facade_bind_send_var_string_to(bind, g_surfaces[i], "status", g_status);
 	}
 }
 
 static void reload_blueprint(void) {
-	if (!bind || !g_masque_home) return;
+	if (!bind || !g_facade_home) return;
 
 	const char *bp_file = g_two_window ? "countdown2.blueprint" : "countdown.blueprint";
 	char bp_path[512];
-	snprintf(bp_path, sizeof(bp_path), "%s/apps/countdown/%s", g_masque_home, bp_file);
+	snprintf(bp_path, sizeof(bp_path), "%s/apps/countdown/%s", g_facade_home, bp_file);
 
 	char *bp_text = read_file(bp_path);
 	if (!bp_text) {
@@ -97,22 +97,22 @@ static void reload_blueprint(void) {
 	/* Close all old surfaces */
 	g_reloading = 1;
 	for (int i = 0; i < g_surface_count; i++) {
-		masque_bind_close_surface(bind, g_surfaces[i]);
+		facade_bind_close_surface(bind, g_surfaces[i]);
 		log_info("countdown: closed old surface %u", g_surfaces[i]);
 	}
 	g_surface_count = 0;
 
-	int rc = masque_bind_register(bind, bp_text);
+	int rc = facade_bind_register(bind, bp_text);
 	free(bp_text);
 	if (rc != 0) {
-		log_error("countdown: register failed: %s", masque_bind_error_string(rc));
+		log_error("countdown: register failed: %s", facade_bind_error_string(rc));
 		return;
 	}
 
 	log_info("countdown: switching to %s", bp_file);
 }
 
-static void on_signal(masque_bind_t *b, uint16_t surface_id, const char *name,
+static void on_signal(facade_bind_t *b, uint16_t surface_id, const char *name,
                       uint8_t type, const void *val,
                       uint16_t val_len, void *ud) {
 	(void)type; (void)val; (void)val_len; (void)ud;
@@ -148,7 +148,7 @@ static void on_signal(masque_bind_t *b, uint16_t surface_id, const char *name,
 	push_display();
 }
 
-static void on_face_crashed(masque_bind_t *b, void *ud) {
+static void on_face_crashed(facade_bind_t *b, void *ud) {
 	(void)b; (void)ud;
 	if (g_reloading) {
 		log_info("countdown: face disconnected during reload, ignoring");
@@ -158,7 +158,7 @@ static void on_face_crashed(masque_bind_t *b, void *ud) {
 	g_running = 0;
 }
 
-static void on_last_surface(masque_bind_t *b, uint16_t surface_id,
+static void on_last_surface(facade_bind_t *b, uint16_t surface_id,
                             uint32_t running, void *ud) {
 	(void)b; (void)running; (void)ud;
 	if (!has_surface(surface_id)) {
@@ -176,7 +176,7 @@ static void on_last_surface(masque_bind_t *b, uint16_t surface_id,
 	}
 }
 
-static void on_disconnected(masque_bind_t *b, void *ud) {
+static void on_disconnected(facade_bind_t *b, void *ud) {
 	(void)b; (void)ud;
 	log_error("countdown: disconnected");
 	g_running = 0;
@@ -186,24 +186,24 @@ int main(int argc, char **argv) {
 	const char *uri = NULL;
 
 	for (int i = 1; i < argc; i++) {
-		if (strcmp(argv[i], "--masqued-socket") == 0 && i + 1 < argc)
+		if (strcmp(argv[i], "--facaded-socket") == 0 && i + 1 < argc)
 			uri = argv[++i];
 		else if (!uri)
 			uri = argv[i];
 	}
 
-	const char *mh = getenv("MASQUE_HOME");
+	const char *mh = getenv("FACADE_HOME");
 	if (!mh || !*mh) {
 		const char *h = getenv("HOME");
 		static char mbuf[512];
-		snprintf(mbuf, sizeof(mbuf), "%s/.masque", h ? h : "/tmp");
+		snprintf(mbuf, sizeof(mbuf), "%s/.facade", h ? h : "/tmp");
 		mh = mbuf;
 	}
-	g_masque_home = mh;
+	g_facade_home = mh;
 
 	if (!uri) {
 		static char buf[512];
-		snprintf(buf, sizeof(buf), "unix://%s/sock/masqued.sock", mh);
+		snprintf(buf, sizeof(buf), "unix://%s/sock/facaded.sock", mh);
 		uri = buf;
 	}
 
@@ -216,24 +216,24 @@ int main(int argc, char **argv) {
 
 	log_info("countdown starting: uri=%s", uri);
 
-	bind = masque_bind_connect(uri);
+	bind = facade_bind_connect(uri);
 	if (!bind) {
 		log_error("failed to connect to %s", uri);
 		return 1;
 	}
 
-	masque_bind_on_signal(bind, "start", on_signal, NULL);
-	masque_bind_on_signal(bind, "stop", on_signal, NULL);
-	masque_bind_on_signal(bind, "reset", on_signal, NULL);
-	masque_bind_on_signal(bind, "toggle", on_signal, NULL);
-	masque_bind_on_face_crashed(bind, on_face_crashed, NULL);
-	masque_bind_on_disconnected(bind, on_disconnected, NULL);
-	masque_bind_on_last_surface(bind, on_last_surface, NULL);
+	facade_bind_on_signal(bind, "start", on_signal, NULL);
+	facade_bind_on_signal(bind, "stop", on_signal, NULL);
+	facade_bind_on_signal(bind, "reset", on_signal, NULL);
+	facade_bind_on_signal(bind, "toggle", on_signal, NULL);
+	facade_bind_on_face_crashed(bind, on_face_crashed, NULL);
+	facade_bind_on_disconnected(bind, on_disconnected, NULL);
+	facade_bind_on_last_surface(bind, on_last_surface, NULL);
 
-	int rc = masque_bind_hello(bind, "countdown", 0);
+	int rc = facade_bind_hello(bind, "countdown", 0);
 	if (rc != 0) {
-		log_error("HELLO failed: %s", masque_bind_error_string(rc));
-		masque_bind_disconnect(bind);
+		log_error("HELLO failed: %s", facade_bind_error_string(rc));
+		facade_bind_disconnect(bind);
 		return 1;
 	}
 
@@ -244,16 +244,16 @@ int main(int argc, char **argv) {
 	char *bp_text = read_file(bp_path);
 	if (!bp_text) {
 		log_error("failed to load blueprint from %s", bp_path);
-		masque_bind_disconnect(bind);
+		facade_bind_disconnect(bind);
 		return 1;
 	}
 	log_info("countdown: loaded blueprint (%zu bytes)", strlen(bp_text));
 
-	rc = masque_bind_register(bind, bp_text);
+	rc = facade_bind_register(bind, bp_text);
 	free(bp_text);
 	if (rc != 0) {
-		log_error("REGISTER failed: %s", masque_bind_error_string(rc));
-		masque_bind_disconnect(bind);
+		log_error("REGISTER failed: %s", facade_bind_error_string(rc));
+		facade_bind_disconnect(bind);
 		return 1;
 	}
 
@@ -261,14 +261,14 @@ int main(int argc, char **argv) {
 
 	int tick_ms = 0;
 	while (g_running) {
-		int prc = masque_bind_poll(bind, 100);
+		int prc = facade_bind_poll(bind, 100);
 		if (prc < 0) {
-			log_error("poll error: %s", masque_bind_error_string(prc));
+			log_error("poll error: %s", facade_bind_error_string(prc));
 			break;
 		}
 
 		if (g_surface_count == 0) {
-			uint16_t sid = masque_bind_surface_id(bind);
+			uint16_t sid = facade_bind_surface_id(bind);
 			if (sid) {
 				add_surface(sid);
 				g_reloading = 0;
@@ -294,7 +294,7 @@ int main(int argc, char **argv) {
 		}
 	}
 
-	masque_bind_disconnect(bind);
+	facade_bind_disconnect(bind);
 	log_info("countdown exiting");
 	log_close();
 	return 0;

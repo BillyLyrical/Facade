@@ -1,4 +1,4 @@
-package Masque::Bind;
+package Facade::Bind;
 
 use strict;
 use warnings;
@@ -8,6 +8,6 @@ our @EXPORT_OK = qw(Bind);
 our $VERSION = '0.1.0';
 
 require XSLoader;
-XSLoader::load('Masque::Bind', $VERSION);
+XSLoader::load('Facade::Bind', $VERSION);
 
 1;

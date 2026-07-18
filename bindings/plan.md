@@ -1,22 +1,22 @@
 # Bindings — How to Build
 
-Language bindings wrap `libmasque-bind.so` for use from any language.
-The bind library handles all IPC with masqued and facades.
+Language bindings wrap `libfacade-bind.so` for use from any language.
+The bind library handles all IPC with facaded and faces.
 
 ## Architecture
 
 ```
-Logic (your app) → libmasque-bind.so → masqued BIND socket
+Logic (your app) → libfacade-bind.so → facaded BIND socket
                                             ↓
-                                      masqued spawns facade
+                                      facaded spawns face
                                             ↓
                                       OK_SURFACE (face_uri)
                                             ↓
-Logic ← libmasque-bind.so → facade listen_uri (direct)
+Logic ← libfacade-bind.so → face listen_uri (direct)
 ```
 
-After handoff, `libmasque-bind.so` connects directly to the facade's listener.
-All signal/var traffic goes through this direct connection, NOT through masqued.
+After handoff, `libfacade-bind.so` connects directly to the face's listener.
+All signal/var traffic goes through this direct connection, NOT through facaded.
 
 ## Key Rules
 
@@ -32,44 +32,44 @@ All signal/var traffic goes through this direct connection, NOT through masqued.
 
 | File | Purpose |
 |------|---------|
-| `masque/src/bind/bind.h` | Public API: connect, hello, register, send, recv, poll, drain |
-| `masque/src/bind/bind.c` | Core: protocol, auto-connect to face, dispatch |
-| `masque/src/bind/bind_internal.h` | Struct internals |
+| `facade/src/bind/bind.h` | Public API: connect, hello, register, send, recv, poll, drain |
+| `facade/src/bind/bind.c` | Core: protocol, auto-connect to face, dispatch |
+| `facade/src/bind/bind_internal.h` | Struct internals |
 
 ## Bind API (bind.h)
 
 ```c
 /* Connection */
-masque_bind_t *masque_bind_connect(const char *masqued_uri);
-void           masque_bind_disconnect(masque_bind_t *b);
+facade_bind_t *facade_bind_connect(const char *facaded_uri);
+void           facade_bind_disconnect(facade_bind_t *b);
 
 /* Session setup */
-int masque_bind_hello(masque_bind_t *b, const char *app_name, int is_admin);
-int masque_bind_register(masque_bind_t *b, const char *bp_name_or_text,
-                          const char *facade_pref);
+int facade_bind_hello(facade_bind_t *b, const char *app_name, int is_admin);
+int facade_bind_register(facade_bind_t *b, const char *bp_name_or_text,
+                          const char *face_pref);
 
 /* Callbacks */
-typedef void (*masque_signal_fn)(masque_bind_t *b, const char *name,
+typedef void (*facade_signal_fn)(facade_bind_t *b, const char *name,
                                  uint8_t type, const void *val,
                                  uint16_t val_len, void *ud);
-typedef void (*masque_var_fn)(masque_bind_t *b, const char *name,
+typedef void (*facade_var_fn)(facade_bind_t *b, const char *name,
                                uint8_t type, const void *val,
                                uint16_t val_len, void *ud);
 
-int masque_bind_on_signal(masque_bind_t *b, const char *name,
-                           masque_signal_fn fn, void *ud);
-int masque_bind_on_var(masque_bind_t *b, const char *name,
-                        masque_var_fn fn, void *ud);
+int facade_bind_on_signal(facade_bind_t *b, const char *name,
+                           facade_signal_fn fn, void *ud);
+int facade_bind_on_var(facade_bind_t *b, const char *name,
+                        facade_var_fn fn, void *ud);
 
 /* Send to face (direct, after handoff) */
 /* Typed convenience wrappers */
-int masque_bind_send_signal_string_to(masque_bind_t *b, int surface_id, const char *name, const char *val);
-int masque_bind_send_var_string_to(masque_bind_t *b, int surface_id, const char *name, const char *val);
+int facade_bind_send_signal_string_to(facade_bind_t *b, int surface_id, const char *name, const char *val);
+int facade_bind_send_var_string_to(facade_bind_t *b, int surface_id, const char *name, const char *val);
 
 /* Event loop */
-int masque_bind_fd(const masque_bind_t *b);
-int masque_bind_poll(masque_bind_t *b, int timeout_ms);
-int masque_bind_drain(masque_bind_t *b);
+int facade_bind_fd(const facade_bind_t *b);
+int facade_bind_poll(facade_bind_t *b, int timeout_ms);
+int facade_bind_drain(facade_bind_t *b);
 ```
 
 ## Value Type Tags
@@ -84,7 +84,7 @@ int masque_bind_drain(masque_bind_t *b);
 ## Adding a New Language Binding
 
 1. Create `bindings/<lang>/` directory
-2. Link against `libmasque-bind.so` (in `~/.masque/lib/`)
+2. Link against `libfacade-bind.so` (in `~/.facade/lib/`)
 3. Wrap the C API from `bind.h`
 4. Implement callbacks as function pointers or closures
 5. Implement event loop integration (poll/drain pattern)
@@ -96,7 +96,7 @@ Most FFI systems need a trampoline to bridge C callbacks to the target language:
 
 ```c
 // Example: generic trampoline for any language
-void signal_trampoline(masque_bind_t *b, const char *name,
+void signal_trampoline(facade_bind_t *b, const char *name,
                        uint8_t type, const void *val,
                        uint16_t val_len, void *ud) {
     // ud = language-specific context (function pointer, closure, etc.)
@@ -109,8 +109,8 @@ void signal_trampoline(masque_bind_t *b, const char *name,
 
 Two approaches:
 
-1. **Poll/drain pattern** (simple): Call `masque_bind_poll()` and `masque_bind_drain()` in a loop
-2. **fd-based** (toolkit integration): Use `masque_bind_fd()` with your toolkit's event loop (epoll, select, etc.)
+1. **Poll/drain pattern** (simple): Call `facade_bind_poll()` and `facade_bind_drain()` in a loop
+2. **fd-based** (toolkit integration): Use `facade_bind_fd()` with your toolkit's event loop (epoll, select, etc.)
 
 ## Existing Bindings
 

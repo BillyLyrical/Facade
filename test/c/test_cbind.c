@@ -1,9 +1,9 @@
-/* test_cbind.c — C SDK integration test: app via masque-bind.h → masqued → mock_face */
+/* test_cbind.c — C SDK integration test: app via facade-bind.h → facaded → mock_face */
 
 #define _GNU_SOURCE
-#define MASQUE_LOG_FILE
-#include <masque/masque-bind.h>
-#include "../../masque/src/log.h"
+#define FACADE_LOG_FILE
+#include <facade/facade-bind.h>
+#include "../../facade/src/log.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -14,13 +14,13 @@
 #include <errno.h>
 #include <poll.h>
 
-#define TMP_DIR   "/home/masque/dev/tmp/masque-test-cbind"
+static char TMP_DIR[256];
 #define BIND_SOCK TMP_DIR "/bind.sock"
 #define FACE_SOCK TMP_DIR "/face.sock"
 #define DB_PATH   TMP_DIR "/test.db"
 #define MOCK_BIN  TMP_DIR "/mock_face"
-#define MOCK_SRC  "/home/masque/dev/Masque/masque/tests/facebind/mock_face"
-#define MASQUED   "/home/masque/dev/Masque/bin/masqued"
+static char MOCK_SRC[512];
+static char FACADED[256];
 #define CONFIG    TMP_DIR "/config.ini"
 
 #define TIMEOUT 10
@@ -45,7 +45,7 @@ static void cleanup(void) {
 static int got_signal = 0;
 static int got_var = 0;
 
-static void on_signal(masque_bind_t *b, uint16_t surface_id, const char *name,
+static void on_signal(facade_bind_t *b, uint16_t surface_id, const char *name,
                       uint8_t type, const void *val,
                       uint16_t val_len, void *ud) {
 	(void)b; (void)type; (void)val; (void)val_len; (void)ud;
@@ -53,7 +53,7 @@ static void on_signal(masque_bind_t *b, uint16_t surface_id, const char *name,
 	got_signal = 1;
 }
 
-static void on_var(masque_bind_t *b, const char *name,
+static void on_var(facade_bind_t *b, const char *name,
                    uint8_t type, const void *val,
                    uint16_t val_len, void *ud) {
 	(void)b; (void)type; (void)val; (void)val_len; (void)ud;
@@ -62,6 +62,14 @@ static void on_var(masque_bind_t *b, const char *name,
 }
 
 int main(void) {
+	const char *home = getenv("HOME");
+	const char *repo = getenv("REPO");
+	if (!repo) repo = getenv("PWD");
+
+	snprintf(TMP_DIR, sizeof(TMP_DIR), "%s/test/tmp/facade-test-cbind", repo);
+	snprintf(MOCK_SRC, sizeof(MOCK_SRC), "%s/test/facebind/mock_face", repo);
+	snprintf(FACADED, sizeof(FACADED), "%s/bin/facaded", home);
+
 	cleanup();
 	mkdir(TMP_DIR, 0755);
 	log_init(TMP_DIR "/test.log");
@@ -93,43 +101,43 @@ int main(void) {
 	        BIND_SOCK, FACE_SOCK, DB_PATH);
 	fclose(cf);
 
-	/* Start masqued */
-	log_info("starting masqued...");
-	pid_t masqued_pid = fork();
-	if (masqued_pid == 0) {
-		execl(MASQUED, "masqued", "--config", CONFIG, NULL);
+	/* Start facaded */
+	log_info("starting facaded...");
+	pid_t facaded_pid = fork();
+	if (facaded_pid == 0) {
+		execl(FACADED, "facaded", "--config", CONFIG, NULL);
 		_exit(1);
 	}
 	usleep(300000);
 
 	if (timed_out) {
 		log_error("timeout during startup");
-		kill(masqued_pid, SIGTERM);
-		waitpid(masqued_pid, NULL, 0);
+		kill(facaded_pid, SIGTERM);
+		waitpid(facaded_pid, NULL, 0);
 		cleanup();
 		return 1;
 	}
 
 	/* Connect via C SDK */
-	log_info("connecting via masque-bind...");
-	masque_bind_t *b = masque_bind_connect("unix://" BIND_SOCK);
+	log_info("connecting via facade-bind...");
+	facade_bind_t *b = facade_bind_connect("unix://" BIND_SOCK);
 	if (!b) {
 		log_error("connect failed");
-		kill(masqued_pid, SIGTERM);
-		waitpid(masqued_pid, NULL, 0);
+		kill(facaded_pid, SIGTERM);
+		waitpid(facaded_pid, NULL, 0);
 		cleanup();
 		return 1;
 	}
 	log_info("[OK] connected");
 
 	/* HELLO */
-	int rc = masque_bind_hello(b, "c-test-app", 0);
+	int rc = facade_bind_hello(b, "c-test-app", 0);
 	log_info("hello rc=%d", rc);
 
-	/* Let masqued process */
+	/* Let facaded process */
 	for (int i = 0; i < 5; i++) {
-		masque_bind_poll(b, 100);
-		masque_bind_drain(b);
+		facade_bind_poll(b, 100);
+		facade_bind_drain(b);
 	}
 
 	/* REGISTER */
@@ -144,54 +152,54 @@ int main(void) {
 		"        Button[ text(\"count up\") onclick(\"inc\") ]\n";
 
 	log_info("registering blueprint...");
-	rc = masque_bind_register(b, bp);
+	rc = facade_bind_register(b, bp);
 	log_info("register rc=%d", rc);
 
 	/* Set up callbacks */
-	masque_bind_on_signal(b, "click", on_signal, NULL);
-	masque_bind_on_var(b, "greeting", on_var, NULL);
+	facade_bind_on_signal(b, "click", on_signal, NULL);
+	facade_bind_on_var(b, "greeting", on_var, NULL);
 
-	/* Wait for facade signals */
-	log_info("waiting for facade signals...");
+	/* Wait for face signals */
+	log_info("waiting for face signals...");
 	for (int i = 0; i < 100 && !timed_out; i++) {
-		masque_bind_poll(b, 100);
-		masque_bind_drain(b);
+		facade_bind_poll(b, 100);
+		facade_bind_drain(b);
 		if (got_signal && got_var) break;
 		usleep(50000);
 	}
 
 	/* Send test signals */
 	log_info("sending test signals...");
-	masque_bind_send_signal_string_to(b, masque_bind_surface_id(b), "hi", "hello from C app");
-	masque_bind_send_var_string_to(b, masque_bind_surface_id(b), "greeting", "updated by C");
+	facade_bind_send_signal_string_to(b, facade_bind_surface_id(b), "hi", "hello from C app");
+	facade_bind_send_var_string_to(b, facade_bind_surface_id(b), "greeting", "updated by C");
 
 	/* Let things settle */
 	for (int i = 0; i < 20 && !timed_out; i++) {
-		masque_bind_poll(b, 100);
-		masque_bind_drain(b);
+		facade_bind_poll(b, 100);
+		facade_bind_drain(b);
 		usleep(50000);
 	}
 
 	/* Report */
 	int pass = 1;
 	if (got_signal) {
-		log_info("[OK] received signal from facade");
+		log_info("[OK] received signal from face");
 	} else {
 		log_error("FAIL: no signal received");
 		pass = 0;
 	}
 
 	if (got_var) {
-		log_info("[OK] received var update from facade");
+		log_info("[OK] received var update from face");
 	} else {
 		log_error("FAIL: no var update received");
 		pass = 0;
 	}
 
 	/* Cleanup */
-	masque_bind_disconnect(b);
-	kill(masqued_pid, SIGTERM);
-	waitpid(masqued_pid, NULL, 0);
+	facade_bind_disconnect(b);
+	kill(facaded_pid, SIGTERM);
+	waitpid(facaded_pid, NULL, 0);
 
 	if (pass)
 		log_info("[OK] === PASS ===");

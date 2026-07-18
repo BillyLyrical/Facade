@@ -1,12 +1,12 @@
 /* blueprint_test.c */
-/* Integration test: blueprint resolution with real .masque files */
+/* Integration test: blueprint resolution with real .facade files */
 
 #define _POSIX_C_SOURCE 200809L
-#include "../../masque/src/masqued/blueprint/blueprint.h"
-#include "../../masque/src/masqued/store/store.h"
-#include "../../masque/src/sha256.h"
+#include "../../facade/src/facaded/blueprint/blueprint.h"
+#include "../../facade/src/facaded/store/store.h"
+#include "../../facade/src/sha256.h"
 #include "../test_helpers.h"
-#include "../../masque/src/log.h"
+#include "../../facade/src/log.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -24,17 +24,17 @@ static int tests_passed = 0;
 	} \
 } while(0)
 
-static const char *TEST_DB = "../.masque/log/blueprint_test.db";
-static const char *BP_DIR = "../.masque/apps";
+static const char *TEST_DB = "../.facade/log/blueprint_test.db";
+static const char *BP_DIR = "../.facade/apps";
 
 static char p[1024]; /* reusable path buffer */
 
 static void cleanup(void) { remove(TEST_DB); }
 
 static void setup_dirs(void) {
-	mkdir("../.masque", 0755);
-	mkdir("../.masque", 0755);
-	mkdir("../.masque/log", 0755);
+	mkdir("../.facade", 0755);
+	mkdir("../.facade", 0755);
+	mkdir("../.facade/log", 0755);
 	mkdir(BP_DIR, 0755);
 }
 
@@ -55,13 +55,13 @@ static void test_filesystem_fallback(void) {
 	snprintf(p, sizeof(p), "%s/showcase", BP_DIR);
 	mkdir(p, 0755);
 
-	snprintf(p, sizeof(p), "%s/showcase/main=v1.0.masque", BP_DIR);
+	snprintf(p, sizeof(p), "%s/showcase/main=v1.0.facade", BP_DIR);
 	write_file(p, "Window[\n    title(\"v1\")\n    width(300)\n]");
 
-	snprintf(p, sizeof(p), "%s/showcase/main=v2.0.masque", BP_DIR);
+	snprintf(p, sizeof(p), "%s/showcase/main=v2.0.facade", BP_DIR);
 	write_file(p, "Window[\n    title(\"v2\")\n    width(400)\n]");
 
-	masque_store_t *s = store_open(TEST_DB);
+	facade_store_t *s = store_open(TEST_DB);
 	ASSERT(s != NULL, "store_open");
 	if (!s) return;
 
@@ -87,12 +87,12 @@ static void test_db_pin_checksum(void) {
 	mkdir(identity_dir, 0755);
 
 	char v1_path[512], v2_path[512];
-	snprintf(v1_path, sizeof(v1_path), "%s/showcase/main=v1.0.masque", BP_DIR);
-	snprintf(v2_path, sizeof(v2_path), "%s/showcase/main=v2.0.masque", BP_DIR);
+	snprintf(v1_path, sizeof(v1_path), "%s/showcase/main=v1.0.facade", BP_DIR);
+	snprintf(v2_path, sizeof(v2_path), "%s/showcase/main=v2.0.facade", BP_DIR);
 	write_file(v1_path, "Window[\n    title(\"v1\")\n    width(300)\n]");
 	write_file(v2_path, "Window[\n    title(\"v2\")\n    width(400)\n]");
 
-	masque_store_t *s = store_open(TEST_DB);
+	facade_store_t *s = store_open(TEST_DB);
 	ASSERT(s != NULL, "store_open");
 	if (!s) return;
 
@@ -131,10 +131,10 @@ static void test_checksum_mismatch_detection(void) {
 	snprintf(identity_dir, sizeof(identity_dir), "%s/showcase", BP_DIR);
 	mkdir(identity_dir, 0755);
 	char v1_path[512];
-	snprintf(v1_path, sizeof(v1_path), "%s/showcase/main=v1.0.masque", BP_DIR);
+	snprintf(v1_path, sizeof(v1_path), "%s/showcase/main=v1.0.facade", BP_DIR);
 	write_file(v1_path, "Window[\n    title(\"original\")\n    width(300)\n]");
 
-	masque_store_t *s = store_open(TEST_DB);
+	facade_store_t *s = store_open(TEST_DB);
 	ASSERT(s != NULL, "store_open");
 	if (!s) return;
 
@@ -171,10 +171,10 @@ static void test_inline_text_override(void) {
 	char identity_dir[512];
 	snprintf(identity_dir, sizeof(identity_dir), "%s/showcase", BP_DIR);
 	mkdir(identity_dir, 0755);
-	snprintf(p, sizeof(p), "%s/showcase/main=v1.0.masque", BP_DIR);
+	snprintf(p, sizeof(p), "%s/showcase/main=v1.0.facade", BP_DIR);
 	write_file(p, "Window[\n    title(\"file version\")\n]");
 
-	masque_store_t *s = store_open(TEST_DB);
+	facade_store_t *s = store_open(TEST_DB);
 	ASSERT(s != NULL, "store_open");
 	if (!s) return;
 
@@ -202,15 +202,15 @@ static void test_real_blueprints(void) {
 	/* Copy fixture blueprints directly into identity dirs */
 	char cmd[1024];
 	snprintf(cmd, sizeof(cmd),
-		"cp '%s' '%s/counter=v1.0.masque'",
-		fpath("counter-test.masque"), counter_id);
+		"cp '%s' '%s/counter=v1.0.facade'",
+		fpath("counter-test.facade"), counter_id);
 	system(cmd);
 	snprintf(cmd, sizeof(cmd),
-		"cp '%s' '%s/showcase=v1.0.masque'",
-		fpath("showcase.masque"), showcase_id);
+		"cp '%s' '%s/showcase=v1.0.facade'",
+		fpath("showcase.facade"), showcase_id);
 	system(cmd);
 
-	masque_store_t *s = store_open(TEST_DB);
+	facade_store_t *s = store_open(TEST_DB);
 	ASSERT(s != NULL, "store_open");
 	if (!s) return;
 
@@ -226,13 +226,13 @@ static void test_real_blueprints(void) {
 	text = bp_resolve(s, BP_DIR, "showcase", "showcase", NULL);
 	ASSERT(text != NULL, "real showcase resolves");
 	if (text) {
-		ASSERT(strstr(text, "Masque Countdown") != NULL, "showcase has correct content");
+		ASSERT(strstr(text, "Facade Countdown") != NULL, "showcase has correct content");
 		free(text);
 	}
 
 	/* Pin showcase to DB */
 	char sc_path[512];
-	snprintf(sc_path, sizeof(sc_path), "%s/showcase=v1.0.masque", showcase_id);
+	snprintf(sc_path, sizeof(sc_path), "%s/showcase=v1.0.facade", showcase_id);
 	char *cs = sha256_file(sc_path);
 	store_blueprint_add(s, "showcase", "showcase", sc_path, cs, NULL);
 	free(cs);
@@ -240,7 +240,7 @@ static void test_real_blueprints(void) {
 	text = bp_resolve(s, BP_DIR, "showcase", "showcase", NULL);
 	ASSERT(text != NULL, "DB-pinned showcase resolves");
 	if (text) {
-		ASSERT(strstr(text, "Masque Countdown") != NULL, "DB pin has correct content");
+		ASSERT(strstr(text, "Facade Countdown") != NULL, "DB pin has correct content");
 		free(text);
 	}
 
@@ -251,7 +251,7 @@ static void test_store_blueprint_save(void) {
 	log_debug("test_store_blueprint_save...");
 	cleanup();
 
-	masque_store_t *s = store_open(TEST_DB);
+	facade_store_t *s = store_open(TEST_DB);
 	ASSERT(s != NULL, "store_open");
 	if (!s) return;
 
@@ -262,7 +262,7 @@ static void test_store_blueprint_save(void) {
 	/* Verify file on disk */
 	char saved_path[1024];
 	snprintf(saved_path, sizeof(saved_path),
-	         "%s/testapp/blueprints/saved.masque", BP_DIR);
+	         "%s/testapp/blueprints/saved.facade", BP_DIR);
 	FILE *f = fopen(saved_path, "r");
 	ASSERT(f != NULL, "file written to disk");
 	if (f) fclose(f);

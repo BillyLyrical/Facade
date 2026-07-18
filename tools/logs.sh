@@ -1,13 +1,13 @@
 #!/bin/sh
-# logs.sh — view or clear masque log files
+# logs.sh — view or clear facade log files
 #   logs.sh                  tail all logs
-#   logs.sh masqued          tail masqued log
+#   logs.sh facaded          tail facaded log
 #   logs.sh groucho          tail groucho log
 #   logs.sh veneer           tail latest veneer log
 #   logs.sh --clear          clear all logs
 
-MASQUE_HOME="${MASQUE_HOME:-$HOME/.masque}"
-LOG_DIR="$MASQUE_HOME/log"
+FACADE_HOME="${FACADE_HOME:-$HOME/.facade}"
+LOG_DIR="$FACADE_HOME/log"
 
 if [ "$1" = "--clear" ] || [ "$1" = "-c" ]; then
 	rm -f "$LOG_DIR"/*.log
@@ -29,11 +29,11 @@ if [ -z "$1" ]; then
 fi
 
 case "$1" in
-	masqued)  tail -f "$LOG_DIR/masqued.log" ;;
+	facaded)  tail -f "$LOG_DIR/facaded.log" ;;
 	groucho)  tail -f "$LOG_DIR/groucho.log" ;;
 	veneer)   L=$(ls -t ~/dev/tmp/veneer-*.log 2>/dev/null | head -1)
 	          [ -n "$L" ] && tail -f "$L" || echo "no veneer logs" ;;
 	rapture)  L=$(ls -t ~/dev/tmp/rapture-*.log 2>/dev/null | head -1)
 	          [ -n "$L" ] && tail -f "$L" || echo "no rapture logs" ;;
-	*)        echo "usage: logs.sh [masqued|groucho|veneer|rapture|--clear]" ;;
+	*)        echo "usage: logs.sh [facaded|groucho|veneer|rapture|--clear]" ;;
 esac

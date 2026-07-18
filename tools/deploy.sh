@@ -1,9 +1,9 @@
 #!/bin/sh
-# deploy.sh — deploy masque to a remote machine
+# deploy.sh — deploy facade to a remote machine
 #   deploy.sh user@host         deploy to remote via rsync
 #   deploy.sh user@host --dev   deploy repo + build on remote
 #
-# Deploys: ~/bin/*, ~/.masque/lib/*, tools/setup.sh
+# Deploys: ~/bin/*, ~/.facade/lib/*, tools/setup.sh
 # Preserves: remote config, db, i18n, blueprints
 
 set -e
@@ -11,7 +11,7 @@ set -e
 if [ -z "$1" ]; then
 	echo "usage: deploy.sh user@host [--dev]"
 	echo ""
-	echo "deploys masque binaries and libs to a remote machine."
+	echo "deploys facade binaries and libs to a remote machine."
 	echo "the remote machine must have:"
 	echo "  - gcc, make, sqlite3"
 	echo "  - nng built at ~/dev/nng/build (or set NNG_BUILD on remote)"
@@ -21,37 +21,37 @@ if [ -z "$1" ]; then
 fi
 
 TARGET="$1"
-REPO="${REPO:-$HOME/dev/Masque}"
-MASQUE_HOME="${MASQUE_HOME:-$HOME/.masque}"
+REPO="${REPO:-$HOME/dev/Facade}"
+FACADE_HOME="${FACADE_HOME:-$HOME/.facade}"
 
 echo "=== deploying to $TARGET ==="
 
 # stop remote services first
 echo "stopping remote services..."
-ssh "$TARGET" "systemctl --user stop masqued 2>/dev/null; pkill -x masqued 2>/dev/null; pkill -x groucho 2>/dev/null; pkill -x veneer 2>/dev/null; pkill -x rapture 2>/dev/null; true"
+ssh "$TARGET" "systemctl --user stop facaded 2>/dev/null; pkill -x facaded 2>/dev/null; pkill -x groucho 2>/dev/null; pkill -x veneer 2>/dev/null; pkill -x rapture 2>/dev/null; true"
 
 # sync libs
 echo "syncing libs..."
 rsync -az --delete \
-	"$REPO"/masque/lib/libmasque-*.so* \
-	"$TARGET":"$MASQUE_HOME/lib/"
+	"$REPO"/facade/lib/libfacade-*.so* \
+	"$TARGET":"$FACADE_HOME/lib/"
 
 # sync binaries
 echo "syncing binaries..."
-mkdir -p ~/tmp/masque-deploy
-cp "$REPO"/masque/src/masqued/masqued    ~/tmp/masque-deploy/
-cp "$REPO"/masque/src/squiz/squiz        ~/tmp/masque-deploy/
-cp "$REPO"/masque/src/polyglot/polyglot  ~/tmp/masque-deploy/
-cp "$REPO"/facades/veneer/veneer         ~/tmp/masque-deploy/
-cp "$REPO"/facades/rapture/rapture       ~/tmp/masque-deploy/
-[ -f "$REPO"/apps/groucho/groucho ] && cp "$REPO"/apps/groucho/groucho ~/tmp/masque-deploy/
-rsync -az ~/tmp/masque-deploy/ "$TARGET":~/bin/
-rm -rf ~/tmp/masque-deploy
+mkdir -p ~/tmp/facade-deploy
+cp "$REPO"/facade/src/facaded/facaded    ~/tmp/facade-deploy/
+cp "$REPO"/facade/src/squiz/squiz        ~/tmp/facade-deploy/
+cp "$REPO"/facade/src/polyglot/polyglot  ~/tmp/facade-deploy/
+cp "$REPO"/faces/veneer/veneer         ~/tmp/facade-deploy/
+cp "$REPO"/faces/rapture/rapture       ~/tmp/facade-deploy/
+[ -f "$REPO"/apps/groucho/groucho ] && cp "$REPO"/apps/groucho/groucho ~/tmp/facade-deploy/
+rsync -az ~/tmp/facade-deploy/ "$TARGET":~/bin/
+rm -rf ~/tmp/facade-deploy
 echo "  binaries -> $TARGET:~/bin/"
 
 # sync tools
 echo "syncing tools..."
-rsync -az "$REPO"/tools/ "$TARGET":~/dev/Masque/tools/ 2>/dev/null || true
+rsync -az "$REPO"/tools/ "$TARGET":~/dev/Facade/tools/ 2>/dev/null || true
 
 # if --dev, sync repo
 if [ "$2" = "--dev" ]; then
@@ -62,10 +62,10 @@ fi
 
 # run setup on remote (creates dirs, config, db if needed)
 echo "running setup on remote..."
-ssh "$TARGET" "MASQUE_HOME=$MASQUE_HOME sh $REPO/tools/setup.sh 2>/dev/null || true"
+ssh "$TARGET" "FACADE_HOME=$FACADE_HOME sh $REPO/tools/setup.sh 2>/dev/null || true"
 
-# start remote masqued
-echo "starting remote masqued..."
-ssh "$TARGET" "systemctl --user start masqued 2>/dev/null || { LD_LIBRARY_PATH=$MASQUE_HOME/lib setsid ~/bin/masqued </dev/null >/dev/null 2>&1 & }; sleep 1; pgrep -x masqued && echo 'masqued running' || echo 'WARNING: masqued failed to start'"
+# start remote facaded
+echo "starting remote facaded..."
+ssh "$TARGET" "systemctl --user start facaded 2>/dev/null || { LD_LIBRARY_PATH=$FACADE_HOME/lib setsid ~/bin/facaded </dev/null >/dev/null 2>&1 & }; sleep 1; pgrep -x facaded && echo 'facaded running' || echo 'WARNING: facaded failed to start'"
 
 echo "=== done ==="

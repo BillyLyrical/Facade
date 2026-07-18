@@ -1,4 +1,4 @@
-# fr.i18n — French translations for Masque
+# fr.i18n — French translations for Facade
 
 [locale]
 [about]
@@ -148,7 +148,7 @@ deselect_all = Tout désélectionner
 expand = Développer
 collapse = Réduire
 show = Afficher
-hide = Masquer
+hide = Facader
 enable = Activer
 disable = Désactiver
 

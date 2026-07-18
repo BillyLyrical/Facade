@@ -1,6 +1,6 @@
-/* example_facade.c — Minimal Masque facade using libmasque-face */
+/* example_face.c — Minimal Facade face using libfacade-face */
 
-#include <masque/masque-face.h>
+#include <facade/facade-face.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <signal.h>
@@ -32,8 +32,8 @@ static void on_signal(uint16_t sid, const char *name,
 	printf("surface %u: signal '%s'\n", sid, name);
 
 	/* Echo back a var update */
-	masque_face_conn_t *f = ud;
-	masque_face_send_var_string(f, sid, "counter", "42");
+	facade_face_conn_t *f = ud;
+	facade_face_send_var_string(f, sid, "counter", "42");
 }
 
 static void on_log(int level, const char *msg, void *ud) {
@@ -49,7 +49,7 @@ static void on_sigint(int sig) {
 
 int main(int argc, char **argv) {
 	if (argc < 3) {
-		fprintf(stderr, "usage: example_facade <masqued_uri> <session_id>\n");
+		fprintf(stderr, "usage: example_face <facaded_uri> <session_id>\n");
 		return 1;
 	}
 
@@ -58,7 +58,7 @@ int main(int argc, char **argv) {
 	const char *uri = argv[1];
 	uint32_t session_id = (uint32_t)atoi(argv[2]);
 
-	masque_face_conn_t *f = masque_face_connect(uri, session_id);
+	facade_face_conn_t *f = facade_face_connect(uri, session_id);
 	if (!f) {
 		fprintf(stderr, "connect failed\n");
 		return 1;
@@ -66,34 +66,34 @@ int main(int argc, char **argv) {
 
 	/* Declare capabilities */
 	uint32_t widgets[] = {3, 5, 6, 18}; /* Window, Box, Label, Button */
-	masque_face_set_capabilities(f, widgets, 4, NULL, 0);
+	facade_face_set_capabilities(f, widgets, 4, NULL, 0);
 
 	/* Register callbacks */
-	masque_face_set_log(f, on_log, NULL);
-	masque_face_on_widget(f, on_widget, NULL);
-	masque_face_on_prop(f, on_prop, NULL);
-	masque_face_on_done(f, on_done, NULL);
-	masque_face_on_var(f, on_var, NULL);
-	masque_face_on_signal(f, on_signal, f);
+	facade_face_set_log(f, on_log, NULL);
+	facade_face_on_widget(f, on_widget, NULL);
+	facade_face_on_prop(f, on_prop, NULL);
+	facade_face_on_done(f, on_done, NULL);
+	facade_face_on_var(f, on_var, NULL);
+	facade_face_on_signal(f, on_signal, f);
 
-	/* Tell masqued we're ready */
-	const char *listen_uri = "unix:///tmp/example-facade.sock";
-	masque_face_hello(f, listen_uri);
+	/* Tell facaded we're ready */
+	const char *listen_uri = "unix:///tmp/example-face.sock";
+	facade_face_hello(f, listen_uri);
 
-	printf("facade connected, processing events...\n");
+	printf("face connected, processing events...\n");
 
 	int tree_ready = 0;
 	while (running) {
-		masque_face_poll(f, 50);
-		masque_face_drain(f);
+		facade_face_poll(f, 50);
+		facade_face_drain(f);
 
 		if (tree_ready) {
 			/* Signal ready for all active surfaces */
-			masque_face_ready(f, 1);
+			facade_face_ready(f, 1);
 			tree_ready = 0;
 		}
 	}
 
-	masque_face_disconnect(f);
+	facade_face_disconnect(f);
 	return 0;
 }

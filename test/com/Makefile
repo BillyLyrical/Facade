@@ -1,7 +1,7 @@
 CC      ?= gcc
-CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2 -DMASQUE_LOG_FILE -DMASQUE_LOG_TESTING
-NNG_DIR ?= /home/masque/dev/nng
-SRC_DIR ?= ../../masque/src/com
+CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2 -DFACADE_LOG_FILE -DFACADE_LOG_TESTING
+NNG_DIR ?= $(HOME)/dev/nng
+SRC_DIR ?= ../../facade/src/com
 
 CFLAGS  += -I$(NNG_DIR)/include -I$(SRC_DIR)
 LDFLAGS += -L$(NNG_DIR)/build -lnng -lpthread -Wl,-rpath,$(NNG_DIR)/build

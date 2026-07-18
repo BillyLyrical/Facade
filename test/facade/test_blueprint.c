@@ -1,12 +1,12 @@
 /* test_blueprint.c */
 /* Test parser → emitter → face_tree round-trip without GUI */
 
-#define MASQUE_LOG_FILE
-#include "../../masque/src/log.h"
+#define FACADE_LOG_FILE
+#include "../../facade/src/log.h"
 
-#include "../../masque/src/masqued/parse/parser.h"
-#include "../../masque/src/com/wire.h"
-#include "../../masque/src/log.h"
+#include "../../facade/src/facaded/parse/parser.h"
+#include "../../facade/src/com/wire.h"
+#include "../../facade/src/log.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -130,7 +130,7 @@ static int test_blueprint(const char *name, const char *source) {
 
 	const char *err = NULL;
 	int line = 0, col = 0;
-	MasqueTree *tree = masque_parse(source, NULL, &err, &line, &col);
+	FacadeTree *tree = facade_parse(source, NULL, &err, &line, &col);
 	if (!tree) {
 		printf("FAIL: parse error: %s at %d:%d\n", err ? err : "?", line, col);
 		return 1;
@@ -138,21 +138,21 @@ static int test_blueprint(const char *name, const char *source) {
 	printf("Parse OK: %u nodes, root=%u\n", tree->node_count, tree->root_idx);
 
 	/* Validate */
-	MasqueErrorList errors = masque_validate(tree);
+	FacadeErrorList errors = facade_validate(tree);
 	if (errors.count > 0) {
 		printf("FAIL: %u validation errors, first: %s at %d:%d\n",
 		       errors.count, errors.errors[0].msg,
 		       errors.errors[0].line, errors.errors[0].col);
-		masque_error_free(errors);
-		masque_tree_free(tree);
+		facade_error_free(errors);
+		facade_tree_free(tree);
 		return 1;
 	}
-	masque_error_free(errors);
+	facade_error_free(errors);
 	printf("Validate OK\n");
 
 	/* Emit */
-	MasqueStream stream = masque_emit(tree);
-	masque_tree_free(tree);
+	FacadeStream stream = facade_emit(tree);
+	facade_tree_free(tree);
 
 	if (!stream.bytes || stream.size == 0) {
 		printf("FAIL: emit produced empty stream\n");
@@ -162,7 +162,7 @@ static int test_blueprint(const char *name, const char *source) {
 
 	/* Parse emitted stream (simulates face_tree) */
 	parse_emitted(stream.bytes, stream.size);
-	masque_stream_free(stream);
+	facade_stream_free(stream);
 
 	printf("Face-tree parse OK: %u nodes\n", g_tree.count);
 

@@ -6,7 +6,7 @@
  *
  */
 
-#line 1 "lib/Masque/Bind.xs"
+#line 1 "lib/Facade/Bind.xs"
 #include "EXTERN.h"
 #include "perl.h"
 #include "XSUB.h"
@@ -27,7 +27,7 @@ typedef struct {
     SV *state_cb;
 } PerlCallbacks;
 
-static PerlCallbacks *get_cb(masque_bind_t *b) {
+static PerlCallbacks *get_cb(facade_bind_t *b) {
     UV key = PTR2UV(b);
     SV **svp = hv_fetch(cb_table, (char *)&key, sizeof(key), 0);
     if (!svp) return NULL;
@@ -36,7 +36,7 @@ static PerlCallbacks *get_cb(masque_bind_t *b) {
 
 /* --- Trampolines --- */
 
-static void signal_trampoline(masque_bind_t *b, const char *name,
+static void signal_trampoline(facade_bind_t *b, const char *name,
                               uint8_t type, const void *val,
                               uint16_t val_len, void *ud) {
     PerlCallbacks *cb = get_cb(b);
@@ -54,7 +54,7 @@ static void signal_trampoline(masque_bind_t *b, const char *name,
     FREETMPS; LEAVE;
 }
 
-static void var_trampoline(masque_bind_t *b, const char *name,
+static void var_trampoline(facade_bind_t *b, const char *name,
                            uint8_t type, const void *val,
                            uint16_t val_len, void *ud) {
     PerlCallbacks *cb = get_cb(b);
@@ -73,7 +73,7 @@ static void var_trampoline(masque_bind_t *b, const char *name,
     FREETMPS; LEAVE;
 }
 
-static void face_crashed_trampoline(masque_bind_t *b, void *ud) {
+static void face_crashed_trampoline(facade_bind_t *b, void *ud) {
     PerlCallbacks *cb = get_cb(b);
     if (!cb || !cb->face_crashed_cb) return;
     dSP; ENTER; SAVETMPS;
@@ -82,7 +82,7 @@ static void face_crashed_trampoline(masque_bind_t *b, void *ud) {
     FREETMPS; LEAVE;
 }
 
-static void disconnected_trampoline(masque_bind_t *b, void *ud) {
+static void disconnected_trampoline(facade_bind_t *b, void *ud) {
     PerlCallbacks *cb = get_cb(b);
     if (!cb || !cb->disconnected_cb) return;
     dSP; ENTER; SAVETMPS;
@@ -91,7 +91,7 @@ static void disconnected_trampoline(masque_bind_t *b, void *ud) {
     FREETMPS; LEAVE;
 }
 
-static void ack_trampoline(masque_bind_t *b, int ok,
+static void ack_trampoline(facade_bind_t *b, int ok,
                            const char *msg, void *ud) {
     PerlCallbacks *cb = get_cb(b);
     if (!cb || !cb->ack_cb) return;
@@ -104,7 +104,7 @@ static void ack_trampoline(masque_bind_t *b, int ok,
     FREETMPS; LEAVE;
 }
 
-static void state_trampoline(masque_bind_t *b, uint8_t type, uint8_t sub,
+static void state_trampoline(facade_bind_t *b, uint8_t type, uint8_t sub,
                              const uint8_t *payload, uint16_t len, void *ud) {
     PerlCallbacks *cb = get_cb(b);
     if (!cb || !cb->state_cb) return;
@@ -121,9 +121,9 @@ static void state_trampoline(masque_bind_t *b, uint8_t type, uint8_t sub,
     FREETMPS; LEAVE;
 }
 
-#define BIND_PTR(sv) ((masque_bind_t *)SvUV(SvRV(sv)))
+#define BIND_PTR(sv) ((facade_bind_t *)SvUV(SvRV(sv)))
 
-#line 126 "lib/Masque/Bind.c"
+#line 126 "lib/Facade/Bind.c"
 #ifndef PERL_UNUSED_VAR
 #  define PERL_UNUSED_VAR(var) if (0) var = var
 #endif
@@ -267,10 +267,10 @@ S_croak_xs_usage(const CV *const cv, const char *const params)
 #  define newXS_deffile(a,b) Perl_newXS_deffile(aTHX_ a,b)
 #endif
 
-#line 270 "lib/Masque/Bind.c"
+#line 270 "lib/Facade/Bind.c"
 
-XS_EUPXS(XS_Masque__Bind_new); /* prototype to pass -Wmissing-prototypes */
-XS_EUPXS(XS_Masque__Bind_new)
+XS_EUPXS(XS_Facade__Bind_new); /* prototype to pass -Wmissing-prototypes */
+XS_EUPXS(XS_Facade__Bind_new)
 {
     dVAR; dXSARGS;
     if (items != 2)
@@ -281,10 +281,10 @@ XS_EUPXS(XS_Masque__Bind_new)
 	const char *	uri = (const char *)SvPV_nolen(ST(1))
 ;
 	SV *	RETVAL;
-#line 123 "lib/Masque/Bind.xs"
+#line 123 "lib/Facade/Bind.xs"
     {
         if (!cb_table) cb_table = newHV();
-        masque_bind_t *b = masque_bind_connect(uri);
+        facade_bind_t *b = facade_bind_connect(uri);
         if (!b) XSRETURN_UNDEF;
 
         PerlCallbacks *cb = calloc(1, sizeof(PerlCallbacks));
@@ -294,7 +294,7 @@ XS_EUPXS(XS_Masque__Bind_new)
 
         RETVAL = sv_setref_uv(newSV(0), class, key);
     }
-#line 297 "lib/Masque/Bind.c"
+#line 297 "lib/Facade/Bind.c"
 	RETVAL = sv_2mortal(RETVAL);
 	ST(0) = RETVAL;
     }
@@ -302,8 +302,8 @@ XS_EUPXS(XS_Masque__Bind_new)
 }
 
 
-XS_EUPXS(XS_Masque__Bind_DESTROY); /* prototype to pass -Wmissing-prototypes */
-XS_EUPXS(XS_Masque__Bind_DESTROY)
+XS_EUPXS(XS_Facade__Bind_DESTROY); /* prototype to pass -Wmissing-prototypes */
+XS_EUPXS(XS_Facade__Bind_DESTROY)
 {
     dVAR; dXSARGS;
     if (items != 1)
@@ -311,10 +311,10 @@ XS_EUPXS(XS_Masque__Bind_DESTROY)
     {
 	SV *	self = ST(0)
 ;
-#line 142 "lib/Masque/Bind.xs"
+#line 142 "lib/Facade/Bind.xs"
     {
         if (!SvOK(self) || !SvRV(self)) return;
-        masque_bind_t *b = BIND_PTR(self);
+        facade_bind_t *b = BIND_PTR(self);
         UV key = PTR2UV(b);
         SV **svp = hv_fetch(cb_table, (char *)&key, sizeof(key), 0);
         if (svp) {
@@ -331,16 +331,16 @@ XS_EUPXS(XS_Masque__Bind_DESTROY)
             }
             hv_delete(cb_table, (char *)&key, sizeof(key), G_DISCARD);
         }
-        masque_bind_disconnect(b);
+        facade_bind_disconnect(b);
     }
-#line 336 "lib/Masque/Bind.c"
+#line 336 "lib/Facade/Bind.c"
     }
     XSRETURN_EMPTY;
 }
 
 
-XS_EUPXS(XS_Masque__Bind_hello); /* prototype to pass -Wmissing-prototypes */
-XS_EUPXS(XS_Masque__Bind_hello)
+XS_EUPXS(XS_Facade__Bind_hello); /* prototype to pass -Wmissing-prototypes */
+XS_EUPXS(XS_Facade__Bind_hello)
 {
     dVAR; dXSARGS;
     if (items < 2 || items > 3)
@@ -360,9 +360,9 @@ XS_EUPXS(XS_Masque__Bind_hello)
 	    is_admin = (int)SvIV(ST(2))
 ;
 	}
-#line 170 "lib/Masque/Bind.xs"
-        RETVAL = masque_bind_hello(BIND_PTR(self), app_name, is_admin);
-#line 365 "lib/Masque/Bind.c"
+#line 170 "lib/Facade/Bind.xs"
+        RETVAL = facade_bind_hello(BIND_PTR(self), app_name, is_admin);
+#line 365 "lib/Facade/Bind.c"
 	XSprePUSH;
 	PUSHi((IV)RETVAL);
     }
@@ -370,8 +370,8 @@ XS_EUPXS(XS_Masque__Bind_hello)
 }
 
 
-XS_EUPXS(XS_Masque__Bind_register); /* prototype to pass -Wmissing-prototypes */
-XS_EUPXS(XS_Masque__Bind_register)
+XS_EUPXS(XS_Facade__Bind_register); /* prototype to pass -Wmissing-prototypes */
+XS_EUPXS(XS_Facade__Bind_register)
 {
     dVAR; dXSARGS;
     if (items != 2)
@@ -383,9 +383,9 @@ XS_EUPXS(XS_Masque__Bind_register)
 ;
 	int	RETVAL;
 	dXSTARG;
-#line 179 "lib/Masque/Bind.xs"
-        RETVAL = masque_bind_register(BIND_PTR(self), bp);
-#line 388 "lib/Masque/Bind.c"
+#line 179 "lib/Facade/Bind.xs"
+        RETVAL = facade_bind_register(BIND_PTR(self), bp);
+#line 388 "lib/Facade/Bind.c"
 	XSprePUSH;
 	PUSHi((IV)RETVAL);
     }
@@ -393,8 +393,8 @@ XS_EUPXS(XS_Masque__Bind_register)
 }
 
 
-XS_EUPXS(XS_Masque__Bind_poll); /* prototype to pass -Wmissing-prototypes */
-XS_EUPXS(XS_Masque__Bind_poll)
+XS_EUPXS(XS_Facade__Bind_poll); /* prototype to pass -Wmissing-prototypes */
+XS_EUPXS(XS_Facade__Bind_poll)
 {
     dVAR; dXSARGS;
     if (items < 1 || items > 2)
@@ -412,9 +412,9 @@ XS_EUPXS(XS_Masque__Bind_poll)
 	    timeout_ms = (int)SvIV(ST(1))
 ;
 	}
-#line 188 "lib/Masque/Bind.xs"
-        RETVAL = masque_bind_poll(BIND_PTR(self), timeout_ms);
-#line 417 "lib/Masque/Bind.c"
+#line 188 "lib/Facade/Bind.xs"
+        RETVAL = facade_bind_poll(BIND_PTR(self), timeout_ms);
+#line 417 "lib/Facade/Bind.c"
 	XSprePUSH;
 	PUSHi((IV)RETVAL);
     }
@@ -422,8 +422,8 @@ XS_EUPXS(XS_Masque__Bind_poll)
 }
 
 
-XS_EUPXS(XS_Masque__Bind_drain); /* prototype to pass -Wmissing-prototypes */
-XS_EUPXS(XS_Masque__Bind_drain)
+XS_EUPXS(XS_Facade__Bind_drain); /* prototype to pass -Wmissing-prototypes */
+XS_EUPXS(XS_Facade__Bind_drain)
 {
     dVAR; dXSARGS;
     if (items != 1)
@@ -433,9 +433,9 @@ XS_EUPXS(XS_Masque__Bind_drain)
 ;
 	int	RETVAL;
 	dXSTARG;
-#line 196 "lib/Masque/Bind.xs"
-        RETVAL = masque_bind_drain(BIND_PTR(self));
-#line 438 "lib/Masque/Bind.c"
+#line 196 "lib/Facade/Bind.xs"
+        RETVAL = facade_bind_drain(BIND_PTR(self));
+#line 438 "lib/Facade/Bind.c"
 	XSprePUSH;
 	PUSHi((IV)RETVAL);
     }
@@ -443,8 +443,8 @@ XS_EUPXS(XS_Masque__Bind_drain)
 }
 
 
-XS_EUPXS(XS_Masque__Bind_disconnect); /* prototype to pass -Wmissing-prototypes */
-XS_EUPXS(XS_Masque__Bind_disconnect)
+XS_EUPXS(XS_Facade__Bind_disconnect); /* prototype to pass -Wmissing-prototypes */
+XS_EUPXS(XS_Facade__Bind_disconnect)
 {
     dVAR; dXSARGS;
     if (items != 1)
@@ -452,16 +452,16 @@ XS_EUPXS(XS_Masque__Bind_disconnect)
     {
 	SV *	self = ST(0)
 ;
-#line 204 "lib/Masque/Bind.xs"
-        masque_bind_disconnect(BIND_PTR(self));
-#line 457 "lib/Masque/Bind.c"
+#line 204 "lib/Facade/Bind.xs"
+        facade_bind_disconnect(BIND_PTR(self));
+#line 457 "lib/Facade/Bind.c"
     }
     XSRETURN_EMPTY;
 }
 
 
-XS_EUPXS(XS_Masque__Bind_fd); /* prototype to pass -Wmissing-prototypes */
-XS_EUPXS(XS_Masque__Bind_fd)
+XS_EUPXS(XS_Facade__Bind_fd); /* prototype to pass -Wmissing-prototypes */
+XS_EUPXS(XS_Facade__Bind_fd)
 {
     dVAR; dXSARGS;
     if (items != 1)
@@ -471,9 +471,9 @@ XS_EUPXS(XS_Masque__Bind_fd)
 ;
 	int	RETVAL;
 	dXSTARG;
-#line 210 "lib/Masque/Bind.xs"
-        RETVAL = masque_bind_fd(BIND_PTR(self));
-#line 476 "lib/Masque/Bind.c"
+#line 210 "lib/Facade/Bind.xs"
+        RETVAL = facade_bind_fd(BIND_PTR(self));
+#line 476 "lib/Facade/Bind.c"
 	XSprePUSH;
 	PUSHi((IV)RETVAL);
     }
@@ -481,8 +481,8 @@ XS_EUPXS(XS_Masque__Bind_fd)
 }
 
 
-XS_EUPXS(XS_Masque__Bind_surface_id); /* prototype to pass -Wmissing-prototypes */
-XS_EUPXS(XS_Masque__Bind_surface_id)
+XS_EUPXS(XS_Facade__Bind_surface_id); /* prototype to pass -Wmissing-prototypes */
+XS_EUPXS(XS_Facade__Bind_surface_id)
 {
     dVAR; dXSARGS;
     if (items != 1)
@@ -492,9 +492,9 @@ XS_EUPXS(XS_Masque__Bind_surface_id)
 ;
 	unsigned short	RETVAL;
 	dXSTARG;
-#line 218 "lib/Masque/Bind.xs"
-        RETVAL = masque_bind_surface_id(BIND_PTR(self));
-#line 497 "lib/Masque/Bind.c"
+#line 218 "lib/Facade/Bind.xs"
+        RETVAL = facade_bind_surface_id(BIND_PTR(self));
+#line 497 "lib/Facade/Bind.c"
 	XSprePUSH;
 	PUSHu((UV)RETVAL);
     }
@@ -502,8 +502,8 @@ XS_EUPXS(XS_Masque__Bind_surface_id)
 }
 
 
-XS_EUPXS(XS_Masque__Bind_send_signal_string); /* prototype to pass -Wmissing-prototypes */
-XS_EUPXS(XS_Masque__Bind_send_signal_string)
+XS_EUPXS(XS_Facade__Bind_send_signal_string); /* prototype to pass -Wmissing-prototypes */
+XS_EUPXS(XS_Facade__Bind_send_signal_string)
 {
     dVAR; dXSARGS;
     if (items != 3)
@@ -517,9 +517,9 @@ XS_EUPXS(XS_Masque__Bind_send_signal_string)
 ;
 	int	RETVAL;
 	dXSTARG;
-#line 228 "lib/Masque/Bind.xs"
-        RETVAL = masque_bind_send_signal_string_to(BIND_PTR(self), masque_bind_surface_id(BIND_PTR(self)), name, val);
-#line 522 "lib/Masque/Bind.c"
+#line 228 "lib/Facade/Bind.xs"
+        RETVAL = facade_bind_send_signal_string_to(BIND_PTR(self), facade_bind_surface_id(BIND_PTR(self)), name, val);
+#line 522 "lib/Facade/Bind.c"
 	XSprePUSH;
 	PUSHi((IV)RETVAL);
     }
@@ -527,8 +527,8 @@ XS_EUPXS(XS_Masque__Bind_send_signal_string)
 }
 
 
-XS_EUPXS(XS_Masque__Bind_send_var_string); /* prototype to pass -Wmissing-prototypes */
-XS_EUPXS(XS_Masque__Bind_send_var_string)
+XS_EUPXS(XS_Facade__Bind_send_var_string); /* prototype to pass -Wmissing-prototypes */
+XS_EUPXS(XS_Facade__Bind_send_var_string)
 {
     dVAR; dXSARGS;
     if (items != 3)
@@ -542,9 +542,9 @@ XS_EUPXS(XS_Masque__Bind_send_var_string)
 ;
 	int	RETVAL;
 	dXSTARG;
-#line 238 "lib/Masque/Bind.xs"
-        RETVAL = masque_bind_send_var_string_to(BIND_PTR(self), masque_bind_surface_id(BIND_PTR(self)), name, val);
-#line 547 "lib/Masque/Bind.c"
+#line 238 "lib/Facade/Bind.xs"
+        RETVAL = facade_bind_send_var_string_to(BIND_PTR(self), facade_bind_surface_id(BIND_PTR(self)), name, val);
+#line 547 "lib/Facade/Bind.c"
 	XSprePUSH;
 	PUSHi((IV)RETVAL);
     }
@@ -552,8 +552,8 @@ XS_EUPXS(XS_Masque__Bind_send_var_string)
 }
 
 
-XS_EUPXS(XS_Masque__Bind_send_shutdown); /* prototype to pass -Wmissing-prototypes */
-XS_EUPXS(XS_Masque__Bind_send_shutdown)
+XS_EUPXS(XS_Facade__Bind_send_shutdown); /* prototype to pass -Wmissing-prototypes */
+XS_EUPXS(XS_Facade__Bind_send_shutdown)
 {
     dVAR; dXSARGS;
     if (items != 1)
@@ -563,9 +563,9 @@ XS_EUPXS(XS_Masque__Bind_send_shutdown)
 ;
 	int	RETVAL;
 	dXSTARG;
-#line 246 "lib/Masque/Bind.xs"
-        RETVAL = masque_bind_send_shutdown(BIND_PTR(self));
-#line 568 "lib/Masque/Bind.c"
+#line 246 "lib/Facade/Bind.xs"
+        RETVAL = facade_bind_send_shutdown(BIND_PTR(self));
+#line 568 "lib/Facade/Bind.c"
 	XSprePUSH;
 	PUSHi((IV)RETVAL);
     }
@@ -573,8 +573,8 @@ XS_EUPXS(XS_Masque__Bind_send_shutdown)
 }
 
 
-XS_EUPXS(XS_Masque__Bind_on_signal); /* prototype to pass -Wmissing-prototypes */
-XS_EUPXS(XS_Masque__Bind_on_signal)
+XS_EUPXS(XS_Facade__Bind_on_signal); /* prototype to pass -Wmissing-prototypes */
+XS_EUPXS(XS_Facade__Bind_on_signal)
 {
     dVAR; dXSARGS;
     if (items != 3)
@@ -586,23 +586,23 @@ XS_EUPXS(XS_Masque__Bind_on_signal)
 ;
 	SV *	cb = ST(2)
 ;
-#line 256 "lib/Masque/Bind.xs"
+#line 256 "lib/Facade/Bind.xs"
     {
-        masque_bind_t *b = BIND_PTR(self);
+        facade_bind_t *b = BIND_PTR(self);
         PerlCallbacks *cbs = get_cb(b);
         if (!cbs) XSRETURN_UNDEF;
         SvREFCNT_dec(cbs->signal_cb);
         cbs->signal_cb = newSVsv(cb);
-        masque_bind_on_signal(b, name, signal_trampoline, NULL);
+        facade_bind_on_signal(b, name, signal_trampoline, NULL);
     }
-#line 598 "lib/Masque/Bind.c"
+#line 598 "lib/Facade/Bind.c"
     }
     XSRETURN_EMPTY;
 }
 
 
-XS_EUPXS(XS_Masque__Bind_on_var); /* prototype to pass -Wmissing-prototypes */
-XS_EUPXS(XS_Masque__Bind_on_var)
+XS_EUPXS(XS_Facade__Bind_on_var); /* prototype to pass -Wmissing-prototypes */
+XS_EUPXS(XS_Facade__Bind_on_var)
 {
     dVAR; dXSARGS;
     if (items != 3)
@@ -614,23 +614,23 @@ XS_EUPXS(XS_Masque__Bind_on_var)
 ;
 	SV *	cb = ST(2)
 ;
-#line 271 "lib/Masque/Bind.xs"
+#line 271 "lib/Facade/Bind.xs"
     {
-        masque_bind_t *b = BIND_PTR(self);
+        facade_bind_t *b = BIND_PTR(self);
         PerlCallbacks *cbs = get_cb(b);
         if (!cbs) XSRETURN_UNDEF;
         SvREFCNT_dec(cbs->var_cb);
         cbs->var_cb = newSVsv(cb);
-        masque_bind_on_var(b, name, var_trampoline, NULL);
+        facade_bind_on_var(b, name, var_trampoline, NULL);
     }
-#line 626 "lib/Masque/Bind.c"
+#line 626 "lib/Facade/Bind.c"
     }
     XSRETURN_EMPTY;
 }
 
 
-XS_EUPXS(XS_Masque__Bind_on_var_all); /* prototype to pass -Wmissing-prototypes */
-XS_EUPXS(XS_Masque__Bind_on_var_all)
+XS_EUPXS(XS_Facade__Bind_on_var_all); /* prototype to pass -Wmissing-prototypes */
+XS_EUPXS(XS_Facade__Bind_on_var_all)
 {
     dVAR; dXSARGS;
     if (items != 2)
@@ -640,23 +640,23 @@ XS_EUPXS(XS_Masque__Bind_on_var_all)
 ;
 	SV *	cb = ST(1)
 ;
-#line 285 "lib/Masque/Bind.xs"
+#line 285 "lib/Facade/Bind.xs"
     {
-        masque_bind_t *b = BIND_PTR(self);
+        facade_bind_t *b = BIND_PTR(self);
         PerlCallbacks *cbs = get_cb(b);
         if (!cbs) XSRETURN_UNDEF;
         SvREFCNT_dec(cbs->var_all_cb);
         cbs->var_all_cb = newSVsv(cb);
-        masque_bind_on_var_all(b, var_trampoline, NULL);
+        facade_bind_on_var_all(b, var_trampoline, NULL);
     }
-#line 652 "lib/Masque/Bind.c"
+#line 652 "lib/Facade/Bind.c"
     }
     XSRETURN_EMPTY;
 }
 
 
-XS_EUPXS(XS_Masque__Bind_on_face_crashed); /* prototype to pass -Wmissing-prototypes */
-XS_EUPXS(XS_Masque__Bind_on_face_crashed)
+XS_EUPXS(XS_Facade__Bind_on_face_crashed); /* prototype to pass -Wmissing-prototypes */
+XS_EUPXS(XS_Facade__Bind_on_face_crashed)
 {
     dVAR; dXSARGS;
     if (items != 2)
@@ -666,23 +666,23 @@ XS_EUPXS(XS_Masque__Bind_on_face_crashed)
 ;
 	SV *	cb = ST(1)
 ;
-#line 299 "lib/Masque/Bind.xs"
+#line 299 "lib/Facade/Bind.xs"
     {
-        masque_bind_t *b = BIND_PTR(self);
+        facade_bind_t *b = BIND_PTR(self);
         PerlCallbacks *cbs = get_cb(b);
         if (!cbs) XSRETURN_UNDEF;
         SvREFCNT_dec(cbs->face_crashed_cb);
         cbs->face_crashed_cb = newSVsv(cb);
-        masque_bind_on_face_crashed(b, face_crashed_trampoline, NULL);
+        facade_bind_on_face_crashed(b, face_crashed_trampoline, NULL);
     }
-#line 678 "lib/Masque/Bind.c"
+#line 678 "lib/Facade/Bind.c"
     }
     XSRETURN_EMPTY;
 }
 
 
-XS_EUPXS(XS_Masque__Bind_on_disconnected); /* prototype to pass -Wmissing-prototypes */
-XS_EUPXS(XS_Masque__Bind_on_disconnected)
+XS_EUPXS(XS_Facade__Bind_on_disconnected); /* prototype to pass -Wmissing-prototypes */
+XS_EUPXS(XS_Facade__Bind_on_disconnected)
 {
     dVAR; dXSARGS;
     if (items != 2)
@@ -692,23 +692,23 @@ XS_EUPXS(XS_Masque__Bind_on_disconnected)
 ;
 	SV *	cb = ST(1)
 ;
-#line 313 "lib/Masque/Bind.xs"
+#line 313 "lib/Facade/Bind.xs"
     {
-        masque_bind_t *b = BIND_PTR(self);
+        facade_bind_t *b = BIND_PTR(self);
         PerlCallbacks *cbs = get_cb(b);
         if (!cbs) XSRETURN_UNDEF;
         SvREFCNT_dec(cbs->disconnected_cb);
         cbs->disconnected_cb = newSVsv(cb);
-        masque_bind_on_disconnected(b, disconnected_trampoline, NULL);
+        facade_bind_on_disconnected(b, disconnected_trampoline, NULL);
     }
-#line 704 "lib/Masque/Bind.c"
+#line 704 "lib/Facade/Bind.c"
     }
     XSRETURN_EMPTY;
 }
 
 
-XS_EUPXS(XS_Masque__Bind_on_ack); /* prototype to pass -Wmissing-prototypes */
-XS_EUPXS(XS_Masque__Bind_on_ack)
+XS_EUPXS(XS_Facade__Bind_on_ack); /* prototype to pass -Wmissing-prototypes */
+XS_EUPXS(XS_Facade__Bind_on_ack)
 {
     dVAR; dXSARGS;
     if (items != 2)
@@ -718,23 +718,23 @@ XS_EUPXS(XS_Masque__Bind_on_ack)
 ;
 	SV *	cb = ST(1)
 ;
-#line 327 "lib/Masque/Bind.xs"
+#line 327 "lib/Facade/Bind.xs"
     {
-        masque_bind_t *b = BIND_PTR(self);
+        facade_bind_t *b = BIND_PTR(self);
         PerlCallbacks *cbs = get_cb(b);
         if (!cbs) XSRETURN_UNDEF;
         SvREFCNT_dec(cbs->ack_cb);
         cbs->ack_cb = newSVsv(cb);
-        masque_bind_on_ack(b, ack_trampoline, NULL);
+        facade_bind_on_ack(b, ack_trampoline, NULL);
     }
-#line 730 "lib/Masque/Bind.c"
+#line 730 "lib/Facade/Bind.c"
     }
     XSRETURN_EMPTY;
 }
 
 
-XS_EUPXS(XS_Masque__Bind_on_state); /* prototype to pass -Wmissing-prototypes */
-XS_EUPXS(XS_Masque__Bind_on_state)
+XS_EUPXS(XS_Facade__Bind_on_state); /* prototype to pass -Wmissing-prototypes */
+XS_EUPXS(XS_Facade__Bind_on_state)
 {
     dVAR; dXSARGS;
     if (items != 2)
@@ -744,23 +744,23 @@ XS_EUPXS(XS_Masque__Bind_on_state)
 ;
 	SV *	cb = ST(1)
 ;
-#line 341 "lib/Masque/Bind.xs"
+#line 341 "lib/Facade/Bind.xs"
     {
-        masque_bind_t *b = BIND_PTR(self);
+        facade_bind_t *b = BIND_PTR(self);
         PerlCallbacks *cbs = get_cb(b);
         if (!cbs) XSRETURN_UNDEF;
         SvREFCNT_dec(cbs->state_cb);
         cbs->state_cb = newSVsv(cb);
-        masque_bind_on_state(b, state_trampoline, NULL);
+        facade_bind_on_state(b, state_trampoline, NULL);
     }
-#line 756 "lib/Masque/Bind.c"
+#line 756 "lib/Facade/Bind.c"
     }
     XSRETURN_EMPTY;
 }
 
 
-XS_EUPXS(XS_Masque__Bind_error_string); /* prototype to pass -Wmissing-prototypes */
-XS_EUPXS(XS_Masque__Bind_error_string)
+XS_EUPXS(XS_Facade__Bind_error_string); /* prototype to pass -Wmissing-prototypes */
+XS_EUPXS(XS_Facade__Bind_error_string)
 {
     dVAR; dXSARGS;
     if (items != 1)
@@ -769,9 +769,9 @@ XS_EUPXS(XS_Masque__Bind_error_string)
 	int	err = (int)SvIV(ST(0))
 ;
 	SV *	RETVAL;
-#line 354 "lib/Masque/Bind.xs"
-        RETVAL = newSVpv(masque_bind_error_string(err), 0);
-#line 774 "lib/Masque/Bind.c"
+#line 354 "lib/Facade/Bind.xs"
+        RETVAL = newSVpv(facade_bind_error_string(err), 0);
+#line 774 "lib/Facade/Bind.c"
 	RETVAL = sv_2mortal(RETVAL);
 	ST(0) = RETVAL;
     }
@@ -781,8 +781,8 @@ XS_EUPXS(XS_Masque__Bind_error_string)
 #ifdef __cplusplus
 extern "C" {
 #endif
-XS_EXTERNAL(boot_Masque__Bind); /* prototype to pass -Wmissing-prototypes */
-XS_EXTERNAL(boot_Masque__Bind)
+XS_EXTERNAL(boot_Facade__Bind); /* prototype to pass -Wmissing-prototypes */
+XS_EXTERNAL(boot_Facade__Bind)
 {
 #if PERL_VERSION_LE(5, 21, 5)
     dVAR; dXSARGS;
@@ -806,26 +806,26 @@ XS_EXTERNAL(boot_Masque__Bind)
 #  endif
 #endif
 
-        newXS_deffile("Masque::Bind::new", XS_Masque__Bind_new);
-        newXS_deffile("Masque::Bind::DESTROY", XS_Masque__Bind_DESTROY);
-        newXS_deffile("Masque::Bind::hello", XS_Masque__Bind_hello);
-        newXS_deffile("Masque::Bind::register", XS_Masque__Bind_register);
-        newXS_deffile("Masque::Bind::poll", XS_Masque__Bind_poll);
-        newXS_deffile("Masque::Bind::drain", XS_Masque__Bind_drain);
-        newXS_deffile("Masque::Bind::disconnect", XS_Masque__Bind_disconnect);
-        newXS_deffile("Masque::Bind::fd", XS_Masque__Bind_fd);
-        newXS_deffile("Masque::Bind::surface_id", XS_Masque__Bind_surface_id);
-        newXS_deffile("Masque::Bind::send_signal_string", XS_Masque__Bind_send_signal_string);
-        newXS_deffile("Masque::Bind::send_var_string", XS_Masque__Bind_send_var_string);
-        newXS_deffile("Masque::Bind::send_shutdown", XS_Masque__Bind_send_shutdown);
-        newXS_deffile("Masque::Bind::on_signal", XS_Masque__Bind_on_signal);
-        newXS_deffile("Masque::Bind::on_var", XS_Masque__Bind_on_var);
-        newXS_deffile("Masque::Bind::on_var_all", XS_Masque__Bind_on_var_all);
-        newXS_deffile("Masque::Bind::on_face_crashed", XS_Masque__Bind_on_face_crashed);
-        newXS_deffile("Masque::Bind::on_disconnected", XS_Masque__Bind_on_disconnected);
-        newXS_deffile("Masque::Bind::on_ack", XS_Masque__Bind_on_ack);
-        newXS_deffile("Masque::Bind::on_state", XS_Masque__Bind_on_state);
-        newXS_deffile("Masque::Bind::error_string", XS_Masque__Bind_error_string);
+        newXS_deffile("Facade::Bind::new", XS_Facade__Bind_new);
+        newXS_deffile("Facade::Bind::DESTROY", XS_Facade__Bind_DESTROY);
+        newXS_deffile("Facade::Bind::hello", XS_Facade__Bind_hello);
+        newXS_deffile("Facade::Bind::register", XS_Facade__Bind_register);
+        newXS_deffile("Facade::Bind::poll", XS_Facade__Bind_poll);
+        newXS_deffile("Facade::Bind::drain", XS_Facade__Bind_drain);
+        newXS_deffile("Facade::Bind::disconnect", XS_Facade__Bind_disconnect);
+        newXS_deffile("Facade::Bind::fd", XS_Facade__Bind_fd);
+        newXS_deffile("Facade::Bind::surface_id", XS_Facade__Bind_surface_id);
+        newXS_deffile("Facade::Bind::send_signal_string", XS_Facade__Bind_send_signal_string);
+        newXS_deffile("Facade::Bind::send_var_string", XS_Facade__Bind_send_var_string);
+        newXS_deffile("Facade::Bind::send_shutdown", XS_Facade__Bind_send_shutdown);
+        newXS_deffile("Facade::Bind::on_signal", XS_Facade__Bind_on_signal);
+        newXS_deffile("Facade::Bind::on_var", XS_Facade__Bind_on_var);
+        newXS_deffile("Facade::Bind::on_var_all", XS_Facade__Bind_on_var_all);
+        newXS_deffile("Facade::Bind::on_face_crashed", XS_Facade__Bind_on_face_crashed);
+        newXS_deffile("Facade::Bind::on_disconnected", XS_Facade__Bind_on_disconnected);
+        newXS_deffile("Facade::Bind::on_ack", XS_Facade__Bind_on_ack);
+        newXS_deffile("Facade::Bind::on_state", XS_Facade__Bind_on_state);
+        newXS_deffile("Facade::Bind::error_string", XS_Facade__Bind_error_string);
 #if PERL_VERSION_LE(5, 21, 5)
 #  if PERL_VERSION_GE(5, 9, 0)
     if (PL_unitcheckav)

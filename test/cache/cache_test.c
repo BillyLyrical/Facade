@@ -2,10 +2,10 @@
 /* Tests for cache invalidation: checksum-based store/get/clear */
 
 #define _POSIX_C_SOURCE 200809L
-#include "../../masque/src/masqued/blueprint/cache.h"
-#include "../../masque/src/masqued/store/store.h"
-#include "../../masque/src/sha256.h"
-#include "../../masque/src/log.h"
+#include "../../facade/src/facaded/blueprint/cache.h"
+#include "../../facade/src/facaded/store/store.h"
+#include "../../facade/src/sha256.h"
+#include "../../facade/src/log.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -23,19 +23,19 @@ static int tests_passed = 0;
 	} \
 } while(0)
 
-static const char *TEST_DB = "../.masque/log/cache_test.db";
-static const char *CACHE_DIR = "../.masque/apps/testapp/cache";
-static const char *SOURCE_DIR = "../.masque/apps/testapp";
+static const char *TEST_DB = "../.facade/log/cache_test.db";
+static const char *CACHE_DIR = "../.facade/apps/testapp/cache";
+static const char *SOURCE_DIR = "../.facade/apps/testapp";
 
 static char p[1024];
 
 static void setup(void) {
 	remove(TEST_DB);
-	mkdir("/home/masque/dev/Masque/tmp", 0755);
-	mkdir("../.masque", 0755);
-	mkdir("../.masque", 0755);
-	mkdir("../.masque/log", 0755);
-	mkdir("../.masque/apps", 0755);
+	mkdir("tmp", 0755);
+	mkdir("../.facade", 0755);
+	mkdir("../.facade", 0755);
+	mkdir("../.facade/log", 0755);
+	mkdir("../.facade/apps", 0755);
 	mkdir(SOURCE_DIR, 0755);
 	mkdir(CACHE_DIR, 0755);
 }
@@ -64,7 +64,7 @@ static void test_cache_miss_then_hit(void) {
 	snprintf(p, sizeof(p), "%s/source.mkv", SOURCE_DIR);
 	write_file(p, "bg = #FFFFFF\n");
 
-	masque_store_t *s = store_open(TEST_DB);
+	facade_store_t *s = store_open(TEST_DB);
 	ASSERT(s != NULL, "store_open");
 
 	/* First call: cache miss, regen called */
@@ -95,7 +95,7 @@ static void test_checksum_invalidation(void) {
 	snprintf(p, sizeof(p), "%s/source.mkv", SOURCE_DIR);
 	write_file(p, "bg = #FFFFFF\n");
 
-	masque_store_t *s = store_open(TEST_DB);
+	facade_store_t *s = store_open(TEST_DB);
 	ASSERT(s != NULL, "store_open");
 
 	/* Prime cache */
@@ -129,7 +129,7 @@ static void test_cache_clear(void) {
 	snprintf(p, sizeof(p), "%s/source.mkv", SOURCE_DIR);
 	write_file(p, "bg = #FFFFFF\n");
 
-	masque_store_t *s = store_open(TEST_DB);
+	facade_store_t *s = store_open(TEST_DB);
 	ASSERT(s != NULL, "store_open");
 
 	/* Prime cache */
@@ -186,7 +186,7 @@ static void test_cache_clear_all(void) {
 	char path_b[256];
 	strncpy(path_b, p, sizeof(path_b));
 
-	masque_store_t *s = store_open(TEST_DB);
+	facade_store_t *s = store_open(TEST_DB);
 	ASSERT(s != NULL, "store_open");
 
 	/* Prime both */

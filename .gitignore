@@ -29,12 +29,12 @@ test/facebind/mock_face
 test/facebind/test_bind_face
 
 # Built binaries (install to ~/bin/ via update.sh)
-masque/src/masqued/masqued
-masque/src/squiz/squiz
-masque/src/polyglot/polyglot
-facades/veneer/veneer
-facades/rapture/rapture
+facade/src/facaded/facaded
+facade/src/squiz/squiz
+facade/src/polyglot/polyglot
+faces/veneer/veneer
+faces/rapture/rapture
 apps/fonzie/fonzie
 apps/groucho/groucho
 apps/countdown/countdown
-test/.masque/
+test/.facade/

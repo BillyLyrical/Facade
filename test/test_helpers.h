@@ -29,11 +29,11 @@ static const char *fpath_squiz(void) {
 		char *sl = strrchr(exe, '/');
 		if (sl) {
 			*sl = '\0';
-			snprintf(buf, sizeof(buf), "%s/../../masque/src/squiz/squiz", exe);
+			snprintf(buf, sizeof(buf), "%s/../../facade/src/squiz/squiz", exe);
 			return buf;
 		}
 	}
-	return "../../masque/src/squiz/squiz";
+	return "../../facade/src/squiz/squiz";
 }
 
 static void init_fixture_dir(void) {
@@ -49,7 +49,7 @@ static void init_fixture_dir(void) {
 	} else {
 		snprintf(test_fixture_dir, sizeof(test_fixture_dir), "fixtures");
 	}
-	snprintf(test_home_dir, sizeof(test_home_dir), "../.masque");
+	snprintf(test_home_dir, sizeof(test_home_dir), "../.facade");
 }
 
 #endif /* TEST_HELPERS_H */

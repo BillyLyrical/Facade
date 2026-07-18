@@ -1,5 +1,5 @@
 #!/bin/sh
-# test.sh — run masque test suites
+# test.sh — run facade test suites
 #   test.sh           run all tests
 #   test.sh parse     parser tests only
 #   test.sh i18n      i18n tests only
@@ -7,7 +7,7 @@
 #   test.sh go        go bindings
 #   test.sh calc      calculator demo (requires squiz + rapture)
 
-REPO="${REPO:-$HOME/dev/Masque}"
+REPO="${REPO:-$HOME/dev/Facade}"
 cd "$REPO"
 PASS=0; FAIL=0; SKIP=0
 TMPDIR="test/tmp"
@@ -59,9 +59,9 @@ build_and_run() {
 
 case "${1:-all}" in
 	all)
-		build_and_run "parse" test/masqued_parse
+		build_and_run "parse" test/facaded_parse
 		build_and_run "i18n" test/i18n
-		build_and_run "store" test/masqued_store
+		build_and_run "store" test/facaded_store
 		build_and_run "blueprint" test/blueprint
 		build_and_run "cache" test/cache
 		build_and_run "config" test/config
@@ -84,13 +84,13 @@ case "${1:-all}" in
 		fi
 		;;
 	parse)
-		build_and_run "parse" test/masqued_parse
+		build_and_run "parse" test/facaded_parse
 		;;
 	i18n)
 		build_and_run "i18n" test/i18n
 		;;
 	store)
-		build_and_run "store" test/masqued_store
+		build_and_run "store" test/facaded_store
 		;;
 	blueprint)
 		build_and_run "blueprint" test/blueprint
