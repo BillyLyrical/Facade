@@ -1,6 +1,6 @@
 CC      ?= gcc
 CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2 -fPIC -fvisibility=hidden
-NNG_DIR ?= /home/masque/dev/nng
+NNG_DIR ?= /home/facade/dev/nng
 
 CFLAGS  += -I.. -I$(NNG_DIR)/include -DFACADE_LOG_IPC=1 -DFACADE_LOG_OPS=1 -DFACADE_LOG_FILE -D_POSIX_C_SOURCE=199309L
 

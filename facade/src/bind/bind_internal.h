@@ -5,6 +5,7 @@
 #include "../com/ipc.h"
 #include "../com/ipc_client.h"
 #include "../com/wire.h"
+#include "../com/sm.h"
 #include "../facaded/parse/opcodes.h"
 #include <pthread.h>
 
@@ -12,6 +13,26 @@
 #define BIND_MAX_VARS    64
 #define BIND_VAR_CACHE   128
 #define BIND_MAX_SURFACES 16
+
+/* --- Bind state machine --- */
+
+enum {
+	BIND_SM_DEAD,           /* not connected */
+	BIND_SM_WAITING_HELLO,  /* connected, HELLO sent */
+	BIND_SM_WAITING_READY,  /* OK_HELLO received */
+	BIND_SM_RUNNING,        /* OK_SURFACE received, connected to face */
+	BIND_SM_CRASHED,        /* FACE_CRASHED received */
+	BIND_SM_STATE_COUNT
+};
+
+enum {
+	BIND_SM_EV_OK_HELLO,    /* CMD_OK_HELLO from facaded */
+	BIND_SM_EV_OK_SURFACE,  /* CMD_OK_SURFACE from facaded */
+	BIND_SM_EV_FACE_CRASHED,/* CMD_FACE_CRASHED from facaded */
+	BIND_SM_EV_LAST_SURFACE,/* CMD_LAST_SURFACE from facaded */
+	BIND_SM_EV_DISCONNECT,  /* facaded disconnected */
+	BIND_SM_EV_COUNT
+};
 
 typedef struct {
 	char name[64];
@@ -54,6 +75,9 @@ struct facade_bind {
 
 	uint32_t session_id;
 	bind_state_t state;
+
+	/* State machine */
+	sm_t          sm;
 
 	/* Thread safety — separate send/recv locks (recv_lock → send_lock order) */
 	pthread_mutex_t send_lock;
@@ -137,5 +161,8 @@ void            bind_surface_remove(facade_bind_t *b, uint16_t surface_id);
 
 /* --- Recv dispatch (bind_recv.c) --- */
 int      bind_recv_one(facade_bind_t *b, ipc_client_t *src);
+
+/* State machine table (bind_recv.c) */
+extern const sm_transition_t bind_sm_table[BIND_SM_STATE_COUNT][BIND_SM_EV_COUNT];
 
 #endif /* BIND_INTERNAL_H */

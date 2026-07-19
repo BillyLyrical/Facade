@@ -1,7 +1,7 @@
 CC      ?= gcc
 CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2
-NNG_DIR ?= /home/masque/dev/nng
-PICOQUIC_DIR ?= /home/masque/dev/picoquic
+NNG_DIR ?= /home/facade/dev/nng
+PICOQUIC_DIR ?= /home/facade/dev/picoquic
 
 CFLAGS  += -I.. -I$(NNG_DIR)/include -DFACADE_LOG_IPC=1 -DFACADE_LOG_OPS=1 -DFACADE_LOG_DB=1 -DFACADE_LOG_FILE -D_POSIX_C_SOURCE=199309L
 LDFLAGS += -L../com -lipc -L$(NNG_DIR)/build -lnng -lpthread

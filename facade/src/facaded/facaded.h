@@ -6,6 +6,7 @@
 #include <sys/types.h>
 #include "../com/ipc.h"
 #include "../com/ipc_server.h"
+#include "../com/sm.h"
 #include "../com/transport.h"
 #include "../com/wire.h"
 #include "../config/config.h"
@@ -21,6 +22,19 @@ typedef enum {
 	SURFACE_DEAD
 } surface_state_t;
 
+/* Surface state machine events */
+enum {
+	SURFACE_EV_REGISTER,        /* app sent REGISTER */
+	SURFACE_EV_FACE_HELLO,      /* face connected */
+	SURFACE_EV_FACE_READY,      /* face sent FACE_READY */
+	SURFACE_EV_FACE_CLOSE,      /* face sent CMD_CLOSE */
+	SURFACE_EV_APP_QUIT,        /* app sent QUIT or disconnected */
+	SURFACE_EV_APP_REGISTER,    /* app sent new REGISTER (during CLOSING) */
+	SURFACE_EV_TIMEOUT,         /* CLOSING timeout (5s) */
+	SURFACE_EV_FACE_DISCONNECT, /* face process died */
+	SURFACE_EV_COUNT
+};
+
 /* Keep old name for backward compat during refactor */
 typedef surface_state_t session_state_t;
 #define SESSION_INIT    SURFACE_INIT
@@ -34,6 +48,9 @@ typedef struct facade_surface facade_surface_t;
 struct facade_surface {
 	uint32_t        id;             /* surface id (wire protocol key) */
 	surface_state_t state;
+
+	/* State machine */
+	sm_t            sm;
 
 	/* FACE info */
 	uint32_t        face_idx;       /* index into facaded.faces, or UINT32_MAX */
@@ -132,5 +149,8 @@ int        facaded_poll(facaded_t *m, int timeout_ms);
 /* Get event fd for epoll integration */
 int        facaded_bind_fd(const facaded_t *m);
 int        facaded_face_fd(const facaded_t *m);
+
+/* State machine table (session.c) */
+extern const sm_transition_t surface_sm_table[6][SURFACE_EV_COUNT];
 
 #endif /* FACADED_H */

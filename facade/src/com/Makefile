@@ -1,9 +1,9 @@
 CC      ?= gcc
 CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2 -fPIC
-NNG_DIR ?= /home/masque/dev/nng
+NNG_DIR ?= /home/facade/dev/nng
 
 # picoquic paths (optional — set PICOQUIC_DIR to enable QUIC)
-PICOQUIC_DIR     ?= /home/masque/dev/picoquic
+PICOQUIC_DIR     ?= /home/facade/dev/picoquic
 PICOQUIC_BUILD   ?= $(PICOQUIC_DIR)/build
 PICOTLS_SRC      ?= $(PICOQUIC_BUILD)/_deps/picotls-src
 PICOTLS_BUILD    ?= $(PICOQUIC_BUILD)/_deps/picotls-build
@@ -27,7 +27,7 @@ endif
 .PHONY: all clean nng
 
 # Core objects (always built)
-CORE_OBJS := ipc.o ipc_server.o ipc_client.o log.o message.o socket.o
+CORE_OBJS := ipc.o ipc_server.o ipc_client.o log.o message.o sm.o socket.o
 
 # Transport abstraction (always built)
 TRANSPORT_OBJS := transport.o nng_transport.o
@@ -57,6 +57,9 @@ log.o: log.c ../log.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 message.o: message.c message.h wire.h
+	$(CC) $(CFLAGS) -c $< -o $@
+
+sm.o: sm.c sm.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 socket.o: socket.c socket.h

@@ -6,6 +6,7 @@
 #include "veneer.h"
 #include "widget.h"
 #include "../../facade/src/log.h"
+#include "../../facade/src/com/sm.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/stat.h>
@@ -13,10 +14,17 @@
 #include <signal.h>
 #include <unistd.h>
 
+/* --- Veneer state machine --- */
+typedef enum {
+	VENEER_NORMAL,      /* window alive, processing events */
+	VENEER_CLOSING,     /* sent CMD_CLOSE, waiting for CLOSE_ACK */
+	VENEER_DEAD         /* received CLOSE_ACK, ready to exit */
+} veneer_state_t;
+
 static facade_face_conn_t *face = NULL;
 static VeneerSurface surfaces[VENEER_MAX_SURFACES];
 static int surface_count = 0;
-static int closing = 0;
+static veneer_state_t veneer_state = VENEER_NORMAL;
 static int gtk_running = 0;
 
 static VeneerSurface *find_surface(uint16_t sid) {
@@ -98,7 +106,7 @@ static void on_close(uint16_t sid, void *ud) {
 	(void)ud;
 	VeneerSurface *surf = find_surface(sid);
 	if (!surf) return;
-	closing = 0;
+	veneer_state = VENEER_NORMAL;
 	log_info("veneer: surface %u close received, destroying windows", sid);
 
 	for (int i = 0; i < surf->window_count; i++) {
@@ -275,10 +283,10 @@ static void on_window_destroy(GtkWidget *window, gpointer user_data) {
 
 	if (!gtk_running) return;
 
-	if (face && surf->id && !closing) {
+	if (face && surf->id && veneer_state == VENEER_NORMAL) {
 		log_info("veneer: window destroyed, sending CLOSE for surface %u", surf->id);
 		facade_face_close(face, surf->id);
-		closing = 1;
+		veneer_state = VENEER_CLOSING;
 	}
 }
 
@@ -299,7 +307,7 @@ static void on_close_ack(uint16_t sid, void *ud) {
 		surf->active_window = NULL;
 	}
 
-	closing = 0;
+	veneer_state = VENEER_DEAD;
 	gtk_main_quit();
 }
 
@@ -313,11 +321,12 @@ static gboolean ipc_poll(gpointer data) {
 		gtk_main_quit();
 		return FALSE;
 	}
-	if (closing) {
-		/* ACK timeout fallback — exit after 2s even without ACK */
+	if (veneer_state == VENEER_CLOSING) {
+		/* ACK timeout fallback — exit after 5s even without ACK */
 		static int wait_count = 0;
-		if (++wait_count > 200) {
+		if (++wait_count > 500) {
 			log_warn("veneer: close ACK timeout, forcing exit");
+			veneer_state = VENEER_DEAD;
 			gtk_main_quit();
 		}
 	}
@@ -405,7 +414,7 @@ int main(int argc, char **argv) {
 	}
 
 	char log_path[128];
-	snprintf(log_path, sizeof(log_path), "/home/masque/dev/tmp/veneer-%u.log", session_id);
+	snprintf(log_path, sizeof(log_path), "/home/facade/dev/tmp/veneer-%u.log", session_id);
 	log_init(log_path);
 	log_info("veneer starting: uri=%s session=%u", uri, session_id);
 

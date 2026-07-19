@@ -9,6 +9,7 @@
 #include <string.h>
 #include <unistd.h>
 #include <signal.h>
+#include <time.h>
 
 int session_switch_face(facaded_t *m, const char *new_face_type) {
 	if (!m || !new_face_type) return -1;
@@ -58,11 +59,8 @@ int session_switch_face(facaded_t *m, const char *new_face_type) {
 				facade_face_t *old = &m->faces[old_face_idx];
 				if (old->ref_count > 0) old->ref_count--;
 				if (old->ref_count == 0 && old->face_pid > 0) {
-					log_info("SWITCH: killing old face pid=%d (no more users)", old->face_pid);
-					kill(old->face_pid, SIGTERM);
-					free(old->face_type);
-					free(old->face_uri);
-					memset(old, 0, sizeof(*old));
+					log_info("SWITCH: scheduling old face pid=%d cleanup in 20s (no more users)", old->face_pid);
+					old->kill_deadline = time(NULL) + 20;
 				}
 			}
 

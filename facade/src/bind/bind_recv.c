@@ -78,6 +78,70 @@ static void dispatch_var(facade_bind_t *b, uint16_t surface_id,
 	}
 }
 
+/* --- State machine handlers --- */
+
+static int bind_sm_on_ok_hello(void *ctx, uint8_t event) {
+	(void)ctx; (void)event;
+	/* Work done in bind_recv_one before sm_run */
+	return 0;
+}
+
+static int bind_sm_on_ok_surface(void *ctx, uint8_t event) {
+	(void)event;
+	facade_bind_t *b = ctx;
+	b->reloading = 0;
+	/* Work done in bind_recv_one before sm_run */
+	return 0;
+}
+
+static int bind_sm_on_crashed(void *ctx, uint8_t event) {
+	(void)event;
+	facade_bind_t *b = ctx;
+	if (b->reloading) {
+		log_info("bind: FACE crashed during reload, ignoring");
+		return 0;
+	}
+	if (b->on_face_crashed)
+		b->on_face_crashed(b, b->face_crashed_ud);
+	return 0;
+}
+
+static int bind_sm_on_last_surface(void *ctx, uint8_t event) {
+	(void)event;
+	facade_bind_t *b = ctx;
+	if (b->reloading) {
+		log_info("bind: LAST_SURFACE during reload, ignoring");
+		return 0;
+	}
+	/* Actual callback fired in bind_recv_one before sm_run */
+	return 0;
+}
+
+static int bind_sm_on_disconnect(void *ctx, uint8_t event) {
+	(void)event;
+	facade_bind_t *b = ctx;
+	if (b->on_disconnected)
+		b->on_disconnected(b, b->disconnected_ud);
+	return 0;
+}
+
+/* --- State machine table --- */
+
+const sm_transition_t bind_sm_table[BIND_SM_STATE_COUNT][BIND_SM_EV_COUNT] = {
+	[BIND_SM_DEAD] = {
+		[BIND_SM_EV_OK_HELLO] = { bind_sm_on_ok_hello, BIND_SM_WAITING_READY },
+	},
+	[BIND_SM_WAITING_READY] = {
+		[BIND_SM_EV_OK_SURFACE] = { bind_sm_on_ok_surface, BIND_SM_RUNNING },
+	},
+	[BIND_SM_RUNNING] = {
+		[BIND_SM_EV_FACE_CRASHED] = { bind_sm_on_crashed, BIND_SM_CRASHED },
+		[BIND_SM_EV_LAST_SURFACE] = { bind_sm_on_last_surface, BIND_SM_RUNNING },
+		[BIND_SM_EV_OK_SURFACE]   = { bind_sm_on_ok_surface, BIND_SM_RUNNING },
+		[BIND_SM_EV_DISCONNECT]   = { bind_sm_on_disconnect, BIND_SM_DEAD },
+	},
+};
+
 /* --- Auto-connect to FACE --- */
 
 static int auto_connect_face(facade_bind_t *b, uint16_t surface_id,
@@ -145,8 +209,7 @@ int bind_recv_one(facade_bind_t *b, ipc_client_t *src) {
 		         (void*)src, (void*)b->conn, b->surface_count);
 		ipc_event_free(evt);
 		if (src == b->conn) {
-			if (b->on_disconnected)
-				b->on_disconnected(b, b->disconnected_ud);
+			sm_run(&b->sm, BIND_SM_EV_DISCONNECT);
 			return FACADE_BIND_ERR_RECV;
 		}
 		return 0;
@@ -179,13 +242,12 @@ int bind_recv_one(facade_bind_t *b, ipc_client_t *src) {
 		case CMD_OK_HELLO:
 			if (payload_len >= 4) {
 				b->session_id = bind_unpack_u32(payload);
-				b->state = BIND_WAITING_READY;
 				log_debug("bind: OK_HELLO, session=%u", b->session_id);
 			}
+			sm_run(&b->sm, BIND_SM_EV_OK_HELLO);
 			break;
 
 		case CMD_OK_SURFACE: {
-			b->reloading = 0;
 			bind_surface_t *existing = bind_surface_find(b, wire_surface);
 			if (existing && existing->face_conn) {
 				uint16_t uri_len = bind_unpack_u16(payload);
@@ -216,18 +278,12 @@ int bind_recv_one(facade_bind_t *b, ipc_client_t *src) {
 			} else {
 				result = auto_connect_face(b, wire_surface, payload, payload_len);
 			}
+			sm_run(&b->sm, BIND_SM_EV_OK_SURFACE);
 			break;
 		}
 
 		case CMD_FACE_CRASHED:
-			if (b->reloading) {
-				log_info("bind: FACE disconnected during reload, ignoring");
-				break;
-			}
-			b->state = BIND_DEAD;
-			if (b->on_face_crashed)
-				b->on_face_crashed(b, b->face_crashed_ud);
-			log_warn("bind: FACE disconnected");
+			sm_run(&b->sm, BIND_SM_EV_FACE_CRASHED);
 			break;
 
 		case CMD_ERROR:
@@ -257,12 +313,9 @@ int bind_recv_one(facade_bind_t *b, ipc_client_t *src) {
 			if (payload_len >= 4)
 				running = bind_unpack_u32(payload);
 			log_info("bind: LAST_SURFACE surface=%u running=%u", wire_surface, running);
-			if (b->reloading) {
-				log_info("bind: LAST_SURFACE during reload, ignoring");
-				break;
-			}
 			if (b->on_last_surface)
 				b->on_last_surface(b, (uint16_t)wire_surface, running, b->last_surface_ud);
+			sm_run(&b->sm, BIND_SM_EV_LAST_SURFACE);
 			break;
 		}
 

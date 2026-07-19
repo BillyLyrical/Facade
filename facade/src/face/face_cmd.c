@@ -61,6 +61,85 @@ void face_var_hash_insert(face_surface_t *s, uint32_t binding_idx) {
 
 /* --- Dispatch --- */
 
+/* SM handler: CMD_NEW_SURFACE */
+static int face_sm_on_new_surface(void *ctx, uint8_t event) {
+	(void)ctx; (void)event;
+	/* Work done in dispatch_surface before sm_run */
+	return 0;
+}
+
+/* SM handler: CMD_CLOSE */
+static int face_sm_on_close(void *ctx, uint8_t event) {
+	(void)ctx; (void)event;
+	/* Work done in dispatch_surface before sm_run */
+	return 0;
+}
+
+/* SM handler: CMD_CLOSE_ACK */
+static int face_sm_on_close_ack(void *ctx, uint8_t event) {
+	(void)ctx; (void)event;
+	/* Work done in dispatch_surface before sm_run */
+	return 0;
+}
+
+/* SM handler: CMD_CONFIG (stylesheet hot-reload) */
+static int face_sm_on_config(void *ctx, uint8_t event) {
+	(void)ctx; (void)event;
+	/* Work done in dispatch_cmd before sm_run */
+	return 0;
+}
+
+/* SM handler: disconnect */
+static int face_sm_on_disconnect(void *ctx, uint8_t event) {
+	(void)event;
+	facade_face_conn_t *f = ctx;
+	if (f->on_close) {
+		/* Notify for all active surfaces */
+		for (uint32_t i = 0; i < f->surface_count; i++) {
+			if (f->surfaces[i].active)
+				f->on_close(f->surfaces[i].surface_id, f->close_ud);
+		}
+	}
+	return 0;
+}
+
+/* SM handler: INIT (internal) */
+static int face_sm_on_init(void *ctx, uint8_t event) {
+	(void)ctx; (void)event;
+	return 0;
+}
+
+/* SM handler: READY (internal) */
+static int face_sm_on_ready(void *ctx, uint8_t event) {
+	(void)event;
+	facade_face_conn_t *f = ctx;
+	f->tree_received = 1;
+	return 0;
+}
+
+/* --- State machine table --- */
+
+const sm_transition_t face_sm_table[FACE_SM_STATE_COUNT][FACE_SM_EV_COUNT] = {
+	[FACE_SM_DEAD] = {
+		[FACE_SM_EV_INIT]     = { face_sm_on_init,     FACE_SM_WAITING },
+	},
+	[FACE_SM_WAITING] = {
+		[FACE_SM_EV_READY]    = { face_sm_on_ready,    FACE_SM_READY },
+	},
+	[FACE_SM_READY] = {
+		[FACE_SM_EV_NEW_SURFACE] = { face_sm_on_new_surface, FACE_SM_RENDERING },
+	},
+	[FACE_SM_RENDERING] = {
+		[FACE_SM_EV_CLOSE]    = { face_sm_on_close,    FACE_SM_CLOSING },
+		[FACE_SM_EV_CONFIG]   = { face_sm_on_config,   FACE_SM_RENDERING },
+		[FACE_SM_EV_DISCONNECT] = { face_sm_on_disconnect, FACE_SM_DEAD },
+	},
+	[FACE_SM_CLOSING] = {
+		[FACE_SM_EV_CLOSE_ACK] = { face_sm_on_close_ack, FACE_SM_DEAD },
+		[FACE_SM_EV_DISCONNECT] = { face_sm_on_disconnect, FACE_SM_DEAD },
+	},
+};
+
 static void dispatch_surface(facade_face_conn_t *f, uint8_t cmd,
                              uint32_t surface_id, const uint8_t *payload,
                              uint16_t payload_len) {
@@ -223,31 +302,46 @@ static void dispatch_cmd(facade_face_conn_t *f, uint8_t cmd,
                          uint16_t payload_len) {
 	switch (cmd) {
 	case CMD_NEW_SURFACE:
+		/* Do work first, then transition SM */
+		dispatch_surface(f, cmd, surface_id, payload, payload_len);
+		sm_run(&f->sm, FACE_SM_EV_NEW_SURFACE);
+		break;
+
 	case CMD_CLOSE:
+		dispatch_surface(f, cmd, surface_id, payload, payload_len);
+		sm_run(&f->sm, FACE_SM_EV_CLOSE);
+		break;
+
 	case CMD_CLOSE_ACK:
 		dispatch_surface(f, cmd, surface_id, payload, payload_len);
+		sm_run(&f->sm, FACE_SM_EV_CLOSE_ACK);
+		break;
+
+	case CMD_CONFIG:
+		/* Stylesheet hot-reload — no state change, just fire callback */
+		if (payload_len >= 5 && f->on_config) {
+			uint8_t dialect = payload[0];
+			uint32_t content_len = unpack_u32(payload + 1);
+			if (5 + content_len <= payload_len) {
+				const char *content = (const char *)(payload + 5);
+				f->on_config(surface_id, dialect, content, content_len, f->config_ud);
+			}
+		}
+		sm_run(&f->sm, FACE_SM_EV_CONFIG);
 		break;
 
 	case CMD_VAR_SET:
 	case CMD_VAR_GET:
 	case CMD_VAR_DELETE:
 	case CMD_VAR_LIST:
+		/* No SM involvement — data channel */
 		dispatch_var(f, cmd, surface_id, payload, payload_len);
 		break;
 
 	case CMD_SIGNAL_SEND:
+		/* No SM involvement — data channel */
 		dispatch_signal(f, cmd, surface_id, payload, payload_len);
 		break;
-
-	case CMD_CONFIG: {
-		if (payload_len < 5 || !f->on_config) break;
-		uint8_t dialect = payload[0];
-		uint32_t content_len = unpack_u32(payload + 1);
-		if (5 + content_len > payload_len) break;
-		const char *content = (const char *)(payload + 5);
-		f->on_config(surface_id, dialect, content, content_len, f->config_ud);
-		break;
-	}
 
 	case CMD_CAPTURE_REQUEST: {
 		log_info("face: CAPTURE_REQUEST for surface %u", surface_id);
@@ -275,6 +369,7 @@ int drain_cmd(facade_face_conn_t *f) {
 
 		if (evt->type == IPC_EVENT_DISCONNECT) {
 			log_warn("face: disconnected from FACADED");
+			sm_run(&f->sm, FACE_SM_EV_DISCONNECT);
 			ipc_event_free(evt);
 			return -1;
 		}

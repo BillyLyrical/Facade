@@ -13,6 +13,84 @@
 #include <sys/wait.h>
 #include <time.h>
 
+/* --- Surface SM handlers --- */
+
+static int surf_sm_on_register(void *ctx, uint8_t event) {
+	(void)event;
+	facade_surface_t *surf = ctx;
+	/* Work done in facaded_handle_register before sm_run */
+	return 0;
+}
+
+static int surf_sm_on_face_hello(void *ctx, uint8_t event) {
+	(void)event;
+	facade_surface_t *surf = ctx;
+	/* Work done in facaded_handle_face_hello before sm_run */
+	return 0;
+}
+
+static int surf_sm_on_face_ready(void *ctx, uint8_t event) {
+	(void)event;
+	facade_surface_t *surf = ctx;
+	/* Work done in facaded_handle_face_ready before sm_run */
+	return 0;
+}
+
+static int surf_sm_on_face_close(void *ctx, uint8_t event) {
+	(void)event;
+	facade_surface_t *surf = ctx;
+	/* Work done in facaded_handle_face_close before sm_run */
+	return 0;
+}
+
+static int surf_sm_on_app_quit(void *ctx, uint8_t event) {
+	(void)event;
+	facade_surface_t *surf = ctx;
+	/* Work done in facaded_handle_quit/disconnect before sm_run */
+	return 0;
+}
+
+static int surf_sm_on_timeout(void *ctx, uint8_t event) {
+	(void)event;
+	facade_surface_t *surf = ctx;
+	/* Work done in facaded_poll timeout check before sm_run */
+	return 0;
+}
+
+static int surf_sm_on_face_disconnect(void *ctx, uint8_t event) {
+	(void)event;
+	facade_surface_t *surf = ctx;
+	/* Work done in facaded_handle_face_disconnect before sm_run */
+	return 0;
+}
+
+/* --- Surface SM table --- */
+
+const sm_transition_t surface_sm_table[6][SURFACE_EV_COUNT] = {
+	[SURFACE_INIT] = {
+		[SURFACE_EV_REGISTER] = { surf_sm_on_register, SURFACE_WAITING_FACE },
+	},
+	[SURFACE_WAITING_FACE] = {
+		[SURFACE_EV_FACE_HELLO]    = { surf_sm_on_face_hello, SURFACE_WAITING_READY },
+		[SURFACE_EV_FACE_DISCONNECT] = { surf_sm_on_face_disconnect, SURFACE_DEAD },
+	},
+	[SURFACE_WAITING_READY] = {
+		[SURFACE_EV_FACE_READY] = { surf_sm_on_face_ready, SURFACE_RUNNING },
+		[SURFACE_EV_FACE_DISCONNECT] = { surf_sm_on_face_disconnect, SURFACE_DEAD },
+	},
+	[SURFACE_RUNNING] = {
+		[SURFACE_EV_FACE_CLOSE]     = { surf_sm_on_face_close, SURFACE_CLOSING },
+		[SURFACE_EV_APP_QUIT]       = { surf_sm_on_app_quit, SURFACE_DEAD },
+		[SURFACE_EV_FACE_DISCONNECT] = { surf_sm_on_face_disconnect, SURFACE_WAITING_FACE },
+	},
+	[SURFACE_CLOSING] = {
+		[SURFACE_EV_APP_QUIT]       = { surf_sm_on_app_quit, SURFACE_DEAD },
+		[SURFACE_EV_APP_REGISTER]   = { surf_sm_on_register, SURFACE_WAITING_READY },
+		[SURFACE_EV_TIMEOUT]        = { surf_sm_on_timeout, SURFACE_DEAD },
+		[SURFACE_EV_FACE_DISCONNECT] = { surf_sm_on_face_disconnect, SURFACE_DEAD },
+	},
+};
+
 /* --- Surface management --- */
 
 facade_surface_t *surface_alloc(facade_session_t *s) {
@@ -24,6 +102,7 @@ facade_surface_t *surface_alloc(facade_session_t *s) {
 			surf->face_idx = UINT32_MAX;
 			surf->id = 0; /* caller assigns */
 			surf->state = SURFACE_INIT;
+			sm_init(&surf->sm, &surface_sm_table[0][0], 6, SURFACE_EV_COUNT, surf);
 			return surf;
 		}
 	}
@@ -40,6 +119,7 @@ facade_surface_t *surface_alloc(facade_session_t *s) {
 	memset(surf, 0, sizeof(*surf));
 	surf->face_idx = UINT32_MAX;
 	surf->state = SURFACE_INIT;
+	sm_init(&surf->sm, &surface_sm_table[0][0], 6, SURFACE_EV_COUNT, surf);
 	return surf;
 }
 
@@ -254,6 +334,7 @@ int facaded_handle_register(facaded_t *m, int handle,
 	}
 
 	surf->state = SURFACE_WAITING_FACE;
+	sm_run(&surf->sm, SURFACE_EV_REGISTER);
 	log_debug("REGISTER: session %u surface %u blueprint='%s'",
 	          s->id, surf->id, surf->bp_name ? surf->bp_name : "(text)");
 
@@ -281,6 +362,7 @@ int facaded_handle_register(facaded_t *m, int handle,
 		surf->face_idx = (uint32_t)(f - m->faces);
 		surf->face_handle = f->face_handle;
 		surf->state = SURFACE_WAITING_READY;
+		sm_run(&surf->sm, SURFACE_EV_REGISTER);
 		f->ref_count++;
 		f->kill_deadline = 0;
 		log_info("REGISTER: session %u surface %u reusing FACE '%s' (ref_count=%u)",
@@ -324,10 +406,11 @@ int facaded_handle_quit(facaded_t *m, int handle) {
 
 			if (f->ref_count == 0 && f->face_pid > 0) {
 				log_info("QUIT: face pid=%d scheduled cleanup in 3s", f->face_pid);
-				f->kill_deadline = time(NULL) + 3;
+				f->kill_deadline = time(NULL) + 20;
 			}
 		}
 
+		sm_run(&surf->sm, SURFACE_EV_APP_QUIT);
 		surface_free(surf);
 	}
 
@@ -372,10 +455,11 @@ int facaded_handle_disconnect(facaded_t *m, int handle) {
 
 			if (f->ref_count == 0 && f->face_pid > 0) {
 				log_info("DISCONNECT: face pid=%d scheduled cleanup in 3s", f->face_pid);
-				f->kill_deadline = time(NULL) + 3;
+				f->kill_deadline = time(NULL) + 20;
 			}
 		}
 
+		sm_run(&surf->sm, SURFACE_EV_APP_QUIT);
 		surface_free(surf);
 	}
 
@@ -417,7 +501,7 @@ int facaded_handle_close_surface(facaded_t *m, int handle,
 
 		if (f->ref_count == 0 && f->face_pid > 0) {
 			log_info("CLOSE_SURFACE: face pid=%d scheduled cleanup in 3s", f->face_pid);
-			f->kill_deadline = time(NULL) + 3;
+			f->kill_deadline = time(NULL) + 20;
 		}
 	}
 

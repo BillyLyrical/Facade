@@ -353,10 +353,10 @@ int facaded_poll(facaded_t *m, int timeout_ms) {
 					msg_send(m->face_srv, f->face_handle, &ack);
 					if (f->ref_count > 0) f->ref_count--;
 					if (f->ref_count == 0 && f->face_pid > 0) {
-						f->kill_deadline = now + 3;
+						f->kill_deadline = now + 20;
 					}
 				}
-				surf->state = SURFACE_DEAD;
+				sm_run(&surf->sm, SURFACE_EV_TIMEOUT);
 			}
 		}
 	}

@@ -7,6 +7,7 @@
 #include "../com/ipc_client.h"
 #include "../com/ipc_server.h"
 #include "../com/message.h"
+#include "../com/sm.h"
 #include "../facaded/parse/opcodes.h"
 #include <poll.h>
 #include <pthread.h>
@@ -15,6 +16,28 @@
 #define FACE_MAX_BINDINGS 256
 #define FACE_VAR_HASH_SIZE 128
 #define FACE_SURFACE_HASH_SIZE 64
+
+/* --- Face state machine --- */
+
+enum {
+	FACE_SM_DEAD,           /* not connected or exited */
+	FACE_SM_WAITING,        /* FACE_HELLO sent, waiting for INIT */
+	FACE_SM_READY,          /* INIT received, sent FACE_READY */
+	FACE_SM_RENDERING,      /* NEW_SURFACE received, tree built */
+	FACE_SM_CLOSING,        /* received CMD_CLOSE, waiting for CLOSE_ACK */
+	FACE_SM_STATE_COUNT
+};
+
+enum {
+	FACE_SM_EV_INIT,        /* CMD_INIT from facaded */
+	FACE_SM_EV_NEW_SURFACE, /* CMD_NEW_SURFACE from facaded */
+	FACE_SM_EV_READY,       /* sent FACE_READY (internal) */
+	FACE_SM_EV_CLOSE,       /* CMD_CLOSE from facaded */
+	FACE_SM_EV_CLOSE_ACK,   /* CMD_CLOSE_ACK from facaded */
+	FACE_SM_EV_CONFIG,      /* CMD_CONFIG from facaded */
+	FACE_SM_EV_DISCONNECT,  /* facaded disconnected */
+	FACE_SM_EV_COUNT
+};
 
 struct face_binding {
 	char     var_name[64];
@@ -45,6 +68,9 @@ struct facade_face_client {
 	ipc_server_t *app_srv;
 	uint32_t      session_id;
 	char         *listen_uri;
+
+	/* State machine */
+	sm_t          sm;
 
 	/* Thread safety */
 	pthread_mutex_t send_lock;
@@ -99,6 +125,9 @@ void     face_var_hash_insert(face_surface_t *s, uint32_t binding_idx);
 /* Tree parser (face_tree.c) */
 int face_parse_tree(facade_face_conn_t *f, uint32_t surface_id,
                     const uint8_t *data, uint32_t len);
+
+/* State machine handlers (face_cmd.c) */
+extern const sm_transition_t face_sm_table[FACE_SM_STATE_COUNT][FACE_SM_EV_COUNT];
 
 /* Command channel (face_cmd.c) */
 int drain_cmd(facade_face_conn_t *f);

@@ -58,14 +58,14 @@ int facaded_handle_face_disconnect(facaded_t *m, int handle) {
 			if (surf->state == SURFACE_CLOSING) {
 				log_info("FACE_DISCONNECT: session %u surface %u app='%s' — CLOSING state, not respawning",
 				         s->id, surf->id, s->app_name);
-				surf->state = SURFACE_DEAD;
+				sm_run(&surf->sm, SURFACE_EV_FACE_DISCONNECT);
 				free(surf->switch_face_type);
 				surf->switch_face_type = NULL;
 			} else if (surf->state == SURFACE_RUNNING && crash_face_type) {
 				log_info("FACE_DISCONNECT: session %u surface %u app='%s' — respawning face '%s'",
 				         s->id, surf->id, s->app_name, crash_face_type);
 				surf->switch_face_type = strdup(crash_face_type);
-				surf->state = SURFACE_WAITING_FACE;
+				sm_run(&surf->sm, SURFACE_EV_FACE_DISCONNECT);
 				surf->face_idx = UINT32_MAX;
 				surf->face_handle = -1;
 				if (facade_spawn_face(m, s, surf) < 0) {
@@ -79,9 +79,7 @@ int facaded_handle_face_disconnect(facaded_t *m, int handle) {
 			} else {
 				log_info("FACE_DISCONNECT: session %u surface %u app='%s' — not running, marking dead",
 				         s->id, surf->id, s->app_name);
-			msg_buf_t msg = msg_begin(CMD_FACE_CRASHED, 0, 0);
-			msg_send(m->bind_srv, s->app_handle, &msg);
-			surf->state = SURFACE_DEAD;
+			sm_run(&surf->sm, SURFACE_EV_FACE_DISCONNECT);
 			}
 		}
 	}
@@ -133,6 +131,7 @@ int facaded_handle_face_hello(facaded_t *m, int handle,
 
 	surf->face_handle = handle;
 	surf->state = SURFACE_WAITING_READY;
+	sm_run(&surf->sm, SURFACE_EV_FACE_HELLO);
 
 	const char *face_type = surf->face_type ? surf->face_type : m->default_face;
 	facade_face_t *f = face_find(m, face_type);
@@ -198,6 +197,7 @@ int facaded_handle_face_ready(facaded_t *m, int handle,
 	}
 
 	surf->state = SURFACE_RUNNING;
+	sm_run(&surf->sm, SURFACE_EV_FACE_READY);
 
 	/* Find parent session */
 	facade_session_t *s = NULL;
@@ -254,6 +254,7 @@ int facaded_handle_face_close(facaded_t *m, int handle,
 
 	log_info("FACE_CLOSE: surface %u close requested, entering CLOSING state", surface_id);
 	surf->state = SURFACE_CLOSING;
+	sm_run(&surf->sm, SURFACE_EV_FACE_CLOSE);
 	surf->close_deadline = time(NULL) + 5; /* 5 second timeout for app decision */
 
 	/* Find parent session */

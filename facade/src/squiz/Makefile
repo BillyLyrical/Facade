@@ -1,6 +1,6 @@
 CC      ?= gcc
 CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2
-NNG_DIR ?= /home/masque/dev/nng
+NNG_DIR ?= /home/facade/dev/nng
 
 CFLAGS  += -I.. -I$(NNG_DIR)/include -DFACADE_LOG_FILE -D_DEFAULT_SOURCE
 LDFLAGS += -L../com -lipc -L$(NNG_DIR)/build -lnng -lpthread
