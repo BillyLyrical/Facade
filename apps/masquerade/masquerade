@@ -2,7 +2,7 @@
 # facaderade — start, stop, restart facaded with pid file management
 # Installed to ~/.facade/facaderade
 
-FACADE_HOME="${FACADE_HOME:-$HOME/.face}"
+FACADE_HOME="${FACADE_HOME:-$HOME/.facade}"
 PID_FILE="$FACADE_HOME/facaded.pid"
 LOG_FILE="$FACADE_HOME/log/facaded.log"
 BIN="${FACADE_BIN:-$HOME/bin/facaded}"

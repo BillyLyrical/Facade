@@ -106,7 +106,9 @@ static void on_close(uint16_t sid, void *ud) {
 	(void)ud;
 	VeneerSurface *surf = find_surface(sid);
 	if (!surf) return;
-	veneer_state = VENEER_NORMAL;
+	/* Don't change veneer_state here — the state machine tracks whether
+	 * the close was user-initiated (CLOSING) or broker-initiated (NORMAL).
+	 * Just destroy windows and clean up. */
 	log_info("veneer: surface %u close received, destroying windows", sid);
 
 	for (int i = 0; i < surf->window_count; i++) {
@@ -284,9 +286,14 @@ static void on_window_destroy(GtkWidget *window, gpointer user_data) {
 	if (!gtk_running) return;
 
 	if (face && surf->id && veneer_state == VENEER_NORMAL) {
+		/* Only send CMD_CLOSE if broker didn't already initiate close.
+		 * If on_close already fired (broker sent CMD_CLOSE), the face
+		 * library handles the protocol — don't send a duplicate. */
 		log_info("veneer: window destroyed, sending CLOSE for surface %u", surf->id);
 		facade_face_close(face, surf->id);
 		veneer_state = VENEER_CLOSING;
+	} else if (veneer_state == VENEER_CLOSING) {
+		log_debug("veneer: window destroyed, close already pending for surface %u", surf->id);
 	}
 }
 

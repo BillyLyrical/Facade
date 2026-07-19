@@ -1,20 +1,25 @@
 # Close Protocol — Window Exit Bug
 
-## Status: ORIGINAL BUGS FIXED, DEEPER ISSUE REMAINS
+## Status: SM INTEGRATED, SINGLE-WINDOW WORKS, ENV ISSUE REMAINS
 
-### Fixed (commit c538b32)
-
-The three original bugs are fixed:
+### Fixed
 
 1. **veneer `on_window_destroy` rebuilding guard removed** — now always sends CMD_CLOSE
-2. **facaded disconnect handler uses `kill_deadline = now + 3`** — no more immediate SIGTERM
-3. **`closing` flag reset in `on_close` and `on_close_ack`** — no more stuck flag
+2. **facaded disconnect handler uses `kill_deadline = now + 20`** — no more immediate SIGTERM
+3. **`closing` flag replaced with `veneer_state_t`** — VENEER_NORMAL/CLOSING/DEAD
+4. **`on_close` no longer resets state** — only destroys windows, state machine untouched
+5. **Generic SM module** (`sm.h/sm.c`) — table-driven, NULL handler = invalid transition
+6. **SM integrated into face, bind, facaded, veneer** — all transitions through sm_run()
+7. **fonzie missing `on_last_surface`** — added, window close now exits cleanly
+8. **kill_deadline changed from 3s to 20s** — face lingers after last surface
 
-### Remaining: implicit state tracking
+### Current issue
 
-Even with these fixes, the close protocol is fragile because state is tracked with
-bare flags and raw assignments, not a proper state machine. This makes race conditions
-hard to reason about and impossible to validate at compile time.
+Single window works. Double window (countdown2) has problems — likely a state machine
+ordering issue when two surfaces share one face.
+
+Running from my shell works. Running from user's terminal fails — possible environment
+difference. Needs investigation.
 
 ---
 
@@ -153,11 +158,16 @@ test runs.
 
 ## Files
 
-- `faces/veneer/main.c` — on_window_destroy, on_close, on_close_ack
-- `facade/src/facaded/session/session.c` — facaded_handle_disconnect
-- `facade/src/facaded/session/face_handlers.c` — facaded_handle_face_disconnect (respawn logic)
-- `facade/src/facaded/facaded.c` — poll loop, kill_deadline check
-- `facade/src/facaded/facaded.h` — surface_state_t, facade_face_t struct
-- `facade/src/face/face_internal.h` — face state (currently no enum)
-- `facade/src/face/face_cmd.c` — command dispatch
-- `apps/countdown/countdown.c` — on_last_surface handler
+- `facade/src/com/sm.h`, `sm.c` — generic state machine module
+- `faces/veneer/main.c` — veneer_state_t, on_window_destroy, on_close, on_close_ack
+- `facade/src/facaded/session/session.c` — surface SM table, sm_run in handlers
+- `facade/src/facaded/session/face_handlers.c` — face SM table, sm_run in handlers
+- `facade/src/facaded/session/face_swap.c` — kill_deadline instead of immediate SIGTERM
+- `facade/src/facaded/facaded.c` — timeout as SM event, 20s kill_deadline
+- `facade/src/facaded/facaded.h` — surface_event_t enum, sm_t field
+- `facade/src/face/face_internal.h` — face SM enums, sm_t field
+- `facade/src/face/face_cmd.c` — face SM table, sm_run in dispatch_cmd
+- `facade/src/bind/bind_internal.h` — bind SM enums, sm_t field
+- `facade/src/bind/bind_recv.c` — bind SM table, sm_run in dispatch
+- `apps/fonzie/main.c` — added missing on_last_surface handler
+- `apps/masquerade/masquerade` — fixed FACADE_HOME path

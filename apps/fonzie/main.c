@@ -918,6 +918,13 @@ static void on_face_crashed(facade_bind_t *b, void *ud) {
 	g_running = 0;
 }
 
+static void on_last_surface(facade_bind_t *b, uint16_t surface_id,
+                            uint32_t running, void *ud) {
+	(void)b; (void)running; (void)ud;
+	log_info("fonzie: LAST_SURFACE surface=%u running=%u", surface_id, running);
+	g_running = 0;
+}
+
 static void on_disconnected(facade_bind_t *b, void *ud) {
 	(void)b; (void)ud;
 	log_warn("fonzie: disconnected from facaded");
@@ -980,6 +987,7 @@ int main(int argc, char **argv) {
 	}
 
 	facade_bind_on_face_crashed(bind, on_face_crashed, NULL);
+	facade_bind_on_last_surface(bind, on_last_surface, NULL);
 	facade_bind_on_disconnected(bind, on_disconnected, NULL);
 	facade_bind_on_state(bind, on_state, NULL);
 
