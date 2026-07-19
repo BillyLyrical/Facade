@@ -105,6 +105,8 @@ static void on_done(uint16_t sid, void *ud) {
 static void on_close(uint16_t sid, void *ud) {
 	(void)ud;
 	VeneerSurface *surf = find_surface(sid);
+	log_info("veneer: on_close sid=%u surf=%p state=%d windows=%d",
+	         sid, (void*)surf, veneer_state, surf ? surf->window_count : -1);
 	if (!surf) return;
 	/* Don't change veneer_state here — the state machine tracks whether
 	 * the close was user-initiated (CLOSING) or broker-initiated (NORMAL).
@@ -282,6 +284,8 @@ static void on_window_destroy(GtkWidget *window, gpointer user_data) {
 	(void)window;
 	if (!surf) return;
 	surf->window_count--;
+	log_info("veneer: on_window_destroy sid=%u state=%d remaining_windows=%d gtk_running=%d",
+	         surf->id, veneer_state, surf->window_count, gtk_running);
 
 	if (!gtk_running) return;
 
@@ -300,7 +304,7 @@ static void on_window_destroy(GtkWidget *window, gpointer user_data) {
 static void on_close_ack(uint16_t sid, void *ud) {
 	(void)ud;
 	VeneerSurface *surf = find_surface(sid);
-	log_info("veneer: close ACK for surface %u, exiting", sid);
+	log_info("veneer: on_close_ack sid=%u state=%d", sid, veneer_state);
 
 	/* Clean up surface */
 	if (surf) {
@@ -332,7 +336,7 @@ static gboolean ipc_poll(gpointer data) {
 		/* ACK timeout fallback — exit after 5s even without ACK */
 		static int wait_count = 0;
 		if (++wait_count > 500) {
-			log_warn("veneer: close ACK timeout, forcing exit");
+			log_warn("veneer: close ACK timeout, forcing exit (wait=%d)", wait_count);
 			veneer_state = VENEER_DEAD;
 			gtk_main_quit();
 		}

@@ -78,8 +78,8 @@ following logs across multiple files.
 coordinates. You describe structure; the face determines layout.
 This is intentional but limiting for some use cases.
 
-**Single-threaded.** `libfacade-bind` is not thread-safe. Use from a
-single thread. Multi-threaded apps need external synchronisation.
+**Thread-safe.** `libfacade-bind` uses separate send/recv locks. Callbacks
+fire from `facade_bind_poll()` on the calling thread.
 
 **New tooling.** No IDE support, no visual designers, no existing
 ecosystem. You write blueprints in a text editor and run your app to
@@ -162,7 +162,7 @@ rendering. `heft` accepts "small" (0.8x) or "large" (1.2x).
 
 facade_bind_t *b = facade_bind_connect("unix:///home/user/.facade/sock/broker.sock");
 facade_bind_hello(b, "my-app", 0);
-facade_bind_register(b, "main.face", NULL);
+facade_bind_register(b, "main.face");
 ```
 
 The library manages two connections: one to facaded (for setup), one to the
@@ -409,10 +409,10 @@ anyway and the face exits. This prevents zombie processes when the app
 hangs.
 
 **Face reuse and kill deadlines.** When a surface closes and the face's
-ref_count drops to 0, facaded starts a 3-second kill deadline for the
+ref_count drops to 0, facaded starts a 20-second kill deadline for the
 face process. If a new surface is registered before the deadline fires,
 the face is reused — facaded clears the kill deadline. Apps that toggle
-blueprints (close surface + register new) within 3 seconds rely on this
+blueprints (close surface + register new) within 20 seconds rely on this
 behaviour. The face must not be killed mid-transition.
 
 ### Reloading a blueprint
@@ -582,9 +582,9 @@ for the bind API, wire format, and how to add new language bindings.
 
 ## Thread Safety
 
-`libfacade-bind` is not thread-safe. Use from a single thread. For
-multi-threaded apps, wrap the handle in a mutex or use separate handles
-per thread.
+`libfacade-bind` is thread-safe. Send functions can be called from any
+thread. Callbacks fire from `facade_bind_poll()` — stay on your main
+thread for callback processing.
 
 ## Debug Logs
 

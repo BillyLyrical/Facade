@@ -112,9 +112,10 @@ facade_face_conn_t *facade_face_connect(const char *facaded_uri, uint32_t sessio
 	pthread_mutex_init(&f->send_lock, NULL);
 	pthread_mutex_init(&f->recv_lock, NULL);
 
-	/* Initialize state machine */
-	sm_init(&f->sm, &face_sm_table[0][0],
-	        FACE_SM_STATE_COUNT, FACE_SM_EV_COUNT, f);
+	/* Initialize state machine — start at WAITING since connection is established */
+	sm_init_at(&f->sm, &face_sm_table[0][0],
+	           FACE_SM_STATE_COUNT, FACE_SM_EV_COUNT, f, FACE_SM_WAITING);
+	sm_set_names(&f->sm, face_state_names, face_event_names);
 
 	for (uint32_t i = 0; i < FACE_SURFACE_HASH_SIZE; i++)
 		f->surface_hash[i] = NULL;

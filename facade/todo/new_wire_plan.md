@@ -53,7 +53,7 @@ Set          First   Last    Count
 System       0x00    0x02      3
 Cross-app    0x03    0x06      4
 OK           0x10    0x1A     11
-Face         0x20    0x25      6
+Face         0x20    0x27      8
 Surface      0x30    0x36      7
 Var          0x40    0x43      4
 Admin        0x44    0x56     19
@@ -62,8 +62,8 @@ Config       0x60    0x60      1
 State        0x61    0x6B     11
 Blueprint    0x70    0x71      2
 ──────────────────────────────────
-Total                     70
-CMD_COUNT = 0x72 (114)
+Total                     72
+CMD_COUNT = 0x73 (115)
 ```
 
 ### System (0x00–0x02)
@@ -99,7 +99,7 @@ CMD_COUNT = 0x72 (114)
 | 0x19 | ERROR_PARSE | Broker→App | Blueprint parse error |
 | 0x1A | ERROR_SPAWN | Broker→App | Face spawn failed |
 
-### Face (0x20–0x25)
+### Face (0x20–0x27)
 
 | Cmd | Name | Dir | Ack |
 |-----|------|-----|-----|
@@ -109,6 +109,8 @@ CMD_COUNT = 0x72 (114)
 | 0x23 | FACE_VAR | Face→Broker | — |
 | 0x24 | FACE_LOG | Face→Broker | — |
 | 0x25 | FACE_CRASHED | Face→Broker | — |
+| 0x26 | CAPTURE_REQUEST | App→Face | CAPTURE_IMAGE |
+| 0x27 | CAPTURE_IMAGE | Face→App | — |
 
 ### Surface (0x30–0x36)
 
@@ -222,7 +224,7 @@ handlers[cmd](m, handle, session_id, surface_id, payload, payload_len);
 |-------|------|--------|
 | 1 | Wire protocol: 4-byte header, flat commands | ✅ DONE |
 | 2 | Surface close lifecycle (three-body) | ✅ DONE |
-| 3 | Inter-app communication (facaded relay) | ✅ DONE |
+| 3 | Inter-app communication (facaded relay) | 🔄 IN PROGRESS |
 | 4 | Remote transport (QUIC, Dexterity) | future |
 | 5 | SubSurface widget (embedded sessions) | future |
 | 6 | Sasquatch integration (multi-user) | future |

@@ -127,12 +127,33 @@ static int bind_sm_on_disconnect(void *ctx, uint8_t event) {
 
 /* --- State machine table --- */
 
+const char *bind_state_names[BIND_SM_STATE_COUNT] = {
+	[BIND_SM_DEAD]          = "DEAD",
+	[BIND_SM_WAITING_HELLO] = "WAITING_HELLO",
+	[BIND_SM_WAITING_READY] = "WAITING_READY",
+	[BIND_SM_RUNNING]       = "RUNNING",
+	[BIND_SM_CRASHED]       = "CRASHED",
+};
+
+const char *bind_event_names[BIND_SM_EV_COUNT] = {
+	[BIND_SM_EV_OK_HELLO]      = "OK_HELLO",
+	[BIND_SM_EV_OK_SURFACE]    = "OK_SURFACE",
+	[BIND_SM_EV_FACE_CRASHED]  = "FACE_CRASHED",
+	[BIND_SM_EV_LAST_SURFACE]  = "LAST_SURFACE",
+	[BIND_SM_EV_DISCONNECT]    = "DISCONNECT",
+};
+
 const sm_transition_t bind_sm_table[BIND_SM_STATE_COUNT][BIND_SM_EV_COUNT] = {
 	[BIND_SM_DEAD] = {
+		[BIND_SM_EV_DISCONNECT] = { bind_sm_on_disconnect, BIND_SM_DEAD },
+	},
+	[BIND_SM_WAITING_HELLO] = {
 		[BIND_SM_EV_OK_HELLO] = { bind_sm_on_ok_hello, BIND_SM_WAITING_READY },
+		[BIND_SM_EV_DISCONNECT] = { bind_sm_on_disconnect, BIND_SM_DEAD },
 	},
 	[BIND_SM_WAITING_READY] = {
 		[BIND_SM_EV_OK_SURFACE] = { bind_sm_on_ok_surface, BIND_SM_RUNNING },
+		[BIND_SM_EV_DISCONNECT] = { bind_sm_on_disconnect, BIND_SM_DEAD },
 	},
 	[BIND_SM_RUNNING] = {
 		[BIND_SM_EV_FACE_CRASHED] = { bind_sm_on_crashed, BIND_SM_CRASHED },

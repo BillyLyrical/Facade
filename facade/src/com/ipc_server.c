@@ -2,6 +2,7 @@
 #include "socket.h"
 #include "../log.h"
 
+#include <poll.h>
 #include <errno.h>
 #include <pthread.h>
 #include <stdio.h>
@@ -213,6 +214,21 @@ ipc_server_t *ipc_server_init(const char *path, int flags)
 		event_pipe_close(&srv->event_pipe);
 		free(srv);
 		return NULL;
+	}
+
+	/* Probe: confirm listener is accepting before returning.
+	 * Use pair1 poly (same type as server) to avoid pipe tracking issues. */
+	for (int i = 0; i < 50; i++) {
+		nng_socket probe;
+		rv = nng_pair1_open_poly(&probe);
+		if (rv != 0) break;
+		rv = nng_dial(probe, srv->url, NULL, NNG_FLAG_NONBLOCK);
+		if (rv == 0) {
+			nng_socket_close(probe);
+			break;
+		}
+		nng_socket_close(probe);
+		poll(NULL, 0, 10);
 	}
 
 	srv->running = 1;

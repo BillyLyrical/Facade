@@ -513,7 +513,7 @@ static int handle_reload_blueprint(facaded_t *m, int handle,
 
 		for (uint32_t j = 0; j < s->surface_count; j++) {
 			facade_surface_t *surf = &s->surfaces[j];
-			if (surf->state != SURFACE_RUNNING) continue;
+			if (sm_state(&surf->sm) != SURFACE_RUNNING) continue;
 			if (!surf->face_type) continue;
 
 			if (app_filter && s->app_identity &&

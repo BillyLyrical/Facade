@@ -344,7 +344,7 @@ int facaded_poll(facaded_t *m, int timeout_ms) {
 		facade_session_t *s = &m->sessions[i];
 		for (uint32_t j = 0; j < s->surface_count; j++) {
 			facade_surface_t *surf = &s->surfaces[j];
-			if (surf->state == SURFACE_CLOSING &&
+			if (sm_state(&surf->sm) == SURFACE_CLOSING &&
 			    surf->close_deadline > 0 && now >= surf->close_deadline) {
 				log_warn("CLOSE_TIMEOUT: surface %u CLOSING too long, sending CLOSE_ACK", surf->id);
 				if (surf->face_idx != UINT32_MAX && surf->face_idx < m->face_count) {

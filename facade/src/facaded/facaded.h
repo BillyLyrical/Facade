@@ -47,7 +47,6 @@ typedef surface_state_t session_state_t;
 typedef struct facade_surface facade_surface_t;
 struct facade_surface {
 	uint32_t        id;             /* surface id (wire protocol key) */
-	surface_state_t state;
 
 	/* State machine */
 	sm_t            sm;
@@ -152,5 +151,7 @@ int        facaded_face_fd(const facaded_t *m);
 
 /* State machine table (session.c) */
 extern const sm_transition_t surface_sm_table[6][SURFACE_EV_COUNT];
+extern const char *surface_state_names[];
+extern const char *surface_event_names[];
 
 #endif /* FACADED_H */

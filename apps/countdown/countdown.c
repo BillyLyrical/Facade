@@ -84,7 +84,7 @@ static void push_display(void) {
 static void reload_blueprint(void) {
 	if (!bind || !g_facade_home) return;
 
-	const char *bp_file = g_two_window ? "countdown2.blueprint" : "countdown.blueprint";
+	const char *bp_file = g_two_window ? "countdown2.face" : "countdown.face";
 	char bp_path[512];
 	snprintf(bp_path, sizeof(bp_path), "%s/apps/countdown/%s", g_facade_home, bp_file);
 
@@ -150,6 +150,7 @@ static void on_signal(facade_bind_t *b, uint16_t surface_id, const char *name,
 
 static void on_face_crashed(facade_bind_t *b, void *ud) {
 	(void)b; (void)ud;
+	log_info("countdown: FACE_CRASHED reloading=%d surface_count=%d", g_reloading, g_surface_count);
 	if (g_reloading) {
 		log_info("countdown: face disconnected during reload, ignoring");
 		return;
@@ -161,6 +162,8 @@ static void on_face_crashed(facade_bind_t *b, void *ud) {
 static void on_last_surface(facade_bind_t *b, uint16_t surface_id,
                             uint32_t running, void *ud) {
 	(void)b; (void)running; (void)ud;
+	log_info("countdown: LAST_SURFACE sid=%u running=%u surface_count=%d reloading=%d",
+	         surface_id, running, g_surface_count, g_reloading);
 	if (!has_surface(surface_id)) {
 		log_info("countdown: LAST_SURFACE for unknown surface %u, ignoring", surface_id);
 		return;
@@ -178,7 +181,7 @@ static void on_last_surface(facade_bind_t *b, uint16_t surface_id,
 
 static void on_disconnected(facade_bind_t *b, void *ud) {
 	(void)b; (void)ud;
-	log_error("countdown: disconnected");
+	log_info("countdown: DISCONNECTED");
 	g_running = 0;
 }
 
@@ -238,7 +241,7 @@ int main(int argc, char **argv) {
 	}
 
 	char bp_path[512];
-	const char *bp_file = g_two_window ? "countdown2.blueprint" : "countdown.blueprint";
+	const char *bp_file = g_two_window ? "countdown2.face" : "countdown.face";
 	bp_path_for_app(bp_path, sizeof(bp_path), mh, bp_file);
 
 	char *bp_text = read_file(bp_path);
@@ -263,9 +266,11 @@ int main(int argc, char **argv) {
 	while (g_running) {
 		int prc = facade_bind_poll(bind, 100);
 		if (prc < 0) {
-			log_error("poll error: %s", facade_bind_error_string(prc));
+			log_error("countdown: poll error %d: %s", prc, facade_bind_error_string(prc));
 			break;
 		}
+		if (prc > 0)
+			log_info("countdown: poll rc=%d surface_count=%d", prc, g_surface_count);
 
 		if (g_surface_count == 0) {
 			uint16_t sid = facade_bind_surface_id(bind);

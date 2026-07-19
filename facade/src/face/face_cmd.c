@@ -119,12 +119,33 @@ static int face_sm_on_ready(void *ctx, uint8_t event) {
 
 /* --- State machine table --- */
 
+const char *face_state_names[FACE_SM_STATE_COUNT] = {
+	[FACE_SM_DEAD]      = "DEAD",
+	[FACE_SM_WAITING]   = "WAITING",
+	[FACE_SM_READY]     = "READY",
+	[FACE_SM_RENDERING] = "RENDERING",
+	[FACE_SM_CLOSING]   = "CLOSING",
+};
+
+const char *face_event_names[FACE_SM_EV_COUNT] = {
+	[FACE_SM_EV_INIT]        = "INIT",
+	[FACE_SM_EV_NEW_SURFACE] = "NEW_SURFACE",
+	[FACE_SM_EV_READY]       = "READY",
+	[FACE_SM_EV_CLOSE]       = "CLOSE",
+	[FACE_SM_EV_CLOSE_ACK]   = "CLOSE_ACK",
+	[FACE_SM_EV_CONFIG]      = "CONFIG",
+	[FACE_SM_EV_DISCONNECT]  = "DISCONNECT",
+};
+
 const sm_transition_t face_sm_table[FACE_SM_STATE_COUNT][FACE_SM_EV_COUNT] = {
 	[FACE_SM_DEAD] = {
 		[FACE_SM_EV_INIT]     = { face_sm_on_init,     FACE_SM_WAITING },
 	},
 	[FACE_SM_WAITING] = {
-		[FACE_SM_EV_READY]    = { face_sm_on_ready,    FACE_SM_READY },
+		[FACE_SM_EV_READY]       = { face_sm_on_ready,       FACE_SM_READY },
+		[FACE_SM_EV_NEW_SURFACE] = { face_sm_on_new_surface, FACE_SM_RENDERING },
+		[FACE_SM_EV_CLOSE]       = { face_sm_on_close,       FACE_SM_CLOSING },
+		[FACE_SM_EV_DISCONNECT]  = { face_sm_on_disconnect,  FACE_SM_DEAD },
 	},
 	[FACE_SM_READY] = {
 		[FACE_SM_EV_NEW_SURFACE] = { face_sm_on_new_surface, FACE_SM_RENDERING },
@@ -135,8 +156,9 @@ const sm_transition_t face_sm_table[FACE_SM_STATE_COUNT][FACE_SM_EV_COUNT] = {
 		[FACE_SM_EV_DISCONNECT] = { face_sm_on_disconnect, FACE_SM_DEAD },
 	},
 	[FACE_SM_CLOSING] = {
-		[FACE_SM_EV_CLOSE_ACK] = { face_sm_on_close_ack, FACE_SM_DEAD },
-		[FACE_SM_EV_DISCONNECT] = { face_sm_on_disconnect, FACE_SM_DEAD },
+		[FACE_SM_EV_CLOSE_ACK]   = { face_sm_on_close_ack, FACE_SM_DEAD },
+		[FACE_SM_EV_NEW_SURFACE] = { face_sm_on_new_surface, FACE_SM_RENDERING },
+		[FACE_SM_EV_DISCONNECT]  = { face_sm_on_disconnect, FACE_SM_DEAD },
 	},
 };
 
@@ -301,6 +323,10 @@ static void dispatch_cmd(facade_face_conn_t *f, uint8_t cmd,
                          uint32_t surface_id, const uint8_t *payload,
                          uint16_t payload_len) {
 	switch (cmd) {
+	case CMD_INIT:
+		sm_run(&f->sm, FACE_SM_EV_INIT);
+		break;
+
 	case CMD_NEW_SURFACE:
 		/* Do work first, then transition SM */
 		dispatch_surface(f, cmd, surface_id, payload, payload_len);
@@ -368,7 +394,7 @@ int drain_cmd(facade_face_conn_t *f) {
 		if (!evt) break;
 
 		if (evt->type == IPC_EVENT_DISCONNECT) {
-			log_warn("face: disconnected from FACADED");
+			log_warn("face: disconnected from FACADED, sm_state=%d", sm_state(&f->sm));
 			sm_run(&f->sm, FACE_SM_EV_DISCONNECT);
 			ipc_event_free(evt);
 			return -1;

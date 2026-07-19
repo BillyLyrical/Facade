@@ -49,19 +49,19 @@ int facaded_handle_face_disconnect(facaded_t *m, int handle) {
 
 		for (uint32_t j = 0; j < s->surface_count; j++) {
 			facade_surface_t *surf = &s->surfaces[j];
-			if (surf->state == SURFACE_DEAD) continue;
+			if (sm_state(&surf->sm) == SURFACE_DEAD) continue;
 			if (surf->face_idx != crash_face_idx) continue;
 
 			log_info("FACE_DISCONNECT: session %u surface %u app='%s' state=%d",
-			         s->id, surf->id, s->app_name, surf->state);
+			         s->id, surf->id, s->app_name, sm_state(&surf->sm));
 
-			if (surf->state == SURFACE_CLOSING) {
+			if (sm_state(&surf->sm) == SURFACE_CLOSING) {
 				log_info("FACE_DISCONNECT: session %u surface %u app='%s' — CLOSING state, not respawning",
 				         s->id, surf->id, s->app_name);
 				sm_run(&surf->sm, SURFACE_EV_FACE_DISCONNECT);
 				free(surf->switch_face_type);
 				surf->switch_face_type = NULL;
-			} else if (surf->state == SURFACE_RUNNING && crash_face_type) {
+			} else if (sm_state(&surf->sm) == SURFACE_RUNNING && crash_face_type) {
 				log_info("FACE_DISCONNECT: session %u surface %u app='%s' — respawning face '%s'",
 				         s->id, surf->id, s->app_name, crash_face_type);
 				surf->switch_face_type = strdup(crash_face_type);
@@ -72,7 +72,7 @@ int facaded_handle_face_disconnect(facaded_t *m, int handle) {
 					log_error("FACE_DISCONNECT: respawn failed for session %u surface %u", s->id, surf->id);
 				msg_buf_t msg = msg_begin(CMD_FACE_CRASHED, 0, 0);
 				msg_send(m->bind_srv, s->app_handle, &msg);
-				surf->state = SURFACE_DEAD;
+				sm_run(&surf->sm, SURFACE_EV_FACE_DISCONNECT);
 				free(surf->switch_face_type);
 				surf->switch_face_type = NULL;
 				}
@@ -117,7 +117,7 @@ int facaded_handle_face_hello(facaded_t *m, int handle,
 	/* Find the surface waiting for this face */
 	facade_surface_t *surf = NULL;
 	for (uint32_t i = 0; i < s->surface_count; i++) {
-		if (s->surfaces[i].state == SURFACE_WAITING_FACE) {
+		if (sm_state(&s->surfaces[i].sm) == SURFACE_WAITING_FACE) {
 			surf = &s->surfaces[i];
 			break;
 		}
@@ -130,7 +130,6 @@ int facaded_handle_face_hello(facaded_t *m, int handle,
 	}
 
 	surf->face_handle = handle;
-	surf->state = SURFACE_WAITING_READY;
 	sm_run(&surf->sm, SURFACE_EV_FACE_HELLO);
 
 	const char *face_type = surf->face_type ? surf->face_type : m->default_face;
@@ -191,12 +190,11 @@ int facaded_handle_face_ready(facaded_t *m, int handle,
 		return -1;
 	}
 
-	if (surf->state != SURFACE_WAITING_READY) {
-		log_warn("FACE_READY: surface %u not waiting (state=%d)", surface_id, surf->state);
+	if (sm_state(&surf->sm) != SURFACE_WAITING_READY) {
+		log_warn("FACE_READY: surface %u not waiting (state=%d)", surface_id, sm_state(&surf->sm));
 		return -1;
 	}
 
-	surf->state = SURFACE_RUNNING;
 	sm_run(&surf->sm, SURFACE_EV_FACE_READY);
 
 	/* Find parent session */
@@ -253,7 +251,6 @@ int facaded_handle_face_close(facaded_t *m, int handle,
 	}
 
 	log_info("FACE_CLOSE: surface %u close requested, entering CLOSING state", surface_id);
-	surf->state = SURFACE_CLOSING;
 	sm_run(&surf->sm, SURFACE_EV_FACE_CLOSE);
 	surf->close_deadline = time(NULL) + 5; /* 5 second timeout for app decision */
 
@@ -273,15 +270,15 @@ int facaded_handle_face_close(facaded_t *m, int handle,
 		log_warn("FACE_CLOSE: no session for surface %u, sending ACK anyway", surface_id);
 		msg_buf_t ack = msg_begin(CMD_CLOSE_ACK, 0, (uint8_t)surface_id);
 		msg_send(m->face_srv, handle, &ack);
-		surf->state = SURFACE_DEAD;
+		sm_set_state(&surf->sm, SURFACE_DEAD);
 		return 0;
 	}
 
 	/* Count running surfaces for this session */
 	uint32_t running = 0;
 	for (uint32_t i = 0; i < s->surface_count; i++) {
-		if (s->surfaces[i].state == SURFACE_RUNNING ||
-		    s->surfaces[i].state == SURFACE_CLOSING)
+		if (sm_state(&s->surfaces[i].sm) == SURFACE_RUNNING ||
+		    sm_state(&s->surfaces[i].sm) == SURFACE_CLOSING)
 			running++;
 	}
 

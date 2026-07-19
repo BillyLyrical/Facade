@@ -128,6 +128,8 @@ int face_parse_tree(facade_face_conn_t *f, uint32_t surface_id,
 
 /* State machine handlers (face_cmd.c) */
 extern const sm_transition_t face_sm_table[FACE_SM_STATE_COUNT][FACE_SM_EV_COUNT];
+extern const char *face_state_names[FACE_SM_STATE_COUNT];
+extern const char *face_event_names[FACE_SM_EV_COUNT];
 
 /* Command channel (face_cmd.c) */
 int drain_cmd(facade_face_conn_t *f);

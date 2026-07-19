@@ -4,6 +4,15 @@ App[
         width(400)
         height(250)
         Box[
+            orientation("vertical")
+            Title[
+                text(Var[bind("count") default("100")])
+                size(72)
+                font("mono")
+                style("bold")
+                align("center")
+            ]
+            Separator[]
             Box[
                 orientation("horizontal")
                 Button[ text("Start") onclick("start") ]

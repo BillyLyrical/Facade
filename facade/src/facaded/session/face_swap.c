@@ -22,7 +22,7 @@ int session_switch_face(facaded_t *m, const char *new_face_type) {
 
 		for (uint32_t j = 0; j < s->surface_count; j++) {
 			facade_surface_t *surf = &s->surfaces[j];
-			if (surf->state != SURFACE_RUNNING) continue;
+			if (sm_state(&surf->sm) != SURFACE_RUNNING) continue;
 			if (!surf->face_type) continue;
 			if (strcmp(surf->face_type, new_face_type) == 0) continue;
 

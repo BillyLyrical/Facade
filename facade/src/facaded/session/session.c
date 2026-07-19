@@ -66,6 +66,26 @@ static int surf_sm_on_face_disconnect(void *ctx, uint8_t event) {
 
 /* --- Surface SM table --- */
 
+const char *surface_state_names[] = {
+	[SURFACE_INIT]          = "INIT",
+	[SURFACE_WAITING_FACE]  = "WAITING_FACE",
+	[SURFACE_WAITING_READY] = "WAITING_READY",
+	[SURFACE_RUNNING]       = "RUNNING",
+	[SURFACE_CLOSING]       = "CLOSING",
+	[SURFACE_DEAD]          = "DEAD",
+};
+
+const char *surface_event_names[] = {
+	[SURFACE_EV_REGISTER]        = "REGISTER",
+	[SURFACE_EV_FACE_HELLO]      = "FACE_HELLO",
+	[SURFACE_EV_FACE_READY]      = "FACE_READY",
+	[SURFACE_EV_FACE_CLOSE]      = "FACE_CLOSE",
+	[SURFACE_EV_APP_QUIT]        = "APP_QUIT",
+	[SURFACE_EV_APP_REGISTER]    = "APP_REGISTER",
+	[SURFACE_EV_TIMEOUT]         = "TIMEOUT",
+	[SURFACE_EV_FACE_DISCONNECT] = "FACE_DISCONNECT",
+};
+
 const sm_transition_t surface_sm_table[6][SURFACE_EV_COUNT] = {
 	[SURFACE_INIT] = {
 		[SURFACE_EV_REGISTER] = { surf_sm_on_register, SURFACE_WAITING_FACE },
@@ -96,13 +116,13 @@ const sm_transition_t surface_sm_table[6][SURFACE_EV_COUNT] = {
 facade_surface_t *surface_alloc(facade_session_t *s) {
 	/* Reuse dead slot if available */
 	for (uint32_t i = 0; i < s->surface_count; i++) {
-		if (s->surfaces[i].state == SURFACE_DEAD) {
+		if (sm_state(&s->surfaces[i].sm) == SURFACE_DEAD) {
 			facade_surface_t *surf = &s->surfaces[i];
 			memset(surf, 0, sizeof(*surf));
 			surf->face_idx = UINT32_MAX;
 			surf->id = 0; /* caller assigns */
-			surf->state = SURFACE_INIT;
-			sm_init(&surf->sm, &surface_sm_table[0][0], 6, SURFACE_EV_COUNT, surf);
+			sm_init_at(&surf->sm, &surface_sm_table[0][0], 6, SURFACE_EV_COUNT, surf, SURFACE_INIT);
+			sm_set_names(&surf->sm, surface_state_names, surface_event_names);
 			return surf;
 		}
 	}
@@ -118,8 +138,8 @@ facade_surface_t *surface_alloc(facade_session_t *s) {
 	facade_surface_t *surf = &s->surfaces[s->surface_count++];
 	memset(surf, 0, sizeof(*surf));
 	surf->face_idx = UINT32_MAX;
-	surf->state = SURFACE_INIT;
-	sm_init(&surf->sm, &surface_sm_table[0][0], 6, SURFACE_EV_COUNT, surf);
+	sm_init_at(&surf->sm, &surface_sm_table[0][0], 6, SURFACE_EV_COUNT, surf, SURFACE_INIT);
+	sm_set_names(&surf->sm, surface_state_names, surface_event_names);
 	return surf;
 }
 
@@ -129,7 +149,7 @@ facade_surface_t *surface_find_by_id(facaded_t *m, uint32_t surface_id) {
 		if (s->surfaces) {
 			for (uint32_t j = 0; j < s->surface_count; j++) {
 				if (s->surfaces[j].id == surface_id &&
-				    s->surfaces[j].state != SURFACE_DEAD)
+				    sm_state(&s->surfaces[j].sm) != SURFACE_DEAD)
 					return &s->surfaces[j];
 			}
 		}
@@ -140,7 +160,7 @@ facade_surface_t *surface_find_by_id(facaded_t *m, uint32_t surface_id) {
 facade_surface_t *surface_find_by_session(facade_session_t *s, uint32_t surface_id) {
 	for (uint32_t i = 0; i < s->surface_count; i++) {
 		if (s->surfaces[i].id == surface_id &&
-		    s->surfaces[i].state != SURFACE_DEAD)
+		    sm_state(&s->surfaces[i].sm) != SURFACE_DEAD)
 			return &s->surfaces[i];
 	}
 	return NULL;
@@ -153,7 +173,7 @@ void surface_free(facade_surface_t *surf) {
 	free(surf->bp_path);
 	free(surf->switch_face_type);
 	memset(surf, 0, sizeof(*surf));
-	surf->state = SURFACE_DEAD;
+	sm_set_state(&surf->sm, SURFACE_DEAD);
 	surf->face_idx = UINT32_MAX;
 }
 
@@ -333,7 +353,6 @@ int facaded_handle_register(facaded_t *m, int handle,
 		free((char *)bp);
 	}
 
-	surf->state = SURFACE_WAITING_FACE;
 	sm_run(&surf->sm, SURFACE_EV_REGISTER);
 	log_debug("REGISTER: session %u surface %u blueprint='%s'",
 	          s->id, surf->id, surf->bp_name ? surf->bp_name : "(text)");
@@ -361,8 +380,9 @@ int facaded_handle_register(facaded_t *m, int handle,
 		facade_face_t *f = face_find(m, face_type);
 		surf->face_idx = (uint32_t)(f - m->faces);
 		surf->face_handle = f->face_handle;
-		surf->state = SURFACE_WAITING_READY;
-		sm_run(&surf->sm, SURFACE_EV_REGISTER);
+		/* Skip to WAITING_READY — face already exists, no spawn needed.
+		 * SM doesn't model this shortcut; direct set is intentional. */
+		sm_set_state(&surf->sm, SURFACE_WAITING_READY);
 		f->ref_count++;
 		f->kill_deadline = 0;
 		log_info("REGISTER: session %u surface %u reusing FACE '%s' (ref_count=%u)",
@@ -386,12 +406,12 @@ int facaded_handle_quit(facaded_t *m, int handle) {
 	/* Close all surfaces */
 	for (uint32_t i = 0; i < s->surface_count; i++) {
 		facade_surface_t *surf = &s->surfaces[i];
-		if (surf->state == SURFACE_DEAD) continue;
+		if (sm_state(&surf->sm) == SURFACE_DEAD) continue;
 
 		if (surf->face_idx != UINT32_MAX && surf->face_idx < m->face_count) {
 			facade_face_t *f = &m->faces[surf->face_idx];
 
-			if (surf->state == SURFACE_CLOSING) {
+			if (sm_state(&surf->sm) == SURFACE_CLOSING) {
 				/* App responded QUIT to LAST_SURFACE — send CLOSE_ACK to face */
 				msg_buf_t ack = msg_begin(CMD_CLOSE_ACK, 0, (uint8_t)surf->id);
 				msg_send(m->face_srv, f->face_handle, &ack);
@@ -431,7 +451,7 @@ int facaded_handle_disconnect(facaded_t *m, int handle) {
 	/* Close all surfaces */
 	for (uint32_t i = 0; i < s->surface_count; i++) {
 		facade_surface_t *surf = &s->surfaces[i];
-		if (surf->state == SURFACE_DEAD) {
+		if (sm_state(&surf->sm) == SURFACE_DEAD) {
 			log_debug("DISCONNECT: session %u surface %u already DEAD, skipping", s->id, surf->id);
 			continue;
 		}
@@ -439,7 +459,7 @@ int facaded_handle_disconnect(facaded_t *m, int handle) {
 		if (surf->face_idx != UINT32_MAX && surf->face_idx < m->face_count) {
 			facade_face_t *f = &m->faces[surf->face_idx];
 
-			if (surf->state == SURFACE_CLOSING) {
+			if (sm_state(&surf->sm) == SURFACE_CLOSING) {
 				/* App disconnected during CLOSING — send CLOSE_ACK to face */
 				msg_buf_t ack = msg_begin(CMD_CLOSE_ACK, 0, (uint8_t)surf->id);
 				msg_send(m->face_srv, f->face_handle, &ack);

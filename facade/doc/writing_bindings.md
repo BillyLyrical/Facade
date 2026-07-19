@@ -55,12 +55,11 @@ int            facade_bind_fd(const facade_bind_t *b);
 
 ```c
 int facade_bind_hello(facade_bind_t *b, const char *app_name, int is_admin);
-int facade_bind_register(facade_bind_t *b, const char *bp_name_or_text,
-                         const char *face_pref);
+int facade_bind_register(facade_bind_t *b, const char *bp_name_or_text);
 ```
 
 - `facade_bind_hello()`: Identify the app. Must be called first.
-- `facade_bind_register()`: Register a blueprint (text or DB name) and optional face preference.
+- `facade_bind_register()`: Register a blueprint (text or DB name).
 - After register, the library waits for facaded to spawn a FACE and send the tree.
 
 ### Callbacks
@@ -81,7 +80,7 @@ facade_bind_on_disconnected(b, on_disconnect_fn, ud);
 #### Signal Callback
 
 ```c
-void on_signal(facade_bind_t *b, const char *name,
+void on_signal(facade_bind_t *b, uint16_t surface_id, const char *name,
                uint8_t type, const void *val,
                uint16_t val_len, void *ud);
 ```
@@ -91,7 +90,7 @@ Called when the FACE sends a signal (e.g., button click). The `name` is the sign
 #### Var Callback
 
 ```c
-void on_var(facade_bind_t *b, const char *name,
+void on_var(facade_bind_t *b, uint16_t surface_id, const char *name,
             uint8_t type, const void *val,
             uint16_t val_len, void *ud);
 ```
@@ -226,7 +225,7 @@ fprintf(stderr, "Error: %s\n", err);
 #include <stdio.h>
 #include <unistd.h>
 
-void on_signal(facade_bind_t *b, const char *name,
+void on_signal(facade_bind_t *b, uint16_t surface_id, const char *name,
                uint8_t type, const void *val,
                uint16_t val_len, void *ud) {
     printf("Signal: %s\n", name);
@@ -241,7 +240,7 @@ int main(void) {
     facade_bind_on_signal(b, "quit", on_signal, NULL);
 
     facade_bind_hello(b, "my-app", 0);
-    facade_bind_register(b, "main.face", "rapture");
+    facade_bind_register(b, "main.face");
 
     while (1) {
         int rc = facade_bind_poll(b, 100);
@@ -255,7 +254,9 @@ int main(void) {
 
 ## Thread Safety
 
-`libfacade-bind` is **not** thread-safe. Use from a single thread only. For multi-threaded apps, use a mutex around the `facade_bind_t` handle, or use separate handles per thread.
+`libfacade-bind` is **thread-safe**. Send functions can be called from any
+thread. Callbacks fire from `facade_bind_poll()` — stay on your main
+thread for callback processing.
 
 ## Building
 

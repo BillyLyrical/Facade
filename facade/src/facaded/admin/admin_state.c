@@ -250,7 +250,7 @@ static void handle_state_sessions(facaded_t *m, int handle) {
 		/* Count active surfaces */
 		uint8_t active = 0;
 		for (uint32_t j = 0; j < s->surface_count; j++) {
-			if (s->surfaces[j].state != SURFACE_DEAD)
+			if (sm_state(&s->surfaces[j].sm) != SURFACE_DEAD)
 				active++;
 		}
 		msg_append_u8(&reply, active);

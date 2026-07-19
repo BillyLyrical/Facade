@@ -262,9 +262,10 @@ facade_bind_t *facade_bind_connect(const char *facaded_uri) {
 
 	b->state = BIND_CONNECTING;
 
-	/* Initialize state machine */
-	sm_init(&b->sm, &bind_sm_table[0][0],
-	        BIND_SM_STATE_COUNT, BIND_SM_EV_COUNT, b);
+	/* Initialize state machine — start at WAITING_HELLO since we send HELLO immediately */
+	sm_init_at(&b->sm, &bind_sm_table[0][0],
+	           BIND_SM_STATE_COUNT, BIND_SM_EV_COUNT, b, BIND_SM_WAITING_HELLO);
+	sm_set_names(&b->sm, bind_state_names, bind_event_names);
 
 	log_info("bind: connected to %s", facaded_uri);
 	return b;

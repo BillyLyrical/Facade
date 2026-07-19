@@ -127,14 +127,23 @@ RUNNING
 DEAD
 ```
 
-### Face implicit state (no enum)
+### Face state machine (face_internal.h)
 
-The face has no state enum. It tracks state through:
+Table-driven via `sm_t sm` field. States: DEAD → WAITING → READY → RENDERING → CLOSING.
+Events: INIT, NEW_SURFACE, READY, CLOSE, CLOSE_ACK, CONFIG, DISCONNECT.
 
-- `tree_received` (face_internal.h:84): 0 → 1 after first CMD_NEW_SURFACE. Used by
-  `facade_face_wait_for_tree()` startup helper.
-- `face_surface_t.active` (face_internal.h:32): per-surface active flag. Set to 1 on
-  CMD_NEW_SURFACE, set to 0 on CMD_CLOSE.
+```
+face_table[FACE_SM_DEAD][FACE_SM_EV_INIT]         = { face_on_init,     FACE_SM_WAITING }
+face_table[FACE_SM_WAITING][FACE_SM_EV_READY]      = { face_on_ready,    FACE_SM_READY }
+face_table[FACE_SM_READY][FACE_SM_EV_NEW_SURFACE]  = { face_on_new_surface, FACE_SM_RENDERING }
+face_table[FACE_SM_RENDERING][FACE_SM_EV_CLOSE]    = { face_on_close,    FACE_SM_CLOSING }
+face_table[FACE_SM_RENDERING][FACE_SM_EV_CONFIG]   = { face_on_config,   FACE_SM_RENDERING }
+face_table[FACE_SM_RENDERING][FACE_SM_EV_DISCONNECT] = { face_on_disconnect, FACE_SM_DEAD }
+face_table[FACE_SM_CLOSING][FACE_SM_EV_CLOSE_ACK]  = { face_on_ack,     FACE_SM_DEAD }
+face_table[FACE_SM_CLOSING][FACE_SM_EV_DISCONNECT] = { face_on_disconnect, FACE_SM_DEAD }
+```
+
+See `doc/states.md` for full transition tables and handler descriptions.
 
 ---
 
@@ -322,7 +331,7 @@ FACADED poll loop checks every iteration:
   if state == SURFACE_CLOSING && now >= close_deadline:
     send CMD_CLOSE_ACK to face
     ref_count--
-    if ref_count == 0: kill_deadline = now + 3
+    if ref_count == 0: kill_deadline = now + 20
     state = DEAD
 ```
 
@@ -337,7 +346,7 @@ APP                         FACADED                     FACE
  │                            │   CLOSING → DEAD          │
  │                            │   RUNNING → send CLOSE    │
  │                            │     ref_count--           │
- │                            │     if 0: kill_deadline=+3│
+ │                            │     if 0: kill_deadline=+20│
  │                            │   surface_free()          │
  │                            │                           │
  │                            │ session_free()            │
@@ -443,7 +452,7 @@ ADMIN_APP                  FACADED
 ### Kill (spawn.c:129–142)
 
 Non-blocking delayed kill:
-1. When `ref_count` hits 0, set `kill_deadline = now + 3`
+1. When `ref_count` hits 0, set `kill_deadline = now + 20`
 2. Each poll iteration checks `kill_deadline`: if expired, `SIGKILL` + zero the face entry
 3. `SIGTERM` is NOT used for delayed kill — only `SIGKILL` after deadline
 
@@ -462,7 +471,7 @@ facaded_poll(m, timeout_ms):
          ref_count--
          state = DEAD
 
-  3. Check pending face kills (3s):
+  3. Check pending face kills (20s):
      for each face with kill_deadline > 0:
        if now >= kill_deadline:
          SIGKILL + zero entry
@@ -482,41 +491,29 @@ facaded_poll(m, timeout_ms):
 
 ---
 
-## Planned: table-driven state machines (never implemented)
+## Table-Driven State Machines (Implemented)
 
-Design in `facade/todo/new_wire_plan.md` (commit 4e51ec7). Three state machines with
-2D transition tables: `[state][event] → {handler, next_state}`.
-NULL entries = invalid transitions (compile-time caught).
+Three state machines with 2D transition tables: `[state][event] → {handler, next_state}`.
+NULL entries = invalid transitions (logged and rejected). Implemented in `sm.h/sm.c`.
 
 ```c
 typedef struct {
-    handler_t fn;   // NULL = invalid transition
-    state_t   next;
-} transition_t;
-
-static const transition_t table[STATE_COUNT][EVENT_COUNT] = {
-    [STATE_A][EV_X] = { handle_x, STATE_B },
-    // NULL entries = invalid, rejected at compile time
-};
-
-state_t sm_run(state_t state, event_t ev, void *ctx) {
-    const transition_t *t = &table[state][ev];
-    if (t->fn) t->fn(ctx);
-    return t->next;
-}
+    sm_handler_t fn;   // NULL = invalid transition
+    uint8_t      next;
+} sm_transition_t;
 ```
 
-**APP state machine** (5 states): IDLE → CONNECTED → BLUEPRINTED → RUNNING → DECIDING
-
 **FACE state machine** (5 states): DEAD → WAITING → READY → RENDERING → CLOSING
+- Table in `face_cmd.c`, routed through `sm_run()` in `drain_cmd()`
 
-**MASQUED session state machine** (9 states): IDLE → APP_HERE → BLUEPRINTED →
-SPAWNING → FACE_HERE → READY → RUNNING → CLOSING → WAITING
+**BIND state machine** (5 states): DEAD → WAITING_HELLO → WAITING_READY → RUNNING → CRASHED
+- Table in `bind_recv.c`, routed through `sm_run()` in `bind_recv_one()`
 
-The current code uses imperative assignments (`surf->state = X`) with if/else guards.
-The command dispatch jump tables (`bind_handlers[]`, `face_handlers[]`) were implemented,
-but the state machine tables were never ported to C. The design remains in the todo
-document only.
+**SURFACE state machine** (6 states): INIT → WAITING_FACE → WAITING_READY → RUNNING → CLOSING → DEAD
+- Table in `session.c`, routed through `sm_run()` in handlers and poll loop
+
+Invalid transitions (NULL handler) are logged and ignored. No crash,
+no state corruption. See `doc/states.md` for full tables.
 
 ---
 
@@ -524,7 +521,7 @@ document only.
 
 - **Single-threaded**: facaded is a single-threaded event loop with `poll()`. No blocking.
 - **Ref-counted faces**: `facade_face_t.ref_count` tracks how many surfaces share a face.
-  When 0, face is killed after 3s deadline.
+  When 0, face is killed after 20s deadline.
 - **State-before-attempt**: mark intended state BEFORE operation. Roll back on failure.
 - **Face cleanup before respawn**: dead face entry is zeroed BEFORE spawning replacement
   to prevent `face_find()` from reusing stale entry (infinite respawn loop).

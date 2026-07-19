@@ -8,12 +8,40 @@
 void sm_init(sm_t *sm, const sm_transition_t *table,
              uint8_t state_count, uint8_t event_count,
              void *ctx) {
+	sm_init_at(sm, table, state_count, event_count, ctx, 0);
+}
+
+void sm_init_at(sm_t *sm, const sm_transition_t *table,
+                uint8_t state_count, uint8_t event_count,
+                void *ctx, uint8_t initial_state) {
 	if (!sm) return;
 	memset(sm, 0, sizeof(*sm));
 	sm->table = table;
 	sm->state_count = state_count;
 	sm->event_count = event_count;
 	sm->ctx = ctx;
+	sm->current = initial_state;
+	sm->state_names = NULL;
+	sm->event_names = NULL;
+}
+
+void sm_set_names(sm_t *sm, const char *const *states,
+                  const char *const *events) {
+	if (!sm) return;
+	sm->state_names = states;
+	sm->event_names = events;
+}
+
+static const char *sm_state_name(sm_t *sm, uint8_t state) {
+	if (sm->state_names && state < sm->state_count && sm->state_names[state])
+		return sm->state_names[state];
+	return "?";
+}
+
+static const char *sm_event_name(sm_t *sm, uint8_t event) {
+	if (sm->event_names && event < sm->event_count && sm->event_names[event])
+		return sm->event_names[event];
+	return "?";
 }
 
 int sm_run(sm_t *sm, uint8_t event) {
@@ -32,13 +60,16 @@ int sm_run(sm_t *sm, uint8_t event) {
 	const sm_transition_t *t = &sm->table[sm->current * sm->event_count + event];
 
 	if (!t->handler) {
-		log_debug("sm: rejected event %d in state %d (no handler)",
-		          event, sm->current);
+		log_debug("sm: REJECT %s + %s (no handler)",
+		          sm_state_name(sm, sm->current),
+		          sm_event_name(sm, event));
 		return -1;
 	}
 
-	log_debug("sm: state %d + event %d → state %d",
-	          sm->current, event, t->next);
+	log_debug("sm: %s + %s → %s",
+	          sm_state_name(sm, sm->current),
+	          sm_event_name(sm, event),
+	          sm_state_name(sm, t->next));
 
 	int rc = t->handler(sm->ctx, event);
 	sm->current = t->next;
@@ -47,4 +78,8 @@ int sm_run(sm_t *sm, uint8_t event) {
 
 uint8_t sm_state(const sm_t *sm) {
 	return sm ? sm->current : 0;
+}
+
+void sm_set_state(sm_t *sm, uint8_t state) {
+	if (sm) sm->current = state;
 }

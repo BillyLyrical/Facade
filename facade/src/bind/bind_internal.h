@@ -164,5 +164,7 @@ int      bind_recv_one(facade_bind_t *b, ipc_client_t *src);
 
 /* State machine table (bind_recv.c) */
 extern const sm_transition_t bind_sm_table[BIND_SM_STATE_COUNT][BIND_SM_EV_COUNT];
+extern const char *bind_state_names[BIND_SM_STATE_COUNT];
+extern const char *bind_event_names[BIND_SM_EV_COUNT];
 
 #endif /* BIND_INTERNAL_H */

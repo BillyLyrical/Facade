@@ -27,6 +27,8 @@ typedef struct sm {
 	uint8_t                event_count;
 	const sm_transition_t *table;   /* [state_count][event_count] */
 	void                  *ctx;     /* passed to handler */
+	const char *const     *state_names;  /* optional: state name array */
+	const char *const     *event_names;  /* optional: event name array */
 } sm_t;
 
 /* Initialize a state machine */
@@ -34,10 +36,22 @@ void sm_init(sm_t *sm, const sm_transition_t *table,
              uint8_t state_count, uint8_t event_count,
              void *ctx);
 
+/* Initialize at a specific state (for SMs that start mid-lifecycle) */
+void sm_init_at(sm_t *sm, const sm_transition_t *table,
+                uint8_t state_count, uint8_t event_count,
+                void *ctx, uint8_t initial_state);
+
+/* Set name tables for logging (optional) */
+void sm_set_names(sm_t *sm, const char *const *states,
+                  const char *const *events);
+
 /* Run an event. Returns 0 on success, -1 if transition is invalid. */
 int sm_run(sm_t *sm, uint8_t event);
 
 /* Get current state */
 uint8_t sm_state(const sm_t *sm);
+
+/* Force state (for teardown/shortcuts that bypass normal transitions) */
+void sm_set_state(sm_t *sm, uint8_t state);
 
 #endif /* FACADE_SM_H */

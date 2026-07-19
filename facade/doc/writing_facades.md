@@ -74,6 +74,17 @@ build_widgets(f);
 facade_face_ready(f, surface_id);
 ```
 
+## State Machine (Internal)
+
+The face library has a table-driven state machine (`sm_t` in
+`facade_face_client`). You never touch it — it runs internally in
+`drain_cmd()`. States: DEAD → WAITING → READY → RENDERING → CLOSING.
+
+Invalid transitions are logged and ignored. You can't corrupt state.
+
+If you need to check the face state (rare), use `sm_state(&f->sm)`.
+But typically you don't need to — the callbacks fire at the right times.
+
 ## Building the Widget Tree
 
 The tree arrives as callbacks, not a data structure. Build your
@@ -313,10 +324,10 @@ void on_close(uint16_t surface_id, void *ud) {
 
 ### Window Close (User Clicks X)
 
-When the user clicks X, the face sends `CMD_CLOSE` to facaded. Facaded
-enters `SURFACE_CLOSING`, sends `LAST_SURFACE` to the app, and waits for
-the app to decide (quit or new surface). Then facaded sends `CLOSE_ACK`
-back to the face.
+When the user clicks X, the face sends `CMD_CLOSE` to facaded. The face
+library transitions to `FACE_SM_CLOSING`. Facaded enters `SURFACE_CLOSING`,
+sends `LAST_SURFACE` to the app, and waits for the app to decide (quit or
+new surface). Then facaded sends `CLOSE_ACK` back to the face.
 
 The face must:
 
@@ -345,21 +356,21 @@ draining, the message is lost — facaded never sees `CLOSE_ACK` and
 the app never receives `LAST_SURFACE`.
 
 **Don't block the event loop waiting for `CLOSE_ACK`.** Use a timeout
-(fallback exit after 2s) or let facaded's 3s `kill_deadline` handle it.
+(fallback exit after 5s) or let facaded's 20s `kill_deadline` handle it.
 Facaded is single-threaded with `poll()` — blocking freezes the entire
 broker.
 
-**Reset the `closing` flag in `on_close`.** When facaded sends `CMD_CLOSE`
-to the face (not `CLOSE_ACK`), reset `closing = 0` so subsequent
-close attempts work across sessions.
+**The SM prevents double-close.** If CMD_CLOSE arrives while already
+CLOSING, the face SM table has NULL for `[CLOSING][CLOSE]` → rejected,
+logged, ignored. No need for manual `closing` flag management.
 
 ### Re-Entrant Tree Build
 
 Hot reload sends CLOSE + NEW_SURFACE. If the face is already
 rendering, it must handle re-entrant tree build:
 
-1. `on_close` → destroy old windows, reset state
-2. `on_widget`/`on_prop` → build new tree
+1. `on_close` → destroy old windows, state goes CLOSING → DEAD
+2. `on_widget`/`on_prop` → build new tree (state goes DEAD → WAITING → RENDERING)
 3. `on_done` → schedule rebuild via idle callback (GTK) or equivalent
 4. Rebuild: create new windows, apply stylesheet, show
 
