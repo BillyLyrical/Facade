@@ -1,6 +1,5 @@
 CC      ?= gcc
 CFLAGS  ?= -std=c99 -Wall -Wextra -O2
-NNG_DIR ?= $(HOME)/dev/nng
 
 CFLAGS  += $(shell pkg-config --cflags gtk+-3.0 libcmark) \
            -I../../facade/src -I../../facade/src/face -I$(NNG_DIR)/include \
@@ -10,6 +9,7 @@ LDFLAGS += -L../../facade/lib -lfacade-face -L../../facade/src/com -lipc \
            $(shell pkg-config --libs gtk+-3.0 libcmark)
 LDFLAGS += -Wl,-rpath,$(HOME)/.facade/lib
 
+include ../../config.mk
 .PHONY: all clean
 
 all: veneer

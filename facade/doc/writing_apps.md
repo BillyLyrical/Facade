@@ -358,69 +358,57 @@ When the user closes a window, the three-body protocol ensures clean
 shutdown. The three participants — app, facaded, and face — must all
 be in the conversation. No participant may exit unilaterally.
 
-### How it works
+### How it works (V4 surface lifecycle)
 
-1. The **face** (face) detects the window close and sends `CLOSE` to
-   facaded.
-2. Facaded sets the surface to `SURFACE_CLOSING` and sends
-   `LAST_SURFACE` to the app, asking: quit or create a new surface?
-3. The **app** responds with `QUIT` (session ends) or `REGISTER` (new
-   surface).
-4. Facaded sends `CLOSE_ACK` to the face. The face can now exit or
-   render the new surface.
+1. The **face** detects the window close, **hides** the window, and sends
+   `CMD_CLOSE(reason=USER_CLOSED)` to facaded.
+2. Facaded enters `CLOSING` and sends `CMD_SURFACE_CLOSED(reason, remaining)`
+   to the app (grace timer: `close_grace_ms`, default 5s).
+3. The **app** may accept (do nothing) or countermand with
+   `facade_bind_reopen_surface(id, "Because…")` → Reopen Prompt on the viewer.
+4. Timeout or Force Close → `CLOSE_ACK` → face destroys the window.
 
-### Why this matters
-
-If the face exits before facaded processes the close, facaded sees a
-disconnected face on a running surface and assumes a crash — it
-respawns the face. This is the **respawn bug**. The three-body
-protocol prevents it by ensuring every transition has a message, every
-message has a handler, and no participant exits without permission.
+**Silence = accept.** If you ignore the notice, facaded tears the window
+down after grace and your app keeps running (other windows unaffected).
 
 ### App responsibilities
 
-When `LAST_SURFACE` arrives (via the `on_last_surface` callback or
-equivalent), your app must decide:
-
-- **QUIT**: Exit your event loop. Facaded detects the BIND disconnect and cleans up.
-- **REGISTER**: Call `facade_bind_register()` with a new blueprint.
-  The face stays alive and renders the new surface.
-
-**You must register the callback.** Without `facade_bind_on_last_surface()`,
-the message is silently dropped. Your app stays alive with no window:
+Register `on_surface_closed` if you want to intercept close (save state,
+reopen, etc.):
 
 ```c
-static void on_last_surface(facade_bind_t *b, uint16_t surface_id,
-                            uint32_t running, void *ud) {
-    (void)b; (void)running; (void)ud;
-    log_info("app: LAST_SURFACE surface=%u running=%u", surface_id, running);
-    g_running = 0;
+static void on_surface_closed(facade_bind_t *b, uint16_t surface_id,
+                              uint8_t reason, uint32_t remaining,
+                              const char *text, void *ud) {
+    (void)b; (void)text; (void)ud;
+    log_info("app: surface %u closed reason=%s remaining=%u",
+             surface_id, reason_name(reason), remaining);
+    /* Optional: facade_bind_reopen_surface(b, surface_id, "Unsaved changes"); */
+    if (remaining == 0)
+        g_remaining = 0; /* last window — app may exit */
 }
 
-/* In main, before the event loop: */
-facade_bind_on_last_surface(bind, on_last_surface, NULL);
+facade_bind_on_surface_closed(bind, on_surface_closed, NULL);
 ```
 
-If `running > 0`, other surfaces are still open — your app can keep going.
-If `running == 0`, this was the last surface — exit.
+`reason` values (`wire.h`): `USER_CLOSED`, `APP_QUIT`, `APP_CRASHED`,
+`TIMEOUT`, `ADMIN_CLOSE`, `APP_CLOSE`, `HOT_RELOAD`, `FACE_SWAP`,
+`FACE_RESTARTED`, `USER_FORCE_CLOSED`.
 
-If you don't respond within 5 seconds, facaded sends `CLOSE_ACK`
-anyway and the face exits. This prevents zombie processes when the app
-hangs.
+If `remaining == 0`, this was the last window. Other windows stay open
+otherwise.
+
+If you don't respond within `close_grace_ms` (config), facaded finalizes
+teardown. This prevents zombie windows when the app hangs.
 
 **Face reuse and kill deadlines.** When a surface closes and the face's
-ref_count drops to 0, facaded starts a 20-second kill deadline for the
-face process. If a new surface is registered before the deadline fires,
-the face is reused — facaded clears the kill deadline. Apps that toggle
-blueprints (close surface + register new) within 20 seconds rely on this
-behaviour. The face must not be killed mid-transition.
+ref_count drops to 0, facaded arms `face_kill_ms` (default 20s). A new
+REGISTER before that deadline reuses the face.
 
 ### Reloading a blueprint
 
-To switch your app's UI to a different blueprint at runtime, use
-`facade_bind_reload()`. It closes all current surfaces, registers the
-new blueprint, and suppresses `on_last_surface` / `on_face_crashed`
-callbacks during the transition:
+`facade_bind_reload()` uses the REPLACING cutover (hide → rebuild →
+`OK_SURFACE(HOT_RELOAD)`). Prefer it over close+register:
 
 ```c
 char *bp_text = read_file("countdown2.blueprint");
@@ -428,17 +416,12 @@ facade_bind_reload(b, bp_text);
 free(bp_text);
 ```
 
-**Why not close + register manually?** Closing old surfaces sends
-`LAST_SURFACE` callbacks before the new surface arrives. Without the
-reload helper, apps must track a `g_reloading` flag and suppress these
-callbacks. Getting this wrong causes the app to exit mid-transition —
-a common and hard-to-debug crash.
-
 ### Face responsibilities
 
-The face must wait for `CLOSE_ACK` before exiting. It must not call
-`gtk_main_quit()` or `exit()` immediately on window destroy. Send
-`CLOSE` and wait.
+The face must wait for `CLOSE_ACK` / `SURFACE_GONE` before destroying.
+On user X: hide first (`facade_face_close`). On `on_hide`: hide widgets,
+do not send `CMD_CLOSE`. On `on_prompt_reopen`: show Because dialog;
+answer with `facade_face_reopen_ok` / `facade_face_force_close`.
 
 ## What You No Longer Do
 

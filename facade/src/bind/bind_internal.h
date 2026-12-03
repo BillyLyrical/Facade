@@ -6,7 +6,7 @@
 #include "../com/ipc_client.h"
 #include "../com/wire.h"
 #include "../com/sm.h"
-#include "../facaded/parse/opcodes.h"
+#include "../broker/parse/opcodes.h"
 #include <pthread.h>
 
 #define BIND_MAX_SIGNALS 64
@@ -103,8 +103,8 @@ struct facade_bind {
 	facade_state_fn on_state;
 	void *state_ud;
 
-	facade_last_surface_fn on_last_surface;
-	void *last_surface_ud;
+	facade_surface_closed_fn on_surface_closed;
+	void *surface_closed_ud;
 
 	facade_signal_fn on_crossapp;
 	void *crossapp_ud;

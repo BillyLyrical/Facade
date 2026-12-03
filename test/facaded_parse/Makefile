@@ -1,11 +1,12 @@
 CC      ?= gcc
 CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2 -DFACADE_LOG_FILE -DFACADE_LOG_TESTING
-PARSE_DIR ?= ../../facade/src/facaded/parse
+PARSE_DIR ?= ../../facade/src/broker/parse
 
 LOG_OBJ = ../../facade/src/com/log.o
 MACRO_OBJS = $(PARSE_DIR)/macro_serialize.o $(PARSE_DIR)/macro_registry.o $(PARSE_DIR)/macro_expand.o $(PARSE_DIR)/macro_expand_pass.o
 PARSE_OBJS = $(PARSE_DIR)/parser.o $(PARSE_DIR)/validate.o $(PARSE_DIR)/emitter.o $(PARSE_DIR)/lookups.o $(MACRO_OBJS) $(LOG_OBJ)
 
+include ../../config.mk
 .PHONY: all clean test
 
 TESTS = test_parse_basic test_parse_errors test_parse_binding test_parse_emit test_parse_translate test_macro test_macro_parse

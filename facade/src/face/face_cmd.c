@@ -239,6 +239,43 @@ static void dispatch_surface(facade_face_conn_t *f, uint8_t cmd,
 			f->on_close_ack(surface_id, f->close_ack_ud);
 		break;
 	}
+	case CMD_PROMPT_REOPEN: {
+		uint8_t reason = 0, remaining = 0;
+		char text[256];
+		text[0] = '\0';
+		uint16_t off = 0;
+		if (payload_len >= 1) reason = payload[off++];
+		if (payload_len >= 2) remaining = payload[off++];
+		if (off + 2 <= payload_len) {
+			uint16_t tlen = unpack_u16(payload + off);
+			off += 2;
+			if (off + tlen <= payload_len) {
+				size_t n = tlen < sizeof(text) - 1 ? tlen : sizeof(text) - 1;
+				memcpy(text, payload + off, n);
+				text[n] = '\0';
+			}
+		}
+		log_info("face: PROMPT_REOPEN surface %u reason=%u remaining=%u text='%s'",
+		         surface_id, reason, remaining, text);
+		if (f->on_prompt_reopen)
+			f->on_prompt_reopen(surface_id, reason, remaining, text,
+			                    f->prompt_reopen_ud);
+		break;
+	}
+	case CMD_HIDE_SURFACE: {
+		uint8_t reason = payload_len >= 1 ? payload[0] : 0;
+		log_info("face: HIDE_SURFACE surface %u reason=%u", surface_id, reason);
+		if (f->on_hide)
+			f->on_hide(surface_id, reason, f->hide_ud);
+		break;
+	}
+	case CMD_SURFACE_GONE: {
+		uint8_t reason = payload_len >= 1 ? payload[0] : 0;
+		log_info("face: SURFACE_GONE surface %u reason=%u — destroy", surface_id, reason);
+		if (f->on_close)
+			f->on_close(surface_id, f->close_ud);
+		break;
+	}
 	default:
 		log_debug("face: unknown surface cmd %d", cmd);
 		break;
@@ -341,6 +378,12 @@ static void dispatch_cmd(facade_face_conn_t *f, uint8_t cmd,
 	case CMD_CLOSE_ACK:
 		dispatch_surface(f, cmd, surface_id, payload, payload_len);
 		sm_run(&f->sm, FACE_SM_EV_CLOSE_ACK);
+		break;
+
+	case CMD_PROMPT_REOPEN:
+	case CMD_HIDE_SURFACE:
+	case CMD_SURFACE_GONE:
+		dispatch_surface(f, cmd, surface_id, payload, payload_len);
 		break;
 
 	case CMD_CONFIG:

@@ -309,73 +309,72 @@ its own widget tree, its own windows, its own lifecycle.
 3. Face builds separate widget trees for each surface
 4. Vars/signals are routed by surface_id
 
-### Close Callback
+### Close / Hide / Prompt Callbacks
 
-When a surface is closed by facaded (hot reload or admin), face receives
-`on_close(surface_id)`. **Only destroy widgets for that surface.**
+| Callback | When | You must |
+|---|---|---|
+| `on_close` | Broker destroy (`CMD_CLOSE` / `SURFACE_GONE`) | Destroy that surface's widgets only |
+| `on_close_ack` | Final confirm (`CLOSE_ACK`) | Full cleanup / process may exit |
+| `on_hide` | `CMD_HIDE_SURFACE` (reload/swap) | **Hide** widgets; do **not** send `CMD_CLOSE` |
+| `on_prompt_reopen` | `CMD_PROMPT_REOPEN` | Show Because dialog; answer OK / Force Close |
 
 ```c
 void on_close(uint16_t surface_id, void *ud) {
-    /* Find windows belonging to this surface_id */
-    /* Destroy only those windows */
-    /* Do NOT destroy other surfaces' windows */
+    /* Destroy only this surface's windows */
+}
+
+void on_hide(uint16_t surface_id, uint8_t reason, void *ud) {
+    /* gtk_widget_hide / MinimizeWindow / etc. Keep the slot. */
+}
+
+void on_prompt_reopen(uint16_t sid, uint8_t reason, uint32_t remaining,
+                      const char *text, void *ud) {
+    /* Dialog: text + [OK] / [Force Close] */
+    if (user_ok)
+        facade_face_reopen_ok(face, sid);   /* unhide first */
+    else {
+        /* destroy windows */
+        facade_face_force_close(face, sid);
+    }
 }
 ```
 
-### Window Close (User Clicks X)
+### Window Close (User Clicks X) — Hide First
 
-When the user clicks X, the face sends `CMD_CLOSE` to facaded. The face
-library transitions to `FACE_SM_CLOSING`. Facaded enters `SURFACE_CLOSING`,
-sends `LAST_SURFACE` to the app, and waits for the app to decide (quit or
-new surface). Then facaded sends `CLOSE_ACK` back to the face.
+Desktop expectation: the window disappears immediately. Destroy waits
+for facaded.
 
-The face must:
-
-1. **Detect the window close** — GTK: `delete-event` or `destroy` signal.
-2. **Send `CMD_CLOSE`** — `facade_face_close(face, surface_id)`.
-3. **Wait for `CLOSE_ACK`** — Don't call `exit()` immediately.
-4. **On `CLOSE_ACK`** — Clean up and exit (or render new surface).
+1. **Intercept `delete-event`** (GTK) — hide, do not destroy.
+2. **`facade_face_close(face, sid)`** — sends `CMD_CLOSE(USER_CLOSED)`.
+3. **Wait for `CLOSE_ACK` / `SURFACE_GONE`** — then destroy widgets.
+4. **`on_done` after reload** — show the new tree.
 
 ```c
-void on_window_destroy(GtkWidget *window, gpointer user_data) {
-    VeneerSurface *surf = user_data;
-    if (!surf || !face || !surf->id) return;
-
+static gboolean on_delete_event(GtkWidget *w, GdkEvent *e, gpointer ud) {
+    (void)e;
+    VeneerSurface *surf = ud;
+    gtk_widget_hide(w);
     facade_face_close(face, surf->id);
-}
-
-void on_close_ack(uint16_t sid, void *ud) {
-    /* Clean up surface, exit */
-    gtk_main_quit();
+    return TRUE; /* do not destroy yet */
 }
 ```
 
-**Don't kill the process in the same call as sending `CMD_CLOSE`.**
-The message is buffered in the IPC pipe. If the process exits before
-draining, the message is lost — facaded never sees `CLOSE_ACK` and
-the app never receives `LAST_SURFACE`.
+**Don't kill the process when sending `CMD_CLOSE`.** Wait for
+`CLOSE_ACK` (or let `face_kill_ms` handle a hung broker).
 
-**Don't block the event loop waiting for `CLOSE_ACK`.** Use a timeout
-(fallback exit after 5s) or let facaded's 20s `kill_deadline` handle it.
-Facaded is single-threaded with `poll()` — blocking freezes the entire
-broker.
+**The SM prevents double-close.** A second close while CLOSING is
+rejected. No manual `closing` flag.
 
-**The SM prevents double-close.** If CMD_CLOSE arrives while already
-CLOSING, the face SM table has NULL for `[CLOSING][CLOSE]` → rejected,
-logged, ignored. No need for manual `closing` flag management.
+### Re-Entrant Tree Build (REPLACING)
 
-### Re-Entrant Tree Build
+Hot reload / swap: `on_hide` → `NEW_SURFACE` → `on_done` (show).
 
-Hot reload sends CLOSE + NEW_SURFACE. If the face is already
-rendering, it must handle re-entrant tree build:
-
-1. `on_close` → destroy old windows, state goes CLOSING → DEAD
-2. `on_widget`/`on_prop` → build new tree (state goes DEAD → WAITING → RENDERING)
-3. `on_done` → schedule rebuild via idle callback (GTK) or equivalent
-4. Rebuild: create new windows, apply stylesheet, show
+1. `on_hide` → hide windows (keep widgets until new tree)
+2. `on_widget`/`on_prop` → build new tree
+3. `on_done` → show windows (and `render_show` if minimized)
 
 Don't rebuild inline during callback dispatch — use an idle/timer
-callback to avoid re-entrancy issues.
+callback (GTK) to avoid re-entrancy.
 
 ### Veneer Pattern (GTK3)
 

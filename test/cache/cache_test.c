@@ -2,8 +2,8 @@
 /* Tests for cache invalidation: checksum-based store/get/clear */
 
 #define _POSIX_C_SOURCE 200809L
-#include "../../facade/src/facaded/blueprint/cache.h"
-#include "../../facade/src/facaded/store/store.h"
+#include "../../facade/src/broker/blueprint/cache.h"
+#include "../../facade/src/broker/store/store.h"
 #include "../../facade/src/sha256.h"
 #include "../../facade/src/log.h"
 #include <stdio.h>

@@ -22,7 +22,7 @@
 #include <netinet/tcp.h>
 #include <poll.h>
 
-#include "../../facade/src/facaded/parse/opcodes.h"
+#include "../../facade/src/broker/parse/opcodes.h"
 #include "../../facade/src/face/face.h"
 #include "../../facade/src/log.h"
 
@@ -792,6 +792,14 @@ static void on_close(uint16_t sid, void *ud) {
     ws_broadcast(empty, strlen(empty));
 }
 
+/* Phase 5/6: hide for replace — tell the browser to hide, keep the tree. */
+static void on_hide(uint16_t sid, uint8_t reason, void *ud) {
+    (void)sid; (void)ud;
+    log_info("dandy: HIDE_SURFACE reason=%u", reason);
+    const char *msg = "{\"type\":\"hide\"}";
+    ws_broadcast(msg, strlen(msg));
+}
+
 static void on_config(uint16_t sid, uint8_t dialect, const char *content,
                        uint32_t len, void *ud) {
     (void)sid; (void)ud;
@@ -892,6 +900,7 @@ int main(int argc, char **argv) {
     facade_face_on_bind(g_face, on_bind, &g_tree);
     facade_face_on_done(g_face, on_done, &g_tree);
     facade_face_on_close(g_face, on_close, NULL);
+    facade_face_on_hide(g_face, on_hide, NULL);
     facade_face_on_var(g_face, on_var, &g_tree);
     facade_face_on_signal(g_face, on_signal, NULL);
     facade_face_on_config(g_face, on_config, NULL);

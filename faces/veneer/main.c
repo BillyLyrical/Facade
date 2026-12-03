@@ -108,13 +108,13 @@ static void on_close(uint16_t sid, void *ud) {
 	log_info("veneer: on_close sid=%u surf=%p state=%d windows=%d",
 	         sid, (void*)surf, veneer_state, surf ? surf->window_count : -1);
 	if (!surf) return;
-	/* Don't change veneer_state here — the state machine tracks whether
-	 * the close was user-initiated (CLOSING) or broker-initiated (NORMAL).
-	 * Just destroy windows and clean up. */
+	/* Broker-initiated drop (forced teardown). User X hides first and
+	 * only destroys on CLOSE_ACK / Force Close — see on_delete_event. */
 	log_info("veneer: surface %u close received, destroying windows", sid);
 
 	for (int i = 0; i < surf->window_count; i++) {
 		if (surf->windows[i]) {
+			g_signal_handlers_disconnect_by_data(surf->windows[i], surf);
 			gtk_widget_destroy(surf->windows[i]);
 			surf->windows[i] = NULL;
 		}
@@ -127,6 +127,83 @@ static void on_close(uint16_t sid, void *ud) {
 	surf->rebuilding = 1;
 
 	log_info("veneer: surface %u ready for new tree", sid);
+}
+
+/* Hide-first (V4-NEW_PLAN): user X hides the window immediately and sends
+ * CMD_CLOSE. Destroy waits for CLOSE_ACK or Force Close. */
+static gboolean on_delete_event(GtkWidget *w, GdkEvent *e, gpointer user_data) {
+	(void)e;
+	VeneerSurface *surf = user_data;
+	if (!surf || !face) return FALSE;
+
+	log_info("veneer: delete-event sid=%u — hide-first, CMD_CLOSE", surf->id);
+	gtk_widget_hide(w);
+
+	if (veneer_state == VENEER_NORMAL && surf->id) {
+		facade_face_close(face, surf->id);
+		veneer_state = VENEER_CLOSING;
+	}
+	return TRUE; /* do not destroy */
+}
+
+static void on_prompt_reopen(uint16_t sid, uint8_t reason, uint32_t remaining,
+                             const char *text, void *ud) {
+	(void)ud;
+	VeneerSurface *surf = find_surface(sid);
+	log_info("veneer: PROMPT_REOPEN sid=%u reason=%u remaining=%u text='%s'",
+	         sid, reason, remaining, text ? text : "");
+
+	GtkWidget *dlg = gtk_message_dialog_new(
+	    surf && surf->active_window ? GTK_WINDOW(surf->active_window) : NULL,
+	    GTK_DIALOG_MODAL, GTK_MESSAGE_QUESTION, GTK_BUTTONS_NONE,
+	    "%s",
+	    (text && text[0]) ? text : "Keep this window open?");
+	gtk_message_dialog_format_secondary_text(
+	    GTK_MESSAGE_DIALOG(dlg),
+	    remaining == 0 ? "This is the last window."
+	                   : "%u other window(s) remain.", remaining);
+	gtk_dialog_add_button(GTK_DIALOG(dlg), "OK", GTK_RESPONSE_OK);
+	gtk_dialog_add_button(GTK_DIALOG(dlg), "Force Close", GTK_RESPONSE_REJECT);
+
+	gint resp = gtk_dialog_run(GTK_DIALOG(dlg));
+	gtk_widget_destroy(dlg);
+
+	if (resp == GTK_RESPONSE_OK) {
+		log_info("veneer: reopen OK sid=%u — unhide", sid);
+		if (surf) {
+			for (int i = 0; i < surf->window_count; i++)
+				if (surf->windows[i])
+					gtk_widget_show_all(surf->windows[i]);
+		}
+		facade_face_reopen_ok(face, sid);
+		veneer_state = VENEER_NORMAL;
+	} else {
+		log_info("veneer: force close sid=%u", sid);
+		if (surf) {
+			for (int i = 0; i < surf->window_count; i++) {
+				if (surf->windows[i]) {
+					g_signal_handlers_disconnect_by_data(surf->windows[i], surf);
+					gtk_widget_destroy(surf->windows[i]);
+					surf->windows[i] = NULL;
+				}
+			}
+			surf->window_count = 0;
+			surf->active_window = NULL;
+		}
+		facade_face_force_close(face, sid);
+		veneer_state = VENEER_DEAD;
+	}
+}
+
+/* Phase 5: hide for reload/swap — keep the slot, do not send CMD_CLOSE. */
+static void on_hide(uint16_t sid, uint8_t reason, void *ud) {
+	(void)ud;
+	VeneerSurface *surf = find_surface(sid);
+	log_info("veneer: HIDE_SURFACE sid=%u reason=%u", sid, reason);
+	if (!surf) return;
+	for (int i = 0; i < surf->window_count; i++)
+		if (surf->windows[i])
+			gtk_widget_hide(surf->windows[i]);
 }
 
 static void on_capture(uint16_t sid, void *ud) {
@@ -392,6 +469,8 @@ static gboolean rebuild_tree(gpointer data) {
 
 	for (int i = 0; i < surf->window_count; i++) {
 		if (surf->windows[i]) {
+			g_signal_connect(surf->windows[i], "delete-event",
+			                 G_CALLBACK(on_delete_event), surf);
 			g_signal_connect(surf->windows[i], "destroy",
 			                 G_CALLBACK(on_window_destroy), surf);
 			gtk_widget_show_all(surf->windows[i]);
@@ -454,6 +533,8 @@ int main(int argc, char **argv) {
 	facade_face_on_config(face, on_config, NULL);
 	facade_face_on_close(face, on_close, NULL);
 	facade_face_on_close_ack(face, on_close_ack, NULL);
+	facade_face_on_prompt_reopen(face, on_prompt_reopen, NULL);
+	facade_face_on_hide(face, on_hide, NULL);
 	facade_face_on_capture(face, on_capture, NULL);
 	facade_face_set_log(face, on_log, NULL);
 
@@ -502,6 +583,8 @@ int main(int argc, char **argv) {
 
 		for (int j = 0; j < surf->window_count; j++) {
 			if (surf->windows[j]) {
+				g_signal_connect(surf->windows[j], "delete-event",
+				                 G_CALLBACK(on_delete_event), surf);
 				g_signal_connect(surf->windows[j], "destroy",
 				                 G_CALLBACK(on_window_destroy), surf);
 				gtk_widget_show_all(surf->windows[j]);

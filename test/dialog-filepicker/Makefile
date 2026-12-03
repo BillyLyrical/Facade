@@ -1,14 +1,14 @@
 CC      ?= gcc
 CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2
-NNG_DIR ?= $(HOME)/dev/nng
 SRC_DIR  = ../../facade/src
-PARSE_DIR = $(SRC_DIR)/facaded/parse
+PARSE_DIR = $(SRC_DIR)/broker/parse
 
 CFLAGS  += -I$(SRC_DIR) -I$(SRC_DIR)/facaded -I$(NNG_DIR)/include
 LDFLAGS += -L$(SRC_DIR)/com -lipc -L$(NNG_DIR)/build -lnng -lpthread
 
 PARSE_OBJS = $(PARSE_DIR)/parser.o $(PARSE_DIR)/validate.o $(PARSE_DIR)/emitter.o $(PARSE_DIR)/translate.o $(PARSE_DIR)/lookups.o
 
+include ../../config.mk
 .PHONY: all clean test-parse test-render test
 
 all: test_dialog_filepicker test_dialog_render

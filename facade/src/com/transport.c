@@ -5,19 +5,25 @@
 extern const facade_server_ops_t nng_server_ops;
 extern const facade_client_ops_t nng_client_ops;
 
-/* Forward declarations for QUIC transport */
+#ifdef HAVE_QUIC
+/* QUIC ops only linked when picoquic is available (see Makefile). */
 extern const facade_server_ops_t quic_server_ops;
 extern const facade_client_ops_t quic_client_ops;
+#endif
 
 static const facade_server_ops_t *server_transports[] = {
 	&nng_server_ops,
+#ifdef HAVE_QUIC
 	&quic_server_ops,
+#endif
 	NULL
 };
 
 static const facade_client_ops_t *client_transports[] = {
 	&nng_client_ops,
+#ifdef HAVE_QUIC
 	&quic_client_ops,
+#endif
 	NULL
 };
 

@@ -14,6 +14,7 @@ typedef struct {
  PyObject *ack_cb;
  PyObject *state_cb;
  PyObject *capture_cb;
+ PyObject *surface_closed_cb;
  PyObject *exc_type;
  PyObject *exc_value;
  PyObject *exc_tb;
@@ -199,6 +200,21 @@ static void capture_trampoline(facade_bind_t *b, uint16_t surface_id,
   Py_DECREF(args);
   Py_DECREF(pydata);
  }
+}
+
+static void surface_closed_trampoline(facade_bind_t *b, uint16_t surface_id,
+                                      uint8_t reason, uint32_t remaining,
+                                      const char *text, void *ud) {
+ FacadeBind *self = ud;
+ PyGILState_STATE gstate = PyGILState_Ensure();
+ if (self->surface_closed_cb) {
+  PyObject *r = PyObject_CallFunction(self->surface_closed_cb, "HbIs",
+                                      surface_id, reason, remaining,
+                                      text ? text : "");
+  if (r) Py_DECREF(r);
+  else PyErr_Print();
+ }
+ PyGILState_Release(gstate);
 }
 
 static int FacadeBind_init(FacadeBind *self, PyObject *args, PyObject *kwds) {
@@ -421,6 +437,60 @@ static PyObject *FacadeBind_on_capture(FacadeBind *self, PyObject *args) {
  Py_RETURN_NONE;
 }
 
+static PyObject *FacadeBind_on_surface_closed(FacadeBind *self, PyObject *args) {
+ PyObject *callback;
+ if (!PyArg_ParseTuple(args, "O", &callback))
+  return NULL;
+ if (!PyCallable_Check(callback)) {
+  PyErr_SetString(PyExc_TypeError, "callback must be callable");
+  return NULL;
+ }
+ Py_INCREF(callback);
+ Py_XDECREF(self->surface_closed_cb);
+ self->surface_closed_cb = callback;
+ int rc = facade_bind_on_surface_closed(self->bind, surface_closed_trampoline, self);
+ if (rc != 0) {
+  PyErr_Format(PyExc_RuntimeError, "on_surface_closed failed: %s", facade_bind_error_string(rc));
+  return NULL;
+ }
+ Py_RETURN_NONE;
+}
+
+static PyObject *FacadeBind_reopen_surface(FacadeBind *self, PyObject *args) {
+ uint16_t surface_id;
+ const char *text = "";
+ if (!PyArg_ParseTuple(args, "H|s", &surface_id, &text))
+  return NULL;
+ int rc = facade_bind_reopen_surface(self->bind, surface_id, text);
+ if (rc != 0) {
+  PyErr_Format(PyExc_RuntimeError, "reopen_surface failed: %s", facade_bind_error_string(rc));
+  return NULL;
+ }
+ Py_RETURN_NONE;
+}
+
+static PyObject *FacadeBind_close_surface(FacadeBind *self, PyObject *args) {
+ uint16_t surface_id;
+ if (!PyArg_ParseTuple(args, "H", &surface_id))
+  return NULL;
+ int rc = facade_bind_close_surface(self->bind, surface_id);
+ if (rc != 0) {
+  PyErr_Format(PyExc_RuntimeError, "close_surface failed: %s", facade_bind_error_string(rc));
+  return NULL;
+ }
+ Py_RETURN_NONE;
+}
+
+static PyObject *FacadeBind_quit(FacadeBind *self, PyObject *args) {
+ (void)args;
+ int rc = facade_bind_quit(self->bind);
+ if (rc != 0) {
+  PyErr_Format(PyExc_RuntimeError, "quit failed: %s", facade_bind_error_string(rc));
+  return NULL;
+ }
+ Py_RETURN_NONE;
+}
+
 static PyObject *FacadeBind_capture_surface(FacadeBind *self, PyObject *args) {
  uint16_t surface_id;
  if (!PyArg_ParseTuple(args, "H", &surface_id))
@@ -624,6 +694,10 @@ static PyMethodDef FacadeBind_methods[] = {
  {"on_ack", (PyCFunction)FacadeBind_on_ack, METH_VARARGS, "Register ack callback"},
  {"on_state", (PyCFunction)FacadeBind_on_state, METH_VARARGS, "Register state callback"},
  {"on_capture", (PyCFunction)FacadeBind_on_capture, METH_VARARGS, "Register capture callback"},
+ {"on_surface_closed", (PyCFunction)FacadeBind_on_surface_closed, METH_VARARGS, "Register surface-closed callback (reason, remaining, text)"},
+ {"reopen_surface", (PyCFunction)FacadeBind_reopen_surface, METH_VARARGS, "Countermand close with Because text"},
+ {"close_surface", (PyCFunction)FacadeBind_close_surface, METH_VARARGS, "Close a surface"},
+ {"quit", (PyCFunction)FacadeBind_quit, METH_NOARGS, "Send QUIT"},
  {"capture_surface", (PyCFunction)FacadeBind_capture_surface, METH_VARARGS, "Request surface capture"},
  {"send_signal_string", (PyCFunction)FacadeBind_send_signal_string, METH_VARARGS, "Send string signal"},
  {"send_signal_int", (PyCFunction)FacadeBind_send_signal_int, METH_VARARGS, "Send int signal"},

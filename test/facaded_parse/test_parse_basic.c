@@ -2,7 +2,7 @@
 /* Basic parsing tests: simple widgets, nesting, properties */
 
 #include "../test_helpers.h"
-#include "../../facade/src/facaded/parse/parser.h"
+#include "../../facade/src/broker/parse/parser.h"
 #include "../../facade/src/log.h"
 #include <stdio.h>
 #include <stdlib.h>

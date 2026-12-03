@@ -1,4 +1,3 @@
-NNG_DIR     ?= $(HOME)/dev/nng
 
 CC      = gcc
 CFLAGS  = -std=c99 -Wall -Wextra -pedantic -O2 \
@@ -9,6 +8,7 @@ LDFLAGS = -L../../facade/src/bind -lfacade-bind \
           -L$(NNG_DIR)/build -lnng -lpthread \
           -Wl,-rpath,$(HOME)/.facade/lib -Wl,-rpath,$(NNG_DIR)/build
 
+include ../../config.mk
 .PHONY: all test clean
 
 all: test_cbind

@@ -44,3 +44,12 @@ void c_capture_trampoline(facade_bind_t *b, uint16_t surface_id,
                           const uint8_t *png, uint32_t png_len, void *ud) {
 	goCaptureCB(ud, surface_id, (uint8_t *)png, png_len);
 }
+
+extern void goSurfaceClosedCB(void *ud, uint16_t surface_id, uint8_t reason,
+                              uint32_t remaining, char *text);
+
+void c_surface_closed_trampoline(facade_bind_t *b, uint16_t surface_id,
+                                 uint8_t reason, uint32_t remaining,
+                                 const char *text, void *ud) {
+	goSurfaceClosedCB(ud, surface_id, reason, remaining, (char *)text);
+}

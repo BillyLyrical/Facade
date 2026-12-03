@@ -43,8 +43,8 @@ static char g_i18n_dst[256] = "";
 static char g_i18n_lang[32] = "";
 static char g_i18n_app_select[256] = "";
 
-static volatile int g_running = 1;
-static void sighandler(int sig) { (void)sig; g_running = 0; }
+static volatile int g_remaining = 1;
+static void sighandler(int sig) { (void)sig; g_remaining = 0; }
 
 /* --- Helpers --- */
 
@@ -404,23 +404,25 @@ static void on_signal(facade_bind_t *b, uint16_t surface_id, const char *name,
 		status(b, "cache cleared");
 	} else if (strcmp(name, "exit") == 0) {
 		log_info("groucho: exit signal received");
-		g_running = 0;
+		g_remaining = 0;
 	}
 }
 
 /* --- Misc --- */
 
-static void on_last_surface(facade_bind_t *b, uint16_t surface_id,
-                            uint32_t running, void *ud) {
-	(void)b; (void)running; (void)ud;
-	log_info("groucho: LAST_SURFACE surface=%u running=%u", surface_id, running);
-	g_running = 0;
+static void on_surface_closed(facade_bind_t *b, uint16_t surface_id,
+                              uint8_t reason, uint32_t remaining,
+                              const char *text, void *ud) {
+	(void)b; (void)text; (void)ud;
+	log_info("groucho: SURFACE_CLOSED surface=%u reason=%s remaining=%u",
+	         surface_id, reason_name(reason), remaining);
+	g_remaining = 0;
 }
 
 static void on_face_crashed(facade_bind_t *b, void *ud) {
 	(void)b; (void)ud;
 	log_warn("groucho: FACE disconnected");
-	g_running = 0;
+	g_remaining = 0;
 }
 
 static void on_disconnected(facade_bind_t *b, void *ud) {
@@ -543,7 +545,7 @@ int main(int argc, char **argv) {
 	facade_bind_on_signal(bind, "exit", on_signal, NULL);
 
 	facade_bind_on_face_crashed(bind, on_face_crashed, NULL);
-	facade_bind_on_last_surface(bind, on_last_surface, NULL);
+	facade_bind_on_surface_closed(bind, on_surface_closed, NULL);
 	facade_bind_on_disconnected(bind, on_disconnected, NULL);
 
 	int rc = facade_bind_hello(bind, "groucho", 1);
@@ -582,7 +584,7 @@ int main(int argc, char **argv) {
 
 	log_info("groucho: waiting for tree...");
 
-	while (g_running) {
+	while (g_remaining) {
 		int prc = facade_bind_poll(bind, 100);
 		if (prc < 0) {
 			log_error("poll error: %s", facade_bind_error_string(prc));

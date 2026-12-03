@@ -1,9 +1,9 @@
 CC      ?= gcc
 CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2
-NNG_DIR ?= /home/masque/dev/nng
 
 export CC CFLAGS NNG_DIR
 
+include config.mk
 .PHONY: all clean test libs apps bindings faces
 
 all: libs apps bindings faces test

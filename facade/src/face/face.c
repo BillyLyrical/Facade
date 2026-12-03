@@ -198,11 +198,14 @@ int facade_face_ready(facade_face_conn_t *f, uint16_t surface_id) {
 	return rc == 0 ? 0 : FACADE_FACE_ERR_SEND;
 }
 
-int facade_face_close(facade_face_conn_t *f, uint16_t surface_id) {
+int facade_face_close_with_reason(facade_face_conn_t *f, uint16_t surface_id,
+                                  uint8_t reason) {
 	if (!f || !f->conn) return FACADE_FACE_ERR_CONN;
 
+	uint8_t extra[1] = { reason };
 	uint32_t msg_len = 0;
-	uint8_t *msg = build_msg(CMD_CLOSE, 0, (uint8_t)surface_id, NULL, 0, &msg_len);
+	uint8_t *msg = build_msg(CMD_CLOSE, 0, (uint8_t)surface_id,
+	                        extra, 1, &msg_len);
 	if (!msg) return FACADE_FACE_ERR_NOMEM;
 
 	pthread_mutex_lock(&f->send_lock);
@@ -210,6 +213,35 @@ int facade_face_close(facade_face_conn_t *f, uint16_t surface_id) {
 	pthread_mutex_unlock(&f->send_lock);
 	free(msg);
 	return rc == 0 ? 0 : FACADE_FACE_ERR_SEND;
+}
+
+int facade_face_close(facade_face_conn_t *f, uint16_t surface_id) {
+	/* User dismissed a window — desktop close button. */
+	return facade_face_close_with_reason(f, surface_id, REASON_USER_CLOSED);
+}
+
+static int face_send_reopen_result(facade_face_conn_t *f, uint16_t surface_id,
+                                   uint8_t result)
+{
+	if (!f || !f->conn) return FACADE_FACE_ERR_CONN;
+	uint8_t extra[1] = { result };
+	uint32_t msg_len = 0;
+	uint8_t *msg = build_msg(CMD_REOPEN_RESULT, 0, (uint8_t)surface_id,
+	                        extra, 1, &msg_len);
+	if (!msg) return FACADE_FACE_ERR_NOMEM;
+	pthread_mutex_lock(&f->send_lock);
+	int rc = ipc_client_send(f->conn, msg, msg_len);
+	pthread_mutex_unlock(&f->send_lock);
+	free(msg);
+	return rc == 0 ? 0 : FACADE_FACE_ERR_SEND;
+}
+
+int facade_face_reopen_ok(facade_face_conn_t *f, uint16_t surface_id) {
+	return face_send_reopen_result(f, surface_id, REOPEN_OK);
+}
+
+int facade_face_force_close(facade_face_conn_t *f, uint16_t surface_id) {
+	return face_send_reopen_result(f, surface_id, REOPEN_FORCE_CLOSE);
 }
 
 /* --- Capabilities --- */
@@ -360,6 +392,25 @@ int facade_face_on_close_ack(facade_face_conn_t *f,
 	pthread_mutex_lock(&f->recv_lock);
 	f->on_close_ack = fn;
 	f->close_ack_ud = ud;
+	pthread_mutex_unlock(&f->recv_lock);
+	return 0;
+}
+
+int facade_face_on_prompt_reopen(facade_face_conn_t *f,
+                                 face_prompt_reopen_fn fn, void *ud) {
+	if (!f) return FACADE_FACE_ERR_CONN;
+	pthread_mutex_lock(&f->recv_lock);
+	f->on_prompt_reopen = fn;
+	f->prompt_reopen_ud = ud;
+	pthread_mutex_unlock(&f->recv_lock);
+	return 0;
+}
+
+int facade_face_on_hide(facade_face_conn_t *f, face_hide_fn fn, void *ud) {
+	if (!f) return FACADE_FACE_ERR_CONN;
+	pthread_mutex_lock(&f->recv_lock);
+	f->on_hide = fn;
+	f->hide_ud = ud;
 	pthread_mutex_unlock(&f->recv_lock);
 	return 0;
 }

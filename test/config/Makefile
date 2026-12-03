@@ -4,6 +4,7 @@ SRC_DIR = ../../facade/src
 
 CFLAGS  += -I$(SRC_DIR) -I$(SRC_DIR)/config
 
+include ../../config.mk
 .PHONY: all clean test
 
 all: config_test

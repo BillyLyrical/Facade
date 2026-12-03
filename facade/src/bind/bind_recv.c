@@ -189,8 +189,15 @@ static int auto_connect_face(facade_bind_t *b, uint16_t surface_id,
 	if (!uri) return FACADE_BIND_ERR_NOMEM;
 	memcpy(uri, payload + off, uri_len);
 	uri[uri_len] = '\0';
+	off += uri_len;
 
-	log_info("bind: OK_SURFACE surface=%u uri='%s'", surface_id, uri);
+	/* Phase 3: trailing u8 reason (REASON_NONE if absent). */
+	uint8_t reason = REASON_NONE;
+	if (off < payload_len)
+		reason = payload[off];
+
+	log_info("bind: OK_SURFACE surface=%u uri='%s' reason=%s",
+	         surface_id, uri, reason_name(reason));
 
 	ipc_client_t *face_conn = ipc_client_connect(uri);
 	free(uri);
@@ -329,13 +336,42 @@ int bind_recv_one(facade_bind_t *b, ipc_client_t *src) {
 			dispatch_var(b, wire_surface, payload, payload_len);
 			break;
 
-		case CMD_LAST_SURFACE: {
-			uint32_t running = 0;
-			if (payload_len >= 4)
-				running = bind_unpack_u32(payload);
-			log_info("bind: LAST_SURFACE surface=%u running=%u", wire_surface, running);
-			if (b->on_last_surface)
-				b->on_last_surface(b, (uint16_t)wire_surface, running, b->last_surface_ud);
+		case CMD_LAST_SURFACE:
+			/* Deprecated wire alias: older facaded. Same callback as SURFACE_CLOSED. */
+			/* fallthrough */
+		case CMD_SURFACE_CLOSED: {
+			uint8_t reason = REASON_NONE;
+			uint8_t remaining = 0;
+			const char *text = "";
+			char text_buf[256];
+			text_buf[0] = '\0';
+			uint16_t off = 0;
+			if (cmd == CMD_LAST_SURFACE) {
+				/* Old payload: u32 running. */
+				uint32_t running = 0;
+				if (payload_len >= 4)
+					running = bind_unpack_u32(payload);
+				remaining = running > 255 ? 255 : (uint8_t)running;
+				reason = REASON_NONE;
+			} else {
+				if (payload_len >= 1) reason = payload[off++];
+				if (payload_len >= 2) remaining = payload[off++];
+				if (off + 2 <= payload_len) {
+					uint16_t tlen = bind_unpack_u16(payload + off);
+					off += 2;
+					if (off + tlen <= payload_len) {
+						size_t n = tlen < sizeof(text_buf) - 1 ? tlen : sizeof(text_buf) - 1;
+						memcpy(text_buf, payload + off, n);
+						text_buf[n] = '\0';
+						text = text_buf;
+					}
+				}
+			}
+			log_info("bind: SURFACE_CLOSED surface=%u reason=%s remaining=%u text='%s'",
+			         wire_surface, reason_name(reason), remaining, text);
+			if (b->on_surface_closed)
+				b->on_surface_closed(b, (uint16_t)wire_surface, reason,
+				                     remaining, text, b->surface_closed_ud);
 			sm_run(&b->sm, BIND_SM_EV_LAST_SURFACE);
 			break;
 		}

@@ -18,7 +18,7 @@ static facade_bind_t *bind = NULL;
 static uint16_t g_surfaces[MAX_SURFACES];
 static int g_surface_count = 0;
 
-static volatile int g_running = 1;
+static volatile int g_remaining = 1;
 static int g_count = 100;
 static int g_timer_active = 0;
 static char g_status[64] = "Ready";
@@ -26,7 +26,7 @@ static int g_two_window = 0;
 static int g_reloading = 0;
 static const char *g_facade_home = NULL;
 
-static void sighandler(int sig) { (void)sig; g_running = 0; }
+static void sighandler(int sig) { (void)sig; g_remaining = 0; }
 
 static char *read_file(const char *path) {
 	FILE *f = fopen(path, "r");
@@ -156,16 +156,17 @@ static void on_face_crashed(facade_bind_t *b, void *ud) {
 		return;
 	}
 	log_error("countdown: face crashed");
-	g_running = 0;
+	g_remaining = 0;
 }
 
-static void on_last_surface(facade_bind_t *b, uint16_t surface_id,
-                            uint32_t running, void *ud) {
-	(void)b; (void)running; (void)ud;
-	log_info("countdown: LAST_SURFACE sid=%u running=%u surface_count=%d reloading=%d",
-	         surface_id, running, g_surface_count, g_reloading);
+static void on_surface_closed(facade_bind_t *b, uint16_t surface_id,
+                              uint8_t reason, uint32_t remaining,
+                              const char *text, void *ud) {
+	(void)b; (void)text; (void)ud;
+	log_info("countdown: SURFACE_CLOSED sid=%u reason=%s remaining=%u surface_count=%d reloading=%d",
+	         surface_id, reason_name(reason), remaining, g_surface_count, g_reloading);
 	if (!has_surface(surface_id)) {
-		log_info("countdown: LAST_SURFACE for unknown surface %u, ignoring", surface_id);
+		log_info("countdown: SURFACE_CLOSED for unknown surface %u, ignoring", surface_id);
 		return;
 	}
 	remove_surface(surface_id);
@@ -175,14 +176,14 @@ static void on_last_surface(facade_bind_t *b, uint16_t surface_id,
 	}
 	if (g_surface_count == 0) {
 		log_info("countdown: all surfaces closed, exiting");
-		g_running = 0;
+		g_remaining = 0;
 	}
 }
 
 static void on_disconnected(facade_bind_t *b, void *ud) {
 	(void)b; (void)ud;
 	log_info("countdown: DISCONNECTED");
-	g_running = 0;
+	g_remaining = 0;
 }
 
 int main(int argc, char **argv) {
@@ -231,7 +232,7 @@ int main(int argc, char **argv) {
 	facade_bind_on_signal(bind, "toggle", on_signal, NULL);
 	facade_bind_on_face_crashed(bind, on_face_crashed, NULL);
 	facade_bind_on_disconnected(bind, on_disconnected, NULL);
-	facade_bind_on_last_surface(bind, on_last_surface, NULL);
+	facade_bind_on_surface_closed(bind, on_surface_closed, NULL);
 
 	int rc = facade_bind_hello(bind, "countdown", 0);
 	if (rc != 0) {
@@ -263,7 +264,7 @@ int main(int argc, char **argv) {
 	log_info("countdown: waiting for tree...");
 
 	int tick_ms = 0;
-	while (g_running) {
+	while (g_remaining) {
 		int prc = facade_bind_poll(bind, 100);
 		if (prc < 0) {
 			log_error("countdown: poll error %d: %s", prc, facade_bind_error_string(prc));

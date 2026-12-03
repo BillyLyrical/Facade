@@ -2,7 +2,6 @@ CC      ?= gcc
 CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2 -D_DEFAULT_SOURCE -DFACADE_LOG_FILE -DFACADE_LOG_TESTING
 COM_DIR  = ../../facade/src/com
 
-NNG_DIR     ?= $(HOME)/dev/nng
 PICOQUIC_DIR ?= $(HOME)/dev/picoquic
 PICOQUIC_BUILD = $(PICOQUIC_DIR)/build
 PICOTLS_BUILD  = $(PICOQUIC_BUILD)/_deps/picotls-build
@@ -17,6 +16,7 @@ LDFLAGS = -L$(COM_DIR) -lipc \
           -Wl,--start-group -lpicotls-fusion -lpicotls-minicrypto -lpicotls-openssl -lpicotls-core -Wl,--end-group \
           -lssl -lcrypto -lpthread -lm
 
+include ../../config.mk
 .PHONY: all clean run
 
 all: test_quic

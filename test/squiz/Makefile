@@ -1,6 +1,7 @@
 CC = gcc
 CFLAGS = -std=c99 -Wall -Wextra -pedantic -O2 -I../../facade/src -I../../facade/src/facaded -DFACADE_LOG_FILE -DFACADE_LOG_TESTING
 
+include ../../config.mk
 all: squiz_test
 
 squiz_test: squiz_test.o ../../facade/src/com/log.o

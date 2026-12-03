@@ -2,7 +2,8 @@
 #define FACADE_BIND_H
 
 #include <stdint.h>
-#include "../facaded/parse/opcodes.h"
+#include "../broker/parse/opcodes.h"
+#include "../com/wire.h"   /* REASON_*, reason_name() */
 
 #define FACADE_API __attribute__((visibility("default")))
 
@@ -27,8 +28,10 @@ typedef void (*facade_ack_fn)(facade_bind_t *b, int ok,
                                const char *msg, void *ud);
 typedef void (*facade_state_fn)(facade_bind_t *b, uint8_t cmd,
                                 const uint8_t *payload, uint16_t len, void *ud);
-typedef void (*facade_last_surface_fn)(facade_bind_t *b, uint16_t surface_id,
-                                       uint32_t running, void *ud);
+/* CMD_SURFACE_CLOSED — reason + siblings still open + Because text (V4). */
+typedef void (*facade_surface_closed_fn)(facade_bind_t *b, uint16_t surface_id,
+                                         uint8_t reason, uint32_t remaining,
+                                         const char *text, void *ud);
 typedef void (*facade_capture_fn)(facade_bind_t *b, uint16_t surface_id,
                                   const uint8_t *png, uint32_t png_len, void *ud);
 
@@ -41,6 +44,9 @@ FACADE_API int            facade_bind_fd(const facade_bind_t *b);
 FACADE_API int facade_bind_hello(facade_bind_t *b, const char *app_name, int is_admin);
 FACADE_API int facade_bind_register(facade_bind_t *b, const char *bp_name_or_text);
 FACADE_API int facade_bind_close_surface(facade_bind_t *b, uint16_t surface_id);
+/* Countermand a close: show "Because..." on the viewer (Phase 4). */
+FACADE_API int facade_bind_reopen_surface(facade_bind_t *b, uint16_t surface_id,
+                                          const char *because_text);
 FACADE_API int facade_bind_quit(facade_bind_t *b);
 FACADE_API int facade_bind_reload(facade_bind_t *b, const char *bp_text);
 
@@ -77,7 +83,7 @@ FACADE_API int facade_bind_on_disconnected(facade_bind_t *b,
 /* --- Admin callbacks --- */
 FACADE_API int facade_bind_on_ack(facade_bind_t *b, facade_ack_fn fn, void *ud);
 FACADE_API int facade_bind_on_state(facade_bind_t *b, facade_state_fn fn, void *ud);
-FACADE_API int facade_bind_on_last_surface(facade_bind_t *b, facade_last_surface_fn fn, void *ud);
+FACADE_API int facade_bind_on_surface_closed(facade_bind_t *b, facade_surface_closed_fn fn, void *ud);
 FACADE_API int facade_bind_on_capture(facade_bind_t *b, facade_capture_fn fn, void *ud);
 
 /* --- Capture --- */

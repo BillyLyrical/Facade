@@ -843,3 +843,6 @@ void render_loop(RaptureTree *tree, facade_face_conn_t *face, uint16_t surface_i
 
 	Clay_Raylib_Close();
 }
+
+void render_hide(void) { MinimizeWindow(); }
+void render_show(void) { RestoreWindow(); }

@@ -3,8 +3,8 @@
 
 #define _POSIX_C_SOURCE 200809L
 #include "../test_helpers.h"
-#include "../../facade/src/facaded/parse/parser.h"
-#include "../../facade/src/facaded/parse/opcodes.h"
+#include "../../facade/src/broker/parse/parser.h"
+#include "../../facade/src/broker/parse/opcodes.h"
 #include "../../facade/src/log.h"
 #include <stdio.h>
 #include <stdlib.h>

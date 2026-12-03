@@ -1,7 +1,7 @@
 /* store_test.c */
 /* Tests for SQLite store */
 
-#include "../../facade/src/facaded/store/store.h"
+#include "../../facade/src/broker/store/store.h"
 #include "../../facade/src/log.h"
 #include <stdio.h>
 #include <stdlib.h>

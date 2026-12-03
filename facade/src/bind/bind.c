@@ -396,6 +396,32 @@ int facade_bind_close_surface(facade_bind_t *b, uint16_t surface_id) {
 	return rc == 0 ? 0 : FACADE_BIND_ERR_SEND;
 }
 
+int facade_bind_reopen_surface(facade_bind_t *b, uint16_t surface_id,
+                               const char *because_text) {
+	if (!b || !b->conn) return FACADE_BIND_ERR_CONN;
+
+	const char *text = because_text ? because_text : "";
+	size_t tlen = strlen(text);
+	if (tlen > 1024) tlen = 1024;
+
+	uint8_t extra[2 + 1024];
+	extra[0] = (uint8_t)(tlen & 0xff);
+	extra[1] = (uint8_t)((tlen >> 8) & 0xff);
+	memcpy(extra + 2, text, tlen);
+
+	uint32_t msg_len = 0;
+	uint8_t *msg = bind_build_msg(CMD_REOPEN_REQUEST, 0, (uint8_t)surface_id,
+	                             extra, (uint16_t)(2 + tlen), &msg_len);
+	if (!msg) return FACADE_BIND_ERR_NOMEM;
+
+	log_info("bind: REOPEN_REQUEST surface=%u text='%s'", surface_id, text);
+	pthread_mutex_lock(&b->send_lock);
+	int rc = ipc_client_send(b->conn, msg, msg_len);
+	pthread_mutex_unlock(&b->send_lock);
+	free(msg);
+	return rc == 0 ? 0 : FACADE_BIND_ERR_SEND;
+}
+
 int facade_bind_reload(facade_bind_t *b, const char *bp_text) {
 	if (!b || !b->conn || !bp_text) return FACADE_BIND_ERR_CONN;
 
@@ -643,13 +669,13 @@ int facade_bind_quit(facade_bind_t *b) {
 	return rc == 0 ? 0 : FACADE_BIND_ERR_SEND;
 }
 
-/* --- Last surface callback --- */
+/* --- Surface-closed callback --- */
 
-int facade_bind_on_last_surface(facade_bind_t *b, facade_last_surface_fn fn, void *ud) {
+int facade_bind_on_surface_closed(facade_bind_t *b, facade_surface_closed_fn fn, void *ud) {
 	if (!b) return FACADE_BIND_ERR_CONN;
 	pthread_mutex_lock(&b->recv_lock);
-	b->on_last_surface = fn;
-	b->last_surface_ud = ud;
+	b->on_surface_closed = fn;
+	b->surface_closed_ud = ud;
 	pthread_mutex_unlock(&b->recv_lock);
 	return 0;
 }

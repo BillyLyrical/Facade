@@ -78,7 +78,7 @@ int main(void) {
 		char ld_path[512];
 		snprintf(ld_path, sizeof(ld_path), "%s/.facade/lib:%s/dev/nng/build", getenv("HOME"), getenv("HOME"));
 		setenv("LD_LIBRARY_PATH", ld_path, 1);
-		execl("src/facaded/facaded", "facaded", "--config", cfg_path, NULL);
+		execl("src/broker/facaded", "facaded", "--config", cfg_path, NULL);
 		log_error("exec facaded failed");
 		_exit(1);
 	}

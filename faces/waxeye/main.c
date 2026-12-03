@@ -12,7 +12,7 @@
 #include <wx/mstream.h>
 #include "waxeye.h"
 #include "dispatch.h"
-#include "../../facade/src/facaded/parse/opcodes.h"
+#include "../../facade/src/broker/parse/opcodes.h"
 
 extern waxeye_t g_waxeye;
 static uint16_t g_surface_id = 0;
@@ -101,6 +101,15 @@ static void on_close(uint16_t sid, void *ud) {
 	(void)ud;
 	log_info("on_close: surface %u", sid);
 	waxeye_surface_destroy(sid);
+}
+
+/* Phase 5/6: hide for replace — keep the wxFrame, just hide it. */
+static void on_hide(uint16_t sid, uint8_t reason, void *ud) {
+	(void)reason; (void)ud;
+	waxeye_surface_t *surf = waxeye_surface_get(sid);
+	log_info("on_hide: surface %u reason=%u", sid, reason);
+	if (surf && surf->frame)
+		((wxFrame *)surf->frame)->Hide();
 }
 
 static void on_close_ack(uint16_t sid, void *ud) {
@@ -235,6 +244,7 @@ int main(int argc, char **argv) {
 	facade_face_on_done(face, on_done, NULL);
 	facade_face_on_close(face, on_close, NULL);
 	facade_face_on_close_ack(face, on_close_ack, NULL);
+	facade_face_on_hide(face, on_hide, NULL);
 	facade_face_on_capture(face, on_capture, NULL);
 	facade_face_on_var(face, on_var, NULL);
 	facade_face_on_signal(face, on_signal, NULL);

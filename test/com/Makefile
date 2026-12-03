@@ -1,11 +1,11 @@
 CC      ?= gcc
 CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2 -DFACADE_LOG_FILE -DFACADE_LOG_TESTING
-NNG_DIR ?= $(HOME)/dev/nng
 SRC_DIR ?= ../../facade/src/com
 
 CFLAGS  += -I$(NNG_DIR)/include -I$(SRC_DIR)
 LDFLAGS += -L$(NNG_DIR)/build -lnng -lpthread -Wl,-rpath,$(NNG_DIR)/build
 
+include ../../config.mk
 .PHONY: all clean test
 
 all: test_ipc

@@ -4,7 +4,7 @@ NNGDIR = $(HOME)/dev/nng
 
 CXX = $(shell $(WXCFG) --cxx)
 CXXFLAGS = $(shell $(WXCFG) --cxxflags) -O2 -Wall \
-           -I../.. -I../../facade/src/com -I../../facade/src/face -I../../facade/src/facaded/parse \
+           -I../.. -I../../facade/src/com -I../../facade/src/face -I../../facade/src/broker/parse \
            -I$(NNGDIR)/include/nng
 LDFLAGS = $(shell $(WXCFG) --libs) \
           -L../../facade/lib -lfacade-face \
@@ -26,6 +26,7 @@ OBJS = $(SRCS:.c=.o)
 
 TARGET = waxeye
 
+include ../../config.mk
 all: $(TARGET)
 
 $(TARGET): $(OBJS)

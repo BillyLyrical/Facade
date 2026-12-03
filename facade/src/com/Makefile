@@ -1,9 +1,8 @@
 CC      ?= gcc
+include ../../../config.mk
 CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2 -fPIC
-NNG_DIR ?= /home/facade/dev/nng
 
 # picoquic paths (optional — set PICOQUIC_DIR to enable QUIC)
-PICOQUIC_DIR     ?= /home/facade/dev/picoquic
 PICOQUIC_BUILD   ?= $(PICOQUIC_DIR)/build
 PICOTLS_SRC      ?= $(PICOQUIC_BUILD)/_deps/picotls-src
 PICOTLS_BUILD    ?= $(PICOQUIC_BUILD)/_deps/picotls-build

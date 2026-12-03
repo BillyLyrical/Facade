@@ -7,8 +7,8 @@
 #include "../com/ipc.h"
 #include "../com/ipc_server.h"
 #include "../com/wire.h"
-#include "../facaded/parse/parser.h"
-#include "../facaded/parse/lint.h"
+#include "../broker/parse/parser.h"
+#include "../broker/parse/lint.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

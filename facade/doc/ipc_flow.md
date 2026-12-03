@@ -4,7 +4,7 @@
 
 facaded is the central broker. Apps connect via BIND socket, faces connect via FACE socket.
 After handshake, apps and faces communicate directly. Wire protocol: 4-byte small header
-`[cmd:u8][session:u16][surface:u8]`. Flat command bytes, CMD_COUNT = 0x72 (114 commands).
+`[cmd:u8][session:u16][surface:u8]`. See `com/wire.h` for `REASON_*` and `reason_name()`.
 
 ## Message Types
 
@@ -16,12 +16,13 @@ After handshake, apps and faces communicate directly. Wire protocol: 4-byte smal
 | 0x01 | QUIT | App→FACADED | — |
 | 0x02 | SHUTDOWN | App→FACADED | — |
 | 0x35 | REGISTER | App→FACADED | blueprint |
-| 0x31 | CLOSE | App→FACADED | — |
+| 0x31 | CLOSE | App→FACADED | (app close_surface) |
+| 0x38 | REOPEN_REQUEST | App→FACADED | u16 text_len, text[] |
 | 0x12 | OK_HELLO | FACADED→App | session_id |
-| 0x13 | OK_SURFACE | FACADED→App | face_uri |
+| 0x13 | OK_SURFACE | FACADED→App | face_uri, u8 reason |
 | 0x11 | ERROR | FACADED→App | message |
-| 0x33 | LAST_SURFACE | FACADED→App | surface_id, running |
-| 0x34 | SURFACE_GONE | FACADED→Face | — |
+| 0x37 | SURFACE_CLOSED | FACADED→App | u8 reason, u8 remaining, u16 text_len, text[] |
+| 0x33 | LAST_SURFACE | FACADED→App | **deprecated** (u32 running) |
 | 0x25 | FACE_CRASHED | FACADED→App | — |
 | 0x70 | SEND_BLUEPRINT | App→FACADED | text |
 | 0x71 | USE_BLUEPRINT | App→FACADED | name |
@@ -38,8 +39,12 @@ After handshake, apps and faces communicate directly. Wire protocol: 4-byte smal
 | 0x25 | FACE_CRASHED | FACE→FACADED | — |
 | 0x36 | INIT | FACADED→FACE | session_id |
 | 0x30 | NEW_SURFACE | FACADED→FACE | surface_id, has_style, [dialect, style], tree |
-| 0x31 | CLOSE | FACADED→FACE | surface_id |
+| 0x31 | CLOSE | face→FACADED: u8 reason; FACADED→face: u8 reason (drop tree) |
 | 0x32 | CLOSE_ACK | FACADED→Face | surface_id |
+| 0x34 | SURFACE_GONE | FACADED→Face | u8 reason (destroy hidden/replaced) |
+| 0x39 | PROMPT_REOPEN | FACADED→Face | u8 reason, u8 remaining, text[] |
+| 0x3A | REOPEN_RESULT | FACE→FACADED | u8 result (REOPEN_OK \| FORCE_CLOSE) |
+| 0x3B | HIDE_SURFACE | FACADED→Face | u8 reason (reload/swap) |
 | 0x40 | VAR_SET | FACADED→FACE | name, type, value |
 | 0x59 | SIGNAL_SEND | FACADED→FACE | name, type, value |
 | 0x60 | CONFIG | FACADED→FACE | dialect, content |
@@ -160,14 +165,35 @@ After handshake, apps and faces communicate directly. Wire protocol: 4-byte smal
 4. FACADED kills FACE if no more sessions (20s deadline)
 ```
 
-## Window Close (Three-Body Protocol)
+## Window Close (Three-Body Protocol, V4)
+
+Hide-first, destroy on command. facaded is sole teardown authority.
 
 ```
-1. FACE detects window close → sends CMD_CLOSE to FACADED
-2. FACADED enters SURFACE_CLOSING, sends LAST_SURFACE to App
-3. App decides: QUIT (exit) or REGISTER (new surface)
-4. FACADED sends CLOSE_ACK to FACE
-5. FACE exits or renders new surface
+1. User clicks X
+   → FACE hides window immediately
+   → FACE sends CMD_CLOSE(reason=USER_CLOSED)
+2. FACADED → App: CMD_SURFACE_CLOSED(reason, remaining, text)
+   (grace timer starts; default close_grace_ms=5000)
+3. Default: app silent or accepts
+   → grace expires → FACADED → FACE: CLOSE_ACK → destroy
+4. Reopen: app calls facade_bind_reopen_surface(id, "Because...")
+   → FACADED → FACE: CMD_PROMPT_REOPEN
+   → user OK: FACE unhides, REOPEN_OK → RUNNING (no rebuild)
+   → user Force Close: FACE destroys, FORCE_CLOSE → DEAD
+```
+
+**Silence = accept close** (amateur apps keep running).
+See `states.md` and `lifecycle/About.md`.
+
+## Hot Reload / Face Swap (REPLACING)
+
+```
+1. CMD_RELOAD_BLUEPRINT or CMD_SWITCH_FACE
+2. FACADED → FACE: CMD_HIDE_SURFACE(HOT_RELOAD|FACE_SWAP)
+3. FACADED builds tree on target face (NEW_SURFACE)
+4. FACE_READY → FACADED → App: OK_SURFACE(uri, reason)
+   (if face changed: SURFACE_GONE to old face)
 ```
 
 ## Window Capture (direct app↔FACE)

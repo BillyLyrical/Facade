@@ -1,0 +1,130 @@
+/* replace.c — hot-reload / face-swap cutover (Phase 5) */
+
+#include "replace.h"
+#include "teardown.h"
+#include "surface_sm.h"
+#include "../session/session.h"
+#include "../spawn.h"
+#include "../internal.h"
+#include "../../log.h"
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+static facaded_t *surf_m(facade_surface_t *surf)
+{
+	return surf->session ? surf->session->m : NULL;
+}
+
+static void face_send_hide(facaded_t *m, facade_face_t *f,
+                           uint32_t surface_id, uint8_t reason)
+{
+	if (!f || f->face_handle < 0) return;
+	msg_buf_t msg = msg_begin(CMD_HIDE_SURFACE, 0, (uint8_t)surface_id);
+	msg_append_u8(&msg, reason);
+	msg_send(m->face_srv, f->face_handle, &msg);
+	log_info("REPLACE: HIDE_SURFACE %u reason=%s → face pid=%d",
+	         surface_id, reason_name(reason), f->face_pid);
+}
+
+static void face_send_destroy(facaded_t *m, facade_face_t *f,
+                              uint32_t surface_id, uint8_t reason)
+{
+	if (!f || f->face_handle < 0) return;
+	msg_buf_t msg = msg_begin(CMD_SURFACE_GONE, 0, (uint8_t)surface_id);
+	msg_append_u8(&msg, reason);
+	msg_send(m->face_srv, f->face_handle, &msg);
+	log_info("REPLACE: SURFACE_GONE %u reason=%s → face pid=%d",
+	         surface_id, reason_name(reason), f->face_pid);
+}
+
+void lifecycle_effects_begin_replace(facade_surface_t *surf)
+{
+	facaded_t *m = surf_m(surf);
+	if (!m || !surf->session) return;
+
+	uint8_t reason = surf->replace_reason;
+	if (reason == REASON_NONE) reason = REASON_HOT_RELOAD;
+
+	/* Hide the current viewer surface immediately (no user dialog). */
+	facade_face_t *old = NULL;
+	if (surf->face_idx != UINT32_MAX && surf->face_idx < m->face_count)
+		old = &m->faces[surf->face_idx];
+	face_send_hide(m, old, surf->id, reason);
+	surf->replace_old_face_idx = surf->face_idx;
+
+	/* Target face: same unless switch_face_type names another. */
+	const char *target = surf->switch_face_type ? surf->switch_face_type
+	                                            : surf->face_type;
+	if (!target) target = m->default_face;
+
+	facade_face_t *f = face_find(m, target);
+	if (!f) {
+		char *old_type = surf->face_type;
+		surf->face_type = strdup(target ? target : "default");
+		log_info("REPLACE: spawning face '%s' for surface %u",
+		         surf->face_type, surf->id);
+		if (facade_spawn_face(m, surf->session, surf) < 0) {
+			log_error("REPLACE: spawn failed for surface %u", surf->id);
+			free(surf->face_type);
+			surf->face_type = old_type;
+			return;
+		}
+		free(old_type);
+	} else {
+		surf->face_idx = (uint32_t)(f - m->faces);
+		surf->face_handle = f->face_handle;
+		if (f != old) {
+			f->ref_count++;
+			f->kill_deadline = 0;
+			free(surf->face_type);
+			surf->face_type = strdup(target);
+		}
+		log_info("REPLACE: sending tree to face '%s' surface %u",
+		         target, surf->id);
+		resolve_and_send_surface(m, surf, f);
+	}
+}
+
+void lifecycle_effects_finish_replace(facade_surface_t *surf)
+{
+	facaded_t *m = surf_m(surf);
+	if (!m || !surf->session) return;
+
+	uint8_t reason = surf->replace_reason ? surf->replace_reason
+	                                      : REASON_HOT_RELOAD;
+	facade_face_t *f = NULL;
+	if (surf->face_idx != UINT32_MAX && surf->face_idx < m->face_count)
+		f = &m->faces[surf->face_idx];
+
+	/* Destroy the old hidden surface if we moved to a different face. */
+	if (surf->replace_old_face_idx != UINT32_MAX &&
+	    surf->replace_old_face_idx < m->face_count &&
+	    surf->replace_old_face_idx != surf->face_idx) {
+		facade_face_t *old = &m->faces[surf->replace_old_face_idx];
+		face_send_destroy(m, old, surf->id, reason);
+		if (old->ref_count > 0) old->ref_count--;
+		if (old->ref_count == 0 && old->face_pid > 0) {
+			int secs = (m->config && m->config->face_kill_ms > 0)
+			               ? m->config->face_kill_ms / 1000 : 20;
+			old->kill_deadline = time(NULL) + secs;
+			log_info("REPLACE: old face pid=%d idle, kill_deadline +%ds",
+			         old->face_pid, secs);
+		}
+	}
+	surf->replace_old_face_idx = UINT32_MAX;
+
+	/* App: switch direct IPC if URI changed; reason explains why. */
+	if (f && f->face_uri) {
+		msg_buf_t msg = msg_begin(CMD_OK_SURFACE, 0, (uint8_t)surf->id);
+		msg_append_str(&msg, f->face_uri);
+		msg_append_u8(&msg, reason);
+		msg_send(m->bind_srv, surf->session->app_handle, &msg);
+		log_info("REPLACE: OK_SURFACE surface %u uri='%s' reason=%s",
+		         surf->id, f->face_uri, reason_name(reason));
+	}
+
+	surf->replace_reason = REASON_NONE;
+	free(surf->switch_face_type);
+	surf->switch_face_type = NULL;
+}

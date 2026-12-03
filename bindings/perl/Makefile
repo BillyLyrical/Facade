@@ -3,14 +3,13 @@ CC      = gcc
 BIND_DIR = ../../facade/src/bind
 COM_DIR  = ../../facade/src/com
 LIB_DIR  = ../../facade/lib
-NNG_DIR  ?= $(HOME)/dev/nng/build
 
 CFLAGS  = -std=c99 -Wall -O2 -fPIC \
           -I$(BIND_DIR) -I$(COM_DIR) \
           $(shell $(PERL) -MExtUtils::Embed -e 'ccflags') \
           -I$(shell $(PERL) -MConfig -e 'print $$Config{archlib}')/CORE
 
-LDFLAGS = -shared $(LIB_DIR:%=-L%) -L$(NNG_DIR) lib/Facade/Bind.o -lfacade-bind -lnng -lpthread
+LDFLAGS = -shared $(LIB_DIR:%=-L%) -L$(NNG_LIB) lib/Facade/Bind.o -lfacade-bind -lnng -lpthread
 
 XS      = lib/Facade/Bind.xs
 C       = lib/Facade/Bind.c
@@ -18,6 +17,7 @@ O       = lib/Facade/Bind.o
 SO      = lib/Facade/Bind.so
 PM      = lib/Facade/Bind.pm
 
+include ../../config.mk
 .PHONY: all clean test
 
 all: $(SO)
@@ -29,7 +29,7 @@ $(O): $(C)
 	$(CC) $(CFLAGS) -c $< -o $@
 
 $(SO): $(O)
-	$(CC) -shared -L$(LIB_DIR) -L$(NNG_DIR) $< -lfacade-bind -lnng -lpthread -o $@
+	$(CC) -shared -L$(LIB_DIR) -L$(NNG_LIB) $< -lfacade-bind -lnng -lpthread -o $@
 
 clean:
 	rm -f $(C) $(O) $(SO)

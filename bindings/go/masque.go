@@ -20,6 +20,9 @@ extern void c_state_trampoline(facade_bind_t *b, uint8_t msg_type,
                                 const uint8_t *payload, uint16_t len, void *ud);
 extern void c_capture_trampoline(facade_bind_t *b, uint16_t surface_id,
                                  const uint8_t *png, uint32_t png_len, void *ud);
+extern void c_surface_closed_trampoline(facade_bind_t *b, uint16_t surface_id,
+                                        uint8_t reason, uint32_t remaining,
+                                        const char *text, void *ud);
 */
 import "C"
 
@@ -43,7 +46,8 @@ type handlerSet struct {
 	disconnected func()
 	ack          func(ok bool, msg string)
 	state        func(msgType uint8, payload []byte)
-	capture      func(png []byte)
+	capture       func(png []byte)
+	surfaceClosed func(surfaceID uint16, reason uint8, remaining uint32, text string)
 }
 
 //export goSignalCB
@@ -139,6 +143,19 @@ func goCaptureCB(ud unsafe.Pointer, surfaceID C.uint16_t, png *C.uint8_t, pngLen
 			data = C.GoBytes(unsafe.Pointer(png), C.int(pngLen))
 		}
 		h.capture(data)
+	}
+}
+
+//export goSurfaceClosedCB
+func goSurfaceClosedCB(ud unsafe.Pointer, surfaceID C.uint16_t, reason C.uint8_t,
+	remaining C.uint32_t, text *C.char) {
+	id := uintptr(ud)
+	mu.Lock()
+	h, ok := handlers[id]
+	mu.Unlock()
+	if ok && h.surfaceClosed != nil {
+		h.surfaceClosed(uint16(surfaceID), uint8(reason), uint32(remaining),
+			C.GoString(text))
 	}
 }
 
@@ -285,6 +302,23 @@ func (b *Bind) OnCapture(fn func([]byte)) {
 	b.hset.capture = fn
 	C.facade_bind_on_capture(b.ptr,
 		(C.facade_capture_fn)(unsafe.Pointer(C.c_capture_trampoline)), unsafe.Pointer(b.id))
+}
+
+func (b *Bind) OnSurfaceClosed(fn func(surfaceID uint16, reason uint8, remaining uint32, text string)) {
+	b.hset.surfaceClosed = fn
+	C.facade_bind_on_surface_closed(b.ptr,
+		(C.facade_surface_closed_fn)(unsafe.Pointer(C.c_surface_closed_trampoline)),
+		unsafe.Pointer(b.id))
+}
+
+func (b *Bind) ReopenSurface(surfaceID uint16, because string) error {
+	cText := C.CString(because)
+	defer C.free(unsafe.Pointer(cText))
+	rc := C.facade_bind_reopen_surface(b.ptr, C.uint16_t(surfaceID), cText)
+	if rc != 0 {
+		return errors.New(C.GoString(C.facade_bind_error_string(rc)))
+	}
+	return nil
 }
 
 func (b *Bind) CaptureSurface(surfaceID uint16) error {

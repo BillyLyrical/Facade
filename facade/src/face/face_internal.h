@@ -8,7 +8,7 @@
 #include "../com/ipc_server.h"
 #include "../com/message.h"
 #include "../com/sm.h"
-#include "../facaded/parse/opcodes.h"
+#include "../broker/parse/opcodes.h"
 #include <poll.h>
 #include <pthread.h>
 
@@ -104,6 +104,8 @@ struct facade_face_client {
 	face_close_fn  on_close;    void *close_ud;
 	void           (*on_close_ack)(uint16_t surface_id, void *ud);
 	void           *close_ack_ud;
+	face_prompt_reopen_fn on_prompt_reopen; void *prompt_reopen_ud;
+	face_hide_fn      on_hide;      void *hide_ud;
 	face_capture_fn on_capture;    void *capture_ud;
 
 	/* Startup helper — set by on_done during tree parse */

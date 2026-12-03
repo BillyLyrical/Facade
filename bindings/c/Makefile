@@ -1,5 +1,6 @@
 PREFIX ?= $(HOME)/.face
 
+include ../../config.mk
 .PHONY: install uninstall example
 
 install:

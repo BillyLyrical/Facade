@@ -23,6 +23,7 @@ typedef struct sm_transition {
 
 typedef struct sm {
 	uint8_t                current;
+	uint8_t                previous;      /* state before last transition */
 	uint8_t                state_count;
 	uint8_t                event_count;
 	const sm_transition_t *table;   /* [state_count][event_count] */

@@ -3,6 +3,7 @@ CFLAGS = -std=c99 -Wall -Wextra -pedantic -O2 -D_DEFAULT_SOURCE -DFACADE_LOG_FIL
 LDFLAGS = -L../../facade/lib -lfacade-bind -L../../facade/src/com -lipc -L$(NNG_DIR)/build -lnng -lpthread
 LDFLAGS += -Wl,-rpath,$(HOME)/.facade/lib
 
+include ../../config.mk
 all: countdown
 
 countdown: countdown.c

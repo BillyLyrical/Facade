@@ -2,8 +2,8 @@
 /* Integration test: blueprint resolution with real .face files */
 
 #define _POSIX_C_SOURCE 200809L
-#include "../../facade/src/facaded/blueprint/blueprint.h"
-#include "../../facade/src/facaded/store/store.h"
+#include "../../facade/src/broker/blueprint/blueprint.h"
+#include "../../facade/src/broker/store/store.h"
 #include "../../facade/src/sha256.h"
 #include "../test_helpers.h"
 #include "../../facade/src/log.h"

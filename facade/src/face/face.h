@@ -33,6 +33,12 @@ typedef void (*face_log_fn)(int level, const char *msg, void *ud);
 typedef void (*face_config_fn)(uint16_t surface_id, uint8_t dialect,
                                const char *content, uint32_t len, void *ud);
 typedef void (*face_close_fn)(uint16_t surface_id, void *ud);
+/* Phase 4: Reopen Prompt — app countermanded close with Because text. */
+typedef void (*face_prompt_reopen_fn)(uint16_t surface_id, uint8_t reason,
+                                      uint32_t remaining, const char *text,
+                                      void *ud);
+/* Phase 5: hide for replace (reload/swap) — do not destroy, do not send CLOSE. */
+typedef void (*face_hide_fn)(uint16_t surface_id, uint8_t reason, void *ud);
 typedef void (*face_capture_fn)(uint16_t surface_id, void *ud);
 
 /* --- Connection --- */
@@ -44,6 +50,12 @@ FACADE_API int                 facade_face_fd(const facade_face_conn_t *f);
 FACADE_API int facade_face_hello(facade_face_conn_t *f, const char *listen_uri);
 FACADE_API int facade_face_ready(facade_face_conn_t *f, uint16_t surface_id);
 FACADE_API int facade_face_close(facade_face_conn_t *f, uint16_t surface_id);
+/* Same as facade_face_close with an explicit REASON_* (wire: u8 reason). */
+FACADE_API int facade_face_close_with_reason(facade_face_conn_t *f, uint16_t surface_id,
+                                             uint8_t reason);
+/* Reopen Prompt results (Phase 4). */
+FACADE_API int facade_face_reopen_ok(facade_face_conn_t *f, uint16_t surface_id);
+FACADE_API int facade_face_force_close(facade_face_conn_t *f, uint16_t surface_id);
 
 /* --- Capabilities --- */
 FACADE_API int facade_face_set_capabilities(facade_face_conn_t *f,
@@ -71,6 +83,9 @@ FACADE_API int facade_face_on_signal(facade_face_conn_t *f, face_signal_fn fn, v
 FACADE_API int facade_face_set_log(facade_face_conn_t *f, face_log_fn fn, void *ud);
 FACADE_API int facade_face_on_config(facade_face_conn_t *f, face_config_fn fn, void *ud);
 FACADE_API int facade_face_on_close(facade_face_conn_t *f, face_close_fn fn, void *ud);
+FACADE_API int facade_face_on_prompt_reopen(facade_face_conn_t *f,
+                                            face_prompt_reopen_fn fn, void *ud);
+FACADE_API int facade_face_on_hide(facade_face_conn_t *f, face_hide_fn fn, void *ud);
 FACADE_API int facade_face_on_close_ack(facade_face_conn_t *f,
                                          void (*fn)(uint16_t surface_id, void *ud), void *ud);
 FACADE_API int facade_face_on_capture(facade_face_conn_t *f, face_capture_fn fn, void *ud);

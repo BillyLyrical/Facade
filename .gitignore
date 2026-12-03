@@ -38,3 +38,9 @@ apps/fonzie/fonzie
 apps/groucho/groucho
 apps/countdown/countdown
 test/.facade/
+
+# lifecycle integration tests
+test/lifecycle/mock_face
+test/lifecycle/test_lifecycle
+test/lifecycle/tmp/
+test/lifecycle/log/

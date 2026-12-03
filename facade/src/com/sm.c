@@ -71,9 +71,15 @@ int sm_run(sm_t *sm, uint8_t event) {
 	          sm_event_name(sm, event),
 	          sm_state_name(sm, t->next));
 
-	int rc = t->handler(sm->ctx, event);
+	/* Commit next state BEFORE the handler runs.
+	 * Tricky: teardown handlers free/zero their ctx (the surface slot).
+	 * If we wrote sm->current after the handler, that would be a
+	 * use-after-free on the memset'd slot. Entry-action style (UML):
+	 * transition first, then effects. Handlers that need the door they
+	 * entered from read sm->previous. */
+	sm->previous = sm->current;
 	sm->current = t->next;
-	return rc;
+	return t->handler(sm->ctx, event);
 }
 
 uint8_t sm_state(const sm_t *sm) {

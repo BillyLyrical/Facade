@@ -16,6 +16,7 @@ typedef struct {
     SV *disconnected_cb;
     SV *ack_cb;
     SV *state_cb;
+    SV *surface_closed_cb;
 } PerlCallbacks;
 
 static PerlCallbacks *get_cb(facade_bind_t *b) {
@@ -108,6 +109,22 @@ static void state_trampoline(facade_bind_t *b, uint8_t msg_type,
         XPUSHs(&PL_sv_undef);
     PUTBACK;
     call_sv(cb->state_cb, G_DISCARD);
+    FREETMPS; LEAVE;
+}
+
+static void surface_closed_trampoline(facade_bind_t *b, uint16_t surface_id,
+                                      uint8_t reason, uint32_t remaining,
+                                      const char *text, void *ud) {
+    PerlCallbacks *cb = get_cb(b);
+    if (!cb || !cb->surface_closed_cb) return;
+    dSP; ENTER; SAVETMPS;
+    PUSHMARK(SP);
+    XPUSHs(sv_2mortal(newSViv(surface_id)));
+    XPUSHs(sv_2mortal(newSViv(reason)));
+    XPUSHs(sv_2mortal(newSViv(remaining)));
+    XPUSHs(sv_2mortal(newSVpv(text ? text : "", 0)));
+    PUTBACK;
+    call_sv(cb->surface_closed_cb, G_DISCARD);
     FREETMPS; LEAVE;
 }
 
@@ -304,6 +321,39 @@ on_face_crashed(self, cb)
         cbs->face_crashed_cb = newSVsv(cb);
         facade_bind_on_face_crashed(b, face_crashed_trampoline, NULL);
     }
+
+on_surface_closed(self, cb)
+    facade_bind_t *b
+    SV *cb
+  CODE:
+    {
+        PerlCallbacks *c = get_cb(b);
+        if (c) {
+            if (c->surface_closed_cb) SvREFCNT_dec(c->surface_closed_cb);
+            c->surface_closed_cb = SvREFCNT_inc(cb);
+        }
+        facade_bind_on_surface_closed(b, surface_closed_trampoline, NULL);
+    }
+
+reopen_surface(self, surface_id, text = "")
+    facade_bind_t *b
+    uint16_t surface_id
+    const char *text
+  CODE:
+    if (facade_bind_reopen_surface(b, surface_id, text) != 0)
+        croak("reopen_surface failed");
+
+close_surface(self, surface_id)
+    facade_bind_t *b
+    uint16_t surface_id
+  CODE:
+    if (facade_bind_close_surface(b, surface_id) != 0)
+        croak("close_surface failed");
+
+quit(self)
+    facade_bind_t *b
+  CODE:
+    facade_bind_quit(b);
 
 void
 on_disconnected(self, cb)

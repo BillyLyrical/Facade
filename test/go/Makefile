@@ -1,3 +1,4 @@
+include ../../config.mk
 .PHONY: all test clean
 
 all: test

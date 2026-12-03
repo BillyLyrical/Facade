@@ -4,6 +4,7 @@ LIB_DIR  = ../../facade/lib
 
 EXT_SUFFIX = $(shell $(PYTHON) -c "import sysconfig; print(sysconfig.get_config_var('EXT_SUFFIX'))")
 
+include ../../config.mk
 .PHONY: all clean install
 
 all: _facade_bind$(EXT_SUFFIX)

@@ -1,8 +1,8 @@
 CC      ?= gcc
 CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2 -DFACADE_LOG_FILE -DFACADE_LOG_TESTING
-I18N_DIR ?= ../../facade/src/facaded/i18n
-STORE_DIR ?= ../../facade/src/facaded/store
-PARSE_DIR ?= ../../facade/src/facaded/parse
+I18N_DIR ?= ../../facade/src/broker/i18n
+STORE_DIR ?= ../../facade/src/broker/store
+PARSE_DIR ?= ../../facade/src/broker/parse
 COM_DIR ?= ../../facade/src/com
 
 LIBS = $(I18N_DIR)/import.o $(I18N_DIR)/i18n.o $(STORE_DIR)/store.o \
@@ -11,6 +11,7 @@ LIBS = $(I18N_DIR)/import.o $(I18N_DIR)/i18n.o $(STORE_DIR)/store.o \
        $(PARSE_DIR)/parser.o $(PARSE_DIR)/validate.o $(PARSE_DIR)/emitter.o \
        $(PARSE_DIR)/lookups.o $(PARSE_DIR)/translate.o $(COM_DIR)/libipc.a
 
+include ../../config.mk
 .PHONY: all clean test
 
 all: test_i18n

@@ -10,8 +10,8 @@
 #include <sys/stat.h>
 #include <ctype.h>
 
-#include "../facaded/store/store.h"
-#include "../facaded/i18n/import.h"
+#include "../broker/store/store.h"
+#include "../broker/i18n/import.h"
 
 #define MAX_FILES 256
 

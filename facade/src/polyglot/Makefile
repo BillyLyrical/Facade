@@ -4,6 +4,7 @@ SRC_DIR = ../facaded
 
 CFLAGS  += -I$(SRC_DIR)
 
+include ../../../config.mk
 .PHONY: all clean
 
 all: polyglot

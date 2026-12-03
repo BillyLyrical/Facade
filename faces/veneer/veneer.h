@@ -3,7 +3,7 @@
 
 #include <gtk/gtk.h>
 #include <stdint.h>
-#include "../../facade/src/facaded/parse/opcodes.h"
+#include "../../facade/src/broker/parse/opcodes.h"
 #include "../../facade/src/face/face.h"
 #include "../../facade/src/com/wire.h"
 

@@ -2,10 +2,10 @@
 
 #define _POSIX_C_SOURCE 200809L
 #include "../test_helpers.h"
-#include "../../facade/src/facaded/i18n/import.h"
-#include "../../facade/src/facaded/i18n/i18n.h"
-#include "../../facade/src/facaded/store/store.h"
-#include "../../facade/src/facaded/parse/parser.h"
+#include "../../facade/src/broker/i18n/import.h"
+#include "../../facade/src/broker/i18n/i18n.h"
+#include "../../facade/src/broker/store/store.h"
+#include "../../facade/src/broker/parse/parser.h"
 #include "../../facade/src/log.h"
 #include <stdio.h>
 #include <stdlib.h>

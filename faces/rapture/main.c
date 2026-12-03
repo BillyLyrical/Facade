@@ -64,6 +64,7 @@ static void on_done(uint16_t sid, void *ud) {
 	(void)ud;
 	g_surface_id = sid;
 	log_info("rapture: surface %u tree done", sid);
+	render_show();
 }
 
 static void on_var(uint16_t sid, uint32_t nid, int32_t pkey,
@@ -100,6 +101,13 @@ static void on_config(uint16_t sid, uint8_t dialect, const char *content,
 static void on_close(uint16_t sid, void *ud) {
 	(void)ud;
 	log_info("rapture: surface %u closed", sid);
+}
+
+/* Phase 5/6: hide for replace — keep the raylib window, just hide it. */
+static void on_hide(uint16_t sid, uint8_t reason, void *ud) {
+	(void)sid; (void)ud;
+	log_info("rapture: HIDE_SURFACE reason=%u", reason);
+	render_hide();
 }
 
 static void on_close_ack(uint16_t sid, void *ud) {
@@ -156,6 +164,7 @@ int main(int argc, char **argv) {
 	facade_face_on_done(face, on_done, &tree);
 	facade_face_on_close(face, on_close, NULL);
 	facade_face_on_close_ack(face, on_close_ack, NULL);
+	facade_face_on_hide(face, on_hide, NULL);
 	facade_face_on_capture(face, on_capture, NULL);
 	facade_face_on_var(face, on_var, &tree);
 	facade_face_on_signal(face, on_signal, &tree);

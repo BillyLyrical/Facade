@@ -82,10 +82,15 @@
 #define CMD_NEW_SURFACE        0x30
 #define CMD_CLOSE              0x31
 #define CMD_CLOSE_ACK          0x32
-#define CMD_LAST_SURFACE       0x33
+#define CMD_LAST_SURFACE       0x33   /* deprecated: use CMD_SURFACE_CLOSED */
 #define CMD_SURFACE_GONE       0x34
 #define CMD_REGISTER           0x35
 #define CMD_INIT               0x36
+#define CMD_SURFACE_CLOSED     0x37   /* facaded→app: reason, remaining, text */
+#define CMD_REOPEN_REQUEST     0x38   /* app→facaded: Because text */
+#define CMD_PROMPT_REOPEN      0x39   /* facaded→face: reason, remaining, text */
+#define CMD_REOPEN_RESULT      0x3A   /* face→facaded: REOPEN_OK | REOPEN_FORCE_CLOSE */
+#define CMD_HIDE_SURFACE       0x3B   /* facaded→face: hide for replace (no user-close) */
 
 /* Var: variable operations */
 #define CMD_VAR_SET            0x40
@@ -150,5 +155,50 @@
 
 /* --- Hello flags (in HELLO payload) --- */
 #define HELLO_FLAG_ADMIN  0x01
+
+/*
+ * Reason codes (uint8) on close / replace / recovery messages.
+ * V4-NEW_PLAN §2. ADMIN_CLOSE and APP_CLOSE are Facade-1 extensions.
+ *
+ * Wire payloads:
+ *   CMD_CLOSE          face→facaded : u8 reason
+ *                      facaded→face : (optional u8 reason; ignored if absent)
+ *   CMD_SURFACE_CLOSED facaded→app  : u8 reason, u8 remaining_count,
+ *                                     u16 text_len, char text[]
+ *   CMD_OK_SURFACE     facaded→app  : [u16 uri_len][uri], u8 reason
+ */
+#define REASON_NONE                0
+#define REASON_USER_CLOSED         1
+#define REASON_USER_FORCE_CLOSED   2
+#define REASON_APP_QUIT            3
+#define REASON_APP_CRASHED         4
+#define REASON_HOT_RELOAD          5
+#define REASON_FACE_SWAP           6
+#define REASON_FACE_RESTARTED      7
+#define REASON_TIMEOUT             8
+#define REASON_ADMIN_CLOSE         9
+#define REASON_APP_CLOSE           10
+
+/* CMD_REOPEN_RESULT payload (u8) */
+#define REOPEN_OK            0
+#define REOPEN_FORCE_CLOSE   1
+
+static inline const char *reason_name(uint8_t reason)
+{
+	switch (reason) {
+	case REASON_NONE:              return "NONE";
+	case REASON_USER_CLOSED:       return "USER_CLOSED";
+	case REASON_USER_FORCE_CLOSED: return "USER_FORCE_CLOSED";
+	case REASON_APP_QUIT:          return "APP_QUIT";
+	case REASON_APP_CRASHED:       return "APP_CRASHED";
+	case REASON_HOT_RELOAD:        return "HOT_RELOAD";
+	case REASON_FACE_SWAP:         return "FACE_SWAP";
+	case REASON_FACE_RESTARTED:    return "FACE_RESTARTED";
+	case REASON_TIMEOUT:           return "TIMEOUT";
+	case REASON_ADMIN_CLOSE:       return "ADMIN_CLOSE";
+	case REASON_APP_CLOSE:         return "APP_CLOSE";
+	}
+	return "UNKNOWN";
+}
 
 #endif /* FACADE_WIRE_H */

@@ -1,6 +1,5 @@
 CC      ?= gcc
 CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2 -fPIC -fvisibility=hidden
-NNG_DIR ?= /home/facade/dev/nng
 
 CFLAGS  += -I.. -I$(NNG_DIR)/include -DFACADE_LOG_IPC=1 -DFACADE_LOG_FILE -D_POSIX_C_SOURCE=199309L
 
@@ -11,6 +10,7 @@ CFLAGS  += -I.. -I$(NNG_DIR)/include -DFACADE_LOG_IPC=1 -DFACADE_LOG_FILE -D_POS
 
 LIB_DIR  = ../../lib
 
+include ../../../config.mk
 all: $(LIB_DIR)/libfacade-bind.so
 
 $(LIB_DIR)/libfacade-bind.so: bind.o bind_recv.o bind_admin.o bind_crossapp.o | $(LIB_DIR)
