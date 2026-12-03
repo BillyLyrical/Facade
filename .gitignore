@@ -19,6 +19,7 @@ test/*/log/
 test/*/tmp/
 test/*/*_test
 test/*/test_*
+!test/*/test_*.c
 test/*/config_test
 test/*/store_test
 test/*/blueprint_test
