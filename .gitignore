@@ -44,3 +44,4 @@ test/lifecycle/mock_face
 test/lifecycle/test_lifecycle
 test/lifecycle/tmp/
 test/lifecycle/log/
+facade/src/broker/facaded
