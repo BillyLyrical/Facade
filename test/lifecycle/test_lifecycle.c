@@ -65,6 +65,19 @@ static void write_config(void) {
 	fclose(cf);
 }
 
+/* facaded posix_spawns mock_face — it does not see our setenv().
+ * Per-scenario knobs go in tmp/mock.env (KEY=VAL); mock_face loads it. */
+static void write_mock_env(const char *user_close_ms, const char *prompt) {
+	FILE *f = fopen(TMP_DIR "/mock.env", "w");
+	if (!f) { perror("mock.env"); exit(1); }
+	fprintf(f, "MOCK_USER_CLOSE_MS=%s\n", user_close_ms ? user_close_ms : "0");
+	if (prompt && prompt[0])
+		fprintf(f, "MOCK_PROMPT=%s\n", prompt);
+	fprintf(f, "MOCK_PID=%s\n", MOCK_PID);
+	fprintf(f, "MOCK_LOG=%s\n", MOCK_LOG);
+	fclose(f);
+}
+
 static pid_t start_facaded(void) {
 	pid_t pid = fork();
 	if (pid == 0) {
@@ -238,8 +251,7 @@ static const char *BP =
 /* Scenario 1a: user close → SURFACE_CLOSED → reopen → REOPEN_OK (running) */
 static void scenario1_reopen(void) {
 	log_info("=== Scenario 1a: user close + reopen OK ===");
-	setenv("MOCK_USER_CLOSE_MS", "150", 1);
-	setenv("MOCK_PROMPT", "ok", 1);
+	write_mock_env("150", "ok");
 	unlink(MOCK_PID);
 
 	facade_bind_t *b = connect_app("scen1a");
@@ -274,8 +286,7 @@ static void scenario1_reopen(void) {
 /* Scenario 1b: user close → reopen prompt → Force Close */
 static void scenario1_force_close(void) {
 	log_info("=== Scenario 1b: user close + Force Close ===");
-	setenv("MOCK_USER_CLOSE_MS", "150", 1);
-	setenv("MOCK_PROMPT", "force", 1);
+	write_mock_env("150", "force");
 	unlink(MOCK_PID);
 
 	facade_bind_t *b = connect_app("scen1b");
@@ -303,7 +314,7 @@ static void scenario1_force_close(void) {
 /* Scenario 2: reload (REPLACING cutover) */
 static void scenario2_reload(void) {
 	log_info("=== Scenario 2: hot reload / REPLACING ===");
-	setenv("MOCK_USER_CLOSE_MS", "0", 1);
+	write_mock_env("0", NULL);
 	unlink(MOCK_PID);
 
 	facade_bind_t *b = connect_app("scen2");
@@ -331,7 +342,7 @@ static void scenario2_reload(void) {
 /* Scenario 3: app crash (disconnect without QUIT) */
 static void scenario3_app_crash(void) {
 	log_info("=== Scenario 3: app crash ===");
-	setenv("MOCK_USER_CLOSE_MS", "0", 1);
+	write_mock_env("0", NULL);
 	unlink(MOCK_PID);
 
 	facade_bind_t *b = connect_app("scen3");
@@ -374,7 +385,7 @@ static void scenario3_app_crash(void) {
 /* Scenario 4: face crash → respawn → OK_SURFACE(FACE_RESTARTED) */
 static void scenario4_face_crash(void) {
 	log_info("=== Scenario 4: face crash / FACE_RESTARTED ===");
-	setenv("MOCK_USER_CLOSE_MS", "0", 1);
+	write_mock_env("0", NULL);
 	unlink(MOCK_PID);
 
 	facade_bind_t *b = connect_app("scen4");

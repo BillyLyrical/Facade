@@ -4,6 +4,10 @@
  *   MOCK_PROMPT=ok|force     answer for Reopen Prompt (default ok)
  *   MOCK_USER_CLOSE_MS=N     if >0, send facade_face_close after tree ready
  *   MOCK_PID=path            write getpid() for crash tests
+ *
+ * Tricky: facaded posix_spawns this process, so it inherits facaded's
+ * environ — not the test's setenv(). Per-scenario knobs go in MOCK_ENV
+ * (default tmp/mock.env), KEY=VAL lines, loaded at startup.
  */
 
 #define _GNU_SOURCE
@@ -29,8 +33,39 @@ static void sighandler(int sig) {
 	g_running = 0;
 }
 
+/* Load KEY=VAL lines into the environment. Empty lines and # comments skip. */
+static void load_mock_env(void) {
+	const char *path = getenv("MOCK_ENV");
+	if (!path || !path[0]) path = "tmp/mock.env";
+	FILE *f = fopen(path, "r");
+	if (!f) return;
+	char line[256];
+	while (fgets(line, sizeof(line), f)) {
+		char *nl = strchr(line, '\n');
+		if (nl) *nl = 0;
+		if (!line[0] || line[0] == '#') continue;
+		char *eq = strchr(line, '=');
+		if (!eq || eq == line) continue;
+		*eq = 0;
+		setenv(line, eq + 1, 1);
+	}
+	fclose(f);
+}
+
+/* FACE_REUSE keeps this process alive across scenarios. Refresh both the
+ * env file and the pid file so each scenario sees its own knobs and can
+ * find our pid even when we were not respawned. */
+static void write_pid(void) {
+	const char *pid_path = getenv("MOCK_PID");
+	if (!pid_path) return;
+	FILE *pf = fopen(pid_path, "w");
+	if (pf) { fprintf(pf, "%d\n", (int)getpid()); fclose(pf); }
+}
+
 static void on_done(uint16_t sid, void *ud) {
 	(void)ud;
+	load_mock_env();
+	write_pid();
 	g_sid = sid;
 	log_info("mock_face: DONE sid=%u — FACE_READY", sid);
 	facade_face_ready(g_face, sid);
@@ -94,11 +129,17 @@ static void on_log(int level, const char *msg, void *ud) {
 }
 
 int main(int argc, char **argv) {
+	load_mock_env();
+
 	const char *uri = NULL;
 	uint32_t session_id = 0;
 	const char *log_path = getenv("MOCK_LOG");
 	if (!log_path) log_path = "log/mock_face.log";
 	log_init(log_path);
+	log_info("mock_face: env loaded (MOCK_USER_CLOSE_MS=%s MOCK_PROMPT=%s MOCK_PID=%s)",
+	         getenv("MOCK_USER_CLOSE_MS") ? getenv("MOCK_USER_CLOSE_MS") : "-",
+	         getenv("MOCK_PROMPT") ? getenv("MOCK_PROMPT") : "-",
+	         getenv("MOCK_PID") ? getenv("MOCK_PID") : "-");
 
 	for (int i = 1; i < argc; i++) {
 		if (strcmp(argv[i], "--facaded-socket") == 0 && i + 1 < argc)
@@ -111,11 +152,7 @@ int main(int argc, char **argv) {
 		return 1;
 	}
 
-	const char *pid_path = getenv("MOCK_PID");
-	if (pid_path) {
-		FILE *pf = fopen(pid_path, "w");
-		if (pf) { fprintf(pf, "%d\n", (int)getpid()); fclose(pf); }
-	}
+	write_pid();
 
 	signal(SIGINT, sighandler);
 	signal(SIGTERM, sighandler);

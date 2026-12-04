@@ -150,6 +150,9 @@ void session_free(facade_session_t *s) {
 /* --- FACE management --- */
 
 facade_face_t *face_find(facaded_t *m, const char *face_type) {
+	/* face_type NULL is a real caller bug (FACE_HELLO with no default face).
+	 * strcmp(x, NULL) SIGSEGVs — guard here so every call site is safe. */
+	if (!m || !face_type) return NULL;
 	for (uint32_t i = 0; i < m->face_count; i++) {
 		if (m->faces[i].face_type && strcmp(m->faces[i].face_type, face_type) == 0)
 			return &m->faces[i];
@@ -274,7 +277,7 @@ int facaded_handle_register(facaded_t *m, int handle,
 		log_debug("REGISTER: session %u surface %u using per-app face '%s'",
 		          s->id, surf->id, face_type);
 	}
-	surf->face_type = strdup(face_type);
+	surf->face_type = strdup(face_type ? face_type : "default");
 	free(logic_face);
 
 	/* Event selection (not effects): reuse vs spawn are two SM events. */

@@ -13,6 +13,7 @@
 #include <signal.h>
 #include <poll.h>
 #include <time.h>
+#include <sys/wait.h>
 
 /* --- Forward declarations for session handlers --- */
 
@@ -257,6 +258,10 @@ int facaded_start(facaded_t *m) {
 
 	signal(SIGINT, handle_signal);
 	signal(SIGTERM, handle_signal);
+	/* Auto-reap face children. Without this, SIGKILL'd faces stay zombies
+	 * and kill(pid, 0) still succeeds — the idle-kill check looks like a
+	 * no-op to callers. */
+	signal(SIGCHLD, SIG_IGN);
 
 	/* Start QUIC listener if configured */
 	if (m->config && m->config->quic_listen && m->config->quic_listen[0]) {
@@ -359,9 +364,11 @@ int facaded_poll(facaded_t *m, int timeout_ms) {
 	if (nfds == 0) return -1;
 
 	int n = poll(fds, nfds, timeout_ms);
-	if (n <= 0) return n;
+	if (n < 0) return n;
 
-	/* Check for CLOSING / REOPEN_PROMPT timeouts → unified teardown funnel */
+	/* Timers must fire even when poll times out. Tricky: returning early
+	 * on n==0 left kill_deadline/close_deadline unwatched while the face
+	 * sat idle (no IPC), so the face was never reaped. */
 	time_t now = time(NULL);
 	for (uint32_t i = 0; i < m->session_count; i++) {
 		facade_session_t *s = &m->sessions[i];
@@ -382,13 +389,17 @@ int facaded_poll(facaded_t *m, int timeout_ms) {
 		facade_face_t *f = &m->faces[i];
 		if (f->kill_deadline > 0 && now >= f->kill_deadline) {
 			log_info("KILL_TIMEOUT: FACE pid=%d force killing", f->face_pid);
-			if (f->face_pid > 0)
+			if (f->face_pid > 0) {
 				kill(f->face_pid, SIGKILL);
+				waitpid(f->face_pid, NULL, WNOHANG);
+			}
 			free(f->face_type);
 			free(f->face_uri);
 			memset(f, 0, sizeof(*f));
 		}
 	}
+
+	if (n == 0) return 0;
 
 	/* Process BIND events (index 0) */
 	if (nfds > 0 && (fds[0].revents & POLLIN)) {

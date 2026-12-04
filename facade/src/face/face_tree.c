@@ -372,9 +372,9 @@ int face_parse_tree(facade_face_conn_t *f, uint32_t surface_id,
 		}
 	}
 
-	/* Stage 2: fire on_done — face can now run its dispatch table */
-	if (f->on_done)
-		f->on_done(surface_id, f->done_ud);
-
+	/* on_done is NOT fired here. Tricky: dispatch_surface calls
+	 * face_parse_tree then on_config (style) then on_done. Firing here
+	 * as well double-invoked on_done (two FACE_READY sends). Fire only
+	 * after the full NEW_SURFACE payload is applied. */
 	return 0;
 }

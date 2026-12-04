@@ -260,14 +260,17 @@ const sm_transition_t surface_sm_table[8][SURFACE_EV_COUNT] = {
 	[SURFACE_INIT] = {
 		[SURFACE_EV_REGISTER]   = { on_register,    SURFACE_WAITING_FACE },
 		[SURFACE_EV_FACE_REUSE] = { on_face_reuse,  SURFACE_WAITING_READY },
+		[SURFACE_EV_APP_QUIT]   = { on_die,         SURFACE_DEAD },
 	},
 	[SURFACE_WAITING_FACE] = {
 		[SURFACE_EV_FACE_HELLO]      = { on_face_hello,   SURFACE_WAITING_READY },
 		[SURFACE_EV_FACE_DISCONNECT] = { on_die,          SURFACE_DEAD },
+		[SURFACE_EV_APP_QUIT]        = { on_die,          SURFACE_DEAD },
 	},
 	[SURFACE_WAITING_READY] = {
 		[SURFACE_EV_FACE_READY]      = { on_face_ready,   SURFACE_RUNNING },
 		[SURFACE_EV_FACE_DISCONNECT] = { on_die,          SURFACE_DEAD },
+		[SURFACE_EV_APP_QUIT]        = { on_die,          SURFACE_DEAD },
 	},
 	[SURFACE_RUNNING] = {
 		[SURFACE_EV_FACE_CLOSE]      = { on_face_close,   SURFACE_CLOSING },

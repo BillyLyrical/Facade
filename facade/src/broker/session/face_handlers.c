@@ -100,9 +100,15 @@ int facaded_handle_face_hello(facaded_t *m, int handle,
 	facade_face_t *f = face_find(m, face_type);
 	if (!f) {
 		f = face_alloc(m);
+		if (!f) {
+			log_error("FACE_HELLO: face_alloc failed for session %u", session_id);
+			free((char *)uri);
+			return -1;
+		}
 		f->face_type = strdup(face_type ? face_type : "default");
 	}
 	f->face_handle = handle;
+	free(f->face_uri);
 	f->face_uri = strdup(uri);
 	f->ref_count++;
 

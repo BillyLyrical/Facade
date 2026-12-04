@@ -19,7 +19,7 @@
 | 6 Crash reasons + config | Done | `lifecycle/crash.c`, `[broker]` grace keys |
 | 7 Bindings + API cleanup | Done | C/go/perl/python; `on_last_surface` removed |
 | 8 Docs sync | Done | `states.md`, `ipc_flow.md`, `writing_*.md`, `hot_reload.md` |
-| **Integration tests** | **Partial** | `test/lifecycle/` written; **blocked on facaded segfault** |
+| **Integration tests** | **Done** | `test/lifecycle/` — **20/20 pass** (`make -C test/lifecycle test`) |
 
 ### Architecture (as built)
 
@@ -55,37 +55,30 @@ facade/src/broker/
 
 ---
 
-## Active bug (next work)
+## Integration tests (now green)
 
-**facaded SIGSEGV** after `FACE_HELLO` during `resolve_and_send_surface`  
-(`session/face_handlers.c` → `session/surface.c`).
-
-Repro (from `test/lifecycle/`):
-
-```bash
-# facaded with config default face = mock_face
-# app: HELLO + REGISTER("Window[ title(\"H\") Label[ text(\"x\") ] ]")
-# → SPAWN mock_face → FACE_HELLO logged → segfault
-```
-
-GDB was interrupted mid-run (thread storm from nng). Next:
-
-1. `gdb -ex run -ex bt --args facaded --config test/lifecycle/tmp/config --face test/lifecycle/mock_face`
-2. Likely suspects in `resolve_and_send_surface`: `bp_resolve`, `facade_parse`, `i18n_create`, `msg_append` realloc, `msg_send`.
-3. After fix: `make -C test/lifecycle test` (Scenarios 1–4).
-
-### Integration tests ready once segfault is fixed
-
-`test/lifecycle/test_lifecycle.c` + `mock_face.c`:
+`test/lifecycle/test_lifecycle.c` + `mock_face.c` — **20/20 pass**:
 
 - **1a** user X → `SURFACE_CLOSED(USER_CLOSED)` → `reopen_surface` → `REOPEN_OK`
 - **1b** same + `MOCK_PROMPT=force` → Force Close
 - **2** `reload_blueprint` → REPLACING, no `SURFACE_CLOSED`
-- **3** app disconnect without QUIT → face teardown
+- **3** app disconnect without QUIT → face teardown (killed after `face_kill_ms`)
 - **4** `SIGKILL` mock face → respawn → app survives
 
 Run: `make -C test/lifecycle test`  
-Logs: `test/lifecycle/log/`, facaded: `test/lifecycle/tmp/log/facaded.log`.
+Logs: `test/lifecycle/log/`, facaded: `test/lifecycle/tmp/log/facaded.log`.  
+Use `~/bin/suck -T 45` — the test logs to a file, so a silence timeout false-fires.
+
+### Bugs fixed to get green (keep these)
+
+| Bug | Fix |
+|---|---|
+| `on_done` fired twice (parse + dispatch) | Only `dispatch_surface` fires it, after style |
+| mock_face never saw test `setenv` (spawned by facaded) | `tmp/mock.env` KEY=VAL; mock_face reloads it in `on_done` (FACE_REUSE) |
+| `CMD_RELOAD_BLUEPRINT` admin-only | App-or-admin (V4 plan); other writes stay admin |
+| `WAITING_FACE`/`WAITING_READY`/`INIT` rejected `APP_QUIT` | `on_die` added — app disconnect during spawn no longer leaks |
+| `kill_deadline` only checked when `poll` had events | Timers run on poll timeout too |
+| SIGKILL'd faces stayed zombies | `SIGCHLD=SIG_IGN` + `waitpid` after kill |
 
 ---
 
@@ -95,6 +88,7 @@ Logs: `test/lifecycle/log/`, facaded: `test/lifecycle/tmp/log/facaded.log`.
 - facaded needs `LD_LIBRARY_PATH` including `nng/build` (no rpath on facaded yet).
 - Known env gaps: waxeye needs wxWidgets; `compile_spec.pl` still targets pre-reorg paths (checked-in `opcodes.h` / `lookups.c` used as-is).
 - Stale paths fixed: `facade/src/facaded/` → `broker/`, `config` → `admin/config`, `opcodes.h` include path.
+- Temp files: `/home/clam/tmp/` (not `/tmp/`).
 
 ---
 
@@ -105,17 +99,18 @@ Logs: `test/lifecycle/log/`, facaded: `test/lifecycle/tmp/log/facaded.log`.
 - `sm_run` order (state before handler) — teardown frees `ctx`.
 - Stale face entry must be cleared **before** respawn (`face_handlers.c` comment).
 - Silence = accept close (bind default).
+- `on_done` once per `NEW_SURFACE` (after style) — do not re-add the `face_tree.c` fire.
+- Timers in `facaded_poll` must run even when `poll` times out.
 
 ---
 
 ## Suggested next steps (priority)
 
-1. **Fix `resolve_and_send_surface` segfault** (unblocks all integration tests).
-2. Run `make -C test/lifecycle test`; fix scenario failures.
-3. Face-crash: confirm `OK_SURFACE` carries `REASON_FACE_RESTARTED` (add assert if bind exposes it).
-4. Optional: rpath on `facaded` for `libnng.so.1`.
-5. Optional: retarget `compile_spec.pl` to `broker/parse` + `widgets/spec`.
-6. waxeye build when wxWidgets is present (`on_hide` source is already there).
+1. Face-crash: confirm `OK_SURFACE` carries `REASON_FACE_RESTARTED` (add assert if bind exposes it).
+2. Optional: rpath on `facaded` for `libnng.so.1`.
+3. Optional: retarget `compile_spec.pl` to `broker/parse` + `widgets/spec`.
+4. waxeye build when wxWidgets is present (`on_hide` source is already there).
+5. Reason-code accuracy: `APP_DISCONNECT` currently dies as `REASON_APP_QUIT` (event→cause mapping loses the distinction).
 
 ---
 

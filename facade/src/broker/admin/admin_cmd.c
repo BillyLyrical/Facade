@@ -632,7 +632,10 @@ static admin_handler_t admin_handlers[CMD_COUNT] = {
 
 int admin_handle(facaded_t *m, int handle, uint8_t cmd,
                  const uint8_t *payload, uint16_t len) {
-	if (!is_admin(m, handle)) {
+	/* CMD_RELOAD_BLUEPRINT is app-or-admin (V4 plan). An app reloads
+	 * its own surfaces via the app_identity filter; admin may pass empty
+	 * to reload everything. Every other write stays admin-only. */
+	if (cmd != CMD_RELOAD_BLUEPRINT && !is_admin(m, handle)) {
 		log_warn("ADMIN: rejected cmd %d from non-admin client %d", cmd, handle);
 		send_ack(m, handle, 0, "not admin");
 		return -1;
