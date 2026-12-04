@@ -308,7 +308,7 @@ clean:
 Test with existing blueprint test:
 ```bash
 cd ~/dev/Facade
-export FACADE_HOME=/home/masque/dev/Facade/tmp/.face
+export FACADE_HOME=/home/clam/dev/Facade/tmp/.face
 bin/test_blueprint  # verify parser → tree round-trip
 ```
 

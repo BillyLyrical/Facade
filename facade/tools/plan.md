@@ -39,7 +39,7 @@ perl tools/compile_spec.pl
 ```
 
 **Reads:** `spec/widgets.master`, `spec/properties.master`
-**Writes:** `src/facaded/parse/opcodes.h`, `src/facaded/parse/lookups.c`, `src/facaded/parse/reverse_opcodes.h`
+**Writes:** `src/broker/parse/opcodes.h`, `src/broker/parse/lookups.c`, `src/broker/parse/reverse_opcodes.h`
 
 ### make_validate.pl
 
@@ -51,7 +51,7 @@ perl tools/make_validate.pl
 ```
 
 **Reads:** `spec/widgets.master`, `spec/properties.master`
-**Writes:** `src/facaded/parse/allowed_props.h`
+**Writes:** `src/broker/parse/allowed_props.h`
 
 Each widget spec defines its allowed properties:
 ```
@@ -80,10 +80,10 @@ perl tools/make_validate.pl       # generate allowed_props.h (bitmap schema)
 | `spec/properties.master` | `make_master_spec.pl` | Human-readable property list |
 | `spec/widgets.gperf` | `make_master_spec.pl` | gperf input for widget lookup |
 | `spec/properties.gperf` | `make_master_spec.pl` | gperf input for property lookup |
-| `src/facaded/parse/opcodes.h` | `compile_spec.pl` | C `#define` for all opcodes |
-| `src/facaded/parse/lookups.c` | `compile_spec.pl` | String→opcode lookup functions |
-| `src/facaded/parse/reverse_opcodes.h` | `compile_spec.pl` | Opcode→string reverse lookups (for error messages) |
-| `src/facaded/parse/allowed_props.h` | `make_validate.pl` | Widget→allowed properties schema |
+| `src/broker/parse/opcodes.h` | `compile_spec.pl` | C `#define` for all opcodes |
+| `src/broker/parse/lookups.c` | `compile_spec.pl` | String→opcode lookup functions |
+| `src/broker/parse/reverse_opcodes.h` | `compile_spec.pl` | Opcode→string reverse lookups (for error messages) |
+| `src/broker/parse/allowed_props.h` | `make_validate.pl` | Widget→allowed properties schema |
 
 ## Rules
 

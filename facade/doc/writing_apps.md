@@ -841,7 +841,7 @@ static int tests_passed = 0;
     } \
 } while(0)
 
-static const char *TEST_DB = "/home/masque/dev/Facade/tests/tmp/.facade/log/my_test.db";
+static const char *TEST_DB = "/home/clam/dev/Facade/tests/tmp/.facade/log/my_test.db";
 
 static void cleanup(void) { remove(TEST_DB); }
 
@@ -905,7 +905,7 @@ test: my_app_test
 
 clean:
 	rm -f *.o my_app_test
-	rm -rf /home/masque/dev/Facade/tests/tmp/.facade/apps
+	rm -rf /home/clam/dev/Facade/tests/tmp/.facade/apps
 
 .PHONY: all test clean
 ```

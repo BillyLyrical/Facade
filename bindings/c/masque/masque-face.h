@@ -2,7 +2,7 @@
 #define FACADE_FACE_H
 
 /*
- * Public C face API (Facade-1).
+ * Public C face API (Facade).
  * This header is a thin alias of the live library API so it cannot drift.
  */
 #include "../../../facade/src/face/face.h"

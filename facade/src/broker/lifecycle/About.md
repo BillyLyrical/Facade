@@ -1,8 +1,8 @@
 # lifecycle/ — surface lifecycle map (as-is)
 
 **Phase 0 ground truth.** This file describes how close, reload, face-swap, and
-crash paths work **today** in Facade-1. It is intentionally not the target
-design. Target: `Facade-1-Upgrade.md` (migration) and `V4-NEW_PLAN.md` (vision).
+crash paths work in Facade. Target design and status live in `HANDOFF.md`
+and `facade/doc/states.md`.
 
 When code and this file disagree, **the code is wrong or this file is stale** —
 fix one of them in the same change. The `SM:` transition logs are the runtime
@@ -294,7 +294,7 @@ cache to the new face connection. Facaded does **not** own vars.
 7. **CLOSING + REGISTER** is underspecified (new surface vs reuse).
 8. **Timers hardcoded**; logs disagree with values.
 
-These are the invariants Phase 1+ must establish (see `Facade-1-Upgrade.md`).
+These are the invariants Phase 1+ must establish (see `HANDOFF.md`).
 
 ---
 
@@ -391,7 +391,7 @@ prompt, REPLACING cutover.
 
 ## Phase 5 (landed): REPLACING cutover (reload / face-swap)
 
-Scenario 2 of V4-NEW_PLAN.
+Scenario 2 of V4 lifecycle.
 
 ```
 RUNNING ──REPLACE(HOT_RELOAD|FACE_SWAP)──► REPLACING
@@ -426,7 +426,7 @@ Destroy uses existing `CMD_SURFACE_GONE` (0x34) + reason.
 
 ## Phase 4 (landed): hide-first + reopen prompt + Because text
 
-Scenario 1 of V4-NEW_PLAN.
+Scenario 1 of V4 lifecycle.
 
 **Wire:**
 

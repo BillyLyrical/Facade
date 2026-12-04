@@ -90,7 +90,7 @@ All paths derive from `$FACADE_HOME`. Defaults to `~/.facade`.
 
 ```bash
 # Dev mode
-export FACADE_HOME=/home/masque/dev/Facade/tests/tmp/.face
+export FACADE_HOME=/home/clam/dev/Facade/tests/tmp/.face
 
 # Production (default)
 unset FACADE_HOME

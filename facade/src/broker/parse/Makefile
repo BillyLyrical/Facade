@@ -1,8 +1,9 @@
 CC      ?= gcc
 CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2
 
-SPEC_DIR = ../../widgets/spec
-TOOLS_DIR = ../../widgets/tools
+# Widget/property definitions live in facade/spec/ (single home).
+SPEC_DIR = ../../../spec
+TOOLS_DIR = ../../../tools
 
 OBJS = parser.o validate.o emitter.o translate.o lookups.o macro_serialize.o macro_registry.o macro_expand.o macro_expand_pass.o
 
@@ -14,11 +15,11 @@ all: $(OBJS)
 # --- Code generation from spec files ---
 
 # Generated sources are checked in (opcodes.h, lookups.c).
-# compile_spec.pl still writes the pre-reorg layout; regenerate manually after
-# retargeting it. Do not make the build depend on a broken generator.
+# Run from facade/:  perl tools/make_master_spec.pl && perl tools/compile_spec.pl
+# Widget/property home is facade/spec/ (not src/widgets — that copy is gone).
 gen:
-	@echo "compile_spec.pl output paths are stale (expects facade/spec + src/broker/parse)."
-	@echo "Checked-in opcodes.h / lookups.c are used as-is."
+	@echo "cd facade && perl tools/make_master_spec.pl && perl tools/compile_spec.pl"
+	@echo "Checked-in opcodes.h / lookups.c are used as-is unless you run the above."
 
 opcodes.h lookups.c:
 	@test -f $@ || { echo "missing $@"; exit 1; }

@@ -182,7 +182,7 @@ This means:
 Every test gets its own isolated home:
 
 ```bash
-export FACADE_HOME=/home/masque/dev/Facade/tests/tmp/.face
+export FACADE_HOME=/home/clam/dev/Facade/tests/tmp/.face
 ```
 
 The test creates its own config, database, blueprints. No interference

@@ -158,7 +158,7 @@
 
 /*
  * Reason codes (uint8) on close / replace / recovery messages.
- * V4-NEW_PLAN §2. ADMIN_CLOSE and APP_CLOSE are Facade-1 extensions.
+ * V4 lifecycle §2. ADMIN_CLOSE and APP_CLOSE are Facade extensions.
  *
  * Wire payloads:
  *   CMD_CLOSE          face→facaded : u8 reason
