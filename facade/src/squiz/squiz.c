@@ -566,7 +566,7 @@ int main(int argc, char **argv) {
 	const char *existing_ld = getenv("LD_LIBRARY_PATH");
 	char ld_path[2048];
 	snprintf(ld_path, sizeof(ld_path),
-	         "/home/masque/dev/nng/build:/home/masque/dev/Facade/facade/lib:%s",
+	         "/home/clam/dev/Facade/nng/build:/home/clam/dev/Facade/facade/lib:%s",
 	         existing_ld ? existing_ld : "");
 	setenv("LD_LIBRARY_PATH", ld_path, 1);
 

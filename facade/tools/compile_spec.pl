@@ -5,17 +5,17 @@
 #
 # Reads:  spec/widgets.master
 #         spec/properties.master
-# Writes: src/facaded/parse/opcodes.h
-#         src/facaded/parse/lookups.c
-#         src/facaded/parse/reverse_opcodes.h
+# Writes: src/broker/parse/opcodes.h
+#         src/broker/parse/lookups.c
+#         src/broker/parse/reverse_opcodes.h
 
 use strict;
 use warnings;
 
 my $WidgetMaster = 'spec/widgets.master';
 my $PropMaster   = 'spec/properties.master';
-my $header       = 'src/facaded/parse/opcodes.h';
-my $lookups      = 'src/facaded/parse/lookups.c';
+my $header       = 'src/broker/parse/opcodes.h';
+my $lookups      = 'src/broker/parse/lookups.c';
 
 # ------------------------------------------
 # Parse widget master spec
@@ -158,7 +158,7 @@ print "Generated $lookups\n";
 # ------------------------------------------
 # Generate reverse_opcodes.h
 
-my $reverse = 'src/facaded/parse/reverse_opcodes.h';
+my $reverse = 'src/broker/parse/reverse_opcodes.h';
 open $out, '>', $reverse or die "Cannot write $reverse: $!";
 print $out <<EOF;
 /* Automatically generated from spec — DO NOT EDIT */

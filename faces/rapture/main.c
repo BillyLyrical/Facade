@@ -141,7 +141,7 @@ int main(int argc, char **argv) {
 	}
 
 	char log_path[128];
-	snprintf(log_path, sizeof(log_path), "/home/masque/dev/tmp/rapture-%u.log", session_id);
+	snprintf(log_path, sizeof(log_path), "/home/clam/dev/tmp/rapture-%u.log", session_id);
 	log_init(log_path);
 	log_info("rapture starting: uri=%s session=%u", uri, session_id);
 

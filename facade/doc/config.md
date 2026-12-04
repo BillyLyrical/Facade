@@ -155,16 +155,16 @@ font_size = 14
 For development, set `FACADE_HOME` to a separate directory:
 
 ```bash
-export FACADE_HOME=/home/masque/dev/Facade/tests/tmp/.face
+export FACADE_HOME=/home/clam/dev/Facade/tests/tmp/.face
 ```
 
 Then create `$FACADE_HOME/config`:
 
 ```ini
 [broker]
-listen = unix:///home/masque/dev/Facade/tests/tmp/.facade/sock/facaded.sock
-face_listen = unix:///home/masque/dev/Facade/tests/tmp/.facade/sock/face.sock
-db_path = /home/masque/dev/Facade/tests/tmp/.facade/db/facade.db
+listen = unix:///home/clam/dev/Facade/tests/tmp/.facade/sock/facaded.sock
+face_listen = unix:///home/clam/dev/Facade/tests/tmp/.facade/sock/face.sock
+db_path = /home/clam/dev/Facade/tests/tmp/.facade/db/facade.db
 
 [face]
 font = /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf

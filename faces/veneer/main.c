@@ -129,7 +129,7 @@ static void on_close(uint16_t sid, void *ud) {
 	log_info("veneer: surface %u ready for new tree", sid);
 }
 
-/* Hide-first (V4-NEW_PLAN): user X hides the window immediately and sends
+/* Hide-first (V4 lifecycle): user X hides the window immediately and sends
  * CMD_CLOSE. Destroy waits for CLOSE_ACK or Force Close. */
 static gboolean on_delete_event(GtkWidget *w, GdkEvent *e, gpointer user_data) {
 	(void)e;
@@ -504,7 +504,7 @@ int main(int argc, char **argv) {
 	}
 
 	char log_path[128];
-	snprintf(log_path, sizeof(log_path), "/home/facade/dev/tmp/veneer-%u.log", session_id);
+	snprintf(log_path, sizeof(log_path), "/home/clam/dev/tmp/veneer-%u.log", session_id);
 	log_init(log_path);
 	log_info("veneer starting: uri=%s session=%u", uri, session_id);
 

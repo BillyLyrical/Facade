@@ -1,8 +1,8 @@
-# Facade-1 Handoff — V4 Lifecycle Migration
+# Facade Handoff — V4 Lifecycle Migration
 
 **Date:** 2025-12-04  
-**Scope:** Apply `V4-NEW_PLAN.md` (surface lifecycle & three-body shutdown) to **Facade-1**.  
-**Plans:** `../V4-NEW_PLAN.md` (vision), `../Facade-1-Upgrade.md` (phased migration), this file (debug handoff).
+**Scope:** Surface lifecycle & three-body shutdown (V4).  
+**Maps:** `facade/src/broker/lifecycle/About.md` (as-built), `facade/doc/states.md` (SM + reasons), this file (status & keep-list).
 
 ---
 
@@ -108,7 +108,7 @@ Use `~/bin/suck -T 45` — the test logs to a file, so a silence timeout false-f
 
 1. Face-crash: confirm `OK_SURFACE` carries `REASON_FACE_RESTARTED` (add assert if bind exposes it).
 2. Optional: rpath on `facaded` for `libnng.so.1`.
-3. Optional: retarget `compile_spec.pl` to `broker/parse` + `widgets/spec`.
+3. Optional: run `perl tools/make_master_spec.pl && perl tools/compile_spec.pl` after spec edits (home: `facade/spec/`).
 4. waxeye build when wxWidgets is present (`on_hide` source is already there).
 5. Reason-code accuracy: `APP_DISCONNECT` currently dies as `REASON_APP_QUIT` (event→cause mapping loses the distinction).
 
