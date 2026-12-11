@@ -54,6 +54,10 @@ typedef struct {
 	uint8_t  prop_types[FACE_MAX_PROPS_PER_NODE];
 	const void *prop_vals[FACE_MAX_PROPS_PER_NODE];
 	uint16_t prop_val_lens[FACE_MAX_PROPS_PER_NODE];
+	/* Per-node scalar slots: prop_vals must stay valid until stage-1
+	 * callbacks fire. A shared static buffer made every INT/FLOAT/BOOL
+	 * prop read back the last value parsed (hello: width=margin(8)). */
+	union { int64_t i; double f; uint8_t b; } prop_scalars[FACE_MAX_PROPS_PER_NODE];
 	uint8_t  prop_count;
 
 	uint32_t child_ids[64];
@@ -204,33 +208,30 @@ static int parse_node(staged_tree_t *tree, const uint8_t *data,
 		case TAG_INT:
 			if (*offset + 8 > data_len) return -1;
 			{
-				static int64_t int_buf;
-				int_buf = read_i64(data + *offset);
-				node->prop_vals[pi] = &int_buf;
+				node->prop_scalars[pi].i = read_i64(data + *offset);
+				node->prop_vals[pi] = &node->prop_scalars[pi].i;
 				node->prop_val_lens[pi] = 8;
-				snprintf(val_buf, sizeof(val_buf), "%lld", (long long)int_buf);
+				snprintf(val_buf, sizeof(val_buf), "%lld", (long long)node->prop_scalars[pi].i);
 			}
 			*offset += 8;
 			break;
 		case TAG_FLOAT:
 			if (*offset + 8 > data_len) return -1;
 			{
-				static double float_buf;
-				float_buf = read_f64(data + *offset);
-				node->prop_vals[pi] = &float_buf;
+				node->prop_scalars[pi].f = read_f64(data + *offset);
+				node->prop_vals[pi] = &node->prop_scalars[pi].f;
 				node->prop_val_lens[pi] = 8;
-				snprintf(val_buf, sizeof(val_buf), "%f", float_buf);
+				snprintf(val_buf, sizeof(val_buf), "%f", node->prop_scalars[pi].f);
 			}
 			*offset += 8;
 			break;
 		case TAG_BOOL:
 			if (*offset >= data_len) return -1;
 			{
-				static uint8_t bool_buf;
-				bool_buf = data[*offset];
-				node->prop_vals[pi] = &bool_buf;
+				node->prop_scalars[pi].b = data[*offset];
+				node->prop_vals[pi] = &node->prop_scalars[pi].b;
 				node->prop_val_lens[pi] = 1;
-				snprintf(val_buf, sizeof(val_buf), "%d", bool_buf);
+				snprintf(val_buf, sizeof(val_buf), "%d", node->prop_scalars[pi].b);
 			}
 			(*offset)++;
 			break;
