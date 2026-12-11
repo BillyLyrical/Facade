@@ -844,5 +844,7 @@ void render_loop(RaptureTree *tree, facade_face_conn_t *face, uint16_t surface_i
 	Clay_Raylib_Close();
 }
 
-void render_hide(void) { MinimizeWindow(); }
-void render_show(void) { RestoreWindow(); }
+/* on_done can fire before render_init creates the raylib window —
+ * RestoreWindow/MinimizeWindow assert on a NULL GLFW handle. */
+void render_hide(void) { if (IsWindowReady()) MinimizeWindow(); }
+void render_show(void) { if (IsWindowReady()) RestoreWindow(); }
