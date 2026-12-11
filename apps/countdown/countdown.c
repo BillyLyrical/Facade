@@ -1,5 +1,7 @@
 /* countdown.c */
-/* countdown — simple countdown timer with multi-window support */
+/* countdown — simple countdown timer with multi-window support
+ * Policy only: exit when last window closes, ignore crash mid-swap,
+ * push vars. Surface list / reload gate / ready notify live in bind. */
 
 #define _DEFAULT_SOURCE
 #define FACADE_LOG_FILE
@@ -14,14 +16,6 @@
 #include "../../facade/src/log.h"
 
 static facade_bind_t *bind = NULL;
-#define MAX_SURFACES 4
-static uint16_t g_surfaces[MAX_SURFACES];
-static int g_surface_count = 0;
-/* Sids closed by the user/broker — bind may still list them until teardown. */
-static uint16_t g_dead[MAX_SURFACES];
-static int g_dead_count = 0;
-
-static void push_display(void);
 
 static volatile int g_remaining = 1;
 static int g_count = 100;
@@ -29,8 +23,11 @@ static int g_timer_active = 0;
 static char g_status[64] = "Ready";
 static char g_log[160] = "No events yet";
 static int g_two_window = 0;
-static int g_reloading = 0;
+/* Set from toggle until on_surface_ready — app policy, not bind's gate. */
+static int g_switching = 0;
 static const char *g_facade_home = NULL;
+
+static void push_display(void);
 
 static void sighandler(int sig) { (void)sig; g_remaining = 0; }
 
@@ -54,82 +51,33 @@ static char *read_file(const char *path) {
 	return buf;
 }
 
-/* --- Blueprint path helper --- */
-
 static void bp_path_for_app(char *out, size_t outcap,
                             const char *facade_home, const char *bp_file) {
 	snprintf(out, outcap, "%s/apps/countdown/%s",
 	         facade_home, bp_file);
 }
 
-static int is_dead(uint16_t sid) {
-	for (int i = 0; i < g_dead_count; i++)
-		if (g_dead[i] == sid) return 1;
-	return 0;
-}
-
-static void mark_dead(uint16_t sid) {
-	if (!sid || is_dead(sid) || g_dead_count >= MAX_SURFACES) return;
-	g_dead[g_dead_count++] = sid;
-}
-
+/* Trust bind's live list only — no app-side mirror or dead list. */
 static int has_surface(uint16_t sid) {
-	if (!sid || is_dead(sid)) return 0;
-	for (int i = 0; i < g_surface_count; i++)
-		if (g_surfaces[i] == sid) return 1;
-	/* Bind may already know it (OK_SURFACE) before adopt() runs. */
-	if (bind) {
-		uint32_t n = facade_bind_surface_count(bind);
-		for (uint32_t i = 0; i < n; i++)
-			if (facade_bind_surface_at(bind, (int)i) == sid)
-				return 1;
-	}
-	return 0;
-}
-
-static void remove_surface(uint16_t sid) {
-	for (int i = 0; i < g_surface_count; i++) {
-		if (g_surfaces[i] == sid) {
-			g_surfaces[i] = g_surfaces[--g_surface_count];
-			return;
-		}
-	}
-}
-
-/* Adopt any live bind surfaces we have not recorded (OK_SURFACE after register/reload). */
-static void adopt_bind_surfaces(void) {
-	if (!bind) return;
+	if (!sid || !bind) return 0;
 	uint32_t n = facade_bind_surface_count(bind);
-	for (uint32_t i = 0; i < n; i++) {
-		uint16_t sid = facade_bind_surface_at(bind, (int)i);
-		if (!sid || is_dead(sid)) continue;
-		int known = 0;
-		for (int j = 0; j < g_surface_count; j++) {
-			if (g_surfaces[j] == sid) { known = 1; break; }
-		}
-		if (known) continue;
-		if (g_surface_count >= MAX_SURFACES) {
-			log_warn("countdown: surface table full, ignoring %u", sid);
-			continue;
-		}
-		g_surfaces[g_surface_count++] = sid;
-		log_info("countdown: surface %u ready", sid);
-		if (g_reloading) {
-			g_reloading = 0;
-			log_info("countdown: reload complete (%d surface(s))", g_surface_count);
-		}
-		push_display();
-	}
+	for (uint32_t i = 0; i < n; i++)
+		if (facade_bind_surface_at(bind, (int)i) == sid)
+			return 1;
+	return 0;
 }
 
 static void push_display(void) {
-	if (!g_surface_count || !bind) return;
+	if (!bind) return;
 	char buf[32];
 	snprintf(buf, sizeof(buf), "%d", g_count);
-	for (int i = 0; i < g_surface_count; i++) {
-		facade_bind_send_var_string_to(bind, g_surfaces[i], "count", buf);
-		facade_bind_send_var_string_to(bind, g_surfaces[i], "status", g_status);
-		facade_bind_send_var_string_to(bind, g_surfaces[i], "log", g_log);
+	uint32_t n = facade_bind_surface_count(bind);
+	for (uint32_t i = 0; i < n; i++) {
+		uint16_t sid = facade_bind_surface_at(bind, (int)i);
+		if (!sid) continue;
+		facade_bind_send_var_string_to(bind, sid, "count", buf);
+		facade_bind_send_var_string_to(bind, sid, "status", g_status);
+		facade_bind_send_var_string_to(bind, sid, "log", g_log);
 	}
 }
 
@@ -143,30 +91,21 @@ static void reload_blueprint(void) {
 	char *bp_text = read_file(bp_path);
 	if (!bp_text) {
 		log_error("countdown: failed to load %s", bp_path);
+		g_switching = 0;
 		return;
 	}
 
-	/*
-	 * facade_bind_reload sets bind's reloading flag (suppresses FACE_CRASHED /
-	 * LAST_SURFACE SM side-effects) then close+register. App-side g_reloading
-	 * still gates our on_surface_closed so the old surface's notice cannot
-	 * zero the count and exit mid-toggle.
-	 */
-	g_reloading = 1;
+	/* Bind owns reloading: suppresses closed/crashed mid-swap and fires
+	 * on_surface_ready when the new surface is live. */
 	int rc = facade_bind_reload(bind, bp_text);
 	free(bp_text);
 	if (rc != 0) {
-		g_reloading = 0;
+		g_switching = 0;
 		log_error("countdown: reload failed: %s", facade_bind_error_string(rc));
-		if (g_surface_count == 0)
+		if (facade_bind_surface_count(bind) == 0)
 			g_remaining = 0;
 		return;
 	}
-
-	/* Bind already dropped old surfaces; drop ours so SURFACE_CLOSED is ignored. */
-	g_surface_count = 0;
-	g_dead_count = 0;
-	note(g_two_window ? "Switched to two-window" : "Switched to one-window");
 	log_info("countdown: reloading %s", bp_file);
 }
 
@@ -177,10 +116,12 @@ static void on_signal(facade_bind_t *b, uint16_t surface_id, const char *name,
 	(void)b;
 
 	if (!has_surface(surface_id)) {
-		log_warn("countdown: ignoring signal '%s' from unknown surface %u",
-		         name, surface_id);
+		log_warn("countdown: ignoring signal '%s' from unknown surface %u (live=%u)",
+		         name, surface_id, facade_bind_surface_count(bind));
 		return;
 	}
+	log_info("countdown: signal '%s' from surface %u (live=%u)",
+	         name, surface_id, facade_bind_surface_count(bind));
 
 	if (strcmp(name, "start") == 0) {
 		if (!g_timer_active && g_count > 0) {
@@ -201,11 +142,14 @@ static void on_signal(facade_bind_t *b, uint16_t surface_id, const char *name,
 		note("Reset to 100");
 		log_info("countdown: reset to %d", g_count);
 	} else if (strcmp(name, "toggle") == 0) {
-		if (g_reloading) {
-			log_info("countdown: toggle ignored (reload in progress)");
+		log_info("countdown: toggle g_switching=%d two_window=%d",
+		         g_switching, g_two_window);
+		if (g_switching) {
+			log_info("countdown: toggle ignored (switch in progress)");
 			return;
 		}
 		g_two_window = !g_two_window;
+		g_switching = 1;
 		log_info("countdown: switching to %s blueprint",
 		         g_two_window ? "two-window" : "one-window");
 		reload_blueprint();
@@ -215,37 +159,42 @@ static void on_signal(facade_bind_t *b, uint16_t surface_id, const char *name,
 
 static void on_face_crashed(facade_bind_t *b, void *ud) {
 	(void)b; (void)ud;
-	log_info("countdown: FACE_CRASHED reloading=%d surface_count=%d", g_reloading, g_surface_count);
-	if (g_reloading) {
-		log_info("countdown: face disconnected during reload, ignoring");
+	log_info("countdown: FACE_CRASHED switching=%d surface_count=%u",
+	         g_switching, facade_bind_surface_count(bind));
+	if (g_switching) {
+		log_info("countdown: face disconnected during switch, ignoring");
 		return;
 	}
 	log_error("countdown: face crashed");
 	g_remaining = 0;
 }
 
+/* Bind only notifies for live sids and never mid-reload. remaining is
+ * the broker's sibling count after this close. */
 static void on_surface_closed(facade_bind_t *b, uint16_t surface_id,
                               uint8_t reason, uint32_t remaining,
                               const char *text, void *ud) {
 	(void)b; (void)text; (void)ud;
-	log_info("countdown: SURFACE_CLOSED sid=%u reason=%s remaining=%u surface_count=%d reloading=%d",
-	         surface_id, reason_name(reason), remaining, g_surface_count, g_reloading);
-	if (!has_surface(surface_id)) {
-		log_info("countdown: SURFACE_CLOSED for unknown surface %u, ignoring", surface_id);
-		return;
-	}
-	remove_surface(surface_id);
-	if (g_reloading) {
-		/* Bind already dropped the old sid; do not mark_dead — the new
-		 * surface may reuse the same id and must stay adoptable. */
-		log_info("countdown: surface %u closed during reload (%u remaining)", surface_id, g_surface_count);
-		return;
-	}
-	mark_dead(surface_id);
-	if (g_surface_count == 0) {
+	log_info("countdown: SURFACE_CLOSED sid=%u reason=%s remaining=%u live=%u",
+	         surface_id, reason_name(reason), remaining,
+	         facade_bind_surface_count(bind));
+	if (remaining == 0) {
 		log_info("countdown: all surfaces closed, exiting");
 		g_remaining = 0;
 	}
+}
+
+static void on_surface_ready(facade_bind_t *b, uint16_t surface_id,
+                             uint8_t reason, void *ud) {
+	(void)ud;
+	log_info("countdown: surface %u ready reason=%s live=%u",
+	         surface_id, reason_name(reason), facade_bind_surface_count(b));
+	if (g_switching) {
+		g_switching = 0;
+		note(g_two_window ? "Switched to two-window" : "Switched to one-window");
+		log_info("countdown: switch complete");
+	}
+	push_display();
 }
 
 static void on_disconnected(facade_bind_t *b, void *ud) {
@@ -256,11 +205,15 @@ static void on_disconnected(facade_bind_t *b, void *ud) {
 
 int main(int argc, char **argv) {
 	const char *uri = NULL;
+	/* squiz passes --blueprint; facaded/squiz also set FACADE_BROKER_URI. */
+	const char *bp_cli = NULL;
 
 	for (int i = 1; i < argc; i++) {
 		if (strcmp(argv[i], "--facaded-socket") == 0 && i + 1 < argc)
 			uri = argv[++i];
-		else if (!uri)
+		else if (strcmp(argv[i], "--blueprint") == 0 && i + 1 < argc)
+			bp_cli = argv[++i];
+		else if (!uri && argv[i][0] != '-')
 			uri = argv[i];
 	}
 
@@ -273,6 +226,8 @@ int main(int argc, char **argv) {
 	}
 	g_facade_home = mh;
 
+	if (!uri)
+		uri = getenv("FACADE_BROKER_URI");
 	if (!uri) {
 		static char buf[512];
 		snprintf(buf, sizeof(buf), "unix://%s/sock/facaded.sock", mh);
@@ -301,6 +256,7 @@ int main(int argc, char **argv) {
 	facade_bind_on_face_crashed(bind, on_face_crashed, NULL);
 	facade_bind_on_disconnected(bind, on_disconnected, NULL);
 	facade_bind_on_surface_closed(bind, on_surface_closed, NULL);
+	facade_bind_on_surface_ready(bind, on_surface_ready, NULL);
 
 	int rc = facade_bind_hello(bind, "countdown", 0);
 	if (rc != 0) {
@@ -310,8 +266,12 @@ int main(int argc, char **argv) {
 	}
 
 	char bp_path[512];
-	const char *bp_file = g_two_window ? "countdown2.face" : "countdown.face";
-	bp_path_for_app(bp_path, sizeof(bp_path), mh, bp_file);
+	if (bp_cli) {
+		snprintf(bp_path, sizeof(bp_path), "%s", bp_cli);
+	} else {
+		const char *bp_file = g_two_window ? "countdown2.face" : "countdown.face";
+		bp_path_for_app(bp_path, sizeof(bp_path), mh, bp_file);
+	}
 
 	char *bp_text = read_file(bp_path);
 	if (!bp_text) {
@@ -339,10 +299,8 @@ int main(int argc, char **argv) {
 			break;
 		}
 		if (prc > 0)
-			log_info("countdown: poll rc=%d surface_count=%d", prc, g_surface_count);
-
-		/* Adopt OK_SURFACE arrivals (first register + reload cutover). */
-		adopt_bind_surfaces();
+			log_info("countdown: poll rc=%d surface_count=%u",
+			         prc, facade_bind_surface_count(bind));
 
 		if (g_timer_active && g_count > 0) {
 			tick_ms += 100;
