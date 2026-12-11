@@ -28,10 +28,18 @@ typedef void (*facade_ack_fn)(facade_bind_t *b, int ok,
                                const char *msg, void *ud);
 typedef void (*facade_state_fn)(facade_bind_t *b, uint8_t cmd,
                                 const uint8_t *payload, uint16_t len, void *ud);
-/* CMD_SURFACE_CLOSED — reason + siblings still open + Because text (V4). */
+/* CMD_SURFACE_CLOSED — reason + siblings still open + Because text (V4).
+ * Fired only when the sid was in bind's live list (no ghost closes).
+ * Never fired while facade_bind_reload() is in progress. */
 typedef void (*facade_surface_closed_fn)(facade_bind_t *b, uint16_t surface_id,
                                          uint8_t reason, uint32_t remaining,
                                          const char *text, void *ud);
+/* Surface is live and auto-connected: first OK_SURFACE after register,
+ * or after reload/swap/crash respawn. reason is REASON_* from OK_SURFACE
+ * payload (REASON_NONE if absent). Fire order: list add → reloading clear
+ * → this callback → existing var replay. App should re-push vars here. */
+typedef void (*facade_surface_ready_fn)(facade_bind_t *b, uint16_t surface_id,
+                                        uint8_t reason, void *ud);
 typedef void (*facade_capture_fn)(facade_bind_t *b, uint16_t surface_id,
                                   const uint8_t *png, uint32_t png_len, void *ud);
 
@@ -83,7 +91,10 @@ FACADE_API int facade_bind_on_disconnected(facade_bind_t *b,
 /* --- Admin callbacks --- */
 FACADE_API int facade_bind_on_ack(facade_bind_t *b, facade_ack_fn fn, void *ud);
 FACADE_API int facade_bind_on_state(facade_bind_t *b, facade_state_fn fn, void *ud);
+/* Notify only for sids that were in the live list; muted while reloading. */
 FACADE_API int facade_bind_on_surface_closed(facade_bind_t *b, facade_surface_closed_fn fn, void *ud);
+/* Fires after the surface is in the list and reloading is clear. */
+FACADE_API int facade_bind_on_surface_ready(facade_bind_t *b, facade_surface_ready_fn fn, void *ud);
 FACADE_API int facade_bind_on_capture(facade_bind_t *b, facade_capture_fn fn, void *ud);
 
 /* --- Capture --- */

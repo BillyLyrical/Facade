@@ -17,6 +17,7 @@ typedef struct {
     SV *ack_cb;
     SV *state_cb;
     SV *surface_closed_cb;
+    SV *surface_ready_cb;
 } PerlCallbacks;
 
 static PerlCallbacks *get_cb(facade_bind_t *b) {
@@ -128,6 +129,19 @@ static void surface_closed_trampoline(facade_bind_t *b, uint16_t surface_id,
     FREETMPS; LEAVE;
 }
 
+static void surface_ready_trampoline(facade_bind_t *b, uint16_t surface_id,
+                                     uint8_t reason, void *ud) {
+    PerlCallbacks *cb = get_cb(b);
+    if (!cb || !cb->surface_ready_cb) return;
+    dSP; ENTER; SAVETMPS;
+    PUSHMARK(SP);
+    XPUSHs(sv_2mortal(newSViv(surface_id)));
+    XPUSHs(sv_2mortal(newSViv(reason)));
+    PUTBACK;
+    call_sv(cb->surface_ready_cb, G_DISCARD);
+    FREETMPS; LEAVE;
+}
+
 #define BIND_PTR(sv) ((facade_bind_t *)SvUV(SvRV(sv)))
 
 MODULE = Facade::Bind    PACKAGE = Facade::Bind
@@ -171,6 +185,8 @@ DESTROY(self)
                 SvREFCNT_dec(cb->disconnected_cb);
                 SvREFCNT_dec(cb->ack_cb);
                 SvREFCNT_dec(cb->state_cb);
+                SvREFCNT_dec(cb->surface_closed_cb);
+                SvREFCNT_dec(cb->surface_ready_cb);
                 free(cb);
             }
             hv_delete(cb_table, (char *)&key, sizeof(key), G_DISCARD);
@@ -333,6 +349,21 @@ on_surface_closed(self, cb)
             c->surface_closed_cb = SvREFCNT_inc(cb);
         }
         facade_bind_on_surface_closed(b, surface_closed_trampoline, NULL);
+    }
+
+void
+on_surface_ready(self, cb)
+    SV *self
+    SV *cb
+  CODE:
+    {
+        facade_bind_t *b = BIND_PTR(self);
+        PerlCallbacks *c = get_cb(b);
+        if (c) {
+            if (c->surface_ready_cb) SvREFCNT_dec(c->surface_ready_cb);
+            c->surface_ready_cb = SvREFCNT_inc(cb);
+        }
+        facade_bind_on_surface_ready(b, surface_ready_trampoline, NULL);
     }
 
 reopen_surface(self, surface_id, text = "")

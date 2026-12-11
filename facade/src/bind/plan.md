@@ -42,6 +42,17 @@ Expanded 16-byte header stubbed for future (negative cmd byte).
 Each surface has its own face_conn and var cache.
 surface_id is uint8_t on wire and internally.
 
+**List truth (live surfaces only):**
+
+| Event | Effect |
+|-------|--------|
+| OK_SURFACE / auto_connect | add, clear `reloading`, fire `on_surface_ready` |
+| SURFACE_CLOSED (broker) | remove if present; fire `on_surface_closed` only if was known **and** not reloading |
+| `facade_bind_close_surface` | remove after send |
+| `facade_bind_reload` | set `reloading`; snapshot sids; close each; register; clear `reloading` on register fail or disconnect |
+
+Apps keep policy (exit on last close, push vars on ready). Do not mirror the surface list or keep a dead-sid list.
+
 ## Thread Safety
 
 Two locks, strict ordering: recv_lock → send_lock (never reversed).
@@ -123,16 +134,16 @@ To switch a surface to a different blueprint:
 Don't close old first — it may trigger LAST_SURFACE. Register new, then close old.
 
 **Preferred:** Use `facade_bind_reload()` which does both atomically and
-suppresses LAST_SURFACE and FACE_CRASHED callbacks during the transition:
+suppresses LAST_SURFACE, FACE_CRASHED, and SURFACE_CLOSED callbacks during the transition:
 
 ```c
+facade_bind_on_surface_ready(b, on_ready, ud);  /* re-push vars here */
 facade_bind_reload(b, new_bp_text);
 ```
 
-Without the reload helper, apps must track a `g_reloading` flag and
-suppress `on_last_surface` / `on_face_crashed` during the transition.
-This is a common source of crashes — the old surface's LAST_SURFACE
-arrives before the new surface is ready, causing premature exit.
+Bind clears `reloading` when the first new surface is added and fires
+`on_surface_ready(sid, reason)`. Apps must not keep their own reload flag
+for close/crash suppression — only optional UI “switch in progress” until ready.
 
 ## Cross-App Communication (Phase 3)
 
@@ -189,6 +200,8 @@ uint16_t facade_bind_surface_at(const facade_bind_t *b, int index);
 int facade_bind_on_signal(facade_bind_t *b, const char *name, facade_signal_fn fn, void *ud);
 int facade_bind_on_var(facade_bind_t *b, const char *name, facade_var_fn fn, void *ud);
 int facade_bind_on_last_surface(facade_bind_t *b, facade_last_surface_fn fn, void *ud);
+int facade_bind_on_surface_closed(facade_bind_t *b, facade_surface_closed_fn fn, void *ud);
+int facade_bind_on_surface_ready(facade_bind_t *b, facade_surface_ready_fn fn, void *ud);
 int facade_bind_on_face_crashed(facade_bind_t *b, facade_face_crashed_fn fn, void *ud);
 int facade_bind_on_disconnected(facade_bind_t *b, facade_disconnected_fn fn, void *ud);
 int facade_bind_on_ack(facade_bind_t *b, facade_ack_fn fn, void *ud);

@@ -106,6 +106,9 @@ struct facade_bind {
 	facade_surface_closed_fn on_surface_closed;
 	void *surface_closed_ud;
 
+	facade_surface_ready_fn on_surface_ready;
+	void *surface_ready_ud;
+
 	facade_signal_fn on_crossapp;
 	void *crossapp_ud;
 

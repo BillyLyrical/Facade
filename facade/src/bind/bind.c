@@ -425,20 +425,26 @@ int facade_bind_reopen_surface(facade_bind_t *b, uint16_t surface_id,
 int facade_bind_reload(facade_bind_t *b, const char *bp_text) {
 	if (!b || !b->conn || !bp_text) return FACADE_BIND_ERR_CONN;
 
-	/* Suppress last_surface and face_crashed during the transition.
-	 * Apps using reload() should NOT call close_surface + register manually.
-	 * The reload flag is cleared when the new surface arrives. */
+	/* Suppress last_surface / face_crashed / surface_closed during the
+	 * transition. Cleared when the first new surface is added (or on
+	 * disconnect / register failure). Apps must not close+register by hand. */
 	b->reloading = 1;
 
-	/* Close all current surfaces */
-	for (int i = 0; i < b->surface_count; i++) {
-		uint16_t sid = b->surfaces[i].surface_id;
-		facade_bind_close_surface(b, sid);
-		log_info("bind: reload closed surface %u", sid);
+	/* Snapshot sids first: close_surface mutates b->surfaces[]. */
+	uint16_t sids[BIND_MAX_SURFACES];
+	int n = 0;
+	for (int i = 0; i < b->surface_count && n < BIND_MAX_SURFACES; i++)
+		sids[n++] = b->surfaces[i].surface_id;
+
+	for (int i = 0; i < n; i++) {
+		facade_bind_close_surface(b, sids[i]);
+		log_info("bind: reload closed surface %u", sids[i]);
 	}
 
-	/* Register the new blueprint */
-	return facade_bind_register(b, bp_text);
+	int rc = facade_bind_register(b, bp_text);
+	if (rc != 0)
+		b->reloading = 0;
+	return rc;
 }
 
 int facade_bind_set_surface(facade_bind_t *b, uint16_t surface_id) {
@@ -676,6 +682,15 @@ int facade_bind_on_surface_closed(facade_bind_t *b, facade_surface_closed_fn fn,
 	pthread_mutex_lock(&b->recv_lock);
 	b->on_surface_closed = fn;
 	b->surface_closed_ud = ud;
+	pthread_mutex_unlock(&b->recv_lock);
+	return 0;
+}
+
+int facade_bind_on_surface_ready(facade_bind_t *b, facade_surface_ready_fn fn, void *ud) {
+	if (!b) return FACADE_BIND_ERR_CONN;
+	pthread_mutex_lock(&b->recv_lock);
+	b->on_surface_ready = fn;
+	b->surface_ready_ud = ud;
 	pthread_mutex_unlock(&b->recv_lock);
 	return 0;
 }

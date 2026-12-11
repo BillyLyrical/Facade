@@ -27,17 +27,21 @@ static void dispatch_signal(facade_bind_t *b, uint16_t surface_id,
 	const void *val = &payload[off];
 	uint16_t val_len = payload_len - off;
 
-	log_info("SIGNAL_IN: signal='%s' type=%d val_len=%d surface=%u", name, type, val_len, surface_id);
+	log_info("SIGNAL_IN: signal='%s' type=%d val_len=%d surface=%u",
+	         name, type, val_len, surface_id);
 
 	for (int i = 0; i < b->signal_count; i++) {
 		if (strcmp(b->signals[i].name, name) == 0) {
+			log_debug("bind: dispatch signal '%s' → handler[%d] surface=%u",
+			          name, i, surface_id);
 			b->signals[i].fn(b, surface_id, name, type, val, val_len,
 			                 b->signals[i].ud);
 			return;
 		}
 	}
 
-	log_debug("bind: unhandled signal '%s'", name);
+	log_warn("bind: no handler for signal '%s' (registered=%d surface=%u)",
+	         name, b->signal_count, surface_id);
 }
 
 /* --- Dispatch: var --- */
@@ -88,9 +92,9 @@ static int bind_sm_on_ok_hello(void *ctx, uint8_t event) {
 
 static int bind_sm_on_ok_surface(void *ctx, uint8_t event) {
 	(void)event;
-	facade_bind_t *b = ctx;
-	b->reloading = 0;
-	/* Work done in bind_recv_one before sm_run */
+	/* reloading is cleared in fire_surface_ready after the surface is
+	 * in the list — not here, so ready never sees a half-updated state. */
+	(void)ctx;
 	return 0;
 }
 
@@ -120,6 +124,8 @@ static int bind_sm_on_last_surface(void *ctx, uint8_t event) {
 static int bind_sm_on_disconnect(void *ctx, uint8_t event) {
 	(void)event;
 	facade_bind_t *b = ctx;
+	/* Safety: never leave reload gate stuck if facaded dies mid-swap. */
+	b->reloading = 0;
 	if (b->on_disconnected)
 		b->on_disconnected(b, b->disconnected_ud);
 	return 0;
@@ -164,6 +170,17 @@ const sm_transition_t bind_sm_table[BIND_SM_STATE_COUNT][BIND_SM_EV_COUNT] = {
 };
 
 /* --- Auto-connect to FACE --- */
+
+/* Fire ready after list add + reloading clear. Call without send_lock held
+ * (app may send from the callback). */
+static void fire_surface_ready(facade_bind_t *b, uint16_t surface_id, uint8_t reason) {
+	if (b->reloading) {
+		b->reloading = 0;
+		log_info("bind: reload complete, surface %u ready", surface_id);
+	}
+	if (b->on_surface_ready)
+		b->on_surface_ready(b, surface_id, reason, b->surface_ready_ud);
+}
 
 static int auto_connect_face(facade_bind_t *b, uint16_t surface_id,
                              const uint8_t *payload, uint16_t payload_len) {
@@ -222,6 +239,7 @@ static int auto_connect_face(facade_bind_t *b, uint16_t surface_id,
 
 	log_info("bind: connected to FACE, surface=%u (total surfaces: %d)",
 	         surface_id, b->surface_count);
+	fire_surface_ready(b, surface_id, reason);
 	return 0;
 }
 
@@ -285,7 +303,12 @@ int bind_recv_one(facade_bind_t *b, ipc_client_t *src) {
 				memcpy(uri, payload + 2, uri_len);
 				uri[uri_len] = '\0';
 
-				log_info("bind: OK_SURFACE reconnect surface=%u uri='%s'", wire_surface, uri);
+				uint8_t reason = REASON_NONE;
+				if ((uint32_t)(2 + uri_len) < payload_len)
+					reason = payload[2 + uri_len];
+
+				log_info("bind: OK_SURFACE reconnect surface=%u uri='%s' reason=%s",
+				         wire_surface, uri, reason_name(reason));
 
 				ipc_client_t *new_conn = ipc_client_connect(uri);
 				free(uri);
@@ -303,6 +326,7 @@ int bind_recv_one(facade_bind_t *b, ipc_client_t *src) {
 				bind_var_cache_replay(existing);
 
 				log_info("bind: reconnect complete for surface %u", wire_surface);
+				fire_surface_ready(b, (uint16_t)wire_surface, reason);
 			} else {
 				result = auto_connect_face(b, wire_surface, payload, payload_len);
 			}
@@ -369,9 +393,20 @@ int bind_recv_one(facade_bind_t *b, ipc_client_t *src) {
 			}
 			log_info("bind: SURFACE_CLOSED surface=%u reason=%s remaining=%u text='%s'",
 			         wire_surface, reason_name(reason), remaining, text);
-			if (b->on_surface_closed)
-				b->on_surface_closed(b, (uint16_t)wire_surface, reason,
-				                     remaining, text, b->surface_closed_ud);
+			/* Keep list truth: drop sid if still present (app-initiated
+			 * close already removed it — avoid double-notify). Never fire
+			 * mid-reload; old closes must not look like "last window". */
+			{
+				int was_known = bind_surface_find(b, (uint16_t)wire_surface) != NULL;
+				if (was_known)
+					bind_surface_remove(b, (uint16_t)wire_surface);
+				if (!b->reloading && was_known && b->on_surface_closed)
+					b->on_surface_closed(b, (uint16_t)wire_surface, reason,
+					                     remaining, text, b->surface_closed_ud);
+				else if (b->reloading)
+					log_info("bind: SURFACE_CLOSED %u suppressed (reloading)",
+					         wire_surface);
+			}
 			sm_run(&b->sm, BIND_SM_EV_LAST_SURFACE);
 			break;
 		}
