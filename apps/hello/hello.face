@@ -1,0 +1,29 @@
+App[
+    Window[
+        title("Hello World - Facade demo")
+        width(640)
+        height(360)
+        Box[
+            orientation("vertical")
+            margin(24)
+            VSpacer[]
+            Label[
+                text(Var[bind("message") default("Hello, Facade!")])
+                heft("large")
+                bold(true)
+                align("center")
+            ]
+            VSpacer[]
+            Separator[]
+            Box[
+                orientation("horizontal")
+                margin(8)
+                HSpacer[]
+                Button[ text("Greet") onclick("greet") ]
+                Button[ text("Quit") onclick("quit") ]
+                HSpacer[]
+            ]
+            VSpacer[]
+        ]
+    ]
+]
