@@ -17,16 +17,27 @@ static facade_bind_t *bind = NULL;
 #define MAX_SURFACES 4
 static uint16_t g_surfaces[MAX_SURFACES];
 static int g_surface_count = 0;
+/* Sids closed by the user/broker — bind may still list them until teardown. */
+static uint16_t g_dead[MAX_SURFACES];
+static int g_dead_count = 0;
+
+static void push_display(void);
 
 static volatile int g_remaining = 1;
 static int g_count = 100;
 static int g_timer_active = 0;
 static char g_status[64] = "Ready";
+static char g_log[160] = "No events yet";
 static int g_two_window = 0;
 static int g_reloading = 0;
 static const char *g_facade_home = NULL;
 
 static void sighandler(int sig) { (void)sig; g_remaining = 0; }
+
+/* Latest event for the two-window log pane (countdown2.face binds "log"). */
+static void note(const char *msg) {
+	snprintf(g_log, sizeof(g_log), "%s", msg);
+}
 
 static char *read_file(const char *path) {
 	FILE *f = fopen(path, "r");
@@ -51,15 +62,29 @@ static void bp_path_for_app(char *out, size_t outcap,
 	         facade_home, bp_file);
 }
 
-static int has_surface(uint16_t sid) {
-	for (int i = 0; i < g_surface_count; i++)
-		if (g_surfaces[i] == sid) return 1;
+static int is_dead(uint16_t sid) {
+	for (int i = 0; i < g_dead_count; i++)
+		if (g_dead[i] == sid) return 1;
 	return 0;
 }
 
-static void add_surface(uint16_t sid) {
-	if (g_surface_count >= MAX_SURFACES || has_surface(sid)) return;
-	g_surfaces[g_surface_count++] = sid;
+static void mark_dead(uint16_t sid) {
+	if (!sid || is_dead(sid) || g_dead_count >= MAX_SURFACES) return;
+	g_dead[g_dead_count++] = sid;
+}
+
+static int has_surface(uint16_t sid) {
+	if (!sid || is_dead(sid)) return 0;
+	for (int i = 0; i < g_surface_count; i++)
+		if (g_surfaces[i] == sid) return 1;
+	/* Bind may already know it (OK_SURFACE) before adopt() runs. */
+	if (bind) {
+		uint32_t n = facade_bind_surface_count(bind);
+		for (uint32_t i = 0; i < n; i++)
+			if (facade_bind_surface_at(bind, (int)i) == sid)
+				return 1;
+	}
+	return 0;
 }
 
 static void remove_surface(uint16_t sid) {
@@ -71,6 +96,32 @@ static void remove_surface(uint16_t sid) {
 	}
 }
 
+/* Adopt any live bind surfaces we have not recorded (OK_SURFACE after register/reload). */
+static void adopt_bind_surfaces(void) {
+	if (!bind) return;
+	uint32_t n = facade_bind_surface_count(bind);
+	for (uint32_t i = 0; i < n; i++) {
+		uint16_t sid = facade_bind_surface_at(bind, (int)i);
+		if (!sid || is_dead(sid)) continue;
+		int known = 0;
+		for (int j = 0; j < g_surface_count; j++) {
+			if (g_surfaces[j] == sid) { known = 1; break; }
+		}
+		if (known) continue;
+		if (g_surface_count >= MAX_SURFACES) {
+			log_warn("countdown: surface table full, ignoring %u", sid);
+			continue;
+		}
+		g_surfaces[g_surface_count++] = sid;
+		log_info("countdown: surface %u ready", sid);
+		if (g_reloading) {
+			g_reloading = 0;
+			log_info("countdown: reload complete (%d surface(s))", g_surface_count);
+		}
+		push_display();
+	}
+}
+
 static void push_display(void) {
 	if (!g_surface_count || !bind) return;
 	char buf[32];
@@ -78,6 +129,7 @@ static void push_display(void) {
 	for (int i = 0; i < g_surface_count; i++) {
 		facade_bind_send_var_string_to(bind, g_surfaces[i], "count", buf);
 		facade_bind_send_var_string_to(bind, g_surfaces[i], "status", g_status);
+		facade_bind_send_var_string_to(bind, g_surfaces[i], "log", g_log);
 	}
 }
 
@@ -94,22 +146,28 @@ static void reload_blueprint(void) {
 		return;
 	}
 
-	/* Close all old surfaces */
+	/*
+	 * facade_bind_reload sets bind's reloading flag (suppresses FACE_CRASHED /
+	 * LAST_SURFACE SM side-effects) then close+register. App-side g_reloading
+	 * still gates our on_surface_closed so the old surface's notice cannot
+	 * zero the count and exit mid-toggle.
+	 */
 	g_reloading = 1;
-	for (int i = 0; i < g_surface_count; i++) {
-		facade_bind_close_surface(bind, g_surfaces[i]);
-		log_info("countdown: closed old surface %u", g_surfaces[i]);
-	}
-	g_surface_count = 0;
-
-	int rc = facade_bind_register(bind, bp_text);
+	int rc = facade_bind_reload(bind, bp_text);
 	free(bp_text);
 	if (rc != 0) {
-		log_error("countdown: register failed: %s", facade_bind_error_string(rc));
+		g_reloading = 0;
+		log_error("countdown: reload failed: %s", facade_bind_error_string(rc));
+		if (g_surface_count == 0)
+			g_remaining = 0;
 		return;
 	}
 
-	log_info("countdown: switching to %s", bp_file);
+	/* Bind already dropped old surfaces; drop ours so SURFACE_CLOSED is ignored. */
+	g_surface_count = 0;
+	g_dead_count = 0;
+	note(g_two_window ? "Switched to two-window" : "Switched to one-window");
+	log_info("countdown: reloading %s", bp_file);
 }
 
 static void on_signal(facade_bind_t *b, uint16_t surface_id, const char *name,
@@ -128,18 +186,25 @@ static void on_signal(facade_bind_t *b, uint16_t surface_id, const char *name,
 		if (!g_timer_active && g_count > 0) {
 			g_timer_active = 1;
 			snprintf(g_status, sizeof(g_status), "Counting...");
+			note("Started");
 			log_info("countdown: started");
 		}
 	} else if (strcmp(name, "stop") == 0) {
 		g_timer_active = 0;
 		snprintf(g_status, sizeof(g_status), "Paused");
+		note("Paused");
 		log_info("countdown: paused at %d", g_count);
 	} else if (strcmp(name, "reset") == 0) {
 		g_timer_active = 0;
 		g_count = 100;
 		snprintf(g_status, sizeof(g_status), "Ready");
+		note("Reset to 100");
 		log_info("countdown: reset to %d", g_count);
 	} else if (strcmp(name, "toggle") == 0) {
+		if (g_reloading) {
+			log_info("countdown: toggle ignored (reload in progress)");
+			return;
+		}
 		g_two_window = !g_two_window;
 		log_info("countdown: switching to %s blueprint",
 		         g_two_window ? "two-window" : "one-window");
@@ -171,9 +236,12 @@ static void on_surface_closed(facade_bind_t *b, uint16_t surface_id,
 	}
 	remove_surface(surface_id);
 	if (g_reloading) {
+		/* Bind already dropped the old sid; do not mark_dead — the new
+		 * surface may reuse the same id and must stay adoptable. */
 		log_info("countdown: surface %u closed during reload (%u remaining)", surface_id, g_surface_count);
 		return;
 	}
+	mark_dead(surface_id);
 	if (g_surface_count == 0) {
 		log_info("countdown: all surfaces closed, exiting");
 		g_remaining = 0;
@@ -273,15 +341,8 @@ int main(int argc, char **argv) {
 		if (prc > 0)
 			log_info("countdown: poll rc=%d surface_count=%d", prc, g_surface_count);
 
-		if (g_surface_count == 0) {
-			uint16_t sid = facade_bind_surface_id(bind);
-			if (sid) {
-				add_surface(sid);
-				g_reloading = 0;
-				log_info("countdown: surface %u ready", sid);
-				push_display();
-			}
-		}
+		/* Adopt OK_SURFACE arrivals (first register + reload cutover). */
+		adopt_bind_surfaces();
 
 		if (g_timer_active && g_count > 0) {
 			tick_ms += 100;
@@ -291,6 +352,7 @@ int main(int argc, char **argv) {
 				if (g_count == 0) {
 					g_timer_active = 0;
 					snprintf(g_status, sizeof(g_status), "Done!");
+					note("Done!");
 					log_info("countdown: finished");
 				}
 				push_display();
