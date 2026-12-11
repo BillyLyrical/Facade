@@ -9,7 +9,7 @@ echo "cleaning build artifacts..."
 make -C facade/src/com clean 2>/dev/null >/dev/null
 make -C facade/src/bind clean 2>/dev/null >/dev/null
 make -C facade/src/face clean 2>/dev/null >/dev/null
-make -C facade/src/facaded clean 2>/dev/null >/dev/null
+make -C facade/src/broker clean 2>/dev/null >/dev/null
 make -C facade/src/squiz clean 2>/dev/null >/dev/null
 make -C facade/src/polyglot clean 2>/dev/null >/dev/null
 make -C faces/veneer clean 2>/dev/null >/dev/null

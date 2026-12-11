@@ -39,7 +39,7 @@ rsync -az --delete \
 # sync binaries
 echo "syncing binaries..."
 mkdir -p ~/tmp/facade-deploy
-cp "$REPO"/facade/src/facaded/facaded    ~/tmp/facade-deploy/
+cp "$REPO"/facade/src/broker/facaded      ~/tmp/facade-deploy/
 cp "$REPO"/facade/src/squiz/squiz        ~/tmp/facade-deploy/
 cp "$REPO"/facade/src/polyglot/polyglot  ~/tmp/facade-deploy/
 cp "$REPO"/faces/veneer/veneer         ~/tmp/facade-deploy/

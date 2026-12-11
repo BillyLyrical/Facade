@@ -36,8 +36,8 @@ make -C facade/src/face clean 2>/dev/null >/dev/null
 make -C facade/src/face          >/dev/null 2>&1
 echo "  face"
 
-make -C facade/src/facaded clean 2>/dev/null >/dev/null
-make -C facade/src/facaded       >/dev/null 2>&1
+make -C facade/src/broker clean 2>/dev/null >/dev/null
+make -C facade/src/broker         >/dev/null 2>&1
 echo "  facaded"
 
 make -C facade/src/squiz clean 2>/dev/null >/dev/null
@@ -69,7 +69,7 @@ echo "  libs -> $FACADE_HOME/lib/"
 # --- install binaries ---
 echo "installing binaries..."
 mkdir -p "$BIN_DIR"
-cp facade/src/facaded/facaded    "$BIN_DIR/"
+cp facade/src/broker/facaded      "$BIN_DIR/"
 cp facade/src/squiz/squiz        "$BIN_DIR/"
 cp facade/src/polyglot/polyglot  "$BIN_DIR/"
 cp faces/veneer/veneer         "$BIN_DIR/"

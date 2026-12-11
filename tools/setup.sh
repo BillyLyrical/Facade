@@ -7,7 +7,13 @@ FACADE_HOME="${FACADE_HOME:-$HOME/.facade}"
 
 echo "setting up $FACADE_HOME"
 
-mkdir -p "$FACADE_HOME"/{sock,db,log,lib,apps,styles/facade-kv,styles/gtk3}
+mkdir -p "$FACADE_HOME"/sock
+mkdir -p "$FACADE_HOME"/db
+mkdir -p "$FACADE_HOME"/log
+mkdir -p "$FACADE_HOME"/lib
+mkdir -p "$FACADE_HOME"/apps
+mkdir -p "$FACADE_HOME"/styles/facade-kv
+mkdir -p "$FACADE_HOME"/styles/gtk3
 
 # Only write config if it doesn't already exist
 if [ ! -f "$FACADE_HOME/config" ]; then
