@@ -149,7 +149,7 @@ Preview only (no logic — just the window):
 | How apps work | [`apps/plan.md`](apps/plan.md), [`apps/hello/plan.md`](apps/hello/plan.md) |
 | Architecture / wire | [`facade/doc/ai_intro.md`](facade/doc/ai_intro.md) |
 | Tools (logs, tests, i18n) | [`tools/about.md`](tools/about.md) |
-| V4 lifecycle test regime | [`TEST_REGIME.md`](TEST_REGIME.md), [`HANDOFF.md`](HANDOFF.md) |
+| V4 lifecycle test regime | [`HANDOFF.md`](HANDOFF.md) |
 | Unit tests | `tools/test.sh` · lifecycle: `make -C test/lifecycle test` |
 
 Daily driver once facaded is in play: `tools/update.sh` then `tools/logs.sh facaded`.
