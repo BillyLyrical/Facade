@@ -451,8 +451,12 @@ static int send_to_apps(facade_face_conn_t *f, uint8_t cmd,
 
 	pthread_mutex_lock(&f->send_lock);
 	int last_rc = FACADE_FACE_ERR_CONN;
+	log_info("send_to_apps cmd=0x%02x sid=%u name='%s' apps=%d",
+	         cmd, surface_id, name ? name : "?", f->app_count);
 	for (int i = 0; i < f->app_count; i++) {
 		int rc = ipc_server_send(f->app_srv, f->app_handles[i], msg, msg_len);
+		log_info("send_to_apps[%d] handle=%d rc=%d",
+		         i, f->app_handles[i], rc);
 		if (rc == 0) last_rc = 0;
 	}
 	pthread_mutex_unlock(&f->send_lock);

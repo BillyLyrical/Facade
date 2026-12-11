@@ -89,9 +89,17 @@ static void build_children(VeneerWidget *w, GtkWidget *container, VeneerCtx *ctx
 static void on_button_clicked(GtkButton *button, gpointer data) {
 	VeneerCtx *ctx = data;
 	const char *sig = g_object_get_data(G_OBJECT(button), "veneer-onclick");
-	log_info("CLICK: veneer got button click, signal='%s'", sig ? sig : "(null)");
-	if (sig && ctx->face && ctx->surface_id)
-		facade_face_send_signal_string(ctx->face, ctx->surface_id, sig, NULL);
+	log_info("CLICK: veneer got button click, signal='%s' ctx=%p face=%p sid=%u",
+	         sig ? sig : "(null)", ctx,
+	         ctx ? (void *)ctx->face : NULL,
+	         ctx ? ctx->surface_id : 0);
+	if (sig && ctx && ctx->face && ctx->surface_id) {
+		int rc = facade_face_send_signal_string(ctx->face, ctx->surface_id, sig, NULL);
+		log_info("CLICK: send '%s' rc=%d", sig, rc);
+	} else {
+		log_warn("CLICK: dropped signal='%s' (bad ctx/face/sid)",
+		         sig ? sig : "(null)");
+	}
 }
 
 static void on_entry_changed(GtkEntry *entry, gpointer data) {
@@ -179,18 +187,24 @@ static void wire_signal(VeneerWidget *w, GtkWidget *gtk, VeneerCtx *ctx,
 	g_object_set_data_full(G_OBJECT(gtk), key, g_strdup(sig), g_free);
 	g_free(key);
 
+	/* Heap-copy ctx: rebuild_tree's stack ctx dies when the idle callback
+	 * returns; dangling pointer made post-reload clicks a no-op. */
+	VeneerCtx *ctx_copy = g_new(VeneerCtx, 1);
+	*ctx_copy = *ctx;
+	g_object_set_data_full(G_OBJECT(gtk), "veneer-ctx", ctx_copy, g_free);
+
 	if (GTK_IS_BUTTON(gtk) && prop_key == PROP_ONCLICK)
-		g_signal_connect(gtk, "clicked", G_CALLBACK(on_button_clicked), ctx);
+		g_signal_connect(gtk, "clicked", G_CALLBACK(on_button_clicked), ctx_copy);
 	else if (GTK_IS_ENTRY(gtk) && prop_key == PROP_ONCHANGE)
-		g_signal_connect(gtk, "changed", G_CALLBACK(on_entry_changed), ctx);
+		g_signal_connect(gtk, "changed", G_CALLBACK(on_entry_changed), ctx_copy);
 	else if (GTK_IS_TOGGLE_BUTTON(gtk) && prop_key == PROP_ONCHANGE)
-		g_signal_connect(gtk, "toggled", G_CALLBACK(on_toggle_changed), ctx);
+		g_signal_connect(gtk, "toggled", G_CALLBACK(on_toggle_changed), ctx_copy);
 	else if (GTK_IS_SCALE(gtk) && prop_key == PROP_ONCHANGE)
-		g_signal_connect(gtk, "value-changed", G_CALLBACK(on_scale_changed), ctx);
+		g_signal_connect(gtk, "value-changed", G_CALLBACK(on_scale_changed), ctx_copy);
 	else if (GTK_IS_SPIN_BUTTON(gtk) && prop_key == PROP_ONCHANGE)
-		g_signal_connect(gtk, "value-changed", G_CALLBACK(on_spin_changed), ctx);
+		g_signal_connect(gtk, "value-changed", G_CALLBACK(on_spin_changed), ctx_copy);
 	else if (GTK_IS_COMBO_BOX(gtk) && prop_key == PROP_ONCHANGE)
-		g_signal_connect(gtk, "changed", G_CALLBACK(on_combo_changed), ctx);
+		g_signal_connect(gtk, "changed", G_CALLBACK(on_combo_changed), ctx_copy);
 }
 
 /* Property handler jump table — indexed by opcode.

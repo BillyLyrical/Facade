@@ -296,10 +296,96 @@ static int sq_append_raw(sq_buf_t *m, const void *data, uint32_t len) {
 	return 0;
 }
 
+/* --- Build tree stream from blueprint text (first load + hot reload) --- */
+
+static int build_emit(const char *bp_text, const i18n_map_t *i18n_map,
+                      const char *i18n_lang, FacadeStream *out) {
+	const char *parse_err = NULL;
+	int parse_line = 0, parse_col = 0;
+	FacadeTree *tree = facade_parse(bp_text, NULL, &parse_err, &parse_line, &parse_col);
+	if (!tree) {
+		log_error("parse error %d:%d: %s", parse_line, parse_col,
+		          parse_err ? parse_err : "unknown");
+		return -1;
+	}
+
+	FacadeErrorList errors = facade_validate(tree);
+	if (errors.count > 0) {
+		for (uint32_t i = 0; i < errors.count; i++)
+			log_error("validate %d:%d: %s", errors.errors[i].line,
+			          errors.errors[i].col, errors.errors[i].msg);
+		facade_error_free(errors);
+		facade_tree_free(tree);
+		return -1;
+	}
+	facade_error_free(errors);
+
+	facade_translate(tree, "en", i18n_lang ? i18n_lang : "en",
+	                 (i18n_map && i18n_map->count) ? i18n_file_lookup : NULL,
+	                 (i18n_map && i18n_map->count) ? (void *)i18n_map : NULL);
+
+	*out = facade_emit(tree);
+	facade_tree_free(tree);
+	if (!out->bytes || out->size == 0) {
+		log_error("emit: empty stream");
+		return -1;
+	}
+	return 0;
+}
+
+static int send_new_surface(ipc_server_t *face_srv, int face_handle,
+                            const FacadeStream *stream,
+                            const char *style_text, uint32_t style_len,
+                            const char *style_path) {
+	sq_buf_t msg = sq_begin(CMD_NEW_SURFACE, 1, 1);
+	sq_append_u8(&msg, style_text ? 1 : 0);
+	if (style_text) {
+		uint8_t dialect = STYLE_DIALECT_FACADE_KV;
+		if (style_path) {
+			const char *ext = strrchr(style_path, '.');
+			if (ext && strcmp(ext, ".css") == 0)
+				dialect = STYLE_DIALECT_CSS;
+			else if (ext && strcmp(ext, ".qss") == 0)
+				dialect = STYLE_DIALECT_QSS;
+		}
+		sq_append_u8(&msg, dialect);
+		sq_append_u32(&msg, style_len);
+		sq_append_raw(&msg, style_text, style_len);
+	}
+	sq_append_u32(&msg, stream->size);
+	sq_append_raw(&msg, stream->bytes, stream->size);
+
+	int rc = ipc_server_send(face_srv, face_handle, msg.data, msg.len);
+	free(msg.data);
+	log_info("NEW_SURFACE sent (tree=%u, style=%s)", stream->size,
+	         style_text ? "yes" : "no");
+	return rc;
+}
+
+static int send_ok_surface(ipc_server_t *bind_srv, int logic_handle,
+                           const char *face_app_uri, uint8_t reason) {
+	sq_buf_t msg = sq_begin(CMD_OK_SURFACE, 1, 1);
+	sq_append_str(&msg, face_app_uri);
+	if (reason != REASON_NONE)
+		sq_append_u8(&msg, reason);
+	int rc = ipc_server_send(bind_srv, logic_handle, msg.data, msg.len);
+	free(msg.data);
+	log_info("OK_SURFACE sent (uri=%s, reason=%s)",
+	         face_app_uri, reason_name(reason));
+	return rc;
+}
+
 /* --- Globals --- */
 
 static volatile int g_running = 1;
-static void sighandler(int sig) { (void)sig; g_running = 0; }
+/* SIGHUP: re-read -b/-s/-i and rebuild the live face tree (not the face binary). */
+static volatile sig_atomic_t g_reload = 0;
+static void sighandler(int sig) {
+	if (sig == SIGHUP)
+		g_reload = 1;
+	else
+		g_running = 0;
+}
 
 static pid_t g_face_pid = 0;
 static pid_t g_logic_pid = 0;
@@ -421,6 +507,7 @@ int main(int argc, char **argv) {
 
 	signal(SIGINT, sighandler);
 	signal(SIGTERM, sighandler);
+	signal(SIGHUP, sighandler);
 
 	/* Read blueprint */
 	uint32_t bp_len = 0;
@@ -496,18 +583,19 @@ int main(int argc, char **argv) {
 	facade_translate(tree, "en", i18n_lang ? i18n_lang : "en",
 	                 i18n_map.count > 0 ? i18n_file_lookup : NULL,
 	                 i18n_map.count > 0 ? &i18n_map : NULL);
-	i18n_map_free(&i18n_map);
+	/* Keep i18n_map until exit — hot-reload re-translates with it. */
 
 	/* Emit */
 	FacadeStream stream = facade_emit(tree);
 	facade_tree_free(tree);
 	if (!stream.bytes || stream.size == 0) {
 		log_error("emit: empty stream");
+		i18n_map_free(&i18n_map);
 		return 1;
 	}
 	log_info("emit: %u bytes", stream.size);
 
-	/* Read stylesheet (optional) */
+	/* Read stylesheet (optional) — kept for hot-reload NEW_SURFACE */
 	uint32_t style_len = 0;
 	char *style_text = NULL;
 	if (style_path) {
@@ -515,6 +603,7 @@ int main(int argc, char **argv) {
 		if (!style_text) {
 			log_error("cannot read stylesheet: %s", style_path);
 			facade_stream_free(stream);
+			i18n_map_free(&i18n_map);
 			return 1;
 		}
 		log_info("stylesheet: %s (%u bytes)", style_path, style_len);
@@ -526,6 +615,7 @@ int main(int argc, char **argv) {
 		log_error("mkdtemp: %s", strerror(errno));
 		free(style_text);
 		facade_stream_free(stream);
+		i18n_map_free(&i18n_map);
 		return 1;
 	}
 	log_info("tmpdir: %s", tmpdir);
@@ -544,6 +634,7 @@ int main(int argc, char **argv) {
 
 	/* Create face server (face connects here) */
 	ipc_server_t *face_srv = ipc_server_init(face_sock_path, 0);
+	ipc_server_t *bind_srv = NULL; /* declare before any goto cleanup */
 	if (!face_srv) {
 		log_error("face server init failed: %s", face_sock_path);
 		goto cleanup;
@@ -551,7 +642,6 @@ int main(int argc, char **argv) {
 	log_info("face server listening on %s", face_uri);
 
 	/* Create bind server (logic connects here) */
-	ipc_server_t *bind_srv = NULL;
 	if (logic_path) {
 		bind_srv = ipc_server_init(bind_sock_path, 0);
 		if (!bind_srv) {
@@ -669,8 +759,7 @@ int main(int argc, char **argv) {
 		         style_text ? "yes" : "no");
 	}
 
-	facade_stream_free(stream);
-	free(style_text);
+	/* Keep stream + style for hot reload; freed at cleanup. */
 
 	/* If no logic, wait for face to exit */
 	if (!logic_path) {
@@ -740,6 +829,8 @@ int main(int argc, char **argv) {
 		int got_hello = 0;
 		int got_register = 0;
 		int got_ready = 0;
+		/* After re-REGISTER: wait for FACE_READY, then OK_SURFACE(HOT_RELOAD). */
+		int pending_hot_ok = 0;
 
 		struct pollfd fds[2];
 		fds[0].fd = face_fd;
@@ -773,19 +864,33 @@ int main(int argc, char **argv) {
 						uint16_t plen = (uint16_t)evt->len;
 						if (plen >= WIRE_HEADER_SIZE) {
 							uint8_t msg_type = p[0];
+							uint8_t fsid = p[3];
 
-							if (msg_type == CMD_FACE_READY && !got_ready) {
+							if (msg_type == CMD_FACE_READY) {
 								got_ready = 1;
-								log_info("FACE_READY received");
+								log_info("FACE_READY received (pending_hot_ok=%d sid=%u)",
+								         pending_hot_ok, fsid);
 
-								/* If logic already registered, send OK_SURFACE now */
-								if (got_register) {
-									sq_buf_t msg = sq_begin(CMD_OK_SURFACE, 1, 1);
-									sq_append_str(&msg, face_app_uri);
-									ipc_server_send(bind_srv, logic_handle, msg.data, msg.len);
-									free(msg.data);
-									log_info("OK_SURFACE sent (uri=%s)", face_app_uri);
+								if (got_register && bind_srv && logic_handle >= 0) {
+									uint8_t reason = pending_hot_ok
+									                 ? REASON_HOT_RELOAD : REASON_NONE;
+									pending_hot_ok = 0;
+									send_ok_surface(bind_srv, logic_handle,
+									                 face_app_uri, reason);
 								}
+							} else if (msg_type == CMD_FACE_SIGNAL) {
+								/* Not forwarded — bind talks to face directly —
+								 * log so we can see face activity during reload. */
+								log_info("face→squiz FACE_SIGNAL sid=%u len=%u (not forwarded)",
+								         fsid, plen);
+							} else if (msg_type == CMD_FACE_VAR) {
+								log_debug("face→squiz FACE_VAR sid=%u len=%u (not forwarded)",
+								          fsid, plen);
+							} else if (msg_type == CMD_CLOSE) {
+								log_info("face→squiz CLOSE sid=%u len=%u", fsid, plen);
+							} else {
+								log_info("face→squiz cmd=0x%02x sid=%u len=%u",
+								         msg_type, fsid, plen);
 							}
 						}
 					} else if (evt->type == IPC_EVENT_DISCONNECT) {
@@ -816,27 +921,72 @@ int main(int argc, char **argv) {
 								log_info("HELLO: app='%s'", name ? name : "?");
 								free(name);
 
-								sq_buf_t msg = sq_begin(CMD_OK_READY, 1, 0);
+								/* facaded sends OK_HELLO + u32 session_id; bind SM
+								 * waits for this before OK_SURFACE (not OK_READY). */
+								sq_buf_t msg = sq_begin(CMD_OK_HELLO, 1, 0);
 								sq_append_u32(&msg, 1);
 								ipc_server_send(bind_srv, logic_handle, msg.data, msg.len);
 								free(msg.data);
 								got_hello = 1;
-								log_info("OK_GET_READY sent");
-							} else if (msg_type == CMD_REGISTER && got_hello && !got_register) {
+								log_info("OK_HELLO sent");
+							} else if (msg_type == CMD_CLOSE) {
+								/* App close/reload: forward to face so it drops
+								 * the tree (marks surface inactive for re-alloc). */
+								uint8_t sid = p[3];
+								log_info("CLOSE surface %u from logic → face (face_handle=%d)",
+								         sid, face_handle);
+								if (face_handle >= 0) {
+									sq_buf_t msg = sq_begin(CMD_CLOSE, 1, sid);
+									sq_append_u8(&msg, REASON_APP_CLOSE);
+									int frc = ipc_server_send(face_srv, face_handle,
+									                          msg.data, msg.len);
+									log_info("CLOSE→face send rc=%d len=%u",
+									         frc, msg.len);
+									free(msg.data);
+								} else {
+									log_error("CLOSE→face skipped: no face_handle");
+								}
+							} else if (msg_type == CMD_REGISTER && got_hello) {
 								uint16_t off = 0;
 								char *bp = read_str(payload, payload_len, &off);
-								log_info("REGISTER: blueprint='%s'", bp ? bp : "(text)");
-								free(bp);
+								int is_reload = got_register;
+								log_info("REGISTER (%s): blueprint='%s'",
+								         is_reload ? "reload" : "first",
+								         bp ? (strchr(bp, '[') ? "(text)" : bp) : "(null)");
 								got_register = 1;
 
-								if (got_ready) {
-									sq_buf_t msg = sq_begin(CMD_OK_SURFACE, 1, 1);
-									sq_append_str(&msg, face_app_uri);
-									ipc_server_send(bind_srv, logic_handle, msg.data, msg.len);
-									free(msg.data);
-									log_info("OK_SURFACE sent (uri=%s)", face_app_uri);
+								if (is_reload && bp && strchr(bp, '[')) {
+									/* Hot reload: re-parse text, push new tree,
+									 * wait for FACE_READY, then OK_SURFACE(HOT_RELOAD). */
+									FacadeStream new_stream = {0};
+									log_info("hot reload: re-parse %zu bytes, face_handle=%d",
+									         strlen(bp), face_handle);
+									if (build_emit(bp, &i18n_map, i18n_lang,
+									               &new_stream) == 0) {
+										int nrc = send_new_surface(face_srv, face_handle,
+										                           &new_stream, style_text,
+										                           style_len, style_path);
+										log_info("hot reload: NEW_SURFACE rc=%d pending_hot_ok=1",
+										         nrc);
+										facade_stream_free(new_stream);
+										pending_hot_ok = 1;
+									} else {
+										log_error("hot reload: rebuild failed");
+										sq_buf_t em = sq_begin(CMD_ERROR, 1, 0);
+										sq_append_str(&em, "hot reload parse/validate failed");
+										ipc_server_send(bind_srv, logic_handle,
+										                em.data, em.len);
+										free(em.data);
+										pending_hot_ok = 0;
+									}
+									free(bp);
+								} else if (got_ready) {
+									send_ok_surface(bind_srv, logic_handle,
+									                 face_app_uri, REASON_NONE);
+									free(bp);
 								} else {
 									log_info("REGISTER received, waiting for FACE_READY");
+									free(bp);
 								}
 							}
 						}
@@ -848,6 +998,80 @@ int main(int argc, char **argv) {
 			}
 
 tick:
+			/* SIGHUP: re-read -b/-s/-i and rebuild the live face tree.
+			 * Face binary (-f) is not respawned — file inputs only. */
+			if (g_reload) {
+				g_reload = 0;
+				log_info("SIGHUP: reloading blueprint/style/i18n");
+
+				uint32_t new_bp_len = 0;
+				char *new_bp = read_file(blueprint_path, &new_bp_len);
+				if (!new_bp) {
+					log_error("SIGHUP: cannot re-read blueprint %s — keeping old tree",
+					          blueprint_path);
+				} else {
+					char *new_style = NULL;
+					uint32_t new_style_len = 0;
+					if (style_path) {
+						new_style = read_file(style_path, &new_style_len);
+						if (!new_style)
+							log_warn("SIGHUP: cannot re-read stylesheet %s — keeping old",
+							         style_path);
+					}
+
+					i18n_map_t new_i18n;
+					i18n_map_init(&new_i18n);
+					if (i18n_lang) {
+						char i18n_path[512];
+						const char *home = getenv("HOME");
+						if (home) {
+							snprintf(i18n_path, sizeof(i18n_path),
+							         "%s/.facade/i18n/%s.i18n", home, i18n_lang);
+							int n = i18n_load_file(&new_i18n, i18n_path);
+							log_info("SIGHUP: i18n loaded %d entries from %s",
+							         n, i18n_path);
+						}
+					}
+
+					FacadeStream new_stream = {0};
+					if (build_emit(new_bp, &new_i18n, i18n_lang, &new_stream) == 0) {
+						/* Drop old face surface so re-alloc + rebuild can run. */
+						if (face_handle >= 0) {
+							sq_buf_t cm = sq_begin(CMD_CLOSE, 1, 1);
+							sq_append_u8(&cm, REASON_HOT_RELOAD);
+							ipc_server_send(face_srv, face_handle, cm.data, cm.len);
+							free(cm.data);
+							log_info("SIGHUP: CLOSE→face before NEW_SURFACE");
+						}
+
+						facade_stream_free(stream);
+						stream = new_stream;
+						free(style_text);
+						style_text = new_style;
+						style_len = new_style_len;
+						i18n_map_free(&i18n_map);
+						i18n_map = new_i18n;
+
+						if (face_handle >= 0) {
+							int nrc = send_new_surface(face_srv, face_handle, &stream,
+							                           style_text, style_len, style_path);
+							log_info("SIGHUP: NEW_SURFACE rc=%d (tree=%u)", nrc,
+							         stream.size);
+							/* FACE_READY → OK_SURFACE(HOT_RELOAD) if logic is up. */
+							if (got_register)
+								pending_hot_ok = 1;
+						} else {
+							log_warn("SIGHUP: no face_handle — inputs reloaded, no push");
+						}
+					} else {
+						log_error("SIGHUP: rebuild failed — keeping old tree");
+						i18n_map_free(&new_i18n);
+						free(new_style);
+					}
+					free(new_bp);
+				}
+			}
+
 			/* Timeout */
 			if (deadline_ms >= 0) {
 				deadline_ms -= 100;
@@ -886,6 +1110,12 @@ cleanup:
 
 	if (face_srv)
 		ipc_server_destroy(face_srv);
+	if (bind_srv)
+		ipc_server_destroy(bind_srv);
+
+	facade_stream_free(stream);
+	free(style_text);
+	i18n_map_free(&i18n_map);
 
 	/* Remove tmpdir */
 	char cmd[600];
