@@ -21,7 +21,7 @@ the session broker for a single app.
 ## Usage
 
 ```
-squiz -f <face> -b <blueprint.face> [-l <logic>] [-s <style.face-kv>] [-t <timeout_ms>] [-r] [-- <logic-args...>]
+squiz -f <face> -b <blueprint.face> [-l <logic>] [-s <style.face-kv>] [-i <lang>] [-t <timeout_ms>] [-r] [--lint] [--show-stylesheets] [-- <logic-args...>]
 ```
 
 Every path is explicit. No defaults, no config, no DB lookups.
@@ -32,10 +32,22 @@ Every path is explicit. No defaults, no config, no DB lookups.
 | `-b` | yes | `.face` blueprint file path |
 | `-l` | no | Logic binary path (omit for preview mode) |
 | `-s` | no | facade-kv stylesheet file (font, colors) |
+| `-i` | no | i18n language (`~/.facade/i18n/<lang>.i18n`) |
 | `-t` | no | Timeout in ms (omit to wait forever) |
 | `-r` | no | Report: tail/snapshot logs on exit |
 
 Everything after `--` is passed through to the logic binary as-is.
+
+### Signals
+
+| Signal | Action |
+|--------|--------|
+| `SIGINT` / `SIGTERM` | Shutdown (kill children, cleanup tmpdir) |
+| `SIGHUP` | **Reload inputs:** re-read `-b` / `-s` / `-i`, `CLOSE` + `NEW_SURFACE` to the live face. Does **not** respawn `-f`. If logic registered, `FACE_READY` → `OK_SURFACE(HOT_RELOAD)`. |
+
+```bash
+kill -HUP "$(pgrep -x squiz)"   # after editing the .face / style / i18n
+```
 
 Examples:
 ```

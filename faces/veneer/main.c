@@ -478,6 +478,9 @@ static gboolean rebuild_tree(gpointer data) {
 	}
 
 	surf->rebuilding = 0;
+	/* Hot reload: broker/squiz waits for FACE_READY after re-NEW_SURFACE. */
+	log_info("sending FACE_READY for surface %u (rebuild)", surf->id);
+	facade_face_ready(face, surf->id);
 	return FALSE;
 }
 
