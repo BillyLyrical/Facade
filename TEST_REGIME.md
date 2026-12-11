@@ -14,14 +14,14 @@ Existing green baseline: `make -C test/lifecycle test` → **20/20**. Always re-
 
 ## Pre-flight (countdown)
 
-### Fixed in `countdown.c` (do not re-litigate)
+### Fixed in `countdown.c` / bind (do not re-litigate)
 
 | Issue | Fix |
 |--------|-----|
-| Toggle used raw close+register | `reload_blueprint()` now calls `facade_bind_reload()` (bind sets `reloading`, suppresses FACE_CRASHED / LAST_SURFACE SM side-effects). App still keeps `g_reloading` so `on_surface_closed` cannot exit mid-toggle. Toggle ignored while a reload is in flight. |
-| Surface tracking only when `count==0` via `facade_bind_surface_id()` | Each poll runs `adopt_bind_surfaces()` over `facade_bind_surface_count` / `_at`. `g_dead[]` prevents re-adopting user-closed sids bind still lists; dead list cleared on reload so sid reuse works. |
+| Toggle used raw close+register | `reload_blueprint()` calls `facade_bind_reload()` (bind sets `reloading`, suppresses FACE_CRASHED / LAST_SURFACE / SURFACE_CLOSED mid-swap). App only keeps `g_switching` until `on_surface_ready`. Toggle ignored while switching. |
+| Surface tracking only when `count==0` via `facade_bind_surface_id()` | Bind owns the live list: SURFACE_CLOSED removes the sid; apps enumerate `facade_bind_surface_count` / `_at`. No app `g_dead[]` / adopt-poll. |
 | `log` var never pushed | `g_log` + `note()` on start/stop/reset/toggle/done; `push_display()` sends `log` with `count` / `status`. |
-| `g_reloading` stuck if replace never completes | Cleared when the first new surface is adopted; cleared immediately on reload failure (exits if no surfaces remain). |
+| `g_reloading` stuck if replace never completes | Bind clears `reloading` on first post-reload surface add, register failure, or disconnect. App clears `g_switching` on ready or reload failure. |
 
 ### Still open
 
@@ -31,15 +31,15 @@ Existing green baseline: `make -C test/lifecycle test` → **20/20**. Always re-
 
 **Fixed:** `tools/update.sh` (and `clean.sh` / `deploy.sh` / `test_harness.sh`) now use `facade/src/broker/facaded`, not `facade/src/facaded/`. Docs under `facade/doc/` and todo notes may still be stale — ignore path-only drift there.
 
-### Long-term: move plumbing into bind
+### Long-term: move plumbing into bind — **DONE**
 
-The surface table / dead-sid / adopt / reload-gate logic in countdown is **app-side workaround for bind gaps**, not a template for every Facade app. If Phase 1 is green, fold into bind (all languages):
+Folded into libfacade-bind (Stages 1–3 of PLAN.md; countdown slimmed in Stage 4):
 
-1. **`SURFACE_CLOSED` drops the sid** from bind’s surface list (kills `g_dead[]`).
-2. **While `b->reloading`, suppress `on_surface_closed`** the same way FACE_CRASHED / LAST_SURFACE are suppressed (kills app `g_reloading` for close notices).
-3. **Ready signal after OK_SURFACE** (e.g. `on_surface_ready(sid)` or document that enumerating after poll is enough) so apps do not poll-adopt (kills `adopt_bind_surfaces()`).
+1. **`SURFACE_CLOSED` drops the sid** from bind’s surface list; `on_surface_closed` only if the sid was live (no ghost closes).
+2. **While `b->reloading`, suppress `on_surface_closed`** (same gate as FACE_CRASHED / LAST_SURFACE). `facade_bind_reload` snapshots sids before close loop.
+3. **`facade_bind_on_surface_ready(sid, reason)`** fires after list add + reloading clear — kills `adopt_bind_surfaces()`. Go/Python/Perl wrappers: `OnSurfaceReady` / `on_surface_ready`.
 
-Apps should keep only *policy*: exit when the last window closes outside a reload, ignore face crash mid-swap, push vars. Until then, countdown’s block is the reference workaround — copy it knowingly, do not treat it as the long-term API.
+Apps keep only *policy*: exit when the last window closes outside a reload, ignore face crash mid-swap, push vars on ready.
 
 ---
 

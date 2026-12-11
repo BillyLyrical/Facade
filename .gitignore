@@ -11,6 +11,7 @@
 Thumbs.db
 tmp/
 log/
+protocol/
 lookups.c
 opcodes.h
 
