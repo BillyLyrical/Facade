@@ -50,7 +50,7 @@ INIT ─────────────────────────
   │   if face exists: → WAITING_READY (ref_count++)           │
   │   if spawning:    → WAITING_FACE                          │
   ▼                                                           │
-WAITING_FACE                                                     │
+WAITING_FACE                                                  │
   │ FACE_HELLO handler (face_handlers.c:135)                  │
   │   → WAITING_READY                                         │
   │ FACE_DISCONNECT handler (face_handlers.c:68)              │
@@ -59,13 +59,13 @@ WAITING_FACE                                                     │
   │   else:                                                   │
   │     → DEAD                                                │
   ▼                                                           │
-WAITING_READY                                                   │
+WAITING_READY                                                 │
   │ FACE_READY handler (face_handlers.c:200)                  │
   │   → RUNNING                                               │
   │ FACE_DISCONNECT handler                                   │
   │   → DEAD (not running yet, no respawn)                    │
   ▼                                                           │
-RUNNING                                                         │
+RUNNING                                                       │
   │ FACE_CLOSE handler (face_handlers.c:256)                  │
   │   → CLOSING (close_deadline = now + 5)                    │
   │ FACE_DISCONNECT handler (face_handlers.c:64)              │
@@ -77,7 +77,7 @@ RUNNING                                                         │
   │ CLOSE_SURFACE handler (session.c:412)                     │
   │   → DEAD (after forwarding CMD_CLOSE to face)             │
   ▼                                                           │
-CLOSING                                                        │
+CLOSING                                                       │
   │ QUIT handler (session.c:314)                              │
   │   → DEAD (after sending CLOSE_ACK to face)                │
   │ DISCONNECT handler (session.c:361)                        │
@@ -87,7 +87,7 @@ CLOSING                                                        │
   │ FACE_DISCONNECT handler (face_handlers.c:58)              │
   │   → DEAD (not respawning)                                 │
   ▼                                                           │
-DEAD ──────────────────────────────────────────────────────────┘
+DEAD ─────────────────────────────────────────────────────────┘
   (surface_free() memset + state=DEAD, slot reusable)
 ```
 

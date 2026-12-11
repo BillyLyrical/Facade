@@ -15,7 +15,7 @@ set -e
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 HARNESS="$REPO/test/tmp/.facade"
-FACADED="$REPO/facade/src/facaded/facaded"
+FACADED="$REPO/facade/src/broker/facaded"
 GROUPCHO="$REPO/apps/groucho/groucho"
 FACES="$REPO/faces"
 PID_FILE="$HARNESS/facaded.pid"
@@ -24,7 +24,12 @@ GROUCHO_PID_FILE="$HARNESS/groucho.pid"
 setup() {
     echo "=== test harness setup ==="
 
-    mkdir -p "$HARNESS"/{sock,db,log,apps,i18n,lib}
+    mkdir -p "$HARNESS"/sock
+    mkdir -p "$HARNESS"/db
+    mkdir -p "$HARNESS"/log
+    mkdir -p "$HARNESS"/apps
+    mkdir -p "$HARNESS"/i18n
+    mkdir -p "$HARNESS"/lib
 
     echo "installing libs..."
     cp "$REPO/facade/lib/libfacade-bind.so" "$HARNESS/lib/" 2>/dev/null || true
