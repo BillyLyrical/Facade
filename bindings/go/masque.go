@@ -23,6 +23,8 @@ extern void c_capture_trampoline(facade_bind_t *b, uint16_t surface_id,
 extern void c_surface_closed_trampoline(facade_bind_t *b, uint16_t surface_id,
                                         uint8_t reason, uint32_t remaining,
                                         const char *text, void *ud);
+extern void c_surface_ready_trampoline(facade_bind_t *b, uint16_t surface_id,
+                                       uint8_t reason, void *ud);
 */
 import "C"
 
@@ -48,6 +50,7 @@ type handlerSet struct {
 	state        func(msgType uint8, payload []byte)
 	capture       func(png []byte)
 	surfaceClosed func(surfaceID uint16, reason uint8, remaining uint32, text string)
+	surfaceReady  func(surfaceID uint16, reason uint8)
 }
 
 //export goSignalCB
@@ -156,6 +159,17 @@ func goSurfaceClosedCB(ud unsafe.Pointer, surfaceID C.uint16_t, reason C.uint8_t
 	if ok && h.surfaceClosed != nil {
 		h.surfaceClosed(uint16(surfaceID), uint8(reason), uint32(remaining),
 			C.GoString(text))
+	}
+}
+
+//export goSurfaceReadyCB
+func goSurfaceReadyCB(ud unsafe.Pointer, surfaceID C.uint16_t, reason C.uint8_t) {
+	id := uintptr(ud)
+	mu.Lock()
+	h, ok := handlers[id]
+	mu.Unlock()
+	if ok && h.surfaceReady != nil {
+		h.surfaceReady(uint16(surfaceID), uint8(reason))
 	}
 }
 
@@ -308,6 +322,13 @@ func (b *Bind) OnSurfaceClosed(fn func(surfaceID uint16, reason uint8, remaining
 	b.hset.surfaceClosed = fn
 	C.facade_bind_on_surface_closed(b.ptr,
 		(C.facade_surface_closed_fn)(unsafe.Pointer(C.c_surface_closed_trampoline)),
+		unsafe.Pointer(b.id))
+}
+
+func (b *Bind) OnSurfaceReady(fn func(surfaceID uint16, reason uint8)) {
+	b.hset.surfaceReady = fn
+	C.facade_bind_on_surface_ready(b.ptr,
+		(C.facade_surface_ready_fn)(unsafe.Pointer(C.c_surface_ready_trampoline)),
 		unsafe.Pointer(b.id))
 }
 

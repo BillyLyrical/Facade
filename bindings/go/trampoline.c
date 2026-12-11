@@ -53,3 +53,10 @@ void c_surface_closed_trampoline(facade_bind_t *b, uint16_t surface_id,
                                  const char *text, void *ud) {
 	goSurfaceClosedCB(ud, surface_id, reason, remaining, (char *)text);
 }
+
+extern void goSurfaceReadyCB(void *ud, uint16_t surface_id, uint8_t reason);
+
+void c_surface_ready_trampoline(facade_bind_t *b, uint16_t surface_id,
+                                uint8_t reason, void *ud) {
+	goSurfaceReadyCB(ud, surface_id, reason);
+}
