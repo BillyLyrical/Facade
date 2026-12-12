@@ -109,8 +109,21 @@ and spoofing.
   blueprints/
     {bp_name}={version}.face    # or {bp_name}.face for unversioned
   config                         # optional per-app prefs (existing)
-  i18n/                          # optional (existing conventions)
+  i18n/                          # app source + personal overrides
 ```
+
+**i18n is part of install** (same pass as blueprints):
+
+```
+~/.facade/i18n/my_very_own.i18n                 # global personal (level 1)
+~/.facade/apps/{identity}/i18n/app.i18n         # app source (level 0)
+~/.facade/apps/{identity}/i18n/my_very_own.i18n # per-app personal (level 2)
+```
+
+When importing/caching an app, also copy any shipped `.i18n` into
+`apps/{identity}/i18n/` (map package `en.i18n` → `app.i18n` if that is the
+app’s source language file). Do **not** write user personal files from the
+app path — only `~/.facade/i18n/` and `…/my_very_own.i18n` are user-owned.
 
 Everything the broker resolves for a session lives **under this tree** or is
 imported into it. facaded owns writes here.
@@ -265,13 +278,16 @@ When policy is `always`, or user answers **Yes** on `ask`:
    - `bp_name` from REGISTER name, or basename sans `.face`, or `main` fallback.  
    - `version` from filename if present, else `v0.0.0` / timestamp — keep
      human-readable; DB does not depend on it.
-4. If destination exists and checksum differs:  
+4. **Also install i18n** if the package ships any: copy `.i18n` →  
+   `~/.facade/apps/{identity}/i18n/app.i18n` (source) and leave  
+   `my_very_own.i18n` for the user. Global pack remains `~/.facade/i18n/`.
+5. If destination exists and checksum differs:  
    - **Do not clobber a `pin`.**  
    - If existing is `cache` and new checksum differs → update file + row  
      (package won / refresh), or keep and warn — **choose: refresh cache,
      keep pin**.
-5. `store_blueprint_add(..., source='cache', checksum)`.
-6. Continue resolution from the cache file.
+6. `store_blueprint_add(..., source='cache', checksum)`.
+7. Continue resolution from the cache file.
 
 When policy is `never`: use path/text in memory only; log that pin/i18n may
 be unavailable until import.
