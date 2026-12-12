@@ -98,6 +98,7 @@ int msg_append_str(msg_buf_t *m, const char *s) {
 	return 0;
 }
 
+#ifndef FACADE_MESSAGE_NO_SEND
 int msg_send(ipc_server_t *srv, int handle, msg_buf_t *m) {
 	int rc = ipc_server_send(srv, handle, m->data, m->len);
 	free(m->data);
@@ -105,6 +106,7 @@ int msg_send(ipc_server_t *srv, int handle, msg_buf_t *m) {
 	m->len = 0;
 	return rc;
 }
+#endif
 
 /* --- String reader from payload --- */
 

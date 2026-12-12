@@ -16,8 +16,13 @@
 
 CC      ?= gcc
 include ../../../config.mk
-CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2
+CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2 -g
 CFLAGS  += -fPIC
+# PUBLIC API: broker.h marks public funcs with FACADE_API visibility("default").
+# CFLAGS has -fvisibility=hidden so only facade_broker_* is exported.
+# NEVER remove -fvisibility=hidden or the linker will export internals.
+# NEVER remove FACADE_API from a public func or the linker will strip it.
+CFLAGS  += -fvisibility=hidden
 
 CFLAGS  += -I.. -I$(NNG_DIR)/include -DFACADE_LOG_IPC=1 -DFACADE_LOG_OPS=1 -DFACADE_LOG_DB=1 -DFACADE_LOG_FILE -D_POSIX_C_SOURCE=199309L
 
@@ -34,8 +39,12 @@ MECH_OBJS = broker.o facaded.o spawn.o \
             parse/macro_serialize.o parse/macro_registry.o parse/macro_expand.o parse/macro_expand_pass.o
 
 # Policy → the facaded executable
+# message_host.o: stateless wire builders, also in libipc (hidden in the .so).
+# Host copy so admin can build frames without reaching into lib internals.
+# log_host.o: same reason — facade_log_* is hidden behind the visibility gate.
 POLICY_OBJS = main.o \
               admin/admin_cmd.o admin/admin_state.o \
+              message_host.o log_host.o translate_host.o \
               blueprint/blueprint.o blueprint/cache.o \
               i18n/i18n.o i18n/import.o \
               store/store.o store/blueprint.o store/face.o store/i18n.o store/cache.o store/font.o \
@@ -44,8 +53,11 @@ POLICY_OBJS = main.o \
 BIN  = facaded
 
 # Same shape as bind/face: embed libipc, need nng at runtime.
+# --exclude-libs keeps the embedded libipc.a symbols (msg_*, ipc_*, log_*,
+# sm_*) out of the dynsym so nm -D shows only facade_broker_*.
 SO_LDFLAGS  = -L../com -lipc -L$(NNG_DIR)/build -lnng -lpthread
 SO_LDFLAGS += -Wl,-soname,$(SONAME) -Wl,-rpath,'$$ORIGIN'
+SO_LDFLAGS += -Wl,--exclude-libs,libipc.a
 
 # The exe: mechanism .so + sqlite. IPC symbols come from the .so.
 BIN_LDFLAGS  = -L$(LIB_DIR) -lfacade-broker -lsqlite3
@@ -54,6 +66,12 @@ BIN_LDFLAGS += -Wl,-rpath,$(HOME)/.facade/lib -Wl,-rpath,$(abspath $(LIB_DIR))
 .PHONY: all clean
 
 all: $(LIB) $(LIB_DIR)/libfacade-broker.so $(BIN)
+
+# facaded.h embeds facade_broker_ops_t from broker.h. A missing dep here
+# left facaded.o/spawn.o stale after an ops field was inserted — the .so
+# and exe then disagreed on hook offsets (same class as clean/lifecycle).
+# (Must sit after `all` or it becomes the default goal.)
+$(MECH_OBJS) $(POLICY_OBJS): broker.h facaded.h
 
 $(LIB): $(MECH_OBJS) | $(LIB_DIR)
 	$(CC) -shared -o $@ $^ $(SO_LDFLAGS)
@@ -107,6 +125,20 @@ admin/admin_cmd.o: admin/admin_cmd.c admin/admin.h facaded.h internal.h ../log.h
 admin/admin_state.o: admin/admin_state.c admin/admin.h facaded.h internal.h ../log.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
+# Host-side copy of the stateless builders (msg_begin/msg_append/read_str).
+# msg_send is omitted — host replies go through facade_broker_send().
+# -fvisibility=hidden keeps these OUT of the dynsym so the .so does not
+# bind its internal builders to this copy (interposition corrupts frames).
+message_host.o: ../com/message.c ../com/message.h ../com/wire.h
+	$(CC) $(CFLAGS) -fvisibility=hidden -DFACADE_MESSAGE_NO_SEND -c ../com/message.c -o $@
+
+log_host.o: ../com/log.c ../log.h
+	$(CC) $(CFLAGS) -fvisibility=hidden -c ../com/log.c -o $@
+
+# Host-side translate (i18n policy walks the tree). Hidden in the .so.
+translate_host.o: parse/translate.c parse/parser.h
+	$(CC) $(CFLAGS) -fvisibility=hidden -c parse/translate.c -o $@
+
 spawn.o: spawn.c spawn.h facaded.h internal.h ../log.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
@@ -130,4 +162,4 @@ parse/macro_serialize.o parse/macro_registry.o parse/macro_expand.o parse/macro_
 	$(MAKE) -C parse
 
 clean:
-	rm -f *.o session/*.o i18n/*.o blueprint/*.o admin/*.o ../admin/config/*.o store/*.o parse/*.o $(BIN) $(LIB) $(LIB_DIR)/libfacade-broker.so
+	rm -f *.o session/*.o lifecycle/*.o i18n/*.o blueprint/*.o admin/*.o ../admin/config/*.o store/*.o parse/*.o $(BIN) $(LIB) $(LIB_DIR)/libfacade-broker.so

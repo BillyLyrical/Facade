@@ -1,5 +1,5 @@
 CC      ?= gcc
-CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2 -fPIC
+CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2 -fPIC -fvisibility=hidden
 
 # Widget/property definitions live in facade/spec/ (single home).
 SPEC_DIR = ../../../spec

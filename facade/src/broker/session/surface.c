@@ -3,10 +3,8 @@
 
 #include "../facaded.h"
 #include "../internal.h"
-#include "../blueprint/blueprint.h"
 #include "../../log.h"
 #include "../parse/parser.h"
-#include "../i18n/i18n.h"
 #include "session.h"
 #include <stdlib.h>
 #include <string.h>
@@ -29,9 +27,16 @@ int resolve_and_send_surface(facaded_t *m, facade_surface_t *surf,
 		if (app_identity) break;
 	}
 
-	const char *bp_dir = m->config ? m->config->blueprint_dir : NULL;
-	char *bp_resolved = bp_resolve(m->store, bp_dir,
-	                               app_identity, surf->bp_name, surf->bp_text);
+	/* Blueprint: inline text wins; otherwise ask the host. Policy
+	 * (store, filesystem, naming) lives behind resolve_blueprint. */
+	char *bp_resolved = NULL;
+	if (surf->bp_text && surf->bp_text[0]) {
+		bp_resolved = strdup(surf->bp_text);
+	} else if (m->ops.resolve_blueprint) {
+		if (m->ops.resolve_blueprint(m->ops.ud, app_identity,
+		                            surf->bp_name, &bp_resolved) != 0)
+			bp_resolved = NULL;
+	}
 
 	if (!bp_resolved) {
 		log_error("BLUEPRINT: no blueprint for surface %u", surf->id);
@@ -85,16 +90,9 @@ int resolve_and_send_surface(facaded_t *m, facade_surface_t *surf,
 	}
 	facade_error_free(errors);
 
-	facade_i18n_t *i18n = i18n_create(m->store);
-	if (i18n) {
-		const char *lang = bp_pref_get(bp_dir, app_identity,
-		                               m->store, f->face_type, "language");
-		if (lang && lang[0])
-			i18n_set_target_lang(i18n, lang);
-		i18n_set_app_identity(i18n, app_identity);
-	}
-	i18n_translate_tree(i18n, tree);
-	if (i18n) i18n_free(i18n);
+	/* i18n data is policy; the tree walk is the host's to apply. */
+	if (m->ops.apply_i18n)
+		m->ops.apply_i18n(m->ops.ud, app_identity, f->face_type, tree);
 
 	FacadeStream stream = facade_emit(tree);
 	facade_tree_free(tree);
@@ -112,13 +110,13 @@ int resolve_and_send_surface(facaded_t *m, facade_surface_t *surf,
 	char *style_text = NULL;
 	uint32_t style_len = 0;
 
-	const char *global_style = (m->config && m->config->face_style &&
-	                            m->config->face_style[0]) ? m->config->face_style : NULL;
-
-	style_text = bp_resolve_stylesheet(m->store, app_identity,
-	                                    f->face_type,
-	                                    f->style_dialects, f->style_dialect_count,
-	                                    global_style, &style_dialect);
+	if (m->ops.resolve_stylesheet) {
+		style_text = m->ops.resolve_stylesheet(m->ops.ud, app_identity,
+		                                       f->face_type,
+		                                       f->style_dialects,
+		                                       f->style_dialect_count,
+		                                       &style_dialect);
+	}
 
 	if (style_text && style_text[0]) {
 		style_len = (uint32_t)strlen(style_text);

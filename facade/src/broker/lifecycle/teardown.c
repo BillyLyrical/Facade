@@ -12,22 +12,22 @@
 
 static int face_kill_secs(facaded_t *m)
 {
-	if (m && m->config && m->config->face_kill_ms > 0)
-		return m->config->face_kill_ms / 1000;
+	if (m && m->face_kill_ms > 0)
+		return m->face_kill_ms / 1000;
 	return FACE_KILL_SECS_DEFAULT;
 }
 
 static int close_grace_secs(facaded_t *m)
 {
-	if (m && m->config && m->config->close_grace_ms > 0)
-		return m->config->close_grace_ms / 1000;
+	if (m && m->close_grace_ms > 0)
+		return m->close_grace_ms / 1000;
 	return 5;
 }
 
 static int prompt_grace_secs(facaded_t *m)
 {
-	if (m && m->config && m->config->prompt_grace_ms > 0)
-		return m->config->prompt_grace_ms / 1000;
+	if (m && m->prompt_grace_ms > 0)
+		return m->prompt_grace_ms / 1000;
 	return 30;
 }
 

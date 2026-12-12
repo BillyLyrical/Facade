@@ -3,15 +3,12 @@
 
 #include "admin.h"
 #include "../internal.h"
-#include "../session/session.h"
-#include "../lifecycle/teardown.h"
 #include "../i18n/i18n.h"
 #include "../i18n/import.h"
 #include "../../log.h"
 #include "../../sha256.h"
 #include <stdlib.h>
 #include <string.h>
-#include <signal.h>
 
 /* --- Forward declarations for admin handlers --- */
 
@@ -53,12 +50,7 @@ static int handle_close_surface(facaded_t *m, int handle,
 /* --- Admin check --- */
 
 static int is_admin(facaded_t *m, int handle) {
-	for (uint32_t i = 0; i < m->session_count; i++) {
-		if (m->sessions[i].app_handle == handle &&
-		    m->sessions[i].app_handle != 0)
-			return m->sessions[i].is_admin;
-	}
-	return 0;
+	return facade_broker_client_is_admin((const facade_broker_t *)m, handle);
 }
 
 /* --- Send CMD_ACK --- */
@@ -67,7 +59,7 @@ static void send_ack(facaded_t *m, int handle, int ok, const char *msg) {
 	msg_buf_t reply = msg_begin(CMD_STATE_ACK, 0, 0);
 	msg_append_u8(&reply, ok ? 1 : 0);
 	msg_append_str(&reply, msg);
-	msg_send(m->bind_srv, handle, &reply);
+	admin_send(m, handle, &reply);
 }
 
 /* --- CMD_ADD_BLUEPRINT --- */
@@ -481,7 +473,7 @@ static int handle_switch_face(facaded_t *m, int handle,
 		return -1;
 	}
 
-	int rc = session_switch_face(m, face_type);
+	int rc = facade_broker_switch_face((facade_broker_t *)m, face_type);
 	free((char *)face_type);
 
 	if (rc != 0) {
@@ -512,25 +504,19 @@ static int handle_reload_blueprint(facaded_t *m, int handle,
 		facade_session_t *s = &m->sessions[i];
 		if (!s->surfaces) continue;
 
+		if (app_filter && s->app_identity &&
+		    strcmp(s->app_identity, app_filter) != 0)
+			continue;
+
 		for (uint32_t j = 0; j < s->surface_count; j++) {
 			facade_surface_t *surf = &s->surfaces[j];
-			if (sm_state(&surf->sm) != SURFACE_RUNNING) continue;
 			if (!surf->face_type) continue;
-
-			if (app_filter && s->app_identity &&
-			    strcmp(s->app_identity, app_filter) != 0)
-				continue;
-
-			facade_face_t *f = face_find(m, surf->face_type);
-			if (!f) continue;
 
 			log_info("RELOAD: session %u surface %u app='%s' → REPLACING",
 			         s->id, surf->id, s->app_name);
-			surf->replace_reason = REASON_HOT_RELOAD;
-			free(surf->switch_face_type);
-			surf->switch_face_type = NULL; /* same face */
-			sm_run(&surf->sm, SURFACE_EV_REPLACE);
-			reloaded++;
+			if (facade_broker_reload_surface((facade_broker_t *)m,
+			                                 surf->id) == 0)
+				reloaded++;
 		}
 	}
 
@@ -551,36 +537,14 @@ static int handle_close_surface(facaded_t *m, int handle,
 	}
 
 	uint16_t surface_id = unpack_u16(payload);
-	facade_surface_t *surf = surface_find_by_id(m, surface_id);
-	if (!surf) {
+
+	log_info("ADMIN_CLOSE_SURFACE: surface %u", surface_id);
+
+	/* Teardown + app-visible FACE_CRASHED live in the host-support API. */
+	if (facade_broker_close_surface((facade_broker_t *)m, surface_id,
+	                                REASON_ADMIN_CLOSE) != 0) {
 		send_ack(m, handle, 0, "surface not found");
 		return -1;
-	}
-
-	/* Find parent session */
-	facade_session_t *s = NULL;
-	for (uint32_t i = 0; i < m->session_count; i++) {
-		if (!m->sessions[i].surfaces) continue;
-		for (uint32_t j = 0; j < m->sessions[i].surface_count; j++) {
-			if (&m->sessions[i].surfaces[j] == surf) {
-				s = &m->sessions[i];
-				break;
-			}
-		}
-		if (s) break;
-	}
-
-	log_info("ADMIN_CLOSE_SURFACE: session %u surface %u", s ? s->id : 0, surface_id);
-
-	/* Unified teardown (Phase 1). App still gets FACE_CRASHED on admin
-	 * close — replaced by reasons in Phase 3+ app-visible messages. */
-	surf->close_reason = REASON_ADMIN_CLOSE;
-	lifecycle_surface_teardown(m, s, surf, TEARDOWN_ADMIN_CLOSE);
-
-	/* Preserve existing app-visible behaviour for admin close. */
-	if (s) {
-		msg_buf_t msg = msg_begin(CMD_FACE_CRASHED, 0, 0);
-		msg_send(m->bind_srv, s->app_handle, &msg);
 	}
 
 	send_ack(m, handle, 1, "ok");
@@ -599,12 +563,14 @@ typedef int (*admin_handler_t)(facaded_t *m, int handle,
 /* Declare exposed vars (wrapper for different flag values) */
 static int handle_declare_exposed(facaded_t *m, int handle,
                                   const uint8_t *payload, uint16_t len) {
-	return facaded_handle_declare_vars(m, handle, payload, len, 1);
+	return facade_broker_declare_vars((facade_broker_t *)m, handle,
+	                                  payload, len, 1);
 }
 
 static int handle_declare_accepted(facaded_t *m, int handle,
                                    const uint8_t *payload, uint16_t len) {
-	return facaded_handle_declare_vars(m, handle, payload, len, 0);
+	return facade_broker_declare_vars((facade_broker_t *)m, handle,
+	                                  payload, len, 0);
 }
 
 /* Admin command jump table */

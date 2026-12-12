@@ -6,13 +6,19 @@
 #include "../log.h"
 #include "../admin/config/config.h"
 #include "../com/transport.h"
+#include "blueprint/blueprint.h"
+#include "i18n/i18n.h"
+#include "admin/admin.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
 #include <signal.h>
+#include <spawn.h>
 #include <sys/stat.h>
 #include <errno.h>
+
+extern char **environ;
 
 #ifdef HAVE_QUIC
 /* Host-linked transport: picoquic is not PIC, so QUIC lives in the
@@ -50,6 +56,93 @@ static int mkdir_p(const char *path, mode_t mode) {
 		}
 	}
 	return (mkdir(tmp, mode) != 0 && errno != EEXIST) ? -1 : 0;
+}
+
+/* --- Policy hooks (facaded's implementations of facade_broker_ops_t) ---
+ * The mechanism asks; these decide — store, filesystem, config, spawn. */
+
+static int op_resolve_blueprint(void *ud, const char *app_identity,
+                                const char *bp_name, char **out_text) {
+	facaded_t *m = ud;
+	const char *bp_dir = m->config ? m->config->blueprint_dir : NULL;
+	char *text = bp_resolve(m->store, bp_dir, app_identity, bp_name, NULL);
+	if (!text) return -1;
+	*out_text = text;
+	return 0;
+}
+
+static char *op_resolve_stylesheet(void *ud, const char *app_identity,
+                                   const char *face_type,
+                                   const uint8_t *dialects,
+                                   uint8_t dialect_count,
+                                   uint8_t *out_dialect) {
+	facaded_t *m = ud;
+	const char *global_style = (m->config && m->config->face_style &&
+	                            m->config->face_style[0])
+	                               ? m->config->face_style : NULL;
+	return bp_resolve_stylesheet(m->store, app_identity, face_type,
+	                             dialects, dialect_count,
+	                             global_style, out_dialect);
+}
+
+static void op_apply_i18n(void *ud, const char *app_identity,
+                          const char *face_type, void *tree) {
+	facaded_t *m = ud;
+	const char *bp_dir = m->config ? m->config->blueprint_dir : NULL;
+	facade_i18n_t *i18n = i18n_create(m->store);
+	if (i18n) {
+		const char *lang = bp_pref_get(bp_dir, app_identity, m->store,
+		                              face_type, "language");
+		if (lang && lang[0])
+			i18n_set_target_lang(i18n, lang);
+		i18n_set_app_identity(i18n, app_identity);
+	}
+	i18n_translate_tree(i18n, tree);
+	if (i18n) i18n_free(i18n);
+}
+
+/* Borrowed until the next call (broker.h contract). */
+static const char *op_resolve_face(void *ud, const char *face_type) {
+	facaded_t *m = ud;
+	static char path[1024];
+	if (m->store &&
+	    store_face_get(m->store, face_type, path, sizeof(path)) == 0 &&
+	    path[0])
+		return path;
+	return NULL;
+}
+
+/* Borrowed until the next call (broker.h contract). */
+static const char *op_resolve_app_face(void *ud, const char *app_name) {
+	facaded_t *m = ud;
+	static char face[128];
+	if (m->store && app_name &&
+	    store_logic_get(m->store, app_name, NULL, 0, face, sizeof(face)) == 0
+	    && face[0])
+		return face;
+	return NULL;
+}
+
+static pid_t op_spawn_face(void *ud, const char *face_path,
+                           char *const argv[]) {
+	(void)ud;
+	pid_t pid = -1;
+	int rc = posix_spawn(&pid, face_path, NULL, NULL, argv, environ);
+	if (rc != 0) {
+		log_error("SPAWN: posix_spawn failed: %s", strerror(rc));
+		return -1;
+	}
+	return pid;
+}
+
+static int op_admin_allowed(void *ud, const char *app_name) {
+	facaded_t *m = ud;
+	return m->config ? config_admin_allowed(m->config, app_name) : 1;
+}
+
+static int op_on_admin(void *ud, int handle, uint8_t cmd,
+                       const uint8_t *payload, uint16_t len) {
+	return admin_handle((facaded_t *)ud, handle, cmd, payload, len);
 }
 
 int main(int argc, char **argv) {
@@ -149,13 +242,35 @@ int main(int argc, char **argv) {
 	if (strncmp(bind_path, "unix://", 7) == 0)
 		bind_path += 7;
 
-	facaded_t *m = facaded_create(bind_path, face_path);
+	/* facaded is just another host of the mechanism: uris + graces +
+	 * policy hooks in, pump until done. */
+	facade_broker_config_t bcfg;
+	memset(&bcfg, 0, sizeof(bcfg));
+	bcfg.cb_size = sizeof(bcfg);
+	bcfg.bind_uri = bind_path;
+	bcfg.face_uri = face_path;
+	bcfg.close_grace_ms = cfg->close_grace_ms;
+	bcfg.prompt_grace_ms = cfg->prompt_grace_ms;
+	bcfg.face_kill_ms = cfg->face_kill_ms;
+	bcfg.ops.resolve_blueprint = op_resolve_blueprint;
+	bcfg.ops.resolve_stylesheet = op_resolve_stylesheet;
+	bcfg.ops.apply_i18n = op_apply_i18n;
+	bcfg.ops.resolve_face = op_resolve_face;
+	bcfg.ops.resolve_app_face = op_resolve_app_face;
+	bcfg.ops.spawn_face = op_spawn_face;
+	bcfg.ops.admin_allowed = op_admin_allowed;
+	bcfg.ops.on_admin = op_on_admin;
+	/* ud = the broker itself (set after create — hooks get it back) */
+
+	facaded_t *m = (facaded_t *)facade_broker_create(&bcfg);
 	if (!m) {
 		log_error("failed to create facaded");
 		config_free(cfg);
 		return 1;
 	}
+	m->ops.ud = m;
 
+	/* Host scratch for admin + policy hooks (mechanism never reads these) */
 	m->config = cfg;
 
 	/* Apply CLI overrides for QUIC */
@@ -193,24 +308,30 @@ int main(int argc, char **argv) {
 	m->store = store_open(cfg->db_path);
 	if (!m->store) {
 		log_error("failed to open store: %s", cfg->db_path);
-		facaded_free(m);
+		config_free(cfg);
+		facade_broker_free((facade_broker_t *)m);
 		return 1;
 	}
 
-	if (facaded_start(m) != 0) {
+	if (facade_broker_start((facade_broker_t *)m) != 0) {
 		log_error("failed to start facaded");
-		facaded_free(m);
+		store_close(m->store);
+		config_free(cfg);
+		facade_broker_free((facade_broker_t *)m);
 		return 1;
 	}
 
 	log_info("facaded running (home=%s)", home);
 
 	while (1) {
-		int rc = facaded_poll(m, 100);
+		int rc = facade_broker_poll((facade_broker_t *)m, 100);
 		if (rc < 0) break;
 	}
 
-	facaded_free(m);
+	facade_broker_stop((facade_broker_t *)m);
+	facade_broker_free((facade_broker_t *)m);
+	store_close(m->store);
+	config_free(cfg);
 	log_close();
 	return 0;
 }

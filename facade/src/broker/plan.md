@@ -158,12 +158,11 @@ mechanism — every broker parses blueprints and emits wire trees.
   `com/transport.c` no longer hard-references quic ops, which is what
   made the .so embedding possible.
 - **Transitional symbol interposition** (stage 2, deleted in stage 3):
-  the .so still references `bp_*`, `i18n_*`, `store_*`, `config_*`,
-  `admin_handle` — only a host that supplies those (facaded) can link it
-  usefully; standalone hosts need `-Wl,--allow-shlib-undefined` and must
-  never hit those paths. Stage 3 replaces them with `facade_broker_ops_t`.
-  Until then: **no `-fvisibility=hidden`** (facaded policy objects call
-  back into mechanism symbols); the `nm -D` gate completes at stage 3.
+  *Stage 3 done:* policy refs (`bp_*`, `i18n_*`, `store_*`, `config_*`,
+  `admin_handle`) are gone from the .so; admin/main use `facade_broker_*`
+  only. `-fvisibility=hidden` + `--exclude-libs,libipc.a` + host-side
+  `message_host.o`/`log_host.o`/`translate_host.o` keep `nm -D` to
+  `facade_broker_*` alone.
 - **QUIC conditional** (Makefile `HAVE_QUIC`) — host-side, see above.
 - **Signal handlers live in `facaded_start`** (SIGINT/SIGTERM/SIGCHLD) —
   process policy leaking into the lib; stage 3 should move them to main.
@@ -180,12 +179,29 @@ facaded links it; `make -C test/lifecycle test` → 20/20; `facade_broker_*`
 smoke-tested (create/start/poll/stop/free, `spec_year=2025`). Tools install
 the .so (`update.sh`, `setup.sh` glob, `deploy.sh`).
 
+### Stage 3 status — DONE
+
+Mechanism is ops-only (no `bp_*`/`store_*`/`config_*`/`admin_handle` refs from
+the .so). Admin + host support sit on `facade_broker_send` /
+`client_is_admin` / `switch_face` / `reload_surface` / `close_surface` /
+`declare_vars`; facaded main.c wires `facade_broker_ops_t` and pumps via
+`facade_broker_start/poll/stop/free`. squiz is a policy shell on the lib
+(664 lines, was 1128) — file paths in, `facade_broker_*` out; lint/CLI
+unchanged (`test/squiz` 21/21). Preview uses `libfacade-bind` in-process so
+REGISTER still runs the real mechanism. Visibility gate holds:
+`nm -D --defined-only libfacade-broker.so.2025 | grep -v facade_broker_`
+is empty (`-fvisibility=hidden` + `FACADE_API` + `--exclude-libs,libipc.a`;
+host copies `message_host.o` / `log_host.o` / `translate_host.o`). Lifecycle
+20/20. Build gotcha: `facaded.h` embeds `broker.h` — objects must depend on
+both or an ops-field insert leaves stale offsets (same class as
+`clean`/`lifecycle/*.o`).
+
 ### Definition of done
 
 - [x] `broker.h` written and frozen per abi.md §4
 - [x] `libfacade-broker.so.2025` builds; facaded links it; behavior identical
 - [x] `make -C test/lifecycle test` → 20/20 after every stage
-- [ ] squiz rebuilt on the lib; duplicated mechanism deleted *(stage 3)*
-- [ ] `nm -D` shows only `facade_broker_*` on the lib *(stage 3 — blocked on ops hooks)*
+- [x] squiz rebuilt on the lib; duplicated mechanism deleted *(stage 3)*
+- [x] `nm -D` shows only `facade_broker_*` on the lib *(stage 3)*
 - [ ] SONAME `.so.2025` on bind, face, broker; `facade/lib` + tools install all three *(stage 4)*
 - [ ] This plan.md's Files section updated to match the final layout

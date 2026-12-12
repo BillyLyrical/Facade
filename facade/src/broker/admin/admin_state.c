@@ -33,7 +33,7 @@ static void handle_state_blueprints(facaded_t *m, int handle) {
 
 	*(uint16_t *)(reply.data + count_pos) = resp.count;
 	log_db("STATE_BLUEPRINTS: %u entries", resp.count);
-	msg_send(m->bind_srv, handle, &reply);
+	admin_send(m, handle, &reply);
 }
 
 /* --- STATE_FACES --- */
@@ -63,7 +63,7 @@ static void handle_state_faces(facaded_t *m, int handle) {
 
 	*(uint16_t *)(reply.data + count_pos) = resp.count;
 	log_db("STATE_FACES: %u entries", resp.count);
-	msg_send(m->bind_srv, handle, &reply);
+	admin_send(m, handle, &reply);
 }
 
 /* --- STATE_LOGICS --- */
@@ -93,7 +93,7 @@ static void handle_state_logics(facaded_t *m, int handle) {
 
 	*(uint16_t *)(reply.data + count_pos) = resp.count;
 	log_db("STATE_LOGICS: %u entries", resp.count);
-	msg_send(m->bind_srv, handle, &reply);
+	admin_send(m, handle, &reply);
 }
 
 /* --- STATE_PREFS --- */
@@ -129,7 +129,7 @@ static void handle_state_prefs(facaded_t *m, int handle,
 	}
 
 	free((char *)face);
-	msg_send(m->bind_srv, handle, &reply);
+	admin_send(m, handle, &reply);
 }
 
 /* --- STATE_REFRESH --- */
@@ -141,7 +141,7 @@ static void handle_state_refresh(facaded_t *m, int handle) {
 	msg_buf_t reply = msg_begin(CMD_STATE_ACK, 0, 0);
 	msg_append_u8(&reply, 1);
 	msg_append_str(&reply, "ok");
-	msg_send(m->bind_srv, handle, &reply);
+	admin_send(m, handle, &reply);
 }
 
 /* --- STATE_LANGUAGES --- */
@@ -167,7 +167,7 @@ static void handle_state_languages(facaded_t *m, int handle) {
 
 	*(uint16_t *)(reply.data + count_pos) = resp.count;
 	log_db("STATE_LANGUAGES: %u entries", resp.count);
-	msg_send(m->bind_srv, handle, &reply);
+	admin_send(m, handle, &reply);
 }
 
 /* --- STATE_TRANSLATIONS --- */
@@ -197,7 +197,7 @@ static void handle_state_translations(facaded_t *m, int handle) {
 
 	*(uint16_t *)(reply.data + count_pos) = resp.count;
 	log_db("STATE_TRANSLATIONS: %u entries", resp.count);
-	msg_send(m->bind_srv, handle, &reply);
+	admin_send(m, handle, &reply);
 }
 
 /* --- STATE_FONTS --- */
@@ -226,7 +226,7 @@ static void handle_state_fonts(facaded_t *m, int handle) {
 
 	*(uint16_t *)(reply.data + count_pos) = resp.count;
 	log_db("STATE_FONTS: %u entries", resp.count);
-	msg_send(m->bind_srv, handle, &reply);
+	admin_send(m, handle, &reply);
 }
 
 /* --- STATE_SESSIONS --- */
@@ -250,7 +250,7 @@ static void handle_state_sessions(facaded_t *m, int handle) {
 		/* Count active surfaces */
 		uint8_t active = 0;
 		for (uint32_t j = 0; j < s->surface_count; j++) {
-			if (sm_state(&s->surfaces[j].sm) != SURFACE_DEAD)
+			if (s->surfaces[j].sm.current != SURFACE_DEAD)
 				active++;
 		}
 		msg_append_u8(&reply, active);
@@ -259,7 +259,7 @@ static void handle_state_sessions(facaded_t *m, int handle) {
 
 	*(uint16_t *)(reply.data + count_pos) = count;
 	log_db("STATE_SESSIONS: %u sessions", count);
-	msg_send(m->bind_srv, handle, &reply);
+	admin_send(m, handle, &reply);
 }
 
 /* --- Dispatch --- */
