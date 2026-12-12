@@ -98,6 +98,83 @@ export LD_LIBRARY_PATH="$PWD/facade/lib:${LD_LIBRARY_PATH}"
 
 ---
 
+## 2b. App identity, blueprints, and i18n under `~/.facade`
+
+### Hashed app identity (`name=hash`)
+
+facaded does **not** trust the HELLO name alone. At HELLO it reads
+`/proc/{pid}/exe` and builds:
+
+```
+identity = basename(exe) + "=" + fnv1a32(resolved_exe_path)[0:5]
+```
+
+The hash function is **`tools/identity.sh`** (normative — C must match it):
+
+```bash
+tools/identity.sh ~/bin/groucho
+# → groucho=d0bb5     (example; hash depends on the absolute path)
+```
+
+Blueprints and per-app data live under that identity:
+
+```
+~/.facade/apps/groucho=d0bb5/          # hashed dir (real files)
+~/.facade/apps/groucho -> groucho=d0bb5  # optional short symlink for humans
+```
+
+Same basename at a different install path ⇒ different hash ⇒ no clobber.
+Reinstalling to a new path changes the identity (old dir is orphaned).
+
+### Blueprint install
+
+Apps should ship a `.face` next to the binary. On first run the broker can
+import it into `~/.facade/apps/{identity}/` (see
+[`facade/todo/blueprint_install.md`](facade/todo/blueprint_install.md)).
+Until that lands, copy manually:
+
+```bash
+ID=$(tools/identity.sh ~/bin/groucho)          # e.g. groucho=d0bb5
+mkdir -p "$HOME/.facade/apps/$ID"
+cp apps/groucho/*.face "$HOME/.facade/apps/$ID/"
+# optional readable alias:
+ln -sfn "$ID" "$HOME/.facade/apps/groucho"
+```
+
+### i18n install
+
+Two places under `~/.facade`:
+
+| Path | Scope | Level |
+|------|--------|-------|
+| `~/.facade/i18n/my_very_own.i18n` | Global user overrides | 1 |
+| `~/.facade/apps/{identity}/i18n/app.i18n` | App source strings (ships with app) | 0 |
+| `~/.facade/apps/{identity}/i18n/my_very_own.i18n` | Per-app user overrides | 2 |
+
+**Install (setup):**
+
+```bash
+mkdir -p ~/.facade/i18n
+# app source (example — fonzie ships en.i18n in-tree):
+ID=$(tools/identity.sh ~/bin/fonzie)
+mkdir -p "$HOME/.facade/apps/$ID/i18n"
+cp apps/fonzie/en.i18n "$HOME/.facade/apps/$ID/i18n/app.i18n"
+```
+
+**Bundled language packs** (all apps / DB, not the personal dirs):
+
+```bash
+tools/i18n.sh import-all    # polyglot → ~/.facade/db/facade.db
+```
+
+Personal overrides are plain `.i18n` files you edit; they are preserved by
+`tools/update.sh`. App `app.i18n` is re-imported on app register when present.
+
+Design notes: [`facade/todo/blueprint_install.md`](facade/todo/blueprint_install.md),
+[`facade/doc/translation.md`](facade/doc/translation.md).
+
+---
+
 ## 3. Run hello in squiz
 
 **squiz** is a single-app broker: no config, no DB — face + blueprint + logic only. You do **not** need facaded running.
@@ -148,6 +225,7 @@ Preview only (no logic — just the window):
 |------|--------|
 | Full broker + multi-app | `tools/update.sh`, then `hello` (no squiz) |
 | How apps work | [`apps/plan.md`](apps/plan.md), [`apps/hello/plan.md`](apps/hello/plan.md) |
+| Identity / blueprint / i18n install | section **2b** above · [`facade/todo/blueprint_install.md`](facade/todo/blueprint_install.md) · `tools/identity.sh` |
 | Architecture / wire | [`facade/doc/ai_intro.md`](facade/doc/ai_intro.md) |
 | Tools (logs, tests, i18n) | [`tools/about.md`](tools/about.md) |
 | V4 lifecycle test regime | [`HANDOFF.md`](HANDOFF.md) |
