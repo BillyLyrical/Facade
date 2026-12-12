@@ -25,15 +25,15 @@ while [ $# -gt 0 ]; do
 	esac
 done
 
-NNG_BUILD="${NNG_DIR:-$REPO/../nng}/build"
-export LD_LIBRARY_PATH="$REPO/facade/lib:$NNG_BUILD:${LD_LIBRARY_PATH:-}"
+# facade/lib is the runtime home for facade + nng libs (make nng stages nng)
+export LD_LIBRARY_PATH="$REPO/facade/lib:${LD_LIBRARY_PATH:-}"
 
 echo "=== Facade golden-path demo ($APP) ==="
 echo "repo: $REPO"
 
-# --- ensure nng ---
-if [ ! -f "$NNG_BUILD/libnng.so" ] && [ ! -f "$NNG_BUILD/libnng.so.1" ]; then
-	echo "building nng..."
+# --- ensure nng staged into facade/lib ---
+if [ ! -f "$REPO/facade/lib/libnng.so.1" ]; then
+	echo "staging nng into facade/lib..."
 	make -C "$REPO" nng
 fi
 

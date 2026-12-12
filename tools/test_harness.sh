@@ -59,7 +59,7 @@ EOF
 
 export_env() {
     export FACADE_HOME="$HARNESS"
-    export LD_LIBRARY_PATH="$HARNESS/lib:$REPO/facade/src/com:$REPO/facade/lib:$HOME/dev/nng/build:${LD_LIBRARY_PATH}"
+    export LD_LIBRARY_PATH="$HARNESS/lib:$REPO/facade/src/com:$REPO/facade/lib:${LD_LIBRARY_PATH}"
 }
 
 stop_all() {

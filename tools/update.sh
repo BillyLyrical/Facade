@@ -2,7 +2,7 @@
 # update.sh — stop, rebuild, install, restart
 set -e
 
-REPO="${REPO:-$HOME/dev/Facade}"
+REPO="${REPO:-$(cd "$(dirname "$0")/.." && pwd)}"
 FACADE_HOME="${FACADE_HOME:-$HOME/.facade}"
 BIN_DIR="$HOME/bin"
 
@@ -25,45 +25,46 @@ echo "building..."
 cd "$REPO"
 
 make -C facade/src/com clean 2>/dev/null >/dev/null
-make -C facade/src/com           >/dev/null 2>&1
+make -C facade/src/com >/dev/null 2>&1 || { echo "BUILD FAILED: facade/src/com" >&2; exit 1; } 
 echo "  com"
 
 make -C facade/src/bind clean 2>/dev/null >/dev/null
-make -C facade/src/bind          >/dev/null 2>&1
+make -C facade/src/bind >/dev/null 2>&1 || { echo "BUILD FAILED: facade/src/bind" >&2; exit 1; } 
 echo "  bind"
 
 make -C facade/src/face clean 2>/dev/null >/dev/null
-make -C facade/src/face          >/dev/null 2>&1
+make -C facade/src/face >/dev/null 2>&1 || { echo "BUILD FAILED: facade/src/face" >&2; exit 1; } 
 echo "  face"
 
 make -C facade/src/broker clean 2>/dev/null >/dev/null
-make -C facade/src/broker         >/dev/null 2>&1
+make -C facade/src/broker >/dev/null 2>&1 || { echo "BUILD FAILED: facade/src/broker" >&2; exit 1; } 
 echo "  facaded"
 
 make -C facade/src/squiz clean 2>/dev/null >/dev/null
-make -C facade/src/squiz         >/dev/null 2>&1
+make -C facade/src/squiz >/dev/null 2>&1 || { echo "BUILD FAILED: facade/src/squiz" >&2; exit 1; } 
 echo "  squiz"
 
 make -C facade/src/polyglot clean 2>/dev/null >/dev/null
-make -C facade/src/polyglot      >/dev/null 2>&1
+make -C facade/src/polyglot >/dev/null 2>&1 || { echo "BUILD FAILED: facade/src/polyglot" >&2; exit 1; } 
 echo "  polyglot"
 
 make -C faces/veneer clean 2>/dev/null >/dev/null
-make -C faces/veneer           >/dev/null 2>&1
+make -C faces/veneer >/dev/null 2>&1 || { echo "BUILD FAILED: faces/veneer" >&2; exit 1; } 
 echo "  veneer"
 
 make -C faces/rapture clean 2>/dev/null >/dev/null
-make -C faces/rapture          >/dev/null 2>&1
+make -C faces/rapture >/dev/null 2>&1 || { echo "BUILD FAILED: faces/rapture" >&2; exit 1; } 
 echo "  rapture"
 
 make -C apps/groucho clean 2>/dev/null >/dev/null
-make -C apps/groucho              >/dev/null 2>&1
+make -C apps/groucho >/dev/null 2>&1 || { echo "BUILD FAILED: apps/groucho" >&2; exit 1; } 
 echo "  groucho"
 
 # --- install libs ---
 echo "installing libs..."
 cp facade/lib/libfacade-bind.so "$FACADE_HOME/lib/"
 cp facade/lib/libfacade-face.so "$FACADE_HOME/lib/"
+cp facade/lib/libnng.so* "$FACADE_HOME/lib/"
 echo "  libs -> $FACADE_HOME/lib/"
 
 # --- install binaries ---

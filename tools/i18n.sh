@@ -6,7 +6,7 @@
 #   i18n.sh import [file|dir]  import .i18n files into database
 #   i18n.sh import-all         import all 68 bundled translations
 
-REPO="${REPO:-$HOME/dev/Facade}"
+REPO="${REPO:-$(cd "$(dirname "$0")/.." && pwd)}"
 POLYGLOT="$REPO/facade/src/polyglot/polyglot"
 
 if [ ! -f "$POLYGLOT" ]; then

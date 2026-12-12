@@ -7,7 +7,7 @@
 #   test.sh go        go bindings
 #   test.sh calc      calculator demo (requires squiz + rapture)
 
-REPO="${REPO:-$HOME/dev/Facade}"
+REPO="${REPO:-$(cd "$(dirname "$0")/.." && pwd)}"
 cd "$REPO"
 PASS=0; FAIL=0; SKIP=0
 TMPDIR="test/tmp"
