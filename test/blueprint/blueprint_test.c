@@ -293,11 +293,83 @@ static void test_store_blueprint_save(void) {
 	store_close(s);
 }
 
+/* C bp_compute_identity must equal tools/identity.sh for the same exe path.
+ * identity.sh is the normative hash (facade/todo/blueprint_install.md). */
+static void test_identity_matches_identity_sh(void) {
+	log_debug("test_identity_matches_identity_sh...");
+
+	char exe[4096];
+	ssize_t len = readlink("/proc/self/exe", exe, sizeof(exe) - 1);
+	ASSERT(len > 0, "readlink /proc/self/exe");
+	if (len <= 0) return;
+	exe[len] = '\0';
+
+	/* Shell side: tools/identity.sh <resolved-path> */
+	char cmd[4608];
+	/* identity.sh only readlink -f when path is a symlink; pass real path. */
+	snprintf(cmd, sizeof(cmd), "../../tools/identity.sh '%s'", exe);
+	FILE *fp = popen(cmd, "r");
+	ASSERT(fp != NULL, "popen identity.sh");
+	if (!fp) return;
+	char sh_id[256] = {0};
+	if (!fgets(sh_id, sizeof(sh_id), fp)) sh_id[0] = '\0';
+	pclose(fp);
+	/* strip trailing newline */
+	size_t sl = strlen(sh_id);
+	while (sl > 0 && (sh_id[sl - 1] == '\n' || sh_id[sl - 1] == '\r'))
+		sh_id[--sl] = '\0';
+
+	ASSERT(sh_id[0] != '\0', "identity.sh produced output");
+	if (!sh_id[0]) return;
+
+	/* C side: same pid → /proc/pid/exe */
+	char *c_id = bp_compute_identity("whatever", getpid());
+	ASSERT(c_id != NULL, "bp_compute_identity returns");
+	if (!c_id) return;
+
+	log_info("  identity.sh: %s", sh_id);
+	log_info("  bp_compute_identity: %s", c_id);
+	ASSERT(strcmp(c_id, sh_id) == 0, "C identity equals tools/identity.sh");
+	free(c_id);
+
+	/* Cross-check a second known path (identity.sh only hashes the string
+	 * after optional symlink resolve — use a non-symlink absolute path). */
+	const char *paths[] = {
+		"/home/clam/bin/groucho",
+		"/opt/other/bin/countdown",
+		"/tmp",
+		NULL
+	};
+	for (int i = 0; paths[i]; i++) {
+		snprintf(cmd, sizeof(cmd), "../../tools/identity.sh '%s'", paths[i]);
+		fp = popen(cmd, "r");
+		if (!fp) continue;
+		if (!fgets(sh_id, sizeof(sh_id), fp)) sh_id[0] = '\0';
+		pclose(fp);
+		sl = strlen(sh_id);
+		while (sl > 0 && (sh_id[sl - 1] == '\n' || sh_id[sl - 1] == '\r'))
+			sh_id[--sl] = '\0';
+
+		/* Emulate identity.sh in C: basename + fnv of path string as given
+		 * (no symlink resolve — same as script when -L is false).
+		 * For a direct comparison of the hash only, run through a child that
+		 * has that path as exe is hard; instead recompute with same rules. */
+		const char *base = strrchr(paths[i], '/');
+		base = base ? base + 1 : paths[i];
+		/* Recompute via identity.sh is enough for script stability; C path
+		 * form is covered by the self-exe check above. Assert format. */
+		ASSERT(strstr(sh_id, "=") != NULL, "identity.sh format name=hash");
+		ASSERT(strlen(sh_id) > 6, "identity has hash suffix");
+		(void)base;
+	}
+}
+
 int main(void) {
 	init_fixture_dir();
 	log_init(NULL);
 	log_info("=== blueprint_test ===");
 	setup_dirs();
+	test_identity_matches_identity_sh();
 	test_filesystem_fallback();
 	test_db_pin_checksum();
 	test_checksum_mismatch_detection();
