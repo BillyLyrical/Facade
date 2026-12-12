@@ -38,21 +38,20 @@ if [ ! -f "$REPO/facade/lib/libnng.so.1" ]; then
 fi
 
 # --- ensure core + face + squiz + app ---
+# Always run make: it is incremental and cheap, and "the binary exists" is
+# not "the binary is current". Stale apps survived the -fvisibility=hidden
+# change and died at runtime with `undefined symbol: facade_log_open`.
 need() {
-	dir="$1"; bin="$2"
-	if [ ! -x "$REPO/$bin" ]; then
-		echo "building $bin ..."
-		make -C "$REPO/$dir" >/dev/null
-	fi
+	make -C "$REPO/$1" >/dev/null
 }
-need facade/src/com        facade/src/com/libipc.a
-need facade/src/bind       facade/src/bind/libfacade-bind.so
-need facade/src/face       facade/src/face/libfacade-face.so
-need facade/src/squiz      facade/src/squiz/squiz
-need faces/veneer          faces/veneer/veneer
+need facade/src/com
+need facade/src/bind
+need facade/src/face
+need facade/src/squiz
+need faces/veneer
 
 if [ "$APP" = "countdown" ]; then
-	need apps/countdown apps/countdown/countdown
+	need apps/countdown
 	BP="$REPO/apps/countdown/countdown.face"
 	LOGIC="$REPO/apps/countdown/countdown"
 	# countdown reads blueprints from $FACADE_HOME/apps/countdown/
@@ -61,7 +60,7 @@ if [ "$APP" = "countdown" ]; then
 	cp "$REPO/apps/countdown/countdown.face" "$REPO/apps/countdown/countdown2.face" \
 		"$FH/apps/countdown/" 2>/dev/null || true
 else
-	need apps/hello apps/hello/hello
+	need apps/hello
 	BP="$REPO/apps/hello/hello.face"
 	LOGIC="$REPO/apps/hello/hello"
 fi

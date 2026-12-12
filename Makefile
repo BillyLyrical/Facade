@@ -23,11 +23,11 @@ faces:
 	@if [ -d faces ] && [ -f faces/Makefile ]; then $(MAKE) -C faces; fi
 
 test: libs
-	$(MAKE) -C facade/tests/com test
+	$(MAKE) -C test/com test
 
 clean:
 	$(MAKE) -C facade/src/com clean
-	$(MAKE) -C facade/tests/com clean
+	$(MAKE) -C test/com clean
 	@if [ -d apps ] && [ -f apps/Makefile ]; then $(MAKE) -C apps clean; fi
 	@if [ -d bindings ] && [ -f bindings/Makefile ]; then $(MAKE) -C bindings clean; fi
 	@if [ -d faces ] && [ -f faces/Makefile ]; then $(MAKE) -C faces clean; fi

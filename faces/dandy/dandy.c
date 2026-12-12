@@ -24,6 +24,9 @@
 
 #include "../../facade/src/broker/parse/opcodes.h"
 #include "../../facade/src/face/face.h"
+/* Must precede log.h: log_init() only exists under FACADE_LOG_FILE, and
+ * libipc is built with it — without this the face logs into a NULL FILE*. */
+#define FACADE_LOG_FILE
 #include "../../facade/src/log.h"
 
 /* ── constants ─────────────────────────────────────────────────── */
@@ -870,6 +873,14 @@ int main(int argc, char **argv) {
         fprintf(stderr, "usage: dandy --facaded-socket <uri> --session-id <id> [--port <port>] [--no-browser]\n");
         return 1;
     }
+
+    /* libipc is built with FACADE_LOG_FILE, so log lines go to facade_log_fp —
+     * which stays NULL without log_init and silently drops every message.
+     * veneer/rapture do the same; dandy was missing it and logged nowhere. */
+    char log_path[128];
+    snprintf(log_path, sizeof(log_path), "/home/clam/dev/tmp/dandy-%u.log", session_id);
+    log_init(log_path);
+    log_info("dandy: starting: uri=%s session=%u", facaded_uri, session_id);
 
     /* determine docroot from executable path */
     char exe_path[PATH_MAX];
