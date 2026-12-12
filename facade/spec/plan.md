@@ -7,6 +7,23 @@
 Source-of-truth for widget and property definitions. Individual `.spec`
 files are assembled into master specs and compiled into C headers.
 
+## Versioned by Year
+
+Facade specs are versioned by YEAR (ie, 2026).
+The libs (linfacade-bind.so, libfacade-face.so & libfacade-broker.so)
+will use Years as SONAMES (ie, libfacade-broker.so.2026).
+
+And initial IPC HELLO connections include the YEAR they understand.
+
+Opcodes (Widget IDs & Properties) NEVER get renumbered.
+It is an append only spec.
+
+It is hoped that a new Years widget spec has been thoroughly
+discussed, defined and tested BEFORE the Year it applies to.
+
+Although the intial 2026, 2027 specs are running late, and that's ok.
+
+
 ## Directory Layout
 
 ```
