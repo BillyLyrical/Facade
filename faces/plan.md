@@ -271,3 +271,4 @@ The Makefile should link against:
 | rapture | Clay + Raylib | `faces/rapture/` |
 | veneer | GTK3 (native) | `faces/veneer/` |
 | dandy | HTML + WebSocket | `faces/dandy/` |
+| cockpit | Raylib 3D rack | `faces/cockpit/` |
