@@ -138,26 +138,31 @@ if [ "$EXISTING_FONTS" = "0" ]; then
 	echo "seeded 9 default font types"
 fi
 
-# Seed faces from ~/bin if table is empty
+# Seed faces from ~/bin. INSERT OR IGNORE so a re-run — or a face that was
+# only installed after the first run (dandy lands in update.sh) — adds the
+# missing row without touching the user's existing default choice.
 BIN_DIR="$HOME/bin"
 if [ -d "$BIN_DIR" ]; then
 	EXISTING=$(sqlite3 "$DB" "SELECT COUNT(*) FROM faces;" 2>/dev/null || echo "0")
+	for fac in veneer rapture dandy; do
+		if [ -x "$BIN_DIR/$fac" ]; then
+			sqlite3 "$DB" "INSERT OR IGNORE INTO faces (id, path, name, is_default) VALUES ('$fac', '$BIN_DIR/$fac', '$fac', 0);"
+		fi
+	done
+	# Pick a default only on the first seed, so later runs keep the user's pick.
 	if [ "$EXISTING" = "0" ]; then
-		for fac in veneer rapture; do
-			if [ -x "$BIN_DIR/$fac" ]; then
-				sqlite3 "$DB" "INSERT INTO faces (id, path, name, is_default) VALUES ('$fac', '$BIN_DIR/$fac', '$fac', $( [ "$fac" = "veneer" ] && echo 1 || echo 0 ));"
-			fi
-		done
-		# Set default face in config
 		DEFAULT_FAC=""
-		for fac in veneer rapture; do
+		for fac in veneer rapture dandy; do
 			if [ -x "$BIN_DIR/$fac" ]; then
 				DEFAULT_FAC="$BIN_DIR/$fac"
 				break
 			fi
 		done
-		if [ -n "$DEFAULT_FAC" ] && [ -f "$FACADE_HOME/config" ]; then
-			sed -i "s|^default =.*|default = $DEFAULT_FAC|" "$FACADE_HOME/config"
+		if [ -n "$DEFAULT_FAC" ]; then
+			sqlite3 "$DB" "UPDATE faces SET is_default = 1 WHERE path = '$DEFAULT_FAC';"
+			if [ -f "$FACADE_HOME/config" ]; then
+				sed -i "s|^default =.*|default = $DEFAULT_FAC|" "$FACADE_HOME/config"
+			fi
 		fi
 		echo "seeded faces from $BIN_DIR"
 	fi
@@ -228,6 +233,10 @@ if [ "$FACADE_HOME" = "$HOME/.facade" ] || [ "$FACADE_HOME" = "${HOME}/.facade" 
 			systemctl --user import-environment DISPLAY WAYLAND_DISPLAY XDG_RUNTIME_DIR 2>/dev/null || true
 			echo "installed systemd service (run: systemctl --user enable --now facaded)"
 		fi
+	else
+		# Was silent when this file was still named masqued.service —
+		# bootstrap looked green while facaded could never run under systemd.
+		echo "warning: $SRC_SVC missing — facaded will not run under systemd"
 	fi
 fi
 

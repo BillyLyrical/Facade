@@ -16,6 +16,7 @@ timeout 2 kill -TERM $(pgrep -u "$(id -u)" -x facaded) 2>/dev/null || true
 timeout 2 kill -TERM $(pgrep -u "$(id -u)" -x groucho) 2>/dev/null || true
 timeout 2 kill -TERM $(pgrep -u "$(id -u)" -x veneer) 2>/dev/null || true
 timeout 2 kill -TERM $(pgrep -u "$(id -u)" -x rapture) 2>/dev/null || true
+timeout 2 kill -TERM $(pgrep -u "$(id -u)" -x dandy) 2>/dev/null || true
 timeout 2 kill -TERM $(pgrep -u "$(id -u)" -x squiz) 2>/dev/null || true
 sleep 1
 echo "stopped"
@@ -56,9 +57,23 @@ make -C faces/rapture clean 2>/dev/null >/dev/null
 make -C faces/rapture >/dev/null 2>&1 || { echo "BUILD FAILED: faces/rapture" >&2; exit 1; } 
 echo "  rapture"
 
+make -C faces/dandy clean 2>/dev/null >/dev/null
+make -C faces/dandy >/dev/null 2>&1 || { echo "BUILD FAILED: faces/dandy" >&2; exit 1; }
+echo "  dandy"
+
 make -C apps/groucho clean 2>/dev/null >/dev/null
 make -C apps/groucho >/dev/null 2>&1 || { echo "BUILD FAILED: apps/groucho" >&2; exit 1; } 
 echo "  groucho"
+
+# Apps must be relinked too: after -fvisibility=hidden a stale app binary
+# keeps an unresolved facade_log_open and dies with a symbol lookup error.
+make -C apps/hello clean 2>/dev/null >/dev/null
+make -C apps/hello >/dev/null 2>&1 || { echo "BUILD FAILED: apps/hello" >&2; exit 1; }
+echo "  hello"
+
+make -C apps/countdown clean 2>/dev/null >/dev/null
+make -C apps/countdown >/dev/null 2>&1 || { echo "BUILD FAILED: apps/countdown" >&2; exit 1; }
+echo "  countdown"
 
 # --- install libs ---
 echo "installing libs..."
@@ -81,11 +96,23 @@ if [ -f apps/groucho/groucho ]; then
 fi
 echo "  bins -> $BIN_DIR/"
 
+# dandy serves index.html/style.css/client.js from the directory of its
+# real executable (/proc/self/exe resolves symlinks), so the assets live
+# in a real dir and ~/bin/dandy is only a symlink into it. Dropping a bare
+# dandy binary into ~/bin gives a blank page — docroot would be ~/bin.
+DANDY_DIR="$FACADE_HOME/lib/dandy"
+mkdir -p "$DANDY_DIR"
+cp faces/dandy/dandy faces/dandy/index.html faces/dandy/style.css faces/dandy/client.js "$DANDY_DIR/"
+ln -sf "$DANDY_DIR/dandy" "$BIN_DIR/dandy"
+echo "  dandy -> $DANDY_DIR (symlink $BIN_DIR/dandy)"
+
 # --- clean logs ---
 echo "cleaning logs..."
 rm -f "$FACADE_HOME"/log/*.log
 rm -f "$REPO"/test/tmp/veneer-*.log 2>/dev/null || true
 rm -f ~/dev/tmp/veneer-*.log 2>/dev/null || true
+rm -f ~/dev/tmp/rapture-*.log 2>/dev/null || true
+rm -f ~/dev/tmp/dandy-*.log 2>/dev/null || true
 rm -f ~/dev/tmp/groucho.log 2>/dev/null || true
 echo "  logs cleaned"
 
