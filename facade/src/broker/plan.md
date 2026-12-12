@@ -6,6 +6,11 @@ facaded is the reference broker. Two UDS sockets (BIND + FACE), manages
 sessions and surfaces, spawns FACE processes, parses blueprints, routes
 messages. Admin apps (groucho) connect via BIND to manage the DB.
 
+Long term this directory produces **two artifacts**: `libfacade-broker.so`
+(the mechanism, per [`facade/doc/abi.md`](../../doc/abi.md)) and `facaded`
+(the reference broker daemon — mechanism + services/policy). The extraction
+plan is at the bottom of this file.
+
 ## Architecture
 
 ```
@@ -82,3 +87,80 @@ Previously faces were orphaned.
 6. **Hot reload** — CMD_RELOAD_BLUEPRINT re-parses and re-sends trees.
 7. **Shutdown cleanup** — SIGTERM all faces on exit.
 8. **Flat command dispatch** — jump tables indexed by cmd byte (CMD_COUNT=114). O(1), no nested switch.
+
+---
+
+## Plan: extract `libfacade-broker.so.2025`
+
+**Goal.** Split mechanism from policy so third parties can write brokers
+against a standard core (spec says the broker is a *role*; reusing the lib
+is encouraged, not required). Contract: [`facade/doc/abi.md`](../../doc/abi.md).
+
+**Consumers in order:** (1) `facaded`, (2) `squiz` — squiz currently
+re-implements ~1,100 lines of this mechanism (emit, surface lifecycle,
+OK_HELLO/REGISTER/FACE_READY) and becomes the proof of the API before any
+third party links it.
+
+### The cut
+
+| Into `libfacade-broker.so.2025` (mechanism) | Stays in `facaded` (services / policy) |
+|---|---|
+| `session/` — session & surface model, face handlers, face swap, crossapp | `main.c` — CLI, config load, signal handling |
+| `lifecycle/` — surface SM, teardown funnel, REPLACING cutover, crash recovery | `store/` — SQLite (identity, blueprints, faces, fonts, i18n) |
+| `parse/` — scanner, parser, validate, emitter, macros, translate, lookups | `blueprint/` — filesystem/DB resolution + cache policy |
+| bind + face protocol dispatch (command decode, HELLO/REGISTER/OK flow) | `i18n/`, `font/` — host language/font services |
+| var cache + replay after face restart | `spawn.c` — which binary to spawn, env, grace timings |
+| | `admin/` — command *policy* (config allowlist); wire decode is lib |
+| | facaded's poll loop wiring, systemd integration, DB open |
+
+Rule of thumb: **if the spec defines its observable behavior, it's
+mechanism; if the host chooses it, it's policy.** `parse/` is unambiguously
+mechanism — every broker parses blueprints and emits wire trees.
+
+### Stages (each ends green: `make -C test/lifecycle test` → 20/20)
+
+1. **Header first.** `facade/src/broker/broker.h` — `facade_broker_t`
+   opaque handle, callback registrations with `cb_size`, `FACADE_API`,
+   contract comments per abi.md §4 (instance-based, single-threaded pump,
+   pointer lifetimes). Freeze it *before* moving code; the header is the
+   product, the moves are implementation.
+2. **Carve the lib.** Makefile gains a `libfacade-broker.so.2025` target
+   from session/lifecycle/parse/protocol objects; `facaded` links it and
+   keeps only policy objects. `-fvisibility=hidden` stays; nothing exports
+   except `facade_broker_*` + `FACADE_API` (gate: `nm -d` surface review).
+   facaded behavior must be unchanged — same sockets, same logs, same
+   lifecycle suite.
+3. **squiz on the lib (consumer #1).** squiz becomes a policy shell:
+   blueprint path + face path + logic path in, mechanism out. Delete the
+   duplicated emit/SM/handshake code. squiz's flags and behavior unchanged.
+4. **Ship it.** SONAME `.so.2025` on **all three** libs (bind, face,
+   broker) — the pre-beta baseline from abi.md §3. Install path:
+   `facade/lib/` (staged like nng), `update.sh`/`setup.sh` copy
+   `libfacade-broker.so*` alongside the others. `nm -D` review per lib.
+5. **Later (spec season or after):** HELLO `spec_year`, Go/Python/Perl
+   wrappers if a binding ever needs to *host* a broker (not needed for
+   third-party C brokers).
+
+### Risks / open questions
+
+- **facaded.c is the hard file** — main loop + dispatch straddles the cut.
+  Expected resolution: dispatch tables and message decode go to the lib;
+  the poll loop and what-it-does-after-decode stay in facaded. If a
+  handler turns out to be 90% mechanism, move it and leave a policy hook.
+- **QUIC conditional** (Makefile `HAVE_QUIC`) — transport lives in
+  `com/` (libipc) already; the lib links libipc and does not care.
+- **Two Makefiles, one object dir** — objects may need `-fPIC` for the .so;
+  facaded can keep linking objects directly or link the .so (prefer linking
+  the .so so there's one copy of the mechanism).
+- **Do not expand scope** — no API polish, no new features during
+  extraction. Moves and seams only.
+
+### Definition of done
+
+- [ ] `broker.h` written and frozen per abi.md §4
+- [ ] `libfacade-broker.so.2025` builds; facaded links it; behavior identical
+- [ ] `make -C test/lifecycle test` → 20/20 after every stage
+- [ ] squiz rebuilt on the lib; duplicated mechanism deleted
+- [ ] `nm -D` shows only `facade_broker_*` on the lib
+- [ ] SONAME `.so.2025` on bind, face, broker; `facade/lib` + tools install all three
+- [ ] This plan.md's Files section updated to match the final layout
