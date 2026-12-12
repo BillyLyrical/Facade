@@ -9,12 +9,21 @@ CFLAGS  += -I.. -I$(NNG_DIR)/include -DFACADE_LOG_IPC=1 -DFACADE_LOG_FILE -D_POS
 # NEVER remove FACADE_API from a public func or the linker will strip it.
 
 LIB_DIR  = ../../lib
+LIB     = $(LIB_DIR)/libfacade-bind.so.2025
+SONAME  = libfacade-bind.so.2025
 
 include ../../../config.mk
-all: $(LIB_DIR)/libfacade-bind.so
+.PHONY: all clean
 
-$(LIB_DIR)/libfacade-bind.so: bind.o bind_recv.o bind_admin.o bind_crossapp.o | $(LIB_DIR)
-	$(CC) -shared -o $@ $^ -L../com -lipc -L$(NNG_DIR)/build -lnng -lpthread -Wl,-rpath,'$$ORIGIN'
+all: $(LIB) $(LIB_DIR)/libfacade-bind.so
+
+# Dev symlink for -lfacade-bind at build time (abi.md §3).
+$(LIB_DIR)/libfacade-bind.so: $(LIB)
+	ln -sf $(SONAME) $@
+
+$(LIB): bind.o bind_recv.o bind_admin.o bind_crossapp.o | $(LIB_DIR)
+	$(CC) -shared -o $@ $^ -L../com -lipc -L$(NNG_DIR)/build -lnng -lpthread \
+	    -Wl,-soname,$(SONAME) -Wl,-rpath,'$$ORIGIN' -Wl,--exclude-libs,libipc.a
 
 $(LIB_DIR):
 	mkdir -p $(LIB_DIR)
@@ -32,4 +41,4 @@ bind_crossapp.o: bind_crossapp.c bind_internal.h bind.h ../com/ipc_client.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:
-	rm -f *.o $(LIB_DIR)/libfacade-bind.so
+	rm -f *.o $(LIB) $(LIB_DIR)/libfacade-bind.so

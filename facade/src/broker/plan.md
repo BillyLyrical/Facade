@@ -39,18 +39,25 @@ App opens a window → surface created. User closes it → surface dies.
 ## Files
 
 ```
-facaded/
-├── facaded.h          # Types: surface, session, face, API
-├── facaded.c          # Main loop, event dispatch, shutdown cleanup
-├── main.c             # Entry point, config, signal handling
-├── internal.h         # Shared utilities
-├── session/           # Session & surface lifecycle
-├── admin/             # CMD_* handlers, STATE_* queries
-├── spawn.h/c          # FACE process spawning
-├── blueprint/         # Blueprint resolution
-├── i18n/              # Translation engine
-├── parse/             # Blueprint parser + macro expansion
-├── store/             # SQLite store
+broker/                      # this directory
+├── broker.h                 # public API (facade_broker_*, ops, FACADE_API)
+├── broker.c                 # thin wrappers over facaded_*
+├── facaded.h/c               # mechanism types + poll loop (in the .so)
+├── internal.h               # shared mechanism utilities
+├── main.c                   # facaded host: config, ops wiring, pump
+├── session/                 # mechanism: session & surface model
+├── lifecycle/               # mechanism: surface SM, teardown, crash
+├── parse/                   # mechanism: parser, emitter, macros
+├── spawn.c                  # mechanism: face spawn via ops.spawn_face
+├── admin/                   # policy: CMD_* via facade_broker_* + store
+├── blueprint/               # policy: FS/DB resolution
+├── i18n/                    # policy: translation data
+└── store/                   # policy: SQLite
+
+lib/                         # shipped SONAME artifacts (abi.md §3)
+├── libfacade-bind.so.2025   # + dev symlink .so
+├── libfacade-face.so.2025
+└── libfacade-broker.so.2025
 ```
 
 ## IPC Flow
@@ -196,6 +203,15 @@ host copies `message_host.o` / `log_host.o` / `translate_host.o`). Lifecycle
 both or an ops-field insert leaves stale offsets (same class as
 `clean`/`lifecycle/*.o`).
 
+### Stage 4 status — DONE
+
+All three libs ship SONAME `.so.2025` + dev symlink (`libfacade-*.so →
+libfacade-*.so.2025`) in `facade/lib/`. `nm -D` surface: bind exports
+`facade_bind_*` only; face exports `facade_face_*` + documented
+stylesheet/binding API; broker exports `facade_broker_*` only (embedded
+`libipc.a` hidden via `--exclude-libs`). `update.sh` / `setup.sh` /
+`deploy.sh` install `libfacade-*.so*` + `libnng.so*` from `facade/lib/`.
+
 ### Definition of done
 
 - [x] `broker.h` written and frozen per abi.md §4
@@ -203,5 +219,5 @@ both or an ops-field insert leaves stale offsets (same class as
 - [x] `make -C test/lifecycle test` → 20/20 after every stage
 - [x] squiz rebuilt on the lib; duplicated mechanism deleted *(stage 3)*
 - [x] `nm -D` shows only `facade_broker_*` on the lib *(stage 3)*
-- [ ] SONAME `.so.2025` on bind, face, broker; `facade/lib` + tools install all three *(stage 4)*
-- [ ] This plan.md's Files section updated to match the final layout
+- [x] SONAME `.so.2025` on bind, face, broker; `facade/lib` + tools install all three *(stage 4)*
+- [x] This plan.md's Files section updated to match the final layout

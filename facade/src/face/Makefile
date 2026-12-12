@@ -9,14 +9,23 @@ CFLAGS  += -I.. -I$(NNG_DIR)/include -DFACADE_LOG_IPC=1 -DFACADE_LOG_OPS=1 -DFAC
 # NEVER remove FACADE_API from a public func or the linker will strip it.
 
 LIB_DIR  = ../../lib
+LIB     = $(LIB_DIR)/libfacade-face.so.2025
+SONAME  = libfacade-face.so.2025
 
 OBJS = face.o face_cmd.o face_data.o face_tree.o stylesheet.o
 
 include ../../../config.mk
-all: $(LIB_DIR)/libfacade-face.so
+.PHONY: all clean
 
-$(LIB_DIR)/libfacade-face.so: $(OBJS) | $(LIB_DIR)
-	$(CC) -shared -o $@ $^ -L../com -lipc -L$(NNG_DIR)/build -lnng -lpthread -Wl,-rpath,'$$ORIGIN'
+all: $(LIB) $(LIB_DIR)/libfacade-face.so
+
+# Dev symlink for -lfacade-face at build time (abi.md §3).
+$(LIB_DIR)/libfacade-face.so: $(LIB)
+	ln -sf $(SONAME) $@
+
+$(LIB): $(OBJS) | $(LIB_DIR)
+	$(CC) -shared -o $@ $^ -L../com -lipc -L$(NNG_DIR)/build -lnng -lpthread \
+	    -Wl,-soname,$(SONAME) -Wl,-rpath,'$$ORIGIN' -Wl,--exclude-libs,libipc.a
 
 $(LIB_DIR):
 	mkdir -p $(LIB_DIR)
@@ -37,4 +46,4 @@ stylesheet.o: stylesheet.c face.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:
-	rm -f *.o $(LIB_DIR)/libfacade-face.so
+	rm -f *.o $(LIB) $(LIB_DIR)/libfacade-face.so
