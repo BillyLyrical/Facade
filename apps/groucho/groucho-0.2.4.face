@@ -13,7 +13,7 @@ App[ Window[ title("Groucho v0.2.7") width(750) height(600) Box[ orientation("ve
       ]
       Box[ orientation("horizontal") margin(4)
         HSpacer[ width(100) expandable(true) ]
-        Button[ text("Scan") onclick("fac_scan") tooltip("Search ~/bin for veneer, rapture, waxeye") ]
+        Button[ text("Scan") onclick("fac_scan") tooltip("Search ~/bin for veneer, rapture, dandy") ]
         Button[ text("Refresh") onclick("fac_refresh") tooltip("Reload face list") ]
         Button[ text("Set Default") onclick("fac_default") tooltip("Make selected face the system default") ]
         Button[ text("Remove") onclick("fac_remove") tooltip("Remove selected face") ]

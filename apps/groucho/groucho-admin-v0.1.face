@@ -10,7 +10,7 @@ App[ Window[ title("Groucho") width(750) height(600) Box[ orientation("vertical"
       Label[ text("Step 1: Discover faces") ]
       Label[ text("Scan ~/bin for installed face renderers") ]
       Box[ orientation("horizontal")
-        Button[ text("Scan") onclick("fac_scan") tooltip("Search ~/bin for veneer, rapture, waxeye and register any found") ]
+        Button[ text("Scan") onclick("fac_scan") tooltip("Search ~/bin for veneer, rapture, dandy and register any found") ]
         Button[ text("Refresh") onclick("fac_refresh") tooltip("Reload the face list after scanning") ]
       ]
       ComboBox[ name("fac_select") options("") tooltip("Faces found so far — select to set as default below") Var[ bind("fac_select") ] ]

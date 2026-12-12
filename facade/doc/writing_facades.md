@@ -406,7 +406,7 @@ Both libraries are thread-safe:
 - `send_lock` protects all IPC send operations
 - `recv_lock` protects poll/drain/callback registration
 - Callbacks fire under `recv_lock` — safe to call send from callbacks
-- Faces (veneer, rapture, waxeye) are single-threaded, no changes needed
+- Faces (veneer, rapture, dandy) are single-threaded, no changes needed
 
 **`libfacade-bind`:**
 - `send_lock` protects all send operations

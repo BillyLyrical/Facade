@@ -93,7 +93,7 @@ Admin apps can send `CMD_*` messages to modify database state. Regular apps are 
 
 ### `[face]`
 
-Settings for face renderers (rapture, waxeye, veneer, etc.).
+Settings for face renderers (veneer, rapture, dandy, etc.).
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|

@@ -22,7 +22,6 @@ sudo apt install \
 - NNG (IPC transport) — `nng/`
 - picoquic (QUIC transport) — `picoquic/`
 - Clay + raylib (rapture face) — `faces/rapture/`
-- wxWidgets (waxeye face) — built from source
 
 **Optional:**
 - `libmagickwand-dev` — fonzie app (image processing)

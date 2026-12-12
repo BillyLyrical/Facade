@@ -59,7 +59,7 @@ app → bind library → facaded → face library → face (GTK3/Clay/Raylib)
 3. **libfacade-face.so** — face-side library. Connects to facaded, receives
    NEW_SURFACE with widget tree, parses it, fires on_widget/on_prop/on_bind/on_done
    callbacks.
-4. **Faces** — veneer (GTK3), rapture (Clay/Raylib), waxeye. Render widgets,
+4. **Faces** — veneer (GTK3), rapture (Clay/Raylib), dandy (browser). Render widgets,
    send signals back to apps, receive var updates.
 5. **squiz** — cut-down facaded for single-app dev. Handles full bind protocol
    for one session. No DB, no config.

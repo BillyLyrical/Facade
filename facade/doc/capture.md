@@ -93,21 +93,6 @@ unsigned char *png = ExportImageToMemory(img, IMAGE_FORMAT_PNG, &len);
 RL_FREE(png); UnloadImage(img);
 ```
 
-### waxeye (wxWidgets)
-
-```c
-wxScreenDC dc;
-wxSize sz = dc.GetSize();
-wxBitmap bmp(sz.x, sz.y);
-wxMemoryDC mem;
-mem.SelectObject(basque);
-mem.Blit(0, 0, sz.x, sz.y, &dc, 0, 0);
-wxImage img = bmp.ConvertToImage();
-wxMemoryOutputStream stream;
-img.SaveFile(stream, wxBITMAP_TYPE_PNG);
-// send stream buffer as CMD_CAPTURE_IMAGE
-```
-
 ### Face checklist
 
 1. Handle `CMD_CAPTURE_REQUEST` in the command dispatch (face_cmd.c or equivalent)
@@ -137,8 +122,7 @@ existing relay infrastructure.
 6. Add `facade_face_on_capture()` callback in face library
 7. Implement in veneer (simplest — GDK has `gdk_pixbuf_get_from_window`)
 8. Implement in rapture
-9. Implement in waxeye
-10. Update `ipc_flow.md` and `face.md` with new commands
+9. Update `ipc_flow.md` and `face.md` with new commands
 
 ## Design Notes
 

@@ -30,7 +30,7 @@ sudo apt install \
 | `libssl-dev` | TLS/QUIC (facaded) |
 | `libgtk-3-dev`, `libcmark-dev` | veneer (GTK3 face) |
 
-Optional: `libmagickwand-dev` (fonzie), wxWidgets (waxeye — not required for hello).
+Optional: `libmagickwand-dev` (fonzie).
 
 Full package notes: [`facade/doc/install.md`](facade/doc/install.md).
 

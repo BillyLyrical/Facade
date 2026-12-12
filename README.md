@@ -25,7 +25,7 @@ app ──bind──▶ facaded ──face──▶ face (GTK3 / Clay / Raylib /
 | `facade/src/bind` | `libfacade-bind` — app-side library (C, with Go/Python/Perl bindings) |
 | `faces/veneer` | GTK3 face |
 | `faces/rapture` | Clay/Raylib face |
-| `faces/waxeye`, `faces/dandy` | wxWidgets face, WebSocket viewer |
+| `faces/dandy` | WebSocket/browser face |
 | `apps/` | hello, countdown, groucho, polyglot — example apps |
 | `facade/spec/` | source of truth for widgets and properties |
 
