@@ -16,6 +16,7 @@ timeout 2 kill -TERM $(pgrep -u "$(id -u)" -x facaded) 2>/dev/null || true
 timeout 2 kill -TERM $(pgrep -u "$(id -u)" -x groucho) 2>/dev/null || true
 timeout 2 kill -TERM $(pgrep -u "$(id -u)" -x veneer) 2>/dev/null || true
 timeout 2 kill -TERM $(pgrep -u "$(id -u)" -x rapture) 2>/dev/null || true
+timeout 2 kill -TERM $(pgrep -u "$(id -u)" -x cockpit) 2>/dev/null || true
 timeout 2 kill -TERM $(pgrep -u "$(id -u)" -x dandy) 2>/dev/null || true
 timeout 2 kill -TERM $(pgrep -u "$(id -u)" -x squiz) 2>/dev/null || true
 sleep 1
@@ -54,8 +55,12 @@ make -C faces/veneer >/dev/null 2>&1 || { echo "BUILD FAILED: faces/veneer" >&2;
 echo "  veneer"
 
 make -C faces/rapture clean 2>/dev/null >/dev/null
-make -C faces/rapture >/dev/null 2>&1 || { echo "BUILD FAILED: faces/rapture" >&2; exit 1; } 
+make -C faces/rapture >/dev/null 2>&1 || { echo "BUILD FAILED: faces/rapture" >&2; exit 1; }
 echo "  rapture"
+
+make -C faces/cockpit clean 2>/dev/null >/dev/null
+make -C faces/cockpit >/dev/null 2>&1 || { echo "BUILD FAILED: faces/cockpit" >&2; exit 1; }
+echo "  cockpit"
 
 make -C faces/dandy clean 2>/dev/null >/dev/null
 make -C faces/dandy >/dev/null 2>&1 || { echo "BUILD FAILED: faces/dandy" >&2; exit 1; }
@@ -91,6 +96,7 @@ cp facade/src/squiz/squiz        "$BIN_DIR/"
 cp facade/src/polyglot/polyglot  "$BIN_DIR/"
 cp faces/veneer/veneer         "$BIN_DIR/"
 cp faces/rapture/rapture       "$BIN_DIR/"
+cp faces/cockpit/cockpit       "$BIN_DIR/"
 if [ -f apps/groucho/groucho ]; then
     cp apps/groucho/groucho      "$BIN_DIR/"
 fi
@@ -112,6 +118,7 @@ rm -f "$FACADE_HOME"/log/*.log
 rm -f "$REPO"/test/tmp/veneer-*.log 2>/dev/null || true
 rm -f ~/dev/tmp/veneer-*.log 2>/dev/null || true
 rm -f ~/dev/tmp/rapture-*.log 2>/dev/null || true
+rm -f ~/dev/tmp/cockpit-*.log 2>/dev/null || true
 rm -f ~/dev/tmp/dandy-*.log 2>/dev/null || true
 rm -f ~/dev/tmp/groucho.log 2>/dev/null || true
 echo "  logs cleaned"

@@ -14,6 +14,7 @@ make -C facade/src/squiz clean 2>/dev/null >/dev/null
 make -C facade/src/polyglot clean 2>/dev/null >/dev/null
 make -C faces/veneer clean 2>/dev/null >/dev/null
 make -C faces/rapture clean 2>/dev/null >/dev/null
+make -C faces/cockpit clean 2>/dev/null >/dev/null
 make -C faces/dandy clean 2>/dev/null >/dev/null
 make -C apps/groucho clean 2>/dev/null >/dev/null
 

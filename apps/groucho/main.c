@@ -303,7 +303,7 @@ static void on_signal(facade_bind_t *b, uint16_t surface_id, const char *name,
 		if (!home) { status(b, "HOME not set"); return; }
 		char path[1024];
 		int found = 0;
-		static const char *known[] = {"veneer", "rapture", "dandy", NULL};
+		static const char *known[] = {"veneer", "rapture", "cockpit", "dandy", NULL};
 		for (int i = 0; known[i]; i++) {
 			snprintf(path, sizeof(path), "%s/bin/%s", home, known[i]);
 			if (access(path, X_OK) == 0) {
