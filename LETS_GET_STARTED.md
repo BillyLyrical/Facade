@@ -39,11 +39,12 @@ Full package notes: [`facade/doc/install.md`](facade/doc/install.md).
 Required for almost everything:
 
 ```bash
-# NNG — IPC transport (sibling ../nng)
+# NNG — IPC transport (sibling ../nng); stages the built libs into facade/lib
 make nng
 # equivalent:
 #   cd ../nng && mkdir -p build && cd build \
 #     && cmake .. -DCMAKE_BUILD_TYPE=Release && make -j"$(nproc)"
+#   cp -a ../nng/build/libnng.so* facade/lib/
 ```
 
 Optional (already present in a full checkout):
@@ -89,10 +90,10 @@ cp apps/hello/hello ~/bin/
 
 `tools/update.sh` does the above for the usual set (after fixing any stale paths — broker lives under `facade/src/broker/`).
 
-**Library path** (needed when running from the tree without rpath into `~/.facade/lib`):
+**Library path** (facade + nng libs all live in `facade/lib` — needed when running from the tree without rpath into `~/.facade/lib`):
 
 ```bash
-export LD_LIBRARY_PATH="$PWD/facade/lib:${NNG_DIR:-../nng}/build:${LD_LIBRARY_PATH}"
+export LD_LIBRARY_PATH="$PWD/facade/lib:${LD_LIBRARY_PATH}"
 ```
 
 ---
@@ -105,7 +106,7 @@ Use **absolute paths** (`posix_spawn` will not resolve relative ones):
 
 ```bash
 cd ~/dev/Facade/facade
-export LD_LIBRARY_PATH="$PWD/facade/lib:../nng/build:${LD_LIBRARY_PATH}"
+export LD_LIBRARY_PATH="$PWD/facade/lib:${LD_LIBRARY_PATH}"
 
 ./facade/src/squiz/squiz \
   -f "$PWD/faces/veneer/veneer" \

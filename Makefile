@@ -1,7 +1,9 @@
 CC      ?= gcc
 CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2
 
-export CC CFLAGS NNG_DIR
+# NNG_DIR etc. come from config.mk (which exports them) — do not
+# export NNG_DIR here first: that defines it empty and defeats ?=.
+export CC CFLAGS
 
 include config.mk
 .PHONY: all clean test libs apps bindings faces
@@ -32,3 +34,6 @@ clean:
 
 nng:
 	cd $(NNG_DIR) && mkdir -p build && cd build && cmake .. -DCMAKE_BUILD_TYPE=Release && make -j$$(nproc)
+# Vendor the runtime libs into facade/lib — the single path everything
+# (docs, demo, tests) puts on LD_LIBRARY_PATH.
+	cp -a $(NNG_LIB)/libnng.so* facade/lib/
