@@ -28,7 +28,7 @@ blueprint_dir = $FACADE_HOME/apps
 admin = groucho, fonzie
 
 [face]
-default =
+default = veneer
 # font = /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
 #
 # Font recovery override (normally commented out):
@@ -191,15 +191,23 @@ if [ -d "$FACADE_HOME/apps/groucho" ]; then
 fi
 
 # Install libs to $FACADE_HOME/lib (RPATH on binaries points here)
-NNG_BUILD="${NNG_BUILD:-$HOME/dev/nng/build}"
-if [ -d "$NNG_BUILD" ]; then
-	for f in "$NNG_BUILD"/libnng.so*; do
-		[ -f "$f" ] && cp -u "$f" "$FACADE_HOME/lib/"
+# nng: `make nng` stages the libs into facade/lib — that's the source of
+# truth (fall back to an older sibling build if the staging hasn't run).
+REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+NNG_SRC="$REPO_DIR/facade/lib"
+if ! ls "$NNG_SRC"/libnng.so* >/dev/null 2>&1; then
+	NNG_SRC="${NNG_BUILD:-$HOME/dev/nng/build}"
+fi
+if ls "$NNG_SRC"/libnng.so* >/dev/null 2>&1; then
+	for f in "$NNG_SRC"/libnng.so*; do
+		[ -e "$f" ] && cp -u "$f" "$FACADE_HOME/lib/"
 	done
 	echo "installed nng libs"
+else
+	echo "warning: nng libs not found — run 'make nng' first"
 fi
 
-SRC_LIB="${SRC_LIB:-$HOME/dev/Facade/facade/lib}"
+SRC_LIB="${SRC_LIB:-$REPO_DIR/facade/lib}"
 if [ -d "$SRC_LIB" ]; then
 	for f in "$SRC_LIB"/libfacade-*.so*; do
 		[ -f "$f" ] && cp -u "$f" "$FACADE_HOME/lib/"

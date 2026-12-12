@@ -2,7 +2,7 @@
 # clean.sh — remove build artifacts and test logs
 set -e
 
-REPO="${REPO:-$HOME/dev/Facade}"
+REPO="${REPO:-$(cd "$(dirname "$0")/.." && pwd)}"
 cd "$REPO"
 
 echo "cleaning build artifacts..."

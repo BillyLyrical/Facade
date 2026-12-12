@@ -14,14 +14,15 @@ if [ -z "$1" ]; then
 	echo "deploys facade binaries and libs to a remote machine."
 	echo "the remote machine must have:"
 	echo "  - gcc, make, sqlite3"
-	echo "  - nng built at ~/dev/nng/build (or set NNG_BUILD on remote)"
+	echo "  - for --dev rebuilds: a sibling nng checkout (or set NNG_DIR)"
+	echo "    runtime nng libs are shipped in facade/lib — no separate build needed"
 	echo ""
 	echo "if --dev, also syncs the repo so the remote can rebuild."
 	exit 1
 fi
 
 TARGET="$1"
-REPO="${REPO:-$HOME/dev/Facade}"
+REPO="${REPO:-$(cd "$(dirname "$0")/.." && pwd)}"
 FACADE_HOME="${FACADE_HOME:-$HOME/.facade}"
 
 echo "=== deploying to $TARGET ==="
@@ -30,10 +31,10 @@ echo "=== deploying to $TARGET ==="
 echo "stopping remote services..."
 ssh "$TARGET" "systemctl --user stop facaded 2>/dev/null; pkill -x facaded 2>/dev/null; pkill -x groucho 2>/dev/null; pkill -x veneer 2>/dev/null; pkill -x rapture 2>/dev/null; true"
 
-# sync libs
+# sync libs (facade/lib is the runtime home for facade + nng libs)
 echo "syncing libs..."
 rsync -az --delete \
-	"$REPO"/facade/lib/libfacade-*.so* \
+	"$REPO"/facade/lib/ \
 	"$TARGET":"$FACADE_HOME/lib/"
 
 # sync binaries
