@@ -1,6 +1,6 @@
 CC      ?= gcc
 CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2
-SRC_DIR = ../facaded
+SRC_DIR = ../broker
 
 CFLAGS  += -I$(SRC_DIR)
 
