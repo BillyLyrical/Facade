@@ -9,7 +9,6 @@
  */
 
 #define _POSIX_C_SOURCE 200809L
-#define FACADE_LOG_FILE
 #include "../log.h"
 #include "../broker/broker.h"
 #include "../bind/bind.h"
@@ -303,6 +302,8 @@ static const char *op_resolve_face(void *ud, const char *face_type) {
 	return in->face_path;
 }
 
+static pid_t g_spawn_face_pid = -1;
+
 static pid_t op_spawn_face(void *ud, const char *face_path,
                            char *const argv[]) {
 	(void)ud;
@@ -312,6 +313,7 @@ static pid_t op_spawn_face(void *ud, const char *face_path,
 		log_error("SPAWN: posix_spawn failed: %s", strerror(rc));
 		return -1;
 	}
+	g_spawn_face_pid = pid;
 	return pid;
 }
 
@@ -413,6 +415,10 @@ int main(int argc, char **argv) {
 	signal(SIGINT, sighandler);
 	signal(SIGTERM, sighandler);
 	signal(SIGHUP, sighandler);
+	/* SIG_IGN on SIGCHLD auto-reaps children: waitpid then never returns
+	 * their pids (ECHILD) and the main loop hangs after face+logic exit.
+	 * Parent/shell may have inherited SIG_IGN — force default so we own reaping. */
+	signal(SIGCHLD, SIG_DFL);
 
 	/* Lint path: parse/validate/lint only — no broker. */
 	{
@@ -547,6 +553,7 @@ int main(int argc, char **argv) {
 	}
 
 	pid_t logic_pid = -1;
+	pid_t face_pid = -1;
 	facade_bind_t *preview = NULL;
 
 	if (logic_path) {
@@ -605,17 +612,43 @@ int main(int argc, char **argv) {
 	if (!logic_path && preview_ms > 0)
 		deadline_ms = preview_ms;
 
+	int logic_gone = (logic_pid <= 0);
+
 	while (g_running) {
 		facade_broker_poll(broker, 50);
 		if (preview)
 			facade_bind_poll(preview, 0);
 
-		int status;
-		pid_t p = waitpid(-1, &status, WNOHANG);
-		if (logic_pid > 0 && p == logic_pid) {
-			log_info("logic exited (status=%d)", WEXITSTATUS(status));
-			break;
+		/* spawn_face runs inside broker_poll — pick up the pid it recorded */
+		if (face_pid < 0 && g_spawn_face_pid > 0)
+			face_pid = g_spawn_face_pid;
+
+		/* Reap every exited child each tick — not just the first pid.
+		 * Face may exit before logic; only logic exit ends the session. */
+		for (;;) {
+			int status;
+			pid_t p = waitpid(-1, &status, WNOHANG);
+			if (p <= 0) break;
+			if (logic_pid > 0 && p == logic_pid) {
+				log_info("logic exited (status=%d)", WEXITSTATUS(status));
+				logic_gone = 1;
+			} else if (face_pid > 0 && p == face_pid) {
+				log_info("face exited (status=%d)", WEXITSTATUS(status));
+				face_pid = -1;
+				g_spawn_face_pid = -1;
+			} else {
+				log_debug("reaped stray child pid=%d", (int)p);
+			}
 		}
+
+		/* Fallback: logic already auto-reaped (SIGCHLD=IGN elsewhere) or
+		 * never recorded — detect death so the one-shot loop cannot spin. */
+		if (!logic_gone && logic_pid > 0 && kill(logic_pid, 0) != 0 && errno == ESRCH) {
+			log_info("logic no longer running (ESRCH)");
+			logic_gone = 1;
+		}
+		if (logic_gone)
+			break;
 
 		if (g_reload) {
 			g_reload = 0;
@@ -641,9 +674,29 @@ int main(int argc, char **argv) {
 		facade_bind_quit(preview);
 		facade_bind_disconnect(preview);
 	}
-	if (logic_pid > 0) {
+	/* Only SIGTERM logic if it is still alive — kill(-1)-style ESRCH is fine,
+	 * but a blocking waitpid on an already-reaped pid would return immediately
+	 * only if we still own the zombie; use WNOHANG then a short bounded wait. */
+	if (logic_pid > 0 && kill(logic_pid, 0) == 0) {
 		kill(logic_pid, SIGTERM);
-		waitpid(logic_pid, NULL, 0);
+		for (int i = 0; i < 50; i++) {
+			if (waitpid(logic_pid, NULL, WNOHANG) == logic_pid)
+				break;
+			usleep(10000);
+		}
+	} else if (logic_pid > 0) {
+		/* reap if still a zombie under us */
+		waitpid(logic_pid, NULL, WNOHANG);
+	}
+	if (face_pid > 0 && kill(face_pid, 0) == 0) {
+		kill(face_pid, SIGTERM);
+		for (int i = 0; i < 50; i++) {
+			if (waitpid(face_pid, NULL, WNOHANG) == face_pid)
+				break;
+			usleep(10000);
+		}
+	} else if (face_pid > 0) {
+		waitpid(face_pid, NULL, WNOHANG);
 	}
 
 	facade_broker_stop(broker);
