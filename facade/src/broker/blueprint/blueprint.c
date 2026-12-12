@@ -9,21 +9,58 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <stdint.h>
 #include <dirent.h>
 #include <unistd.h>
 #include <ctype.h>
 
 /* --- Identity computation --- */
 
-char *bp_compute_identity(const char *app_name, int app_pid) {
-	(void)app_pid;
-	if (!app_name) return NULL;
+/* FNV-1a 32-bit over path bytes; low 20 bits as 5 hex chars.
+ * MUST match tools/identity.sh (normative — see facade/todo/blueprint_install.md). */
+static unsigned fnv1a32_20(const char *s) {
+	uint32_t h = 0x811c9dc5u;
+	for (const unsigned char *p = (const unsigned char *)s; *p; p++) {
+		h ^= *p;
+		h *= 0x01000193u;
+	}
+	return (unsigned)(h & 0xfffffu);
+}
 
-	/* Simple identity: just the app name.
-	 * Directory layout: {blueprint_dir}/{app_name}/blueprints/
-	 * Symlinks created by setup.sh for backwards compatibility. */
-	char *identity = strdup(app_name);
-	log_debug("BLUEPRINT: identity for '%s' = '%s'", app_name, identity);
+char *bp_compute_identity(const char *app_name, int app_pid) {
+	/* Prefer real exe path from peer pid — not the HELLO name (anti-spoof). */
+	char path[4096];
+	path[0] = '\0';
+	if (app_pid > 0) {
+		char proc[64];
+		int n = snprintf(proc, sizeof(proc), "/proc/%d/exe", app_pid);
+		if (n > 0 && (size_t)n < sizeof(proc)) {
+			ssize_t len = readlink(proc, path, sizeof(path) - 1);
+			if (len > 0)
+				path[len] = '\0';
+			else
+				path[0] = '\0';
+		}
+	}
+
+	if (!path[0]) {
+		/* Fallback: never bare name alone (would collide/spoof). */
+		const char *nm = (app_name && *app_name) ? app_name : "unknown";
+		char *identity = malloc(strlen(nm) + 8);
+		if (!identity) return NULL;
+		snprintf(identity, strlen(nm) + 8, "%s=00000", nm);
+		log_warn("BLUEPRINT: no exe for pid %d, identity '%s'", app_pid, identity);
+		return identity;
+	}
+
+	const char *base = strrchr(path, '/');
+	base = base ? base + 1 : path;
+
+	char *identity = malloc(strlen(base) + 8);
+	if (!identity) return NULL;
+	snprintf(identity, strlen(base) + 8, "%s=%05x", base, fnv1a32_20(path));
+	log_debug("BLUEPRINT: identity for pid %d = '%s' (path=%s)",
+	          app_pid, identity, path);
 	return identity;
 }
 

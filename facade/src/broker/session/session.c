@@ -207,14 +207,16 @@ int facaded_handle_hello(facaded_t *m, int handle,
 	s->is_admin = (flags & HELLO_FLAG_ADMIN) ? 1 : 0;
 
 	int pid = 0;
-	if (ipc_server_get_peer_pid(m->bind_srv, handle, &pid) == 0 && pid > 0) {
+	if (ipc_server_get_peer_pid(m->bind_srv, handle, &pid) == 0 && pid > 0)
 		s->app_pid = pid;
-		/* Identity is the app name (see blueprint plan for future forms). */
-		s->app_identity = strdup(s->app_name);
-	}
+
+	/* Identity from /proc/{pid}/exe via tools/identity.sh algorithm —
+	 * not the HELLO name (anti-spoof / collision). Falls back to
+	 * name=00000 inside bp_compute_identity if pid/exe unavailable. */
+	s->app_identity = bp_compute_identity(s->app_name, s->app_pid);
 	if (!s->app_identity) {
 		s->app_identity = strdup(s->app_name);
-		log_warn("HELLO: no PID for session %u, using name-only identity '%s'",
+		log_warn("HELLO: identity alloc failed for session %u, using bare name '%s'",
 		         s->id, s->app_identity);
 	}
 
