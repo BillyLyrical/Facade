@@ -14,11 +14,6 @@ Track what needs implementing in each face after spec pipeline runs.
 - [ ] `editable`: Custom text input overlay on dropdown
 - [ ] `placeholder`: Render placeholder text when nothing selected
 
-### waxeye (wxWidgets)
-- [ ] `rows`: Set popup size via `SetPopupControl()` + `SetBestSize()`
-- [ ] `editable`: Switch between wxChoice (non-editable) and wxComboBox (editable)
-- [ ] `placeholder`: wxWidgets 3.1+ `SetPlaceholder()` or custom draw
-
 ---
 
 ## Keyboard Mnemonics (`{X}` syntax in text)
@@ -31,7 +26,6 @@ toolkit-native mnemonic format.
 **Conversion:**
 - GTK3/4: `{S}` → `_S` (gtk_button_new_with_mnemonic)
 - Qt: `{S}` → `&S` (QPushButton("&Send"))
-- wxWidgets: `{S}` → `&S` (wxButton("&Send"))
 
 **Affected widgets:** Button, MenuItem, Checkbox, Radio, Label (focus target for Entry)
 
@@ -46,9 +40,6 @@ toolkit-native mnemonic format.
 
 ### rapture (Raylib)
 - [ ] Parse `{X}` in text, render mnemonic with underline
-
-### waxeye (wxWidgets)
-- [ ] Parse `{X}` in text, convert to `&X` format
 
 ---
 
@@ -70,9 +61,6 @@ Lightweight Button that renders a Unicode glyph. Properties: char, size, colour,
 - [ ] Render emoji glyph using Raylib text functions
 - [ ] Handle size, colour, click detection
 
-### waxeye (wxWidgets)
-- [ ] Render as wxStaticText with large font, wrap in wxButton if clickable
-- [ ] Handle size, colour, click event
 
 ---
 
@@ -87,9 +75,6 @@ Bool. Same pattern as bold. Added to: Label, Button, Checkbox, Radio, MenuItem, 
 ### rapture (Raylib)
 - [ ] Render underlined text
 
-### waxeye (wxWidgets)
-- [ ] Use wxTEXT_ATTR_UNDERLINE
-
 ---
 
 ## Highlight Property (P0060)
@@ -102,9 +87,6 @@ Bool. Opposite of muted — emphasises background. Same 10 widgets as muted: Lab
 
 ### rapture (Raylib)
 - [ ] Draw highlighted background behind widget
-
-### waxeye (wxWidgets)
-- [ ] Set background colour to highlight colour
 
 ---
 
@@ -128,10 +110,6 @@ Prominent text display for headers, countdowns, clocks. Properties: text, font, 
 - [ ] Map font types to Raylib font loading
 - [ ] Implement effects: flashing via alpha toggle, marquee via offset animation, drop shadow via offset text draw
 
-### waxeye (wxWidgets)
-- [ ] Map font types to platform font APIs
-- [ ] Implement effects where supported
-
 ---
 
 ## Expander Widget (W0034)
@@ -147,9 +125,5 @@ Collapsible section. Click header to show/hide content. Properties: text, expand
 ### rapture (Raylib)
 - [ ] Custom collapsible panel with toggle button
 
-### waxeye (wxWidgets)
-- [ ] Use `wxCollapsiblePane`
-
----
 
 *Append new items below this line when adding more widgets/properties.*

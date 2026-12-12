@@ -25,7 +25,7 @@ groucho handles signals from the face and translates them to admin commands.
 
 groucho guides first-time users through setup on the **Setup tab**:
 
-1. **Scan** — discovers faces in `~/bin/` (veneer, rapture, waxeye), registers them
+1. **Scan** — discovers faces in `~/bin/` (veneer, rapture, dandy), registers them
 2. **Set Default** — picks the default face from the populated ComboBox
 3. **Language & Font** — sets language, fallback chain, font path, font size
 4. **Register app (optional)** — binds an app's blueprint to a face
@@ -108,7 +108,7 @@ facaded only allows admin commands from apps listed here.
 v0.3:
 - ✅ 4-tab blueprint: Setup, Faces, Apps, Translations
 - ✅ Setup wizard: scan faces, set defaults, register apps
-- ✅ fac_scan: discovers veneer/rapture/waxeye in ~/bin/
+- ✅ fac_scan: discovers veneer/rapture/dandy in ~/bin/
 - ✅ STATE_LANGUAGES + STATE_TRANSLATIONS wired
 - ✅ All ComboBoxes populated via var updates
 - ✅ Generic key-value prefs (font, font_size, language, fallback)

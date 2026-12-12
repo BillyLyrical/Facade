@@ -215,7 +215,7 @@ mutexes to protect concurrent access:
 - `recv_lock` protects poll/drain/callback registration
 - Callbacks fire under `recv_lock` — safe to call send from callbacks
 
-Faces (veneer, rapture, waxeye) are currently single-threaded
+Faces (veneer, rapture, dandy) are currently single-threaded
 and don't need changes. The library is safe if you add worker threads later.
 
 ## Supported Widgets
@@ -270,5 +270,4 @@ The Makefile should link against:
 |--------|---------|----------|
 | rapture | Clay + Raylib | `faces/rapture/` |
 | veneer | GTK3 (native) | `faces/veneer/` |
-| waxeye | wxWidgets (C++) | `faces/waxeye/` |
 | dandy | HTML + WebSocket | `faces/dandy/` |
