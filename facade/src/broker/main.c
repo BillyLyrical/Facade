@@ -5,6 +5,7 @@
 #include "facaded.h"
 #include "../log.h"
 #include "../admin/config/config.h"
+#include "../com/transport.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -12,6 +13,13 @@
 #include <signal.h>
 #include <sys/stat.h>
 #include <errno.h>
+
+#ifdef HAVE_QUIC
+/* Host-linked transport: picoquic is not PIC, so QUIC lives in the
+ * executable and is registered here (see com/transport.c). */
+extern const facade_server_ops_t quic_server_ops;
+extern const facade_client_ops_t quic_client_ops;
+#endif
 
 static void usage(const char *prog) {
 	fprintf(stderr,
@@ -45,6 +53,10 @@ static int mkdir_p(const char *path, mode_t mode) {
 }
 
 int main(int argc, char **argv) {
+#ifdef HAVE_QUIC
+	transport_register(&quic_server_ops, &quic_client_ops);
+#endif
+
 	const char *config_path = NULL;
 	const char *cli_face = NULL;
 	const char *cli_bind = NULL;

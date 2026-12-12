@@ -55,4 +55,11 @@ const char *transport_scheme(const char *uri);
 const facade_server_ops_t *transport_server_ops(const char *uri);
 const facade_client_ops_t *transport_client_ops(const char *uri);
 
+/*
+ * Register an additional transport (e.g. QUIC). The host that links the
+ * transport's implementation calls this at startup; either side may be
+ * NULL. NNG is always available and must not be registered.
+ */
+void transport_register(const facade_server_ops_t *s, const facade_client_ops_t *c);
+
 #endif /* FACADE_TRANSPORT_H */

@@ -34,6 +34,7 @@ setup() {
     echo "installing libs..."
     cp "$REPO/facade/lib/libfacade-bind.so" "$HARNESS/lib/" 2>/dev/null || true
     cp "$REPO/facade/lib/libfacade-face.so" "$HARNESS/lib/" 2>/dev/null || true
+    cp "$REPO/facade/lib/libfacade-broker.so"* "$HARNESS/lib/" 2>/dev/null || true
     cp "$REPO/facade/lib/libnng.so"*        "$HARNESS/lib/" 2>/dev/null || true
 
     cat > "$HARNESS/config" <<EOF

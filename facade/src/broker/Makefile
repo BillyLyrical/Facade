@@ -1,33 +1,75 @@
+# broker/ — builds two artifacts (see plan.md):
+#   libfacade-broker.so.2025  mechanism (sessions, SM, parse, protocol)
+#   facaded                   reference broker = mechanism + policy
+#
+# Like libfacade-bind / libfacade-face: the .so embeds libipc.a and needs
+# libnng.so.1 as a dynamic dep (facade/lib). QUIC is host-supplied when
+# enabled (picoquic statics are not PIC): link ../com/quic_transport.o +
+# picoquic libs into the exe and call transport_register() at startup —
+# see main.c's HAVE_QUIC block. Not linked at this stage.
+#
+# Stage-2 carve: the .so still resolves policy symbols (store, blueprint,
+# i18n, config, admin_handle) from the facaded executable at runtime.
+# Stage 3 replaces those with facade_broker_ops_t hooks and completes
+# the nm -D surface gate. Do not add -fvisibility=hidden before then —
+# facaded's policy objects call back into mechanism symbols.
+
 CC      ?= gcc
 include ../../../config.mk
 CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2
+CFLAGS  += -fPIC
 
 CFLAGS  += -I.. -I$(NNG_DIR)/include -DFACADE_LOG_IPC=1 -DFACADE_LOG_OPS=1 -DFACADE_LOG_DB=1 -DFACADE_LOG_FILE -D_POSIX_C_SOURCE=199309L
-LDFLAGS += -L../com -lipc -L$(NNG_DIR)/build -lnng -lpthread
-LDFLAGS += -Wl,-rpath,$(HOME)/.facade/lib
 
-# QUIC support — auto-detect picoquic
-PICOQUIC_BUILD ?= $(PICOQUIC_DIR)/build
-PICOTLS_BUILD  ?= $(PICOQUIC_BUILD)/_deps/picotls-build
-HAVE_QUIC := $(shell test -f $(PICOQUIC_BUILD)/libpicoquic-core.a && echo 1 || echo 0)
+LIB_DIR = ../../lib
+LIB     = $(LIB_DIR)/libfacade-broker.so.2025
+SONAME  = libfacade-broker.so.2025
 
-ifeq ($(HAVE_QUIC),1)
-CFLAGS  += -I$(PICOQUIC_DIR)/picoquic -DHAVE_QUIC=1
-LDFLAGS += -L$(PICOQUIC_BUILD) -L$(PICOTLS_BUILD) \
-           -Wl,--start-group -lpicoquic-log -lpicoquic-core -Wl,--end-group \
-           -Wl,--start-group -lpicotls-fusion -lpicotls-minicrypto -lpicotls-openssl -lpicotls-core -Wl,--end-group \
-           -lssl -lcrypto -lm
-endif
+# Mechanism → the .so
+MECH_OBJS = broker.o facaded.o spawn.o \
+            session/session.o session/surface.o session/face_handlers.o \
+            session/face_swap.o session/crossapp.o \
+            lifecycle/teardown.o lifecycle/surface_sm.o lifecycle/replace.o lifecycle/crash.o \
+            parse/parser.o parse/validate.o parse/emitter.o parse/translate.o parse/lookups.o \
+            parse/macro_serialize.o parse/macro_registry.o parse/macro_expand.o parse/macro_expand_pass.o
 
-OBJS = facaded.o session/session.o session/surface.o session/face_handlers.o session/face_swap.o session/crossapp.o admin/admin_cmd.o admin/admin_state.o spawn.o blueprint/blueprint.o blueprint/cache.o i18n/i18n.o lifecycle/teardown.o lifecycle/surface_sm.o lifecycle/replace.o lifecycle/crash.o main.o
+# Policy → the facaded executable
+POLICY_OBJS = main.o \
+              admin/admin_cmd.o admin/admin_state.o \
+              blueprint/blueprint.o blueprint/cache.o \
+              i18n/i18n.o i18n/import.o \
+              store/store.o store/blueprint.o store/face.o store/i18n.o store/cache.o store/font.o \
+              ../admin/config/config.o
+
 BIN  = facaded
+
+# Same shape as bind/face: embed libipc, need nng at runtime.
+SO_LDFLAGS  = -L../com -lipc -L$(NNG_DIR)/build -lnng -lpthread
+SO_LDFLAGS += -Wl,-soname,$(SONAME) -Wl,-rpath,'$$ORIGIN'
+
+# The exe: mechanism .so + sqlite. IPC symbols come from the .so.
+BIN_LDFLAGS  = -L$(LIB_DIR) -lfacade-broker -lsqlite3
+BIN_LDFLAGS += -Wl,-rpath,$(HOME)/.facade/lib -Wl,-rpath,$(abspath $(LIB_DIR))
 
 .PHONY: all clean
 
-all: $(BIN)
+all: $(LIB) $(LIB_DIR)/libfacade-broker.so $(BIN)
 
-$(BIN): $(OBJS) ../admin/config/config.o store/store.o store/blueprint.o store/face.o store/i18n.o store/cache.o store/font.o i18n/import.o parse/parser.o parse/validate.o parse/emitter.o parse/translate.o parse/lookups.o parse/macro_serialize.o parse/macro_registry.o parse/macro_expand.o parse/macro_expand_pass.o
-	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS) -lsqlite3
+$(LIB): $(MECH_OBJS) | $(LIB_DIR)
+	$(CC) -shared -o $@ $^ $(SO_LDFLAGS)
+
+# Dev symlink for -lfacade-broker at build time (abi.md §3).
+$(LIB_DIR)/libfacade-broker.so: $(LIB)
+	ln -sf $(SONAME) $@
+
+$(BIN): $(POLICY_OBJS) $(LIB)
+	$(CC) $(CFLAGS) -o $@ $(POLICY_OBJS) $(BIN_LDFLAGS)
+
+$(LIB_DIR):
+	mkdir -p $(LIB_DIR)
+
+broker.o: broker.c broker.h facaded.h
+	$(CC) $(CFLAGS) -c $< -o $@
 
 facaded.o: facaded.c facaded.h internal.h ../log.h ../admin/config/config.h
 	$(CC) $(CFLAGS) -c $< -o $@
@@ -68,13 +110,10 @@ admin/admin_state.o: admin/admin_state.c admin/admin.h facaded.h internal.h ../l
 spawn.o: spawn.c spawn.h facaded.h internal.h ../log.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
-i18n/i18n.o:
+i18n/i18n.o i18n/import.o:
 	$(MAKE) -C i18n
 
-i18n/import.o:
-	$(MAKE) -C i18n
-
-blueprint/blueprint.o:
+blueprint/blueprint.o blueprint/cache.o:
 	$(MAKE) -C blueprint
 
 main.o: main.c facaded.h ../log.h ../admin/config/config.h
@@ -83,11 +122,12 @@ main.o: main.c facaded.h ../log.h ../admin/config/config.h
 ../admin/config/config.o:
 	$(MAKE) -C ../admin/config
 
-store/store.o:
+store/store.o store/blueprint.o store/face.o store/i18n.o store/cache.o store/font.o:
 	$(MAKE) -C store
 
-parse/parser.o parse/validate.o parse/emitter.o parse/translate.o parse/lookups.o:
+parse/parser.o parse/validate.o parse/emitter.o parse/translate.o parse/lookups.o \
+parse/macro_serialize.o parse/macro_registry.o parse/macro_expand.o parse/macro_expand_pass.o:
 	$(MAKE) -C parse
 
 clean:
-	rm -f *.o session/*.o i18n/*.o blueprint/*.o ../admin/config/*.o store/*.o parse/*.o $(BIN)
+	rm -f *.o session/*.o i18n/*.o blueprint/*.o admin/*.o ../admin/config/*.o store/*.o parse/*.o $(BIN) $(LIB) $(LIB_DIR)/libfacade-broker.so
