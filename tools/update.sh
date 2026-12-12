@@ -64,6 +64,7 @@ echo "  groucho"
 echo "installing libs..."
 cp facade/lib/libfacade-bind.so "$FACADE_HOME/lib/"
 cp facade/lib/libfacade-face.so "$FACADE_HOME/lib/"
+cp facade/lib/libfacade-broker.so* "$FACADE_HOME/lib/"
 cp facade/lib/libnng.so* "$FACADE_HOME/lib/"
 echo "  libs -> $FACADE_HOME/lib/"
 

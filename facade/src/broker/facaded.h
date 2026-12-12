@@ -4,6 +4,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include <stdint.h>
 #include <sys/types.h>
+#include "broker.h"
 #include "../com/ipc.h"
 #include "../com/ipc_server.h"
 #include "../com/sm.h"
@@ -59,7 +60,7 @@ struct facade_surface {
 	sm_t            sm;
 
 	/* Owning session — set on alloc. Handlers use this to reach
-	 * facaded (session->m) and the app handle. */
+	 * the broker (session->m) and the app handle. */
 	struct facade_session *session;
 
 	/* FACE info */
@@ -99,7 +100,7 @@ struct facade_session {
 	int             is_admin;
 
 	/* Owner daemon (set on session_alloc). Surface handlers reach this. */
-	struct facaded *m;
+	struct facade_broker *m;
 
 	/* Surfaces (windows) owned by this session */
 	facade_surface_t *surfaces;
@@ -128,9 +129,11 @@ struct facade_face {
 	time_t          kill_deadline;  /* non-blocking face kill: 0 = no pending kill */
 };
 
-/* --- Facaded (daemon state) --- */
-typedef struct facaded facaded_t;
-struct facaded {
+/* --- Broker (daemon state) ---
+ * struct facade_broker is the type behind both facaded_t (internal
+ * legacy name) and facade_broker_t (public, opaque in broker.h). */
+typedef struct facade_broker facaded_t;
+struct facade_broker {
 	ipc_server_t   *bind_srv;       /* BIND socket server */
 	ipc_server_t   *face_srv;       /* FACE socket server */
 	char           *face_uri;       /* FACE socket URI for spawn */
@@ -141,6 +144,13 @@ struct facaded {
 
 	facade_store_t *store;
 	facade_config_t *config;
+
+	/* Policy hooks + grace timings from facade_broker_config_t
+	 * (consumed as the carve completes — see broker/plan.md). */
+	facade_broker_ops_t ops;
+	uint32_t        close_grace_ms;
+	uint32_t        prompt_grace_ms;
+	uint32_t        face_kill_ms;
 
 	facade_session_t *sessions;
 	uint32_t        session_count;

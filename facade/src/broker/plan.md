@@ -147,20 +147,45 @@ mechanism — every broker parses blueprints and emits wire trees.
   Expected resolution: dispatch tables and message decode go to the lib;
   the poll loop and what-it-does-after-decode stay in facaded. If a
   handler turns out to be 90% mechanism, move it and leave a policy hook.
-- **QUIC conditional** (Makefile `HAVE_QUIC`) — transport lives in
-  `com/` (libipc) already; the lib links libipc and does not care.
-- **Two Makefiles, one object dir** — objects may need `-fPIC` for the .so;
-  facaded can keep linking objects directly or link the .so (prefer linking
-  the .so so there's one copy of the mechanism).
+  *Stage 2 note: dispatch + loop moved into the .so wholesale (same
+  code, new home). The policy calls inside it still reach host symbols.*
+- **IPC stack embeds in the .so, like bind/face** (stage 2 outcome):
+  `libfacade-broker.so.2025` contains `libipc.a` and needs `libnng.so.1`
+  as a dynamic dep — the same shape as `libfacade-bind` / `libfacade-face`.
+  **QUIC is not linked at this stage** (picoquic statics are not PIC).
+  Re-enable path: host links `../com/quic_transport.o` + picoquic libs and
+  calls `transport_register()` at startup (see main.c's HAVE_QUIC block) —
+  `com/transport.c` no longer hard-references quic ops, which is what
+  made the .so embedding possible.
+- **Transitional symbol interposition** (stage 2, deleted in stage 3):
+  the .so still references `bp_*`, `i18n_*`, `store_*`, `config_*`,
+  `admin_handle` — only a host that supplies those (facaded) can link it
+  usefully; standalone hosts need `-Wl,--allow-shlib-undefined` and must
+  never hit those paths. Stage 3 replaces them with `facade_broker_ops_t`.
+  Until then: **no `-fvisibility=hidden`** (facaded policy objects call
+  back into mechanism symbols); the `nm -D` gate completes at stage 3.
+- **QUIC conditional** (Makefile `HAVE_QUIC`) — host-side, see above.
+- **Signal handlers live in `facaded_start`** (SIGINT/SIGTERM/SIGCHLD) —
+  process policy leaking into the lib; stage 3 should move them to main.
+- **QUIC listener startup reads `m->config`** inside `facaded_start` —
+  policy in mechanism; when QUIC re-enables, move that block to main.c
+  (the `transport_register` seam is the hook).
 - **Do not expand scope** — no API polish, no new features during
   extraction. Moves and seams only.
 
+### Stage 2 status — DONE
+
+`libfacade-broker.so.2025` builds (SONAME set, dev symlink in `facade/lib/`);
+facaded links it; `make -C test/lifecycle test` → 20/20; `facade_broker_*`
+smoke-tested (create/start/poll/stop/free, `spec_year=2025`). Tools install
+the .so (`update.sh`, `setup.sh` glob, `deploy.sh`).
+
 ### Definition of done
 
-- [ ] `broker.h` written and frozen per abi.md §4
-- [ ] `libfacade-broker.so.2025` builds; facaded links it; behavior identical
-- [ ] `make -C test/lifecycle test` → 20/20 after every stage
-- [ ] squiz rebuilt on the lib; duplicated mechanism deleted
-- [ ] `nm -D` shows only `facade_broker_*` on the lib
-- [ ] SONAME `.so.2025` on bind, face, broker; `facade/lib` + tools install all three
+- [x] `broker.h` written and frozen per abi.md §4
+- [x] `libfacade-broker.so.2025` builds; facaded links it; behavior identical
+- [x] `make -C test/lifecycle test` → 20/20 after every stage
+- [ ] squiz rebuilt on the lib; duplicated mechanism deleted *(stage 3)*
+- [ ] `nm -D` shows only `facade_broker_*` on the lib *(stage 3 — blocked on ops hooks)*
+- [ ] SONAME `.so.2025` on bind, face, broker; `facade/lib` + tools install all three *(stage 4)*
 - [ ] This plan.md's Files section updated to match the final layout

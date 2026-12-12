@@ -192,6 +192,12 @@ static int test_client(void)
 
 int main(void)
 {
+	/* QUIC ops are host-linked, not compiled into the transport table
+	 * (see com/transport.c). */
+	extern const facade_server_ops_t quic_server_ops;
+	extern const facade_client_ops_t quic_client_ops;
+	transport_register(&quic_server_ops, &quic_client_ops);
+
 	printf("=== QUIC Transport Test ===\n\n");
 
 	/* Fork: parent = server, child = client */
