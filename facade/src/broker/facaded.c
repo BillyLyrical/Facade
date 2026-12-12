@@ -37,8 +37,7 @@ int facaded_handle_use_blueprint(facaded_t *m, int handle,
 int facaded_handle_crossapp(facaded_t *m, int handle, uint8_t sub,
                              int32_t session_id, int16_t surface_id,
                              const uint8_t *payload, uint16_t len);
-int admin_handle(facaded_t *m, int handle, uint8_t cmd,
-                 const uint8_t *payload, uint16_t len);
+/* (admin dispatch goes to ops.on_admin — see below) */
 
 /* --- Forward declaration for g_running --- */
 static volatile sig_atomic_t g_running = 1;
@@ -328,8 +327,7 @@ void facaded_free(facaded_t *m) {
 		m->quic_srv->server_ops->server_destroy(m->quic_srv);
 	free(m->quic_srv);
 	if (m->face_uri) free(m->face_uri);
-	if (m->store) store_close(m->store);
-	if (m->config) config_free(m->config);
+	/* store/config are host-owned (policy) — the host frees them. */
 
 	free(m);
 	log_info("facaded freed");
@@ -432,8 +430,12 @@ int facaded_poll(facaded_t *m, int timeout_ms) {
 				uint8_t cmd = (uint8_t)cmd_raw;
 
 				if (is_admin_cmd(cmd) || is_state_cmd(cmd)) {
-					admin_handle(m, evt->client_handle, cmd,
-					             payload, payload_len);
+					if (m->ops.on_admin)
+						m->ops.on_admin(m->ops.ud, evt->client_handle,
+						                cmd, payload, payload_len);
+					else
+						log_warn("ADMIN: cmd %d from client %d rejected "
+						         "(no on_admin hook)", cmd, evt->client_handle);
 					break;
 				}
 

@@ -209,7 +209,8 @@ int facaded_handle_hello(facaded_t *m, int handle,
 	int pid = 0;
 	if (ipc_server_get_peer_pid(m->bind_srv, handle, &pid) == 0 && pid > 0) {
 		s->app_pid = pid;
-		s->app_identity = bp_compute_identity(s->app_name, pid);
+		/* Identity is the app name (see blueprint plan for future forms). */
+		s->app_identity = strdup(s->app_name);
 	}
 	if (!s->app_identity) {
 		s->app_identity = strdup(s->app_name);
@@ -217,8 +218,8 @@ int facaded_handle_hello(facaded_t *m, int handle,
 		         s->id, s->app_identity);
 	}
 
-	if (s->is_admin && m->config) {
-		if (!config_admin_allowed(m->config, s->app_name)) {
+	if (s->is_admin && m->ops.admin_allowed) {
+		if (!m->ops.admin_allowed(m->ops.ud, s->app_name)) {
 			log_warn("HELLO: admin rejected for '%s'", s->app_name);
 			s->is_admin = 0;
 		}
@@ -271,14 +272,16 @@ int facaded_handle_register(facaded_t *m, int handle,
 
 	/* Choose face type onto the surface (data for the entry action). */
 	const char *face_type = m->default_face;
-	char *logic_face = bp_app_face(m->store, s->app_name);
-	if (logic_face) {
-		face_type = logic_face;
-		log_debug("REGISTER: session %u surface %u using per-app face '%s'",
-		          s->id, surf->id, face_type);
+	if (m->ops.resolve_app_face) {
+		const char *logic_face = m->ops.resolve_app_face(m->ops.ud,
+		                                                s->app_name);
+		if (logic_face) {
+			face_type = logic_face;
+			log_debug("REGISTER: session %u surface %u using per-app face '%s'",
+			          s->id, surf->id, face_type);
+		}
 	}
 	surf->face_type = strdup(face_type ? face_type : "default");
-	free(logic_face);
 
 	/* Event selection (not effects): reuse vs spawn are two SM events. */
 	if (face_find(m, surf->face_type)) {

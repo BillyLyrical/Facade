@@ -2,9 +2,11 @@ CC      ?= gcc
 CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2
 
 CFLAGS  += -I.. -I$(NNG_DIR)/include -DFACADE_LOG_FILE -D_DEFAULT_SOURCE
-LDFLAGS += -L../com -lipc -L$(NNG_DIR)/build -lnng -lpthread
-LDFLAGS += -Wl,-rpath,$(HOME)/.facade/lib
+LDFLAGS += -L../../lib -lfacade-broker -lfacade-bind \
+           -L../com -lipc -L$(NNG_DIR)/build -lnng -lpthread
+LDFLAGS += -Wl,-rpath,$(abspath ../../lib) -Wl,-rpath,$(NNG_LIB)
 
+# Lint mode needs parse/validate/lint in-process (not exported by the .so).
 PARSE_OBJS = ../broker/parse/parser.o ../broker/parse/validate.o \
              ../broker/parse/emitter.o ../broker/parse/translate.o \
              ../broker/parse/lookups.o ../broker/parse/lint.o
@@ -19,7 +21,7 @@ all: $(BIN)
 $(BIN): squiz.o $(PARSE_OBJS)
 	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS)
 
-squiz.o: squiz.c ../log.h ../com/wire.h ../com/ipc.h ../com/ipc_server.h ../com/ipc_client.h ../broker/parse/parser.h ../broker/parse/lint.h
+squiz.o: squiz.c ../log.h ../broker/broker.h ../bind/bind.h ../com/wire.h ../broker/parse/parser.h ../broker/parse/lint.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:

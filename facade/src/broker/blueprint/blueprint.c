@@ -158,19 +158,6 @@ char *bp_resolve(facade_store_t *store, const char *blueprint_dir,
 	return NULL;
 }
 
-/* --- Per-app face lookup --- */
-
-char *bp_app_face(facade_store_t *store, const char *app_name) {
-	if (!store || !app_name) return NULL;
-	char face[128] = {0};
-	if (store_logic_get(store, app_name, NULL, 0, face, sizeof(face)) == 0
-	    && face[0]) {
-		log_debug("BLUEPRINT: per-app face for '%s' is '%s'", app_name, face);
-		return strdup(face);
-	}
-	return NULL;
-}
-
 /* --- Per-app config --- */
 
 static char *cfg_trim(char *s) {

@@ -105,8 +105,8 @@ void lifecycle_effects_finish_replace(facade_surface_t *surf)
 		face_send_destroy(m, old, surf->id, reason);
 		if (old->ref_count > 0) old->ref_count--;
 		if (old->ref_count == 0 && old->face_pid > 0) {
-			int secs = (m->config && m->config->face_kill_ms > 0)
-			               ? m->config->face_kill_ms / 1000 : 20;
+			int secs = (m->face_kill_ms > 0)
+			               ? m->face_kill_ms / 1000 : 20;
 			old->kill_deadline = time(NULL) + secs;
 			log_info("REPLACE: old face pid=%d idle, kill_deadline +%ds",
 			         old->face_pid, secs);

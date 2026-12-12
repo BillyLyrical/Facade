@@ -2,21 +2,22 @@
 
 ## What
 
-squiz is a one-shot C binary that acts as a cut-down specialized facaded.
-It reads a `.face` blueprint, spawns a face, sends it the widget tree,
-and optionally runs a logic process — handling the full bind protocol for
-the logic just like facaded does.
+squiz is a one-shot C binary: a **policy shell over `libfacade-broker`**.
+It reads a `.face` blueprint, names a face binary, and optionally runs a
+logic process. Mechanism (parse/emit, surface SM, FACE_HELLO/NEW_SURFACE/
+OK_SURFACE handshake, var bridge) lives in the lib — the same code facaded
+hosts. squiz only supplies paths and files through `facade_broker_ops_t`.
 
 No config. No DB. No multi-session. Just: squiz + face + logic.
 
 ```
-squiz ──→ face
- │
- └──→ logic ←──→ squiz ←──→ face
+squiz ──(facade_broker_ops_t)──→ libfacade-broker ──→ face
+                                      ↑
+                                    logic
 ```
 
-squiz bridges signals and vars between logic and face, acting as
-the session broker for a single app.
+Preview mode (`-b` without `-l`) connects an in-process `libfacade-bind`
+client so REGISTER still runs the real mechanism.
 
 ## Usage
 
@@ -59,46 +60,36 @@ squiz -f rapture -b myapp.face -l ./mylogic -s theme.face-kv -r -- --port 8080
 ## Flow
 
 ```
-1. squiz reads .face file into memory
-2. facade_parse() → facade_validate() → facade_emit() → binary wire format
-3. If -s: read stylesheet file into memory
-4. mkdtemp(/tmp/squiz-XXXXXX)
-5. Create face server at tmpdir/face.sock
-6. Create bind server at tmpdir/bind.sock
-7. Set LD_LIBRARY_PATH for child processes
-8. posix_spawn face --facaded-socket unix://tmpdir/face.sock --session-id 1
-9. Wait for face to connect + send FACE_HELLO
-10. Connect to face's app server (URI from FACE_HELLO)
-11. Send NEW_SURFACE with tree + optional stylesheet
-12. If -l: posix_spawn $LOGIC with args after -- passed through
-13. Main loop:
-    - Poll bind server for logic connection + HELLO/REGISTER
-    - On HELLO: send OK_GET_READY with session_id
-    - On REGISTER: send OK_SURFACE with surface_id + face app URI
-    - On MSG_FACE_SIGNAL from face → forward as MSG_FACE_SIGNAL to logic
-    - On MSG_FACE_VAR from face → forward as MSG_FACE_VAR to logic
-    - On MSG_FACE_SIGNAL_SEND from logic → forward to face
-    - On MSG_FACE_VAR_SET from logic → forward to face
-14. Wait for logic exit, face exit, timeout, or signal
-15. If -r: dump logs to stderr
-16. Cleanup: kill face + logic, rm tmpdir
+1. CLI parse; --show-stylesheets / --lint exit here (parse/validate/lint)
+2. mkdtemp(/tmp/squiz-XXXXXX)
+3. facade_broker_config: bind+face uris in tmpdir, ops = file policy
+     resolve_blueprint   → re-read -b (SIGHUP-safe)
+     resolve_stylesheet  → re-read -s
+     apply_i18n          → facade_translate + ~/.facade/i18n/<lang>.i18n
+     resolve_face        → -f path
+     spawn_face          → posix_spawn (env is ours)
+4. facade_broker_create + start
+5. If -l: setenv FACADE_BROKER_URI, spawn logic
+   Else:  libfacade-bind client HELLO + REGISTER("main")  [preview]
+6. Pump facade_broker_poll until logic exit / timeout / signal
+   SIGHUP → re-read i18n + facade_broker_reload_surface(1)
+7. Cleanup: quit/kill children, facade_broker_stop/free, rm tmpdir
 ```
 
 ## Why no facaded
 
 facaded is the full broker: multiple apps, multiple faces, DB, admin.
-squiz is the single-app dev harness. Same protocol, same bind/face APIs,
+squiz is the single-app dev harness. Same mechanism (`libfacade-broker`),
 just without the persistence and multiplexing layers.
 
 ## Files
 
-- `facade/src/squiz/squiz.c` — main binary
+- `facade/src/squiz/squiz.c` — policy shell (CLI + ops)
 - `facade/src/squiz/Makefile`
 
 ## Dependencies
 
-Internal — reuses facaded's own code paths:
-- `parse/` — parser + emitter (.face → binary wire format)
-- `face/` — face IPC (connect, hello, send tree)
-- `com/` — IPC transport (NNG sockets)
-- `spawn.c` — fork+exec face process
+- `libfacade-broker.so` — mechanism (parse/emit/SM/handshake)
+- `libfacade-bind.so` — in-process preview app
+- `parse/` — lint mode only (not exported by the .so)
+- `com/` — log + ipc (host-side copies; hidden in the .so)

@@ -61,7 +61,27 @@ typedef struct {
 	 * the broker parses it and frees it. Return -1 if unknown — the
 	 * broker rejects the REGISTER. (Host decides DB vs filesystem.)
 	 */
-	int (*resolve_blueprint)(void *ud, const char *bp_name, char **out_text);
+	int (*resolve_blueprint)(void *ud, const char *app_identity,
+	                         const char *bp_name, char **out_text);
+
+	/*
+	 * Stylesheet for this surface's face. Return malloc'd CSS/KV text
+	 * or NULL for none; *out_dialect gets the dialect actually found.
+	 * (Host owns style policy: global style, face prefs, store.)
+	 */
+	char *(*resolve_stylesheet)(void *ud, const char *app_identity,
+	                            const char *face_type,
+	                            const uint8_t *dialects,
+	                            uint8_t dialect_count,
+	                            uint8_t *out_dialect);
+
+	/*
+	 * Translate the parsed tree before emit. tree is a FacadeTree*
+	 * (parse/parser.h — mechanism type, valid only for this call).
+	 * Host applies its i18n data; returning without doing so is fine.
+	 */
+	void (*apply_i18n)(void *ud, const char *app_identity,
+	                   const char *face_type, void *tree);
 
 	/*
 	 * The surface state machine needs a running face process for
@@ -81,11 +101,28 @@ typedef struct {
 	const char *(*resolve_face)(void *ud, const char *face_type);
 
 	/*
+	 * Per-app face policy: which face_type should this app use?
+	 * Return a borrowed face_type valid only for the duration of this
+	 * call, or NULL to fall back to the host's default face.
+	 */
+	const char *(*resolve_app_face)(void *ud, const char *app_name);
+
+	/*
 	 * A BIND HELLO arrived with is_admin=1. Return 1 to accept the
 	 * admin session, 0 to reject. The mechanism enforces the decision;
 	 * the host owns the allowlist (config, not DB — see plan.md).
 	 */
 	int (*admin_allowed)(void *ud, const char *app_name);
+
+	/*
+	 * An admin/state command arrived (CMD_ADD_BLUEPRINT … CMD_STATE_*).
+	 * NULL = reject (log + ignore) — a minimal broker need not implement
+	 * admin. Return 0 on handled, -1 on error. Use facade_broker_send()
+	 * and the facade_broker_* host-support calls below for replies and
+	 * mechanism actions.
+	 */
+	int (*on_admin)(void *ud, int handle, uint8_t cmd,
+	                const uint8_t *payload, uint16_t len);
 
 	void *ud;   /* passed to every hook above */
 } facade_broker_ops_t;
@@ -142,6 +179,33 @@ FACADE_API int facade_broker_face_fd(const facade_broker_t *b);
 
 /* Spec year this binary was built against (FACADE_BROKER_SPEC_YEAR). */
 FACADE_API unsigned facade_broker_spec_year(void);
+
+/*
+ * Host support — for policy callbacks (on_admin and friends) that must
+ * answer on the wire or drive mechanism actions. All safe to call from
+ * inside ops hooks; none of them re-enters a hook.
+ */
+
+/* Send a raw wire frame to a connected BIND client. */
+FACADE_API int facade_broker_send(facade_broker_t *b, int handle,
+                                  const void *frame, uint16_t len);
+
+/* Is this BIND client an accepted admin session? */
+FACADE_API int facade_broker_client_is_admin(const facade_broker_t *b,
+                                             int handle);
+
+/* Mechanism actions (CMD_SWITCH_FACE / CMD_RELOAD_BLUEPRINT /
+ * CMD_ADMIN_CLOSE_SURFACE / CMD_DECLARE_* live here for hosts). */
+FACADE_API int facade_broker_switch_face(facade_broker_t *b,
+                                         const char *face_type);
+FACADE_API int facade_broker_reload_surface(facade_broker_t *b,
+                                            uint32_t surface_id);
+FACADE_API int facade_broker_close_surface(facade_broker_t *b,
+                                           uint32_t surface_id,
+                                           uint8_t reason);
+FACADE_API int facade_broker_declare_vars(facade_broker_t *b, int handle,
+                                          const uint8_t *payload,
+                                          uint16_t len, int is_exposed);
 
 #ifdef __cplusplus
 }

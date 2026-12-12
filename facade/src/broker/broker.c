@@ -7,8 +7,13 @@
 #define _POSIX_C_SOURCE 200809L
 #include "broker.h"
 #include "facaded.h"
+#include "session/session.h"
+#include "lifecycle/teardown.h"
+#include "../com/message.h"
+#include "../log.h"
 #include <string.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 unsigned facade_broker_spec_year(void) {
 	return FACADE_BROKER_SPEC_YEAR;
@@ -67,4 +72,62 @@ int facade_broker_bind_fd(const facade_broker_t *b) {
 
 int facade_broker_face_fd(const facade_broker_t *b) {
 	return facaded_face_fd((const facaded_t *)b);
+}
+
+/* --- Host support (policy callbacks) --- */
+
+int facade_broker_send(facade_broker_t *b, int handle,
+                       const void *frame, uint16_t len) {
+	facaded_t *m = (facaded_t *)b;
+	if (!m || !m->bind_srv || !frame) return -1;
+	return ipc_server_send(m->bind_srv, handle, frame, len);
+}
+
+int facade_broker_client_is_admin(const facade_broker_t *b, int handle) {
+	const facaded_t *m = (const facaded_t *)b;
+	if (!m) return 0;
+	for (uint32_t i = 0; i < m->session_count; i++)
+		if (m->sessions[i].app_handle == handle && handle != 0)
+			return m->sessions[i].is_admin;
+	return 0;
+}
+
+int facade_broker_switch_face(facade_broker_t *b, const char *face_type) {
+	return session_switch_face((facaded_t *)b, face_type);
+}
+
+int facade_broker_reload_surface(facade_broker_t *b, uint32_t surface_id) {
+	facaded_t *m = (facaded_t *)b;
+	facade_surface_t *surf = surface_find_by_id(m, surface_id);
+	if (!surf || sm_state(&surf->sm) != SURFACE_RUNNING) return -1;
+	if (!face_find(m, surf->face_type)) return -1;
+	surf->replace_reason = REASON_HOT_RELOAD;
+	free(surf->switch_face_type);
+	surf->switch_face_type = NULL; /* same face */
+	return sm_run(&surf->sm, SURFACE_EV_REPLACE);
+}
+
+int facade_broker_close_surface(facade_broker_t *b, uint32_t surface_id,
+                                uint8_t reason) {
+	facaded_t *m = (facaded_t *)b;
+	facade_surface_t *surf = surface_find_by_id(m, surface_id);
+	if (!surf) return -1;
+
+	facade_session_t *s = surf->session;
+	surf->close_reason = reason;
+	lifecycle_surface_teardown(m, s, surf, TEARDOWN_ADMIN_CLOSE);
+
+	/* Preserve existing app-visible behaviour for admin close. */
+	if (s) {
+		msg_buf_t msg = msg_begin(CMD_FACE_CRASHED, 0, 0);
+		msg_send(m->bind_srv, s->app_handle, &msg);
+	}
+	return 0;
+}
+
+int facade_broker_declare_vars(facade_broker_t *b, int handle,
+                               const uint8_t *payload, uint16_t len,
+                               int is_exposed) {
+	return facaded_handle_declare_vars((facaded_t *)b, handle,
+	                                   payload, len, is_exposed);
 }

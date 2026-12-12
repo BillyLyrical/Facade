@@ -21,10 +21,6 @@ char *bp_resolve(facade_store_t *store, const char *blueprint_dir,
                  const char *app_identity, const char *bp_name,
                  const char *bp_inline);
 
-/* Get per-app face from logic_registrations.
- * Returns malloc'd face name (caller frees), or NULL if not registered. */
-char *bp_app_face(facade_store_t *store, const char *app_name);
-
 /* Per-app config key-value pair */
 typedef struct {
 	char *key;

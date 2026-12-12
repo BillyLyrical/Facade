@@ -16,6 +16,8 @@
 extern char **environ;
 
 /* --- Resolve FACE binary path --- */
+/* A literal path is mechanism (just an access check); a *name* is policy
+ * and goes to resolve_face. */
 
 static char *resolve_face_path(facaded_t *m, const char *face_type) {
 	if (!face_type || !*face_type) return NULL;
@@ -28,15 +30,14 @@ static char *resolve_face_path(facaded_t *m, const char *face_type) {
 			return strdup(face_type);
 	}
 
-	/* Try DB lookup (face registered by name) */
-	char path[1024] = {0};
-	if (m->store && store_face_get(m->store, face_type, path, sizeof(path)) == 0) {
-		if (path[0] && access(path, X_OK) == 0)
-			return strdup(path);
+	if (m->ops.resolve_face) {
+		const char *p = m->ops.resolve_face(m->ops.ud, face_type);
+		if (p && access(p, X_OK) == 0)
+			return strdup(p);
 	}
 
-	/* Not found — error */
-	log_error("SPAWN: face '%s' not found (not a path, not in DB)", face_type);
+	log_error("SPAWN: face '%s' not found (not a path, resolve_face said no)",
+	          face_type);
 	return NULL;
 }
 
@@ -107,13 +108,14 @@ int facade_spawn_face(facaded_t *m, facade_session_t *session,
 
 	log_info("SPAWN: launching FACE '%s' for session %u surface %u", argv[0], session->id, surf->id);
 
-	/* posix_spawn */
-	pid_t pid;
-	int rc = posix_spawn(&pid, argv[0], NULL, NULL, argv, environ);
+	/* Host spawns — it owns env (LD_LIBRARY_PATH etc.) and how to run. */
+	pid_t pid = -1;
+	if (m->ops.spawn_face)
+		pid = m->ops.spawn_face(m->ops.ud, argv[0], argv);
 	free_argv(argv);
 
-	if (rc != 0) {
-		log_error("SPAWN: posix_spawn failed: %s", strerror(rc));
+	if (pid < 0) {
+		log_error("SPAWN: spawn_face failed (no hook, or host refused)");
 		return -1;
 	}
 
