@@ -38,7 +38,7 @@ all binaries, install libs to `~/.facade/lib/`, install binaries to `~/bin/`,
 clean stale logs, and restart facaded.
 
 `setup.sh` also bootstraps the groucho admin app:
-- Seeds veneer/rapture faces in DB
+- Seeds face binaries found in `~/bin` into the DB **face registry** (see below)
 - Registers groucho blueprint with veneer as default face
 - Creates `~/.facade/apps/groucho` symlink to the identity directory
 
@@ -116,6 +116,86 @@ font_size = 14
 ```
 
 Full reference: `facade/doc/config.md`
+
+## Face registry
+
+Installed **renderers** (faces) live in the SQLite `faces` table — not on a
+filesystem scan. Admin tools and facaded spawn paths read this registry.
+
+| Column | Meaning |
+|--------|---------|
+| `id` | Short name used on the wire (`veneer`, `rapture`, …) |
+| `path` | Absolute path to the face binary |
+| `name` | Display name (often same as `id`) |
+| `is_default` | 0/1 — one default row for “default face” in the store |
+
+```bash
+sqlite3 ~/.facade/db/facade.db 'SELECT id, path, is_default FROM faces;'
+```
+
+### Add a face
+
+Ways a face **enters** the registry:
+
+1. **`tools/setup.sh`** — seeds `~/bin/{veneer,rapture,cockpit,dandy}` with
+   `INSERT OR IGNORE` when the binary exists. Default is set only on the
+   first seed (later runs keep the user’s choice).
+2. **Admin wire API** — `CMD_ADD_FACE` / `facade_bind_cmd_add_face(b, id, path, name)`
+   (admin session only).
+3. **Groucho → Faces → Scan** — probes a fixed list under `~/bin` and
+   registers each executable it finds, then refreshes the list.
+4. **Direct SQL** — not recommended; prefer the admin API so facaded and
+   tools stay consistent.
+
+After adding a **new** face binary via `tools/update.sh` (copy into
+`~/bin`), run setup again, Scan in groucho, or send `CMD_ADD_FACE` —
+`update.sh` alone does not insert registry rows.
+
+### Remove a face
+
+- **Admin wire API** — `CMD_REMOVE_FACE` / `facade_bind_cmd_remove_face(b, id)`
+- **Groucho → Faces → Remove** (select id first)
+
+Removing a row does **not** delete the binary under `~/bin`. Surfaces still
+using that face type will fail on next spawn/swap until another face is
+registered or a path is supplied.
+
+### List faces (admin tools)
+
+```c
+facade_bind_cmd_query_faces(b);   /* CMD_STATE_FACES */
+/* reply: u16 count; per row: str id, str path, str name, u8 is_default */
+```
+
+Parse in `on_state` when `cmd == CMD_STATE_FACES` (same pattern as
+`CMD_STATE_SESSIONS`). This is **registered** faces, not “currently
+running” renderer processes.
+
+### How spawn resolves a name
+
+`facaded` → `spawn.c` `resolve_face_path()`:
+
+1. If `face_type` looks like a path (`/…`, `./…`, `../…`) and is executable,
+   use it directly.
+2. Else look up `id` in the `faces` table (`store_face_get`).
+3. Else log `SPAWN: face '…' not found` and fail the surface.
+
+So the registry is the **name → binary** map facaded actually spawns.
+Config `[face] default` is only the **startup** default path/name — it is
+not a substitute for registering alternate faces.
+
+### Registry vs config vs running
+
+| Source | Answers | Not |
+|--------|---------|-----|
+| `faces` table / `CMD_STATE_FACES` | What is **installed** (id → path) | What is running now |
+| Config `[face] default` / `--face` | Which face facaded uses when no other choice | Full list of faces |
+| Live `m->faces[]` / session surfaces | Which face processes are **up** for sessions | Everything on disk |
+
+Blueprints (`.face` UI files) are a separate install path — see
+[`facade/todo/blueprint_install.md`](../todo/blueprint_install.md) and
+`LETS_GET_STARTED.md` §2b. Do not store renderer binaries in the
+blueprint dirs.
 
 ## Production Setup (Remote Machine)
 
