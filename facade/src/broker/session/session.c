@@ -27,6 +27,8 @@ facade_surface_t *surface_alloc(facade_session_t *s) {
 			memset(surf, 0, sizeof(*surf));
 			surf->session = s;
 			surf->face_idx = UINT32_MAX;
+			surf->face_handle = -1;
+			surf->external_handle = -1;
 			surf->id = 0; /* caller assigns */
 			sm_init_at(&surf->sm, &surface_sm_table[0][0], 8, SURFACE_EV_COUNT, surf, SURFACE_INIT);
 			sm_set_names(&surf->sm, surface_state_names, surface_event_names);
@@ -46,6 +48,8 @@ facade_surface_t *surface_alloc(facade_session_t *s) {
 	memset(surf, 0, sizeof(*surf));
 	surf->session = s;
 	surf->face_idx = UINT32_MAX;
+	surf->face_handle = -1;
+	surf->external_handle = -1;
 	sm_init_at(&surf->sm, &surface_sm_table[0][0], 8, SURFACE_EV_COUNT, surf, SURFACE_INIT);
 	sm_set_names(&surf->sm, surface_state_names, surface_event_names);
 	return surf;
@@ -81,11 +85,14 @@ void surface_free(facade_surface_t *surf) {
 	free(surf->bp_path);
 	free(surf->switch_face_type);
 	free(surf->reopen_text);
+	free(surf->prev_face_type);
 	memset(surf, 0, sizeof(*surf));
 	/* Only allowed sm_set_state: slot recycle bookkeeping (DEAD sentinel).
 	 * Lifecycle transitions must go through sm_run. */
 	sm_set_state(&surf->sm, SURFACE_DEAD);
 	surf->face_idx = UINT32_MAX;
+	surf->face_handle = -1;
+	surf->external_handle = -1;
 }
 
 /* --- Session management --- */

@@ -62,13 +62,13 @@ static void write_pid(void) {
 	if (pf) { fprintf(pf, "%d\n", (int)getpid()); fclose(pf); }
 }
 
-static void on_done(uint16_t sid, void *ud) {
+static void on_done(uint16_t sid, uint16_t surf, void *ud) {
 	(void)ud;
 	load_mock_env();
 	write_pid();
 	g_sid = sid;
-	log_info("mock_face: DONE sid=%u — FACE_READY", sid);
-	facade_face_ready(g_face, sid);
+	log_info("mock_face: DONE sid=%u surf=%u — FACE_READY", sid, surf);
+	facade_face_ready(g_face, sid, surf);
 
 	const char *ms = getenv("MOCK_USER_CLOSE_MS");
 	if (ms && atoi(ms) > 0) {
@@ -78,46 +78,46 @@ static void on_done(uint16_t sid, void *ud) {
 		if (g_running) {
 			log_info("mock_face: USER_CLOSE (hide-first + CMD_CLOSE)");
 			g_hidden = 1;
-			facade_face_close(g_face, sid);
+			facade_face_close(g_face, sid, surf);
 		}
 	}
 }
 
-static void on_hide(uint16_t sid, uint8_t reason, void *ud) {
+static void on_hide(uint16_t sid, uint16_t surf, uint8_t reason, void *ud) {
 	(void)ud;
 	g_hide_seen++;
 	g_hidden = 1;
-	log_info("mock_face: HIDE sid=%u reason=%u", sid, reason);
+	log_info("mock_face: HIDE sid=%u surf=%u reason=%u", sid, surf, reason);
 }
 
-static void on_close(uint16_t sid, void *ud) {
+static void on_close(uint16_t sid, uint16_t surf, void *ud) {
 	(void)ud;
-	log_info("mock_face: CLOSE/DESTROY sid=%u", sid);
+	log_info("mock_face: CLOSE/DESTROY sid=%u surf=%u", sid, surf);
 	g_hidden = 1;
 }
 
-static void on_close_ack(uint16_t sid, void *ud) {
+static void on_close_ack(uint16_t sid, uint16_t surf, void *ud) {
 	(void)ud;
-	log_info("mock_face: CLOSE_ACK sid=%u — exit", sid);
+	log_info("mock_face: CLOSE_ACK sid=%u surf=%u — exit", sid, surf);
 	g_running = 0;
 }
 
-static void on_prompt_reopen(uint16_t sid, uint8_t reason, uint32_t remaining,
-                             const char *text, void *ud) {
+static void on_prompt_reopen(uint16_t sid, uint16_t surf, uint8_t reason,
+                             uint32_t remaining, const char *text, void *ud) {
 	(void)ud;
 	g_prompt_seen++;
-	log_info("mock_face: PROMPT_REOPEN sid=%u reason=%u remaining=%u text='%s'",
-	         sid, reason, remaining, text ? text : "");
+	log_info("mock_face: PROMPT_REOPEN sid=%u surf=%u reason=%u remaining=%u text='%s'",
+	         sid, surf, reason, remaining, text ? text : "");
 	const char *mode = getenv("MOCK_PROMPT");
 	int force = mode && strcmp(mode, "force") == 0;
 	if (force) {
 		log_info("mock_face: Force Close");
-		facade_face_force_close(g_face, sid);
+		facade_face_force_close(g_face, sid, surf);
 		g_running = 0;
 	} else {
 		log_info("mock_face: Reopen OK (unhide, no rebuild)");
 		g_hidden = 0;
-		facade_face_reopen_ok(g_face, sid);
+		facade_face_reopen_ok(g_face, sid, surf);
 	}
 }
 

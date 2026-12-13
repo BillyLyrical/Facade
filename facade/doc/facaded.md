@@ -148,6 +148,9 @@ another `OK_SURFACE` with the new face URI and reconnects (var cache replays).
 | 0x25 | FACE_CRASHED | Broker → App | (also used on bind path) |
 | 0x26 | CAPTURE_REQUEST | Broker → face | PNG capture for a surface |
 | 0x27 | CAPTURE_IMAGE | Face → broker | PNG bytes, or `len=0` unsupported |
+| 0x28 | FACE_SESSIONS | Face → broker | List sessions + per-surface seat info |
+| 0x29 | FACE_ATTACH | Face → broker | TAKE/GIVEN/OBSERVE (option B; OBSERVE reserved) |
+| 0x2A | FACE_RELEASE | Face → broker | Hand seat back → REPLACE spawn of prev face |
 | 0x30 | NEW_SURFACE | Broker → face | Widget tree (+ style) |
 | 0x31 | CLOSE | Bidirectional | Destroy surface (reason on face→broker) |
 | 0x32 | CLOSE_ACK | Broker → face | Final destroy confirm |
@@ -160,9 +163,10 @@ another `OK_SURFACE` with the new face URI and reconnects (var cache replays).
 | 0x59–0x5A | SIGNAL_* | Bidirectional | Signal send |
 | 0x60 | CONFIG | Broker → face | Stylesheet dialect payload |
 
-**Attach API (planned, option B):** face-socket discover / take / release —
-draft in `facade/todo/facade_ctl.md` (opcodes will extend the 0x28–0x2F face
-range when implemented). Not bind admin.
+**Attach API (option B, implemented):** face-socket discover / take /
+release — `FACE_SESSIONS` 0x28, `FACE_ATTACH` 0x29, `FACE_RELEASE` 0x2A.
+Arms the same REPLACE path (no spawn on TAKE until FACE_HELLO). Draft
+history and ctl mapping: `facade/todo/facade_ctl.md`. Not bind admin.
 
 **FACE_HELLO is accepted only** when a surface is `WAITING_FACE` or
 `REPLACING`. Becoming the seat is spawn (facaded) or that state machine —
@@ -217,16 +221,17 @@ Rules that keep the three bodies from stepping on each other:
 Detail and test matrix: `HANDOFF.md`, `lifecycle/About.md`, `states.md`.
 Integration: `test/lifecycle/` (20/20).
 
-### Attach API (planned) must not reopen this
+### Attach API (implemented) must not reopen this
 
 External face clients (`FACE_SESSIONS` / `FACE_ATTACH` / `FACE_RELEASE`,
-draft in `facade/todo/facade_ctl.md`) only **arm** the same REPLACE path:
+0x28–0x2A) only **arm** the same REPLACE path:
 
 - No second close/ready protocol for ctl  
 - Bind still only sees `OK_SURFACE` / closed / vars  
 - Disconnect ≠ release; release is explicit  
 - Crash after take respawns current `face_type`; only release restores previous  
 - One in-flight replace per surface  
+- Pending TAKE hello (10s) falls back to spawn of current `face_type`
 
 ## FACE Management
 
@@ -235,8 +240,9 @@ draft in `facade/todo/facade_ctl.md`) only **arm** the same REPLACE path:
 - FACE crash → automatic respawn; app gets `OK_SURFACE` with new URI when swapping
 - `face_find` skips idle + `kill_pending` leftovers — never resurrect a dead seat
 - facaded shutdown SIGTERMs live faces
-- **Attach API (planned):** external face clients discover sessions and
-  `take` / `release` without bind — see `facade/todo/facade_ctl.md`
+- **Attach API (option B):** external face clients discover sessions and
+  `take` / `release` without bind — `FACE_SESSIONS` / `FACE_ATTACH` /
+  `FACE_RELEASE` (0x28–0x2A); see `facade/todo/facade_ctl.md`
 
 ## Blueprint Pipeline
 
@@ -278,6 +284,10 @@ facade_face_conn_t *facade_face_connect(const char *facaded_uri, uint32_t sessio
 int facade_face_hello(facade_face_conn_t *f, const char *listen_uri);
 int facade_face_on_close(facade_face_conn_t *f, face_close_fn fn, void *ud);
 int facade_face_drain(facade_face_conn_t *f);
+/* Attach API (0x28–0x2A) — sync helpers, status/FACADE_FACE_ERR_* */
+int facade_face_query_sessions(facade_face_conn_t *f, facade_face_sessions_t *out);
+int facade_face_attach(...);   /* TAKE/GIVEN/OBSERVE */
+int facade_face_release(...);  /* seat hand-back → REPLACE spawn prev */
 ```
 
 All callbacks receive `surface_id`. Close callback for hot reload.

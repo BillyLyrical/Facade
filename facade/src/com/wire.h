@@ -52,7 +52,7 @@
  * System       0x00    0x02      3
  * Cross-app    0x03    0x06      4
  * OK           0x10    0x1A     11
- * Face         0x20    0x27      8
+ * Face         0x20    0x2A     11
  * Surface      0x30    0x36      7
  * Var          0x40    0x43      4
  * Admin        0x44    0x56     19
@@ -61,7 +61,7 @@
  * State        0x61    0x6B     11
  * Blueprint    0x70    0x71      2
  * ─────────────────────────────────
- * Total                     72
+ * Total                     75
  */
 
 /* System: handshake, lifecycle */
@@ -97,6 +97,23 @@
 #define CMD_FACE_CRASHED       0x25
 #define CMD_CAPTURE_REQUEST    0x26
 #define CMD_CAPTURE_IMAGE      0x27
+/* Attach API (option B): face-socket discover / take / release.
+ * Same-cmd status replies (STATE_* pattern). Not bind admin. */
+#define CMD_FACE_SESSIONS      0x28
+#define CMD_FACE_ATTACH        0x29
+#define CMD_FACE_RELEASE       0x2A
+
+/* CMD_FACE_ATTACH mode (payload u8) */
+#define FACE_ATTACH_TAKE       1
+#define FACE_ATTACH_GIVEN      2
+#define FACE_ATTACH_OBSERVE    3   /* reserved: multi-viewer (v1.5) */
+
+/* CMD_FACE_ATTACH / CMD_FACE_RELEASE reply status (payload u8) */
+#define FACE_ATTACH_OK         0
+#define FACE_ATTACH_DENIED     1
+#define FACE_ATTACH_NO_SESSION 2
+#define FACE_ATTACH_BUSY       3
+#define FACE_ATTACH_UNSUPPORTED 4
 
 /* Surface: surface lifecycle */
 #define CMD_NEW_SURFACE        0x30

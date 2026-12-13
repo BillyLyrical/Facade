@@ -272,3 +272,4 @@ The Makefile should link against:
 | veneer | GTK3 (native) | `faces/veneer/` |
 | dandy | HTML + WebSocket | `faces/dandy/` |
 | cockpit | Raylib 3D rack | `faces/cockpit/` |
+| facade-ctl | headless CLI (JSON-lines) | `faces/facade-ctl/` |

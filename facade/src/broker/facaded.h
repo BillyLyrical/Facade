@@ -80,6 +80,15 @@ struct facade_surface {
 	char           *reopen_text;       /* Because... from app (optional) */
 	uint8_t         replace_reason;    /* REASON_HOT_RELOAD | REASON_FACE_SWAP */
 	uint32_t        replace_old_face_idx; /* face to destroy at cutover */
+
+	/* Face attach API (option B) — external seat on the FACE socket.
+	 * external_handle < 0 = not external. external_pending = TAKE armed,
+	 * awaiting FACE_HELLO (no spawn). Disconnect ≠ release: only
+	 * FACE_RELEASE restores prev_face_type via normal REPLACE spawn. */
+	char           *prev_face_type;     /* release target; NULL if none */
+	int             external_handle;    /* FACE client that owns/will own seat */
+	uint8_t         external_pending;   /* 1 = armed, waiting for FACE_HELLO */
+	time_t          attach_deadline;    /* pending hello timeout; 0 = none */
 };
 
 #define CROSSAPP_MAX_VARS 32

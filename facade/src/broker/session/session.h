@@ -1,7 +1,10 @@
 #ifndef FACADE_SESSION_H
 #define FACADE_SESSION_H
 
+/* After facaded.h: _POSIX_C_SOURCE must be set before any system header
+ * or features.h latches the wrong feature set (strdup vanishes). */
 #include "../facaded.h"
+#include <time.h>
 
 /* Session management */
 facade_session_t *session_alloc(facaded_t *m);
@@ -53,6 +56,16 @@ int facaded_handle_face_disconnect(facaded_t *m, int handle);
 int facaded_handle_face_close(facaded_t *m, int handle,
                                uint32_t session_id, uint16_t surface_id,
                                uint8_t reason);
+/* Attach API (option B): FACE_SESSIONS / FACE_ATTACH / FACE_RELEASE */
+int facaded_handle_face_sessions(facaded_t *m, int handle);
+int facaded_handle_face_attach(facaded_t *m, int handle,
+                               uint16_t header_session, uint8_t header_surface,
+                               const uint8_t *payload, uint16_t len);
+int facaded_handle_face_release(facaded_t *m, int handle,
+                                uint16_t header_session, uint8_t header_surface,
+                                const uint8_t *payload, uint16_t len);
+/* Pending external-hello timeout (called from facaded_poll timers). */
+void facaded_attach_timeouts(facaded_t *m, time_t now);
 
 /* Face swap (face_swap.c)
  * app_filter: NULL/"" = every RUNNING surface; else only sessions whose

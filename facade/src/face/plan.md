@@ -22,8 +22,10 @@ Face-facing shared library. All protocol complexity lives here —
 face/
 ├── face.h             # Public API (FACADE_API visibility)
 ├── face_internal.h    # Struct internals, surface hash, binding table
-├── face.c             # Core: connect, poll, drain, surface mgmt, send
-├── face_cmd.c         # FACADED channel: NEW_SURFACE, CLOSE, CLOSE_ACK, VAR_SET
+├── face.c             # Core: connect, poll, drain, surface mgmt, send,
+│                      #   attach API (query / attach / release)
+├── face_cmd.c         # FACADED channel: NEW_SURFACE, CLOSE, CLOSE_ACK, VAR_SET,
+│                      #   attach replies 0x28–0x2A
 ├── face_data.c        # App channel: accept apps, dispatch signals/vars
 ├── face_tree.c        # Widget tree parser (bytecode → callbacks)
 └── plan.md
@@ -64,6 +66,18 @@ int facade_face_on_config(facade_face_conn_t *f, face_config_fn fn, void *ud);
 /* Send to app */
 int facade_face_send_signal(facade_face_conn_t *f, uint16_t surface_id, ...);
 int facade_face_send_var(facade_face_conn_t *f, uint16_t surface_id, ...);
+
+/* Attach API (option B) — before / without FACE_HELLO */
+int facade_face_query_sessions(facade_face_conn_t *f, facade_face_sessions_t *out);
+int facade_face_attach(facade_face_conn_t *f, uint8_t mode,
+                       uint32_t session_id, uint8_t surface_id,
+                       const char *face_type,
+                       uint8_t *out_surface_id, uint32_t *out_session_id);
+int facade_face_release(facade_face_conn_t *f,
+                        uint32_t session_id, uint8_t surface_id,
+                        uint8_t *out_surface_id, uint32_t *out_session_id);
+/* Return: >=0 FACE_ATTACH_* status (0=ok); <0 FACADE_FACE_ERR_*.
+ * TAKE then facade_face_hello(); RELEASE then disconnect. */
 
 /* Event loop */
 int facade_face_poll(facade_face_conn_t *f, int timeout_ms);
@@ -188,6 +202,9 @@ For face-level hot reload (swap face type):
 | 0x40 | VAR_SET | Session lookup, fan out on_var to every matching binding |
 | 0x59 | SIGNAL_SEND | Fire on_signal |
 | 0x60 | CONFIG | Fire on_config (stylesheet) |
+| 0x28 | FACE_SESSIONS | Stage sessions list for query wait helper |
+| 0x29 | FACE_ATTACH | Stage status/surface/session for attach wait |
+| 0x2A | FACE_RELEASE | Stage status/surface/session for release wait |
 
 ### From apps (face_data.c)
 

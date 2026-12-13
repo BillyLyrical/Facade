@@ -201,13 +201,37 @@ static int handle_face_reopen_result(facaded_t *m, int handle,
 	                                    payload, payload_len);
 }
 
+static int handle_face_sessions(facaded_t *m, int handle,
+                                uint16_t session_id, uint8_t surface_id,
+                                const uint8_t *payload, uint16_t payload_len) {
+	(void)session_id; (void)surface_id; (void)payload; (void)payload_len;
+	return facaded_handle_face_sessions(m, handle);
+}
+
+static int handle_face_attach(facaded_t *m, int handle,
+                              uint16_t session_id, uint8_t surface_id,
+                              const uint8_t *payload, uint16_t payload_len) {
+	return facaded_handle_face_attach(m, handle, session_id, surface_id,
+	                                  payload, payload_len);
+}
+
+static int handle_face_release(facaded_t *m, int handle,
+                               uint16_t session_id, uint8_t surface_id,
+                               const uint8_t *payload, uint16_t payload_len) {
+	return facaded_handle_face_release(m, handle, session_id, surface_id,
+	                                   payload, payload_len);
+}
+
 /* --- FACE command jump table --- */
 
 static cmd_handler_t face_handlers[CMD_COUNT] = {
-	[CMD_FACE_HELLO] = handle_face_hello,
-	[CMD_FACE_READY] = handle_face_ready,
-	[CMD_CLOSE]      = handle_face_close,
+	[CMD_FACE_HELLO]    = handle_face_hello,
+	[CMD_FACE_READY]    = handle_face_ready,
+	[CMD_CLOSE]         = handle_face_close,
 	[CMD_REOPEN_RESULT] = handle_face_reopen_result,
+	[CMD_FACE_SESSIONS] = handle_face_sessions,
+	[CMD_FACE_ATTACH]   = handle_face_attach,
+	[CMD_FACE_RELEASE]  = handle_face_release,
 };
 
 /* --- Signal handling --- */
@@ -381,6 +405,9 @@ int facaded_poll(facaded_t *m, int timeout_ms) {
 			}
 		}
 	}
+
+	/* Pending FACE_ATTACH(TAKE) hello deadline → spawn fallback. */
+	facaded_attach_timeouts(m, now);
 
 	/* Check for pending face kills (non-blocking) */
 	for (uint32_t i = 0; i < m->face_count; i++) {
