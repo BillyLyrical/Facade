@@ -1,0 +1,43 @@
+Window[
+    title("Visage — Face Explorer")
+    width(420)
+    height(300)
+    Box[
+        orientation("vertical")
+        margin(12)
+        Label[
+            text("Hot-swap renderers")
+            bold(true)
+            align("center")
+        ]
+        Separator[]
+        Box[
+            orientation("horizontal")
+            Button[ text("Veneer") onclick("face_veneer") ]
+            Button[ text("Rapture") onclick("face_rapture") ]
+        ]
+        Box[
+            orientation("horizontal")
+            Button[ text("Dandy") onclick("face_dandy") ]
+            Button[ text("Cockpit") onclick("face_cockpit") ]
+        ]
+        Separator[]
+        Box[
+            orientation("horizontal")
+            Label[
+                text("Running sessions")
+                bold(true)
+            ]
+            Button[ text("Refresh") onclick("refresh_sessions") ]
+        ]
+        Label[
+            text(Var[bind("sessions") default("…")])
+            wrap(true)
+            hint("monospace")
+        ]
+        Separator[]
+        Label[
+            text(Var[bind("status") default("Ready")])
+        ]
+    ]
+]
