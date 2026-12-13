@@ -92,8 +92,9 @@ int facade_broker_client_is_admin(const facade_broker_t *b, int handle) {
 	return 0;
 }
 
-int facade_broker_switch_face(facade_broker_t *b, const char *face_type) {
-	return session_switch_face((facaded_t *)b, face_type);
+int facade_broker_switch_face(facade_broker_t *b, const char *face_type,
+                              const char *app_filter) {
+	return session_switch_face((facaded_t *)b, face_type, app_filter);
 }
 
 int facade_broker_reload_surface(facade_broker_t *b, uint32_t surface_id) {

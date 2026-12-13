@@ -462,6 +462,7 @@ static int handle_set_font(facaded_t *m, int handle,
 }
 
 /* --- CMD_SWITCH_FACE --- */
+/* payload: face_type, app_filter — empty filter = global swap */
 
 static int handle_switch_face(facaded_t *m, int handle,
                                 const uint8_t *payload, uint16_t len) {
@@ -473,8 +474,16 @@ static int handle_switch_face(facaded_t *m, int handle,
 		return -1;
 	}
 
-	int rc = facade_broker_switch_face((facade_broker_t *)m, face_type);
+	const char *app_filter = read_str(payload, len, &off);
+	if (app_filter && !app_filter[0]) {
+		free((char *)app_filter);
+		app_filter = NULL;
+	}
+
+	int rc = facade_broker_switch_face((facade_broker_t *)m, face_type,
+	                                   app_filter);
 	free((char *)face_type);
+	free((char *)app_filter);
 
 	if (rc != 0) {
 		send_ack(m, handle, 0, "no sessions to switch");

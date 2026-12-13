@@ -150,7 +150,9 @@ FACADE_API int facade_bind_cmd_import_i18n(facade_bind_t *b, const char *identit
 FACADE_API int facade_bind_cmd_clear_cache(facade_bind_t *b, const char *identity);
 FACADE_API int facade_bind_cmd_set_font(facade_bind_t *b, const char *type,
                                          const char *font_path, const char *font_name);
-FACADE_API int facade_bind_cmd_switch_face(facade_bind_t *b, const char *face_type);
+/* app_filter: NULL/"" = all surfaces; else app_name or app_identity. */
+FACADE_API int facade_bind_cmd_switch_face(facade_bind_t *b, const char *face_type,
+                                           const char *app_filter);
 FACADE_API int facade_bind_cmd_reload_blueprint(facade_bind_t *b, const char *app_filter);
 FACADE_API int facade_bind_cmd_query_fonts(facade_bind_t *b);
 FACADE_API int facade_bind_cmd_close_surface(facade_bind_t *b, uint16_t surface_id);
