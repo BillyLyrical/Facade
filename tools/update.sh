@@ -80,6 +80,10 @@ make -C apps/countdown clean 2>/dev/null >/dev/null
 make -C apps/countdown >/dev/null 2>&1 || { echo "BUILD FAILED: apps/countdown" >&2; exit 1; }
 echo "  countdown"
 
+make -C apps/visage clean 2>/dev/null >/dev/null
+make -C apps/visage >/dev/null 2>&1 || { echo "BUILD FAILED: apps/visage" >&2; exit 1; }
+echo "  visage"
+
 # --- install libs ---
 echo "installing libs..."
 cp facade/lib/libfacade-bind.so* "$FACADE_HOME/lib/"
@@ -99,6 +103,12 @@ cp faces/rapture/rapture       "$BIN_DIR/"
 cp faces/cockpit/cockpit       "$BIN_DIR/"
 if [ -f apps/groucho/groucho ]; then
     cp apps/groucho/groucho      "$BIN_DIR/"
+fi
+if [ -f apps/countdown/countdown ]; then
+    cp apps/countdown/countdown  "$BIN_DIR/"
+fi
+if [ -f apps/visage/visage ]; then
+    cp apps/visage/visage "$BIN_DIR/"
 fi
 echo "  bins -> $BIN_DIR/"
 
