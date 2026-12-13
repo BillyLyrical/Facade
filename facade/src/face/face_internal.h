@@ -50,7 +50,9 @@ struct face_binding {
 };
 
 typedef struct face_surface {
-	uint32_t surface_id;
+	uint32_t session_id;   /* Topology A: pair key */
+	uint32_t surface_id;   /* session-local window index */
+
 	void    *user_data;
 	int      active;
 
@@ -102,7 +104,7 @@ struct facade_face_client {
 	face_log_fn    on_log;      void *log_ud;
 	face_config_fn on_config;   void *config_ud;
 	face_close_fn  on_close;    void *close_ud;
-	void           (*on_close_ack)(uint16_t surface_id, void *ud);
+	void           (*on_close_ack)(uint16_t session_id, uint16_t surface_id, void *ud);
 	void           *close_ack_ud;
 	face_prompt_reopen_fn on_prompt_reopen; void *prompt_reopen_ud;
 	face_hide_fn      on_hide;      void *hide_ud;
@@ -117,15 +119,15 @@ void     pack_u16(uint8_t *buf, uint16_t val);
 uint16_t unpack_u16(const uint8_t *buf);
 
 /* Surface hash */
-uint32_t        surface_hash_fn(uint32_t id);
-face_surface_t *face_surface_lookup(facade_face_conn_t *f, uint32_t surface_id);
+uint32_t        surface_hash_fn(uint32_t session_id, uint32_t surface_id);
+face_surface_t *face_surface_lookup(facade_face_conn_t *f, uint32_t session_id, uint32_t surface_id);
 
 /* Var hash */
 uint32_t var_hash_fn(const char *name);
 void     face_var_hash_insert(face_surface_t *s, uint32_t binding_idx);
 
 /* Tree parser (face_tree.c) */
-int face_parse_tree(facade_face_conn_t *f, uint32_t surface_id,
+int face_parse_tree(facade_face_conn_t *f, uint32_t session_id, uint32_t surface_id,
                     const uint8_t *data, uint32_t len);
 
 /* State machine handlers (face_cmd.c) */

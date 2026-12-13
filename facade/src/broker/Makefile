@@ -36,7 +36,8 @@ MECH_OBJS = broker.o facaded.o spawn.o \
             session/face_swap.o session/crossapp.o \
             lifecycle/teardown.o lifecycle/surface_sm.o lifecycle/replace.o lifecycle/crash.o \
             parse/parser.o parse/validate.o parse/emitter.o parse/translate.o parse/lookups.o \
-            parse/macro_serialize.o parse/macro_registry.o parse/macro_expand.o parse/macro_expand_pass.o
+            parse/macro_serialize.o parse/macro_registry.o parse/macro_expand.o parse/macro_expand_pass.o \
+            blueprint/identity.o log_bridge.o
 
 # Policy → the facaded executable
 # message_host.o: stateless wire builders, also in libipc (hidden in the .so).
@@ -142,8 +143,14 @@ translate_host.o: parse/translate.c parse/parser.h
 spawn.o: spawn.c spawn.h facaded.h internal.h ../log.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
+log_bridge.o: log_bridge.c broker.h ../log.h
+	$(CC) $(CFLAGS) -c $< -o $@
+
 i18n/i18n.o i18n/import.o:
 	$(MAKE) -C i18n
+
+blueprint/identity.o: blueprint/identity.c blueprint/blueprint.h
+	$(CC) $(CFLAGS) -c $< -o $@
 
 blueprint/blueprint.o blueprint/cache.o:
 	$(MAKE) -C blueprint

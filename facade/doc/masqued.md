@@ -99,11 +99,11 @@ Config file: `~/.facade/config` (INI format, defaults if missing).
 
 4. Blueprint pipeline
    facaded: parse → validate → i18n translate → emit
-   facaded → FACE : NEW_SURFACE(Surface_id, Widget tree)
-   FACE → facaded : FACE_READY(Surface_id)
+   facaded → FACE : NEW_SURFACE((session, surface), Widget tree)
+   FACE → facaded : FACE_READY((session, surface))
 
 5. Handoff
-   facaded → App : OK_SURFACE(Surface id, FACE Socket URI)
+   facaded → App : OK_SURFACE(local surface id, FACE Socket URI)
    App connects directly to FACE
    App ↔ FACE communicate directly (facaded steps aside)
 ```
@@ -178,6 +178,10 @@ int facade_bind_send_var_to(facade_bind_t *b, uint16_t surface_id, ...);
 int facade_bind_close_surface(facade_bind_t *b, uint16_t surface_id);
 int facade_bind_poll(facade_bind_t *b, int timeout_ms);
 ```
+
+Windows are named `(session, surface)` — session-local surface index,
+no global id. A face may host many sessions (and a user may run many
+faces). See `actual_command_flow.md` / `spec/plan.md`.
 
 Thread-safe: send_lock + recv_lock. Multi-surface: tracks multiple
 face connections with per-surface var cache.

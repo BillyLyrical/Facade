@@ -184,11 +184,12 @@ int facade_face_hello(facade_face_conn_t *f, const char *listen_uri) {
 	return rc == 0 ? 0 : FACADE_FACE_ERR_SEND;
 }
 
-int facade_face_ready(facade_face_conn_t *f, uint16_t surface_id) {
+int facade_face_ready(facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id) {
 	if (!f || !f->conn) return FACADE_FACE_ERR_CONN;
 
 	uint32_t msg_len = 0;
-	uint8_t *msg = build_msg(CMD_FACE_READY, 0, (uint8_t)surface_id, NULL, 0, &msg_len);
+	/* Topology A: both session and surface go on the wire. */
+	uint8_t *msg = build_msg(CMD_FACE_READY, session_id, (uint8_t)surface_id, NULL, 0, &msg_len);
 	if (!msg) return FACADE_FACE_ERR_NOMEM;
 
 	pthread_mutex_lock(&f->send_lock);
@@ -198,13 +199,13 @@ int facade_face_ready(facade_face_conn_t *f, uint16_t surface_id) {
 	return rc == 0 ? 0 : FACADE_FACE_ERR_SEND;
 }
 
-int facade_face_close_with_reason(facade_face_conn_t *f, uint16_t surface_id,
-                                  uint8_t reason) {
+int facade_face_close_with_reason(facade_face_conn_t *f, uint16_t session_id,
+                                  uint16_t surface_id, uint8_t reason) {
 	if (!f || !f->conn) return FACADE_FACE_ERR_CONN;
 
 	uint8_t extra[1] = { reason };
 	uint32_t msg_len = 0;
-	uint8_t *msg = build_msg(CMD_CLOSE, 0, (uint8_t)surface_id,
+	uint8_t *msg = build_msg(CMD_CLOSE, session_id, (uint8_t)surface_id,
 	                        extra, 1, &msg_len);
 	if (!msg) return FACADE_FACE_ERR_NOMEM;
 
@@ -215,18 +216,18 @@ int facade_face_close_with_reason(facade_face_conn_t *f, uint16_t surface_id,
 	return rc == 0 ? 0 : FACADE_FACE_ERR_SEND;
 }
 
-int facade_face_close(facade_face_conn_t *f, uint16_t surface_id) {
+int facade_face_close(facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id) {
 	/* User dismissed a window — desktop close button. */
-	return facade_face_close_with_reason(f, surface_id, REASON_USER_CLOSED);
+	return facade_face_close_with_reason(f, session_id, surface_id, REASON_USER_CLOSED);
 }
 
-static int face_send_reopen_result(facade_face_conn_t *f, uint16_t surface_id,
+static int face_send_reopen_result(facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id,
                                    uint8_t result)
 {
 	if (!f || !f->conn) return FACADE_FACE_ERR_CONN;
 	uint8_t extra[1] = { result };
 	uint32_t msg_len = 0;
-	uint8_t *msg = build_msg(CMD_REOPEN_RESULT, 0, (uint8_t)surface_id,
+	uint8_t *msg = build_msg(CMD_REOPEN_RESULT, session_id, (uint8_t)surface_id,
 	                        extra, 1, &msg_len);
 	if (!msg) return FACADE_FACE_ERR_NOMEM;
 	pthread_mutex_lock(&f->send_lock);
@@ -236,12 +237,12 @@ static int face_send_reopen_result(facade_face_conn_t *f, uint16_t surface_id,
 	return rc == 0 ? 0 : FACADE_FACE_ERR_SEND;
 }
 
-int facade_face_reopen_ok(facade_face_conn_t *f, uint16_t surface_id) {
-	return face_send_reopen_result(f, surface_id, REOPEN_OK);
+int facade_face_reopen_ok(facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id) {
+	return face_send_reopen_result(f, session_id, surface_id, REOPEN_OK);
 }
 
-int facade_face_force_close(facade_face_conn_t *f, uint16_t surface_id) {
-	return face_send_reopen_result(f, surface_id, REOPEN_FORCE_CLOSE);
+int facade_face_force_close(facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id) {
+	return face_send_reopen_result(f, session_id, surface_id, REOPEN_FORCE_CLOSE);
 }
 
 /* --- Capabilities --- */
@@ -285,19 +286,19 @@ int facade_face_set_style_dialects(facade_face_conn_t *f,
 
 /* --- Surface info --- */
 
-void *facade_face_surface_data(const facade_face_conn_t *f, uint16_t surface_id) {
+void *facade_face_surface_data(const facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id) {
 	if (!f) return NULL;
 	pthread_mutex_lock((pthread_mutex_t *)&f->recv_lock);
-	face_surface_t *s = face_surface_lookup((facade_face_conn_t *)f, surface_id);
+	face_surface_t *s = face_surface_lookup((facade_face_conn_t *)f, session_id, surface_id);
 	void *ud = s ? s->user_data : NULL;
 	pthread_mutex_unlock((pthread_mutex_t *)&f->recv_lock);
 	return ud;
 }
 
-int facade_face_surface_active(const facade_face_conn_t *f, uint16_t surface_id) {
+int facade_face_surface_active(const facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id) {
 	if (!f) return 0;
 	pthread_mutex_lock((pthread_mutex_t *)&f->recv_lock);
-	face_surface_t *s = face_surface_lookup((facade_face_conn_t *)f, surface_id);
+	face_surface_t *s = face_surface_lookup((facade_face_conn_t *)f, session_id, surface_id);
 	int active = s ? s->active : 0;
 	pthread_mutex_unlock((pthread_mutex_t *)&f->recv_lock);
 	return active;
@@ -387,7 +388,8 @@ int facade_face_on_close(facade_face_conn_t *f, face_close_fn fn, void *ud) {
 }
 
 int facade_face_on_close_ack(facade_face_conn_t *f,
-                              void (*fn)(uint16_t surface_id, void *ud), void *ud) {
+                              void (*fn)(uint16_t session_id, uint16_t surface_id, void *ud),
+                              void *ud) {
 	if (!f) return FACADE_FACE_ERR_CONN;
 	pthread_mutex_lock(&f->recv_lock);
 	f->on_close_ack = fn;
@@ -427,8 +429,8 @@ int facade_face_on_capture(facade_face_conn_t *f, face_capture_fn fn, void *ud) 
 /* --- Send --- */
 
 static int send_to_apps(facade_face_conn_t *f, uint8_t cmd,
-                         uint16_t surface_id, const char *name,
-                         uint8_t val_type, const void *val) {
+                         uint16_t session_id, uint16_t surface_id,
+                         const char *name, uint8_t val_type, const void *val) {
 	if (!f || !f->app_srv || f->app_count == 0) {
 		log_info("SEND_TO_APPS: no apps connected (srv=%p count=%d)",
 		         (void*)f, f ? f->app_count : 0);
@@ -445,7 +447,7 @@ static int send_to_apps(facade_face_conn_t *f, uint8_t cmd,
 	}
 
 	uint32_t msg_len = 0;
-	uint8_t *msg = build_msg(cmd, 0, (uint8_t)surface_id, extra, extra_len, &msg_len);
+	uint8_t *msg = build_msg(cmd, session_id, (uint8_t)surface_id, extra, extra_len, &msg_len);
 	free(extra);
 	if (!msg) return FACADE_FACE_ERR_NOMEM;
 
@@ -464,54 +466,54 @@ static int send_to_apps(facade_face_conn_t *f, uint8_t cmd,
 	return last_rc;
 }
 
-int facade_face_send_var(facade_face_conn_t *f, uint16_t surface_id,
+int facade_face_send_var(facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id,
                          const char *name, uint8_t type, const void *val) {
-	return send_to_apps(f, CMD_FACE_VAR, surface_id, name, type, val);
+	return send_to_apps(f, CMD_FACE_VAR, session_id, surface_id, name, type, val);
 }
 
-int facade_face_send_signal(facade_face_conn_t *f, uint16_t surface_id,
+int facade_face_send_signal(facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id,
                              const char *name, uint8_t type, const void *val) {
 	log_info("SIGNAL_OUT: face sending signal='%s' type=%d to %d apps", name, type, f ? f->app_count : 0);
-	return send_to_apps(f, CMD_FACE_SIGNAL, surface_id, name, type, val);
+	return send_to_apps(f, CMD_FACE_SIGNAL, session_id, surface_id, name, type, val);
 }
 
-int facade_face_send_var_string(facade_face_conn_t *f, uint16_t surface_id,
+int facade_face_send_var_string(facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id,
                                 const char *name, const char *val) {
-	return facade_face_send_var(f, surface_id, name, TAG_STRING, val);
+	return facade_face_send_var(f, session_id, surface_id, name, TAG_STRING, val);
 }
 
-int facade_face_send_var_int(facade_face_conn_t *f, uint16_t surface_id,
+int facade_face_send_var_int(facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id,
                              const char *name, int32_t val) {
-	return facade_face_send_var(f, surface_id, name, TAG_INT, &val);
+	return facade_face_send_var(f, session_id, surface_id, name, TAG_INT, &val);
 }
 
-int facade_face_send_var_float(facade_face_conn_t *f, uint16_t surface_id,
+int facade_face_send_var_float(facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id,
                                const char *name, double val) {
-	return facade_face_send_var(f, surface_id, name, TAG_FLOAT, &val);
+	return facade_face_send_var(f, session_id, surface_id, name, TAG_FLOAT, &val);
 }
 
-int facade_face_send_var_bool(facade_face_conn_t *f, uint16_t surface_id,
+int facade_face_send_var_bool(facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id,
                               const char *name, int val) {
 	uint8_t bv = val ? 1 : 0;
-	return facade_face_send_var(f, surface_id, name, TAG_BOOL, &bv);
+	return facade_face_send_var(f, session_id, surface_id, name, TAG_BOOL, &bv);
 }
 
-int facade_face_send_signal_string(facade_face_conn_t *f, uint16_t surface_id,
+int facade_face_send_signal_string(facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id,
                                    const char *name, const char *val) {
-	return facade_face_send_signal(f, surface_id, name, TAG_STRING, val);
+	return facade_face_send_signal(f, session_id, surface_id, name, TAG_STRING, val);
 }
 
-int facade_face_send_signal_int(facade_face_conn_t *f, uint16_t surface_id,
+int facade_face_send_signal_int(facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id,
                                 const char *name, int32_t val) {
-	return facade_face_send_signal(f, surface_id, name, TAG_INT, &val);
+	return facade_face_send_signal(f, session_id, surface_id, name, TAG_INT, &val);
 }
 
-int facade_face_send_signal_none(facade_face_conn_t *f, uint16_t surface_id,
+int facade_face_send_signal_none(facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id,
                                  const char *name) {
-	return facade_face_send_signal(f, surface_id, name, 0, NULL);
+	return facade_face_send_signal(f, session_id, surface_id, name, 0, NULL);
 }
 
-int facade_face_send_capture_image(facade_face_conn_t *f, uint16_t surface_id,
+int facade_face_send_capture_image(facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id,
                                    const uint8_t *png, uint32_t png_len) {
 	if (!f || !f->conn) return FACADE_FACE_ERR_CONN;
 
@@ -523,7 +525,7 @@ int facade_face_send_capture_image(facade_face_conn_t *f, uint16_t surface_id,
 		memcpy(extra + 4, png, png_len);
 
 	uint32_t msg_len = 0;
-	uint8_t *msg = build_msg(CMD_CAPTURE_IMAGE, 0, (uint8_t)surface_id,
+	uint8_t *msg = build_msg(CMD_CAPTURE_IMAGE, session_id, (uint8_t)surface_id,
 	                         extra, extra_len, &msg_len);
 	free(extra);
 	if (!msg) return FACADE_FACE_ERR_NOMEM;
@@ -633,19 +635,19 @@ int facade_face_wait_for_tree(facade_face_conn_t *f, int timeout_ms) {
 
 /* --- Binding introspection --- */
 
-uint32_t face_binding_count(const facade_face_conn_t *f, uint16_t surface_id) {
+uint32_t face_binding_count(const facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id) {
 	if (!f) return 0;
 	pthread_mutex_lock((pthread_mutex_t *)&f->recv_lock);
-	face_surface_t *s = face_surface_lookup((facade_face_conn_t *)f, surface_id);
+	face_surface_t *s = face_surface_lookup((facade_face_conn_t *)f, session_id, surface_id);
 	uint32_t count = s ? s->binding_count : 0;
 	pthread_mutex_unlock((pthread_mutex_t *)&f->recv_lock);
 	return count;
 }
 
-face_binding_t *face_binding_at(const facade_face_conn_t *f, uint16_t surface_id, uint32_t idx) {
+face_binding_t *face_binding_at(const facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id, uint32_t idx) {
 	if (!f) return NULL;
 	pthread_mutex_lock((pthread_mutex_t *)&f->recv_lock);
-	face_surface_t *s = face_surface_lookup((facade_face_conn_t *)f, surface_id);
+	face_surface_t *s = face_surface_lookup((facade_face_conn_t *)f, session_id, surface_id);
 	face_binding_t *b = (s && idx < s->binding_count) ? &s->bindings[idx] : NULL;
 	pthread_mutex_unlock((pthread_mutex_t *)&f->recv_lock);
 	return b;

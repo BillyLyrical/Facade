@@ -70,24 +70,27 @@ static facaded_t *surf_m(facade_surface_t *surf)
 	return surf->session ? surf->session->m : NULL;
 }
 
+/* Topology A: face keys surfaces by (session, surface) — never surface alone. */
 static void face_send_close(facaded_t *m, facade_face_t *f,
-                            uint32_t surface_id, uint8_t reason)
+                            uint16_t session_id, uint32_t surface_id,
+                            uint8_t reason)
 {
 	if (!f || f->face_pid <= 0) return;
-	msg_buf_t msg = msg_begin(CMD_CLOSE, 0, (uint8_t)surface_id);
+	msg_buf_t msg = msg_begin(CMD_CLOSE, session_id, (uint8_t)surface_id);
 	msg_append_u8(&msg, reason);
 	msg_send(m->face_srv, f->face_handle, &msg);
-	log_info("TEARDOWN: CMD_CLOSE surface %u reason=%s → face pid=%d",
-	         surface_id, reason_name(reason), f->face_pid);
+	log_info("TEARDOWN: CMD_CLOSE s%u/%u reason=%s → face pid=%d",
+	         session_id, surface_id, reason_name(reason), f->face_pid);
 }
 
-static void face_send_close_ack(facaded_t *m, facade_face_t *f, uint32_t surface_id)
+static void face_send_close_ack(facaded_t *m, facade_face_t *f,
+                                uint16_t session_id, uint32_t surface_id)
 {
 	if (!f || f->face_handle < 0) return;
-	msg_buf_t ack = msg_begin(CMD_CLOSE_ACK, 0, (uint8_t)surface_id);
+	msg_buf_t ack = msg_begin(CMD_CLOSE_ACK, session_id, (uint8_t)surface_id);
 	msg_send(m->face_srv, f->face_handle, &ack);
-	log_info("TEARDOWN: CMD_CLOSE_ACK surface %u → face pid=%d",
-	         surface_id, f->face_pid);
+	log_info("TEARDOWN: CMD_CLOSE_ACK s%u/%u → face pid=%d",
+	         session_id, surface_id, f->face_pid);
 }
 
 static void face_release(facaded_t *m, facade_face_t *f, teardown_cause_t cause)
@@ -112,21 +115,22 @@ void lifecycle_effects_die(facade_surface_t *surf, teardown_cause_t cause)
 	if (!surf || !surf->session) return;
 
 	facaded_t *m = surf_m(surf);
+	uint16_t session_id = surf->session->id;
 	uint32_t sid = surf->id;
 	/* State is already committed to DEAD; previous says which door we used. */
 	uint8_t  from = surf->sm.previous;
 	facade_face_t *f = m ? surface_face(m, surf) : NULL;
 
 	log_info("TEARDOWN: session %u surface %u cause=%s from=%u",
-	         surf->session->id, sid, teardown_cause_name(cause), from);
+	         session_id, sid, teardown_cause_name(cause), from);
 
 	/* CLOSING/REOPEN_PROMPT mean the face is waiting for ack or prompt
 	 * outcome. Timeout only fires from those. Anything else is forced. */
 	if (from == SURFACE_CLOSING || from == SURFACE_REOPEN_PROMPT ||
 	    cause == TEARDOWN_TIMEOUT)
-		face_send_close_ack(m, f, sid);
+		face_send_close_ack(m, f, session_id, sid);
 	else
-		face_send_close(m, f, sid, teardown_reason(cause));
+		face_send_close(m, f, session_id, sid, teardown_reason(cause));
 
 	face_release(m, f, cause);
 	surface_free(surf);
@@ -155,7 +159,9 @@ void lifecycle_effects_begin_close(facade_surface_t *surf)
 		reason = REASON_USER_CLOSED;
 
 	/* Phase 3: SURFACE_CLOSED replaces LAST_SURFACE on the app channel. */
-	msg_buf_t msg = msg_begin(CMD_SURFACE_CLOSED, 0, (uint8_t)surf->id);
+	msg_buf_t msg = msg_begin(CMD_SURFACE_CLOSED,
+	                           (uint16_t)(surf->session ? surf->session->id : 0),
+	                           (uint8_t)surf->id);
 	msg_append_u8(&msg, reason);
 	msg_append_u8(&msg, (uint8_t)remaining);
 	msg_append_u16(&msg, 0); /* text_len */
@@ -195,7 +201,9 @@ void lifecycle_effects_prompt_reopen(facade_surface_t *surf)
 		return;
 	}
 
-	msg_buf_t msg = msg_begin(CMD_PROMPT_REOPEN, 0, (uint8_t)surf->id);
+	msg_buf_t msg = msg_begin(CMD_PROMPT_REOPEN,
+	                           (uint16_t)(surf->session ? surf->session->id : 0),
+	                           (uint8_t)surf->id);
 	msg_append_u8(&msg, reason);
 	msg_append_u8(&msg, (uint8_t)remaining);
 	msg_append_u16(&msg, (uint16_t)tlen);

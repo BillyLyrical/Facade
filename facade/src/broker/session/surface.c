@@ -123,7 +123,10 @@ int resolve_and_send_surface(facaded_t *m, facade_surface_t *surf,
 		has_style = 1;
 	}
 
-	msg_buf_t msg = msg_begin(CMD_NEW_SURFACE, 0, (uint8_t)surf->id);
+	/* Topology A: window is (session, surface) on the wire. */
+	msg_buf_t msg = msg_begin(CMD_NEW_SURFACE,
+	                           (uint16_t)(surf->session ? surf->session->id : 0),
+	                           (uint8_t)surf->id);
 	msg_append_u8(&msg, has_style ? 1 : 0);
 	if (has_style) {
 		msg_append_u8(&msg, style_dialect);

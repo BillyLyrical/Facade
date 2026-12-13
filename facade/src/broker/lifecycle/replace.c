@@ -116,7 +116,9 @@ void lifecycle_effects_finish_replace(facade_surface_t *surf)
 
 	/* App: switch direct IPC if URI changed; reason explains why. */
 	if (f && f->face_uri) {
-		msg_buf_t msg = msg_begin(CMD_OK_SURFACE, 0, (uint8_t)surf->id);
+		msg_buf_t msg = msg_begin(CMD_OK_SURFACE,
+		                           (uint16_t)(surf->session ? surf->session->id : 0),
+		                           (uint8_t)surf->id);
 		msg_append_str(&msg, f->face_uri);
 		msg_append_u8(&msg, reason);
 		msg_send(m->bind_srv, surf->session->app_handle, &msg);

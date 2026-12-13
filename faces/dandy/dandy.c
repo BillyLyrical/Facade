@@ -250,6 +250,7 @@ typedef struct {
     HtmlWidget widgets[MAX_WIDGETS];
     int        count;
     uint32_t   root_id;
+    uint32_t   session_id; /* Topology A pair with surface_id */
     uint16_t   surface_id;
     int        tree_built;
 } HtmlTree;
@@ -513,9 +514,9 @@ static void handle_client_msg(const char *msg) {
         char val_buf[1024] = {0};
         int has_val = json_get_string(msg, "value", val_buf, sizeof(val_buf));
         if (has_val && val_buf[0])
-            facade_face_send_signal_string(g_face, g_tree.surface_id, name, val_buf);
+            facade_face_send_signal_string(g_face, g_tree.session_id, g_tree.surface_id, name, val_buf);
         else
-            facade_face_send_signal_none(g_face, g_tree.surface_id, name);
+            facade_face_send_signal_none(g_face, g_tree.session_id, g_tree.surface_id, name);
     } else if (strcmp(type, "var") == 0) {
         char key[128] = {0};
         if (!json_get_string(msg, "key", key, sizeof(key))) return;
@@ -528,17 +529,17 @@ static void handle_client_msg(const char *msg) {
         if (*vp == '"') {
             char val[1024] = {0};
             json_get_string(msg, "value", val, sizeof(val));
-            facade_face_send_var_string(g_face, g_tree.surface_id, key, val);
+            facade_face_send_var_string(g_face, g_tree.session_id, g_tree.surface_id, key, val);
         } else if (strncmp(vp, "true", 4) == 0 || strncmp(vp, "false", 5) == 0) {
             int b = (strncmp(vp, "true", 4) == 0);
-            facade_face_send_var_bool(g_face, g_tree.surface_id, key, b ? 1 : 0);
+            facade_face_send_var_bool(g_face, g_tree.session_id, g_tree.surface_id, key, b ? 1 : 0);
         } else {
             double d = 0;
             if (json_get_value_number(msg, &d)) {
                 if (d == (int)d)
-                    facade_face_send_var_int(g_face, g_tree.surface_id, key, (int64_t)d);
+                    facade_face_send_var_int(g_face, g_tree.session_id, g_tree.surface_id, key, (int64_t)d);
                 else
-                    facade_face_send_var_float(g_face, g_tree.surface_id, key, d);
+                    facade_face_send_var_float(g_face, g_tree.session_id, g_tree.surface_id, key, d);
             }
         }
     }
@@ -667,7 +668,7 @@ static void http_handle_request(int fd) {
 
 /* ── facade face callbacks (v2 API) ───────────────────────────── */
 
-static void on_widget(uint16_t sid, int32_t widget_type, uint32_t node_id,
+static void on_widget(uint16_t session_id, uint16_t sid, int32_t widget_type, uint32_t node_id,
                       uint8_t child_count, const uint32_t *child_ids, void *ud) {
     (void)sid;
     HtmlTree *t = ud;
@@ -690,7 +691,7 @@ static void on_widget(uint16_t sid, int32_t widget_type, uint32_t node_id,
     }
 }
 
-static void on_prop(uint16_t sid, uint32_t node_id, int32_t prop_key,
+static void on_prop(uint16_t session_id, uint16_t sid, uint32_t node_id, int32_t prop_key,
                     uint8_t type, const void *val, uint16_t val_len, void *ud) {
     (void)sid; (void)val_len;
     HtmlTree *t = ud;
@@ -714,7 +715,7 @@ static void on_prop(uint16_t sid, uint32_t node_id, int32_t prop_key,
     }
 }
 
-static void on_done(uint16_t sid, void *ud) {
+static void on_done(uint16_t session_id, uint16_t sid, void *ud) {
     (void)sid;
     HtmlTree *t = ud;
 
@@ -729,7 +730,7 @@ static void on_done(uint16_t sid, void *ud) {
     t->tree_built = 1;
 }
 
-static void on_var(uint16_t sid, uint32_t node_id, int32_t pkey,
+static void on_var(uint16_t session_id, uint16_t sid, uint32_t node_id, int32_t pkey,
                    uint8_t type, const void *val, uint16_t val_len, void *ud) {
     (void)sid; (void)val_len; (void)ud;
 
@@ -776,18 +777,18 @@ static void on_var(uint16_t sid, uint32_t node_id, int32_t pkey,
     free(json);
 }
 
-static void on_bind(uint16_t sid, uint32_t node_id, int32_t prop_key,
+static void on_bind(uint16_t session_id, uint16_t sid, uint32_t node_id, int32_t prop_key,
                     uint8_t bind_type, const char *var_name, void *ud) {
     (void)sid; (void)node_id; (void)prop_key; (void)bind_type; (void)var_name; (void)ud;
 }
 
-static void on_signal(uint16_t sid, const char *name, uint8_t type,
+static void on_signal(uint16_t session_id, uint16_t sid, const char *name, uint8_t type,
                        const void *val, uint16_t val_len, void *ud) {
     (void)sid; (void)type; (void)val; (void)val_len; (void)ud;
     log_info("dandy: signal: %s", name);
 }
 
-static void on_close(uint16_t sid, void *ud) {
+static void on_close(uint16_t session_id, uint16_t sid, void *ud) {
     (void)ud;
     log_info("dandy: surface %u closed", sid);
     html_tree_init(&g_tree);
@@ -796,14 +797,14 @@ static void on_close(uint16_t sid, void *ud) {
 }
 
 /* Phase 5/6: hide for replace — tell the browser to hide, keep the tree. */
-static void on_hide(uint16_t sid, uint8_t reason, void *ud) {
+static void on_hide(uint16_t session_id, uint16_t sid, uint8_t reason, void *ud) {
     (void)sid; (void)ud;
     log_info("dandy: HIDE_SURFACE reason=%u", reason);
     const char *msg = "{\"type\":\"hide\"}";
     ws_broadcast(msg, strlen(msg));
 }
 
-static void on_config(uint16_t sid, uint8_t dialect, const char *content,
+static void on_config(uint16_t session_id, uint16_t sid, uint8_t dialect, const char *content,
                        uint32_t len, void *ud) {
     (void)sid; (void)ud;
     log_info("dandy: stylesheet received (dialect=%u, %u bytes)", dialect, len);
@@ -880,6 +881,7 @@ int main(int argc, char **argv) {
     char log_path[128];
     snprintf(log_path, sizeof(log_path), "/home/clam/dev/tmp/dandy-%u.log", session_id);
     log_init(log_path);
+    log_set_session(session_id);
     log_info("dandy: starting: uri=%s session=%u", facaded_uri, session_id);
 
     /* determine docroot from executable path */

@@ -102,7 +102,8 @@ struct facade_session {
 	/* Owner daemon (set on session_alloc). Surface handlers reach this. */
 	struct facade_broker *m;
 
-	/* Surfaces (windows) owned by this session */
+	/* Surfaces (windows) owned by this session. Ids are session-local. */
+	uint8_t         next_surface_id;
 	facade_surface_t *surfaces;
 	uint32_t        surface_count;
 	uint32_t        surface_cap;
@@ -161,7 +162,7 @@ struct facade_broker {
 	uint32_t        face_cap;
 
 	uint32_t        next_session_id;
-	uint16_t        next_surface_id;
+	/* Surface ids are session-local (Topology A). No global surface counter. */
 };
 
 /* --- Core API --- */

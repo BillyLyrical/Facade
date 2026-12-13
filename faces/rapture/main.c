@@ -16,11 +16,12 @@
 
 static RaptureTree tree;
 static facade_face_conn_t *face = NULL;
+static uint16_t g_session_id = 0;
 static uint16_t g_surface_id = 0;
 volatile int g_capture_pending = 0;
 volatile uint16_t g_capture_surface = 0;
 
-static void on_widget(uint16_t sid, int32_t wtype, uint32_t nid,
+static void on_widget(uint16_t session_id, uint16_t sid, int32_t wtype, uint32_t nid,
                       uint8_t child_count, const uint32_t *child_ids, void *ud) {
 	(void)sid;
 	RaptureTree *t = ud;
@@ -34,7 +35,7 @@ static void on_widget(uint16_t sid, int32_t wtype, uint32_t nid,
 	log_debug("rapture: widget type=%d node=%u children=%d", wtype, nid, w->child_count);
 }
 
-static void on_prop(uint16_t sid, uint32_t nid, int32_t pkey,
+static void on_prop(uint16_t session_id, uint16_t sid, uint32_t nid, int32_t pkey,
                      uint8_t type, const void *val, uint16_t len, void *ud) {
 	(void)sid; (void)len;
 	RaptureWidget *w = rapture_find(ud, nid);
@@ -55,19 +56,20 @@ static void on_prop(uint16_t sid, uint32_t nid, int32_t pkey,
 	}
 }
 
-static void on_bind(uint16_t sid, uint32_t nid, int32_t pkey,
+static void on_bind(uint16_t session_id, uint16_t sid, uint32_t nid, int32_t pkey,
                      uint8_t btype, const char *var, void *ud) {
 	(void)sid; (void)nid; (void)pkey; (void)btype; (void)var; (void)ud;
 }
 
-static void on_done(uint16_t sid, void *ud) {
+static void on_done(uint16_t session_id, uint16_t sid, void *ud) {
 	(void)ud;
+	g_session_id = session_id;
 	g_surface_id = sid;
 	log_info("rapture: surface %u tree done", sid);
 	render_show();
 }
 
-static void on_var(uint16_t sid, uint32_t nid, int32_t pkey,
+static void on_var(uint16_t session_id, uint16_t sid, uint32_t nid, int32_t pkey,
                     uint8_t type, const void *val, uint16_t len, void *ud) {
 	(void)sid; (void)len;
 	RaptureWidget *w = rapture_find(ud, nid);
@@ -76,7 +78,7 @@ static void on_var(uint16_t sid, uint32_t nid, int32_t pkey,
 		rapture_set_str(w, pkey, (const char *)val);
 }
 
-static void on_signal(uint16_t sid, const char *name, uint8_t type,
+static void on_signal(uint16_t session_id, uint16_t sid, const char *name, uint8_t type,
                        const void *val, uint16_t len, void *ud) {
 	(void)sid; (void)type; (void)val; (void)len; (void)ud;
 	log_info("rapture: signal '%s'", name);
@@ -92,29 +94,29 @@ static void on_log(int level, const char *msg, void *ud) {
 static volatile int g_running = 1;
 static void sighandler(int sig) { (void)sig; g_running = 0; }
 
-static void on_config(uint16_t sid, uint8_t dialect, const char *content,
+static void on_config(uint16_t session_id, uint16_t sid, uint8_t dialect, const char *content,
                        uint32_t len, void *ud) {
 	(void)sid; (void)ud;
 	render_apply_stylesheet(dialect, content, len);
 }
 
-static void on_close(uint16_t sid, void *ud) {
+static void on_close(uint16_t session_id, uint16_t sid, void *ud) {
 	(void)ud;
 	log_info("rapture: surface %u closed", sid);
 }
 
 /* Phase 5/6: hide for replace — keep the raylib window, just hide it. */
-static void on_hide(uint16_t sid, uint8_t reason, void *ud) {
+static void on_hide(uint16_t session_id, uint16_t sid, uint8_t reason, void *ud) {
 	(void)sid; (void)ud;
 	log_info("rapture: HIDE_SURFACE reason=%u", reason);
 	render_hide();
 }
 
-static void on_close_ack(uint16_t sid, void *ud) {
+static void on_close_ack(uint16_t session_id, uint16_t sid, void *ud) {
 	(void)sid; (void)ud;
 }
 
-static void on_capture(uint16_t sid, void *ud) {
+static void on_capture(uint16_t session_id, uint16_t sid, void *ud) {
 	(void)ud;
 	g_capture_surface = sid;
 	g_capture_pending = 1;
@@ -143,6 +145,7 @@ int main(int argc, char **argv) {
 	char log_path[128];
 	snprintf(log_path, sizeof(log_path), "/home/clam/dev/tmp/rapture-%u.log", session_id);
 	log_init(log_path);
+	log_set_session(session_id);
 	log_info("rapture starting: uri=%s session=%u", uri, session_id);
 
 	signal(SIGINT, sighandler);
@@ -196,10 +199,10 @@ int main(int argc, char **argv) {
 	RaptureWidget *root = rapture_find(&tree, tree.root_id);
 	render_init(root, face);
 
-	facade_face_ready(face, g_surface_id);
+	facade_face_ready(face, g_session_id, g_surface_id);
 	log_info("FACE_READY sent for surface %u", g_surface_id);
 
-	render_loop(&tree, face, g_surface_id);
+	render_loop(&tree, face, g_session_id, g_surface_id);
 
 	facade_face_disconnect(face);
 	log_close();

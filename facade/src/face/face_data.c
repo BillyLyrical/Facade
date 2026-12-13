@@ -43,7 +43,7 @@ static void dispatch_app(facade_face_conn_t *f, int client_handle,
 		uint16_t val_len = payload_len - off;
 
 		if (f->on_signal)
-			f->on_signal((uint32_t)surface_id, name, val_type, val, val_len, f->signal_ud);
+			f->on_signal(session_id, surface_id, name, val_type, val, val_len, f->signal_ud);
 		break;
 	}
 	case CMD_FACE_VAR: {
@@ -62,14 +62,14 @@ static void dispatch_app(facade_face_conn_t *f, int client_handle,
 		const void *val = &payload[off];
 		uint16_t val_len = payload_len - off;
 
-		face_surface_t *s = face_surface_lookup(f, (uint32_t)surface_id);
+		face_surface_t *s = face_surface_lookup(f, session_id, surface_id);
 		if (s) {
 			uint32_t h = var_hash_fn(name);
 			uint32_t idx = s->var_hash_head[h];
 			while (idx != UINT32_MAX) {
 				if (strcmp(s->bindings[idx].var_name, name) == 0) {
 					if (f->on_var) {
-						f->on_var((uint32_t)surface_id, s->bindings[idx].node_id,
+						f->on_var(session_id, surface_id, s->bindings[idx].node_id,
 						          s->bindings[idx].prop_key, val_type,
 						          val, val_len, f->var_ud);
 					}

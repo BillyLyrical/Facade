@@ -56,6 +56,7 @@ typedef struct {
 
 /* --- Per-surface state --- */
 typedef struct {
+	uint16_t session_id;   /* Topology A pair with surface_id */
 	uint16_t surface_id;
 	ipc_client_t *face_conn;
 	var_cache_entry_t var_cache[BIND_VAR_CACHE];

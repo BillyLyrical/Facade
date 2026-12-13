@@ -97,9 +97,10 @@ int facade_broker_switch_face(facade_broker_t *b, const char *face_type,
 	return session_switch_face((facaded_t *)b, face_type, app_filter);
 }
 
-int facade_broker_reload_surface(facade_broker_t *b, uint32_t surface_id) {
+int facade_broker_reload_surface(facade_broker_t *b, uint32_t session_id,
+                                 uint32_t surface_id) {
 	facaded_t *m = (facaded_t *)b;
-	facade_surface_t *surf = surface_find_by_id(m, surface_id);
+	facade_surface_t *surf = surface_find(m, session_id, surface_id);
 	if (!surf || sm_state(&surf->sm) != SURFACE_RUNNING) return -1;
 	if (!face_find(m, surf->face_type)) return -1;
 	surf->replace_reason = REASON_HOT_RELOAD;
@@ -108,10 +109,10 @@ int facade_broker_reload_surface(facade_broker_t *b, uint32_t surface_id) {
 	return sm_run(&surf->sm, SURFACE_EV_REPLACE);
 }
 
-int facade_broker_close_surface(facade_broker_t *b, uint32_t surface_id,
-                                uint8_t reason) {
+int facade_broker_close_surface(facade_broker_t *b, uint32_t session_id,
+                                uint32_t surface_id, uint8_t reason) {
 	facaded_t *m = (facaded_t *)b;
-	facade_surface_t *surf = surface_find_by_id(m, surface_id);
+	facade_surface_t *surf = surface_find(m, session_id, surface_id);
 	if (!surf) return -1;
 
 	facade_session_t *s = surf->session;

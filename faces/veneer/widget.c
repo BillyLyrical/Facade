@@ -94,7 +94,7 @@ static void on_button_clicked(GtkButton *button, gpointer data) {
 	         ctx ? (void *)ctx->face : NULL,
 	         ctx ? ctx->surface_id : 0);
 	if (sig && ctx && ctx->face && ctx->surface_id) {
-		int rc = facade_face_send_signal_string(ctx->face, ctx->surface_id, sig, NULL);
+		int rc = facade_face_send_signal_string(ctx->face, ctx->session_id, ctx->surface_id, sig, NULL);
 		log_info("CLICK: send '%s' rc=%d", sig, rc);
 	} else {
 		log_warn("CLICK: dropped signal='%s' (bad ctx/face/sid)",
@@ -107,7 +107,7 @@ static void on_entry_changed(GtkEntry *entry, gpointer data) {
 	const char *sig = g_object_get_data(G_OBJECT(entry), "veneer-onchange");
 	if (sig && ctx->face && ctx->surface_id) {
 		const char *text = gtk_entry_get_text(entry);
-		facade_face_send_signal_string(ctx->face, ctx->surface_id, sig, text);
+		facade_face_send_signal_string(ctx->face, ctx->session_id, ctx->surface_id, sig, text);
 	}
 }
 
@@ -116,7 +116,7 @@ static void on_entry_activate(GtkEntry *entry, gpointer data) {
 	const char *sig = g_object_get_data(G_OBJECT(entry), "veneer-onchange");
 	if (sig && ctx->face && ctx->surface_id) {
 		const char *text = gtk_entry_get_text(entry);
-		facade_face_send_signal_string(ctx->face, ctx->surface_id, sig, text);
+		facade_face_send_signal_string(ctx->face, ctx->session_id, ctx->surface_id, sig, text);
 	}
 }
 
@@ -126,7 +126,7 @@ static gboolean on_entry_focus_out(GtkEntry *entry, GdkEventFocus *ev, gpointer 
 	const char *sig = g_object_get_data(G_OBJECT(entry), "veneer-onchange");
 	if (sig && ctx->face && ctx->surface_id) {
 		const char *text = gtk_entry_get_text(entry);
-		facade_face_send_signal_string(ctx->face, ctx->surface_id, sig, text);
+		facade_face_send_signal_string(ctx->face, ctx->session_id, ctx->surface_id, sig, text);
 	}
 	return FALSE;
 }
@@ -136,7 +136,7 @@ static void on_toggle_changed(GtkToggleButton *toggle, gpointer data) {
 	const char *sig = g_object_get_data(G_OBJECT(toggle), "veneer-onchange");
 	if (sig && ctx->face && ctx->surface_id) {
 		gboolean active = gtk_toggle_button_get_active(toggle);
-		facade_face_send_signal_string(ctx->face, ctx->surface_id,
+		facade_face_send_signal_string(ctx->face, ctx->session_id, ctx->surface_id,
 		                               sig, active ? "true" : "false");
 	}
 }
@@ -148,7 +148,7 @@ static void on_scale_changed(GtkRange *range, gpointer data) {
 		gdouble val = gtk_range_get_value(range);
 		char buf[64];
 		snprintf(buf, sizeof(buf), "%g", val);
-		facade_face_send_signal_string(ctx->face, ctx->surface_id, sig, buf);
+		facade_face_send_signal_string(ctx->face, ctx->session_id, ctx->surface_id, sig, buf);
 	}
 }
 
@@ -159,7 +159,7 @@ static void on_spin_changed(GtkSpinButton *spin, gpointer data) {
 		gdouble val = gtk_spin_button_get_value(spin);
 		char buf[64];
 		snprintf(buf, sizeof(buf), "%g", val);
-		facade_face_send_signal_string(ctx->face, ctx->surface_id, sig, buf);
+		facade_face_send_signal_string(ctx->face, ctx->session_id, ctx->surface_id, sig, buf);
 	}
 }
 
@@ -170,7 +170,7 @@ static void on_combo_changed(GtkComboBox *combo, gpointer data) {
 		gint idx = gtk_combo_box_get_active(combo);
 		char buf[32];
 		snprintf(buf, sizeof(buf), "%d", idx);
-		facade_face_send_signal_string(ctx->face, ctx->surface_id, sig, buf);
+		facade_face_send_signal_string(ctx->face, ctx->session_id, ctx->surface_id, sig, buf);
 	}
 }
 
@@ -788,7 +788,7 @@ static void on_filepicker_clicked(GtkButton *button, gpointer user_data) {
 			const char *onchange = veneer_get_str(
 				veneer_find(&ctx->surface->tree, nid), PROP_ONCHANGE, NULL);
 			if (onchange)
-				facade_face_send_signal_string(ctx->face, ctx->surface_id, onchange, path);
+				facade_face_send_signal_string(ctx->face, ctx->session_id, ctx->surface_id, onchange, path);
 		}
 		g_free(path);
 	}
@@ -932,7 +932,7 @@ static void on_expander_notify(GObject *gobject, GParamSpec *pspec, gpointer dat
 	if (onclick && ctx && ctx->face) {
 		gboolean expanded;
 		g_object_get(gobject, "expanded", &expanded, NULL);
-		facade_face_send_signal_string(ctx->face, ctx->surface_id, onclick,
+		facade_face_send_signal_string(ctx->face, ctx->session_id, ctx->surface_id, onclick,
 			expanded ? "true" : "false");
 	}
 }
@@ -1159,7 +1159,7 @@ static void md_toggle_edit(GtkButton *btn, gpointer data) {
 			VeneerWidget *w = veneer_find(md->tree, md->widget_id);
 			if (w) {
 				const char *sig = veneer_get_str(w, PROP_ONCHANGE, NULL);
-				if (sig) facade_face_send_signal_string(md->face, md->surface_id, sig, src);
+				if (sig) facade_face_send_signal_string(md->face, md->session_id, md->surface_id, sig, src);
 			}
 		}
 
@@ -1189,7 +1189,7 @@ static void on_md_editor_changed(GtkTextBuffer *buf, gpointer data) {
 		VeneerWidget *w = veneer_find(md->tree, md->widget_id);
 		if (w) {
 			const char *sig = veneer_get_str(w, PROP_ONCHANGE, NULL);
-			if (sig) facade_face_send_signal_string(md->face, md->surface_id, sig, text);
+			if (sig) facade_face_send_signal_string(md->face, md->session_id, md->surface_id, sig, text);
 		}
 	}
 }

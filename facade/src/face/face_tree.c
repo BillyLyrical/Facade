@@ -48,6 +48,7 @@ typedef struct {
 	int32_t  widget_type;
 	uint32_t node_id;
 	uint32_t parent_id;
+	uint32_t session_id;
 	uint32_t surface_id;
 
 	int32_t  prop_keys[FACE_MAX_PROPS_PER_NODE];
@@ -67,6 +68,7 @@ typedef struct {
 typedef struct {
 	staged_node_t nodes[FACE_MAX_NODES];
 	uint32_t      node_count;
+	uint32_t      session_id;
 	uint32_t      surface_id;
 } staged_tree_t;
 
@@ -301,14 +303,15 @@ static int parse_node(staged_tree_t *tree, const uint8_t *data,
 
 /* --- Public: parse tree and fire callbacks --- */
 
-int face_parse_tree(facade_face_conn_t *f, uint32_t surface_id,
+int face_parse_tree(facade_face_conn_t *f, uint32_t session_id, uint32_t surface_id,
                     const uint8_t *data, uint32_t len) {
 	if (!f || !data || len < 4) return FACADE_FACE_ERR_TREE;
 
 	g_staged.node_count = 0;
+	g_staged.session_id = session_id;
 	g_staged.surface_id = surface_id;
 
-	log_ops("Parse start surface=%u len=%u", surface_id, len);
+	log_ops("Parse start s%u/%u len=%u", session_id, surface_id, len);
 
 	uint32_t offset = 0;
 	if (parse_node(&g_staged, data, len, &offset, 0, UINT32_MAX) < 0) {
@@ -323,7 +326,7 @@ int face_parse_tree(facade_face_conn_t *f, uint32_t surface_id,
 		staged_node_t *node = &g_staged.nodes[i];
 
 		if (f->on_widget)
-			f->on_widget(surface_id, node->widget_type, node->node_id,
+			f->on_widget(session_id, surface_id, node->widget_type, node->node_id,
 			             node->child_count, node->child_ids, f->widget_ud);
 
 		for (uint8_t p = 0; p < node->prop_count; p++) {
@@ -347,7 +350,7 @@ int face_parse_tree(facade_face_conn_t *f, uint32_t surface_id,
 					bind_prop_key = default_bind_prop(parent->widget_type);
 				}
 
-				face_surface_t *s = face_surface_lookup(f, surface_id);
+				face_surface_t *s = face_surface_lookup(f, session_id, surface_id);
 				if (s && s->binding_count < FACE_MAX_BINDINGS) {
 					uint32_t bi = s->binding_count;
 					strncpy(s->bindings[bi].var_name, var_name, 63);
@@ -362,13 +365,13 @@ int face_parse_tree(facade_face_conn_t *f, uint32_t surface_id,
 				}
 
 				if (f->on_bind)
-					f->on_bind(surface_id, bind_node_id, bind_prop_key, type,
+					f->on_bind(session_id, surface_id, bind_node_id, bind_prop_key, type,
 					           var_name, f->bind_ud);
 				continue;
 			}
 
 			if (f->on_prop)
-				f->on_prop(surface_id, node->node_id, key, type,
+				f->on_prop(session_id, surface_id, node->node_id, key, type,
 				           node->prop_vals[p], node->prop_val_lens[p], f->prop_ud);
 		}
 	}

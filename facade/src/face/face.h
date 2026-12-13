@@ -13,33 +13,37 @@
 
 typedef struct facade_face_client facade_face_conn_t;
 
-typedef void (*face_widget_fn)(uint16_t surface_id, int32_t widget_type,
+/* Topology A: a window is (session_id, surface_id). surface_id is
+ * session-local (u8 on the wire). Face state MUST key this pair — a
+ * shared face hosts many sessions. Never use surface_id alone. */
+
+typedef void (*face_widget_fn)(uint16_t session_id, uint16_t surface_id, int32_t widget_type,
                                uint32_t node_id, uint8_t child_count,
                                const uint32_t *child_ids, void *ud);
-typedef void (*face_prop_fn)(uint16_t surface_id, uint32_t node_id,
+typedef void (*face_prop_fn)(uint16_t session_id, uint16_t surface_id, uint32_t node_id,
                              int32_t prop_key, uint8_t type,
                              const void *val, uint16_t val_len, void *ud);
-typedef void (*face_bind_fn)(uint16_t surface_id, uint32_t node_id,
+typedef void (*face_bind_fn)(uint16_t session_id, uint16_t surface_id, uint32_t node_id,
                              int32_t prop_key, uint8_t bind_type,
                              const char *var_name, void *ud);
-typedef void (*face_done_fn)(uint16_t surface_id, void *ud);
-typedef void (*face_var_fn)(uint16_t surface_id, uint32_t node_id,
+typedef void (*face_done_fn)(uint16_t session_id, uint16_t surface_id, void *ud);
+typedef void (*face_var_fn)(uint16_t session_id, uint16_t surface_id, uint32_t node_id,
                             int32_t prop_key, uint8_t type,
                             const void *val, uint16_t val_len, void *ud);
-typedef void (*face_signal_fn)(uint16_t surface_id, const char *name,
+typedef void (*face_signal_fn)(uint16_t session_id, uint16_t surface_id, const char *name,
                                uint8_t type, const void *val,
                                uint16_t val_len, void *ud);
 typedef void (*face_log_fn)(int level, const char *msg, void *ud);
-typedef void (*face_config_fn)(uint16_t surface_id, uint8_t dialect,
+typedef void (*face_config_fn)(uint16_t session_id, uint16_t surface_id, uint8_t dialect,
                                const char *content, uint32_t len, void *ud);
-typedef void (*face_close_fn)(uint16_t surface_id, void *ud);
+typedef void (*face_close_fn)(uint16_t session_id, uint16_t surface_id, void *ud);
 /* Phase 4: Reopen Prompt — app countermanded close with Because text. */
-typedef void (*face_prompt_reopen_fn)(uint16_t surface_id, uint8_t reason,
+typedef void (*face_prompt_reopen_fn)(uint16_t session_id, uint16_t surface_id, uint8_t reason,
                                       uint32_t remaining, const char *text,
                                       void *ud);
 /* Phase 5: hide for replace (reload/swap) — do not destroy, do not send CLOSE. */
-typedef void (*face_hide_fn)(uint16_t surface_id, uint8_t reason, void *ud);
-typedef void (*face_capture_fn)(uint16_t surface_id, void *ud);
+typedef void (*face_hide_fn)(uint16_t session_id, uint16_t surface_id, uint8_t reason, void *ud);
+typedef void (*face_capture_fn)(uint16_t session_id, uint16_t surface_id, void *ud);
 
 /* --- Connection --- */
 FACADE_API facade_face_conn_t *facade_face_connect(const char *facaded_uri, uint32_t session_id);
@@ -48,14 +52,14 @@ FACADE_API int                 facade_face_fd(const facade_face_conn_t *f);
 
 /* --- Lifecycle --- */
 FACADE_API int facade_face_hello(facade_face_conn_t *f, const char *listen_uri);
-FACADE_API int facade_face_ready(facade_face_conn_t *f, uint16_t surface_id);
-FACADE_API int facade_face_close(facade_face_conn_t *f, uint16_t surface_id);
+FACADE_API int facade_face_ready(facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id);
+FACADE_API int facade_face_close(facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id);
 /* Same as facade_face_close with an explicit REASON_* (wire: u8 reason). */
-FACADE_API int facade_face_close_with_reason(facade_face_conn_t *f, uint16_t surface_id,
+FACADE_API int facade_face_close_with_reason(facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id,
                                              uint8_t reason);
 /* Reopen Prompt results (Phase 4). */
-FACADE_API int facade_face_reopen_ok(facade_face_conn_t *f, uint16_t surface_id);
-FACADE_API int facade_face_force_close(facade_face_conn_t *f, uint16_t surface_id);
+FACADE_API int facade_face_reopen_ok(facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id);
+FACADE_API int facade_face_force_close(facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id);
 
 /* --- Capabilities --- */
 FACADE_API int facade_face_set_capabilities(facade_face_conn_t *f,
@@ -70,8 +74,8 @@ FACADE_API int facade_face_set_style_dialects(facade_face_conn_t *f,
                                    const uint8_t *dialects, uint8_t count);
 
 /* --- Surface info --- */
-FACADE_API void *facade_face_surface_data(const facade_face_conn_t *f, uint16_t surface_id);
-FACADE_API int   facade_face_surface_active(const facade_face_conn_t *f, uint16_t surface_id);
+FACADE_API void *facade_face_surface_data(const facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id);
+FACADE_API int   facade_face_surface_active(const facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id);
 
 /* --- Callbacks --- */
 FACADE_API int facade_face_on_widget(facade_face_conn_t *f, face_widget_fn fn, void *ud);
@@ -87,7 +91,7 @@ FACADE_API int facade_face_on_prompt_reopen(facade_face_conn_t *f,
                                             face_prompt_reopen_fn fn, void *ud);
 FACADE_API int facade_face_on_hide(facade_face_conn_t *f, face_hide_fn fn, void *ud);
 FACADE_API int facade_face_on_close_ack(facade_face_conn_t *f,
-                                         void (*fn)(uint16_t surface_id, void *ud), void *ud);
+                                         void (*fn)(uint16_t session_id, uint16_t surface_id, void *ud), void *ud);
 FACADE_API int facade_face_on_capture(facade_face_conn_t *f, face_capture_fn fn, void *ud);
 
 /* --- Stylesheet parser (default facade-kv format) --- */
@@ -101,28 +105,28 @@ FACADE_API int                  facade_stylesheet_font_size(const facade_stylesh
 FACADE_API uint32_t             facade_stylesheet_color(const facade_stylesheet_t *s, const char *key, uint32_t def);
 
 /* --- Send --- */
-FACADE_API int facade_face_send_var(facade_face_conn_t *f, uint16_t surface_id,
+FACADE_API int facade_face_send_var(facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id,
                          const char *name, uint8_t type, const void *val);
-FACADE_API int facade_face_send_signal(facade_face_conn_t *f, uint16_t surface_id,
+FACADE_API int facade_face_send_signal(facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id,
                             const char *name, uint8_t type, const void *val);
 
-FACADE_API int facade_face_send_var_string(facade_face_conn_t *f, uint16_t surface_id,
+FACADE_API int facade_face_send_var_string(facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id,
                                 const char *name, const char *val);
-FACADE_API int facade_face_send_var_int(facade_face_conn_t *f, uint16_t surface_id,
+FACADE_API int facade_face_send_var_int(facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id,
                              const char *name, int32_t val);
-FACADE_API int facade_face_send_var_float(facade_face_conn_t *f, uint16_t surface_id,
+FACADE_API int facade_face_send_var_float(facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id,
                                const char *name, double val);
-FACADE_API int facade_face_send_var_bool(facade_face_conn_t *f, uint16_t surface_id,
+FACADE_API int facade_face_send_var_bool(facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id,
                               const char *name, int val);
-FACADE_API int facade_face_send_signal_string(facade_face_conn_t *f, uint16_t surface_id,
+FACADE_API int facade_face_send_signal_string(facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id,
                                    const char *name, const char *val);
-FACADE_API int facade_face_send_signal_int(facade_face_conn_t *f, uint16_t surface_id,
+FACADE_API int facade_face_send_signal_int(facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id,
                                 const char *name, int32_t val);
-FACADE_API int facade_face_send_signal_none(facade_face_conn_t *f, uint16_t surface_id,
+FACADE_API int facade_face_send_signal_none(facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id,
                                  const char *name);
 
 /* --- Capture --- */
-FACADE_API int facade_face_send_capture_image(facade_face_conn_t *f, uint16_t surface_id,
+FACADE_API int facade_face_send_capture_image(facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id,
                                    const uint8_t *png, uint32_t png_len);
 
 /* --- App connections --- */
@@ -146,8 +150,8 @@ FACADE_API int facade_face_wait_for_tree(facade_face_conn_t *f, int timeout_ms);
 
 /* --- Binding introspection --- */
 typedef struct face_binding face_binding_t;
-FACADE_API uint32_t        face_binding_count(const facade_face_conn_t *f, uint16_t surface_id);
-FACADE_API struct face_binding *face_binding_at(const facade_face_conn_t *f, uint16_t surface_id, uint32_t idx);
+FACADE_API uint32_t        face_binding_count(const facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id);
+FACADE_API struct face_binding *face_binding_at(const facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id, uint32_t idx);
 FACADE_API const char     *face_binding_var_name(const face_binding_t *b);
 FACADE_API uint32_t        face_binding_node_id(const face_binding_t *b);
 FACADE_API int32_t         face_binding_prop_key(const face_binding_t *b);

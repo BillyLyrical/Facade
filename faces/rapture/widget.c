@@ -74,6 +74,7 @@ static Clay_Color parse_colour(const char *s, Clay_Color def) {
 
 static RaptureTree *g_tree;
 static facade_face_conn_t *g_face;
+static uint16_t g_session_id;
 static uint16_t g_surface_id;
 static RenderFn g_table[WIDGET_MARKDOWN + 1];
 
@@ -94,7 +95,7 @@ void render_children(RaptureWidget *w) {
 static void send_signal(RaptureWidget *w, int32_t prop) {
 	const char *sig = rapture_get_str(w, prop, NULL);
 	if (sig && g_face && g_surface_id)
-		facade_face_send_signal_string(g_face, g_surface_id, sig, NULL);
+		facade_face_send_signal_string(g_face, g_session_id, g_surface_id, sig, NULL);
 }
 
 /* --- Widget render functions --- */
@@ -695,7 +696,8 @@ void render_set_tree(RaptureTree *tree) {
 		g_table[i] = render_table_default[i];
 }
 
-void render_set_face(facade_face_conn_t *face, uint16_t surface_id) {
+void render_set_face(facade_face_conn_t *face, uint16_t session_id, uint16_t surface_id) {
+	g_session_id = session_id;
 	g_face = face;
 	g_surface_id = surface_id;
 }
@@ -790,7 +792,7 @@ int render_init(RaptureWidget *root, facade_face_conn_t *face) {
 	return 0;
 }
 
-void render_loop(RaptureTree *tree, facade_face_conn_t *face, uint16_t surface_id) {
+void render_loop(RaptureTree *tree, facade_face_conn_t *face, uint16_t session_id, uint16_t surface_id) {
 	g_face = face;
 	g_surface_id = surface_id;
 	apply_stylesheet();
@@ -822,17 +824,17 @@ void render_loop(RaptureTree *tree, facade_face_conn_t *face, uint16_t surface_i
 			UnloadImage(img);
 			if (png && png_len > 0) {
 				log_info("rapture: surface %u captured %d bytes PNG", cap_sid, png_len);
-				facade_face_send_capture_image(g_face, cap_sid, png, (uint32_t)png_len);
+				facade_face_send_capture_image(g_face, g_session_id, cap_sid, png, (uint32_t)png_len);
 				MemFree(png);
 			} else {
 				log_warn("rapture: capture PNG encode failed for surface %u", cap_sid);
-				facade_face_send_capture_image(g_face, cap_sid, NULL, 0);
+				facade_face_send_capture_image(g_face, g_session_id, cap_sid, NULL, 0);
 			}
 		}
 	}
 
-	facade_face_send_signal_string(face, surface_id, "exit", NULL);
-	facade_face_close(face, surface_id);
+	facade_face_send_signal_string(face, g_session_id, surface_id, "exit", NULL);
+	facade_face_close(face, g_session_id, surface_id);
 	log_info("rapture: waiting for close ACK...");
 
 	/* Wait for ACK with timeout */

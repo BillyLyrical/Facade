@@ -208,6 +208,11 @@ functions (`facade_bind_send_var_string`) that routed to a hidden
 added a second window would silently lose var updates on the new window.
 Always pass surface_id explicitly.
 
+**surface_id is local to your app/session.** It is the window index
+(1, 2, 3, …) from `OK_SURFACE` / `on_surface_ready`. It is **not** a
+system-wide id — another app’s “surface 1” is a different window. The
+broker routes by your connection (session) plus this local index.
+
 Variables update bound properties. When you push `var_int("count", 5)`,
 every widget with `Var[ bind("count") ]` updates its display. You do not
 know which widget, which renderer, which pixel. You do not need to.

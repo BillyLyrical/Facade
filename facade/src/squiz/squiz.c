@@ -656,9 +656,9 @@ int main(int argc, char **argv) {
 			i18n_map_free(&in.i18n);
 			i18n_map_init(&in.i18n);
 			i18n_load_lang(&in.i18n, i18n_lang);
-			/* Surface 1 is squiz's single window (next_surface_id starts at 1). */
-			if (facade_broker_reload_surface(broker, 1) != 0)
-				log_warn("SIGHUP: reload_surface(1) failed");
+			/* Preview is the only session; surface 1 is its single window. */
+			if (facade_broker_reload_surface(broker, 1, 1) != 0)
+				log_warn("SIGHUP: reload_surface(s1/1) failed");
 		}
 
 		if (deadline_ms >= 0) {

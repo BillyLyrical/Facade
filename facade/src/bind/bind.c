@@ -156,6 +156,7 @@ bind_surface_t *bind_surface_add(facade_bind_t *b, uint16_t surface_id,
 
 	bind_surface_t *s = &b->surfaces[b->surface_count++];
 	memset(s, 0, sizeof(*s));
+	s->session_id = b ? (uint16_t)b->session_id : 0;
 	s->surface_id = surface_id;
 	s->face_conn = face_conn;
 	return s;
@@ -232,7 +233,7 @@ void bind_var_cache_replay(bind_surface_t *s) {
 			if (bind_append_value(&extra, &extra_len, e->type, e->val) < 0) { free(extra); continue; }
 		}
 		uint32_t msg_len = 0;
-		uint8_t *msg = bind_build_msg(CMD_FACE_VAR, 0, (uint8_t)s->surface_id, extra, extra_len, &msg_len);
+		uint8_t *msg = bind_build_msg(CMD_FACE_VAR, s->session_id, (uint8_t)s->surface_id, extra, extra_len, &msg_len);
 		free(extra);
 		if (!msg) continue;
 		ipc_client_send(s->face_conn, msg, msg_len);
@@ -375,7 +376,7 @@ int facade_bind_close_surface(facade_bind_t *b, uint16_t surface_id) {
 	if (!b || !b->conn) return FACADE_BIND_ERR_CONN;
 
 	uint32_t msg_len = 0;
-	uint8_t *msg = bind_build_msg(CMD_CLOSE, 0, (uint8_t)surface_id, NULL, 0, &msg_len);
+	uint8_t *msg = bind_build_msg(CMD_CLOSE, b->session_id, (uint8_t)surface_id, NULL, 0, &msg_len);
 	if (!msg) return FACADE_BIND_ERR_NOMEM;
 
 	log_info("bind: sending CLOSE_SURFACE %u (msg_len=%u)", surface_id, msg_len);
@@ -410,7 +411,7 @@ int facade_bind_reopen_surface(facade_bind_t *b, uint16_t surface_id,
 	memcpy(extra + 2, text, tlen);
 
 	uint32_t msg_len = 0;
-	uint8_t *msg = bind_build_msg(CMD_REOPEN_REQUEST, 0, (uint8_t)surface_id,
+	uint8_t *msg = bind_build_msg(CMD_REOPEN_REQUEST, b->session_id, (uint8_t)surface_id,
 	                             extra, (uint16_t)(2 + tlen), &msg_len);
 	if (!msg) return FACADE_BIND_ERR_NOMEM;
 
@@ -577,7 +578,7 @@ int bind_send_to_surface(facade_bind_t *b, uint16_t surface_id,
 	}
 
 	uint32_t msg_len = 0;
-	uint8_t *msg = bind_build_msg(cmd, 0, (uint8_t)surface_id, extra, extra_len, &msg_len);
+	uint8_t *msg = bind_build_msg(cmd, b->session_id, (uint8_t)surface_id, extra, extra_len, &msg_len);
 	free(extra);
 	if (!msg) return FACADE_BIND_ERR_NOMEM;
 
@@ -709,7 +710,7 @@ int facade_bind_capture_surface(facade_bind_t *b, uint16_t surface_id) {
 	if (!s || !s->face_conn) return FACADE_BIND_ERR_CONN;
 
 	uint32_t msg_len = 0;
-	uint8_t *msg = bind_build_msg(CMD_CAPTURE_REQUEST, 0, (uint8_t)surface_id,
+	uint8_t *msg = bind_build_msg(CMD_CAPTURE_REQUEST, b->session_id, (uint8_t)surface_id,
 	                             NULL, 0, &msg_len);
 	if (!msg) return FACADE_BIND_ERR_NOMEM;
 

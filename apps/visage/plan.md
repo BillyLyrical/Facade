@@ -1,56 +1,67 @@
 # visage
 
-Facaded Face explorer: set the face for an app (or all apps) on the fly.
+Facaded Face explorer: try faces on a live app, then commit the choice
+to the registry.
 
 ## What it does
 
-Sends `CMD_SWITCH_FACE` to facaded so a live session can change renderer
-(veneer / rapture / dandy / cockpit) without restarting the app. facaded
-runs the REPLACE path (`switch_face_type` → spawn target face → hide old →
-send tree → OK_SURFACE with `REASON_FACE_SWAP`).
+Two separate moves:
 
-Also queries `CMD_STATE_SESSIONS` (admin) and shows live running apps as
-`name[identity] ×n` (`*` = admin) in the `sessions` var — on surface
-ready, Refresh click, and every ~2s while the poll loop runs.
+| Action | Wire | Effect |
+|--------|------|--------|
+| **Try (hot-swap)** | `CMD_SWITCH_FACE(face, app_filter)` | Live renderer swap for that app only; no DB write |
+| **Commit to registry** | `CMD_REGISTER_LOGIC(logic, bp, face, …)` | Writes `logic_registrations.face_id` — used on next REGISTER |
 
-### Future
+Lists:
 
-- Target any selected session (or empty filter = all apps), not just demo
-  target `countdown`
-- Write face prefs to the user DB
+- **Running apps** — `CMD_STATE_SESSIONS` (deduped HELLO names)
+- **Registered faces** — `CMD_STATE_FACES` (ids from the `faces` table)
+- **Registry label** — `CMD_STATE_LOGICS` + `CMD_STATE_BLUEPRINTS` for bp lookup
+
+ComboBox `onchange` sends an index on veneer; visage resolves it against
+the parallel arrays (bare names also accepted).
+
+## Flow
+
+1. Start target app (e.g. countdown) + visage  
+2. Pick **app** + **face** → **Try** — window swaps, app keeps running  
+3. Try others until happy  
+4. **Commit to registry** — next launch uses that face via `resolve_app_face`  
+5. Refresh keeps lists live (~2.5s for sessions/faces)
 
 ## Why admin
 
-`CMD_SWITCH_FACE` and `CMD_STATE_SESSIONS` are admin-only in `admin_cmd.c`.
-The app HELLOs as `visage` with `is_admin=1` and must be listed in
-`~/.facade/config` → `[prefs] admin = …`.
+`CMD_SWITCH_FACE`, `CMD_STATE_*`, `CMD_REGISTER_LOGIC` are admin-only.
+HELLO as `visage` with `is_admin=1`; list in `~/.facade/config`
+`[prefs] admin = …`.
 
 ## Files
 
-- `main.c` — connect, admin HELLO, register, face signals, session list
-- `visage.face` — 4 face buttons + sessions list + status
+- `main.c` — lists, try/commit, STATE parsers  
+- `visage.face` — two combos + Try/Commit/Refresh  
 - `Makefile` — `make install` → `~/bin/` + `~/.facade/apps/{identity}/`
 
 ## Signals
 
 | Signal | Action |
 |--------|--------|
-| `face_veneer` | switch face → veneer |
-| `face_rapture` | switch face → rapture |
-| `face_dandy` | switch face → dandy |
-| `face_cockpit` | switch face → cockpit |
-| `refresh_sessions` | re-query STATE_SESSIONS |
+| `app_pick` | select app (index or name) |
+| `face_pick` | select face (index or name) |
+| `try_face` | targeted hot-swap |
+| `commit_face` | write face to `logic_registrations` |
+| `refresh` | re-query sessions/faces/logics/blueprints |
 
 ## Build / install
 
 ```bash
 make -C apps/visage install
-# add to ~/.facade/config: admin = groucho, fonzie, visage
+# config: admin = groucho, fonzie, visage
 ```
 
 ## Demo
 
-1. Start countdown (any face)
-2. Start visage
-3. Click Rapture / Cockpit / … — countdown’s window swaps renderer live
-4. Session list shows running apps (auto-refresh + Refresh button)
+1. `countdown` + `visage`
+2. App=countdown, Face=rapture → Try — countdown window becomes rapture
+3. Face=cockpit → Try — swaps again
+4. Commit — status `saved: countdown → cockpit`
+5. Restart countdown — opens on cockpit (registry), not the old default

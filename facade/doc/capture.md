@@ -135,5 +135,7 @@ existing relay infrastructure.
   app's responsibility.
 - **No rect/region**: first version captures the full window. Cropping
   is the app's job. Can add `CMD_CAPTURE_RECT` later if needed.
-- **surface_id in header**: facaded knows which face owns the surface,
+- **surface_id in header**: session-local window index (pair with
+  `session` in the header — not a global id). Facaded knows which face
+  currently renders that `(session, surface)`,
   no need for the request to name the face explicitly.

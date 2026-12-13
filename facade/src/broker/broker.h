@@ -180,6 +180,12 @@ FACADE_API int facade_broker_face_fd(const facade_broker_t *b);
 /* Spec year this binary was built against (FACADE_BROKER_SPEC_YEAR). */
 FACADE_API unsigned facade_broker_spec_year(void);
 
+/* Open/close the mechanism-side log (libipc copy inside the .so) on the
+ * same path as the host log, so session/REGISTER lines are not dropped. */
+FACADE_API void facade_broker_log_open(const char *path);
+FACADE_API void facade_broker_log_close(void);
+FACADE_API void facade_broker_log_set_session(unsigned session_id);
+
 /*
  * Host support — for policy callbacks (on_admin and friends) that must
  * answer on the wire or drive mechanism actions. All safe to call from
@@ -201,8 +207,10 @@ FACADE_API int facade_broker_switch_face(facade_broker_t *b,
                                          const char *face_type,
                                          const char *app_filter);
 FACADE_API int facade_broker_reload_surface(facade_broker_t *b,
+                                            uint32_t session_id,
                                             uint32_t surface_id);
 FACADE_API int facade_broker_close_surface(facade_broker_t *b,
+                                           uint32_t session_id,
                                            uint32_t surface_id,
                                            uint8_t reason);
 FACADE_API int facade_broker_declare_vars(facade_broker_t *b, int handle,

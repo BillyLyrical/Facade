@@ -39,12 +39,18 @@ The library manages two IPC connections:
 
 ```c
 facade_face_conn_t *facade_face_connect(const char *facaded_uri, uint32_t session_id);
+/* One face process serves MANY sessions' windows. `session_id` is the
+ * spawning session only. Per-window state is keyed (session, surface). */
 void                facade_face_disconnect(facade_face_conn_t *f);
 int                 facade_face_fd(const facade_face_conn_t *f);
 ```
 
 - `facaded_uri`: URI of facaded's FACE socket
-- `session_id`: Session ID from INIT message
+- `session_id`: Session that spawned this face process (bookkeeping only).
+  **Not** the identity of later windows: a shared face is reused across
+  sessions (`FACE_REUSE`). Every surface is named `(session, surface)` —
+  see “Surface identity” in `actual_command_flow.md`. Do not key face
+  state by `surface_id` alone.
 - Returns `NULL` on failure
 
 ### Lifecycle
@@ -53,6 +59,8 @@ int                 facade_face_fd(const facade_face_conn_t *f);
 int facade_face_hello(facade_face_conn_t *f, const char *listen_uri);
 int facade_face_ready(facade_face_conn_t *f, uint16_t surface_id);
 int facade_face_close(facade_face_conn_t *f, uint16_t surface_id);
+/* surface_id is the SESSION-LOCAL window index. Pair it with the
+ * session id from the NEW_SURFACE / callback context. */
 ```
 
 - `facade_face_hello()`: Start listening for app connections on `listen_uri`

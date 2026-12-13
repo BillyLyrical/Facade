@@ -6,15 +6,21 @@
 /*
  * Compile-time control:
  *   FACADE_LOG_LEVEL  0=off 1=error 2=warn 3=info 4=debug 5=trace
- *   FACADE_LOG_COLOR  1=ANSI colors (default), 0=plain
+ *   FACADE_LOG_COLOR  1=ANSI colors (stderr only), 0=plain
  *   FACADE_LOG_FILE   define to log to file only (no stderr)
  *   FACADE_LOG_TESTING  define for tests: log_init(NULL) → tests/tmp/facade.log
  *                       facade/src tests live in facade/tests/
  *                       apps/faces/tests live in tests/ (repo root)
  *                       All test logs go to tests/tmp/
- *   FACADE_LOG_TIME   1=prepend microsecond timestamps
  *   FACADE_LOG_IPC    1=enable log_ipc() messages (send/recv/drain)
  *   FACADE_LOG_OPS    1=enable log_ops() messages (opcode emit/parse)
+ *
+ * Line format (always):
+ *   2026-12-13T16:39:01.123 INF [pid] file:line: msg
+ *   2026-12-13T16:39:01.123 INF [pid s2] file:line: msg   (after log_set_session)
+ * Timestamp is wall-clock local time, millisecond precision — needed to
+ * order events across per-process log files. pid distinguishes restarts
+ * when a log file is appended. session is the facaded session id.
  */
 
 #ifndef FACADE_LOG_LEVEL
@@ -23,10 +29,6 @@
 
 #ifndef FACADE_LOG_COLOR
 #define FACADE_LOG_COLOR 1
-#endif
-
-#ifndef FACADE_LOG_TIME
-#define FACADE_LOG_TIME 0
 #endif
 
 #ifndef FACADE_LOG_IPC
@@ -56,6 +58,9 @@ extern int facade_log_stderr;
 void facade_log_write(int level, const char *file, int line,
                       const char *fmt, ...);
 
+/* Prefix later lines with the facaded session id. 0 clears it. */
+void facade_log_set_session(unsigned session_id);
+
 #ifdef FACADE_LOG_FILE
 void facade_log_open(const char *path);
 void facade_log_close(void);
@@ -69,7 +74,12 @@ void facade_log_close(void);
 #define log_init(path) facade_log_open(path)
 #endif
 #define log_close()    facade_log_close()
+#else
+#define log_init(path) ((void)(path))
+#define log_close()    ((void)0)
 #endif
+
+#define log_set_session(id) facade_log_set_session(id)
 
 /* --- Public macros --- */
 

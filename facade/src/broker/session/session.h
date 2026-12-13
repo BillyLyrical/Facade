@@ -11,7 +11,8 @@ void              session_free(facade_session_t *s);
 
 /* Surface management */
 facade_surface_t *surface_alloc(facade_session_t *s);
-facade_surface_t *surface_find_by_id(facaded_t *m, uint32_t surface_id);
+/* Topology A: surface ids are session-local. Find by (session, surface). */
+facade_surface_t *surface_find(facaded_t *m, uint32_t session_id, uint32_t surface_id);
 facade_surface_t *surface_find_by_session(facade_session_t *s, uint32_t surface_id);
 void              surface_free(facade_surface_t *surf);
 
@@ -35,7 +36,7 @@ int facaded_handle_reopen_request(facaded_t *m, int handle,
                                    uint16_t surface_id,
                                    const uint8_t *payload, uint16_t len);
 int facaded_handle_reopen_result(facaded_t *m, int handle,
-                                  uint16_t surface_id,
+                                  uint32_t session_id, uint16_t surface_id,
                                   const uint8_t *payload, uint16_t len);
 int facaded_handle_disconnect(facaded_t *m, int handle);
 int facaded_handle_send_blueprint(facaded_t *m, int handle,
@@ -47,10 +48,11 @@ int facaded_handle_use_blueprint(facaded_t *m, int handle,
 int facaded_handle_face_hello(facaded_t *m, int handle,
                               const uint8_t *payload, uint16_t len);
 int facaded_handle_face_ready(facaded_t *m, int handle,
-                              uint32_t surface_id);
+                              uint32_t session_id, uint32_t surface_id);
 int facaded_handle_face_disconnect(facaded_t *m, int handle);
 int facaded_handle_face_close(facaded_t *m, int handle,
-                               uint16_t surface_id, uint8_t reason);
+                               uint32_t session_id, uint16_t surface_id,
+                               uint8_t reason);
 
 /* Face swap (face_swap.c)
  * app_filter: NULL/"" = every RUNNING surface; else only sessions whose
