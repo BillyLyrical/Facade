@@ -163,12 +163,15 @@ for each RUNNING surface (optional app_identity filter):
 ```
 for each RUNNING surface whose face_type != new_face_type:
     switch_face_type = strdup(new)
-    if new face not running:
-        spawn new face (temporarily sets face_type, then restores old)
-    else:
+    if new face has a live process (ref_count > 0):
         point surface at existing face; ref_count++; resolve_and_send_surface
+    else:
+        spawn new face process (face_find skips idle+kill_pending leftovers)
     old face: ref_count--; if 0 → kill_deadline = now + 20s
 ```
+
+- **One process per face type while it has users.** Idle faces pending kill are
+  torn-down session leftovers — never attach a new surface to them; spawn fresh.
 
 - **No hide-first / no HIDDEN_REPLACING.** New tree is sent to the new face
   while the old face may still show the old window until its 20s kill.

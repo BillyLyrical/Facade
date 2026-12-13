@@ -7,6 +7,8 @@
 
 #define FONT_BODY 0
 
+#define RAPTURE_MAX_OS_WINDOWS 8
+
 typedef void (*RenderFn)(RaptureWidget *w);
 
 void render_children(RaptureWidget *w);
@@ -18,5 +20,11 @@ void render_loop(RaptureTree *tree, facade_face_conn_t *face, uint16_t session_i
 void render_hide(void);
 void render_show(void);
 void render_apply_stylesheet(uint8_t dialect, const char *content, uint32_t len);
+
+/* Per-window input snapshot for widget code. Raylib only tracks the primary
+ * OS window; secondaries are GLFW windows. Set before each window's layout. */
+int  render_input_down(void);
+int  render_input_pressed(void);
+void render_input_hand(void);
 
 #endif

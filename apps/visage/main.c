@@ -132,9 +132,13 @@ static void handle_state_sessions(const uint8_t *payload, uint16_t len) {
 	memcpy(g_apps, names, sizeof(names[0]) * (size_t)n);
 	g_app_count = n;
 
+	static char last_app_opts[1024];
 	char opts[1024];
 	join_list(opts, sizeof(opts), g_apps, g_app_count, ",");
-	set_var("app_options", opts);
+	if (strcmp(opts, last_app_opts) != 0) {
+		set_var("app_options", opts);
+		snprintf(last_app_opts, sizeof(last_app_opts), "%s", opts);
+	}
 
 	char disp[1024];
 	if (g_app_count == 0)
@@ -143,12 +147,16 @@ static void handle_state_sessions(const uint8_t *payload, uint16_t len) {
 		join_list(disp, sizeof(disp), g_apps, g_app_count, " · ");
 	set_var("apps", disp);
 
-	/* Keep selection valid. */
+	/* Keep selection valid; default to first entry when nothing picked yet. */
 	if (g_selected_app[0]) {
 		int ok = 0;
 		for (int i = 0; i < g_app_count; i++)
 			if (strcmp(g_apps[i], g_selected_app) == 0) { ok = 1; break; }
 		if (!ok) g_selected_app[0] = '\0';
+	}
+	if (!g_selected_app[0] && g_app_count > 0) {
+		snprintf(g_selected_app, sizeof(g_selected_app), "%s", g_apps[0]);
+		set_var("app_pick_label", g_selected_app);
 	}
 	log_info("visage: apps: %s", disp);
 }
@@ -175,9 +183,15 @@ static void handle_state_faces(const uint8_t *payload, uint16_t len) {
 	}
 	g_face_count = n;
 
+	/* Only push options when the list actually changes — veneer rebuilds
+	 * the combo on every set_var, which used to snap selection to 0. */
+	static char last_face_opts[512];
 	char opts[512];
 	join_list(opts, sizeof(opts), g_faces, g_face_count, ",");
-	set_var("face_options", opts);
+	if (strcmp(opts, last_face_opts) != 0) {
+		set_var("face_options", opts);
+		snprintf(last_face_opts, sizeof(last_face_opts), "%s", opts);
+	}
 
 	char disp[512];
 	if (g_face_count == 0)
@@ -192,7 +206,12 @@ static void handle_state_faces(const uint8_t *payload, uint16_t len) {
 			if (strcmp(g_faces[i], g_selected_face) == 0) { ok = 1; break; }
 		if (!ok) g_selected_face[0] = '\0';
 	}
-	log_info("visage: faces: %s", disp);
+	if (!g_selected_face[0] && g_face_count > 0) {
+		snprintf(g_selected_face, sizeof(g_selected_face), "%s", g_faces[0]);
+		set_var("face_pick_label", g_selected_face);
+	}
+	log_info("visage: faces: %s (sel=%s)", disp,
+	         g_selected_face[0] ? g_selected_face : "-");
 }
 
 /* STATE_LOGICS: str logic, str bp, str face, u8 auto_launch */
@@ -286,6 +305,8 @@ static void do_try(void) {
 	char buf[160];
 	if (!g_selected_face[0]) { status("Select a face first"); return; }
 	if (!g_selected_app[0]) { status("Select an app first"); return; }
+	log_info("visage: do_try app=%s face=%s",
+	         g_selected_app, g_selected_face);
 
 	int rc = facade_bind_cmd_switch_face(bind, g_selected_face, g_selected_app);
 	if (rc == 0)

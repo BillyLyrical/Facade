@@ -165,6 +165,9 @@ static void on_spin_changed(GtkSpinButton *spin, gpointer data) {
 
 static void on_combo_changed(GtkComboBox *combo, gpointer data) {
 	VeneerCtx *ctx = data;
+	/* Programmatic OPTIONS rebuild sets active index without notifying. */
+	if (g_object_get_data(G_OBJECT(combo), "veneer-suppress-onchange"))
+		return;
 	const char *sig = g_object_get_data(G_OBJECT(combo), "veneer-onchange");
 	if (sig && ctx->face && ctx->surface_id) {
 		gint idx = gtk_combo_box_get_active(combo);

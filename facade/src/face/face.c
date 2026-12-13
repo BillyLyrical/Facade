@@ -633,13 +633,20 @@ int facade_face_wait_for_tree(facade_face_conn_t *f, int timeout_ms) {
 	return 0;
 }
 
-/* --- Binding introspection --- */
+/* --- Binding introspection ---
+ * API still takes surface_id: count/at return only that surface's rows
+ * from the session-scoped registry. */
 
 uint32_t face_binding_count(const facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id) {
 	if (!f) return 0;
 	pthread_mutex_lock((pthread_mutex_t *)&f->recv_lock);
-	face_surface_t *s = face_surface_lookup((facade_face_conn_t *)f, session_id, surface_id);
-	uint32_t count = s ? s->binding_count : 0;
+	face_bind_session_t *bs = face_bind_session_lookup((facade_face_conn_t *)f, session_id);
+	uint32_t count = 0;
+	if (bs) {
+		for (uint32_t i = 0; i < bs->binding_count; i++)
+			if (bs->bindings[i].surface_id == surface_id)
+				count++;
+	}
 	pthread_mutex_unlock((pthread_mutex_t *)&f->recv_lock);
 	return count;
 }
@@ -647,8 +654,16 @@ uint32_t face_binding_count(const facade_face_conn_t *f, uint16_t session_id, ui
 face_binding_t *face_binding_at(const facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id, uint32_t idx) {
 	if (!f) return NULL;
 	pthread_mutex_lock((pthread_mutex_t *)&f->recv_lock);
-	face_surface_t *s = face_surface_lookup((facade_face_conn_t *)f, session_id, surface_id);
-	face_binding_t *b = (s && idx < s->binding_count) ? &s->bindings[idx] : NULL;
+	face_bind_session_t *bs = face_bind_session_lookup((facade_face_conn_t *)f, session_id);
+	face_binding_t *b = NULL;
+	if (bs) {
+		uint32_t seen = 0;
+		for (uint32_t i = 0; i < bs->binding_count; i++) {
+			if (bs->bindings[i].surface_id != surface_id) continue;
+			if (seen == idx) { b = &bs->bindings[i]; break; }
+			seen++;
+		}
+	}
 	pthread_mutex_unlock((pthread_mutex_t *)&f->recv_lock);
 	return b;
 }

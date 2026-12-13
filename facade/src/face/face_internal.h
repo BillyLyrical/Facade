@@ -16,6 +16,7 @@
 #define FACE_MAX_BINDINGS 256
 #define FACE_VAR_HASH_SIZE 128
 #define FACE_SURFACE_HASH_SIZE 64
+#define FACE_MAX_BIND_SESSIONS 32
 
 /* --- Face state machine --- */
 
@@ -41,6 +42,8 @@ enum {
 
 struct face_binding {
 	char     var_name[64];
+	uint32_t session_id;    /* session that owns this binding */
+	uint32_t surface_id;    /* surface whose tree holds the node */
 	uint32_t node_id;
 	int32_t  prop_key;
 	uint8_t  val_type;
@@ -49,17 +52,26 @@ struct face_binding {
 	char     default_str[64];
 };
 
+/* Var bindings live on the session, not the surface: one var name can
+ * fan out to every node in the session (multi-window blueprints bind
+ * the same var on several widgets). Surface close only drops that
+ * surface's rows; session close drops the whole block. */
+typedef struct face_bind_session {
+	uint32_t session_id;
+	int      active;
+	struct face_binding bindings[FACE_MAX_BINDINGS];
+	uint32_t binding_count;
+	uint32_t var_hash_head[FACE_VAR_HASH_SIZE];
+	uint32_t var_hash_next[FACE_MAX_BINDINGS];
+	struct face_bind_session *hash_next;
+} face_bind_session_t;
+
 typedef struct face_surface {
 	uint32_t session_id;   /* Topology A: pair key */
 	uint32_t surface_id;   /* session-local window index */
 
 	void    *user_data;
 	int      active;
-
-	struct face_binding bindings[FACE_MAX_BINDINGS];
-	uint32_t binding_count;
-	uint32_t var_hash_head[FACE_VAR_HASH_SIZE];
-	uint32_t var_hash_next[FACE_MAX_BINDINGS];
 
 	uint32_t next_node_id;
 	struct face_surface *hash_next;
@@ -95,6 +107,10 @@ struct facade_face_client {
 	uint32_t surface_count;
 	face_surface_t *surface_hash[FACE_SURFACE_HASH_SIZE];
 
+	/* Session-scoped var bindings (see face_bind_session_t) */
+	face_bind_session_t bind_sessions[FACE_MAX_BIND_SESSIONS];
+	face_bind_session_t *bind_session_hash[FACE_SURFACE_HASH_SIZE];
+
 	face_widget_fn on_widget;   void *widget_ud;
 	face_prop_fn   on_prop;     void *prop_ud;
 	face_bind_fn   on_bind;     void *bind_ud;
@@ -122,9 +138,16 @@ uint16_t unpack_u16(const uint8_t *buf);
 uint32_t        surface_hash_fn(uint32_t session_id, uint32_t surface_id);
 face_surface_t *face_surface_lookup(facade_face_conn_t *f, uint32_t session_id, uint32_t surface_id);
 
-/* Var hash */
-uint32_t var_hash_fn(const char *name);
-void     face_var_hash_insert(face_surface_t *s, uint32_t binding_idx);
+/* Session binding hash */
+uint32_t            var_hash_fn(const char *name);
+face_bind_session_t *face_bind_session_lookup(facade_face_conn_t *f, uint32_t session_id);
+face_bind_session_t *face_bind_session_ensure(facade_face_conn_t *f, uint32_t session_id);
+void                face_bind_clear_surface(facade_face_conn_t *f, uint32_t session_id, uint32_t surface_id);
+void                face_bind_clear_session(facade_face_conn_t *f, uint32_t session_id);
+/* Fan out one var value to every binding of that name in the session. */
+void                face_bind_dispatch_var(facade_face_conn_t *f, uint32_t session_id,
+                                           const char *name, uint8_t val_type,
+                                           const void *val, uint16_t val_len);
 
 /* Tree parser (face_tree.c) */
 int face_parse_tree(facade_face_conn_t *f, uint32_t session_id, uint32_t surface_id,

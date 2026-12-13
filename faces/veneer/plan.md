@@ -212,8 +212,8 @@ If ROW/COL not specified, auto-place left-to-right, top-to-bottom.
 | MAX | gtk_spin_button_set_range / gtk_scale_set_range | Stepper, Slider |
 | VALUE | gtk_spin_button_set_value / gtk_scale_set_value | Stepper, Slider |
 | STEP | gtk_spin_button_set_increments | Stepper |
-| OPTIONS | gtk_combo_box_text_append_text | ComboBox |
-| SELECTED | gtk_combo_box_set_active | ComboBox |
+| OPTIONS | gtk_combo_box_text_append_text | ComboBox (preserve index; suppress onchange) |
+| SELECTED | gtk_combo_box_set_active | ComboBox (index) / Notebook (page) |
 | MARGIN | gtk_widget_set_margin_* | Universal |
 | EXPANDABLE | hexpand/vexpand on widget | Universal |
 | H_SCROLL | GtkScrolledWindow hscrollbar policy | ScrolledViewport |

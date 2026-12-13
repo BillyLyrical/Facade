@@ -99,10 +99,16 @@ int facade_spawn_face(facaded_t *m, facade_session_t *session,
 	free(face_path);
 	if (!argv) return -1;
 
-	/* Find or create face entry */
+	/* Find or create face entry. face_find skips idle+kill_pending —
+	 * a dying face must not absorb a new face_pid (orphan the old one). */
 	facade_face_t *f = face_find(m, face_type);
 	if (!f) {
 		f = face_alloc(m);
+		if (!f) {
+			free_argv(argv);
+			log_error("SPAWN: face_alloc failed");
+			return -1;
+		}
 		f->face_type = strdup(face_type);
 	}
 
