@@ -147,9 +147,17 @@ static int on_face_ready(void *ctx, uint8_t event)
 		reason = REASON_FACE_SWAP;
 	}
 
-	msg_buf_t msg = msg_begin(CMD_OK_SURFACE, 0, (uint8_t)surf->id);
+	msg_buf_t msg = msg_begin(CMD_OK_SURFACE,
+	                           (uint16_t)(surf->session ? surf->session->id : 0),
+	                           (uint8_t)surf->id);
 	msg_append_str(&msg, f->face_uri);
 	msg_append_u8(&msg, reason);
+	/* Mis-route probe: which session/surface/handle gets the OK? */
+	log_info("SM: OK_SURFACE s%u/%u → app_handle=%d app='%s' reason=%s",
+	         surf->session ? surf->session->id : 0, surf->id,
+	         surf->session->app_handle,
+	         surf->session->app_name ? surf->session->app_name : "?",
+	         reason_name(reason));
 	return msg_send(m->bind_srv, surf->session->app_handle, &msg);
 }
 

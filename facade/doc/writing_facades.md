@@ -106,8 +106,20 @@ on_done(surface_id)
 Widgets arrive top-down. Properties arrive interleaved with widgets.
 Use `on_done` to finalize (send `FACE_READY`).
 
-**All callbacks receive `surface_id`** — this identifies which surface
-the event is from. One face process can render multiple surfaces.
+**All callbacks receive `surface_id`** — the **session-local** window
+index. One face process renders **many sessions' surfaces** (the mature
+install is one face for most apps).
+
+**Always key face state by `(session, surface)`, never `surface` alone.**
+Session A’s window 1 and session B’s window 1 are different windows.
+A flat `surface_id` map will cross-wire them (empty lists, wrong app’s
+OK_SURFACE). u8 is the per-session index size, not a face-wide id.
+
+Your face must work in both production shapes: **one shared face** for a
+whole busy desktop (many sessions at once), and **one of many faces**
+(the user may run veneer + rapture + dandy + third-party concurrently).
+Either way the table key is `(session, surface)`. Face type is not part
+of the window id — the same pair can move to another face on switch.
 
 ### Dispatch Tables
 

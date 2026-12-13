@@ -24,6 +24,29 @@ discussed, defined and tested BEFORE the Year it applies to.
 Although the intial 2026, 2027 specs are running late, and that's ok.
 
 
+## Surface identity (Topology A) — normative
+
+This is a **protocol/architecture invariant** for all specs, faces, apps,
+and the broker. It is not a widget opcode.
+
+- A surface is **“window K of session S”**. `surface` is a **u8 local to
+  the session** (1..255 windows per app). There is **no global surface
+  id** and there must never be one.
+- A window is named by the pair **`(session:u16, surface:u8)`** (wire
+  header fields).
+- **Faces** (shared or one-of-many) key all per-window state by
+  `(session, surface)`, never `surface` alone.
+- **Face type is not part of window identity.** The same pair survives
+  `CMD_SWITCH_FACE` / hot-swap. Do not encode face id into a surface key.
+- Design for both: (1) one face on a busy desktop with many apps; (2) a
+  user with a **plethora of faces** running concurrently.
+- Opcodes (widgets & properties) remain append-only and year-versioned
+  as below. Surface *identity* is separate: it is the addressing model for
+  every surface-naming message (`NEW_SURFACE`, `FACE_READY`, `CLOSE`,
+  vars, signals, capture).
+
+See also `facade/doc/actual_command_flow.md` and `facade/src/com/wire.h`.
+
 ## Directory Layout
 
 ```

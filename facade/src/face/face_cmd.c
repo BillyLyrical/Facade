@@ -9,37 +9,42 @@
 
 /* --- Surface hash --- */
 
-uint32_t surface_hash_fn(uint32_t id) {
-	return id % FACE_SURFACE_HASH_SIZE;
+uint32_t surface_hash_fn(uint32_t session_id, uint32_t surface_id) {
+	/* Pair key (Topology A) — never hash surface_id alone. */
+	uint32_t h = session_id * 0x9e3779b9u + surface_id;
+	return h % FACE_SURFACE_HASH_SIZE;
 }
 
-face_surface_t *face_surface_lookup(facade_face_conn_t *f, uint32_t surface_id) {
-	uint32_t h = surface_hash_fn(surface_id);
+face_surface_t *face_surface_lookup(facade_face_conn_t *f, uint32_t session_id,
+                                    uint32_t surface_id) {
+	uint32_t h = surface_hash_fn(session_id, surface_id);
 	face_surface_t *s = f->surface_hash[h];
 	while (s) {
-		if (s->surface_id == surface_id && s->active)
+		if (s->session_id == session_id && s->surface_id == surface_id && s->active)
 			return s;
 		s = s->hash_next;
 	}
 	return NULL;
 }
 
-static face_surface_t *surface_alloc(facade_face_conn_t *f, uint32_t surface_id) {
+static face_surface_t *surface_alloc(facade_face_conn_t *f, uint32_t session_id,
+                                    uint32_t surface_id) {
 	if (f->surface_count >= FACE_MAX_SURFACES) return NULL;
-	if (face_surface_lookup(f, surface_id)) return NULL;
+	if (face_surface_lookup(f, session_id, surface_id)) return NULL;
 
 	face_surface_t *s = &f->surfaces[f->surface_count++];
 	memset(s, 0, sizeof(*s));
+	s->session_id = session_id;
 	s->surface_id = surface_id;
 	s->active = 1;
 	for (uint32_t i = 0; i < FACE_VAR_HASH_SIZE; i++)
 		s->var_hash_head[i] = UINT32_MAX;
 
-	uint32_t h = surface_hash_fn(surface_id);
+	uint32_t h = surface_hash_fn(session_id, surface_id);
 	s->hash_next = f->surface_hash[h];
 	f->surface_hash[h] = s;
 
-	log_debug("face: surface %u created", surface_id);
+	log_debug("face: surface s%u/%u created", session_id, surface_id);
 	return s;
 }
 
@@ -97,7 +102,7 @@ static int face_sm_on_disconnect(void *ctx, uint8_t event) {
 		/* Notify for all active surfaces */
 		for (uint32_t i = 0; i < f->surface_count; i++) {
 			if (f->surfaces[i].active)
-				f->on_close(f->surfaces[i].surface_id, f->close_ud);
+				f->on_close(f->surfaces[i].session_id, f->surfaces[i].surface_id, f->close_ud);
 		}
 	}
 	return 0;
@@ -163,11 +168,11 @@ const sm_transition_t face_sm_table[FACE_SM_STATE_COUNT][FACE_SM_EV_COUNT] = {
 };
 
 static void dispatch_surface(facade_face_conn_t *f, uint8_t cmd,
-                             uint32_t surface_id, const uint8_t *payload,
-                             uint16_t payload_len) {
+                             uint32_t session_id, uint32_t surface_id,
+                             const uint8_t *payload, uint16_t payload_len) {
 	switch (cmd) {
 	case CMD_NEW_SURFACE: {
-		log_info("face: NEW_SURFACE surface=%u payload_len=%u", surface_id, payload_len);
+		log_info("face: NEW_SURFACE s%u/%u payload_len=%u", session_id, surface_id, payload_len);
 		if (payload_len < 5) { log_warn("face: NEW_SURFACE payload too short %u", payload_len); break; }
 		uint8_t has_style = payload[0];
 		uint16_t off = 1;
@@ -194,21 +199,21 @@ static void dispatch_surface(facade_face_conn_t *f, uint8_t cmd,
 		if (off + tree_len > payload_len) { log_warn("face: NEW_SURFACE tree overflow tree_len=%u off=%u payload_len=%u", tree_len, off, payload_len); break; }
 		const uint8_t *tree = payload + off;
 
-		face_surface_t *s = surface_alloc(f, surface_id);
+		face_surface_t *s = surface_alloc(f, session_id, surface_id);
 		if (!s) {
-			log_error("face: NEW_SURFACE failed for %u", surface_id);
+			log_error("face: NEW_SURFACE failed for s%u/%u", session_id, surface_id);
 			break;
 		}
 
-		face_parse_tree(f, surface_id, tree, tree_len);
+		face_parse_tree(f, session_id, surface_id, tree, tree_len);
 
 		if (has_style && f->on_config) {
-			f->on_config(surface_id, dialect, style_content,
+			f->on_config(session_id, surface_id, dialect, style_content,
 			             style_len, f->config_ud);
 		}
 
 		if (f->on_done)
-			f->on_done(surface_id, f->done_ud);
+			f->on_done(session_id, surface_id, f->done_ud);
 
 		f->tree_received = 1;
 
@@ -218,12 +223,12 @@ static void dispatch_surface(facade_face_conn_t *f, uint8_t cmd,
 		break;
 	}
 	case CMD_CLOSE: {
-		face_surface_t *s = face_surface_lookup(f, surface_id);
+		face_surface_t *s = face_surface_lookup(f, session_id, surface_id);
 		if (s) {
-			log_debug("face: surface %u closed, cleaning up", surface_id);
+			log_debug("face: surface s%u/%u closed", session_id, surface_id);
 
 			if (f->on_close)
-				f->on_close(surface_id, f->close_ud);
+				f->on_close(session_id, surface_id, f->close_ud);
 
 			s->active = 0;
 			s->binding_count = 0;
@@ -234,9 +239,9 @@ static void dispatch_surface(facade_face_conn_t *f, uint8_t cmd,
 		break;
 	}
 	case CMD_CLOSE_ACK: {
-		log_info("face: close ACK for surface %u", surface_id);
+		log_info("face: close ACK for s%u/%u", session_id, surface_id);
 		if (f->on_close_ack)
-			f->on_close_ack(surface_id, f->close_ack_ud);
+			f->on_close_ack(session_id, surface_id, f->close_ack_ud);
 		break;
 	}
 	case CMD_PROMPT_REOPEN: {
@@ -258,22 +263,22 @@ static void dispatch_surface(facade_face_conn_t *f, uint8_t cmd,
 		log_info("face: PROMPT_REOPEN surface %u reason=%u remaining=%u text='%s'",
 		         surface_id, reason, remaining, text);
 		if (f->on_prompt_reopen)
-			f->on_prompt_reopen(surface_id, reason, remaining, text,
+			f->on_prompt_reopen(session_id, surface_id, reason, remaining, text,
 			                    f->prompt_reopen_ud);
 		break;
 	}
 	case CMD_HIDE_SURFACE: {
 		uint8_t reason = payload_len >= 1 ? payload[0] : 0;
-		log_info("face: HIDE_SURFACE surface %u reason=%u", surface_id, reason);
+		log_info("face: HIDE_SURFACE s%u/%u reason=%u", session_id, surface_id, reason);
 		if (f->on_hide)
-			f->on_hide(surface_id, reason, f->hide_ud);
+			f->on_hide(session_id, surface_id, reason, f->hide_ud);
 		break;
 	}
 	case CMD_SURFACE_GONE: {
 		uint8_t reason = payload_len >= 1 ? payload[0] : 0;
-		log_info("face: SURFACE_GONE surface %u reason=%u — destroy", surface_id, reason);
+		log_info("face: SURFACE_GONE s%u/%u reason=%u — destroy", session_id, surface_id, reason);
 		if (f->on_close)
-			f->on_close(surface_id, f->close_ud);
+			f->on_close(session_id, surface_id, f->close_ud);
 		break;
 	}
 	default:
@@ -283,7 +288,8 @@ static void dispatch_surface(facade_face_conn_t *f, uint8_t cmd,
 }
 
 static void dispatch_var(facade_face_conn_t *f, uint8_t cmd,
-                         uint32_t surface_id, const uint8_t *payload,
+                         uint32_t session_id, uint32_t surface_id,
+                         const uint8_t *payload,
                          uint16_t payload_len) {
 	switch (cmd) {
 	case CMD_VAR_SET: {
@@ -302,7 +308,7 @@ static void dispatch_var(facade_face_conn_t *f, uint8_t cmd,
 		const void *val = &payload[off];
 		uint16_t val_len = payload_len - off;
 
-		face_surface_t *s = face_surface_lookup(f, surface_id);
+		face_surface_t *s = face_surface_lookup(f, session_id, surface_id);
 		if (!s) break;
 
 		uint32_t h = var_hash_fn(name);
@@ -310,7 +316,7 @@ static void dispatch_var(facade_face_conn_t *f, uint8_t cmd,
 		while (idx != UINT32_MAX) {
 			if (strcmp(s->bindings[idx].var_name, name) == 0) {
 				if (f->on_var) {
-					f->on_var(surface_id, s->bindings[idx].node_id,
+					f->on_var(session_id, surface_id, s->bindings[idx].node_id,
 					          s->bindings[idx].prop_key, val_type,
 					          val, val_len, f->var_ud);
 				}
@@ -327,7 +333,8 @@ static void dispatch_var(facade_face_conn_t *f, uint8_t cmd,
 }
 
 static void dispatch_signal(facade_face_conn_t *f, uint8_t cmd,
-                            uint32_t surface_id, const uint8_t *payload,
+                            uint32_t session_id, uint32_t surface_id,
+                         const uint8_t *payload,
                             uint16_t payload_len) {
 	switch (cmd) {
 	case CMD_SIGNAL_SEND: {
@@ -347,7 +354,7 @@ static void dispatch_signal(facade_face_conn_t *f, uint8_t cmd,
 		uint16_t val_len = payload_len - off;
 
 		if (f->on_signal)
-			f->on_signal(surface_id, name, val_type, val, val_len, f->signal_ud);
+			f->on_signal(session_id, surface_id, name, val_type, val, val_len, f->signal_ud);
 		break;
 	}
 	default:
@@ -357,7 +364,8 @@ static void dispatch_signal(facade_face_conn_t *f, uint8_t cmd,
 }
 
 static void dispatch_cmd(facade_face_conn_t *f, uint8_t cmd,
-                         uint32_t surface_id, const uint8_t *payload,
+                         uint32_t session_id, uint32_t surface_id,
+                         const uint8_t *payload,
                          uint16_t payload_len) {
 	switch (cmd) {
 	case CMD_INIT:
@@ -366,24 +374,24 @@ static void dispatch_cmd(facade_face_conn_t *f, uint8_t cmd,
 
 	case CMD_NEW_SURFACE:
 		/* Do work first, then transition SM */
-		dispatch_surface(f, cmd, surface_id, payload, payload_len);
+		dispatch_surface(f, cmd, session_id, surface_id, payload, payload_len);
 		sm_run(&f->sm, FACE_SM_EV_NEW_SURFACE);
 		break;
 
 	case CMD_CLOSE:
-		dispatch_surface(f, cmd, surface_id, payload, payload_len);
+		dispatch_surface(f, cmd, session_id, surface_id, payload, payload_len);
 		sm_run(&f->sm, FACE_SM_EV_CLOSE);
 		break;
 
 	case CMD_CLOSE_ACK:
-		dispatch_surface(f, cmd, surface_id, payload, payload_len);
+		dispatch_surface(f, cmd, session_id, surface_id, payload, payload_len);
 		sm_run(&f->sm, FACE_SM_EV_CLOSE_ACK);
 		break;
 
 	case CMD_PROMPT_REOPEN:
 	case CMD_HIDE_SURFACE:
 	case CMD_SURFACE_GONE:
-		dispatch_surface(f, cmd, surface_id, payload, payload_len);
+		dispatch_surface(f, cmd, session_id, surface_id, payload, payload_len);
 		break;
 
 	case CMD_CONFIG:
@@ -393,7 +401,7 @@ static void dispatch_cmd(facade_face_conn_t *f, uint8_t cmd,
 			uint32_t content_len = unpack_u32(payload + 1);
 			if (5 + content_len <= payload_len) {
 				const char *content = (const char *)(payload + 5);
-				f->on_config(surface_id, dialect, content, content_len, f->config_ud);
+				f->on_config(session_id, surface_id, dialect, content, content_len, f->config_ud);
 			}
 		}
 		sm_run(&f->sm, FACE_SM_EV_CONFIG);
@@ -404,20 +412,20 @@ static void dispatch_cmd(facade_face_conn_t *f, uint8_t cmd,
 	case CMD_VAR_DELETE:
 	case CMD_VAR_LIST:
 		/* No SM involvement — data channel */
-		dispatch_var(f, cmd, surface_id, payload, payload_len);
+		dispatch_var(f, cmd, session_id, surface_id, payload, payload_len);
 		break;
 
 	case CMD_SIGNAL_SEND:
 		/* No SM involvement — data channel */
-		dispatch_signal(f, cmd, surface_id, payload, payload_len);
+		dispatch_signal(f, cmd, session_id, surface_id, payload, payload_len);
 		break;
 
 	case CMD_CAPTURE_REQUEST: {
-		log_info("face: CAPTURE_REQUEST for surface %u", surface_id);
+		log_info("face: CAPTURE_REQUEST for s%u/%u", session_id, surface_id);
 		if (f->on_capture)
-			f->on_capture(surface_id, f->capture_ud);
+			f->on_capture(session_id, surface_id, f->capture_ud);
 		else
-			facade_face_send_capture_image(f, surface_id, NULL, 0);
+			facade_face_send_capture_image(f, session_id, surface_id, NULL, 0);
 		break;
 	}
 
@@ -454,10 +462,9 @@ int drain_cmd(facade_face_conn_t *f) {
 			uint8_t cmd = (uint8_t)cmd_raw;
 			uint16_t session_id = (uint16_t)p[1] | ((uint16_t)p[2] << 8);
 			uint8_t surface_id = p[3];
-			(void)session_id;
 			const uint8_t *payload = p + WIRE_HEADER_SIZE;
 			uint16_t payload_len = (uint16_t)(evt->len - WIRE_HEADER_SIZE);
-			dispatch_cmd(f, cmd, (uint32_t)surface_id,
+			dispatch_cmd(f, cmd, session_id, surface_id,
 			             payload, payload_len);
 		}
 

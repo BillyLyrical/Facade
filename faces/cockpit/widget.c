@@ -239,7 +239,7 @@ static bool ray_hit_panel(Ray ray, Matrix panel_inv, Vector2 *out_xy) {
 static void emit_widget_signal(const CockpitWidget *w, int32_t sig_prop, CockpitCtx *ctx) {
 	const char *sig = cockpit_get_str(w, sig_prop, NULL);
 	if (sig && *sig && ctx && ctx->face && ctx->surface_id)
-		facade_face_send_signal_string(ctx->face, ctx->surface_id, sig, NULL);
+		facade_face_send_signal_string(ctx->face, ctx->session_id, ctx->surface_id, sig, NULL);
 }
 
 void cockpit_update_input(CockpitTree *t, CockpitCtx *ctx,

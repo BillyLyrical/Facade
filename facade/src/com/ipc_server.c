@@ -246,6 +246,24 @@ ipc_server_t *ipc_server_init(const char *path, int flags)
 	return srv;
 }
 
+/* pair1-poly: a bare nng_send has no target pipe and lands on an arbitrary
+ * peer — with two bind clients OK_SURFACE reached the wrong app. Always
+ * stamp the pipe on the message before sendmsg. */
+static int send_via_pipe(ipc_server_t *srv, nng_pipe pipe,
+    const void *data, size_t len)
+{
+	nng_msg *msg = NULL;
+	int rv = nng_msg_alloc(&msg, len);
+	if (rv != 0)
+		return -rv;
+	memcpy(nng_msg_body(msg), data, len);
+	nng_msg_set_pipe(msg, pipe);
+	rv = nng_sendmsg(srv->sock, msg, 0);
+	if (rv != 0)
+		nng_msg_free(msg);
+	return rv == 0 ? 0 : -rv;
+}
+
 int ipc_server_send(ipc_server_t *srv, int client_handle,
     const void *data, size_t len)
 {
@@ -259,16 +277,25 @@ int ipc_server_send(ipc_server_t *srv, int client_handle,
 	if (pipe.id == 0)
 		return -EINVAL;
 
-	int rv = nng_send(srv->sock, data, len, 0);
-	return rv == 0 ? 0 : -rv;
+	return send_via_pipe(srv, pipe, data, len);
 }
 
 int ipc_server_broadcast(ipc_server_t *srv, const void *data, size_t len)
 {
 	if (!srv)
 		return -EINVAL;
-	int rv = nng_send(srv->sock, data, len, 0);
-	return rv == 0 ? 0 : -rv;
+
+	int first_rc = 0;
+	nng_mtx_lock(srv->map_lock);
+	for (int i = 0; i < MAX_CLIENTS; i++) {
+		if (srv->handles[i] == 0 || srv->pipes[i].id == 0)
+			continue;
+		int rc = send_via_pipe(srv, srv->pipes[i], data, len);
+		if (rc != 0 && first_rc == 0)
+			first_rc = rc;
+	}
+	nng_mtx_unlock(srv->map_lock);
+	return first_rc;
 }
 
 int ipc_server_get_event_fd(const ipc_server_t *srv)

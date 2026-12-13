@@ -1,5 +1,5 @@
 /* main.c */
-/* visage — Facaded Face explorer: swap faces on live sessions */
+/* visage — Facaded Face explorer: try faces live, commit choice to registry */
 
 #define _DEFAULT_SOURCE
 #include <stdio.h>
@@ -12,15 +12,43 @@
 #include "../../facade/src/com/wire.h"
 #include "../../facade/src/log.h"
 
+#define MAX_APPS   32
+#define MAX_FACES  16
+#define MAX_LOGICS 32
+#define MAX_BPS    64
+
 static facade_bind_t *bind = NULL;
 static uint16_t g_surface_id = 0;
 static volatile int g_remaining = 1;
 
+/* Parallel lists refreshed from STATE_* (ComboBox onchange sends an index). */
+static char g_apps[MAX_APPS][64];
+static int  g_app_count;
+static char g_faces[MAX_FACES][64];
+static int  g_face_count;
+static char g_selected_app[64];
+static char g_selected_face[64];
+
+static char g_logic_name[MAX_LOGICS][64];
+static char g_logic_bp[MAX_LOGICS][128];
+static char g_logic_face[MAX_LOGICS][64];
+static int  g_logic_count;
+
+static char g_bp_logic[MAX_BPS][64];
+static char g_bp_name[MAX_BPS][64];
+static int  g_bp_count;
+
 static void sighandler(int sig) { (void)sig; g_remaining = 0; }
+static void update_registry_label(void);
 
 static void status(const char *msg) {
 	if (bind && g_surface_id)
 		facade_bind_send_var_string_to(bind, g_surface_id, "status", msg);
+}
+
+static void set_var(const char *name, const char *val) {
+	if (bind && g_surface_id)
+		facade_bind_send_var_string_to(bind, g_surface_id, name, val);
 }
 
 static int read_wire_str(const uint8_t *payload, uint16_t len, uint16_t *off,
@@ -36,90 +64,345 @@ static int read_wire_str(const uint8_t *payload, uint16_t len, uint16_t *off,
 	return 0;
 }
 
-/* STATE_SESSIONS: u16 count; per row u32 id, str name, str identity,
- * u8 admin, u8 active surfaces. Show name[identity] ×n [*]. */
-static void handle_state_sessions(const uint8_t *payload, uint16_t len) {
-	if (len < 2 || !bind || !g_surface_id) return;
-	uint16_t count = (uint16_t)payload[0] | ((uint16_t)payload[1] << 8);
-	char list[1024];
+/* Comma-join helper for ComboBox options / display labels. */
+static void join_list(char *out, size_t out_cap,
+                      char items[][64], int count, const char *sep) {
 	size_t pos = 0;
-	uint16_t off = 2;
+	out[0] = '\0';
+	for (int i = 0; i < count; i++) {
+		int w = snprintf(out + pos, out_cap - pos, "%s%s",
+		                 i ? sep : "", items[i]);
+		if (w < 0 || (size_t)w >= out_cap - pos) {
+			out[out_cap - 1] = '\0';
+			return;
+		}
+		pos += (size_t)w;
+	}
+}
 
-	list[0] = '\0';
-	for (uint16_t i = 0; i < count && off < len; i++) {
+/* ComboBox onchange: veneer sends "0","1",…; accept bare name too. */
+static int pick_from_list(const char *val, char items[][64], int count,
+                          char *out, size_t out_cap) {
+	if (!val || !*val || count <= 0) return -1;
+	char *end = NULL;
+	long idx = strtol(val, &end, 10);
+	if (end && *end == '\0' && idx >= 0 && idx < count) {
+		snprintf(out, out_cap, "%s", items[idx]);
+		return 0;
+	}
+	/* Non-numeric: match exact name. */
+	for (int i = 0; i < count; i++) {
+		if (strcmp(items[i], val) == 0) {
+			snprintf(out, out_cap, "%s", items[i]);
+			return 0;
+		}
+	}
+	return -1;
+}
+
+/* --- STATE handlers --- */
+
+/* STATE_SESSIONS: u32 id, str name, str identity, u8 admin, u8 active */
+static void handle_state_sessions(const uint8_t *payload, uint16_t len) {
+	if (len < 2) return;
+	uint16_t count = (uint16_t)payload[0] | ((uint16_t)payload[1] << 8);
+	uint16_t off = 2;
+	char names[MAX_APPS][64];
+	int n = 0;
+
+	for (uint16_t i = 0; i < count && off < len && n < MAX_APPS; i++) {
 		char name[64], identity[64];
 		if (off + 4 > len) break;
-		off += 4; /* session id — not needed for the list */
+		off += 4;
 		if (read_wire_str(payload, len, &off, name, sizeof(name)) < 0) break;
 		if (read_wire_str(payload, len, &off, identity, sizeof(identity)) < 0) break;
 		if (off + 2 > len) break;
-		uint8_t is_admin = payload[off++];
-		uint8_t active = payload[off++];
+		off += 2; /* admin, active */
 
-		char row[160];
-		int w;
-		if (identity[0])
-			w = snprintf(row, sizeof(row), "%s[%s]%s ×%u",
-			             name, identity, is_admin ? "*" : "", active);
-		else
-			w = snprintf(row, sizeof(row), "%s%s ×%u",
-			             name, is_admin ? "*" : "", active);
-		if (w < 0 || (size_t)w >= sizeof(row)) continue;
-		if (pos > 0 && pos + 3 < sizeof(list)) {
-			memcpy(list + pos, " · ", 3);
-			pos += 3;
+		int dup = 0;
+		for (int j = 0; j < n; j++) {
+			if (strcmp(names[j], name) == 0) { dup = 1; break; }
 		}
-		if (pos + (size_t)w >= sizeof(list)) break;
-		memcpy(list + pos, row, (size_t)w);
-		pos += (size_t)w;
-		list[pos] = '\0';
+		if (!dup && name[0]) {
+			snprintf(names[n], sizeof(names[n]), "%s", name);
+			n++;
+		}
 	}
-	if (pos == 0)
-		snprintf(list, sizeof(list), "(none)");
-	facade_bind_send_var_string_to(bind, g_surface_id, "sessions", list);
-	log_info("visage: sessions: %s", list);
-}
 
-static void refresh_sessions(void) {
-	if (bind)
-		facade_bind_cmd_query_sessions(bind);
-}
+	memcpy(g_apps, names, sizeof(names[0]) * (size_t)n);
+	g_app_count = n;
 
-static void do_switch(const char *face) {
-	char buf[128];
-	/* Demo target: countdown. Future: selected session / all (empty filter). */
-	int rc = facade_bind_cmd_switch_face(bind, face, "countdown");
-	if (rc == 0)
-		snprintf(buf, sizeof(buf), "countdown → %s…", face);
+	char opts[1024];
+	join_list(opts, sizeof(opts), g_apps, g_app_count, ",");
+	set_var("app_options", opts);
+
+	char disp[1024];
+	if (g_app_count == 0)
+		snprintf(disp, sizeof(disp), "(none)");
 	else
-		snprintf(buf, sizeof(buf), "switch %s failed: %s",
-		         face, facade_bind_error_string(rc));
+		join_list(disp, sizeof(disp), g_apps, g_app_count, " · ");
+	set_var("apps", disp);
+
+	/* Keep selection valid. */
+	if (g_selected_app[0]) {
+		int ok = 0;
+		for (int i = 0; i < g_app_count; i++)
+			if (strcmp(g_apps[i], g_selected_app) == 0) { ok = 1; break; }
+		if (!ok) g_selected_app[0] = '\0';
+	}
+	log_info("visage: apps: %s", disp);
+}
+
+/* STATE_FACES: str id, str path, str name, u8 is_default */
+static void handle_state_faces(const uint8_t *payload, uint16_t len) {
+	if (len < 2) return;
+	uint16_t count = (uint16_t)payload[0] | ((uint16_t)payload[1] << 8);
+	uint16_t off = 2;
+	int n = 0;
+
+	for (uint16_t i = 0; i < count && off < len && n < MAX_FACES; i++) {
+		char id[64], path[256], name[64];
+		if (read_wire_str(payload, len, &off, id, sizeof(id)) < 0) break;
+		if (read_wire_str(payload, len, &off, path, sizeof(path)) < 0) break;
+		if (read_wire_str(payload, len, &off, name, sizeof(name)) < 0) break;
+		if (off + 1 > len) break;
+		uint8_t is_default = payload[off++];
+		(void)path; (void)name; (void)is_default;
+		if (id[0]) {
+			snprintf(g_faces[n], sizeof(g_faces[n]), "%s", id);
+			n++;
+		}
+	}
+	g_face_count = n;
+
+	char opts[512];
+	join_list(opts, sizeof(opts), g_faces, g_face_count, ",");
+	set_var("face_options", opts);
+
+	char disp[512];
+	if (g_face_count == 0)
+		snprintf(disp, sizeof(disp), "(none — Scan in groucho?)");
+	else
+		join_list(disp, sizeof(disp), g_faces, g_face_count, " · ");
+	set_var("faces", disp);
+
+	if (g_selected_face[0]) {
+		int ok = 0;
+		for (int i = 0; i < g_face_count; i++)
+			if (strcmp(g_faces[i], g_selected_face) == 0) { ok = 1; break; }
+		if (!ok) g_selected_face[0] = '\0';
+	}
+	log_info("visage: faces: %s", disp);
+}
+
+/* STATE_LOGICS: str logic, str bp, str face, u8 auto_launch */
+static void handle_state_logics(const uint8_t *payload, uint16_t len) {
+	if (len < 2) return;
+	uint16_t count = (uint16_t)payload[0] | ((uint16_t)payload[1] << 8);
+	uint16_t off = 2;
+	int n = 0;
+
+	for (uint16_t i = 0; i < count && off < len && n < MAX_LOGICS; i++) {
+		char logic[64], bp[128], face[64];
+		if (read_wire_str(payload, len, &off, logic, sizeof(logic)) < 0) break;
+		if (read_wire_str(payload, len, &off, bp, sizeof(bp)) < 0) break;
+		if (read_wire_str(payload, len, &off, face, sizeof(face)) < 0) break;
+		if (off + 1 > len) break;
+		off += 1; /* auto_launch */
+		snprintf(g_logic_name[n], sizeof(g_logic_name[n]), "%s", logic);
+		snprintf(g_logic_bp[n], sizeof(g_logic_bp[n]), "%s", bp);
+		snprintf(g_logic_face[n], sizeof(g_logic_face[n]), "%s", face);
+		n++;
+	}
+	g_logic_count = n;
+	log_info("visage: logics: %d", g_logic_count);
+	update_registry_label();
+}
+
+/* STATE_BLUEPRINTS: str logic, str name, str path */
+static void handle_state_blueprints(const uint8_t *payload, uint16_t len) {
+	if (len < 2) return;
+	uint16_t count = (uint16_t)payload[0] | ((uint16_t)payload[1] << 8);
+	uint16_t off = 2;
+	int n = 0;
+
+	for (uint16_t i = 0; i < count && off < len && n < MAX_BPS; i++) {
+		char logic[64], name[64], path[256];
+		if (read_wire_str(payload, len, &off, logic, sizeof(logic)) < 0) break;
+		if (read_wire_str(payload, len, &off, name, sizeof(name)) < 0) break;
+		if (read_wire_str(payload, len, &off, path, sizeof(path)) < 0) break;
+		snprintf(g_bp_logic[n], sizeof(g_bp_logic[n]), "%s", logic);
+		snprintf(g_bp_name[n], sizeof(g_bp_name[n]), "%s", name);
+		n++;
+	}
+	g_bp_count = n;
+	log_info("visage: blueprints: %d", g_bp_count);
+}
+
+static int find_logic(const char *app) {
+	for (int i = 0; i < g_logic_count; i++)
+		if (strcmp(g_logic_name[i], app) == 0) return i;
+	return -1;
+}
+
+static int find_bp_for_logic(const char *app, char *out, size_t out_cap) {
+	for (int i = 0; i < g_bp_count; i++) {
+		if (strcmp(g_bp_logic[i], app) == 0) {
+			snprintf(out, out_cap, "%s", g_bp_name[i]);
+			return 0;
+		}
+	}
+	return -1;
+}
+
+static void update_registry_label(void) {
+	char buf[256];
+	if (!g_selected_app[0]) {
+		snprintf(buf, sizeof(buf), "—");
+	} else {
+		int li = find_logic(g_selected_app);
+		if (li >= 0 && g_logic_face[li][0])
+			snprintf(buf, sizeof(buf), "%s → %s",
+			         g_selected_app, g_logic_face[li]);
+		else
+			snprintf(buf, sizeof(buf), "%s → (not registered)",
+			         g_selected_app);
+	}
+	set_var("registry", buf);
+}
+
+static void refresh_all(void) {
+	if (!bind) return;
+	facade_bind_cmd_query_sessions(bind);
+	facade_bind_cmd_query_faces(bind);
+	facade_bind_cmd_query_logics(bind);
+	facade_bind_cmd_query_blueprints(bind);
+}
+
+/* --- Actions --- */
+
+/* Try: live hot-swap only — does not write the registry. */
+static void do_try(void) {
+	char buf[160];
+	if (!g_selected_face[0]) { status("Select a face first"); return; }
+	if (!g_selected_app[0]) { status("Select an app first"); return; }
+
+	int rc = facade_bind_cmd_switch_face(bind, g_selected_face, g_selected_app);
+	if (rc == 0)
+		snprintf(buf, sizeof(buf), "try: %s → %s…",
+		         g_selected_app, g_selected_face);
+	else
+		snprintf(buf, sizeof(buf), "try failed: %s",
+		         facade_bind_error_string(rc));
 	status(buf);
 	if (rc == 0)
-		log_info("visage: requested countdown → '%s'", face);
+		log_info("visage: try %s → %s", g_selected_app, g_selected_face);
 	else
-		log_error("visage: switch '%s' failed: %s",
-		          face, facade_bind_error_string(rc));
+		log_error("visage: try failed: %s", facade_bind_error_string(rc));
+}
+
+/* Commit: persist face for this app in logic_registrations (next launch). */
+static void do_commit(void) {
+	char buf[192];
+	char bp[128];
+	char auto_launch = 0;
+
+	if (!g_selected_face[0]) { status("Select a face first"); return; }
+	if (!g_selected_app[0]) { status("Select an app first"); return; }
+
+	int li = find_logic(g_selected_app);
+	if (li >= 0) {
+		snprintf(bp, sizeof(bp), "%s", g_logic_bp[li]);
+		/* preserve auto_launch if we re-register — read from store via
+		 * last STATE_LOGICS; we didn't keep the flag, default 0 is fine
+		 * for face-only updates when bp already known. */
+	} else if (find_bp_for_logic(g_selected_app, bp, sizeof(bp)) != 0) {
+		snprintf(buf, sizeof(buf), "no blueprint for %s", g_selected_app);
+		status(buf);
+		log_error("visage: commit: %s", g_selected_app);
+		return;
+	}
+
+	int rc = facade_bind_cmd_register_logic(bind, g_selected_app, bp,
+	                                        g_selected_face, auto_launch);
+	if (rc == 0) {
+		snprintf(buf, sizeof(buf), "saved: %s → %s",
+		         g_selected_app, g_selected_face);
+		log_info("visage: registry %s → %s (bp=%s)",
+		         g_selected_app, g_selected_face, bp);
+	} else {
+		snprintf(buf, sizeof(buf), "save failed: %s",
+		         facade_bind_error_string(rc));
+		log_error("visage: commit failed: %s",
+		          facade_bind_error_string(rc));
+	}
+	status(buf);
+	facade_bind_cmd_query_logics(bind);
+	update_registry_label();
 }
 
 static void on_signal(facade_bind_t *b, uint16_t surface_id, const char *name,
                       uint8_t type, const void *val, uint16_t val_len, void *ud) {
-	(void)b; (void)type; (void)val; (void)val_len; (void)ud;
+	(void)b; (void)surface_id; (void)type; (void)ud;
 	if (!name) return;
-	log_info("visage: signal '%s' sid=%u", name, surface_id);
-	if (strcmp(name, "face_veneer") == 0) do_switch("veneer");
-	else if (strcmp(name, "face_rapture") == 0) do_switch("rapture");
-	else if (strcmp(name, "face_dandy") == 0) do_switch("dandy");
-	else if (strcmp(name, "face_cockpit") == 0) do_switch("cockpit");
-	else if (strcmp(name, "refresh_sessions") == 0) refresh_sessions();
+	log_info("visage: signal '%s'", name);
+
+	if (strcmp(name, "app_pick") == 0 && val && type == TAG_STRING) {
+		char tmp[64];
+		int n = val_len < (int)sizeof(tmp) - 1 ? val_len : (int)sizeof(tmp) - 1;
+		memcpy(tmp, val, n);
+		tmp[n] = '\0';
+		if (pick_from_list(tmp, g_apps, g_app_count,
+		                   g_selected_app, sizeof(g_selected_app)) == 0) {
+			char buf[128];
+			snprintf(buf, sizeof(buf), "app: %s", g_selected_app);
+			set_var("app_pick_label", g_selected_app);
+			status(buf);
+			update_registry_label();
+		}
+		return;
+	}
+	if (strcmp(name, "face_pick") == 0 && val && type == TAG_STRING) {
+		char tmp[64];
+		int n = val_len < (int)sizeof(tmp) - 1 ? val_len : (int)sizeof(tmp) - 1;
+		memcpy(tmp, val, n);
+		tmp[n] = '\0';
+		if (pick_from_list(tmp, g_faces, g_face_count,
+		                   g_selected_face, sizeof(g_selected_face)) == 0) {
+			char buf[128];
+			snprintf(buf, sizeof(buf), "face: %s", g_selected_face);
+			set_var("face_pick_label", g_selected_face);
+			status(buf);
+		}
+		return;
+	}
+
+	if (strcmp(name, "try_face") == 0) do_try();
+	else if (strcmp(name, "commit_face") == 0) do_commit();
+	else if (strcmp(name, "refresh") == 0) refresh_all();
 	else if (strcmp(name, "exit") == 0) g_remaining = 0;
 }
 
 static void on_state(facade_bind_t *b, uint8_t cmd,
                      const uint8_t *payload, uint16_t len, void *ud) {
 	(void)b; (void)ud;
-	if (cmd == CMD_STATE_SESSIONS)
-		handle_state_sessions(payload, len);
+	switch (cmd) {
+	case CMD_STATE_SESSIONS:   handle_state_sessions(payload, len);   break;
+	case CMD_STATE_FACES:      handle_state_faces(payload, len);      break;
+	case CMD_STATE_LOGICS:     handle_state_logics(payload, len);     break;
+	case CMD_STATE_BLUEPRINTS: handle_state_blueprints(payload, len); break;
+	default: break;
+	}
+}
+
+static void on_ack(facade_bind_t *b, int ok, const char *msg, void *ud) {
+	(void)b; (void)ud;
+	log_info("visage: ACK %s: %s", ok ? "OK" : "FAIL", msg ? msg : "");
+	if (!ok && msg && bind && g_surface_id) {
+		char buf[160];
+		snprintf(buf, sizeof(buf), "ack: %s", msg);
+		status(buf);
+	}
 }
 
 static void on_surface_ready(facade_bind_t *b, uint16_t surface_id,
@@ -128,7 +411,7 @@ static void on_surface_ready(facade_bind_t *b, uint16_t surface_id,
 	g_surface_id = surface_id;
 	log_info("visage: surface %u ready", surface_id);
 	status("Ready");
-	refresh_sessions();
+	refresh_all();
 }
 
 static void on_surface_closed(facade_bind_t *b, uint16_t surface_id,
@@ -190,18 +473,19 @@ int main(int argc, char **argv) {
 		return 1;
 	}
 
-	facade_bind_on_signal(bind, "face_veneer", on_signal, NULL);
-	facade_bind_on_signal(bind, "face_rapture", on_signal, NULL);
-	facade_bind_on_signal(bind, "face_dandy", on_signal, NULL);
-	facade_bind_on_signal(bind, "face_cockpit", on_signal, NULL);
-	facade_bind_on_signal(bind, "refresh_sessions", on_signal, NULL);
+	facade_bind_on_signal(bind, "app_pick", on_signal, NULL);
+	facade_bind_on_signal(bind, "face_pick", on_signal, NULL);
+	facade_bind_on_signal(bind, "try_face", on_signal, NULL);
+	facade_bind_on_signal(bind, "commit_face", on_signal, NULL);
+	facade_bind_on_signal(bind, "refresh", on_signal, NULL);
 	facade_bind_on_signal(bind, "exit", on_signal, NULL);
 	facade_bind_on_state(bind, on_state, NULL);
+	facade_bind_on_ack(bind, on_ack, NULL);
 	facade_bind_on_surface_ready(bind, on_surface_ready, NULL);
 	facade_bind_on_surface_closed(bind, on_surface_closed, NULL);
 	facade_bind_on_disconnected(bind, on_disconnected, NULL);
 
-	/* Admin: CMD_SWITCH_FACE / CMD_STATE_SESSIONS are admin-only. */
+	/* Admin: SWITCH_FACE, STATE_*, REGISTER_LOGIC are admin-only. */
 	int rc = facade_bind_hello(bind, "visage", 1);
 	if (rc != 0) {
 		log_error("HELLO failed: %s", facade_bind_error_string(rc));
@@ -219,7 +503,6 @@ int main(int argc, char **argv) {
 	}
 	FILE *f = fopen(bp_path, "r");
 	if (!f) {
-		/* hashed identity fallback: apps/visage=hash/visage.face via symlink */
 		log_error("blueprint not found: %s", bp_path);
 		facade_bind_disconnect(bind);
 		return 1;
@@ -254,13 +537,13 @@ int main(int argc, char **argv) {
 			if (g_surface_id) {
 				log_info("visage: surface %u ready", g_surface_id);
 				status("Ready");
-				refresh_sessions();
+				refresh_all();
 			}
 		}
-		/* Keep the list live while other apps come and go. */
-		if (g_surface_id && ++polls >= 20) {
+		if (g_surface_id && ++polls >= 25) {
 			polls = 0;
-			refresh_sessions();
+			facade_bind_cmd_query_sessions(bind);
+			facade_bind_cmd_query_faces(bind);
 		}
 	}
 

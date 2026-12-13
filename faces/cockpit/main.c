@@ -27,6 +27,7 @@ static cockpit_state_t state = COCKPIT_NORMAL;
 static volatile int g_running = 1;
 static volatile int g_capture_pending = 0;
 static volatile uint16_t g_capture_surface = 0;
+static uint16_t g_session_id = 0;
 static uint16_t g_surface_id = 0;
 /* Fixed view: screen projection is cached; set when tree/size may have changed */
 static volatile int g_need_project = 1;
@@ -35,7 +36,7 @@ static void sighandler(int sig) { (void)sig; g_running = 0; }
 
 /* --- Face callbacks --- */
 
-static void on_widget(uint16_t sid, int32_t wtype, uint32_t nid,
+static void on_widget(uint16_t session_id, uint16_t sid, int32_t wtype, uint32_t nid,
                       uint8_t child_count, const uint32_t *child_ids, void *ud) {
 	(void)sid; (void)ud;
 	CockpitWidget *w = cockpit_add(&tree, nid, wtype);
@@ -49,7 +50,7 @@ static void on_widget(uint16_t sid, int32_t wtype, uint32_t nid,
 	log_debug("cockpit: widget type=%d id=%u children=%d", wtype, nid, w->child_count);
 }
 
-static void on_prop(uint16_t sid, uint32_t nid, int32_t pkey,
+static void on_prop(uint16_t session_id, uint16_t sid, uint32_t nid, int32_t pkey,
                     uint8_t type, const void *val, uint16_t len, void *ud) {
 	(void)sid; (void)ud;
 	CockpitWidget *w = cockpit_find(&tree, nid);
@@ -80,24 +81,25 @@ static void on_prop(uint16_t sid, uint32_t nid, int32_t pkey,
 	g_need_project = 1;
 }
 
-static void on_bind(uint16_t sid, uint32_t nid, int32_t pkey,
+static void on_bind(uint16_t session_id, uint16_t sid, uint32_t nid, int32_t pkey,
                     uint8_t btype, const char *var, void *ud) {
 	(void)sid; (void)nid; (void)pkey; (void)btype; (void)var; (void)ud;
 }
 
-static void on_done(uint16_t sid, void *ud) {
+static void on_done(uint16_t session_id, uint16_t sid, void *ud) {
 	(void)ud;
+	g_session_id = session_id;
 	g_surface_id = sid;
 	g_need_project = 1;
 	log_info("cockpit: surface %u tree complete", sid);
 }
 
-static void on_var(uint16_t sid, uint32_t nid, int32_t pkey,
+static void on_var(uint16_t session_id, uint16_t sid, uint32_t nid, int32_t pkey,
                    uint8_t type, const void *val, uint16_t len, void *ud) {
-	on_prop(sid, nid, pkey, type, val, len, ud);
+	on_prop(session_id, sid, nid, pkey, type, val, len, ud);
 }
 
-static void on_signal(uint16_t sid, const char *name, uint8_t type,
+static void on_signal(uint16_t session_id, uint16_t sid, const char *name, uint8_t type,
                       const void *val, uint16_t len, void *ud) {
 	(void)sid; (void)type; (void)val; (void)len; (void)ud;
 	log_info("cockpit: signal '%s'", name ? name : "");
@@ -108,13 +110,13 @@ static void on_log(int level, const char *msg, void *ud) {
 	log_info("[facaded lvl=%d] %s", level, msg ? msg : "");
 }
 
-static void on_config(uint16_t sid, uint8_t dialect, const char *content,
+static void on_config(uint16_t session_id, uint16_t sid, uint8_t dialect, const char *content,
                       uint32_t len, void *ud) {
 	(void)sid; (void)ud;
 	cockpit_stylesheet_apply(dialect, content, len);
 }
 
-static void on_close(uint16_t sid, void *ud) {
+static void on_close(uint16_t session_id, uint16_t sid, void *ud) {
 	(void)ud;
 	log_info("cockpit: surface %u closed", sid);
 	/* Broker-initiated drop: clear tree, prepare for potential rebuild */
@@ -124,20 +126,20 @@ static void on_close(uint16_t sid, void *ud) {
 		state = COCKPIT_CLOSING;
 }
 
-static void on_hide(uint16_t sid, uint8_t reason, void *ud) {
+static void on_hide(uint16_t session_id, uint16_t sid, uint8_t reason, void *ud) {
 	(void)sid; (void)ud;
 	log_info("cockpit: hide surface reason=%u", reason);
 	if (IsWindowReady()) MinimizeWindow();
 }
 
-static void on_close_ack(uint16_t sid, void *ud) {
+static void on_close_ack(uint16_t session_id, uint16_t sid, void *ud) {
 	(void)sid; (void)ud;
 	log_info("cockpit: close ack");
 	state = COCKPIT_DEAD;
 	g_running = 0;
 }
 
-static void on_capture(uint16_t sid, void *ud) {
+static void on_capture(uint16_t session_id, uint16_t sid, void *ud) {
 	(void)ud;
 	g_capture_surface = sid;
 	g_capture_pending = 1;
@@ -168,6 +170,7 @@ int main(int argc, char **argv) {
 	char log_path[128];
 	snprintf(log_path, sizeof(log_path), "/home/clam/dev/tmp/cockpit-%u.log", session_id);
 	log_init(log_path);
+	log_set_session(session_id);
 	log_info("cockpit starting: uri=%s session=%u", uri, session_id);
 
 	signal(SIGINT, sighandler);
@@ -245,10 +248,10 @@ int main(int argc, char **argv) {
 
 	cockpit_layout(&tree, panel_w, panel_h);
 	cockpit_project(&tree, cam, mat_rot);
-	facade_face_ready(face, g_surface_id);
+	facade_face_ready(face, g_session_id, g_surface_id);
 	log_info("cockpit: FACE_READY sent for surface %u", g_surface_id);
 
-	CockpitCtx ctx = { .face = face, .surface_id = g_surface_id, .tree = &tree };
+	CockpitCtx ctx = { .face = face, .session_id = g_session_id, .surface_id = g_surface_id, .tree = &tree };
 	int last_sw = 0, last_sh = 0;
 
 	while (g_running) {
@@ -258,7 +261,7 @@ int main(int argc, char **argv) {
 		if (WindowShouldClose() && state == COCKPIT_NORMAL && g_surface_id) {
 			log_info("cockpit: window close — hide-first, CMD_CLOSE sid=%u", g_surface_id);
 			MinimizeWindow();
-			facade_face_close(face, g_surface_id);
+			facade_face_close(face, g_session_id, g_surface_id);
 			state = COCKPIT_CLOSING;
 		}
 		if (state == COCKPIT_DEAD)
@@ -344,19 +347,19 @@ int main(int argc, char **argv) {
 			unsigned char *png = ExportImageToMemory(img, ".png", &png_len);
 			UnloadImage(img);
 			if (png && png_len > 0) {
-				facade_face_send_capture_image(face, csid, png, (uint32_t)png_len);
+				facade_face_send_capture_image(face, g_session_id, csid, png, (uint32_t)png_len);
 				MemFree(png);
 			} else {
-				facade_face_send_capture_image(face, csid, NULL, 0);
+				facade_face_send_capture_image(face, g_session_id, csid, NULL, 0);
 			}
 		}
 	}
 
 	/* App owns session lifecycle — send exit before disconnect */
 	if (g_surface_id)
-		facade_face_send_signal_string(face, g_surface_id, "exit", NULL);
+		facade_face_send_signal_string(face, g_session_id, g_surface_id, "exit", NULL);
 	if (state == COCKPIT_NORMAL && g_surface_id) {
-		facade_face_close(face, g_surface_id);
+		facade_face_close(face, g_session_id, g_surface_id);
 		state = COCKPIT_CLOSING;
 	}
 	for (int i = 0; i < 100 && state != COCKPIT_DEAD; i++) {

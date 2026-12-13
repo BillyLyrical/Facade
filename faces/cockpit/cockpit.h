@@ -71,6 +71,7 @@ extern CockpitTheme cockpit_theme;
 
 typedef struct {
 	facade_face_conn_t *face;
+	uint16_t session_id;
 	uint16_t surface_id;
 	CockpitTree *tree;
 } CockpitCtx;

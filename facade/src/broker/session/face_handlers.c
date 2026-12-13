@@ -152,20 +152,21 @@ int facaded_handle_face_hello(facaded_t *m, int handle,
 /* Entry action sends OK_SURFACE / finishes REPLACING (lifecycle/surface_sm.c). */
 
 int facaded_handle_face_ready(facaded_t *m, int handle,
-                              uint32_t surface_id) {
+                              uint32_t session_id, uint32_t surface_id) {
 	(void)handle;
 	(void)m;
 
-	facade_surface_t *surf = surface_find_by_id(m, surface_id);
+	/* Topology A: window is (session, surface) — never a global id. */
+	facade_surface_t *surf = surface_find(m, session_id, surface_id);
 	if (!surf) {
-		log_warn("FACE_READY: no surface for id %u", surface_id);
+		log_warn("FACE_READY: no surface s%u/%u", session_id, surface_id);
 		return -1;
 	}
 
 	if (sm_state(&surf->sm) != SURFACE_WAITING_READY &&
 	    sm_state(&surf->sm) != SURFACE_REPLACING) {
-		log_warn("FACE_READY: surface %u not waiting (state=%d)",
-		         surface_id, sm_state(&surf->sm));
+		log_warn("FACE_READY: s%u/%u not waiting (state=%d)",
+		         session_id, surface_id, sm_state(&surf->sm));
 		return -1;
 	}
 
@@ -176,11 +177,12 @@ int facaded_handle_face_ready(facaded_t *m, int handle,
 /* CLOSING entry action arms grace and sends CMD_SURFACE_CLOSED. */
 
 int facaded_handle_face_close(facaded_t *m, int handle,
-                               uint16_t surface_id, uint8_t reason) {
+                               uint32_t session_id, uint16_t surface_id,
+                               uint8_t reason) {
 	(void)handle;
-	facade_surface_t *surf = surface_find_by_id(m, surface_id);
+	facade_surface_t *surf = surface_find(m, session_id, surface_id);
 	if (!surf) {
-		log_warn("FACE_CLOSE: no surface %u", surface_id);
+		log_warn("FACE_CLOSE: no surface s%u/%u", session_id, surface_id);
 		return 0;
 	}
 

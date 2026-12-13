@@ -27,7 +27,7 @@ int facaded_handle_close_surface(facaded_t *m, int handle,
 int facaded_handle_face_hello(facaded_t *m, int handle,
                                const uint8_t *payload, uint16_t len);
 int facaded_handle_face_ready(facaded_t *m, int handle,
-                               uint32_t surface_id);
+                               uint32_t session_id, uint32_t surface_id);
 int facaded_handle_disconnect(facaded_t *m, int handle);
 int facaded_handle_face_disconnect(facaded_t *m, int handle);
 int facaded_handle_send_blueprint(facaded_t *m, int handle,
@@ -177,27 +177,27 @@ static int handle_face_hello(facaded_t *m, int handle,
 static int handle_face_ready(facaded_t *m, int handle,
                              uint16_t session_id, uint8_t surface_id,
                              const uint8_t *payload, uint16_t payload_len) {
-	(void)session_id; (void)payload; (void)payload_len;
-	return facaded_handle_face_ready(m, handle, surface_id);
+	(void)payload; (void)payload_len;
+	log_info("FACE_READY from handle=%d wire=s%u/%u", handle, session_id, surface_id);
+	return facaded_handle_face_ready(m, handle, session_id, surface_id);
 }
 
 static int handle_face_close(facaded_t *m, int handle,
                              uint16_t session_id, uint8_t surface_id,
                              const uint8_t *payload, uint16_t payload_len) {
-	(void)session_id;
 	uint8_t reason = REASON_USER_CLOSED;
 	if (payload_len >= 1)
 		reason = payload[0];
-	log_info("FACE: CLOSE from handle=%d surface=%u reason=%s",
-	         handle, surface_id, reason_name(reason));
-	return facaded_handle_face_close(m, handle, surface_id, reason);
+	log_info("FACE: CLOSE from handle=%d s%u/%u reason=%s",
+	         handle, session_id, surface_id, reason_name(reason));
+	return facaded_handle_face_close(m, handle, session_id, surface_id, reason);
 }
 
 static int handle_face_reopen_result(facaded_t *m, int handle,
                                      uint16_t session_id, uint8_t surface_id,
                                      const uint8_t *payload, uint16_t payload_len) {
-	(void)session_id; (void)handle;
-	return facaded_handle_reopen_result(m, handle, surface_id,
+	(void)handle;
+	return facaded_handle_reopen_result(m, handle, session_id, surface_id,
 	                                    payload, payload_len);
 }
 
@@ -244,7 +244,7 @@ facaded_t *facaded_create(const char *bind_uri, const char *face_uri) {
 	m->face_uri = strdup(face_url);
 
 	m->next_session_id = 1;
-	m->next_surface_id = 1;
+	/* Surface ids are per-session (Topology A). */
 
 	/* QUIC server — created later in facaded_start if configured */
 

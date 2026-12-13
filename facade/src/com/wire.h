@@ -16,6 +16,26 @@
  * Payload: [bytes...]
  * Strings: [uint16 len] [char[] data]
  * Integers: little-endian
+ *
+ * ── Surface identity (Topology A) ──────────────────────────────────
+ * surface:u8 is LOCAL TO THE SESSION. It is the app's window index
+ * (1..255 per session). There is NO global surface id — do not allocate,
+ * log, or route using a process-wide surface number.
+ *
+ * session:u16 is the facaded session (one app connection).
+ *
+ * Together they name a window: (session, surface).
+ *
+ *   app ↔ facaded : connection implies session; surface is that app's
+ *                   window index. session in the header may be 0
+ *                   (redundant) on the app socket.
+ *   face ↔ facaded: BOTH fields are required. A shared face hosts many
+ *                   sessions (busy desktop, one face for most apps).
+ *                   Face-side maps MUST key on (session, surface), never
+ *                   surface alone — two sessions both have surface 1.
+ *
+ * FACE_READY, NEW_SURFACE, CLOSE, VAR_SET, SIGNAL all name a window with
+ * this pair. u8 is enough because it is per-session, not system-wide.
  */
 
 /* --- Header sizes --- */

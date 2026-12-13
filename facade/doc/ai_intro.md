@@ -66,10 +66,17 @@ app → bind library → facaded → face library → face (GTK3/Clay/Raylib)
 
 ## Wire Format
 
-All messages: `[uint8 msg_type][uint16 surface_id][payload...]`
+All messages: `[uint8 cmd][uint16 session][uint8 surface][payload...]`
+(4-byte header — see `com/wire.h`).
 
-**After handoff, the 3-byte header is stripped.** Handlers receive payload starting
-at byte 3. MSG_FACE_READY has empty payload (surface_id only in header).
+**Surface identity (Topology A):** `surface` is **session-local** (that
+session’s window index, u8). There is **no global surface id**. Face
+code must key state by `(session, surface)` because one face hosts many
+sessions. See `actual_command_flow.md` and `spec/plan.md`.
+
+**After handoff, the 4-byte header is stripped.** Handlers receive payload
+starting at byte 4. MSG_FACE_READY has empty payload (session+surface in
+header).
 
 ## Two Channels Per Connection
 

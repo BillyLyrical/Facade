@@ -1,37 +1,65 @@
 Window[
     title("Visage — Face Explorer")
-    width(420)
-    height(300)
+    width(460)
+    height(380)
     Box[
         orientation("vertical")
         margin(12)
         Label[
-            text("Hot-swap renderers")
+            text("Pick an app and a face")
             bold(true)
             align("center")
         ]
         Separator[]
         Box[
             orientation("horizontal")
-            Button[ text("Veneer") onclick("face_veneer") ]
-            Button[ text("Rapture") onclick("face_rapture") ]
+            Label[ text("App:") ]
+            ComboBox[
+                options(Var[bind("app_options") default("")])
+                onchange("app_pick")
+                tooltip("Running facade apps")
+            ]
         ]
         Box[
             orientation("horizontal")
-            Button[ text("Dandy") onclick("face_dandy") ]
-            Button[ text("Cockpit") onclick("face_cockpit") ]
+            Label[ text("Face:") ]
+            ComboBox[
+                options(Var[bind("face_options") default("")])
+                onchange("face_pick")
+                tooltip("Registered faces (id)")
+            ]
+        ]
+        Box[
+            orientation("horizontal")
+            Button[ text("Try (hot-swap)") onclick("try_face") tooltip("Swap this app's live renderer only — no registry write") ]
+            Button[ text("Commit to registry") onclick("commit_face") tooltip("Save face for this app in logic_registrations") ]
+            Button[ text("Refresh") onclick("refresh") ]
         ]
         Separator[]
-        Box[
-            orientation("horizontal")
-            Label[
-                text("Running sessions")
-                bold(true)
-            ]
-            Button[ text("Refresh") onclick("refresh_sessions") ]
+        Label[
+            text("Registry (next launch)")
+            bold(true)
         ]
         Label[
-            text(Var[bind("sessions") default("…")])
+            text(Var[bind("registry") default("—")])
+            hint("monospace")
+        ]
+        Separator[]
+        Label[
+            text("Running apps")
+            bold(true)
+        ]
+        Label[
+            text(Var[bind("apps") default("…")])
+            wrap(true)
+            hint("monospace")
+        ]
+        Label[
+            text("Registered faces")
+            bold(true)
+        ]
+        Label[
+            text(Var[bind("faces") default("…")])
             wrap(true)
             hint("monospace")
         ]

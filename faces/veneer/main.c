@@ -27,29 +27,32 @@ static int surface_count = 0;
 static veneer_state_t veneer_state = VENEER_NORMAL;
 static int gtk_running = 0;
 
-static VeneerSurface *find_surface(uint16_t sid) {
+/* Topology A: key windows by (session_id, surface_id) — never surface alone. */
+static VeneerSurface *find_surface(uint16_t session_id, uint16_t sid) {
 	for (int i = 0; i < surface_count; i++) {
-		if (surfaces[i].id == sid) return &surfaces[i];
+		if (surfaces[i].session_id == session_id && surfaces[i].id == sid)
+			return &surfaces[i];
 	}
 	return NULL;
 }
 
-static VeneerSurface *create_surface(uint16_t sid) {
+static VeneerSurface *create_surface(uint16_t session_id, uint16_t sid) {
 	if (surface_count >= VENEER_MAX_SURFACES) return NULL;
 	VeneerSurface *s = &surfaces[surface_count++];
 	memset(s, 0, sizeof(*s));
 	veneer_tree_init(&s->tree);
+	s->session_id = session_id;
 	s->id = sid;
 	return s;
 }
 
 static gboolean rebuild_tree(gpointer data);
 
-static void on_widget(uint16_t sid, int32_t wtype, uint32_t nid,
+static void on_widget(uint16_t session_id, uint16_t sid, int32_t wtype, uint32_t nid,
                       uint8_t child_count, const uint32_t *child_ids, void *ud) {
 	(void)ud;
-	VeneerSurface *surf = find_surface(sid);
-	if (!surf) surf = create_surface(sid);
+	VeneerSurface *surf = find_surface(session_id, sid);
+	if (!surf) surf = create_surface(session_id, sid);
 	if (!surf) return;
 	VeneerTree *tree = &surf->tree;
 	VeneerWidget *w = veneer_add(tree, nid, wtype);
@@ -61,10 +64,10 @@ static void on_widget(uint16_t sid, int32_t wtype, uint32_t nid,
 	}
 }
 
-static void on_prop(uint16_t sid, uint32_t nid, int32_t pkey,
+static void on_prop(uint16_t session_id, uint16_t sid, uint32_t nid, int32_t pkey,
                     uint8_t type, const void *val, uint16_t len, void *ud) {
 	(void)len; (void)ud;
-	VeneerSurface *surf = find_surface(sid);
+	VeneerSurface *surf = find_surface(session_id, sid);
 	if (!surf) return;
 	VeneerWidget *w = veneer_find(&surf->tree, nid);
 	if (!w) return;
@@ -84,14 +87,14 @@ static void on_prop(uint16_t sid, uint32_t nid, int32_t pkey,
 	}
 }
 
-static void on_bind(uint16_t sid, uint32_t nid, int32_t pkey,
+static void on_bind(uint16_t session_id, uint16_t sid, uint32_t nid, int32_t pkey,
                     uint8_t btype, const char *var, void *ud) {
 	(void)sid; (void)nid; (void)pkey; (void)btype; (void)var; (void)ud;
 }
 
-static void on_done(uint16_t sid, void *ud) {
+static void on_done(uint16_t session_id, uint16_t sid, void *ud) {
 	(void)ud;
-	VeneerSurface *surf = find_surface(sid);
+	VeneerSurface *surf = find_surface(session_id, sid);
 	if (!surf) return;
 	surf->tree_ready = 1;
 	log_info("veneer: surface %u tree done", sid);
@@ -102,9 +105,9 @@ static void on_done(uint16_t sid, void *ud) {
 	}
 }
 
-static void on_close(uint16_t sid, void *ud) {
+static void on_close(uint16_t session_id, uint16_t sid, void *ud) {
 	(void)ud;
-	VeneerSurface *surf = find_surface(sid);
+	VeneerSurface *surf = find_surface(session_id, sid);
 	log_info("veneer: on_close sid=%u surf=%p state=%d windows=%d",
 	         sid, (void*)surf, veneer_state, surf ? surf->window_count : -1);
 	if (!surf) return;
@@ -140,16 +143,16 @@ static gboolean on_delete_event(GtkWidget *w, GdkEvent *e, gpointer user_data) {
 	gtk_widget_hide(w);
 
 	if (veneer_state == VENEER_NORMAL && surf->id) {
-		facade_face_close(face, surf->id);
+		facade_face_close(face, surf->session_id, surf->id);
 		veneer_state = VENEER_CLOSING;
 	}
 	return TRUE; /* do not destroy */
 }
 
-static void on_prompt_reopen(uint16_t sid, uint8_t reason, uint32_t remaining,
+static void on_prompt_reopen(uint16_t session_id, uint16_t sid, uint8_t reason, uint32_t remaining,
                              const char *text, void *ud) {
 	(void)ud;
-	VeneerSurface *surf = find_surface(sid);
+	VeneerSurface *surf = find_surface(session_id, sid);
 	log_info("veneer: PROMPT_REOPEN sid=%u reason=%u remaining=%u text='%s'",
 	         sid, reason, remaining, text ? text : "");
 
@@ -175,7 +178,7 @@ static void on_prompt_reopen(uint16_t sid, uint8_t reason, uint32_t remaining,
 				if (surf->windows[i])
 					gtk_widget_show_all(surf->windows[i]);
 		}
-		facade_face_reopen_ok(face, sid);
+		facade_face_reopen_ok(face, session_id, sid);
 		veneer_state = VENEER_NORMAL;
 	} else {
 		log_info("veneer: force close sid=%u", sid);
@@ -190,15 +193,15 @@ static void on_prompt_reopen(uint16_t sid, uint8_t reason, uint32_t remaining,
 			surf->window_count = 0;
 			surf->active_window = NULL;
 		}
-		facade_face_force_close(face, sid);
+		facade_face_force_close(face, session_id, sid);
 		veneer_state = VENEER_DEAD;
 	}
 }
 
 /* Phase 5: hide for reload/swap — keep the slot, do not send CMD_CLOSE. */
-static void on_hide(uint16_t sid, uint8_t reason, void *ud) {
+static void on_hide(uint16_t session_id, uint16_t sid, uint8_t reason, void *ud) {
 	(void)ud;
-	VeneerSurface *surf = find_surface(sid);
+	VeneerSurface *surf = find_surface(session_id, sid);
 	log_info("veneer: HIDE_SURFACE sid=%u reason=%u", sid, reason);
 	if (!surf) return;
 	for (int i = 0; i < surf->window_count; i++)
@@ -206,26 +209,26 @@ static void on_hide(uint16_t sid, uint8_t reason, void *ud) {
 			gtk_widget_hide(surf->windows[i]);
 }
 
-static void on_capture(uint16_t sid, void *ud) {
+static void on_capture(uint16_t session_id, uint16_t sid, void *ud) {
 	(void)ud;
-	VeneerSurface *surf = find_surface(sid);
+	VeneerSurface *surf = find_surface(session_id, sid);
 	if (!surf || !surf->windows[0]) {
 		log_warn("on_capture: surface %u not ready", sid);
-		facade_face_send_capture_image(face, sid, NULL, 0);
+		facade_face_send_capture_image(face, session_id, sid, NULL, 0);
 		return;
 	}
 
 	GdkWindow *gdk_win = gtk_widget_get_window(surf->windows[0]);
 	if (!gdk_win) {
 		log_warn("on_capture: no GdkWindow for surface %u", sid);
-		facade_face_send_capture_image(face, sid, NULL, 0);
+		facade_face_send_capture_image(face, session_id, sid, NULL, 0);
 		return;
 	}
 
 	GdkPixbuf *pix = gdk_pixbuf_get_from_window(gdk_win, 0, 0, -1, -1);
 	if (!pix) {
 		log_warn("on_capture: gdk_pixbuf_get_from_window failed for surface %u", sid);
-		facade_face_send_capture_image(face, sid, NULL, 0);
+		facade_face_send_capture_image(face, session_id, sid, NULL, 0);
 		return;
 	}
 
@@ -238,19 +241,19 @@ static void on_capture(uint16_t sid, void *ud) {
 	if (err) {
 		log_warn("on_capture: PNG encode failed: %s", err->message);
 		g_error_free(err);
-		facade_face_send_capture_image(face, sid, NULL, 0);
+		facade_face_send_capture_image(face, session_id, sid, NULL, 0);
 		return;
 	}
 
 	log_info("on_capture: surface %u captured %zu bytes PNG", sid, len);
-	facade_face_send_capture_image(face, sid, (const uint8_t *)buf, (uint32_t)len);
+	facade_face_send_capture_image(face, session_id, sid, (const uint8_t *)buf, (uint32_t)len);
 	g_free(buf);
 }
 
-static void on_var(uint16_t sid, uint32_t nid, int32_t pkey,
+static void on_var(uint16_t session_id, uint16_t sid, uint32_t nid, int32_t pkey,
                    uint8_t type, const void *val, uint16_t len, void *ud) {
 	(void)len; (void)ud;
-	VeneerSurface *surf = find_surface(sid);
+	VeneerSurface *surf = find_surface(session_id, sid);
 	if (!surf) { log_warn("on_var: no surface %u", sid); return; }
 	VeneerWidget *w = veneer_find(&surf->tree, nid);
 	if (!w || !w->gtk) { log_warn("on_var: no widget for node %u (gtk=%p)", nid, w ? (void*)w->gtk : NULL); return; }
@@ -324,16 +327,16 @@ static void on_var(uint16_t sid, uint32_t nid, int32_t pkey,
 	}
 }
 
-static void on_signal(uint16_t sid, const char *name, uint8_t type,
+static void on_signal(uint16_t session_id, uint16_t sid, const char *name, uint8_t type,
                        const void *val, uint16_t len, void *ud) {
 	(void)sid; (void)type; (void)val; (void)len; (void)ud;
 	log_info("veneer: signal '%s'", name);
 }
 
-static void on_config(uint16_t sid, uint8_t dialect, const char *content,
+static void on_config(uint16_t session_id, uint16_t sid, uint8_t dialect, const char *content,
                        uint32_t len, void *ud) {
 	(void)ud;
-	VeneerSurface *surf = find_surface(sid);
+	VeneerSurface *surf = find_surface(session_id, sid);
 	if (!surf) return;
 	if (surf->window_count > 0) {
 		veneer_stylesheet_apply(surf->windows[0], dialect, content, len,
@@ -371,16 +374,16 @@ static void on_window_destroy(GtkWidget *window, gpointer user_data) {
 		 * If on_close already fired (broker sent CMD_CLOSE), the face
 		 * library handles the protocol — don't send a duplicate. */
 		log_info("veneer: window destroyed, sending CLOSE for surface %u", surf->id);
-		facade_face_close(face, surf->id);
+		facade_face_close(face, surf->session_id, surf->id);
 		veneer_state = VENEER_CLOSING;
 	} else if (veneer_state == VENEER_CLOSING) {
 		log_debug("veneer: window destroyed, close already pending for surface %u", surf->id);
 	}
 }
 
-static void on_close_ack(uint16_t sid, void *ud) {
+static void on_close_ack(uint16_t session_id, uint16_t sid, void *ud) {
 	(void)ud;
-	VeneerSurface *surf = find_surface(sid);
+	VeneerSurface *surf = find_surface(session_id, sid);
 	log_info("veneer: on_close_ack sid=%u state=%d", sid, veneer_state);
 
 	/* Clean up surface */
@@ -452,7 +455,7 @@ static gboolean rebuild_tree(gpointer data) {
 
 	log_info("veneer: rebuilding tree for surface %u", surf->id);
 
-	VeneerCtx ctx = { .face = face, .surface_id = surf->id,
+	VeneerCtx ctx = { .face = face, .session_id = surf->session_id, .surface_id = surf->id,
 	                  .surface = surf };
 	widget_build_tree(&ctx);
 
@@ -479,8 +482,8 @@ static gboolean rebuild_tree(gpointer data) {
 
 	surf->rebuilding = 0;
 	/* Hot reload: broker/squiz waits for FACE_READY after re-NEW_SURFACE. */
-	log_info("sending FACE_READY for surface %u (rebuild)", surf->id);
-	facade_face_ready(face, surf->id);
+	log_info("sending FACE_READY for s%u/%u (rebuild)", surf->session_id, surf->id);
+	facade_face_ready(face, surf->session_id, surf->id);
 	return FALSE;
 }
 
@@ -509,6 +512,7 @@ int main(int argc, char **argv) {
 	char log_path[128];
 	snprintf(log_path, sizeof(log_path), "/home/clam/dev/tmp/veneer-%u.log", session_id);
 	log_init(log_path);
+	log_set_session(session_id);
 	log_info("veneer starting: uri=%s session=%u", uri, session_id);
 
 	signal(SIGINT, sighandler);
@@ -561,7 +565,7 @@ int main(int argc, char **argv) {
 		VeneerSurface *surf = &surfaces[i];
 		if (!surf->tree_ready) continue;
 
-		VeneerCtx ctx = { .face = face, .surface_id = surf->id,
+		VeneerCtx ctx = { .face = face, .session_id = surf->session_id, .surface_id = surf->id,
 		                  .surface = surf };
 		log_info("building surface %u...", surf->id);
 		widget_build_tree(&ctx);
@@ -581,8 +585,8 @@ int main(int argc, char **argv) {
 			surf->pending_style_len = 0;
 		}
 
-		log_info("sending FACE_READY for surface %u", surf->id);
-		facade_face_ready(face, surf->id);
+		log_info("sending FACE_READY for s%u/%u", surf->session_id, surf->id);
+		facade_face_ready(face, surf->session_id, surf->id);
 
 		for (int j = 0; j < surf->window_count; j++) {
 			if (surf->windows[j]) {

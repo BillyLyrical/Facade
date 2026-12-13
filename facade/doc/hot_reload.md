@@ -2,6 +2,10 @@
 
 > Status: Implemented (REPLACING cutover, Phase 5)
 
+
+> **Surfaces are session-local** `(session, surface)`. Hot-reload
+> and face swap keep the same window id; only the renderer changes.
+> Never use a global surface number. See `actual_command_flow.md`.
 ## What It Does
 
 Two mechanisms keep the UI alive without restarting the app:

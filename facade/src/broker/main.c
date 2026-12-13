@@ -208,6 +208,7 @@ int main(int argc, char **argv) {
 	char log_path[512];
 	snprintf(log_path, sizeof(log_path), "%s/log/facaded.log", home);
 	log_init(log_path);
+	facade_broker_log_open(log_path); /* mechanism .so has its own log.c */
 
 	char sock_dir[512];
 	snprintf(sock_dir, sizeof(sock_dir), "%s/sock", home);

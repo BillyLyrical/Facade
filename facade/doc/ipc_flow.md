@@ -6,6 +6,11 @@ facaded is the central broker. Apps connect via BIND socket, faces connect via F
 After handshake, apps and faces communicate directly. Wire protocol: 4-byte small header
 `[cmd:u8][session:u16][surface:u8]`. See `com/wire.h` for `REASON_*` and `reason_name()`.
 
+**Surface identity:** `surface` is **session-local** (that app’s window
+index), never a global id. Face messages must use both `session` and
+`surface` — a shared face hosts many sessions. See “Surface identity
+(Topology A)” in `actual_command_flow.md` and `spec/plan.md`.
+
 ## Message Types
 
 ### BIND socket (App ↔ FACADED)
@@ -32,13 +37,13 @@ After handshake, apps and faces communicate directly. Wire protocol: 4-byte smal
 | Cmd | Name | Dir | Payload |
 |-----|------|-----|---------|
 | 0x20 | FACE_HELLO | FACE→FACADED | session_id, listen_uri |
-| 0x21 | FACE_READY | FACE→FACADED | surface_id |
+| 0x21 | FACE_READY | FACE→FACADED | (session, surface) — both in header |
 | 0x22 | FACE_SIGNAL | FACE→FACADED | name, type, value |
 | 0x23 | FACE_VAR | FACE→FACADED | name, type, value |
 | 0x24 | FACE_LOG | FACE→FACADED | level, message |
 | 0x25 | FACE_CRASHED | FACE→FACADED | — |
 | 0x36 | INIT | FACADED→FACE | session_id |
-| 0x30 | NEW_SURFACE | FACADED→FACE | surface_id, has_style, [dialect, style], tree |
+| 0x30 | NEW_SURFACE | FACADED→FACE | (session, surface), has_style, [dialect, style], tree |
 | 0x31 | CLOSE | face→FACADED: u8 reason; FACADED→face: u8 reason (drop tree) |
 | 0x32 | CLOSE_ACK | FACADED→Face | surface_id |
 | 0x34 | SURFACE_GONE | FACADED→Face | u8 reason (destroy hidden/replaced) |
@@ -148,7 +153,7 @@ After handshake, apps and faces communicate directly. Wire protocol: 4-byte smal
    - Widget tree is the emitted binary format
 
 10. FACE parses tree, builds widget hierarchy
-11. FACE → FACADED: FACE_READY(surface_id)
+11. FACE → FACADED: FACE_READY(session, surface)
 
 12. FACADED → App: OK_SURFACE(face_uri)
 13. App connects directly to FACE's listen socket

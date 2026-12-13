@@ -524,7 +524,7 @@ static int handle_reload_blueprint(facaded_t *m, int handle,
 			log_info("RELOAD: session %u surface %u app='%s' → REPLACING",
 			         s->id, surf->id, s->app_name);
 			if (facade_broker_reload_surface((facade_broker_t *)m,
-			                                 surf->id) == 0)
+			                                 s->id, surf->id) == 0)
 				reloaded++;
 		}
 	}
@@ -540,17 +540,19 @@ static int handle_reload_blueprint(facaded_t *m, int handle,
 
 static int handle_close_surface(facaded_t *m, int handle,
                                 const uint8_t *payload, uint16_t len) {
-	if (len < 2) {
-		send_ack(m, handle, 0, "missing surface_id");
+	/* Topology A: (session, surface) pair. [u16 session][u8 surface] */
+	if (len < 3) {
+		send_ack(m, handle, 0, "missing session_id+surface_id");
 		return -1;
 	}
 
-	uint16_t surface_id = unpack_u16(payload);
+	uint32_t session_id = unpack_u16(payload);
+	uint32_t surface_id = payload[2];
 
-	log_info("ADMIN_CLOSE_SURFACE: surface %u", surface_id);
+	log_info("ADMIN_CLOSE_SURFACE: s%u/%u", session_id, surface_id);
 
 	/* Teardown + app-visible FACE_CRASHED live in the host-support API. */
-	if (facade_broker_close_surface((facade_broker_t *)m, surface_id,
+	if (facade_broker_close_surface((facade_broker_t *)m, session_id, surface_id,
 	                                REASON_ADMIN_CLOSE) != 0) {
 		send_ack(m, handle, 0, "surface not found");
 		return -1;

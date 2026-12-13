@@ -35,7 +35,8 @@ typedef struct {
 } VeneerTree;
 
 typedef struct {
-	uint16_t id;
+	uint16_t session_id;  /* Topology A: pair key */
+	uint16_t id;          /* session-local surface index */
 	GtkWidget *windows[VENEER_MAX_WINDOWS];
 	int window_count;
 	GtkWidget *active_window;
@@ -64,6 +65,7 @@ uint8_t      veneer_get_bool(const VeneerWidget *w, int32_t key, uint8_t def);
 
 typedef struct {
 	facade_face_conn_t *face;
+	uint16_t session_id;
 	uint16_t surface_id;
 	VeneerSurface *surface;
 } VeneerCtx;
@@ -78,6 +80,7 @@ typedef struct {
 	int editing;
 	VeneerTree *tree;
 	facade_face_conn_t *face;
+	uint16_t session_id;
 	uint16_t surface_id;
 	uint32_t widget_id;
 } MdWidgetData;

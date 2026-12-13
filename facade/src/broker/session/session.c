@@ -51,15 +51,15 @@ facade_surface_t *surface_alloc(facade_session_t *s) {
 	return surf;
 }
 
-facade_surface_t *surface_find_by_id(facaded_t *m, uint32_t surface_id) {
+facade_surface_t *surface_find(facaded_t *m, uint32_t session_id, uint32_t surface_id) {
 	for (uint32_t i = 0; i < m->session_count; i++) {
 		facade_session_t *s = &m->sessions[i];
-		if (s->surfaces) {
-			for (uint32_t j = 0; j < s->surface_count; j++) {
-				if (s->surfaces[j].id == surface_id &&
-				    sm_state(&s->surfaces[j].sm) != SURFACE_DEAD)
-					return &s->surfaces[j];
-			}
+		if (s->id != session_id || !s->surfaces)
+			continue;
+		for (uint32_t j = 0; j < s->surface_count; j++) {
+			if (s->surfaces[j].id == surface_id &&
+			    sm_state(&s->surfaces[j].sm) != SURFACE_DEAD)
+				return &s->surfaces[j];
 		}
 	}
 	return NULL;
@@ -254,7 +254,11 @@ int facaded_handle_register(facaded_t *m, int handle,
 		return -1;
 	}
 
-	surf->id = m->next_surface_id++;
+	/* Session-local window index (Topology A). 0 is invalid; 255 max. */
+	s->next_surface_id = (uint8_t)(s->next_surface_id ? s->next_surface_id : 1);
+	surf->id = s->next_surface_id++;
+	if (s->next_surface_id == 0)
+		s->next_surface_id = 1; /* wrap; DEAD slots are reused first */
 
 	uint16_t off = 0;
 
@@ -377,14 +381,14 @@ int facaded_handle_reopen_request(facaded_t *m, int handle,
 /* --- REOPEN_RESULT (face: user OK / Force Close on prompt) --- */
 
 int facaded_handle_reopen_result(facaded_t *m, int handle,
-                                  uint16_t surface_id,
+                                  uint32_t session_id, uint16_t surface_id,
                                   const uint8_t *payload, uint16_t len) {
 	(void)handle;
 	if (!m || !payload || len < 1) return -1;
 
-	facade_surface_t *surf = surface_find_by_id(m, surface_id);
+	facade_surface_t *surf = surface_find(m, session_id, surface_id);
 	if (!surf) {
-		log_warn("REOPEN_RESULT: no surface %u", surface_id);
+		log_warn("REOPEN_RESULT: no surface s%u/%u", session_id, surface_id);
 		return 0;
 	}
 

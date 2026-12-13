@@ -84,6 +84,10 @@ make -C apps/visage clean 2>/dev/null >/dev/null
 make -C apps/visage >/dev/null 2>&1 || { echo "BUILD FAILED: apps/visage" >&2; exit 1; }
 echo "  visage"
 
+make -C apps/fonzie clean 2>/dev/null >/dev/null
+make -C apps/fonzie >/dev/null 2>&1 || { echo "BUILD FAILED: apps/fonzie" >&2; exit 1; }
+echo "  fonzie"
+
 # --- install libs ---
 echo "installing libs..."
 cp facade/lib/libfacade-bind.so* "$FACADE_HOME/lib/"
@@ -110,6 +114,10 @@ fi
 if [ -f apps/visage/visage ]; then
     cp apps/visage/visage "$BIN_DIR/"
 fi
+if [ -f apps/fonzie/fonzie ]; then
+    cp apps/fonzie/fonzie "$BIN_DIR/"
+fi
+cp apps/facaderade/facaderade "$BIN_DIR/"
 echo "  bins -> $BIN_DIR/"
 
 # dandy serves index.html/style.css/client.js from the directory of its

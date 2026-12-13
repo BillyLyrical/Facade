@@ -9,6 +9,64 @@ What the code actually does. Derived from source, not from plans.
 4-byte small header: `[cmd:u8][session:u16][surface:u8]`. Negative cmd byte = expanded
 16-byte header (stubbed — logs warning and drops). CMD_COUNT = 0x72 (114 commands).
 
+### Surface identity (Topology A) — session-scoped, never global
+
+**A surface is “window K of session S”, not a system-wide object.**
+
+| Field | Meaning |
+|-------|---------|
+| `session:u16` | facaded session (one app connection / one `HELLO`) |
+| `surface:u8` | **That session’s** window index (1..255) |
+
+Rules (normative):
+
+1. **No global surface id.** Never allocate, compare, or route on a
+   process-wide surface number. `next_surface_id` style globals are a
+   design error — they leak broker allocation into the protocol and
+   mis-deliver when two apps both have a “surface 1”.
+2. **Apps:** the connection *is* the session. `surface` is local to the
+   app. Multi-window apps use 1, 2, 3… — those numbers mean nothing
+   outside that session.
+3. **Faces:** a mature install uses **one face for most/all apps**. That
+   face hosts many sessions at once (busy desktop). Every face-side map
+   and callback keys on **`(session, surface)`**, never `surface` alone.
+   u8 stays correct as a *per-session* index; it is far too small as a
+   flat face-wide or global id.
+4. **`FACE_READY` / `NEW_SURFACE` / `CLOSE` / vars / signals** name a
+   window with the pair. Broker lookup is `(session, surface)` → the
+   surface object under that session.
+5. **`OK_SURFACE` routes by session** (the app connection), then carries
+   the session-local `surface` byte. Delivery to the wrong app is always
+   a bug.
+6. Face spawn `--session-id` is only “which session asked for this face
+   process”. It is **not** the owner of later `FACE_REUSE` surfaces.
+
+This is why countdown can have two windows and visage one at the same
+time without id collisions: countdown is e.g. `(s1,1)`, `(s1,2)` and
+visage is `(s2,1)`.
+
+### Load cases (design for both)
+
+| Case | Shape | What the face holds |
+|------|--------|---------------------|
+| **Monoculture** | One face type for most/all apps; busy desktop | One process, **many sessions**, many windows — table keyed `(session,surface)` can be large (dozens of apps × several windows) |
+| **Plethora of faces** | User installs and runs many face types (veneer, rapture, dandy, third-party) | **Many face processes**, each with a **sparse** set of `(session,surface)` pairs it currently renders |
+
+Implications:
+
+1. **Face type is not part of window identity.** A window stays `(session,
+   surface)` when the user swaps faces (`CMD_SWITCH_FACE` / visage Try).
+   The face process is an interchangeable renderer, not an owner.
+2. **Each face process maps only the pairs it serves.** Same keying rules
+   everywhere; a face with one session still uses `(session, surface)`, so
+   FACE_REUSE and “lots of faces” do not need different maps.
+3. **Do not give each face its own surface counter.** That re-creates
+   global-id bugs *inside* each process and breaks multi-session faces.
+4. **Broker routes by session** (which app connection) **and names the
+   window** with the session-local `surface` byte. Which face is
+   attached is a property of that window’s current renderer, looked up
+   separately (face handle / face_type).
+
 ### Command Map
 
 | Range | Set | First | Last | Count |

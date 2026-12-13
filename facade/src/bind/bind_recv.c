@@ -288,12 +288,16 @@ int bind_recv_one(facade_bind_t *b, ipc_client_t *src) {
 		case CMD_OK_HELLO:
 			if (payload_len >= 4) {
 				b->session_id = bind_unpack_u32(payload);
+				facade_log_set_session(b->session_id);
 				log_debug("bind: OK_HELLO, session=%u", b->session_id);
 			}
 			sm_run(&b->sm, BIND_SM_EV_OK_HELLO);
 			break;
 
 		case CMD_OK_SURFACE: {
+			/* Mis-route probe: wire session vs this bind's session. */
+			log_info("bind: OK_SURFACE wire=s%u/%u this_session=%u surface=%u",
+			         session_id, wire_surface, b->session_id, wire_surface);
 			bind_surface_t *existing = bind_surface_find(b, wire_surface);
 			if (existing && existing->face_conn) {
 				uint16_t uri_len = bind_unpack_u16(payload);
