@@ -1,0 +1,25 @@
+Window[
+    title("facade-acme")
+    width(420)
+    height(280)
+    Box[
+        orientation("vertical")
+        Label[
+            text(Var[bind("status") default("ready")])
+        ]
+        Separator[]
+        Box[
+            orientation("horizontal")
+            Button[ text("Ping") onclick("ping") ]
+            Button[ text("Clear") onclick("clear") ]
+        ]
+        Entry[
+            text(Var[bind("note") default("")])
+            placeholder("note…")
+            onchange("note_changed")
+        ]
+        Label[
+            text(Var[bind("log") default("no events")])
+        ]
+    ]
+]

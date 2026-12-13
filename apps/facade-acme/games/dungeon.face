@@ -1,0 +1,37 @@
+# Acme Dungeon — three doors, one treasure. Driven by facade-acme.
+Window[
+    title("Acme Dungeon")
+    width(440)
+    height(320)
+    Box[
+        orientation("vertical")
+        Title[
+            text(Var[bind("title") default("Choose a door")])
+            size(28)
+            align("center")
+        ]
+        Label[
+            text(Var[bind("msg") default("Something glitters behind one door…")])
+            align("center")
+        ]
+        Separator[]
+        Box[
+            orientation("horizontal")
+            Button[ text("Door 1") onclick("door1") ]
+            Button[ text("Door 2") onclick("door2") ]
+            Button[ text("Door 3") onclick("door3") ]
+        ]
+        Box[
+            orientation("horizontal")
+            Button[ text("New round") onclick("reset") ]
+        ]
+        Separator[]
+        Box[
+            orientation("horizontal")
+            Label[ text("Score: ") ]
+            Label[ text(Var[bind("score") default("0")]) ]
+            Label[ text("   Plays: ") ]
+            Label[ text(Var[bind("plays") default("0")]) ]
+        ]
+    ]
+]

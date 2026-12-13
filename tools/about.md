@@ -33,6 +33,8 @@ tools/update.sh       # full rebuild + restart
 
 Build order: com → bind → face → facaded → squiz → polyglot → veneer → rapture → groucho.
 
+Optional app deps (not in core build order): `libjansson-dev` for `apps/facade-acme`.
+
 ### clean.sh — remove build artifacts and logs
 
 Removes `.o` files, built binaries in source tree, and all log files

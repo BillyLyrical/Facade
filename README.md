@@ -36,6 +36,7 @@ Debian/Ubuntu, from the repo root:
 ```bash
 sudo apt install build-essential pkg-config cmake \
   libsqlite3-dev libssl-dev libgtk-3-dev libcmark-dev
+# optional: libjansson-dev (apps/facade-acme), libmagickwand-dev (fonzie)
 
 make nng                    # build the vendored NNG sibling (../nng)
 tools/setup.sh              # first time: ~/.facade, config, DB, systemd unit

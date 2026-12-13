@@ -25,6 +25,7 @@ sudo apt install \
 
 **Optional:**
 - `libmagickwand-dev` — fonzie app (image processing)
+- `libjansson-dev` — `apps/facade-acme` only (JSON-lines control CLI); not required for bind/face/facaded
 
 ## Quick Setup
 
