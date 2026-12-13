@@ -10,10 +10,11 @@ face swapping, hot reload, crash recovery, and cross-app communication.
 
 ```
 session/
-├── session.h          # Public API: session/surface/face functions + cross-app
+├── session.h          # Public API: session/surface/face functions + cross-app + attach
 ├── session.c          # Session lifecycle, BIND handlers, surface management
 ├── surface.c          # Blueprint pipeline (resolve → parse → emit → send)
-├── face_handlers.c    # FACE protocol: HELLO, READY, CLOSE (three-body), disconnect
+├── face_handlers.c    # FACE protocol: HELLO, READY, CLOSE, disconnect,
+│                      #   FACE_SESSIONS / FACE_ATTACH / FACE_RELEASE (option B)
 ├── face_swap.c        # Hot reload: face swapping at runtime
 ├── crossapp.c         # Cross-app: var declarations, target query, relay routing
 └── plan.md
@@ -54,6 +55,7 @@ Commands handled by this module:
 - CMD_HELLO (0x00), CMD_QUIT (0x01), CMD_SHUTDOWN (0x02)
 - CMD_OK_HELLO (0x12), CMD_OK_SURFACE (0x13)
 - CMD_FACE_HELLO (0x20), CMD_FACE_READY (0x21), CMD_FACE_CRASHED (0x25)
+- CMD_FACE_SESSIONS (0x28), CMD_FACE_ATTACH (0x29), CMD_FACE_RELEASE (0x2A)
 - CMD_NEW_SURFACE (0x30), CMD_CLOSE (0x31), CMD_CLOSE_ACK (0x32), CMD_LAST_SURFACE (0x33), CMD_SURFACE_GONE (0x34), CMD_REGISTER (0x35), CMD_INIT (0x36)
 - CMD_SEND_BLUEPRINT (0x70), CMD_USE_BLUEPRINT (0x71)
 - CMD_CROSSAPP_CONNECT (0x03), CMD_CROSSAPP_VAR_GET (0x04), CMD_CROSSAPP_VAR_SET (0x05), CMD_CROSSAPP_SIGNAL (0x06)
@@ -79,16 +81,36 @@ Commands handled by this module:
 - `resolve_and_send_surface(m, surf, f)` — bp_resolve → parse → expand_macros → validate → i18n → emit → send
 - Sends CMD_NEW_SURFACE (0x30) to face with tree + stylesheet
 
-### face_handlers.c — FACE protocol (three-body close)
+### face_handlers.c — FACE protocol (three-body close + attach API)
 
-- `facaded_handle_face_hello` — face registration, style dialects, PSK auth
+- `facaded_handle_face_hello` — face registration, style dialects, PSK auth;
+  completes external TAKE (`external_pending` → seated)
 - `facaded_handle_face_ready` — OK_SURFACE or reconnect (if swap pending)
 - `facaded_handle_face_close` — three-body protocol:
   1. Face sends CLOSE → facaded sets SURFACE_CLOSING
   2. facaded sends LAST_SURFACE to app (asks quit or new surface)
   3. App responds QUIT → CLOSE_ACK to face, or REGISTER → NEW_SURFACE to face
   4. 5s timeout → CLOSE_ACK anyway (prevents zombies)
-- `facaded_handle_face_disconnect` — check SURFACE_CLOSING (don't respawn), auto-respawn otherwise
+- `facaded_handle_face_disconnect` — clear external attach for this handle;
+  check SURFACE_CLOSING (don't respawn), auto-respawn otherwise
+- `facaded_handle_face_sessions` — list sessions + per-surface seat info (0x28)
+- `facaded_handle_face_attach` — TAKE/GIVEN (0x29): arm REPLACE without
+  spawn when external_pending; one seat per surface; OBSERVE → unsupported
+- `facaded_handle_face_release` — (0x2A): only the external seat; clear
+  attach state, REPLACE with **normal spawn** of `prev_face_type`
+- `facaded_attach_timeouts` — pending TAKE hello deadline (facaded_poll)
+
+### Attach surface fields (facaded.h)
+
+| Field | Meaning |
+|---|---|
+| `prev_face_type` | Release target (saved on first TAKE) |
+| `external_handle` | FACE client that owns/will own the seat; -1 = none |
+| `external_pending` | TAKE armed, awaiting FACE_HELLO (no spawn) |
+| `attach_deadline` | Pending hello timeout; 0 = none |
+
+Rules: arm only via `sm_run(REPLACE)`; disconnect ≠ release; crash
+respawns current `face_type`; one in-flight replace → busy.
 
 ### face_swap.c — Hot reload
 

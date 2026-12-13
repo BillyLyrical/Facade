@@ -1,0 +1,1012 @@
+/* facade-ctl.c */
+/* Face-seat session inspector / driver: stdio JSON-lines over libfacade-face.
+ * Discover (FACE_SESSIONS), take/release via attach API, dump tree, set/signal.
+ * Never links libfacade-bind; no admin in the default path. */
+
+#define _POSIX_C_SOURCE 200809L
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <signal.h>
+#include <unistd.h>
+#include <poll.h>
+#include <fcntl.h>
+#include <errno.h>
+#include <time.h>
+#include <jansson.h>
+#include <stdint.h>
+
+#include "../../facade/src/face/face.h"
+#include "../../facade/src/broker/parse/opcodes.h"
+#include "../../facade/src/broker/parse/reverse_opcodes.h"
+#include "../../facade/src/log.h"
+
+#define LINE_MAX     65536
+#define MAX_NODES    512
+#define MAX_PROPS    16
+#define MAX_CHILDREN 32
+#define MAX_VARS     64
+#define NAME_MAX     64
+#define VAL_MAX      128
+
+/* --- tree cache (one seat surface; rebuild on each NEW_SURFACE) --- */
+
+typedef struct {
+	int32_t  key;
+	uint8_t  type;
+	char     value[VAL_MAX];
+} ctl_prop_t;
+
+typedef struct {
+	uint32_t id;
+	int32_t  wtype;
+	uint32_t parent;
+	uint8_t  nchild;
+	uint32_t child[MAX_CHILDREN];
+	int      nprops;
+	ctl_prop_t props[MAX_PROPS];
+	char     bind_var[NAME_MAX];
+} ctl_node_t;
+
+typedef struct {
+	char name[NAME_MAX];
+	char value[VAL_MAX];
+	uint8_t type;
+} ctl_var_t;
+
+static facade_face_conn_t *g_face;
+static volatile int g_running = 1;
+
+static char g_face_uri[640];
+static char g_listen_uri[256];
+static int  g_connected;
+static int  g_seated;          /* successful TAKE and not yet released */
+static uint32_t g_session;
+static uint8_t  g_surface;
+static char g_face_type[NAME_MAX] = "facade-ctl";
+
+static ctl_node_t g_nodes[MAX_NODES];
+static int g_nnodes;
+static int g_root_idx = -1;
+static uint16_t g_tree_sid, g_tree_ssurf;
+static int g_tree_valid;
+
+static ctl_var_t g_vars[MAX_VARS];
+static int g_nvars;
+
+static volatile int g_tree_done;
+static volatile int g_app_seen; /* any app-channel traffic */
+
+static void sighandler(int sig) { (void)sig; g_running = 0; }
+
+/* --- helpers --- */
+
+static const char *facade_home(void) {
+	static char buf[512];
+	const char *h = getenv("FACADE_HOME");
+	if (h && *h) return h;
+	const char *home = getenv("HOME");
+	snprintf(buf, sizeof(buf), "%s/.facade", home ? home : "/tmp");
+	return buf;
+}
+
+static const char *default_face_uri(void) {
+	static char buf[640];
+	const char *u = getenv("FACADE_FACE_URI");
+	if (u && *u) return u;
+	snprintf(buf, sizeof(buf), "unix://%s/sock/face.sock", facade_home());
+	return buf;
+}
+
+static void reply_json(json_t *o) {
+	char *s = json_dumps(o, JSON_COMPACT);
+	printf("%s\n", s ? s : "{\"ok\":false,\"err\":\"dumps\"}");
+	free(s);
+	json_decref(o);
+	fflush(stdout);
+}
+
+static void reply_ok(const char *cmd) {
+	json_t *o = json_object();
+	json_object_set_new(o, "ok", json_true());
+	json_object_set_new(o, "cmd", json_string(cmd));
+	reply_json(o);
+}
+
+static void reply_err(const char *cmd, const char *err) {
+	json_t *o = json_object();
+	json_object_set_new(o, "ok", json_false());
+	json_object_set_new(o, "cmd", json_string(cmd ? cmd : "?"));
+	json_object_set_new(o, "err", json_string(err ? err : "error"));
+	reply_json(o);
+}
+
+static const char *attach_status_str(int st) {
+	switch (st) {
+	case FACADE_FACE_ATTACH_OK:          return "ok";
+	case FACADE_FACE_ATTACH_DENIED:      return "denied";
+	case FACADE_FACE_ATTACH_NO_SESSION:  return "no_session";
+	case FACADE_FACE_ATTACH_BUSY:        return "busy";
+	case FACADE_FACE_ATTACH_UNSUPPORTED: return "unsupported";
+	default:                             return facade_face_error_string(st);
+	}
+}
+
+static const char *sm_state_str(uint8_t st) {
+	/* Mirrors broker surface_state_t names (facaded.h). */
+	static const char *names[] = {
+		"INIT", "WAITING_FACE", "WAITING_READY", "RUNNING",
+		"CLOSING", "REOPEN_PROMPT", "REPLACING", "DEAD"
+	};
+	if (st < sizeof(names) / sizeof(names[0])) return names[st];
+	return "UNKNOWN";
+}
+
+static void payload_to_str(uint8_t type, const void *val, uint16_t val_len,
+                           char *out, size_t cap) {
+	out[0] = '\0';
+	if (!val || cap == 0) return;
+	switch (type) {
+	case TAG_STRING: {
+		size_t n = val_len;
+		if (n > 0 && ((const char *)val)[n - 1] == '\0') n--;
+		if (n >= cap) n = cap - 1;
+		memcpy(out, val, n);
+		out[n] = '\0';
+		break;
+	}
+	case TAG_INT:
+		if (val_len >= 8)
+			snprintf(out, cap, "%lld", (long long)*(const int64_t *)val);
+		else if (val_len >= 4)
+			snprintf(out, cap, "%d", *(const int32_t *)val);
+		break;
+	case TAG_FLOAT:
+		if (val_len >= 8)
+			snprintf(out, cap, "%g", *(const double *)val);
+		break;
+	case TAG_BOOL:
+		snprintf(out, cap, "%s", (*(const uint8_t *)val) ? "true" : "false");
+		break;
+	default:
+		if (val_len && val_len < cap) {
+			memcpy(out, val, val_len);
+			out[val_len] = '\0';
+		}
+		break;
+	}
+}
+
+static ctl_node_t *node_find(uint32_t id) {
+	for (int i = 0; i < g_nnodes; i++)
+		if (g_nodes[i].id == id) return &g_nodes[i];
+	return NULL;
+}
+
+static ctl_node_t *node_ensure(uint32_t id) {
+	ctl_node_t *n = node_find(id);
+	if (n) return n;
+	if (g_nnodes >= MAX_NODES) return NULL;
+	n = &g_nodes[g_nnodes++];
+	memset(n, 0, sizeof(*n));
+	n->id = id;
+	n->parent = UINT32_MAX;
+	return n;
+}
+
+static void var_cache_set(const char *name, const char *value, uint8_t type) {
+	if (!name || !name[0]) return;
+	for (int i = 0; i < g_nvars; i++) {
+		if (strcmp(g_vars[i].name, name) == 0) {
+			snprintf(g_vars[i].value, sizeof(g_vars[i].value), "%s", value ? value : "");
+			g_vars[i].type = type;
+			return;
+		}
+	}
+	if (g_nvars >= MAX_VARS) return;
+	snprintf(g_vars[g_nvars].name, sizeof(g_vars[0].name), "%s", name);
+	snprintf(g_vars[g_nvars].value, sizeof(g_vars[0].value), "%s", value ? value : "");
+	g_vars[g_nvars].type = type;
+	g_nvars++;
+}
+
+static void tree_reset(void) {
+	g_nnodes = 0;
+	g_root_idx = -1;
+	g_tree_valid = 0;
+	g_tree_done = 0;
+}
+
+/* --- face callbacks --- */
+
+static void on_widget(uint16_t sid, uint16_t surf, int32_t wtype, uint32_t nid,
+                      uint8_t child_count, const uint32_t *child_ids, void *ud) {
+	(void)sid; (void)surf; (void)ud;
+	ctl_node_t *n = node_ensure(nid);
+	if (!n) return;
+	n->wtype = wtype;
+	if (g_root_idx < 0) g_root_idx = (int)(n - g_nodes);
+	n->nchild = 0;
+	if (child_ids) {
+		uint8_t c = child_count < MAX_CHILDREN ? child_count : MAX_CHILDREN;
+		for (uint8_t i = 0; i < c; i++) {
+			n->child[i] = child_ids[i];
+			ctl_node_t *ch = node_ensure(child_ids[i]);
+			if (ch) ch->parent = nid;
+		}
+		n->nchild = c;
+	}
+}
+
+static void on_prop(uint16_t sid, uint16_t surf, uint32_t nid, int32_t pkey,
+                    uint8_t type, const void *val, uint16_t val_len, void *ud) {
+	(void)sid; (void)surf; (void)ud;
+	ctl_node_t *n = node_find(nid);
+	if (!n) n = node_ensure(nid);
+	if (!n) return;
+
+	if (type == (uint8_t)TAG_BIND_STRING || type == (uint8_t)TAG_BIND_INT ||
+	    type == (uint8_t)TAG_BIND_FLOAT || type == (uint8_t)TAG_BIND_BOOL) {
+		/* Binding: val is var name (may not be NUL-terminated at val_len). */
+		char name[NAME_MAX];
+		size_t l = val_len < NAME_MAX - 1 ? val_len : NAME_MAX - 1;
+		if (val && l) memcpy(name, val, l);
+		name[l] = '\0';
+		snprintf(n->bind_var, sizeof(n->bind_var), "%s", name);
+		if (n->nprops < MAX_PROPS) {
+			ctl_prop_t *p = &n->props[n->nprops++];
+			p->key = pkey;
+			p->type = type;
+			snprintf(p->value, sizeof(p->value), "var=%s", name);
+		}
+		return;
+	}
+
+	if (n->nprops >= MAX_PROPS) return;
+	ctl_prop_t *p = &n->props[n->nprops++];
+	p->key = pkey;
+	p->type = type;
+	payload_to_str(type, val, val_len, p->value, sizeof(p->value));
+}
+
+static void on_bind(uint16_t sid, uint16_t surf, uint32_t nid, int32_t pkey,
+                    uint8_t btype, const char *var_name, void *ud) {
+	(void)sid; (void)surf; (void)pkey; (void)btype; (void)ud;
+	ctl_node_t *n = node_find(nid);
+	if (!n) n = node_ensure(nid);
+	if (n && var_name)
+		snprintf(n->bind_var, sizeof(n->bind_var), "%s", var_name);
+}
+
+static void on_done(uint16_t sid, uint16_t surf, void *ud) {
+	(void)ud;
+	g_tree_sid = sid;
+	g_tree_ssurf = surf;
+	g_tree_valid = 1;
+	g_tree_done = 1;
+	log_info("facade-ctl: tree done s%u/%u nodes=%d", sid, surf, g_nnodes);
+	/* Broker waits for FACE_READY while REPLACING / WAITING_READY. */
+	facade_face_ready(g_face, sid, surf);
+}
+
+static void on_var_named(uint16_t sid, uint16_t surf, uint32_t nid, int32_t pkey,
+                         uint8_t type, const void *val, uint16_t val_len, void *ud) {
+	(void)sid; (void)surf; (void)pkey; (void)ud;
+	g_app_seen = 1;
+	ctl_node_t *n = node_find(nid);
+	char buf[VAL_MAX];
+	payload_to_str(type, val, val_len, buf, sizeof(buf));
+	if (n && n->bind_var[0])
+		var_cache_set(n->bind_var, buf, type);
+	/* Also update matching prop value on the node. */
+	if (n) {
+		for (int i = 0; i < n->nprops; i++) {
+			if (n->props[i].key == pkey) {
+				snprintf(n->props[i].value, sizeof(n->props[i].value), "%s", buf);
+				n->props[i].type = type;
+			}
+		}
+	}
+}
+
+static void on_signal(uint16_t sid, uint16_t surf, const char *name, uint8_t type,
+                      const void *val, uint16_t val_len, void *ud) {
+	(void)sid; (void)surf; (void)ud;
+	g_app_seen = 1;
+	char buf[VAL_MAX];
+	payload_to_str(type, val, val_len, buf, sizeof(buf));
+	log_info("facade-ctl: signal '%s' = '%s'", name ? name : "?", buf);
+}
+
+static void on_close(uint16_t sid, uint16_t surf, void *ud) {
+	(void)ud;
+	log_info("facade-ctl: close s%u/%u", sid, surf);
+	if (g_tree_sid == sid && g_tree_ssurf == surf)
+		g_tree_valid = 0;
+}
+
+static void on_hide(uint16_t sid, uint16_t surf, uint8_t reason, void *ud) {
+	(void)ud;
+	log_info("facade-ctl: hide s%u/%u reason=%u", sid, surf, reason);
+}
+
+static void on_close_ack(uint16_t sid, uint16_t surf, void *ud) {
+	(void)ud;
+	log_info("facade-ctl: close_ack s%u/%u", sid, surf);
+}
+
+static void on_capture(uint16_t sid, uint16_t surf, void *ud) {
+	(void)ud;
+	/* Headless seat has no pixels — report unsupported. */
+	facade_face_send_capture_image(g_face, sid, surf, NULL, 0);
+}
+
+static void on_log(int level, const char *msg, void *ud) {
+	(void)ud;
+	const char *lv[] = { "DEBUG", "INFO", "WARN", "ERROR" };
+	fprintf(stderr, "[facade-ctl %s] %s\n",
+	        (level >= 0 && level <= 3) ? lv[level] : "?", msg ? msg : "");
+}
+
+/* --- connection --- */
+
+static void face_teardown(void) {
+	if (g_face) {
+		facade_face_disconnect(g_face);
+		g_face = NULL;
+	}
+	g_connected = 0;
+	g_seated = 0;
+	g_session = 0;
+	g_surface = 0;
+	tree_reset();
+	g_nvars = 0;
+	if (g_listen_uri[0]) {
+		const char *p = g_listen_uri;
+		if (strncmp(p, "unix://", 7) == 0) p += 7;
+		unlink(p);
+		g_listen_uri[0] = '\0';
+	}
+}
+
+static int face_connect(uint32_t session_id) {
+	face_teardown();
+	g_face = facade_face_connect(g_face_uri, session_id);
+	if (!g_face) return -1;
+
+	facade_face_on_widget(g_face, on_widget, NULL);
+	facade_face_on_prop(g_face, on_prop, NULL);
+	facade_face_on_bind(g_face, on_bind, NULL);
+	facade_face_on_done(g_face, on_done, NULL);
+	facade_face_on_var(g_face, on_var_named, NULL);
+	facade_face_on_signal(g_face, on_signal, NULL);
+	facade_face_on_close(g_face, on_close, NULL);
+	facade_face_on_hide(g_face, on_hide, NULL);
+	facade_face_on_close_ack(g_face, on_close_ack, NULL);
+	facade_face_on_capture(g_face, on_capture, NULL);
+	facade_face_set_log(g_face, on_log, NULL);
+
+	g_connected = 1;
+	g_session = session_id;
+	return 0;
+}
+
+/* Pump face until tree ready or timeout. */
+static int wait_tree(int timeout_ms) {
+	int elapsed = 0;
+	g_tree_done = 0;
+	while (elapsed < timeout_ms && g_running) {
+		if (facade_face_poll(g_face, 50) < 0)
+			return FACADE_FACE_ERR_RECV;
+		if (g_tree_done) return 1;
+		elapsed += 50;
+	}
+	return g_tree_done ? 1 : 0;
+}
+
+/* Pump so the app can reconnect to our listen URI after OK_SURFACE. */
+static void pump_apps(int timeout_ms) {
+	int elapsed = 0;
+	while (elapsed < timeout_ms && g_running) {
+		if (facade_face_poll(g_face, 50) < 0) break;
+		elapsed += 50;
+	}
+}
+
+/* --- commands --- */
+
+static void cmd_sessions(void) {
+	if (!g_connected && face_connect(0) != 0) {
+		reply_err("sessions", "connect failed");
+		return;
+	}
+
+	facade_face_sessions_t sess;
+	memset(&sess, 0, sizeof(sess));
+	int st = facade_face_query_sessions(g_face, &sess);
+	if (st < 0) {
+		reply_err("sessions", facade_face_error_string(st));
+		return;
+	}
+	if (st != FACADE_FACE_ATTACH_OK) {
+		reply_err("sessions", attach_status_str(st));
+		return;
+	}
+
+	json_t *o = json_object();
+	json_object_set_new(o, "ok", json_true());
+	json_object_set_new(o, "cmd", json_string("sessions"));
+	json_t *arr = json_array();
+	for (uint16_t i = 0; i < sess.count; i++) {
+		facade_face_session_info_t *s = &sess.sessions[i];
+		json_t *js = json_object();
+		json_object_set_new(js, "id", json_integer(s->session_id));
+		json_object_set_new(js, "app", json_string(s->app_name));
+		json_object_set_new(js, "identity", json_string(s->app_identity));
+		json_t *surfs = json_array();
+		for (uint8_t j = 0; j < s->surface_count; j++) {
+			facade_face_surface_info_t *sf = &s->surfaces[j];
+			json_t *jw = json_object();
+			json_object_set_new(jw, "id", json_integer(sf->id));
+			json_object_set_new(jw, "face", json_string(sf->face_type));
+			json_object_set_new(jw, "state", json_string(sm_state_str(sf->sm_state)));
+			json_object_set_new(jw, "active", json_boolean(sf->active));
+			json_array_append_new(surfs, jw);
+		}
+		json_object_set_new(js, "surfaces", surfs);
+		json_array_append_new(arr, js);
+	}
+	json_object_set_new(o, "sessions", arr);
+	json_object_set_new(o, "count", json_integer(sess.count));
+	reply_json(o);
+}
+
+static void cmd_take(json_t *obj) {
+	json_t *js = json_object_get(obj, "session");
+	if (!js || !json_is_integer(js)) {
+		reply_err("take", "need session (integer)");
+		return;
+	}
+	uint32_t sid = (uint32_t)json_integer_value(js);
+	uint8_t surface = 0;
+	json_t *jf = json_object_get(obj, "surface");
+	if (jf && json_is_integer(jf))
+		surface = (uint8_t)json_integer_value(jf);
+
+	if (g_seated) {
+		reply_err("take", "already seated (release first)");
+		return;
+	}
+
+	/* Reconnect bound to this session so FACE_HELLO carries it. */
+	if (face_connect(sid) != 0) {
+		reply_err("take", "connect failed");
+		return;
+	}
+
+	uint8_t out_surf = 0;
+	uint32_t out_sid = 0;
+	int st = facade_face_attach(g_face, FACADE_FACE_ATTACH_TAKE,
+	                            sid, surface, g_face_type,
+	                            &out_surf, &out_sid);
+	if (st < 0) {
+		reply_err("take", facade_face_error_string(st));
+		return;
+	}
+	if (st != FACADE_FACE_ATTACH_OK) {
+		reply_err("take", attach_status_str(st));
+		return;
+	}
+
+	snprintf(g_listen_uri, sizeof(g_listen_uri),
+	         "unix:///tmp/facade-ctl-%d-%u.sock", (int)getpid(), sid);
+	unlink(g_listen_uri + 7);
+
+	int rc = facade_face_hello(g_face, g_listen_uri);
+	if (rc != 0) {
+		reply_err("take", "hello failed");
+		return;
+	}
+
+	rc = wait_tree(5000);
+	if (rc <= 0) {
+		reply_err("take", rc < 0 ? facade_face_error_string(rc) : "tree timeout");
+		return;
+	}
+
+	/* Give the app a moment to reconnect to our listen URI. */
+	pump_apps(400);
+
+	g_seated = 1;
+	g_session = out_sid ? out_sid : sid;
+	g_surface = out_surf;
+
+	json_t *o = json_object();
+	json_object_set_new(o, "ok", json_true());
+	json_object_set_new(o, "cmd", json_string("take"));
+	json_object_set_new(o, "session", json_integer(g_session));
+	json_object_set_new(o, "surface", json_integer(g_surface));
+	json_object_set_new(o, "face_type", json_string(g_face_type));
+	json_object_set_new(o, "nodes", json_integer(g_nnodes));
+	json_object_set_new(o, "listen", json_string(g_listen_uri));
+	reply_json(o);
+}
+
+static void cmd_release(void) {
+	if (!g_connected || !g_face) {
+		reply_err("release", "not connected");
+		return;
+	}
+	if (!g_seated) {
+		reply_err("release", "not seated");
+		return;
+	}
+
+	uint8_t out_surf = 0;
+	uint32_t out_sid = 0;
+	int st = facade_face_release(g_face, g_session, g_surface,
+	                             &out_surf, &out_sid);
+	if (st < 0) {
+		reply_err("release", facade_face_error_string(st));
+		return;
+	}
+	if (st != FACADE_FACE_ATTACH_OK) {
+		reply_err("release", attach_status_str(st));
+		return;
+	}
+
+	/* Reply first, then drop the seat connection (crash path is fine;
+	 * broker already armed REPLACE with spawn of prev face). */
+	g_seated = 0;
+	face_teardown();
+
+	json_t *o = json_object();
+	json_object_set_new(o, "ok", json_true());
+	json_object_set_new(o, "cmd", json_string("release"));
+	json_object_set_new(o, "session", json_integer(out_sid ? out_sid : 0));
+	json_object_set_new(o, "surface", json_integer(out_surf));
+	reply_json(o);
+}
+
+/* Flat list in DFS order — LLM-friendly without nesting cost. */
+static void tree_flat(json_t *arr, int idx) {
+	if (idx < 0 || idx >= g_nnodes) return;
+	ctl_node_t *n = &g_nodes[idx];
+	json_t *jo = json_object();
+	json_object_set_new(jo, "widget", json_string(widget_name(n->wtype)));
+	json_object_set_new(jo, "id", json_integer(n->id));
+	if (n->parent != UINT32_MAX)
+		json_object_set_new(jo, "parent", json_integer(n->parent));
+	if (n->bind_var[0])
+		json_object_set_new(jo, "bind", json_string(n->bind_var));
+	json_t *props = json_object();
+	for (int i = 0; i < n->nprops; i++) {
+		const char *pk = property_name(n->props[i].key);
+		char keybuf[32];
+		if (!pk || !pk[0] || strcmp(pk, "Unknown") == 0) {
+			snprintf(keybuf, sizeof(keybuf), "p%d", n->props[i].key);
+			pk = keybuf;
+		}
+		json_object_set_new(props, pk, json_string(n->props[i].value));
+	}
+	if (json_object_size(props) > 0)
+		json_object_set_new(jo, "props", props);
+	else
+		json_decref(props);
+	json_array_append_new(arr, jo);
+
+	for (uint8_t c = 0; c < n->nchild; c++) {
+		for (int i = 0; i < g_nnodes; i++) {
+			if (g_nodes[i].id == n->child[c]) {
+				tree_flat(arr, i);
+				break;
+			}
+		}
+	}
+}
+
+static void cmd_tree(json_t *obj) {
+	(void)obj;
+	if (!g_tree_valid || g_nnodes == 0) {
+		reply_err("tree", g_seated ? "no tree (yet)" : "not seated — take first");
+		return;
+	}
+	json_t *o = json_object();
+	json_object_set_new(o, "ok", json_true());
+	json_object_set_new(o, "cmd", json_string("tree"));
+	json_object_set_new(o, "session", json_integer(g_tree_sid));
+	json_object_set_new(o, "surface", json_integer(g_tree_ssurf));
+	json_object_set_new(o, "nodes", json_integer(g_nnodes));
+	json_t *arr = json_array();
+	tree_flat(arr, g_root_idx);
+	json_object_set_new(o, "widgets", arr);
+	reply_json(o);
+}
+
+static void cmd_vars(void) {
+	json_t *o = json_object();
+	json_object_set_new(o, "ok", json_true());
+	json_object_set_new(o, "cmd", json_string("vars"));
+	json_t *obj = json_object();
+	for (int i = 0; i < g_nvars; i++)
+		json_object_set_new(obj, g_vars[i].name, json_string(g_vars[i].value));
+	json_object_set_new(o, "vars", obj);
+	reply_json(o);
+}
+
+static void cmd_var(json_t *obj) {
+	json_t *jn = json_object_get(obj, "name");
+	if (!jn || !json_is_string(jn)) {
+		reply_err("var", "need name");
+		return;
+	}
+	const char *name = json_string_value(jn);
+	for (int i = 0; i < g_nvars; i++) {
+		if (strcmp(g_vars[i].name, name) == 0) {
+			json_t *o = json_object();
+			json_object_set_new(o, "ok", json_true());
+			json_object_set_new(o, "cmd", json_string("var"));
+			json_object_set_new(o, "name", json_string(name));
+			json_object_set_new(o, "value", json_string(g_vars[i].value));
+			reply_json(o);
+			return;
+		}
+	}
+	reply_err("var", "not found");
+}
+
+static int ensure_seated(const char *cmd) {
+	if (!g_seated || !g_face) {
+		reply_err(cmd, "not seated — take first");
+		return -1;
+	}
+	return 0;
+}
+
+static void infer_value(const char *s, uint8_t *type, int32_t *ival,
+                        double *fval, uint8_t *bval) {
+	char *end = NULL;
+	long long v = strtoll(s, &end, 10);
+	if (end && *end == '\0' && end != s) {
+		*type = TAG_INT;
+		*ival = (int32_t)v;
+		return;
+	}
+	double d = strtod(s, &end);
+	if (end && *end == '\0' && end != s && strchr(s, '.')) {
+		*type = TAG_FLOAT;
+		*fval = d;
+		return;
+	}
+	if (strcmp(s, "true") == 0 || strcmp(s, "false") == 0) {
+		*type = TAG_BOOL;
+		*bval = (s[0] == 't') ? 1 : 0;
+		return;
+	}
+	*type = TAG_STRING;
+}
+
+static int send_var_with_retry(const char *name, const char *value) {
+	uint8_t type;
+	int32_t ival = 0;
+	double fval = 0;
+	uint8_t bval = 0;
+	infer_value(value, &type, &ival, &fval, &bval);
+
+	for (int attempt = 0; attempt < 20; attempt++) {
+		int rc;
+		if (type == TAG_INT)
+			rc = facade_face_send_var_int(g_face, g_session, g_surface, name, ival);
+		else if (type == TAG_FLOAT)
+			rc = facade_face_send_var_float(g_face, g_session, g_surface, name, fval);
+		else if (type == TAG_BOOL)
+			rc = facade_face_send_var_bool(g_face, g_session, g_surface, name, bval);
+		else
+			rc = facade_face_send_var_string(g_face, g_session, g_surface, name, value);
+		if (rc == 0) {
+			var_cache_set(name, value, type);
+			return 0;
+		}
+		facade_face_poll(g_face, 50);
+	}
+	return -1;
+}
+
+static void cmd_set(json_t *obj) {
+	if (ensure_seated("set") != 0) return;
+
+	json_t *jv = json_object_get(obj, "var");
+	json_t *jval = json_object_get(obj, "value");
+	if (!jv || !json_is_string(jv) || !json_string_value(jv)[0]) {
+		reply_err("set", "need var");
+		return;
+	}
+	const char *name = json_string_value(jv);
+
+	char buf[VAL_MAX];
+	if (!jval || json_is_null(jval))
+		buf[0] = '\0';
+	else if (json_is_string(jval))
+		snprintf(buf, sizeof(buf), "%s", json_string_value(jval));
+	else if (json_is_integer(jval))
+		snprintf(buf, sizeof(buf), "%lld", (long long)json_integer_value(jval));
+	else if (json_is_real(jval))
+		snprintf(buf, sizeof(buf), "%g", json_real_value(jval));
+	else if (json_is_boolean(jval))
+		snprintf(buf, sizeof(buf), "%s", json_boolean_value(jval) ? "true" : "false");
+	else {
+		reply_err("set", "unsupported value type");
+		return;
+	}
+
+	if (send_var_with_retry(name, buf) != 0) {
+		reply_err("set", "send failed (app not connected?)");
+		return;
+	}
+
+	json_t *o = json_object();
+	json_object_set_new(o, "ok", json_true());
+	json_object_set_new(o, "cmd", json_string("set"));
+	json_object_set_new(o, "var", json_string(name));
+	json_object_set_new(o, "value", json_string(buf));
+	reply_json(o);
+}
+
+static void cmd_signal(json_t *obj) {
+	if (ensure_seated("signal") != 0) return;
+
+	json_t *jn = json_object_get(obj, "name");
+	if (!jn || !json_is_string(jn) || !json_string_value(jn)[0]) {
+		reply_err("signal", "need name");
+		return;
+	}
+	const char *name = json_string_value(jn);
+
+	char buf[VAL_MAX];
+	buf[0] = '\0';
+	json_t *jp = json_object_get(obj, "payload");
+	if (jp && json_is_string(jp))
+		snprintf(buf, sizeof(buf), "%s", json_string_value(jp));
+	else if (jp && json_is_integer(jp))
+		snprintf(buf, sizeof(buf), "%lld", (long long)json_integer_value(jp));
+	else if (jp && json_is_boolean(jp))
+		snprintf(buf, sizeof(buf), "%s", json_boolean_value(jp) ? "true" : "false");
+
+	for (int attempt = 0; attempt < 20; attempt++) {
+		int rc;
+		if (buf[0])
+			rc = facade_face_send_signal_string(g_face, g_session, g_surface, name, buf);
+		else
+			rc = facade_face_send_signal_none(g_face, g_session, g_surface, name);
+		if (rc == 0) {
+			json_t *o = json_object();
+			json_object_set_new(o, "ok", json_true());
+			json_object_set_new(o, "cmd", json_string("signal"));
+			json_object_set_new(o, "name", json_string(name));
+			if (buf[0])
+				json_object_set_new(o, "payload", json_string(buf));
+			reply_json(o);
+			return;
+		}
+		facade_face_poll(g_face, 50);
+	}
+	reply_err("signal", "send failed (app not connected?)");
+}
+
+static void cmd_screenshot(json_t *obj) {
+	(void)obj;
+	/* Headless: no pixel buffer. Capture request is answered unsupported. */
+	reply_err("screenshot", "unsupported (headless seat)");
+}
+
+static void cmd_wait(json_t *obj) {
+	long ms = 100;
+	json_t *jms = json_object_get(obj, "ms");
+	if (jms && json_is_integer(jms)) ms = (long)json_integer_value(jms);
+	if (ms < 0) ms = 0;
+	if (ms > 30000) ms = 30000;
+
+	long elapsed = 0;
+	while (elapsed < ms && g_running) {
+		if (g_face && facade_face_poll(g_face, 50) < 0) break;
+		elapsed += 50;
+	}
+
+	json_t *o = json_object();
+	json_object_set_new(o, "ok", json_true());
+	json_object_set_new(o, "cmd", json_string("wait"));
+	json_object_set_new(o, "ms", json_integer(elapsed));
+	json_object_set_new(o, "nodes", json_integer(g_nnodes));
+	json_object_set_new(o, "seated", json_boolean(g_seated));
+	reply_json(o);
+}
+
+static void cmd_state(void) {
+	json_t *o = json_object();
+	json_object_set_new(o, "ok", json_true());
+	json_object_set_new(o, "cmd", json_string("state"));
+	json_object_set_new(o, "connected", json_boolean(g_connected));
+	json_object_set_new(o, "seated", json_boolean(g_seated));
+	json_object_set_new(o, "session", json_integer(g_session));
+	json_object_set_new(o, "surface", json_integer(g_surface));
+	json_object_set_new(o, "face_type", json_string(g_face_type));
+	json_object_set_new(o, "tree", json_boolean(g_tree_valid));
+	json_object_set_new(o, "nodes", json_integer(g_nnodes));
+	json_object_set_new(o, "vars", json_integer(g_nvars));
+	json_object_set_new(o, "face_uri", json_string(g_face_uri));
+	if (g_listen_uri[0])
+		json_object_set_new(o, "listen", json_string(g_listen_uri));
+	reply_json(o);
+}
+
+static void handle_line(const char *line) {
+	json_error_t jerr;
+	json_t *obj = json_loads(line, 0, &jerr);
+	if (!obj || !json_is_object(obj)) {
+		reply_err("?", "invalid JSON object");
+		json_decref(obj);
+		return;
+	}
+	json_t *jcmd = json_object_get(obj, "cmd");
+	if (!json_is_string(jcmd)) {
+		reply_err("?", "need cmd");
+		json_decref(obj);
+		return;
+	}
+	const char *cmd = json_string_value(jcmd);
+
+	if (strcmp(cmd, "sessions") == 0) cmd_sessions();
+	else if (strcmp(cmd, "take") == 0) cmd_take(obj);
+	else if (strcmp(cmd, "release") == 0) cmd_release();
+	else if (strcmp(cmd, "tree") == 0) cmd_tree(obj);
+	else if (strcmp(cmd, "vars") == 0) cmd_vars();
+	else if (strcmp(cmd, "var") == 0) cmd_var(obj);
+	else if (strcmp(cmd, "set") == 0) cmd_set(obj);
+	else if (strcmp(cmd, "signal") == 0) cmd_signal(obj);
+	else if (strcmp(cmd, "screenshot") == 0) cmd_screenshot(obj);
+	else if (strcmp(cmd, "wait") == 0) cmd_wait(obj);
+	else if (strcmp(cmd, "state") == 0) cmd_state();
+	else if (strcmp(cmd, "quit") == 0) {
+		reply_ok("quit");
+		g_running = 0;
+	} else {
+		reply_err(cmd, "unknown cmd");
+	}
+	json_decref(obj);
+}
+
+static int read_stdin_line(char *buf, size_t cap) {
+	size_t n = 0;
+	while (n + 1 < cap) {
+		char c;
+		ssize_t r = read(STDIN_FILENO, &c, 1);
+		if (r < 0) {
+			if (errno == EAGAIN || errno == EWOULDBLOCK) break;
+			return -1;
+		}
+		if (r == 0) {
+			if (n == 0) return -1;
+			break;
+		}
+		buf[n++] = c;
+		if (c == '\n') break;
+	}
+	buf[n] = '\0';
+	return (int)n;
+}
+
+static void print_usage(void) {
+	fprintf(stderr,
+	        "facade-ctl — face-seat session inspector (JSON-lines on stdin)\n"
+	        "\n"
+	        "Usage:\n"
+	        "  facade-ctl [--facaded-socket URI] [--face-type NAME]\n"
+	        "      REPL: one JSON object per line on stdin\n"
+	        "  facade-ctl sessions\n"
+	        "      one-shot FACE_SESSIONS dump\n"
+	        "\n"
+	        "Commands (JSON): sessions, take, release, tree, vars, var,\n"
+	        "  set, signal, screenshot, wait, state, quit\n"
+	        "\n"
+	        "FACE socket default: unix://$FACADE_HOME/sock/face.sock\n"
+	        "No bind link. No --admin on the default path.\n");
+}
+
+int main(int argc, char **argv) {
+	const char *uri = NULL;
+	int one_shot_sessions = 0;
+
+	for (int i = 1; i < argc; i++) {
+		if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0) {
+			print_usage();
+			return 0;
+		} else if (strcmp(argv[i], "--facaded-socket") == 0 && i + 1 < argc) {
+			uri = argv[++i]; /* same flag faces get; points at FACE sock */
+		} else if (strcmp(argv[i], "--face-type") == 0 && i + 1 < argc) {
+			snprintf(g_face_type, sizeof(g_face_type), "%s", argv[++i]);
+		} else if (strcmp(argv[i], "sessions") == 0) {
+			one_shot_sessions = 1;
+		} else if (!uri && argv[i][0] != '-') {
+			uri = argv[i];
+		}
+	}
+
+	if (!uri) uri = default_face_uri();
+	snprintf(g_face_uri, sizeof(g_face_uri), "%s", uri);
+
+	char log_path[640];
+	snprintf(log_path, sizeof(log_path), "%s/log/facade-ctl.log", facade_home());
+	log_init(log_path);
+
+	signal(SIGINT, sighandler);
+	signal(SIGTERM, sighandler);
+
+	log_info("facade-ctl starting: face=%s type=%s", g_face_uri, g_face_type);
+
+	if (one_shot_sessions) {
+		cmd_sessions();
+		/* sessions does not need a long-lived loop */
+		face_teardown();
+		log_close();
+		return 0;
+	}
+
+	/* Ready banner (matches facade-acme shape). */
+	{
+		json_t *o = json_object();
+		json_object_set_new(o, "ok", json_true());
+		json_object_set_new(o, "cmd", json_string("ready"));
+		json_object_set_new(o, "face_uri", json_string(g_face_uri));
+		json_object_set_new(o, "face_type", json_string(g_face_type));
+		reply_json(o);
+	}
+
+	int fl = fcntl(STDIN_FILENO, F_GETFL, 0);
+	if (fl >= 0)
+		fcntl(STDIN_FILENO, F_SETFL, fl | O_NONBLOCK);
+
+	char line[LINE_MAX];
+	while (g_running) {
+		struct pollfd fds[2];
+		fds[0].fd = STDIN_FILENO;
+		fds[0].events = POLLIN;
+		int nfds = 1;
+		if (g_face) {
+			fds[1].fd = facade_face_fd(g_face);
+			fds[1].events = POLLIN;
+			if (fds[1].fd >= 0) nfds = 2;
+		}
+
+		int pr = poll(fds, nfds, 200);
+		if (pr < 0) {
+			if (errno == EINTR) continue;
+			break;
+		}
+
+		if (nfds == 2 && (fds[1].revents & (POLLIN | POLLHUP | POLLERR))) {
+			int frc = facade_face_poll(g_face, 0);
+			if (frc < 0) {
+				log_warn("face poll: disconnect");
+				/* Keep seat flag — user must release or quit; broker
+				 * recovers via FACE_DISCONNECT if the socket drops. */
+				g_connected = 0;
+			}
+		}
+
+		if (fds[0].revents & (POLLIN | POLLHUP)) {
+			int n = read_stdin_line(line, sizeof(line));
+			if (n < 0) {
+				log_info("stdin EOF, quitting");
+				break;
+			}
+			if (n > 0)
+				handle_line(line);
+		}
+	}
+
+	face_teardown();
+	log_info("facade-ctl exiting");
+	log_close();
+	return 0;
+}

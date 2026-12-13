@@ -67,6 +67,31 @@ int facade_face_close(facade_face_conn_t *f, uint16_t surface_id);
 - `facade_face_ready()`: Tell facaded the surface is built and ready
 - `facade_face_close()`: Close a surface (called when facaded sends CLOSE_SURFACE)
 
+### Attach API (option B)
+
+Discover / take / release on the FACE socket — no bind link, no admin.
+Works before `facade_face_hello()` when taking. See
+`facade/todo/facade_ctl.md` and opcodes 0x28–0x2A in `wire.h`.
+
+```c
+int facade_face_query_sessions(facade_face_conn_t *f, facade_face_sessions_t *out);
+
+int facade_face_attach(facade_face_conn_t *f, uint8_t mode,
+                       uint32_t session_id, uint8_t surface_id,
+                       const char *face_type,
+                       uint8_t *out_surface_id, uint32_t *out_session_id);
+
+int facade_face_release(facade_face_conn_t *f,
+                        uint32_t session_id, uint8_t surface_id,
+                        uint8_t *out_surface_id, uint32_t *out_session_id);
+```
+
+- Modes: `FACADE_FACE_ATTACH_TAKE` / `GIVEN` / `OBSERVE` (OBSERVE reserved)
+- Return: `>= 0` is `FACADE_FACE_ATTACH_*` status (`0` = ok); `< 0` is `FACADE_FACE_ERR_*`
+- Synchronous: each helper drains until the same-cmd reply (3s timeout)
+- TAKE → `facade_face_hello()` + wait tree; RELEASE → reply then disconnect
+- Disconnect without release is crash recovery, not a clean hand-back
+
 ### Callbacks
 
 Register callbacks before calling `hello()`:

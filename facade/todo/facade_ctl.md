@@ -1,6 +1,7 @@
 # facade-ctl — Session inspector & controller
 
-> Status: Design — attach API (option B) drafted; ctl binary not yet written
+> Status: Attach API + libfacade-face helpers + **ctl binary** implemented
+>   (`faces/facade-ctl/`); attach integration tests still open
 > Date: 2026-08-11 (attach API section added after facaded.md review)
 > Builds on: session face stickiness, capture path, admin allowlist, face SM
 > Sibling: `facade_acme.md` (LLM-built UIs — different seat)
@@ -53,16 +54,16 @@ not bind `CMD_SWITCH_FACE`.
 user session: explicit take via the **face attach API** (below), not bind
 admin. Observe mode never steals the window.
 
-## Attach API (option B) — draft
+## Attach API (option B) — implemented (wire + broker)
 
 Pure face-socket control plane so ctl never links `libfacade-bind`.
 Session remains the auth boundary (`facaded.md`); surface remains the
-seat owner. Opcodes live in the free **face range 0x28–0x2F** when
-implemented in `wire.h` (not yet assigned in code).
+seat owner. Opcodes assigned in `wire.h`: **0x28–0x2A** (face range).
 
-**Not in this draft:** multi-viewer second-handle fan-out (observe as a
+**Not in this cut:** multi-viewer second-handle fan-out (observe as a
 live reader) — that is v1.5 on top of `ATTACH_OBSERVE` once the broker
-allows more than one face handle per surface.
+allows more than one face handle per surface. **Attach integration
+tests** (take → set/signal → release) still open.
 
 ### Why FACE, not BIND
 
@@ -90,7 +91,7 @@ Header uses the usual 4-byte small header. Replies reuse the **same cmd
 byte** as the request (STATE_* pattern), payload starts with `u8 status`
 (0=ok, else error code) unless noted.
 
-#### `CMD_FACE_SESSIONS` (proposed 0x28)
+#### `CMD_FACE_SESSIONS` (0x28 — implemented)
 
 - **Request:** face → broker, empty payload  
 - **Reply:** broker → face  
@@ -113,7 +114,7 @@ repeat count:
 Mirrors bind `STATE_SESSIONS` plus per-surface seat info a face client
 actually needs. Parse helper can live in libfacade-face.
 
-#### `CMD_FACE_ATTACH` (proposed 0x29)
+#### `CMD_FACE_ATTACH` (0x29 — implemented)
 
 - **Request:** face → broker  
 
@@ -137,11 +138,14 @@ actually needs. Parse helper can live in libfacade-face.
 1. Resolve session + target surface; must be `RUNNING` (or already waiting for us).  
 2. Save `prev_face_type` on the surface if not already mid-swap (release target).  
 3. Set `switch_face_type = face_type` from request; `replace_reason = REASON_FACE_SWAP`.  
-4. `sm_run(SURFACE_EV_REPLACE)` **but** `lifecycle_effects_begin_replace` takes an
-   **external hello** path: hide old face, arm `REPLACING`, **do not** `facade_spawn_face`
-   when attach was external (flag on surface or `switch_face_type` + pending external handle).  
+4. `sm_run(SURFACE_EV_REPLACE)` — `lifecycle_effects_begin_replace` takes the
+   **external hello** path when `external_pending`: hide old face, arm
+   `REPLACING`, **do not** `facade_spawn_face`.  
 5. Reply status 0. Client then sends existing **FACE_HELLO** + listen URI.  
 6. Existing path: `FACE_HELLO` → tree → `FACE_READY` → `OK_SURFACE` to app with ctl’s URI.
+
+Pending external hello times out after **10s** (`FACE_ATTACH_HELLO_TIMEOUT_SEC`)
+into REPLACE spawn of the current `face_type` (same class as crash recovery).
 
 **`GIVEN`:** no SM change if already `WAITING_FACE`; reply 0 and let hello proceed.
 
@@ -152,7 +156,7 @@ actually needs. Parse helper can live in libfacade-face.
 that name. Register `facade-ctl` in the faces table (or pass a path) so
 release can spawn the previous renderer.
 
-#### `CMD_FACE_RELEASE` (proposed 0x2A)
+#### `CMD_FACE_RELEASE` (0x2A — implemented)
 
 - **Request:** face → broker  
 
@@ -165,12 +169,12 @@ release can spawn the previous renderer.
 
 **Broker effect:** only if this FACE handle is the seat for that surface.
 Clear external-attach flag; set `switch_face_type = prev_face_type`
-(or registry default); `REPLACE` with **normal spawn** path (old code in
-`replace.c`). Client may disconnect after reply (or after HIDE/GONE).
+(or registry default); `REPLACE` with **normal spawn** path. Client may disconnect after reply (or after HIDE/GONE).
 App receives `OK_SURFACE` with the restored face URI.
 
 Disconnect without RELEASE: existing crash path — do **not** treat as
-clean release; broker respawns previous face type as today.
+clean release; broker respawns current face type as today (after TAKE
+that is `facade-ctl`).
 
 ### Sequence (take → drive → release)
 
@@ -194,20 +198,24 @@ ctl                                facaded                         app
  │  disconnect                      │                               │
 ```
 
-### libfacade-face API (proposed)
+### libfacade-face API (implemented)
 
 ```c
 /* Discover — before or without being seat */
-int facade_face_query_sessions(facade_face_conn_t *f);
+int facade_face_query_sessions(facade_face_conn_t *f, facade_face_sessions_t *out);
 
 /* Attach / release — before facade_face_hello when TAKE */
 int facade_face_attach(facade_face_conn_t *f, uint8_t mode,
                        uint32_t session_id, uint8_t surface_id,
-                       const char *face_type);
+                       const char *face_type,
+                       uint8_t *out_surface_id, uint32_t *out_session_id);
 int facade_face_release(facade_face_conn_t *f,
-                        uint32_t session_id, uint8_t surface_id);
+                        uint32_t session_id, uint8_t surface_id,
+                        uint8_t *out_surface_id, uint32_t *out_session_id);
 
-/* Optional: on_attach / on_sessions callbacks, or synchronous wait helpers */
+/* Return: >=0 FACE_ATTACH_* status (0=ok); <0 FACADE_FACE_ERR_*.
+ * Synchronous wait helpers (drain until same-cmd reply, 3s timeout).
+ * Modes: FACADE_FACE_ATTACH_TAKE / GIVEN / OBSERVE. */
 ```
 
 Keep transport-agnostic: same functions over `unix://` or later `quic://`.
@@ -226,11 +234,12 @@ Observe-only `tree` without take waits on multi-viewer (`ATTACH_OBSERVE`).
 
 ### Implementation order (when approved)
 
-1. `wire.h`: assign 0x28–0x2A; `CMD_COUNT` already covers via face range  
-2. Broker: face_handlers dispatch + external-attach arm in replace path  
-3. `libfacade-face`: send/reply parse + public helpers  
-4. `faces/facade-ctl/`: CLI + tree dump + take/release  
-5. Tests: take countdown → set/signal → release → veneer back  
+1. [x] `wire.h`: assign 0x28–0x2A; face range comment + status/mode macros  
+2. [x] Broker: face_handlers dispatch + external-attach arm in replace path  
+3. [x] `libfacade-face`: send/reply parse + public helpers  
+4. [x] `faces/facade-ctl/`: CLI + tree dump + take/release  
+5. [ ] Tests: take countdown → set/signal → release → veneer back  
+   (`test/lifecycle` still 20/20 after broker attach)
 
 ### Non-goals of B (this draft)
 
@@ -334,6 +343,6 @@ standard client. Keep ctl’s CLI transport-agnostic (URI in, protocol out).
 - [ ] List sessions via `FACE_SESSIONS` and print a readable tree after take
 - [ ] Own/given session: set var + fire signal; app logic reacts
 - [ ] `take` + `release` restore previous face without app restart
-- [ ] Refuses set/signal when not seat (no attach / after release)
-- [ ] No bind link, no admin flag in default help path
+- [x] Refuses set/signal when not seat (no attach / after release)
+- [x] No bind link, no admin flag in default help path
 - [ ] Works against countdown + veneer/rapture without code changes to those apps

@@ -129,6 +129,68 @@ FACADE_API int facade_face_send_signal_none(facade_face_conn_t *f, uint16_t sess
 FACADE_API int facade_face_send_capture_image(facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id,
                                    const uint8_t *png, uint32_t png_len);
 
+/* --- Attach API (option B) — face-socket discover / take / release ---
+ * Works before FACE_HELLO (and without being seat). Same wire codes as
+ * CMD_FACE_SESSIONS / FACE_ATTACH / FACE_RELEASE (0x28–0x2A).
+ * Return: >= 0 is FACE_ATTACH_* status (0 = ok); < 0 is FACADE_FACE_ERR_*. */
+
+#define FACADE_FACE_ATTACH_OK           0  /* wire FACE_ATTACH_OK */
+#define FACADE_FACE_ATTACH_DENIED       1
+#define FACADE_FACE_ATTACH_NO_SESSION   2
+#define FACADE_FACE_ATTACH_BUSY         3
+#define FACADE_FACE_ATTACH_UNSUPPORTED  4
+
+#define FACADE_FACE_ATTACH_TAKE       1  /* wire FACE_ATTACH_TAKE */
+#define FACADE_FACE_ATTACH_GIVEN      2
+#define FACADE_FACE_ATTACH_OBSERVE    3  /* reserved: multi-viewer v1.5 */
+
+#define FACADE_FACE_SESSIONS_MAX        32
+#define FACADE_FACE_SESSION_SURFACES_MAX 8
+#define FACADE_FACE_NAME_MAX            64
+#define FACADE_FACE_TYPE_MAX            64
+
+typedef struct {
+	uint8_t id;
+	char    face_type[FACADE_FACE_TYPE_MAX]; /* "" if none */
+	uint8_t sm_state;                       /* surface_state_t */
+	uint8_t active;
+} facade_face_surface_info_t;
+
+typedef struct {
+	uint32_t session_id;
+	char     app_name[FACADE_FACE_NAME_MAX];
+	char     app_identity[FACADE_FACE_NAME_MAX];
+	uint8_t  surface_count;
+	facade_face_surface_info_t surfaces[FACADE_FACE_SESSION_SURFACES_MAX];
+} facade_face_session_info_t;
+
+typedef struct {
+	uint8_t  status;  /* FACE_ATTACH_* (0 = ok) */
+	uint16_t count;
+	facade_face_session_info_t sessions[FACADE_FACE_SESSIONS_MAX];
+} facade_face_sessions_t;
+
+/* Discover — any connected face client; no seat required. */
+FACADE_API int facade_face_query_sessions(facade_face_conn_t *f,
+                                          facade_face_sessions_t *out);
+
+/* Attach — before facade_face_hello when TAKE (mode FACADE_FACE_ATTACH_*).
+ * face_type: caller identity ("facade-ctl" or path basename); TAKE requires
+ * non-empty. surface_id 0 = first/only live surface of the session.
+ * out_surface_id / out_session_id may be NULL. */
+FACADE_API int facade_face_attach(facade_face_conn_t *f, uint8_t mode,
+                                  uint32_t session_id, uint8_t surface_id,
+                                  const char *face_type,
+                                  uint8_t *out_surface_id,
+                                  uint32_t *out_session_id);
+
+/* Release — only if this connection is the external seat. Reply first;
+ * broker then REPLACEs to prev face (normal spawn). */
+FACADE_API int facade_face_release(facade_face_conn_t *f,
+                                   uint32_t session_id, uint8_t surface_id,
+                                   uint8_t *out_surface_id,
+                                   uint32_t *out_session_id);
+
 /* --- App connections --- */
 FACADE_API int facade_face_accept_app(facade_face_conn_t *f);
 FACADE_API int facade_face_app_fd(facade_face_conn_t *f);
@@ -167,6 +229,6 @@ FACADE_API const void     *face_binding_default(const face_binding_t *b);
 #define FACADE_FACE_ERR_NOMEM  -5
 #define FACADE_FACE_ERR_TREE   -6
 
-const char *facade_face_error_string(int err);
+FACADE_API const char *facade_face_error_string(int err);
 
 #endif /* FACADE_FACE_H */

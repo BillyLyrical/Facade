@@ -440,6 +440,98 @@ static void dispatch_signal(facade_face_conn_t *f, uint8_t cmd,
 	}
 }
 
+/* --- Attach API replies (0x28–0x2A) --- */
+
+static void copy_bounded(char *dst, size_t dstsz, const char *src) {
+	if (!dst || dstsz == 0) return;
+	if (!src) { dst[0] = '\0'; return; }
+	size_t n = strlen(src);
+	if (n >= dstsz) n = dstsz - 1;
+	memcpy(dst, src, n);
+	dst[n] = '\0';
+}
+
+void face_parse_attach_reply(facade_face_conn_t *f, uint8_t cmd,
+                             const uint8_t *payload, uint16_t payload_len) {
+	if (!f || !payload) return;
+
+	if (cmd == CMD_FACE_SESSIONS) {
+		facade_face_sessions_t *out = &f->attach_sessions;
+		memset(out, 0, sizeof(*out));
+		if (payload_len < 3) {
+			f->attach_reply_cmd = cmd;
+			f->attach_reply_status = FACADE_FACE_ATTACH_NO_SESSION;
+			return;
+		}
+		out->status = payload[0];
+		out->count = unpack_u16(payload + 1);
+		uint16_t off = 3;
+
+		if (out->count > FACADE_FACE_SESSIONS_MAX)
+			out->count = FACADE_FACE_SESSIONS_MAX;
+
+		for (uint16_t i = 0; i < out->count; i++) {
+			facade_face_session_info_t *s = &out->sessions[i];
+			if (off + 4 > payload_len) { out->count = i; break; }
+			s->session_id = unpack_u32(payload + off);
+			off += 4;
+
+			const char *name = read_str(payload, payload_len, &off);
+			if (!name) { out->count = i; break; }
+			copy_bounded(s->app_name, sizeof(s->app_name), name);
+			free((char *)name);
+
+			const char *ident = read_str(payload, payload_len, &off);
+			if (!ident) { out->count = i; break; }
+			copy_bounded(s->app_identity, sizeof(s->app_identity), ident);
+			free((char *)ident);
+
+			if (off + 1 > payload_len) { out->count = i; break; }
+			uint8_t scount = payload[off++];
+			s->surface_count = scount;
+			if (s->surface_count > FACADE_FACE_SESSION_SURFACES_MAX)
+				s->surface_count = FACADE_FACE_SESSION_SURFACES_MAX;
+
+			for (uint8_t j = 0; j < scount; j++) {
+				if (off + 1 > payload_len) break;
+				uint8_t sid = payload[off++];
+				const char *ft = read_str(payload, payload_len, &off);
+				if (!ft) break;
+				if (j < s->surface_count) {
+					facade_face_surface_info_t *sf = &s->surfaces[j];
+					sf->id = sid;
+					copy_bounded(sf->face_type, sizeof(sf->face_type), ft);
+				}
+				free((char *)ft);
+				if (off + 2 > payload_len) break;
+				uint8_t st = payload[off++];
+				uint8_t act = payload[off++];
+				if (j < s->surface_count) {
+					s->surfaces[j].sm_state = st;
+					s->surfaces[j].active = act;
+				}
+			}
+		}
+
+		f->attach_reply_status = out->status;
+		f->attach_reply_cmd = CMD_FACE_SESSIONS;
+		return;
+	}
+
+	/* ATTACH / RELEASE: [u8 status][u8 surface_id][u32 session_id] */
+	if (payload_len < 6) {
+		f->attach_reply_cmd = cmd;
+		f->attach_reply_status = FACADE_FACE_ATTACH_NO_SESSION;
+		f->attach_reply_surface = 0;
+		f->attach_reply_session = 0;
+		return;
+	}
+	f->attach_reply_status = payload[0];
+	f->attach_reply_surface = payload[1];
+	f->attach_reply_session = unpack_u32(payload + 2);
+	f->attach_reply_cmd = cmd;
+}
+
 static void dispatch_cmd(facade_face_conn_t *f, uint8_t cmd,
                          uint32_t session_id, uint32_t surface_id,
                          const uint8_t *payload,
@@ -495,6 +587,13 @@ static void dispatch_cmd(facade_face_conn_t *f, uint8_t cmd,
 	case CMD_SIGNAL_SEND:
 		/* No SM involvement — data channel */
 		dispatch_signal(f, cmd, session_id, surface_id, payload, payload_len);
+		break;
+
+	case CMD_FACE_SESSIONS:
+	case CMD_FACE_ATTACH:
+	case CMD_FACE_RELEASE:
+		/* Attach API same-cmd status replies — stage for wait helpers. */
+		face_parse_attach_reply(f, cmd, payload, payload_len);
 		break;
 
 	case CMD_CAPTURE_REQUEST: {

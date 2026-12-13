@@ -1,9 +1,11 @@
 /* face_handlers.c */
-/* FACE protocol: FACE_HELLO, FACE_READY, FACE_DISCONNECT */
+/* FACE protocol: FACE_HELLO, FACE_READY, FACE_DISCONNECT,
+ * attach API (FACE_SESSIONS / FACE_ATTACH / FACE_RELEASE). */
 
 #include "session.h"
 #include "../lifecycle/crash.h"
 #include "../lifecycle/teardown.h"
+#include "../lifecycle/replace.h"
 #include "../internal.h"
 #include "../spawn.h"
 #include "../../log.h"
@@ -13,10 +15,82 @@
 #include <time.h>
 #include <signal.h>
 
+/* Pending TAKE: client must FACE_HELLO within this window or the arm
+ * falls back to normal REPLACE spawn of the current face_type. */
+#define FACE_ATTACH_HELLO_TIMEOUT_SEC 10
+
+/* --- helpers --- */
+
+static void face_attach_reply(facaded_t *m, int handle, uint8_t cmd,
+                              uint8_t status, uint8_t surface_id,
+                              uint32_t session_id)
+{
+	msg_buf_t reply = msg_begin(cmd, (uint16_t)session_id, surface_id);
+	msg_append_u8(&reply, status);
+	msg_append_u8(&reply, surface_id);
+	msg_append_u32(&reply, session_id);
+	msg_send(m->face_srv, handle, &reply);
+}
+
+/* Resolve request surface: payload u8, 0 = first live surface of session. */
+static facade_surface_t *attach_resolve_surface(facade_session_t *s,
+                                                uint8_t surface_id)
+{
+	if (!s || !s->surfaces) return NULL;
+	if (surface_id != 0) {
+		facade_surface_t *by_id = surface_find_by_session(s, surface_id);
+		return by_id;
+	}
+	/* 0 = first / only live surface (prefer RUNNING). */
+	facade_surface_t *fallback = NULL;
+	for (uint32_t i = 0; i < s->surface_count; i++) {
+		facade_surface_t *surf = &s->surfaces[i];
+		uint8_t st = sm_state(&surf->sm);
+		if (st == SURFACE_DEAD) continue;
+		if (st == SURFACE_RUNNING) return surf;
+		if (!fallback) fallback = surf;
+	}
+	return fallback;
+}
+
+/* External seat died without FACE_RELEASE: drop attach state. If TAKE was
+ * still pending (no FACE_HELLO), re-fire REPLACE so begin_replace takes
+ * the spawn path (current face_type). Disconnect ≠ release — never restore
+ * prev_face_type here (HANDOFF: crash respawns current face_type). */
+static void attach_drop_external(facade_surface_t *surf, int handle)
+{
+	if (surf->external_handle != handle) return;
+
+	int was_pending = surf->external_pending;
+	uint8_t st = sm_state(&surf->sm);
+	log_info("ATTACH: external handle %d dropped s%u/%u pending=%d state=%u",
+	         handle,
+	         surf->session ? surf->session->id : 0, surf->id,
+	         was_pending, st);
+
+	surf->external_handle = -1;
+	surf->external_pending = 0;
+	surf->attach_deadline = 0;
+
+	if (was_pending && st == SURFACE_REPLACING) {
+		/* Arm never completed — try spawn of current face_type. */
+		surf->replace_reason = REASON_FACE_RESTARTED;
+		sm_run(&surf->sm, SURFACE_EV_REPLACE);
+	}
+}
+
 /* --- FACE disconnect handler (FACE crash + recovery) --- */
 
 int facaded_handle_face_disconnect(facaded_t *m, int handle) {
 	if (!m) return -1;
+
+	/* Clear external attach bookkeeping first (pending or seated). */
+	for (uint32_t i = 0; i < m->session_count; i++) {
+		facade_session_t *s = &m->sessions[i];
+		if (!s->surfaces) continue;
+		for (uint32_t j = 0; j < s->surface_count; j++)
+			attach_drop_external(&s->surfaces[j], handle);
+	}
 
 	facade_face_t *f = NULL;
 	for (uint32_t i = 0; i < m->face_count; i++) {
@@ -93,7 +167,21 @@ int facaded_handle_face_hello(facaded_t *m, int handle,
 		return -1;
 	}
 
+	/* External TAKE armed for a different client — reject this hello. */
+	if (surf->external_handle >= 0 && surf->external_handle != handle) {
+		log_warn("FACE_HELLO: s%u/%u reserved for external handle %d, got %d",
+		         session_id, surf->id, surf->external_handle, handle);
+		free((char *)uri);
+		return -1;
+	}
+
 	surf->face_handle = handle;
+	if (surf->external_pending && surf->external_handle == handle) {
+		surf->external_pending = 0;
+		surf->attach_deadline = 0;
+		log_info("FACE_HELLO: external attach completed s%u/%u handle=%d",
+		         session_id, surf->id, handle);
+	}
 	sm_run(&surf->sm, SURFACE_EV_FACE_HELLO);
 
 	const char *face_type = surf->face_type ? surf->face_type : m->default_face;
@@ -190,4 +278,300 @@ int facaded_handle_face_close(facaded_t *m, int handle,
 	         surface_id, reason_name(reason));
 	surf->close_reason = reason;
 	return sm_run(&surf->sm, SURFACE_EV_FACE_CLOSE);
+}
+
+/* --- FACE_SESSIONS (option B discover) --- */
+
+int facaded_handle_face_sessions(facaded_t *m, int handle) {
+	if (!m) return -1;
+
+	msg_buf_t reply = msg_begin(CMD_FACE_SESSIONS, 0, 0);
+	msg_append_u8(&reply, FACE_ATTACH_OK);
+	uint16_t count_pos = reply.len;
+	msg_append_u16(&reply, 0);
+
+	uint16_t count = 0;
+	for (uint32_t i = 0; i < m->session_count; i++) {
+		facade_session_t *s = &m->sessions[i];
+		if (!s->surfaces) continue;
+		if (s->app_handle == 0) continue;
+
+		msg_append_u32(&reply, s->id);
+		msg_append_str(&reply, s->app_name ? s->app_name : "");
+		msg_append_str(&reply, s->app_identity ? s->app_identity : "");
+		msg_append_u8(&reply, (uint8_t)s->surface_count);
+
+		for (uint32_t j = 0; j < s->surface_count; j++) {
+			facade_surface_t *surf = &s->surfaces[j];
+			uint8_t st = sm_state(&surf->sm);
+			msg_append_u8(&reply, (uint8_t)surf->id);
+			msg_append_str(&reply, surf->face_type ? surf->face_type : "");
+			msg_append_u8(&reply, st);
+			msg_append_u8(&reply, st != SURFACE_DEAD ? 1 : 0);
+		}
+		count++;
+	}
+
+	*(uint16_t *)(reply.data + count_pos) = count;
+	log_info("FACE_SESSIONS: %u sessions → handle %d", count, handle);
+	return msg_send(m->face_srv, handle, &reply);
+}
+
+/* --- FACE_ATTACH (option B take / given) --- */
+
+int facaded_handle_face_attach(facaded_t *m, int handle,
+                               uint16_t header_session, uint8_t header_surface,
+                               const uint8_t *payload, uint16_t len) {
+	if (!m || !payload) return -1;
+
+	uint16_t off = 0;
+	if (off + 1 > len) return -1;
+	uint8_t mode = payload[off++];
+
+	if (mode == FACE_ATTACH_OBSERVE) {
+		log_info("FACE_ATTACH: OBSERVE unsupported (multi-viewer v1.5)");
+		face_attach_reply(m, handle, CMD_FACE_ATTACH,
+		                  FACE_ATTACH_UNSUPPORTED, 0, 0);
+		return 0;
+	}
+	if (mode != FACE_ATTACH_TAKE && mode != FACE_ATTACH_GIVEN) {
+		face_attach_reply(m, handle, CMD_FACE_ATTACH,
+		                  FACE_ATTACH_DENIED, 0, 0);
+		return 0;
+	}
+
+	/* Payload: mode, session_id:u32, surface_id:u8, face_type:str
+	 * (header session/surface are redundant; payload is authoritative). */
+	if (off + 4 > len) return -1;
+	uint32_t session_id = unpack_u32(payload + off);
+	off += 4;
+	if (off + 1 > len) return -1;
+	uint8_t surface_id = payload[off++];
+	const char *face_type = read_str(payload, len, &off);
+	if (!face_type) face_type = "";
+
+	/* Fallback to header when payload omitted session (defensive). */
+	if (session_id == 0)
+		session_id = header_session;
+	if (surface_id == 0 && header_surface != 0)
+		surface_id = header_surface;
+
+	facade_session_t *s = session_find(m, session_id);
+	if (!s) {
+		log_warn("FACE_ATTACH: no session %u", session_id);
+		face_attach_reply(m, handle, CMD_FACE_ATTACH,
+		                  FACE_ATTACH_NO_SESSION, 0, session_id);
+		free((char *)face_type);
+		return 0;
+	}
+
+	facade_surface_t *surf = attach_resolve_surface(s, surface_id);
+	if (!surf) {
+		log_warn("FACE_ATTACH: no surface s%u/%u", session_id, surface_id);
+		face_attach_reply(m, handle, CMD_FACE_ATTACH,
+		                  FACE_ATTACH_NO_SESSION, 0, session_id);
+		free((char *)face_type);
+		return 0;
+	}
+
+	uint8_t st = sm_state(&surf->sm);
+	uint8_t granted = (uint8_t)surf->id;
+
+	/* Already the seat (pending or running) — idempotent ok. */
+	if (surf->external_handle == handle) {
+		face_attach_reply(m, handle, CMD_FACE_ATTACH,
+		                  FACE_ATTACH_OK, granted, session_id);
+		free((char *)face_type);
+		return 0;
+	}
+
+	/* One external seat / one in-flight replace per surface. */
+	if (surf->external_handle >= 0 ||
+	    (st == SURFACE_REPLACING && surf->external_pending) ||
+	    st == SURFACE_WAITING_READY ||
+	    st == SURFACE_CLOSING ||
+	    st == SURFACE_REOPEN_PROMPT) {
+		log_info("FACE_ATTACH: busy s%u/%u state=%u ext=%d",
+		         session_id, surf->id, st, surf->external_handle);
+		face_attach_reply(m, handle, CMD_FACE_ATTACH,
+		                  FACE_ATTACH_BUSY, granted, session_id);
+		free((char *)face_type);
+		return 0;
+	}
+
+	if (mode == FACE_ATTACH_GIVEN) {
+		/* Pre-armed or already waiting for a face — hello only. */
+		if (st == SURFACE_WAITING_FACE ||
+		    st == SURFACE_REPLACING ||
+		    surf->external_handle == handle) {
+			if (face_type[0]) {
+				free(surf->switch_face_type);
+				surf->switch_face_type = strdup(face_type);
+			}
+			face_attach_reply(m, handle, CMD_FACE_ATTACH,
+			                  FACE_ATTACH_OK, granted, session_id);
+		} else {
+			face_attach_reply(m, handle, CMD_FACE_ATTACH,
+			                  FACE_ATTACH_DENIED, granted, session_id);
+		}
+		free((char *)face_type);
+		return 0;
+	}
+
+	/* TAKE: only from RUNNING (or INIT with no face yet is not allowed —
+	 * app must be up). Mid-replace without our arm → busy (above). */
+	if (st != SURFACE_RUNNING) {
+		log_info("FACE_ATTACH: TAKE denied s%u/%u state=%u (need RUNNING)",
+		         session_id, surf->id, st);
+		face_attach_reply(m, handle, CMD_FACE_ATTACH,
+		                  FACE_ATTACH_BUSY, granted, session_id);
+		free((char *)face_type);
+		return 0;
+	}
+
+	if (!face_type[0]) {
+		face_attach_reply(m, handle, CMD_FACE_ATTACH,
+		                  FACE_ATTACH_DENIED, granted, session_id);
+		free((char *)face_type);
+		return 0;
+	}
+
+	/* Save release target once (do not clobber if already mid-swap). */
+	if (!surf->prev_face_type && surf->face_type) {
+		surf->prev_face_type = strdup(surf->face_type);
+	}
+
+	surf->external_handle = handle;
+	surf->external_pending = 1;
+	surf->attach_deadline = time(NULL) + FACE_ATTACH_HELLO_TIMEOUT_SEC;
+
+	free(surf->switch_face_type);
+	surf->switch_face_type = strdup(face_type);
+	free(surf->face_type);
+	surf->face_type = strdup(face_type);
+	surf->replace_reason = REASON_FACE_SWAP;
+
+	log_info("FACE_ATTACH: TAKE s%u/%u → '%s' prev='%s' handle=%d",
+	         session_id, surf->id, face_type,
+	         surf->prev_face_type ? surf->prev_face_type : "?", handle);
+
+	/* Arm REPLACE without spawn (external path in replace.c). */
+	sm_run(&surf->sm, SURFACE_EV_REPLACE);
+
+	face_attach_reply(m, handle, CMD_FACE_ATTACH,
+	                  FACE_ATTACH_OK, granted, session_id);
+	free((char *)face_type);
+	return 0;
+}
+
+/* --- FACE_RELEASE (option B hand-back) --- */
+
+int facaded_handle_face_release(facaded_t *m, int handle,
+                                uint16_t header_session, uint8_t header_surface,
+                                const uint8_t *payload, uint16_t len) {
+	if (!m) return -1;
+
+	uint32_t session_id = header_session;
+	uint8_t surface_id = header_surface;
+	uint16_t off = 0;
+
+	/* Payload: session_id:u32, surface_id:u8 (optional; header fallback). */
+	if (payload && len >= 5) {
+		session_id = unpack_u32(payload);
+		surface_id = payload[4];
+		off = 5;
+	}
+	(void)off;
+
+	facade_session_t *s = session_find(m, session_id);
+	facade_surface_t *surf = s ? attach_resolve_surface(s, surface_id) : NULL;
+	if (!surf) {
+		face_attach_reply(m, handle, CMD_FACE_RELEASE,
+		                  FACE_ATTACH_NO_SESSION, surface_id, session_id);
+		return 0;
+	}
+
+	/* Only the external seat may release. */
+	if (surf->external_handle != handle) {
+		log_warn("FACE_RELEASE: handle %d is not seat (ext=%d) s%u/%u",
+		         handle, surf->external_handle,
+		         surf->session ? surf->session->id : 0, surf->id);
+		face_attach_reply(m, handle, CMD_FACE_RELEASE,
+		                  FACE_ATTACH_DENIED, (uint8_t)surf->id,
+		          surf->session ? surf->session->id : 0);
+		return 0;
+	}
+
+	uint8_t st = sm_state(&surf->sm);
+	if (st == SURFACE_DEAD) {
+		face_attach_reply(m, handle, CMD_FACE_RELEASE,
+		                  FACE_ATTACH_NO_SESSION, (uint8_t)surf->id,
+		          surf->session ? surf->session->id : 0);
+		return 0;
+	}
+
+	/* Busy only if a *different* replace is somehow in flight without us
+	 * owning it — we own the seat, so release always proceeds. */
+	const char *target = surf->prev_face_type;
+	if (!target || !target[0])
+		target = m->default_face;
+
+	log_info("FACE_RELEASE: s%u/%u → spawn '%s' (handle %d, state=%u)",
+	         surf->session ? surf->session->id : 0, surf->id,
+	         target ? target : "?", handle, st);
+
+	/* Detach external seat BEFORE REPLACE so begin_replace spawns
+	 * (external_pending must be 0). Hide/GONE still hit the old face
+	 * via face_idx / replace_old_face_idx. */
+	surf->external_handle = -1;
+	surf->external_pending = 0;
+	surf->attach_deadline = 0;
+
+	free(surf->switch_face_type);
+	surf->switch_face_type = strdup(target ? target : "default");
+	surf->replace_reason = REASON_FACE_SWAP;
+
+	free(surf->prev_face_type);
+	surf->prev_face_type = NULL;
+
+	/* Reply first, then arm — client may disconnect after reply.
+	 * Order: reply → HIDE/GONE on old seat → app OK_SURFACE(prev). */
+	face_attach_reply(m, handle, CMD_FACE_RELEASE,
+	                  FACE_ATTACH_OK, (uint8_t)surf->id,
+	          surf->session ? surf->session->id : 0);
+
+	if (st == SURFACE_RUNNING || st == SURFACE_REPLACING)
+		sm_run(&surf->sm, SURFACE_EV_REPLACE);
+	else
+		log_warn("FACE_RELEASE: s%u/%u state=%u — no REPLACE armed",
+		         surf->session ? surf->session->id : 0, surf->id, st);
+
+	return 0;
+}
+
+/* --- Pending external-hello timeouts (facaded_poll) --- */
+
+void facaded_attach_timeouts(facaded_t *m, time_t now) {
+	if (!m) return;
+	for (uint32_t i = 0; i < m->session_count; i++) {
+		facade_session_t *s = &m->sessions[i];
+		if (!s->surfaces) continue;
+		for (uint32_t j = 0; j < s->surface_count; j++) {
+			facade_surface_t *surf = &s->surfaces[j];
+			if (!surf->external_pending) continue;
+			if (surf->attach_deadline <= 0 || now < surf->attach_deadline)
+				continue;
+			log_warn("ATTACH_TIMEOUT: s%u/%u handle=%d — no FACE_HELLO",
+			         s->id, surf->id, surf->external_handle);
+			/* Drop arm; re-fire REPLACE → spawn current face_type. */
+			int h = surf->external_handle;
+			surf->external_handle = -1;
+			surf->external_pending = 0;
+			surf->attach_deadline = 0;
+			surf->replace_reason = REASON_FACE_RESTARTED;
+			(void)h;
+			if (sm_state(&surf->sm) == SURFACE_REPLACING)
+				sm_run(&surf->sm, SURFACE_EV_REPLACE);
+		}
+	}
 }

@@ -56,6 +56,15 @@ void lifecycle_effects_begin_replace(facade_surface_t *surf)
 	face_send_hide(m, old, session_id, surf->id, reason);
 	surf->replace_old_face_idx = surf->face_idx;
 
+	/* External attach (option B TAKE): hide only — caller FACE_HELLOs.
+	 * No spawn, no live-face attach. Same REPLACE SM path as swap. */
+	if (surf->external_pending) {
+		log_info("REPLACE: external attach armed s%u/%u handle=%d target='%s'",
+		         session_id, surf->id, surf->external_handle,
+		         surf->switch_face_type ? surf->switch_face_type : "?");
+		return;
+	}
+
 	/* Target face: same unless switch_face_type names another. */
 	const char *target = surf->switch_face_type ? surf->switch_face_type
 	                                            : surf->face_type;

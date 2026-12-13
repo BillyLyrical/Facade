@@ -128,6 +128,16 @@ struct facade_face_client {
 
 	/* Startup helper — set by on_done during tree parse */
 	int tree_received;
+
+	/* Attach API sync reply (query/attach/release wait helpers).
+	 * attach_expect_cmd is the cmd we are waiting for; 0 = idle.
+	 * attach_reply_cmd is the last attach reply that arrived. */
+	uint8_t  attach_expect_cmd;
+	uint8_t  attach_reply_cmd;
+	uint8_t  attach_reply_status;
+	uint8_t  attach_reply_surface;
+	uint32_t attach_reply_session;
+	facade_face_sessions_t attach_sessions;
 };
 
 /* Pack/unpack */
@@ -163,5 +173,9 @@ int drain_cmd(facade_face_conn_t *f);
 
 /* Data channel (face_data.c) */
 int drain_data(facade_face_conn_t *f);
+
+/* Attach reply parse (face_cmd.c) — fills f->attach_* on 0x28–0x2A */
+void face_parse_attach_reply(facade_face_conn_t *f, uint8_t cmd,
+                             const uint8_t *payload, uint16_t payload_len);
 
 #endif /* FACE_INTERNAL_H */

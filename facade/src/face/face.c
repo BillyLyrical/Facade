@@ -537,6 +537,139 @@ int facade_face_send_capture_image(facade_face_conn_t *f, uint16_t session_id, u
 	return rc == 0 ? 0 : FACADE_FACE_ERR_SEND;
 }
 
+/* --- Attach API (option B) --- */
+
+/* Drain the FACE command channel until an attach reply for `cmd` arrives.
+ * Other cmds (NEW_SURFACE, …) still dispatch normally during the wait. */
+static int face_wait_attach_reply(facade_face_conn_t *f, uint8_t cmd,
+                                  int timeout_ms)
+{
+	int elapsed = 0;
+	const int step = 10;
+
+	while (elapsed < timeout_ms) {
+		int n = facade_face_drain(f);
+		if (n < 0) return FACADE_FACE_ERR_RECV;
+		if (f->attach_reply_cmd == cmd)
+			return (int)f->attach_reply_status;
+		poll(NULL, 0, step);
+		elapsed += step;
+	}
+	return FACADE_FACE_ERR_RECV;
+}
+
+static int face_send_facaded(facade_face_conn_t *f, uint8_t cmd,
+                             uint16_t session_id, uint8_t surface_id,
+                             const void *extra, uint16_t extra_len)
+{
+	uint32_t msg_len = 0;
+	uint8_t *msg = build_msg(cmd, session_id, surface_id,
+	                         extra, extra_len, &msg_len);
+	if (!msg) return FACADE_FACE_ERR_NOMEM;
+
+	pthread_mutex_lock(&f->send_lock);
+	int rc = ipc_client_send(f->conn, msg, msg_len);
+	pthread_mutex_unlock(&f->send_lock);
+	free(msg);
+	return rc == 0 ? 0 : FACADE_FACE_ERR_SEND;
+}
+
+int facade_face_query_sessions(facade_face_conn_t *f,
+                               facade_face_sessions_t *out) {
+	if (!f || !f->conn || !out) return FACADE_FACE_ERR_CONN;
+
+	f->attach_expect_cmd = CMD_FACE_SESSIONS;
+	f->attach_reply_cmd = 0;
+	memset(&f->attach_sessions, 0, sizeof(f->attach_sessions));
+
+	int rc = face_send_facaded(f, CMD_FACE_SESSIONS, 0, 0, NULL, 0);
+	if (rc < 0) {
+		f->attach_expect_cmd = 0;
+		return rc;
+	}
+
+	rc = face_wait_attach_reply(f, CMD_FACE_SESSIONS, 3000);
+	f->attach_expect_cmd = 0;
+	if (rc < 0) return rc;
+
+	*out = f->attach_sessions;
+	return (int)out->status;
+}
+
+int facade_face_attach(facade_face_conn_t *f, uint8_t mode,
+                       uint32_t session_id, uint8_t surface_id,
+                       const char *face_type,
+                       uint8_t *out_surface_id,
+                       uint32_t *out_session_id) {
+	if (!f || !f->conn) return FACADE_FACE_ERR_CONN;
+
+	/* payload: mode:u8 session:u32 surface:u8 face_type:str */
+	uint8_t fixed[6];
+	fixed[0] = mode;
+	pack_u32(fixed + 1, session_id);
+	fixed[5] = surface_id;
+
+	uint32_t extra_len = sizeof(fixed);
+	uint8_t *extra = malloc(extra_len);
+	if (!extra) return FACADE_FACE_ERR_NOMEM;
+	memcpy(extra, fixed, sizeof(fixed));
+
+	if (append_str(&extra, &extra_len, face_type ? face_type : "") < 0) {
+		free(extra);
+		return FACADE_FACE_ERR_NOMEM;
+	}
+
+	f->attach_expect_cmd = CMD_FACE_ATTACH;
+	f->attach_reply_cmd = 0;
+
+	int rc = face_send_facaded(f, CMD_FACE_ATTACH,
+	                           (uint16_t)session_id, surface_id,
+	                           extra, (uint16_t)extra_len);
+	free(extra);
+	if (rc < 0) {
+		f->attach_expect_cmd = 0;
+		return rc;
+	}
+
+	rc = face_wait_attach_reply(f, CMD_FACE_ATTACH, 3000);
+	f->attach_expect_cmd = 0;
+	if (rc < 0) return rc;
+
+	if (out_surface_id) *out_surface_id = f->attach_reply_surface;
+	if (out_session_id) *out_session_id = f->attach_reply_session;
+	return (int)f->attach_reply_status;
+}
+
+int facade_face_release(facade_face_conn_t *f,
+                        uint32_t session_id, uint8_t surface_id,
+                        uint8_t *out_surface_id,
+                        uint32_t *out_session_id) {
+	if (!f || !f->conn) return FACADE_FACE_ERR_CONN;
+
+	uint8_t extra[5];
+	pack_u32(extra, session_id);
+	extra[4] = surface_id;
+
+	f->attach_expect_cmd = CMD_FACE_RELEASE;
+	f->attach_reply_cmd = 0;
+
+	int rc = face_send_facaded(f, CMD_FACE_RELEASE,
+	                           (uint16_t)session_id, surface_id,
+	                           extra, sizeof(extra));
+	if (rc < 0) {
+		f->attach_expect_cmd = 0;
+		return rc;
+	}
+
+	rc = face_wait_attach_reply(f, CMD_FACE_RELEASE, 3000);
+	f->attach_expect_cmd = 0;
+	if (rc < 0) return rc;
+
+	if (out_surface_id) *out_surface_id = f->attach_reply_surface;
+	if (out_session_id) *out_session_id = f->attach_reply_session;
+	return (int)f->attach_reply_status;
+}
+
 /* --- App connections --- */
 
 int facade_face_accept_app(facade_face_conn_t *f) {

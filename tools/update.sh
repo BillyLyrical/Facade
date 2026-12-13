@@ -66,6 +66,10 @@ make -C faces/dandy clean 2>/dev/null >/dev/null
 make -C faces/dandy >/dev/null 2>&1 || { echo "BUILD FAILED: faces/dandy" >&2; exit 1; }
 echo "  dandy"
 
+make -C faces/facade-ctl clean 2>/dev/null >/dev/null
+make -C faces/facade-ctl >/dev/null 2>&1 || { echo "BUILD FAILED: faces/facade-ctl" >&2; exit 1; }
+echo "  facade-ctl"
+
 make -C apps/groucho clean 2>/dev/null >/dev/null
 make -C apps/groucho >/dev/null 2>&1 || { echo "BUILD FAILED: apps/groucho" >&2; exit 1; } 
 echo "  groucho"
@@ -105,6 +109,9 @@ cp facade/src/polyglot/polyglot  "$BIN_DIR/"
 cp faces/veneer/veneer         "$BIN_DIR/"
 cp faces/rapture/rapture       "$BIN_DIR/"
 cp faces/cockpit/cockpit       "$BIN_DIR/"
+if [ -f faces/facade-ctl/facade-ctl ]; then
+    cp faces/facade-ctl/facade-ctl "$BIN_DIR/"
+fi
 if [ -f apps/groucho/groucho ]; then
     cp apps/groucho/groucho      "$BIN_DIR/"
 fi
