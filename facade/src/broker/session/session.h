@@ -52,8 +52,11 @@ int facaded_handle_face_disconnect(facaded_t *m, int handle);
 int facaded_handle_face_close(facaded_t *m, int handle,
                                uint16_t surface_id, uint8_t reason);
 
-/* Face swap (face_swap.c) */
-int session_switch_face(facaded_t *m, const char *new_face_type);
+/* Face swap (face_swap.c)
+ * app_filter: NULL/"" = every RUNNING surface; else only sessions whose
+ * app_name or app_identity matches (targeted swap). */
+int session_switch_face(facaded_t *m, const char *new_face_type,
+                        const char *app_filter);
 
 /* Cross-app communication (crossapp.c) */
 int facaded_handle_crossapp(facaded_t *m, int handle, uint8_t sub,

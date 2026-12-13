@@ -194,10 +194,12 @@ int facade_bind_cmd_import_i18n(facade_bind_t *b, const char *identity) {
 
 /* --- CMD_SWITCH_FACE --- */
 
-int facade_bind_cmd_switch_face(facade_bind_t *b, const char *face_type) {
+int facade_bind_cmd_switch_face(facade_bind_t *b, const char *face_type,
+                                const char *app_filter) {
 	uint32_t len = 0;
 	uint8_t *extra = NULL;
 	if (bind_append_str(&extra, &len, face_type) < 0) { free(extra); return FACADE_BIND_ERR_NOMEM; }
+	if (bind_append_str(&extra, &len, app_filter ? app_filter : "") < 0) { free(extra); return FACADE_BIND_ERR_NOMEM; }
 	int rc = send_admin_cmd(b, CMD_SWITCH_FACE, extra, len);
 	free(extra);
 	return rc;

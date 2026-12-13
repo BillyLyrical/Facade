@@ -335,7 +335,8 @@ static void on_signal(facade_bind_t *b, uint16_t surface_id, const char *name,
 		refresh_faces();
 	} else if (strcmp(name, "fac_switch") == 0) {
 		if (!*g_fac_selected) { status(b, "Select face first"); return; }
-		facade_bind_cmd_switch_face(bind, g_fac_selected);
+		/* NULL filter = every surface (admin global swap) */
+		facade_bind_cmd_switch_face(bind, g_fac_selected, NULL);
 		status(b, "switching face...");
 	} else if (strcmp(name, "bp_reload") == 0) {
 		facade_bind_cmd_reload_blueprint(bind, NULL);

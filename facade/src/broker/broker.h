@@ -196,8 +196,10 @@ FACADE_API int facade_broker_client_is_admin(const facade_broker_t *b,
 
 /* Mechanism actions (CMD_SWITCH_FACE / CMD_RELOAD_BLUEPRINT /
  * CMD_ADMIN_CLOSE_SURFACE / CMD_DECLARE_* live here for hosts). */
+/* app_filter: NULL/"" = all surfaces; else app_name or app_identity. */
 FACADE_API int facade_broker_switch_face(facade_broker_t *b,
-                                         const char *face_type);
+                                         const char *face_type,
+                                         const char *app_filter);
 FACADE_API int facade_broker_reload_surface(facade_broker_t *b,
                                             uint32_t surface_id);
 FACADE_API int facade_broker_close_surface(facade_broker_t *b,
