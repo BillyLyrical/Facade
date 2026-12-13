@@ -307,18 +307,44 @@ static void on_var(uint16_t session_id, uint16_t sid, uint32_t nid, int32_t pkey
 	} else if (pkey == PROP_OPTIONS && GTK_IS_COMBO_BOX(w->gtk)) {
 		GtkComboBoxText *combo = GTK_COMBO_BOX_TEXT(w->gtk);
 		GtkWidget *toplevel = gtk_widget_get_toplevel(w->gtk);
+		/* Poll-driven set_var(face_options) rebuilds the list every few
+		 * seconds. set_active() emits "changed" → onchange → app resets
+		 * selection to index 0. Suppress only when restoring a prior
+		 * index; first populate (prev < 0) must fire so the app learns
+		 * the initial selection. */
+		int prev = gtk_combo_box_get_active(GTK_COMBO_BOX(combo));
+		int restoring = (prev >= 0);
+		if (restoring)
+			g_object_set_data(G_OBJECT(combo), "veneer-suppress-onchange",
+			                  GINT_TO_POINTER(1));
 		if (toplevel) gdk_window_freeze_updates(gtk_widget_get_window(toplevel));
 		gtk_combo_box_text_remove_all(combo);
 		char *buf = g_strdup(str);
 		char *tok = strtok(buf, ",");
+		int n_items = 0;
 		while (tok) {
 			while (*tok == ' ') tok++;
 			gtk_combo_box_text_append_text(combo, tok);
+			n_items++;
 			tok = strtok(NULL, ",");
 		}
 		g_free(buf);
-		gtk_combo_box_set_active(GTK_COMBO_BOX(combo), 0);
+		int sel = (prev >= 0 && prev < n_items) ? prev : 0;
+		if (n_items > 0)
+			gtk_combo_box_set_active(GTK_COMBO_BOX(combo), sel);
 		if (toplevel) gdk_window_thaw_updates(gtk_widget_get_window(toplevel));
+		if (restoring)
+			g_object_set_data(G_OBJECT(combo), "veneer-suppress-onchange", NULL);
+	} else if (pkey == PROP_SELECTED && GTK_IS_COMBO_BOX(w->gtk)) {
+		int idx = atoi(str);
+		GtkTreeModel *model = gtk_combo_box_get_model(GTK_COMBO_BOX(w->gtk));
+		int n_items = model ? (int)gtk_tree_model_iter_n_children(model, NULL) : 0;
+		if (idx >= 0 && idx < n_items) {
+			g_object_set_data(G_OBJECT(w->gtk), "veneer-suppress-onchange",
+			                  GINT_TO_POINTER(1));
+			gtk_combo_box_set_active(GTK_COMBO_BOX(w->gtk), idx);
+			g_object_set_data(G_OBJECT(w->gtk), "veneer-suppress-onchange", NULL);
+		}
 	} else if (pkey == PROP_SELECTED && GTK_IS_NOTEBOOK(w->gtk)) {
 		int page = atoi(str);
 		int n_pages = gtk_notebook_get_n_pages(GTK_NOTEBOOK(w->gtk));

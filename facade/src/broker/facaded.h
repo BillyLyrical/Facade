@@ -108,6 +108,11 @@ struct facade_session {
 	uint32_t        surface_count;
 	uint32_t        surface_cap;
 
+	/* Face this session sticks to across close+REGISTER (blueprint reload).
+	 * Seeded on first REGISTER from resolve_app_face/default; updated by
+	 * session_switch_face. Without this, toggle reverts to the registry face. */
+	char           *face_type;
+
 	/* Cross-app: vars this session exposes to other apps */
 	crossapp_var_t  exposed[CROSSAPP_MAX_VARS];
 	uint32_t        exposed_count;

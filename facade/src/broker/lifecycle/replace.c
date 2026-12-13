@@ -17,25 +17,27 @@ static facaded_t *surf_m(facade_surface_t *surf)
 }
 
 static void face_send_hide(facaded_t *m, facade_face_t *f,
-                           uint32_t surface_id, uint8_t reason)
+                           uint16_t session_id, uint32_t surface_id,
+                           uint8_t reason)
 {
 	if (!f || f->face_handle < 0) return;
-	msg_buf_t msg = msg_begin(CMD_HIDE_SURFACE, 0, (uint8_t)surface_id);
+	msg_buf_t msg = msg_begin(CMD_HIDE_SURFACE, session_id, (uint8_t)surface_id);
 	msg_append_u8(&msg, reason);
 	msg_send(m->face_srv, f->face_handle, &msg);
-	log_info("REPLACE: HIDE_SURFACE %u reason=%s → face pid=%d",
-	         surface_id, reason_name(reason), f->face_pid);
+	log_info("REPLACE: HIDE_SURFACE s%u/%u reason=%s → face pid=%d",
+	         session_id, surface_id, reason_name(reason), f->face_pid);
 }
 
 static void face_send_destroy(facaded_t *m, facade_face_t *f,
-                              uint32_t surface_id, uint8_t reason)
+                              uint16_t session_id, uint32_t surface_id,
+                              uint8_t reason)
 {
 	if (!f || f->face_handle < 0) return;
-	msg_buf_t msg = msg_begin(CMD_SURFACE_GONE, 0, (uint8_t)surface_id);
+	msg_buf_t msg = msg_begin(CMD_SURFACE_GONE, session_id, (uint8_t)surface_id);
 	msg_append_u8(&msg, reason);
 	msg_send(m->face_srv, f->face_handle, &msg);
-	log_info("REPLACE: SURFACE_GONE %u reason=%s → face pid=%d",
-	         surface_id, reason_name(reason), f->face_pid);
+	log_info("REPLACE: SURFACE_GONE s%u/%u reason=%s → face pid=%d",
+	         session_id, surface_id, reason_name(reason), f->face_pid);
 }
 
 void lifecycle_effects_begin_replace(facade_surface_t *surf)
@@ -50,7 +52,8 @@ void lifecycle_effects_begin_replace(facade_surface_t *surf)
 	facade_face_t *old = NULL;
 	if (surf->face_idx != UINT32_MAX && surf->face_idx < m->face_count)
 		old = &m->faces[surf->face_idx];
-	face_send_hide(m, old, surf->id, reason);
+	uint16_t session_id = surf->session->id;
+	face_send_hide(m, old, session_id, surf->id, reason);
 	surf->replace_old_face_idx = surf->face_idx;
 
 	/* Target face: same unless switch_face_type names another. */
@@ -58,6 +61,9 @@ void lifecycle_effects_begin_replace(facade_surface_t *surf)
 	                                            : surf->face_type;
 	if (!target) target = m->default_face;
 
+	/* One process per face type while it has users (ref_count > 0).
+	 * face_find skips idle+kill_pending leftovers — never resurrect a
+	 * torn-down face session; spawn a fresh process instead. */
 	facade_face_t *f = face_find(m, target);
 	if (!f) {
 		char *old_type = surf->face_type;
@@ -65,13 +71,23 @@ void lifecycle_effects_begin_replace(facade_surface_t *surf)
 		log_info("REPLACE: spawning face '%s' for surface %u",
 		         surf->face_type, surf->id);
 		if (facade_spawn_face(m, surf->session, surf) < 0) {
-			log_error("REPLACE: spawn failed for surface %u", surf->id);
+			log_error("REPLACE: spawn failed for surface %u — staying on old face",
+			          surf->id);
 			free(surf->face_type);
 			surf->face_type = old_type;
+			/* SM already committed REPLACING; put the old face back so the
+			 * surface is not stuck (later SWITCH only targets RUNNING). */
+			surf->face_idx = surf->replace_old_face_idx;
+			if (old) {
+				surf->face_handle = old->face_handle;
+				face_send_hide(m, old, session_id, surf->id, REASON_NONE);
+				resolve_and_send_surface(m, surf, old);
+			}
 			return;
 		}
 		free(old_type);
 	} else {
+		/* Live face already serving this type — attach a new session. */
 		surf->face_idx = (uint32_t)(f - m->faces);
 		surf->face_handle = f->face_handle;
 		if (f != old) {
@@ -80,8 +96,8 @@ void lifecycle_effects_begin_replace(facade_surface_t *surf)
 			free(surf->face_type);
 			surf->face_type = strdup(target);
 		}
-		log_info("REPLACE: sending tree to face '%s' surface %u",
-		         target, surf->id);
+		log_info("REPLACE: attach live face '%s' pid=%d surface %u",
+		         target, f->face_pid, surf->id);
 		resolve_and_send_surface(m, surf, f);
 	}
 }
@@ -102,7 +118,7 @@ void lifecycle_effects_finish_replace(facade_surface_t *surf)
 	    surf->replace_old_face_idx < m->face_count &&
 	    surf->replace_old_face_idx != surf->face_idx) {
 		facade_face_t *old = &m->faces[surf->replace_old_face_idx];
-		face_send_destroy(m, old, surf->id, reason);
+		face_send_destroy(m, old, surf->session->id, surf->id, reason);
 		if (old->ref_count > 0) old->ref_count--;
 		if (old->ref_count == 0 && old->face_pid > 0) {
 			int secs = (m->face_kill_ms > 0)

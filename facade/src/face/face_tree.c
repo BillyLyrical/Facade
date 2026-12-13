@@ -321,6 +321,11 @@ int face_parse_tree(facade_face_conn_t *f, uint32_t session_id, uint32_t surface
 
 	log_debug("Parse done nodes=%u", g_staged.node_count);
 
+	/* Replace this surface's bindings for the new tree (session-scoped
+	 * registry — other surfaces in the session keep theirs). */
+	face_bind_clear_surface(f, session_id, surface_id);
+	face_bind_session_t *bs = face_bind_session_ensure(f, session_id);
+
 	/* Stage 1: fire on_widget + on_prop + on_bind per node */
 	for (uint32_t i = 0; i < g_staged.node_count; i++) {
 		staged_node_t *node = &g_staged.nodes[i];
@@ -350,18 +355,23 @@ int face_parse_tree(facade_face_conn_t *f, uint32_t session_id, uint32_t surface
 					bind_prop_key = default_bind_prop(parent->widget_type);
 				}
 
-				face_surface_t *s = face_surface_lookup(f, session_id, surface_id);
-				if (s && s->binding_count < FACE_MAX_BINDINGS) {
-					uint32_t bi = s->binding_count;
-					strncpy(s->bindings[bi].var_name, var_name, 63);
-					s->bindings[bi].var_name[63] = '\0';
-					s->bindings[bi].node_id = bind_node_id;
-					s->bindings[bi].prop_key = bind_prop_key;
-					s->bindings[bi].val_type = (uint8_t)(type < 0 ? -type : type);
-					s->binding_count++;
-					face_var_hash_insert(s, bi);
-					log_ops("BIND: var='%s' node_id=%u prop_key=%d",
-					         var_name, bind_node_id, bind_prop_key);
+				if (bs && bs->binding_count < FACE_MAX_BINDINGS) {
+					uint32_t bi = bs->binding_count;
+					struct face_binding *b = &bs->bindings[bi];
+					strncpy(b->var_name, var_name, 63);
+					b->var_name[63] = '\0';
+					b->session_id = session_id;
+					b->surface_id = surface_id;
+					b->node_id = bind_node_id;
+					b->prop_key = bind_prop_key;
+					b->val_type = (uint8_t)(type < 0 ? -type : type);
+					bs->binding_count++;
+					uint32_t h = var_hash_fn(b->var_name);
+					bs->var_hash_next[bi] = bs->var_hash_head[h];
+					bs->var_hash_head[h] = bi;
+					log_ops("BIND: var='%s' s%u/%u node=%u prop=%d",
+					        var_name, session_id, surface_id,
+					        bind_node_id, bind_prop_key);
 				}
 
 				if (f->on_bind)

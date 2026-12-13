@@ -12,6 +12,9 @@ Face-facing shared library. All protocol complexity lives here —
 - **Non-blocking.** poll/drain drives the event loop.
 - **Surface multiplexer.** One connection, N surfaces, O(1) routing by surface_id.
 - **All callbacks receive surface_id** — identifies which surface the event is from.
+- **Session-scoped var bindings.** One var name can bind many nodes (multi-window
+  blueprints). VAR_SET / FACE_VAR fan out to every match in the session — never
+  return after the first. Surface close drops only that surface's rows.
 
 ## Files
 
@@ -182,7 +185,7 @@ For face-level hot reload (swap face type):
 | 0x30 | NEW_SURFACE | Create surface, parse tree, call on_widget/on_prop/on_done |
 | 0x31 | CLOSE | Call on_close, mark surface inactive (hot reload) |
 | 0x32 | CLOSE_ACK | Call on_close_ack, face can exit |
-| 0x40 | VAR_SET | Lookup binding, fire on_var |
+| 0x40 | VAR_SET | Session lookup, fan out on_var to every matching binding |
 | 0x59 | SIGNAL_SEND | Fire on_signal |
 | 0x60 | CONFIG | Fire on_config (stylesheet) |
 
@@ -191,7 +194,7 @@ For face-level hot reload (swap face type):
 | CMD byte | Command | Action |
 |----------|---------|--------|
 | 0x22 | FACE_SIGNAL | Fire on_signal callback |
-| 0x23 | FACE_VAR | Fire on_var callback |
+| 0x23 | FACE_VAR | Session lookup, fan out on_var to every matching binding |
 
 ## Thread Safety
 

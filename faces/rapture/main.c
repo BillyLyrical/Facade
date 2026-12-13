@@ -20,11 +20,18 @@ static uint16_t g_session_id = 0;
 static uint16_t g_surface_id = 0;
 volatile int g_capture_pending = 0;
 volatile uint16_t g_capture_surface = 0;
+/* Shared with render_loop: broker close / user-close ACK / SIGTERM. */
+volatile int g_running = 1;
+volatile int g_shutdown = 0;
+volatile int g_close_acked = 0;
 
 static void on_widget(uint16_t session_id, uint16_t sid, int32_t wtype, uint32_t nid,
                       uint8_t child_count, const uint32_t *child_ids, void *ud) {
 	(void)sid;
 	RaptureTree *t = ud;
+	/* Node ids restart at 0 on every NEW_SURFACE — begin a fresh tree so
+	 * hot-reload does not leave stale widgets from the previous blueprint. */
+	if (nid == 0) rapture_tree_init(t);
 	RaptureWidget *w = rapture_add(t, nid, wtype);
 	if (t->count == 1) t->root_id = nid;
 	if (w && child_ids && child_count > 0) {
@@ -67,11 +74,15 @@ static void on_done(uint16_t session_id, uint16_t sid, void *ud) {
 	g_surface_id = sid;
 	log_info("rapture: surface %u tree done", sid);
 	render_show();
+	/* Reuse path (face-swap back to an idle rapture): broker sends
+	 * NEW_SURFACE and waits for FACE_READY — not only on first boot. */
+	facade_face_ready(face, session_id, sid);
+	log_info("rapture: FACE_READY for s%u/%u (tree)", session_id, sid);
 }
 
 static void on_var(uint16_t session_id, uint16_t sid, uint32_t nid, int32_t pkey,
                     uint8_t type, const void *val, uint16_t len, void *ud) {
-	(void)sid; (void)len;
+	(void)session_id; (void)sid; (void)len;
 	RaptureWidget *w = rapture_find(ud, nid);
 	if (!w) return;
 	if (type == TAG_STRING && val)
@@ -91,7 +102,6 @@ static void on_log(int level, const char *msg, void *ud) {
 		fprintf(stderr, "[rapture %s] %s\n", lvl[level], msg);
 }
 
-static volatile int g_running = 1;
 static void sighandler(int sig) { (void)sig; g_running = 0; }
 
 static void on_config(uint16_t session_id, uint16_t sid, uint8_t dialect, const char *content,
@@ -100,9 +110,15 @@ static void on_config(uint16_t session_id, uint16_t sid, uint8_t dialect, const 
 	render_apply_stylesheet(dialect, content, len);
 }
 
+/* Broker-initiated destroy (teardown / SURFACE_GONE). Hide immediately and
+ * exit the render loop — without this the window sits until face_kill_ms
+ * SIGKILL (~20s). Hide-for-replace uses on_hide, not on_close. */
 static void on_close(uint16_t session_id, uint16_t sid, void *ud) {
 	(void)ud;
-	log_info("rapture: surface %u closed", sid);
+	log_info("rapture: surface %u closed — shutting down", sid);
+	render_hide();
+	g_shutdown = 1;
+	g_running = 0;
 }
 
 /* Phase 5/6: hide for replace — keep the raylib window, just hide it. */
@@ -113,7 +129,11 @@ static void on_hide(uint16_t session_id, uint16_t sid, uint8_t reason, void *ud)
 }
 
 static void on_close_ack(uint16_t session_id, uint16_t sid, void *ud) {
-	(void)sid; (void)ud;
+	(void)session_id; (void)sid; (void)ud;
+	log_info("rapture: CLOSE_ACK — exit");
+	g_close_acked = 1;
+	g_shutdown = 1;
+	g_running = 0;
 }
 
 static void on_capture(uint16_t session_id, uint16_t sid, void *ud) {
@@ -194,13 +214,11 @@ int main(int argc, char **argv) {
 		return 1;
 	}
 
-	/* Init Clay/Raylib and run render loop */
+	/* Init Clay/Raylib and run render loop.
+	 * FACE_READY is sent from on_done (first tree + any later rebuild). */
 	render_set_tree(&tree);
 	RaptureWidget *root = rapture_find(&tree, tree.root_id);
 	render_init(root, face);
-
-	facade_face_ready(face, g_session_id, g_surface_id);
-	log_info("FACE_READY sent for surface %u", g_surface_id);
 
 	render_loop(&tree, face, g_session_id, g_surface_id);
 

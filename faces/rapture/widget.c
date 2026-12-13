@@ -14,10 +14,35 @@
 #include <string.h>
 #include <stdlib.h>
 #include <stdio.h>
+#include "GLFW/glfw3.h"
+#include "rlgl.h"
 
 extern volatile int g_capture_pending;
 extern volatile uint16_t g_capture_surface;
-#include <stdio.h>
+extern volatile int g_running;
+extern volatile int g_shutdown;
+extern volatile int g_close_acked;
+
+/* --- Per-window input ---
+ * Raylib only tracks the primary OS window. Secondary GLFW windows set
+ * this snapshot before their Clay layout; widgets must use these helpers
+ * instead of raylib mouse/cursor APIs (those hit the wrong window). */
+static int g_in_down;
+static int g_in_pressed;
+static int g_in_hand;
+static int g_in_wheel_x, g_in_wheel_y;
+
+int render_input_down(void) { return g_in_down; }
+int render_input_pressed(void) { return g_in_pressed; }
+void render_input_hand(void) { g_in_hand = 1; }
+
+static void set_input(int down, int pressed) {
+	g_in_down = down;
+	g_in_pressed = pressed;
+	g_in_hand = 0;
+	g_in_wheel_x = 0;
+	g_in_wheel_y = 0;
+}
 
 /* --- Theme --- */
 
@@ -86,7 +111,7 @@ void render_children(RaptureWidget *w) {
 		RaptureWidget *child = rapture_find(g_tree, w->children[i]);
 		if (child) {
 			int op = child->type;
-			if (op >= 0 && op <= WIDGET_DIALOG && g_table[op])
+			if (op >= 0 && op <= WIDGET_MARKDOWN && g_table[op])
 				g_table[op](child);
 		}
 	}
@@ -141,14 +166,14 @@ static void r_button(RaptureWidget *w) {
 	Clay_String ct = { .chars = text, .length = strlen(text) };
 	CLAY(CLAY_IDI("button", w->id), {
 		.layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(36) }, .padding = { 12, 12, 4, 6 }, .childAlignment = { .x = CLAY_ALIGN_X_CENTER, .y = CLAY_ALIGN_Y_CENTER } },
-		.backgroundColor = Clay_Hovered() ? (IsMouseButtonDown(MOUSE_LEFT_BUTTON) ? g_theme.pressed : g_theme.hover) : g_theme.surface,
+		.backgroundColor = Clay_Hovered() ? (render_input_down() ? g_theme.pressed : g_theme.hover) : g_theme.surface,
 		.cornerRadius = CLAY_CORNER_RADIUS(4),
 		.border = { .color = g_theme.border, .width = {1, 1, 1, 1} },
 	}) {
-		if (Clay_Hovered()) SetMouseCursor(MOUSE_CURSOR_POINTING_HAND);
-		if (Clay_Hovered() && IsMouseButtonPressed(MOUSE_LEFT_BUTTON))
+		if (Clay_Hovered()) render_input_hand();
+		if (Clay_Hovered() && render_input_pressed())
 			send_signal(w, PROP_ONCLICK);
-		int pressed = IsMouseButtonDown(MOUSE_LEFT_BUTTON);
+		int pressed = render_input_down();
 		CLAY_TEXT(ct, CLAY_TEXT_CONFIG({ .fontSize = g_theme.body_size, .fontId = FONT_BODY, .textColor = pressed ? g_theme.surface : g_theme.text }));
 	}
 }
@@ -170,7 +195,7 @@ static void r_link(RaptureWidget *w) {
 	const char *text = rapture_get_str(w, PROP_TEXT, "link");
 	Clay_String ct = { .chars = text, .length = strlen(text) };
 	CLAY(CLAY_IDI("link", w->id), { .layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(28) }, .padding = CLAY_PADDING_ALL(8), .childAlignment = { .y = CLAY_ALIGN_Y_CENTER } } }) {
-		if (Clay_Hovered()) SetMouseCursor(MOUSE_CURSOR_POINTING_HAND);
+		if (Clay_Hovered()) render_input_hand();
 		CLAY_TEXT(ct, CLAY_TEXT_CONFIG({ .fontSize = g_theme.body_size, .fontId = FONT_BODY, .textColor = Clay_Hovered() ? g_theme.accent : (Clay_Color){140, 100, 30, 255} }));
 	}
 }
@@ -208,8 +233,8 @@ static void r_notebook(RaptureWidget *w) {
 				.backgroundColor = is_active ? g_theme.accent : (Clay_Hovered() ? g_theme.hover : g_theme.surface),
 				.cornerRadius = CLAY_CORNER_RADIUS(4),
 			}) {
-				if (Clay_Hovered()) SetMouseCursor(MOUSE_CURSOR_POINTING_HAND);
-				if (Clay_Hovered() && IsMouseButtonPressed(MOUSE_LEFT_BUTTON))
+				if (Clay_Hovered()) render_input_hand();
+				if (Clay_Hovered() && render_input_pressed())
 					g_nb_active[idx] = i;
 				CLAY_TEXT(ct, CLAY_TEXT_CONFIG({ .fontSize = g_theme.body_size, .fontId = FONT_BODY, .textColor = is_active ? g_theme.surface : g_theme.text }));
 			}
@@ -222,7 +247,7 @@ static void r_notebook(RaptureWidget *w) {
 		RaptureWidget *child = rapture_find(g_tree, w->children[active]);
 		if (child) {
 			int op = child->type;
-			if (op >= 0 && op <= WIDGET_DIALOG && g_table[op])
+			if (op >= 0 && op <= WIDGET_MARKDOWN && g_table[op])
 				g_table[op](child);
 		}
 	}
@@ -275,8 +300,8 @@ static void r_stepper(RaptureWidget *w) {
 			.border = { .color = g_theme.border, .width = {1, 1, 1, 1} },
 			.cornerRadius = CLAY_CORNER_RADIUS(4),
 		}) {
-			if (Clay_Hovered()) SetMouseCursor(MOUSE_CURSOR_POINTING_HAND);
-			if (Clay_Hovered() && IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
+			if (Clay_Hovered()) render_input_hand();
+			if (Clay_Hovered() && render_input_pressed()) {
 				int64_t step = rapture_get_int(w, PROP_STEP, 1);
 				int64_t min = rapture_get_int(w, PROP_MIN, 0);
 				int64_t new_val = val - step;
@@ -300,8 +325,8 @@ static void r_stepper(RaptureWidget *w) {
 			.border = { .color = g_theme.border, .width = {1, 1, 1, 1} },
 			.cornerRadius = CLAY_CORNER_RADIUS(4),
 		}) {
-			if (Clay_Hovered()) SetMouseCursor(MOUSE_CURSOR_POINTING_HAND);
-			if (Clay_Hovered() && IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
+			if (Clay_Hovered()) render_input_hand();
+			if (Clay_Hovered() && render_input_pressed()) {
 				int64_t step = rapture_get_int(w, PROP_STEP, 1);
 				int64_t max = rapture_get_int(w, PROP_MAX, 100);
 				int64_t new_val = val + step;
@@ -350,8 +375,8 @@ static void r_checkbox(RaptureWidget *w) {
 			.border = { .color = g_theme.border, .width = {1, 1, 1, 1} },
 			.cornerRadius = CLAY_CORNER_RADIUS(4),
 		}) {
-			if (Clay_Hovered()) SetMouseCursor(MOUSE_CURSOR_POINTING_HAND);
-			if (Clay_Hovered() && IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
+			if (Clay_Hovered()) render_input_hand();
+			if (Clay_Hovered() && render_input_pressed()) {
 				rapture_set_bool(w, PROP_CHECKED, !checked);
 				checked = !checked;
 				send_signal(w, PROP_ONCHANGE);
@@ -381,8 +406,8 @@ static void r_radio(RaptureWidget *w) {
 			.border = { .color = g_theme.border, .width = {1, 1, 1, 1} },
 			.cornerRadius = CLAY_CORNER_RADIUS(12),
 		}) {
-			if (Clay_Hovered()) SetMouseCursor(MOUSE_CURSOR_POINTING_HAND);
-			if (Clay_Hovered() && IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
+			if (Clay_Hovered()) render_input_hand();
+			if (Clay_Hovered() && render_input_pressed()) {
 				rapture_set_bool(w, PROP_CHECKED, 1);
 				checked = 1;
 				send_signal(w, PROP_ONCHANGE);
@@ -430,8 +455,8 @@ static void r_combobox(RaptureWidget *w) {
 		.cornerRadius = CLAY_CORNER_RADIUS(4),
 		.border = { .color = g_theme.border, .width = {1, 1, 1, 1} },
 	}) {
-		if (Clay_Hovered()) SetMouseCursor(MOUSE_CURSOR_POINTING_HAND);
-		if (Clay_Hovered() && IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
+		if (Clay_Hovered()) render_input_hand();
+		if (Clay_Hovered() && render_input_pressed()) {
 			int count = 1;
 			for (const char *c = options; *c; c++) if (*c == ',') count++;
 			int next = (selected + 1) % count;
@@ -493,7 +518,7 @@ static void r_menuitem(RaptureWidget *w) {
 	const char *text = rapture_get_str(w, PROP_TEXT, "item");
 	Clay_String ct = { .chars = text, .length = strlen(text) };
 	CLAY(CLAY_IDI("menuitem", w->id), { .layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(28) }, .padding = { 10, 10, 2, 2 }, .childAlignment = { .y = CLAY_ALIGN_Y_CENTER } }, .backgroundColor = Clay_Hovered() ? g_theme.hover : g_theme.surface }) {
-		if (Clay_Hovered()) SetMouseCursor(MOUSE_CURSOR_POINTING_HAND);
+		if (Clay_Hovered()) render_input_hand();
 		CLAY_TEXT(ct, CLAY_TEXT_CONFIG({ .fontSize = g_theme.small_size, .fontId = FONT_BODY, .textColor = g_theme.text }));
 	}
 }
@@ -512,8 +537,8 @@ static void r_toolitem(RaptureWidget *w) {
 		.backgroundColor = Clay_Hovered() ? g_theme.hover : g_theme.surface,
 		.cornerRadius = CLAY_CORNER_RADIUS(4),
 	}) {
-		if (Clay_Hovered()) SetMouseCursor(MOUSE_CURSOR_POINTING_HAND);
-		if (Clay_Hovered() && IsMouseButtonPressed(MOUSE_LEFT_BUTTON))
+		if (Clay_Hovered()) render_input_hand();
+		if (Clay_Hovered() && render_input_pressed())
 			send_signal(w, PROP_ONCLICK);
 		CLAY_TEXT(ct, CLAY_TEXT_CONFIG({ .fontSize = g_theme.small_size, .fontId = FONT_BODY, .textColor = g_theme.text }));
 	}
@@ -554,14 +579,14 @@ static void r_filepicker(RaptureWidget *w) {
 	Clay_String ct = { .chars = label, .length = strlen(label) };
 	CLAY(CLAY_IDI("filepicker", w->id), {
 		.layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(36) }, .padding = { 12, 12, 4, 6 }, .childAlignment = { .x = CLAY_ALIGN_X_CENTER, .y = CLAY_ALIGN_Y_CENTER } },
-		.backgroundColor = Clay_Hovered() ? (IsMouseButtonDown(MOUSE_LEFT_BUTTON) ? g_theme.pressed : g_theme.hover) : g_theme.surface,
+		.backgroundColor = Clay_Hovered() ? (render_input_down() ? g_theme.pressed : g_theme.hover) : g_theme.surface,
 		.cornerRadius = CLAY_CORNER_RADIUS(4),
 		.border = { .color = g_theme.border, .width = {1, 1, 1, 1} },
 	}) {
-		if (Clay_Hovered()) SetMouseCursor(MOUSE_CURSOR_POINTING_HAND);
-		if (Clay_Hovered() && IsMouseButtonPressed(MOUSE_LEFT_BUTTON))
+		if (Clay_Hovered()) render_input_hand();
+		if (Clay_Hovered() && render_input_pressed())
 			send_signal(w, PROP_ONCHANGE);
-		int pressed = IsMouseButtonDown(MOUSE_LEFT_BUTTON);
+		int pressed = render_input_down();
 		CLAY_TEXT(ct, CLAY_TEXT_CONFIG({ .fontSize = g_theme.body_size, .fontId = FONT_BODY, .textColor = pressed ? g_theme.surface : g_theme.text }));
 	}
 }
@@ -589,8 +614,8 @@ static void r_emoji(RaptureWidget *w) {
 	CLAY(CLAY_IDI("emoji", w->id), {
 		.layout = { .sizing = { CLAY_SIZING_FIXED((int)sz), CLAY_SIZING_FIXED((int)sz) }, .childAlignment = { .x = CLAY_ALIGN_X_CENTER, .y = CLAY_ALIGN_Y_CENTER } },
 	}) {
-		if (Clay_Hovered()) SetMouseCursor(MOUSE_CURSOR_POINTING_HAND);
-		if (Clay_Hovered() && IsMouseButtonPressed(MOUSE_LEFT_BUTTON))
+		if (Clay_Hovered()) render_input_hand();
+		if (Clay_Hovered() && render_input_pressed())
 			send_signal(w, PROP_ONCLICK);
 		Clay_String ct = { .chars = emoji, .length = strlen(emoji) };
 		CLAY_TEXT(ct, CLAY_TEXT_CONFIG({ .fontSize = font_sz > 0 ? font_sz : 16, .fontId = FONT_BODY, .textColor = fg }));
@@ -633,8 +658,8 @@ static void r_expander(RaptureWidget *w) {
 			.cornerRadius = CLAY_CORNER_RADIUS(4),
 			.border = { .color = g_theme.border, .width = {1, 1, 1, 1} },
 		}) {
-			if (Clay_Hovered()) SetMouseCursor(MOUSE_CURSOR_POINTING_HAND);
-			if (Clay_Hovered() && IsMouseButtonPressed(MOUSE_LEFT_BUTTON))
+			if (Clay_Hovered()) render_input_hand();
+			if (Clay_Hovered() && render_input_pressed())
 				send_signal(w, PROP_ONCHANGE);
 			const char *arrow = expanded ? "▼ " : "▶ ";
 			char buf[256];
@@ -770,17 +795,80 @@ void render_apply_stylesheet(uint8_t dialect, const char *content, uint32_t len)
 
 /* --- Init / loop --- */
 
+/* One OS window per top-level Window[] (same rule as veneer). */
+typedef struct {
+	void *glfw;       /* secondary GLFWwindow*; NULL → raylib primary */
+	uint32_t wid;     /* Window widget id */
+	int open;
+	int w, h;
+} RaptureOSWin;
+
+static RaptureOSWin g_os[RAPTURE_MAX_OS_WINDOWS];
+static int g_os_count;
+static int g_primary_open = 1;
+
+static int collect_windows(RaptureTree *tree, uint32_t *ids, int max) {
+	RaptureWidget *root = rapture_find(tree, tree->root_id);
+	if (!root) return 0;
+	if (root->type == WIDGET_WINDOW) {
+		if (max < 1) return 0;
+		ids[0] = root->id;
+		return 1;
+	}
+	if (root->type == WIDGET_APP) {
+		int n = 0;
+		for (int i = 0; i < root->child_count && n < max; i++) {
+			RaptureWidget *c = rapture_find(tree, root->children[i]);
+			if (c && c->type == WIDGET_WINDOW)
+				ids[n++] = c->id;
+		}
+		/* Fallback: App with no Window children — treat first child as content window. */
+		if (n == 0 && root->child_count > 0 && max > 0) {
+			ids[0] = root->children[0];
+			return 1;
+		}
+		return n;
+	}
+	/* Non-App/non-Window root: single window. */
+	if (max < 1) return 0;
+	ids[0] = root->id;
+	return 1;
+}
+
+static void set_2d_projection(int w, int h) {
+	if (w < 1) w = 1;
+	if (h < 1) h = 1;
+	rlViewport(0, 0, w, h);
+	rlMatrixMode(RL_PROJECTION);
+	rlLoadIdentity();
+	rlOrtho(0, w, h, 0, 0.0f, 1.0f);
+	rlMatrixMode(RL_MODELVIEW);
+	rlLoadIdentity();
+}
+
+static void window_props(RaptureWidget *win, int *w, int *h, const char **title) {
+	*w = win ? (int)rapture_get_int(win, PROP_WIDTH, 800) : 800;
+	*h = win ? (int)rapture_get_int(win, PROP_HEIGHT, 600) : 600;
+	*title = win ? rapture_get_str(win, PROP_TITLE, "Rapture") : "Rapture";
+}
+
 int render_init(RaptureWidget *root, facade_face_conn_t *face) {
+	(void)root;
+	(void)face;
 	uint64_t clayMemSize = Clay_MinMemorySize();
 	Clay_Arena clayArena = Clay_CreateArenaWithCapacityAndMemory(clayMemSize, malloc(clayMemSize));
 
-	RaptureWidget *win = NULL;
-	if (root && root->child_count > 0)
-		win = rapture_find(g_tree, root->children[0]);
+	uint32_t ids[RAPTURE_MAX_OS_WINDOWS];
+	int n = collect_windows(g_tree, ids, RAPTURE_MAX_OS_WINDOWS);
+	if (n <= 0) {
+		ids[0] = g_tree->root_id;
+		n = 1;
+	}
 
-	int win_w = win ? (int)rapture_get_int(win, PROP_WIDTH, 800) : 800;
-	int win_h = win ? (int)rapture_get_int(win, PROP_HEIGHT, 600) : 600;
-	const char *title = win ? rapture_get_str(win, PROP_TITLE, "Rapture") : "Rapture";
+	int win_w = 800, win_h = 600;
+	const char *title = "Rapture";
+	RaptureWidget *first = rapture_find(g_tree, ids[0]);
+	window_props(first, &win_w, &win_h, &title);
 
 	Clay_Initialize(clayArena, (Clay_Dimensions){(float)win_w, (float)win_h},
 	                (Clay_ErrorHandler){NULL, 0});
@@ -788,36 +876,215 @@ int render_init(RaptureWidget *root, facade_face_conn_t *face) {
 
 	g_fonts[FONT_BODY] = GetFontDefault();
 	Clay_SetMeasureTextFunction(Raylib_MeasureText, g_fonts);
-	log_info("window: %dx%d '%s'", win_w, win_h, title);
+
+	memset(g_os, 0, sizeof(g_os));
+	g_os_count = n;
+	g_primary_open = 1;
+
+	for (int i = 0; i < n; i++) {
+		g_os[i].wid = ids[i];
+		g_os[i].open = 1;
+		RaptureWidget *w = rapture_find(g_tree, ids[i]);
+		window_props(w, &g_os[i].w, &g_os[i].h, &title);
+		if (i == 0) {
+			g_os[i].glfw = NULL; /* raylib primary */
+			log_info("window[0]: %dx%d '%s' (primary)", g_os[i].w, g_os[i].h, title);
+		} else {
+			void *share = GetWindowHandle();
+			GLFWwindow *sec = glfwCreateWindow(g_os[i].w, g_os[i].h, title, NULL,
+			                                   (GLFWwindow *)share);
+			if (!sec) {
+				log_error("window[%d]: glfwCreateWindow failed", i);
+				g_os[i].open = 0;
+				continue;
+			}
+			/* Cascade so both are visible and grabbable. */
+			int px = 0, py = 0, pw = 0, ph = 0;
+			glfwGetWindowPos((GLFWwindow *)share, &px, &py);
+			glfwGetWindowSize((GLFWwindow *)share, &pw, &ph);
+			glfwSetWindowPos(sec, px + pw + 24 + (i - 1) * 24, py + (i - 1) * 24);
+			g_os[i].glfw = sec;
+			log_info("window[%d]: %dx%d '%s' (secondary)", i, g_os[i].w, g_os[i].h, title);
+		}
+	}
 	return 0;
+}
+
+static void destroy_secondary(RaptureOSWin *ow) {
+	if (ow->glfw) {
+		glfwDestroyWindow((GLFWwindow *)ow->glfw);
+		ow->glfw = NULL;
+	}
+	ow->open = 0;
+}
+
+static int os_open_count(void) {
+	int n = 0;
+	if (g_primary_open) n++;
+	for (int i = 1; i < g_os_count; i++)
+		if (g_os[i].open) n++;
+	return n;
+}
+
+static RaptureWidget *window_widget(RaptureTree *tree, uint32_t wid) {
+	return rapture_find(tree, wid);
+}
+
+static void draw_window_widget(RaptureTree *tree, uint32_t wid) {
+	RaptureWidget *w = window_widget(tree, wid);
+	if (!w) return;
+	int op = w->type;
+	if (op >= 0 && op <= WIDGET_MARKDOWN && g_table[op])
+		g_table[op](w);
+}
+
+/* Render one OS window's subtree. Assumes the correct GL context is current
+ * and the projection already matches that window's framebuffer. */
+static Clay_RenderCommandArray layout_window(RaptureTree *tree, uint32_t wid,
+                                            int fbw, int fbh,
+                                            Clay_Vector2 pointer, int pointer_down,
+                                            int wheel_x, int wheel_y) {
+	Clay_SetLayoutDimensions((Clay_Dimensions){ (float)fbw, (float)fbh });
+	Clay_SetPointerState(pointer, pointer_down);
+	if (wheel_x || wheel_y)
+		Clay_UpdateScrollContainers(true, (Clay_Vector2){ (float)wheel_x, (float)wheel_y }, GetFrameTime());
+	Clay_BeginLayout();
+	draw_window_widget(tree, wid);
+	return Clay_EndLayout(GetFrameTime());
 }
 
 void render_loop(RaptureTree *tree, facade_face_conn_t *face, uint16_t session_id, uint16_t surface_id) {
 	g_face = face;
+	g_session_id = session_id;
 	g_surface_id = surface_id;
 	apply_stylesheet();
 
-	while (!WindowShouldClose()) {
+	int multi = g_os_count > 1;
+
+	while (g_running) {
 		facade_face_drain(face);
+		if (!g_running) break;
 
-		Clay_SetLayoutDimensions((Clay_Dimensions){ (float)GetScreenWidth(), (float)GetScreenHeight() });
-		Clay_SetPointerState((Clay_Vector2){ GetMousePosition().x, GetMousePosition().y }, IsMouseButtonDown(0));
-		Clay_UpdateScrollContainers(true, (Clay_Vector2){ GetMouseWheelMoveV().x, GetMouseWheelMoveV().y }, GetFrameTime());
+		/* --- Close bookkeeping --- */
+		if (multi) {
+			if (g_primary_open && WindowShouldClose()) {
+				if (os_open_count() > 1) {
+					/* Not the last window: hide primary, keep surface alive. */
+					glfwHideWindow((GLFWwindow *)GetWindowHandle());
+					g_primary_open = 0;
+					log_info("rapture: primary closed, %d window(s) remain", os_open_count());
+				} else {
+					g_primary_open = 0;
+					break; /* last window → user-close handshake below */
+				}
+			}
+			for (int i = 1; i < g_os_count; i++) {
+				RaptureOSWin *ow = &g_os[i];
+				if (!ow->open || !ow->glfw) continue;
+				if (glfwWindowShouldClose((GLFWwindow *)ow->glfw)) {
+					int remain = os_open_count(); /* includes this window */
+					destroy_secondary(ow);
+					log_info("rapture: window[%d] closed, %d remain", i, os_open_count());
+					if (remain <= 1)
+						break; /* last OS window → exit after this pass */
+				}
+			}
+			if (os_open_count() == 0)
+				break;
+		} else if (WindowShouldClose()) {
+			break;
+		}
 
-		Clay_BeginLayout();
-		RaptureWidget *root = rapture_find(tree, tree->root_id);
-		if (root && root->type >= 0 && root->type <= WIDGET_DIALOG && g_table[root->type])
-			g_table[root->type](root);
-		Clay_RenderCommandArray cmds = Clay_EndLayout(GetFrameTime());
+		int any_drawn = 0;
 
-		BeginDrawing();
-		ClearBackground((Color){ (int)g_theme.bg.r, (int)g_theme.bg.g, (int)g_theme.bg.b, (int)g_theme.bg.a });
-		Clay_Raylib_Render(cmds, g_fonts);
-		EndDrawing();
+		/* --- Primary (raylib) --- */
+		if (g_primary_open && IsWindowReady() && !IsWindowMinimized()) {
+			int pw = GetScreenWidth();
+			int ph = GetScreenHeight();
+			Vector2 mp = GetMousePosition();
+			int down = IsMouseButtonDown(MOUSE_LEFT_BUTTON);
+			int pressed = IsMouseButtonPressed(MOUSE_LEFT_BUTTON);
+			Vector2 wheel = GetMouseWheelMoveV();
+
+			set_input(down, pressed);
+			g_in_wheel_x = (int)wheel.x;
+			g_in_wheel_y = (int)wheel.y;
+
+			Clay_RenderCommandArray cmds =
+				layout_window(tree, g_os[0].wid, pw, ph,
+				              (Clay_Vector2){ mp.x, mp.y }, down,
+				              g_in_wheel_x, g_in_wheel_y);
+
+			BeginDrawing();
+			ClearBackground((Color){ (int)g_theme.bg.r, (int)g_theme.bg.g, (int)g_theme.bg.b, (int)g_theme.bg.a });
+			Clay_Raylib_Render(cmds, g_fonts);
+			if (g_in_hand) SetMouseCursor(MOUSE_CURSOR_POINTING_HAND);
+			EndDrawing();
+			any_drawn = 1;
+		} else if (g_primary_open && IsWindowReady() && IsWindowMinimized()) {
+			/* Minimized primary: keep draining IPC without drawing (VSYNC stall). */
+			usleep(10000);
+		}
+
+		/* --- Secondaries (raw GLFW + shared GL context) --- */
+		for (int i = 1; i < g_os_count; i++) {
+			RaptureOSWin *ow = &g_os[i];
+			if (!ow->open || !ow->glfw) continue;
+			GLFWwindow *sec = (GLFWwindow *)ow->glfw;
+			if (glfwWindowShouldClose(sec)) continue;
+
+			int fbw = 0, fbh = 0;
+			glfwGetFramebufferSize(sec, &fbw, &fbh);
+			if (fbw < 1 || fbh < 1) continue;
+
+			double mx = 0, my = 0;
+			glfwGetCursorPos(sec, &mx, &my);
+			int down = glfwGetMouseButton(sec, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS;
+			static int sec_was_down[RAPTURE_MAX_OS_WINDOWS];
+			int pressed = down && !sec_was_down[i];
+			sec_was_down[i] = down;
+
+			/* Flush primary batch before switching contexts. */
+			if (g_primary_open)
+				rlDrawRenderBatchActive();
+
+			glfwMakeContextCurrent(sec);
+			set_2d_projection(fbw, fbh);
+			set_input(down, pressed);
+
+			Clay_RenderCommandArray cmds =
+				layout_window(tree, ow->wid, fbw, fbh,
+				              (Clay_Vector2){ (float)mx, (float)my }, down, 0, 0);
+
+			ClearBackground((Color){ (int)g_theme.bg.r, (int)g_theme.bg.g, (int)g_theme.bg.b, (int)g_theme.bg.a });
+			Clay_Raylib_Render(cmds, g_fonts);
+			if (g_in_hand) {
+				static GLFWcursor *hand_cur = NULL;
+				if (!hand_cur) hand_cur = glfwCreateStandardCursor(GLFW_POINTING_HAND_CURSOR);
+				glfwSetCursor(sec, hand_cur);
+			}
+			rlDrawRenderBatchActive();
+			glfwSwapBuffers(sec);
+
+			/* Restore primary context + projection for raylib EndDrawing path. */
+			glfwMakeContextCurrent((GLFWwindow *)GetWindowHandle());
+			if (g_primary_open)
+				set_2d_projection(GetScreenWidth(), GetScreenHeight());
+			any_drawn = 1;
+		}
+
+		/* Primary hidden/minimized: raylib is not polling — pump GLFW here. */
+		if (!g_primary_open || (IsWindowReady() && IsWindowMinimized()))
+			glfwPollEvents();
+
+		if (!any_drawn && multi && g_running) {
+			usleep(10000);
+		}
 
 		if (g_capture_pending) {
 			g_capture_pending = 0;
 			uint16_t cap_sid = g_capture_surface;
+			/* Capture the primary framebuffer (raylib screen). */
 			Image img = LoadImageFromScreen();
 			int png_len = 0;
 			unsigned char *png = ExportImageToMemory(img, ".png", &png_len);
@@ -833,20 +1100,51 @@ void render_loop(RaptureTree *tree, facade_face_conn_t *face, uint16_t session_i
 		}
 	}
 
-	facade_face_send_signal_string(face, g_session_id, surface_id, "exit", NULL);
-	facade_face_close(face, g_session_id, surface_id);
-	log_info("rapture: waiting for close ACK...");
-
-	/* Wait for ACK with timeout */
-	for (int i = 0; i < 200; i++) {
-		facade_face_drain(face);
-		usleep(10000);
+	/* User closed the last OS window: hide now (responsive), then CLOSE handshake.
+	 * session_id MUST be the real one — 0 makes FACE_CLOSE miss the surface,
+	 * process exits, crash recovery respawns the window (zombie loop). */
+	int user_closed = !g_shutdown &&
+	                  (multi ? (os_open_count() == 0) : WindowShouldClose());
+	if (user_closed) {
+		render_hide();
+		facade_face_send_signal_string(face, session_id, surface_id, "exit", NULL);
+		facade_face_close(face, session_id, surface_id);
+		log_info("rapture: user close s%u/%u — waiting for CLOSE_ACK...",
+		         session_id, surface_id);
+		for (int i = 0; i < 200 && !g_close_acked; i++) {
+			facade_face_drain(face);
+			usleep(10000);
+		}
+		if (!g_close_acked)
+			log_warn("rapture: close ACK timeout, forcing exit");
+	} else if (g_shutdown && !g_close_acked) {
+		/* Broker-initiated close: brief drain then gone. */
+		for (int i = 0; i < 5; i++) {
+			facade_face_drain(face);
+			usleep(10000);
+		}
 	}
+
+	/* Tear down secondaries before closing the raylib primary. */
+	for (int i = 1; i < g_os_count; i++)
+		if (g_os[i].open) destroy_secondary(&g_os[i]);
 
 	Clay_Raylib_Close();
 }
 
 /* on_done can fire before render_init creates the raylib window —
  * RestoreWindow/MinimizeWindow assert on a NULL GLFW handle. */
-void render_hide(void) { if (IsWindowReady()) MinimizeWindow(); }
-void render_show(void) { if (IsWindowReady()) RestoreWindow(); }
+void render_hide(void) {
+	if (IsWindowReady()) MinimizeWindow();
+	for (int i = 1; i < g_os_count; i++) {
+		if (g_os[i].open && g_os[i].glfw)
+			glfwHideWindow((GLFWwindow *)g_os[i].glfw);
+	}
+}
+void render_show(void) {
+	if (IsWindowReady()) RestoreWindow();
+	for (int i = 1; i < g_os_count; i++) {
+		if (g_os[i].open && g_os[i].glfw)
+			glfwShowWindow((GLFWwindow *)g_os[i].glfw);
+	}
+}

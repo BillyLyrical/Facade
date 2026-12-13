@@ -62,25 +62,8 @@ static void dispatch_app(facade_face_conn_t *f, int client_handle,
 		const void *val = &payload[off];
 		uint16_t val_len = payload_len - off;
 
-		face_surface_t *s = face_surface_lookup(f, session_id, surface_id);
-		if (s) {
-			uint32_t h = var_hash_fn(name);
-			uint32_t idx = s->var_hash_head[h];
-			while (idx != UINT32_MAX) {
-				if (strcmp(s->bindings[idx].var_name, name) == 0) {
-					if (f->on_var) {
-						f->on_var(session_id, surface_id, s->bindings[idx].node_id,
-						          s->bindings[idx].prop_key, val_type,
-						          val, val_len, f->var_ud);
-					}
-					return;
-				}
-				idx = s->var_hash_next[idx];
-			}
-			log_debug("face: var '%s' not bound (surface=%u, bindings=%u)",
-			          name, surface_id, s->binding_count);
-			break;
-		}
+		/* Session-scoped fan-out — every binding of this var. */
+		face_bind_dispatch_var(f, session_id, name, val_type, val, val_len);
 		break;
 	}
 	default:

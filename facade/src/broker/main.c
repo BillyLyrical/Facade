@@ -105,8 +105,9 @@ static void op_apply_i18n(void *ud, const char *app_identity,
 static const char *op_resolve_face(void *ud, const char *face_type) {
 	facaded_t *m = ud;
 	static char path[1024];
+	/* store_face_get: 1=found, 0=miss, -1=error (not 0=found). */
 	if (m->store &&
-	    store_face_get(m->store, face_type, path, sizeof(path)) == 0 &&
+	    store_face_get(m->store, face_type, path, sizeof(path)) > 0 &&
 	    path[0])
 		return path;
 	return NULL;
@@ -117,7 +118,7 @@ static const char *op_resolve_app_face(void *ud, const char *app_name) {
 	facaded_t *m = ud;
 	static char face[128];
 	if (m->store && app_name &&
-	    store_logic_get(m->store, app_name, NULL, 0, face, sizeof(face)) == 0
+	    store_logic_get(m->store, app_name, NULL, 0, face, sizeof(face)) > 0
 	    && face[0])
 		return face;
 	return NULL;

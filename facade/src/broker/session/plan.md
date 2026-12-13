@@ -19,6 +19,16 @@ session/
 └── plan.md
 ```
 
+## Session face stickiness
+
+`facade_session.face_type` is the face this session keeps across close+REGISTER
+(`facade_bind_reload` / countdown toggle):
+
+- First REGISTER seeds it from `resolve_app_face` → default.
+- `session_switch_face` overwrites it with the swap target.
+- Later REGISTERs inherit it — otherwise reload snaps back to the registry face
+  (veneer) even after the user swapped to rapture.
+
 ## Dependency graph
 
 ```
@@ -55,7 +65,7 @@ Commands handled by this module:
 
 - `session_alloc`, `session_find`, `session_find_by_handle`, `session_free`
 - `surface_alloc`, `surface_find_by_id`, `surface_find_by_session`, `surface_free`
-- `face_find`, `face_alloc`
+- `face_find`, `face_alloc` — `face_find` skips idle+`kill_pending` faces (never resurrect a torn-down face session; one live process per face type)
 - `facaded_handle_hello` — session creation, identity, admin check
 - `facaded_handle_register` — creates surface, blueprint lookup, spawn or reuse face
 - `facaded_handle_quit` — handles app QUIT, sends CLOSE_ACK to CLOSING faces

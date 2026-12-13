@@ -5,6 +5,7 @@ CFLAGS  ?= -std=c99 -Wall -Wextra -O2
 include ../../config.mk
 
 CFLAGS  += -I$(CLAY_DIR) -I$(CLAY_DIR)/renderers/raylib -I$(RAYLIB_DIR)/src \
+           -I$(RAYLIB_DIR)/src/external/glfw/include \
            -I../../facade/src -I../../facade/src/face -I$(NNG_DIR)/include \
            -DFACADE_LOG_FILE -D_POSIX_C_SOURCE=199309L
 LDFLAGS += -L../../facade/lib -lfacade-face -L../../facade/src/com -lipc \

@@ -144,18 +144,38 @@ void session_free(facade_session_t *s) {
 
 	free(s->app_name);
 	free(s->app_identity);
+	free(s->face_type);
 	memset(s, 0, sizeof(*s));
 }
 
 /* --- FACE management --- */
+
+/* Face type may be a registry id ("veneer") or a path ("/home/clam/bin/veneer")
+ * depending on config vs switch — match either form. */
+static const char *face_base_name(const char *face_type) {
+	if (!face_type) return NULL;
+	const char *slash = strrchr(face_type, '/');
+	return slash ? slash + 1 : face_type;
+}
+
+static int face_type_matches(const char *stored, const char *query) {
+	if (!stored || !query) return 0;
+	if (strcmp(stored, query) == 0) return 1;
+	return strcmp(face_base_name(stored), face_base_name(query)) == 0;
+}
 
 facade_face_t *face_find(facaded_t *m, const char *face_type) {
 	/* face_type NULL is a real caller bug (FACE_HELLO with no default face).
 	 * strcmp(x, NULL) SIGSEGVs — guard here so every call site is safe. */
 	if (!m || !face_type) return NULL;
 	for (uint32_t i = 0; i < m->face_count; i++) {
-		if (m->faces[i].face_type && strcmp(m->faces[i].face_type, face_type) == 0)
-			return &m->faces[i];
+		if (!face_type_matches(m->faces[i].face_type, face_type))
+			continue;
+		/* Idle + kill_pending: torn-down session leftover. Never attach
+		 * a new surface (hot-swap/REGISTER) — spawn a fresh process. */
+		if (m->faces[i].ref_count == 0 && m->faces[i].kill_deadline > 0)
+			continue;
+		return &m->faces[i];
 	}
 	return NULL;
 }
@@ -276,18 +296,35 @@ int facaded_handle_register(facaded_t *m, int handle,
 		free((char *)bp);
 	}
 
-	/* Choose face type onto the surface (data for the entry action). */
-	const char *face_type = m->default_face;
-	if (m->ops.resolve_app_face) {
-		const char *logic_face = m->ops.resolve_app_face(m->ops.ud,
-		                                                s->app_name);
-		if (logic_face) {
-			face_type = logic_face;
-			log_debug("REGISTER: session %u surface %u using per-app face '%s'",
-			          s->id, surf->id, face_type);
+	/* Choose face type onto the surface (data for the entry action).
+	 * Session preference wins after the first surface: close+REGISTER
+	 * (facade_bind_reload / toggle) must not snap back to the registry face. */
+	char *chosen = NULL;
+	if (s->face_type && s->face_type[0]) {
+		chosen = strdup(s->face_type);
+		log_debug("REGISTER: session %u inheriting face '%s'",
+		          s->id, chosen ? chosen : "?");
+	} else {
+		const char *face_type = m->default_face;
+		if (m->ops.resolve_app_face) {
+			const char *logic_face = m->ops.resolve_app_face(m->ops.ud,
+			                                                s->app_name);
+			if (logic_face) {
+				face_type = logic_face;
+				log_debug("REGISTER: session %u surface %u using per-app face '%s'",
+				          s->id, surf->id, face_type);
+			}
 		}
+		chosen = strdup(face_type ? face_type : "default");
 	}
-	surf->face_type = strdup(face_type ? face_type : "default");
+	if (!chosen) {
+		surface_free(surf);
+		return -1;
+	}
+	free(s->face_type);
+	s->face_type = chosen;
+	free(surf->face_type);
+	surf->face_type = strdup(s->face_type);
 
 	/* Event selection (not effects): reuse vs spawn are two SM events. */
 	if (face_find(m, surf->face_type)) {

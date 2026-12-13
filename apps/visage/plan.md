@@ -21,6 +21,10 @@ Lists:
 ComboBox `onchange` sends an index on veneer; visage resolves it against
 the parallel arrays (bare names also accepted).
 
+`face_options` / `app_options` are only `set_var`'d when the joined list
+string changes — veneer rebuilds the combo (and used to snap selection to
+index 0) on every push.
+
 ## Flow
 
 1. Start target app (e.g. countdown) + visage  

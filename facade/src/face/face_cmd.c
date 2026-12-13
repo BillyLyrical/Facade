@@ -37,8 +37,6 @@ static face_surface_t *surface_alloc(facade_face_conn_t *f, uint32_t session_id,
 	s->session_id = session_id;
 	s->surface_id = surface_id;
 	s->active = 1;
-	for (uint32_t i = 0; i < FACE_VAR_HASH_SIZE; i++)
-		s->var_hash_head[i] = UINT32_MAX;
 
 	uint32_t h = surface_hash_fn(session_id, surface_id);
 	s->hash_next = f->surface_hash[h];
@@ -48,7 +46,9 @@ static face_surface_t *surface_alloc(facade_face_conn_t *f, uint32_t session_id,
 	return s;
 }
 
-/* --- Var hash --- */
+/* --- Session-scoped var bindings ---
+ * One var name can bind many nodes (countdown2 binds "count" on two
+ * Titles). Lookup is by session; dispatch fans out to every match. */
 
 uint32_t var_hash_fn(const char *name) {
 	uint32_t h = 0;
@@ -57,11 +57,93 @@ uint32_t var_hash_fn(const char *name) {
 	return h % FACE_VAR_HASH_SIZE;
 }
 
-void face_var_hash_insert(face_surface_t *s, uint32_t binding_idx) {
-	const char *name = s->bindings[binding_idx].var_name;
+face_bind_session_t *face_bind_session_lookup(facade_face_conn_t *f, uint32_t session_id) {
+	uint32_t h = session_id % FACE_SURFACE_HASH_SIZE;
+	face_bind_session_t *bs = f->bind_session_hash[h];
+	while (bs) {
+		if (bs->session_id == session_id && bs->active)
+			return bs;
+		bs = bs->hash_next;
+	}
+	return NULL;
+}
+
+face_bind_session_t *face_bind_session_ensure(facade_face_conn_t *f, uint32_t session_id) {
+	face_bind_session_t *bs = face_bind_session_lookup(f, session_id);
+	if (bs) return bs;
+
+	for (int i = 0; i < FACE_MAX_BIND_SESSIONS; i++) {
+		if (f->bind_sessions[i].active) continue;
+		bs = &f->bind_sessions[i];
+		memset(bs, 0, sizeof(*bs));
+		bs->session_id = session_id;
+		bs->active = 1;
+		for (uint32_t j = 0; j < FACE_VAR_HASH_SIZE; j++)
+			bs->var_hash_head[j] = UINT32_MAX;
+		uint32_t h = session_id % FACE_SURFACE_HASH_SIZE;
+		bs->hash_next = f->bind_session_hash[h];
+		f->bind_session_hash[h] = bs;
+		log_debug("face: bind session %u created", session_id);
+		return bs;
+	}
+	log_warn("face: bind session table full (session=%u)", session_id);
+	return NULL;
+}
+
+/* Drop every binding that belongs to `surface_id`. */
+void face_bind_clear_surface(facade_face_conn_t *f, uint32_t session_id, uint32_t surface_id) {
+	face_bind_session_t *bs = face_bind_session_lookup(f, session_id);
+	if (!bs) return;
+
+	uint32_t w = 0;
+	for (uint32_t r = 0; r < bs->binding_count; r++) {
+		if (bs->bindings[r].surface_id == surface_id)
+			continue;
+		if (w != r)
+			bs->bindings[w] = bs->bindings[r];
+		w++;
+	}
+	if (w == bs->binding_count) return;
+	bs->binding_count = w;
+
+	/* Rebuild the hash — indices shifted. */
+	for (uint32_t i = 0; i < FACE_VAR_HASH_SIZE; i++)
+		bs->var_hash_head[i] = UINT32_MAX;
+	for (uint32_t i = 0; i < bs->binding_count; i++) {
+		uint32_t h = var_hash_fn(bs->bindings[i].var_name);
+		bs->var_hash_next[i] = bs->var_hash_head[h];
+		bs->var_hash_head[h] = i;
+	}
+}
+
+void face_bind_clear_session(facade_face_conn_t *f, uint32_t session_id) {
+	face_bind_session_t *bs = face_bind_session_lookup(f, session_id);
+	if (!bs) return;
+	bs->binding_count = 0;
+	for (uint32_t i = 0; i < FACE_VAR_HASH_SIZE; i++)
+		bs->var_hash_head[i] = UINT32_MAX;
+}
+
+void face_bind_dispatch_var(facade_face_conn_t *f, uint32_t session_id,
+                            const char *name, uint8_t val_type,
+                            const void *val, uint16_t val_len) {
+	face_bind_session_t *bs = face_bind_session_lookup(f, session_id);
+	if (!bs || !f->on_var) return;
+
 	uint32_t h = var_hash_fn(name);
-	s->var_hash_next[binding_idx] = s->var_hash_head[h];
-	s->var_hash_head[h] = binding_idx;
+	int hits = 0;
+	for (uint32_t idx = bs->var_hash_head[h]; idx != UINT32_MAX;
+	     idx = bs->var_hash_next[idx]) {
+		if (strcmp(bs->bindings[idx].var_name, name) != 0)
+			continue;
+		/* Fan out — every node bound to this var, not just the first. */
+		f->on_var(session_id, bs->bindings[idx].surface_id,
+		          bs->bindings[idx].node_id, bs->bindings[idx].prop_key,
+		          val_type, val, val_len, f->var_ud);
+		hits++;
+	}
+	if (!hits)
+		log_debug("face: var '%s' not bound (session=%u)", name, session_id);
 }
 
 /* --- Dispatch --- */
@@ -231,10 +313,9 @@ static void dispatch_surface(facade_face_conn_t *f, uint8_t cmd,
 				f->on_close(session_id, surface_id, f->close_ud);
 
 			s->active = 0;
-			s->binding_count = 0;
-
-			for (uint32_t i = 0; i < FACE_VAR_HASH_SIZE; i++)
-				s->var_hash_head[i] = UINT32_MAX;
+			/* Drop only this surface's bindings — other windows in the
+			 * same session keep theirs. */
+			face_bind_clear_surface(f, session_id, surface_id);
 		}
 		break;
 	}
@@ -279,6 +360,14 @@ static void dispatch_surface(facade_face_conn_t *f, uint8_t cmd,
 		log_info("face: SURFACE_GONE s%u/%u reason=%u — destroy", session_id, surface_id, reason);
 		if (f->on_close)
 			f->on_close(session_id, surface_id, f->close_ud);
+		/* Same as CLOSE: free the pair slot so a later swap can re-alloc.
+		 * Without this, face-swap back to a live face process fails
+		 * surface_alloc and the broker sits in REPLACING forever. */
+		face_surface_t *s = face_surface_lookup(f, session_id, surface_id);
+		if (s) {
+			s->active = 0;
+			face_bind_clear_surface(f, session_id, surface_id);
+		}
 		break;
 	}
 	default:
@@ -308,22 +397,10 @@ static void dispatch_var(facade_face_conn_t *f, uint8_t cmd,
 		const void *val = &payload[off];
 		uint16_t val_len = payload_len - off;
 
-		face_surface_t *s = face_surface_lookup(f, session_id, surface_id);
-		if (!s) break;
-
-		uint32_t h = var_hash_fn(name);
-		uint32_t idx = s->var_hash_head[h];
-		while (idx != UINT32_MAX) {
-			if (strcmp(s->bindings[idx].var_name, name) == 0) {
-				if (f->on_var) {
-					f->on_var(session_id, surface_id, s->bindings[idx].node_id,
-					          s->bindings[idx].prop_key, val_type,
-					          val, val_len, f->var_ud);
-				}
-				return;
-			}
-			idx = s->var_hash_next[idx];
-		}
+		/* Session-scoped: every binding of this var in the session
+		 * gets the value (wire surface_id is only a routing hint). */
+		(void)surface_id;
+		face_bind_dispatch_var(f, session_id, name, val_type, val, val_len);
 		break;
 	}
 	default:

@@ -18,6 +18,19 @@ static int session_matches_filter(const facade_session_t *s, const char *filter)
 	return 0;
 }
 
+/* face_type may be id or path; compare basenames so veneer vs /…/veneer is a no-op. */
+static const char *base_name(const char *p) {
+	if (!p) return NULL;
+	const char *s = strrchr(p, '/');
+	return s ? s + 1 : p;
+}
+
+static int same_face(const char *a, const char *b) {
+	if (!a || !b) return 0;
+	if (strcmp(a, b) == 0) return 1;
+	return strcmp(base_name(a), base_name(b)) == 0;
+}
+
 int session_switch_face(facaded_t *m, const char *new_face_type,
                         const char *app_filter) {
 	if (!m || !new_face_type) return -1;
@@ -29,11 +42,18 @@ int session_switch_face(facaded_t *m, const char *new_face_type,
 		if (!s->surfaces) continue;
 		if (!session_matches_filter(s, app_filter)) continue;
 
+		/* Session sticks to the swap target so later close+REGISTER
+		 * (blueprint reload) inherits rapture/veneer, not the registry face. */
+		if (!s->face_type || !same_face(s->face_type, new_face_type)) {
+			free(s->face_type);
+			s->face_type = strdup(new_face_type);
+		}
+
 		for (uint32_t j = 0; j < s->surface_count; j++) {
 			facade_surface_t *surf = &s->surfaces[j];
 			if (sm_state(&surf->sm) != SURFACE_RUNNING) continue;
 			if (!surf->face_type) continue;
-			if (strcmp(surf->face_type, new_face_type) == 0) continue;
+			if (same_face(surf->face_type, new_face_type)) continue;
 
 			log_info("SWITCH: session %u surface %u app='%s' id='%s' from '%s' to '%s'",
 			         s->id, surf->id,
