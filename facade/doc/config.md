@@ -113,7 +113,11 @@ The `default` key specifies which face facaded uses for all sessions. Apps
 cannot request a specific face — facaded controls all face spawning. The
 value must be either:
 - A valid path to a face binary (e.g. `/usr/local/bin/veneer`)
-- A name registered in the DB via `CMD_ADD_FACE`
+- A name registered in the DB `faces` table (via `CMD_ADD_FACE` / setup seed)
+
+This is only the **startup** default. The full list of installed renderers
+lives in the `faces` table — how to add, remove, and query them is in
+[`install.md` → Face registry](install.md#face-registry).
 
 If neither `--face` CLI flag nor `[face] default` is set, facaded errors
 at startup.

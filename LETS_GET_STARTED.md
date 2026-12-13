@@ -173,6 +173,28 @@ Personal overrides are plain `.i18n` files you edit; they are preserved by
 Design notes: [`facade/todo/blueprint_install.md`](facade/todo/blueprint_install.md),
 [`facade/doc/translation.md`](facade/doc/translation.md).
 
+### Face registry (renderers)
+
+Faces (veneer, rapture, cockpit, dandy, …) are **not** under
+`~/.facade/apps/`. They are registered by id → binary path in the SQLite
+`faces` table so facaded can spawn them by name.
+
+```bash
+# what is registered:
+sqlite3 ~/.facade/db/facade.db 'SELECT id, path, is_default FROM faces;'
+
+# seed missing rows from ~/bin (also runs on first tools/setup.sh):
+#   veneer rapture cockpit dandy → INSERT OR IGNORE
+tools/setup.sh
+```
+
+Admin tools list them with `facade_bind_cmd_query_faces` (`CMD_STATE_FACES`).
+Add/remove: groucho Faces tab, or `facade_bind_cmd_add_face` /
+`facade_bind_cmd_remove_face` (admin). Copying a binary into `~/bin` is not
+enough — it must be in the registry.
+
+Full write-up: [`facade/doc/install.md`](facade/doc/install.md) → **Face registry**.
+
 ---
 
 ## 3. Run hello in squiz
@@ -226,6 +248,7 @@ Preview only (no logic — just the window):
 | Full broker + multi-app | `tools/update.sh`, then `hello` (no squiz) |
 | How apps work | [`apps/plan.md`](apps/plan.md), [`apps/hello/plan.md`](apps/hello/plan.md) |
 | Identity / blueprint / i18n install | section **2b** above · [`facade/todo/blueprint_install.md`](facade/todo/blueprint_install.md) · `tools/identity.sh` |
+| Face registry (add/remove/list renderers) | section **2b** “Face registry” · [`facade/doc/install.md`](facade/doc/install.md) |
 | Architecture / wire | [`facade/doc/ai_intro.md`](facade/doc/ai_intro.md) |
 | Tools (logs, tests, i18n) | [`tools/about.md`](tools/about.md) |
 | V4 lifecycle test regime | [`HANDOFF.md`](HANDOFF.md) |
