@@ -1,4 +1,4 @@
-/* example_face.c — Minimal Facade face using libfacade-face */
+/* example_facade.c — Minimal Facade face using libfacade-face */
 
 #include <facade/facade-face.h>
 #include <stdio.h>
@@ -8,36 +8,44 @@
 
 static volatile int running = 1;
 
-static void on_widget(uint16_t sid, int32_t type, uint32_t nid, void *ud) {
-	printf("surface %u: widget type=%d node=%u\n", sid, type, nid);
+/* Topology A: callbacks key (session_id, surface_id). */
+static void on_widget(uint16_t session_id, uint16_t surface_id,
+                      int32_t type, uint32_t nid, uint8_t child_count,
+                      const uint32_t *child_ids, void *ud) {
+	(void)child_count; (void)child_ids; (void)ud;
+	printf("s%u/%u: widget type=%d node=%u\n", session_id, surface_id, type, nid);
 }
 
-static void on_prop(uint16_t sid, uint32_t nid, int32_t pk,
-                     uint8_t type, const void *val, uint16_t len, void *ud) {
-	/* silently consume props */
+static void on_prop(uint16_t session_id, uint16_t surface_id, uint32_t nid,
+                    int32_t pk, uint8_t type, const void *val, uint16_t len,
+                    void *ud) {
+	(void)session_id; (void)surface_id; (void)nid; (void)pk;
+	(void)type; (void)val; (void)len; (void)ud;
 }
 
-static void on_done(uint16_t sid, void *ud) {
-	printf("surface %u: tree ready\n", sid);
+static void on_done(uint16_t session_id, uint16_t surface_id, void *ud) {
+	(void)ud;
+	printf("s%u/%u: tree ready\n", session_id, surface_id);
 }
 
-static void on_var(uint16_t sid, uint32_t nid, int32_t pk,
-                    uint8_t type, const void *val, uint16_t len, void *ud) {
-	printf("surface %u: var node=%u key=%d\n", sid, nid, pk);
+static void on_var(uint16_t session_id, uint16_t surface_id, uint32_t nid,
+                   int32_t pk, uint8_t type, const void *val, uint16_t len,
+                   void *ud) {
+	(void)type; (void)val; (void)len; (void)ud;
+	printf("s%u/%u: var node=%u key=%d\n", session_id, surface_id, nid, pk);
 }
 
-static void on_signal(uint16_t sid, const char *name,
-                       uint8_t type, const void *val,
-                       uint16_t len, void *ud) {
-	printf("surface %u: signal '%s'\n", sid, name);
-
-	/* Echo back a var update */
+static void on_signal(uint16_t session_id, uint16_t surface_id,
+                      const char *name, uint8_t type, const void *val,
+                      uint16_t len, void *ud) {
 	facade_face_conn_t *f = ud;
-	facade_face_send_var_string(f, sid, "counter", "42");
+	printf("s%u/%u: signal '%s'\n", session_id, surface_id, name);
+	facade_face_send_var_string(f, session_id, surface_id, "counter", "42");
 }
 
 static void on_log(int level, const char *msg, void *ud) {
 	const char *levels[] = {"ERR", "WRN", "INF", "DBG", "TRC"};
+	(void)ud;
 	if (level >= 0 && level <= 4)
 		fprintf(stderr, "[%s] %s\n", levels[level], msg);
 }
@@ -82,16 +90,9 @@ int main(int argc, char **argv) {
 
 	printf("face connected, processing events...\n");
 
-	int tree_ready = 0;
 	while (running) {
 		facade_face_poll(f, 50);
 		facade_face_drain(f);
-
-		if (tree_ready) {
-			/* Signal ready for all active surfaces */
-			facade_face_ready(f, 1);
-			tree_ready = 0;
-		}
 	}
 
 	facade_face_disconnect(f);

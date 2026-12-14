@@ -352,8 +352,10 @@ prompt, REPLACING cutover.
 - **`on_last_surface` removed.** Apps use `facade_bind_on_surface_closed`
   (reason, remaining, text). Wire `CMD_LAST_SURFACE` still parsed as a
   deprecated alias into the same callback.
-- **Public C headers** (`bindings/c/masque/*.h`) alias the live
-  `bind.h` / `face.h` so they cannot drift.
+- **Public C headers** — year-versioned SDK tree
+  (`facade/sdk/<year>/include/facade/`) aliases the live
+  `bind.h` / `face.h` so they cannot drift; installed via
+  `bindings/c make install`.
 - **Go / Perl / Python:** `OnSurfaceClosed` + `ReopenSurface` (+ close/quit).
 - **Apps** (countdown, fonzie, groucho) migrated.
 - **Docs synced:** `states.md`, `ipc_flow.md`, `writing_apps.md`,

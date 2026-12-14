@@ -29,13 +29,14 @@ static PerlCallbacks *get_cb(facade_bind_t *b) {
 
 /* --- Trampolines --- */
 
-static void signal_trampoline(facade_bind_t *b, const char *name,
-                              uint8_t type, const void *val,
+static void signal_trampoline(facade_bind_t *b, uint16_t surface_id,
+                              const char *name, uint8_t type, const void *val,
                               uint16_t val_len, void *ud) {
     PerlCallbacks *cb = get_cb(b);
     if (!cb || !cb->signal_cb) return;
     dSP; ENTER; SAVETMPS;
     PUSHMARK(SP);
+    XPUSHs(sv_2mortal(newSViv(surface_id)));
     XPUSHs(sv_2mortal(newSVpv(name, 0)));
     XPUSHs(sv_2mortal(newSViv(type)));
     if (val && val_len > 0)
@@ -47,13 +48,14 @@ static void signal_trampoline(facade_bind_t *b, const char *name,
     FREETMPS; LEAVE;
 }
 
-static void var_trampoline(facade_bind_t *b, const char *name,
-                           uint8_t type, const void *val,
+static void var_trampoline(facade_bind_t *b, uint16_t surface_id,
+                           const char *name, uint8_t type, const void *val,
                            uint16_t val_len, void *ud) {
     PerlCallbacks *cb = get_cb(b);
     if (!cb) return;
     dSP; ENTER; SAVETMPS;
     PUSHMARK(SP);
+    XPUSHs(sv_2mortal(newSViv(surface_id)));
     XPUSHs(sv_2mortal(newSVpv(name, 0)));
     XPUSHs(sv_2mortal(newSViv(type)));
     if (val && val_len > 0)
@@ -258,7 +260,8 @@ send_signal_string(self, name, val)
     const char *name
     const char *val
     CODE:
-        RETVAL = facade_bind_send_signal_string(BIND_PTR(self), name, val);
+        RETVAL = facade_bind_send_signal_string_to(BIND_PTR(self),
+            facade_bind_surface_id(BIND_PTR(self)), name, val);
     OUTPUT:
         RETVAL
 
@@ -268,7 +271,8 @@ send_var_string(self, name, val)
     const char *name
     const char *val
     CODE:
-        RETVAL = facade_bind_send_var_string(BIND_PTR(self), name, val);
+        RETVAL = facade_bind_send_var_string_to(BIND_PTR(self),
+            facade_bind_surface_id(BIND_PTR(self)), name, val);
     OUTPUT:
         RETVAL
 
@@ -338,11 +342,13 @@ on_face_crashed(self, cb)
         facade_bind_on_face_crashed(b, face_crashed_trampoline, NULL);
     }
 
+void
 on_surface_closed(self, cb)
-    facade_bind_t *b
+    SV *self
     SV *cb
   CODE:
     {
+        facade_bind_t *b = BIND_PTR(self);
         PerlCallbacks *c = get_cb(b);
         if (c) {
             if (c->surface_closed_cb) SvREFCNT_dec(c->surface_closed_cb);
@@ -366,25 +372,28 @@ on_surface_ready(self, cb)
         facade_bind_on_surface_ready(b, surface_ready_trampoline, NULL);
     }
 
+void
 reopen_surface(self, surface_id, text = "")
-    facade_bind_t *b
-    uint16_t surface_id
+    SV *self
+    unsigned short surface_id
     const char *text
   CODE:
-    if (facade_bind_reopen_surface(b, surface_id, text) != 0)
+    if (facade_bind_reopen_surface(BIND_PTR(self), (uint16_t)surface_id, text) != 0)
         croak("reopen_surface failed");
 
+void
 close_surface(self, surface_id)
-    facade_bind_t *b
-    uint16_t surface_id
+    SV *self
+    unsigned short surface_id
   CODE:
-    if (facade_bind_close_surface(b, surface_id) != 0)
+    if (facade_bind_close_surface(BIND_PTR(self), (uint16_t)surface_id) != 0)
         croak("close_surface failed");
 
+void
 quit(self)
-    facade_bind_t *b
+    SV *self
   CODE:
-    facade_bind_quit(b);
+    facade_bind_quit(BIND_PTR(self));
 
 void
 on_disconnected(self, cb)

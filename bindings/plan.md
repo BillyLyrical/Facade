@@ -45,26 +45,26 @@ void           facade_bind_disconnect(facade_bind_t *b);
 
 /* Session setup */
 int facade_bind_hello(facade_bind_t *b, const char *app_name, int is_admin);
-int facade_bind_register(facade_bind_t *b, const char *bp_name_or_text,
-                          const char *face_pref);
+int facade_bind_register(facade_bind_t *b, const char *bp_or_text);
 
-/* Callbacks */
-typedef void (*facade_signal_fn)(facade_bind_t *b, const char *name,
-                                 uint8_t type, const void *val,
-                                 uint16_t val_len, void *ud);
-typedef void (*facade_var_fn)(facade_bind_t *b, const char *name,
-                               uint8_t type, const void *val,
-                               uint16_t val_len, void *ud);
+/* Callbacks — Topology A: surface_id identifies the window */
+typedef void (*facade_signal_fn)(facade_bind_t *b, uint16_t surface_id,
+                                 const char *name, uint8_t type,
+                                 const void *val, uint16_t val_len, void *ud);
+typedef void (*facade_var_fn)(facade_bind_t *b, uint16_t surface_id,
+                              const char *name, uint8_t type,
+                              const void *val, uint16_t val_len, void *ud);
 
 int facade_bind_on_signal(facade_bind_t *b, const char *name,
-                           facade_signal_fn fn, void *ud);
+                          facade_signal_fn fn, void *ud);
 int facade_bind_on_var(facade_bind_t *b, const char *name,
-                        facade_var_fn fn, void *ud);
+                       facade_var_fn fn, void *ud);
 
-/* Send to face (direct, after handoff) */
-/* Typed convenience wrappers */
-int facade_bind_send_signal_string_to(facade_bind_t *b, int surface_id, const char *name, const char *val);
-int facade_bind_send_var_string_to(facade_bind_t *b, int surface_id, const char *name, const char *val);
+/* Send to face (direct, after handoff) — *_to takes surface_id */
+int facade_bind_send_signal_string_to(facade_bind_t *b, uint16_t surface_id,
+                                      const char *name, const char *val);
+int facade_bind_send_var_string_to(facade_bind_t *b, uint16_t surface_id,
+                                   const char *name, const char *val);
 
 /* Event loop */
 int facade_bind_fd(const facade_bind_t *b);
@@ -95,13 +95,13 @@ int facade_bind_drain(facade_bind_t *b);
 Most FFI systems need a trampoline to bridge C callbacks to the target language:
 
 ```c
-// Example: generic trampoline for any language
-void signal_trampoline(facade_bind_t *b, const char *name,
-                       uint8_t type, const void *val,
+// Example: generic trampoline for any language (Topology A)
+void signal_trampoline(facade_bind_t *b, uint16_t surface_id,
+                       const char *name, uint8_t type, const void *val,
                        uint16_t val_len, void *ud) {
     // ud = language-specific context (function pointer, closure, etc.)
     // Convert val based on type tag
-    // Call into target language
+    // Call into target language with surface_id
 }
 ```
 
@@ -114,4 +114,9 @@ Two approaches:
 
 ## Existing Bindings
 
-None currently. See `bindings/plan.md` for how to create one.
+| Lang | Dir | Entry |
+|------|-----|-------|
+| C | `bindings/c/` | pkg-config `facade-bind` / `facade-face` |
+| Go | `bindings/go/` | `github.com/facade/bindings/go` |
+| Python | `bindings/python/` | `from facade import Bind` |
+| Perl | `bindings/perl/` | `use Facade::Bind` |

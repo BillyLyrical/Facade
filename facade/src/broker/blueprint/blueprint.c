@@ -46,7 +46,8 @@ static char *bp_dir_for_app(const char *blueprint_dir, const char *identity) {
 }
 
 /* Find the latest blueprint file matching {bp_name}=*.face in dir.
- * Lexicographic sort, last wins (matches `ls` default order). */
+ * Lexicographic sort, last wins (matches `ls` default order).
+ * readdir order is filesystem-dependent — must strcmp, not "last seen". */
 static char *find_latest_bp(const char *dir, const char *bp_name) {
 	DIR *d = opendir(dir);
 	if (!d) return NULL;
@@ -55,6 +56,7 @@ static char *find_latest_bp(const char *dir, const char *bp_name) {
 	snprintf(prefix, sizeof(prefix), "%s=", bp_name);
 
 	char latest[1024] = {0};
+	char latest_name[256] = {0};
 	struct dirent *ent;
 	while ((ent = readdir(d)) != NULL) {
 		const char *name = ent->d_name;
@@ -62,8 +64,11 @@ static char *find_latest_bp(const char *dir, const char *bp_name) {
 		if (strncmp(name, prefix, strlen(prefix)) != 0) continue;
 		const char *ext = strrchr(name, '.');
 		if (!ext || strcmp(ext, ".face") != 0) continue;
-		/* Lexicographic: last wins */
-		snprintf(latest, sizeof(latest), "%s/%s", dir, name);
+		/* Lexicographic: keep the greatest name */
+		if (!latest_name[0] || strcmp(name, latest_name) > 0) {
+			snprintf(latest_name, sizeof(latest_name), "%s", name);
+			snprintf(latest, sizeof(latest), "%s/%s", dir, name);
+		}
 	}
 	closedir(d);
 	return latest[0] ? strdup(latest) : NULL;

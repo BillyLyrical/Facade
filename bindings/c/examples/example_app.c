@@ -7,16 +7,16 @@
 
 static volatile int running = 1;
 
-static void on_signal(facade_bind_t *b, const char *name,
-                       uint8_t type, const void *val,
-                       uint16_t val_len, void *ud) {
-	printf("signal: %s\n", name);
+static void on_signal(facade_bind_t *b, uint16_t surface_id, const char *name,
+                      uint8_t type, const void *val,
+                      uint16_t val_len, void *ud) {
+	printf("signal s%u: %s\n", surface_id, name);
 }
 
-static void on_var(facade_bind_t *b, const char *name,
-                    uint8_t type, const void *val,
-                    uint16_t val_len, void *ud) {
-	printf("var: %s = %.*s\n", name, val_len, (const char *)val);
+static void on_var(facade_bind_t *b, uint16_t surface_id, const char *name,
+                   uint8_t type, const void *val,
+                   uint16_t val_len, void *ud) {
+	printf("var s%u: %s = %.*s\n", surface_id, name, val_len, (const char *)val);
 }
 
 static void on_crashed(facade_bind_t *b, void *ud) {

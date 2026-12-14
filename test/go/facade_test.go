@@ -79,16 +79,16 @@ func TestSendVarAndSignal(t *testing.T) {
 
 	var receivedSignals []string
 	var receivedVars []string
-	b.OnSignal("clicked", func(name string, val any) {
+	b.OnSignal("clicked", func(surfaceID uint16, name string, val any) {
 		receivedSignals = append(receivedSignals, name)
 	})
-	b.OnSignal("typed", func(name string, val any) {
+	b.OnSignal("typed", func(surfaceID uint16, name string, val any) {
 		receivedSignals = append(receivedSignals, name)
 	})
-	b.OnVar("label_text", func(name string, val any) {
+	b.OnVar("label_text", func(surfaceID uint16, name string, val any) {
 		receivedVars = append(receivedVars, name)
 	})
-	b.OnVarAll(func(name string, val any) {
+	b.OnVarAll(func(surfaceID uint16, name string, val any) {
 		receivedVars = append(receivedVars, name)
 	})
 

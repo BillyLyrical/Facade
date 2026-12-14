@@ -30,12 +30,12 @@ app → bind library → facaded → face library → face (GTK3/Clay/Raylib)
 | `facade/todo/scale.md` | Scale: millions of sessions, protocol decisions, app engines |
 | `facade/todo/threadsafe.md` | Thread safety: concurrent bind library design |
 | `facade/todo/next.md` | Dev plan: phased implementation order |
-| `facade/src/facaded/plan.md` | facaded architecture, session lifecycle, config |
-| `facade/src/facaded/blueprint/plan.md` | Blueprint resolution: identity computation, DB/filesystem pipeline |
+| `facade/src/broker/plan.md` | facaded architecture, session lifecycle, config |
+| `facade/src/broker/blueprint/plan.md` | Blueprint resolution: identity computation, DB/filesystem pipeline |
 | `facade/src/com/plan.md` | IPC transport layer: NNG, QUIC, server/client API |
-| `facade/src/facaded/bind/plan.md` | Bind protocol, app→facaded messages |
-| `facade/src/facaded/face/plan.md` | Face protocol, face→facaded messages, var bindings |
-| `facade/src/facaded/i18n/plan.md` | i18n design: import, pluralization, interpolation, fallback |
+| `facade/src/bind/plan.md` | Bind protocol, app→facaded messages |
+| `facade/src/face/plan.md` | Face protocol, face→facaded messages, var bindings |
+| `facade/src/broker/i18n/plan.md` | i18n design: import, pluralization, interpolation, fallback |
 | `facade/spec/plan.md` | Spec pipeline: how to add properties/widgets |
 | `facade/doc/blueprint.md` | Blueprint format, widget catalog, property table, i18n syntax |
 | `facade/doc/blueprint_versioning.md` | Blueprint resolution pipeline, identity scheme, storage layout |
@@ -45,10 +45,11 @@ app → bind library → facaded → face library → face (GTK3/Clay/Raylib)
 | `facade/doc/ai_i18n.md` | AI guide: complete i18n key reference and format rules |
 | `facade/doc/install.md` | Installation, configuration, directory layout |
 | `facade/doc/config.md` | Config file format, sections, CLI flags |
-| `bindings/c/facade/facade-bind.h` | App-facing C API (public) |
-| `bindings/c/facade/facade-face.h` | Face-facing C API (public) |
-| `facade/src/bind/bind.h` | Bind internals (internal, not for apps) |
-| `facade/src/face/face.h` | Face internals (internal, not for faces) |
+| `facade/sdk/2025/include/facade/` | **Public C SDK** — year-versioned headers third-party code includes |
+| `bindings/c/` | C SDK packaging: `.pc` files, `make install`, examples |
+| `bindings/plan.md` | Bind API, wire format, how to add language bindings |
+| `facade/src/bind/bind.h` | Bind API (source of truth for the SDK symlink) |
+| `facade/src/face/face.h` | Face API (source of truth for the SDK symlink) |
 
 ## Architecture in 30 Seconds
 
@@ -96,6 +97,47 @@ missing FACADE_API, it compiles but fails at runtime (undefined symbol).
 **Never remove `-fvisibility=hidden` from the Makefiles.**
 **Never remove FACADE_API from a public function declaration.**
 
+## The C SDK
+
+Third-party apps/faces build against an **installed SDK**, not the facade
+tree. Headers live in a year-versioned symlink farm; pkg-config finds them.
+
+```
+facade/sdk/2025/include/facade/     # in-repo export tree (symlinks)
+  facade-bind.h   # umbrella → bind.h
+  facade-face.h   # umbrella → face.h
+  bind.h  face.h  log.h  opcodes.h  wire.h
+
+~/.facade/include/facade/           # installed (cp -L — zero symlinks)
+~/.facade/lib/pkgconfig/
+  facade-bind.pc                    # Version: 2025
+  facade-face.pc
+```
+
+**Year policy:** 2025 is pre-demo alpha (not frozen). Freeze for 2026 after
+uptake; start 2027 later. See `facade/sdk/plan.md`.
+
+```bash
+# Install (also run by tools/setup.sh and tools/update.sh)
+make -C bindings/c install
+
+# Build an app or face from anywhere
+export PKG_CONFIG_PATH=$HOME/.facade/lib/pkgconfig
+cc -o myapp myapp.c $(pkg-config --cflags --libs facade-bind)
+cc -o myface myface.c $(pkg-config --cflags --libs facade-face)
+```
+
+In-tree consumers (tests, apps, faces) use `config.mk`'s
+`FACADE_SDK_INC` instead — add `-I$(FACADE_SDK_INC)` **after** your own
+`CFLAGS ?=` line (an early `CFLAGS +=` in config.mk would wipe `-fPIC`).
+
+Always `#include <facade/…>` — never relative paths into `facade/src/`.
+The umbrella headers use guards `FACADE_UMBRELLA_*_H` so they don't
+collide with the real headers.
+
+**Smoke test:** `tools/test.sh c` builds only via pkg-config (no tree
+includes) and proves the installed SDK is self-contained.
+
 ## Build & Deploy
 
 ```bash
@@ -107,10 +149,13 @@ cd facade/
 make -C src/com          # libipc.a (static, linked into everything)
 make -C src/bind         # libfacade-bind.so
 make -C src/face         # libfacade-face.so
-make -C src/facaded      # facaded binary
+make -C src/broker       # facaded binary
 make -C src/squiz        # squiz binary
 make -C ../faces/veneer   # veneer (GTK3)
 make -C ../faces/rapture  # rapture (Raylib)
+
+# Install C SDK (headers + .pc) into $FACADE_HOME
+make -C bindings/c install
 
 # Clean everything
 tools/clean.sh
@@ -124,6 +169,8 @@ tools/test.sh
 
 # Or individually
 tools/test.sh parse       # parser tests
+tools/test.sh lifecycle   # demo gate (20/20 V4 scenarios)
+tools/test.sh c           # installed-SDK pkg-config smoke test
 tools/test.sh i18n        # i18n tests
 tools/test.sh python      # python bindings
 tools/test.sh go          # go bindings
@@ -142,6 +189,8 @@ LD_LIBRARY_PATH=facade/lib:facade/lib \
 
 - **`FACADE_HOME`** defaults to `~/.facade`. Dev mode: `export FACADE_HOME=~/dev/Facade/tmp/.face`
 - **`LD_LIBRARY_PATH`** must include `facade/lib` and `~/dev/nng/build`
+- **SDK includes** — third-party code uses `#include <facade/…>` + pkg-config;
+  in-tree uses `-I$(FACADE_SDK_INC)` after your own `CFLAGS ?=`
 - **posix_spawn needs absolute paths** — squiz and facaded spawn faces via posix_spawn
 - **Blueprint nesting is bracket-based** — `Window[ Box[ ... ] ]`, NOT indentation
 - **`onclick()` not `signal()`** — old syntax is gone
@@ -156,8 +205,8 @@ LD_LIBRARY_PATH=facade/lib:facade/lib \
 ## Key Processes in a Working Session
 
 ```
-1. facaded starts, listens on broker.sock + face.sock
-2. App connects to broker.sock, sends HELLO
+1. facaded starts, listens on facaded.sock + face.sock
+2. App connects to facaded.sock, sends HELLO
    → facaded gets PID via SO_PEERCRED, computes identity (name=hash)
 3. App sends REGISTER (blueprint name) → facaded spawns face
    → per-app face from logic_registrations, else default
