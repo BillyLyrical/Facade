@@ -106,7 +106,7 @@ Each app gets its own directory: `~/.facade/apps/{name}={hash}/`
 ~/.facade/apps/counter=dead1/blueprints/counter=v1.0.face
 ```
 
-The identity is computed from the executable path: `name=fnv1a(exe_path)[0:5]`.
+The identity is computed from the executable path: `name=sha256(exe_path)[0:4] as 8 hex`.
 The same app installed in two locations gets two identities.
 
 This means:

@@ -306,9 +306,9 @@ int facaded_handle_hello(facaded_t *m, int handle,
 	if (ipc_server_get_peer_pid(m->bind_srv, handle, &pid) == 0 && pid > 0)
 		s->app_pid = pid;
 
-	/* Identity from /proc/{pid}/exe via tools/identity.sh algorithm —
+	/* Identity from /proc/{pid}/exe via identity_hash.h —
 	 * not the HELLO name (anti-spoof / collision). Falls back to
-	 * name=00000 inside bp_compute_identity if pid/exe unavailable. */
+	 * name=00000000 inside bp_compute_identity if pid/exe unavailable. */
 	s->app_identity = bp_compute_identity(s->app_name, s->app_pid);
 	if (!s->app_identity) {
 		s->app_identity = strdup(s->app_name);

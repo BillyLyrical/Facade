@@ -6,7 +6,7 @@
 
 /* Compute app identity from name and PID.
  * Resolves /proc/{pid}/exe to get the full path, then hashes it.
- * Returns malloc'd string "name=hash[0:5]" (caller frees), or NULL on error. */
+ * Returns malloc'd string "name=hash[0:8]" (caller frees), or NULL on error. */
 char *bp_compute_identity(const char *app_name, int app_pid);
 
 /* Resolve blueprint text for a session.
@@ -16,7 +16,7 @@ char *bp_compute_identity(const char *app_name, int app_pid);
  *   2. DB pin — (identity, bp_name) → file path → read file
  *   3. Filesystem scan — {blueprint_dir}/{identity}/blueprints/{bp_name}=*.face, last lex wins
  *
- * identity is "app_name=hash[0:5]" format.
+ * identity is "app_name=hash[0:8]" format.
  * Returns malloc'd text (caller frees), or NULL if not found. */
 char *bp_resolve(facade_store_t *store, const char *blueprint_dir,
                  const char *app_identity, const char *bp_name,
@@ -49,7 +49,7 @@ const char *bp_app_config_get(const bp_app_config_t *cfg, const char *key);
 /* Get a preference value with per-app override.
  * Resolution: per-app config → DB user_prefs → NULL.
  * blueprint_dir is the base dir (e.g. ~/.facade/apps).
- * app_identity is "name=hash[0:5]".
+ * app_identity is "name=hash[0:8]".
  * face_id is the face to check in DB prefs (fallback after identity).
  * key is the preference key (e.g. "font", "language").
  * Returns value string (do not free) or NULL. */

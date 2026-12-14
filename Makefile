@@ -6,12 +6,15 @@ CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2
 export CC CFLAGS
 
 include config.mk
-.PHONY: all clean test libs apps bindings faces
+.PHONY: all clean test libs apps bindings faces tools
 
-all: libs apps bindings faces test
+all: libs tools apps bindings faces test
 
 libs:
 	$(MAKE) -C facade/src/com
+
+tools:
+	$(MAKE) -C tools
 
 apps:
 	@if [ -d apps ] && [ -f apps/Makefile ]; then $(MAKE) -C apps; fi
@@ -27,6 +30,7 @@ test: libs
 
 clean:
 	$(MAKE) -C facade/src/com clean
+	$(MAKE) -C tools clean
 	$(MAKE) -C test/com clean
 	@if [ -d apps ] && [ -f apps/Makefile ]; then $(MAKE) -C apps clean; fi
 	@if [ -d bindings ] && [ -f bindings/Makefile ]; then $(MAKE) -C bindings clean; fi

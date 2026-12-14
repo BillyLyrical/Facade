@@ -18,7 +18,7 @@ self-reported name. This prevents name collisions and spoofing between
 different apps.
 
 ```
-identity = app_name + "=" + fnv1a(exe_path)[0:5]
+identity = app_name + "=" + sha256(exe_path)[0:4] as 8 hex
 ```
 
 Example: `/home/facade/bin/groucho` → `groucho=a3f2b`

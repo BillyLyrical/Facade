@@ -4,6 +4,9 @@
 > `lookups.c`, `reverse_opcodes.h`, `allowed_props.h`). Edit the `.spec`
 > files in `Widgets.d/` and `properties.d/`, then run the pipeline.
 
+Repo-root `tools/` (this tree's sibling) also holds shell helpers and
+`facade-identity` (C) — see `../../tools/about.md`.
+
 ## Pipeline
 
 ```

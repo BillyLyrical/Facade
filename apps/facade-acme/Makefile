@@ -15,7 +15,8 @@ facade-acme: facade-acme.c
 
 install: facade-acme
 	cp facade-acme ~/bin/
-	@id=$$(../../tools/identity.sh ~/bin/facade-acme); \
+	$(MAKE) -C ../../tools facade-identity
+	@id=$$(../../tools/facade-identity ~/bin/facade-acme); \
 	mkdir -p ~/.facade/apps/$$id/blueprints; \
 	cp acme.face ~/.facade/apps/$$id/blueprints/
 

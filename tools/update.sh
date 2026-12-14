@@ -28,8 +28,12 @@ echo "stopped"
 echo "building..."
 cd "$REPO"
 
+make -C tools clean 2>/dev/null >/dev/null
+make -C tools >/dev/null 2>&1 || { echo "BUILD FAILED: tools" >&2; exit 1; }
+echo "  tools/facade-identity"
+
 make -C facade/src/com clean 2>/dev/null >/dev/null
-make -C facade/src/com >/dev/null 2>&1 || { echo "BUILD FAILED: facade/src/com" >&2; exit 1; } 
+make -C facade/src/com >/dev/null 2>&1 || { echo "BUILD FAILED: facade/src/com" >&2; exit 1; }
 echo "  com"
 
 make -C facade/src/bind clean 2>/dev/null >/dev/null

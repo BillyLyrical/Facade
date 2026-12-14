@@ -22,7 +22,8 @@ main.o: main.c
 # Binary + blueprint under hashed identity; symlink short name for the app loader.
 install: visage
 	cp visage ~/bin/
-	@id=$$(../../tools/identity.sh ~/bin/visage); \
+	$(MAKE) -C ../../tools facade-identity
+	@id=$$(../../tools/facade-identity ~/bin/visage); \
 	mkdir -p ~/.facade/apps/$$id; \
 	cp visage.face ~/.facade/apps/$$id/; \
 	ln -sfn $$id ~/.facade/apps/visage; \

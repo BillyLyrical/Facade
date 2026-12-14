@@ -15,7 +15,8 @@ countdown: countdown.c
 
 install: countdown
 	cp countdown ~/bin/
-	@id=$$(../../tools/identity.sh ~/bin/countdown); \
+	$(MAKE) -C ../../tools facade-identity
+	@id=$$(../../tools/facade-identity ~/bin/countdown); \
 	mkdir -p ~/.facade/apps/$$id/blueprints; \
 	cp countdown.face countdown2.face ~/.facade/apps/$$id/blueprints/
 

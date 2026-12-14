@@ -3,7 +3,7 @@
 > Status: **Design (proposal)** — not implemented  
 > Date: 2026-12-13  
 > Related: `doc/blueprint_versioning.md` (partially implemented, partially stale),  
-> `src/broker/blueprint/plan.md`, `src/broker/store/blueprint.c`, `tools/identity.sh`
+> `src/broker/blueprint/plan.md`, `src/broker/store/blueprint.c`, `facade/src/identity_hash.h`
 
 ## Problem
 
@@ -57,39 +57,41 @@ This design is only about **blueprints** and **app identity**.
 
 ### Identity
 
-**Normative hash: `tools/identity.sh`.** C (`bp_compute_identity`) must match
-it byte-for-byte for the same resolved path; unit tests compare against the
-script. Do not fork a second algorithm.
+**Normative hash: `facade/src/identity_hash.h`.** Both `bp_compute_identity`
+and the `tools/facade-identity` CLI include it — one algorithm, no fork.
+Unit tests compare broker output to the CLI for the same resolved path.
 
-```sh
-# tools/identity.sh (essence)
-#   path = readlink -f exe
-#   name = basename(path)
-#   hash = FNV-1a-32(path) & 0xfffff   # 5 hex chars
-#   echo "${name}=${hash}"
+```c
+/* identity_hash.h (essence) */
+/*   path = resolved absolute path (realpath / /proc/pid/exe) */
+/*   name = basename(path) */
+/*   hash = sha256(path)[0:4] as 8 lowercase hex */
+/*   id   = name + "=" + hash */
 ```
 
 ```
-identity = basename(resolved_exe) + "=" + fnv1a32(resolved_exe_path)[0:5]
+identity = basename(resolved_exe) + "=" + sha256(resolved_exe_path)[0:4]hex
 ```
 
 - Computed **only** by facaded from `SO_PEERCRED` → `/proc/{pid}/exe`
-  → `readlink -f` → FNV-1a 32-bit (same as `tools/identity.sh`).
+  → resolved path → SHA-256 (same header as `facade-identity`).
 - App’s HELLO `app_name` is a **label** for logs/UI, not the storage key.
-- Fallback if PID/exe unavailable: `name=00000` + warn (never bare name alone).
+- Fallback if PID/exe unavailable: `name=00000000` + warn (never bare name alone).
+- Was FNV-1a 32-bit / 5 hex (`tools/identity.sh`); replaced per PLAN.md Phase 5.
+  `tools/setup.sh` migrates existing `~/.facade/apps/*={5hex}` dirs + DB rows.
 
 Examples:
 
 | Binary path | Identity |
 |-------------|----------|
-| `/home/clam/bin/groucho` | `groucho=a3f2b` (hash illustrative) |
+| `/home/clam/bin/groucho` | `groucho=4f8bc8c4` (from live `facade-identity`) |
 | `/home/clam/dev/Facade/facade/apps/countdown/countdown` | `countdown=…` |
 | `/opt/other/bin/countdown` | `countdown=…` (different hash — no clobber) |
 
 **Optional UX symlink** (setup/tools, not required by broker):
 
 ```
-~/.facade/apps/groucho  →  groucho=a3f2b
+~/.facade/apps/groucho  →  groucho=4f8bc8c4
 ```
 
 so `ls ~/.facade/apps/` stays readable. Broker always uses the hashed form
@@ -326,7 +328,7 @@ Also support deliberate install without a running app:
 
 - **groucho / admin:** `CMD_ADD_BLUEPRINT` already can `store_blueprint_save`.
 - **CLI (optional):** `facade-import-blueprint /path/to/foo.face --as name`
-  → computes identity from a given exe path via `tools/identity.sh` logic,
+  → computes identity from a given exe path via `facade/src/identity_hash.h`
   copies into cache, inserts row (`source=cache` or `pin`).
 
 That covers “we want to be able to copy an app’s blueprint to `~/.facade/`”
@@ -399,7 +401,7 @@ hold every byte in SQLite if the file lives under its home.
 
 ### Phase 0 — Decisions locked (this doc)
 
-- [x] Identity = `tools/identity.sh` (`name=fnv1a(exe)[0:5]`) — script is canonical
+- [x] Identity = `facade/src/identity_hash.h` (`name=sha256(exe)[0:4]hex`) — C header is canonical
 - [x] Three REGISTER modes, tagged (heuristic fallback temporarily)
 - [x] Import into `~/.facade/apps/{identity}/blueprints/`
 - [x] Precedence: pin > cache > external > text > error
@@ -408,12 +410,12 @@ hold every byte in SQLite if the file lives under its home.
 
 ### Phase 1 — Identity + resolve (core)
 
-1. Implement `bp_compute_identity(name, pid)` to match **`tools/identity.sh`**
-   exactly (`readlink -f` + FNV-1a 32-bit, 5 hex chars).
+1. Implement `bp_compute_identity(name, pid)` to match **`facade/src/identity_hash.h`**
+   exactly (resolved path + SHA-256, 8 hex chars).
 2. HELLO: set `app_identity` from that; log exe path.
 3. Fix `bp_resolve` order to match precedence (text currently wins first —
    demote text after pin/cache).
-4. Unit tests: identity **equals** `tools/identity.sh` output for same path;
+4. Unit tests: identity **equals** `tools/facade-identity` output for same path;
    resolve pipeline order.
 
 ### Phase 2 — REGISTER modes + import
@@ -471,7 +473,7 @@ When Phase 4 is scheduled:
 | Can app send a path? | **Yes** — relative to exe dir preferred; broker copies, never executes |
 | Can app send text? | **Yes, discouraged** — same import policy |
 | Does broker hold blueprints? | **Yes** — as files under identity + DB rows (path, checksum, source); blobs optional later |
-| Unique names? | **Yes** — `tools/identity.sh`: `name=fnv1a(exe_path)[0:5]` from SO_PEERCRED |
+| Unique names? | **Yes** — `identity_hash.h`: `name=sha256(exe_path)[0:4]hex` from SO_PEERCRED |
 | Ask user before cache? | **Config `blueprint_import`**; **v1 = `always`/`never` only** — groucho consent page **deferred** to Phase 4 |
 
 This is one process: **tagged REGISTER → resolve (pin/cache/external/text) →

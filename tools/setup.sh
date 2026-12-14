@@ -250,4 +250,70 @@ if [ "$FACADE_HOME" = "$HOME/.facade" ] || [ "$FACADE_HOME" = "${HOME}/.facade" 
 	fi
 fi
 
+# Migrate old FNV-1a 5-hex identity dirs/DB rows to SHA-256 8-hex (identity_hash.h).
+# Recomputes from ~/bin/{name} — skip if binary missing (warn). Idempotent.
+# facade-identity lives in tools/ (build on demand); optional ~/bin install.
+ID_TOOL="$REPO_DIR/tools/facade-identity"
+if [ ! -x "$ID_TOOL" ]; then
+	if make -C "$REPO_DIR/tools" facade-identity >/dev/null 2>&1; then
+		:
+	elif [ -x "$HOME/bin/facade-identity" ]; then
+		ID_TOOL="$HOME/bin/facade-identity"
+	else
+		ID_TOOL=""
+		echo "identity migrate: facade-identity not built — run make -C tools"
+	fi
+fi
+if [ -n "$ID_TOOL" ] && [ -x "$ID_TOOL" ] && [ -d "$FACADE_HOME/apps" ]; then
+	migrated=0
+	for d in "$FACADE_HOME"/apps/*=*; do
+		[ -d "$d" ] || continue
+		old_id="$(basename "$d")"
+		# Skip non name=hash forms (name=manual etc.) and already-migrated 8-hex
+		old_hash="${old_id#*=}"
+		case "$old_hash" in
+			*[!0-9a-f]*|'') continue ;;  # not hex
+		esac
+		if [ "${#old_hash}" = "8" ]; then
+			# Could be new format — recompute and compare to detect stale FNV
+			# that happened to be 8 hex (old was always 5, so 8 ⇒ already new)
+			continue
+		fi
+		name="${old_id%%=*}"
+		bin=""
+		for cand in "$HOME/bin/$name" "$BIN_DIR/$name"; do
+			[ -x "$cand" ] && bin="$cand" && break
+		done
+		if [ -z "$bin" ]; then
+			echo "identity migrate: skip $old_id (no ~/bin/$name)"
+			continue
+		fi
+		new_id="$("$ID_TOOL" "$bin")" || continue
+		[ "$new_id" = "$old_id" ] && continue
+		target="$FACADE_HOME/apps/$new_id"
+		if [ -e "$target" ]; then
+			echo "identity migrate: $old_id → $new_id already exists, merging"
+			# Prefer keeping existing new dir; move contents if old has extras
+			cp -an "$d"/. "$target"/ 2>/dev/null || true
+		else
+			mv "$d" "$target"
+		fi
+		# Point short-name symlinks at the new dir
+		if [ -L "$FACADE_HOME/apps/$name" ]; then
+			ln -sfn "$new_id" "$FACADE_HOME/apps/$name"
+		fi
+		# Rewrite DB app_identity columns
+		if [ -f "$DB" ]; then
+			for tbl in blueprints style_prefs cache_entries i18n; do
+				sqlite3 "$DB" "UPDATE $tbl SET app_identity='$new_id' WHERE app_identity='$old_id';" 2>/dev/null || true
+			done
+		fi
+		echo "identity migrate: $old_id → $new_id"
+		migrated=$((migrated + 1))
+	done
+	if [ "$migrated" -gt 0 ]; then
+		echo "migrated $migrated app identity dir(s) to sha256/8-hex"
+	fi
+fi
+
 echo "done"

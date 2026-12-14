@@ -2,26 +2,18 @@
 /* App identity from exe path — mechanism, not policy.
  * session.c (libfacade-broker) computes this at HELLO; hosts that link the
  * .so without facaded's policy objects (squiz) must get it from here.
- * MUST match tools/identity.sh (normative — see facade/todo/blueprint_install.md). */
+ * Hash + format: identity_hash.h (single source of truth; also facade-identity). */
 
+#ifndef _POSIX_C_SOURCE
 #define _POSIX_C_SOURCE 200809L
+#endif
 #include "blueprint.h"
+#include "../../identity_hash.h"
 #include "../../log.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <stdint.h>
 #include <unistd.h>
-
-/* FNV-1a 32-bit over path bytes; low 20 bits as 5 hex chars. */
-static unsigned fnv1a32_20(const char *s) {
-	uint32_t h = 0x811c9dc5u;
-	for (const unsigned char *p = (const unsigned char *)s; *p; p++) {
-		h ^= *p;
-		h *= 0x01000193u;
-	}
-	return (unsigned)(h & 0xfffffu);
-}
 
 char *bp_compute_identity(const char *app_name, int app_pid) {
 	/* Prefer real exe path from peer pid — not the HELLO name (anti-spoof). */
@@ -42,10 +34,10 @@ char *bp_compute_identity(const char *app_name, int app_pid) {
 	if (!path[0]) {
 		/* Fallback: never bare name alone (would collide/spoof). */
 		const char *nm = (app_name && *app_name) ? app_name : "unknown";
-		size_t cap = strlen(nm) + 8;
+		size_t cap = strlen(nm) + 16;
 		char *identity = malloc(cap);
 		if (!identity) return NULL;
-		int n = snprintf(identity, cap, "%s=00000", nm);
+		int n = snprintf(identity, cap, "%s=00000000", nm);
 		if (n < 0 || (size_t)n >= cap) {
 			free(identity);
 			return NULL;
@@ -54,14 +46,10 @@ char *bp_compute_identity(const char *app_name, int app_pid) {
 		return identity;
 	}
 
-	const char *base = strrchr(path, '/');
-	base = base ? base + 1 : path;
-
-	size_t cap = strlen(base) + 8;
+	size_t cap = 4096 + 16;
 	char *identity = malloc(cap);
 	if (!identity) return NULL;
-	int n = snprintf(identity, cap, "%s=%05x", base, fnv1a32_20(path));
-	if (n < 0 || (size_t)n >= cap) {
+	if (facade_identity_from_path(path, identity, cap) != 0) {
 		free(identity);
 		return NULL;
 	}
