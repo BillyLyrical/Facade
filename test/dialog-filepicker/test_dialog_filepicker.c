@@ -5,6 +5,7 @@
 #include "../../facade/src/log.h"
 
 #include "../../facade/src/broker/parse/parser.h"
+#include "../../facade/src/broker/parse/reverse_opcodes.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -22,21 +23,6 @@ static const char *read_file(const char *path) {
 	buf[n] = '\0';
 	fclose(f);
 	return buf;
-}
-
-static const char *widget_name(int32_t type) {
-	switch (type) {
-	case 2:  return "App";
-	case 3:  return "Window";
-	case 5:  return "Box";
-	case 6:  return "Label";
-	case 12: return "Separator";
-	case 14: return "Entry";
-	case 18: return "Button";
-	case 30: return "FilePicker";
-	case 31: return "Dialog";
-	default: return "?";
-	}
 }
 
 int main(int argc, char **argv) {

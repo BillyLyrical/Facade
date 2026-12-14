@@ -14,7 +14,7 @@ include ../../config.mk
 all: test_dialog_filepicker test_dialog_render
 
 test_dialog_filepicker: test_dialog_filepicker.c $(PARSE_OBJS)
-	$(CC) $(CFLAGS) -o $@ $< $(PARSE_OBJS)
+	$(CC) $(CFLAGS) -o $@ $< $(PARSE_OBJS) $(LDFLAGS)
 
 test_dialog_render: test_dialog_render.c
 	$(CC) $(CFLAGS) -o $@ $< $(LDFLAGS)

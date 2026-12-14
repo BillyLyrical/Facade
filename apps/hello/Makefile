@@ -1,10 +1,14 @@
 CC = gcc
 CFLAGS = -std=c99 -Wall -Wextra -pedantic -O2 -D_DEFAULT_SOURCE -DFACADE_LOG_FILE -D_POSIX_C_SOURCE=199309L
-LDFLAGS = -L../../facade/lib -lfacade-bind -L../../facade/src/com -lipc -L$(NNG_DIR)/build -lnng -lpthread
-LDFLAGS += -Wl,-rpath,$(HOME)/.facade/lib
+
+FACADE_HOME ?= $(HOME)/.facade
+export PKG_CONFIG_PATH := $(FACADE_HOME)/lib/pkgconfig:$(PKG_CONFIG_PATH)
 
 include ../../config.mk
-CFLAGS += -I$(FACADE_SDK_INC)
+# Live tree headers win over the installed snapshot when both exist.
+CFLAGS  += -I$(FACADE_SDK_INC) $(shell pkg-config --cflags facade-bind)
+LDFLAGS += $(shell pkg-config --libs facade-bind)
+
 all: hello
 
 hello: main.c

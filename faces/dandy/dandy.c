@@ -22,12 +22,13 @@
 #include <netinet/tcp.h>
 #include <poll.h>
 
-#include "../../facade/src/broker/parse/opcodes.h"
-#include "../../facade/src/face/face.h"
+#include <facade/opcodes.h>
+#include <facade/reverse_opcodes.h>
+#include <facade/face.h>
 /* Must precede log.h: log_init() only exists under FACADE_LOG_FILE, and
  * libipc is built with it — without this the face logs into a NULL FILE*. */
 #define FACADE_LOG_FILE
-#include "../../facade/src/log.h"
+#include <facade/log.h>
 
 /* ── constants ─────────────────────────────────────────────────── */
 
@@ -134,96 +135,14 @@ static void json_escape_append(char **dst, size_t *len, size_t *cap,
     }
 }
 
-/* ── widget/prop name tables ──────────────────────────────────── */
-
-static const char *widget_name(int32_t type) {
-    switch (type) {
-        case WIDGET_APP:              return "app";
-        case WIDGET_WINDOW:           return "window";
-        case WIDGET_BOX:              return "box";
-        case WIDGET_LABEL:            return "label";
-        case WIDGET_BUTTON:           return "button";
-        case WIDGET_ENTRY:            return "entry";
-        case WIDGET_SEPARATOR:        return "separator";
-        case WIDGET_CHECKBOX:         return "checkbox";
-        case WIDGET_SLIDER:           return "slider";
-        case WIDGET_IMAGE:            return "image";
-        case WIDGET_LINK:             return "link";
-        case WIDGET_TEXTAREA:         return "textarea";
-        case WIDGET_STEPPER:          return "stepper";
-        case WIDGET_RADIO:            return "radio";
-        case WIDGET_COMBOBOX:         return "combobox";
-        case WIDGET_PROGRESSBAR:      return "progressbar";
-        case WIDGET_NOTEBOOK:         return "notebook";
-        case WIDGET_SCROLLEDVIEWPORT: return "scrolled";
-        case WIDGET_HSPACER:          return "hspacer";
-        case WIDGET_VSPACER:          return "vspacer";
-        case WIDGET_MENUBAR:          return "menubar";
-        case WIDGET_MENU:             return "menu";
-        case WIDGET_MENUITEM:         return "menuitem";
-        case WIDGET_TOOLBAR:          return "toolbar";
-        case WIDGET_TOOLITEM:         return "toolitem";
-        case WIDGET_STATUSBAR:        return "statusbar";
-        case WIDGET_GRID:             return "grid";
-        case WIDGET_FILEPICKER:       return "filepicker";
-        case WIDGET_DIALOG:           return "dialog";
-        case WIDGET_EMOJI:            return "emoji";
-        case WIDGET_TITLE:            return "title";
-        case WIDGET_EXPANDER:         return "expander";
-        case WIDGET_MARKDOWN:         return "markdown";
-        default:                      return "unknown";
-    }
-}
+/* ── widget/prop names ────────────────────────────────────────── */
+/* Formal names from the spec-generated reverse_opcodes (SDK). */
 
 static const char *prop_name(int32_t key) {
-    switch (key) {
-        case PROP_TEXT:         return "text";
-        case PROP_TITLE:        return "title";
-        case PROP_ORIENTATION:  return "orientation";
-        case PROP_ONCLICK:      return "signal";
-        case PROP_ONCHANGE:     return "signal";
-        case PROP_SIGNAL:       return "signal";
-        case PROP_VALUE:        return "value";
-        case PROP_CHECKED:      return "checked";
-        case PROP_PLACEHOLDER:  return "placeholder";
-        case PROP_WIDTH:        return "width";
-        case PROP_HEIGHT:       return "height";
-        case PROP_MIN:          return "min";
-        case PROP_MAX:          return "max";
-        case PROP_STEP:         return "step";
-        case PROP_MARGIN:       return "margin";
-        case PROP_TOOLTIP:      return "tooltip";
-        case PROP_PASSWORD:     return "password";
-        case PROP_NAME:         return "name";
-        case PROP_ALIGN:        return "alignment";
-        case PROP_URI:          return "uri";
-        case PROP_OPTIONS:      return "options";
-        case PROP_MODE:         return "mode";
-        case PROP_TYPE:         return "type";
-        case PROP_FONT:         return "font";
-        case PROP_STYLE:        return "style";
-        case PROP_SIZE:         return "size";
-        case PROP_COLOUR:       return "colour";
-        case PROP_BG_COLOUR:    return "bg_colour";
-        case PROP_CHAR:         return "char";
-        case PROP_EXPANDED:     return "expanded";
-        case PROP_EFFECT:       return "effect";
-        case PROP_SPEED:        return "speed";
-        case PROP_TARGET_URL:   return "target_url";
-        case PROP_ALT_TEXT:     return "alt_text";
-        case PROP_ICON:         return "icon";
-        case PROP_ROWS:         return "rows";
-        case PROP_EDITABLE:     return "editable";
-        case PROP_EXPANDABLE:   return "expandable";
-        case PROP_BOLD:         return "bold";
-        case PROP_ITALIC:       return "italic";
-        case PROP_STRIKETHROUGH:return "strikethrough";
-        case PROP_MUTED:        return "muted";
-        case PROP_HEFT:         return "heft";
-        case PROP_UNDERLINE:    return "underline";
-        case PROP_HIGHLIGHT:    return "highlight";
-        default:                return NULL;
-    }
+    const char *n = property_name(key);
+    /* reverse_opcodes returns "unknown" for unmapped keys — treat as absent */
+    if (n && strcmp(n, "unknown") == 0) return NULL;
+    return n;
 }
 
 /* ── widget tree state ────────────────────────────────────────── */

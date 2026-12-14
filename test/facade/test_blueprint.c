@@ -5,32 +5,11 @@
 #include "../../facade/src/log.h"
 
 #include "../../facade/src/broker/parse/parser.h"
+#include "../../facade/src/broker/parse/reverse_opcodes.h"
 #include "../../facade/src/com/wire.h"
-#include "../../facade/src/log.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-
-static const char *widget_name(int32_t type) {
-	switch (type) {
-	case 2:  return "App";
-	case 3:  return "Window";
-	case 5:  return "Box";
-	case 6:  return "Label";
-	case 7:  return "ScrolledViewport";
-	case 12: return "Separator";
-	case 13: return "Link";
-	case 14: return "Entry";
-	case 18: return "Button";
-	case 19: return "Checkbox";
-	case 23: return "MenuBar";
-	case 25: return "MenuItem";
-	case 26: return "Toolbar";
-	case 28: return "StatusBar";
-	case 29: return "Grid";
-	default: return "?";
-	}
-}
 
 /* Minimal staged tree for face_tree round-trip simulation */
 typedef struct {

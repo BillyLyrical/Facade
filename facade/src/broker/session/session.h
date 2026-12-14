@@ -4,6 +4,7 @@
 /* After facaded.h: _POSIX_C_SOURCE must be set before any system header
  * or features.h latches the wrong feature set (strdup vanishes). */
 #include "../facaded.h"
+#include "../../com/message.h"
 #include <time.h>
 
 /* Session management */
@@ -26,6 +27,22 @@ facade_face_t *face_alloc(facaded_t *m);
 /* Blueprint pipeline (surface.c) */
 int resolve_and_send_surface(facaded_t *m, facade_surface_t *surf,
                              facade_face_t *f);
+/* Build NEW_SURFACE and send only to `handle` (OBSERVE snapshot). */
+int surface_send_tree_to(facaded_t *m, facade_surface_t *surf,
+                         facade_face_t *f, int handle);
+
+/* Multi-viewer OBSERVE helpers (session.c) */
+int  surface_observer_add(facade_surface_t *surf, int handle);
+int  surface_observer_remove(facade_surface_t *surf, int handle);
+int  surface_observer_has(const facade_surface_t *surf, int handle);
+/* Clone msg to every observer on surf (msg left intact for the seat). */
+void surface_observer_fanout(facaded_t *m, facade_surface_t *surf,
+                             const msg_buf_t *msg);
+/* Same small-header cmd+reason payload to every observer. */
+void surface_observer_notify(facaded_t *m, facade_surface_t *surf,
+                             uint8_t cmd, uint8_t reason);
+/* Drop handle from observer lists of every surface in m. */
+void surface_observers_drop_handle(facaded_t *m, int handle);
 
 /* BIND protocol handlers (session.c) */
 int facaded_handle_hello(facaded_t *m, int handle,

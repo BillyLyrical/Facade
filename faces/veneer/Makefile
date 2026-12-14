@@ -1,15 +1,16 @@
 CC      ?= gcc
 CFLAGS  ?= -std=c99 -Wall -Wextra -O2
 
-CFLAGS  += $(shell pkg-config --cflags gtk+-3.0 libcmark) \
-           -I../../facade/src -I../../facade/src/face -I$(NNG_DIR)/include \
-           -D_POSIX_C_SOURCE=200809L -D_GNU_SOURCE
-LDFLAGS += -L../../facade/lib -lfacade-face -L../../facade/src/com -lipc \
-           -L$(NNG_DIR)/build -lnng -lpthread \
-           $(shell pkg-config --libs gtk+-3.0 libcmark)
-LDFLAGS += -Wl,-rpath,$(HOME)/.facade/lib
+FACADE_HOME ?= $(HOME)/.facade
+export PKG_CONFIG_PATH := $(FACADE_HOME)/lib/pkgconfig:$(PKG_CONFIG_PATH)
 
 include ../../config.mk
+CFLAGS  += -I$(FACADE_SDK_INC) $(shell pkg-config --cflags facade-face) \
+           $(shell pkg-config --cflags gtk+-3.0 libcmark) \
+           -D_POSIX_C_SOURCE=200809L -D_GNU_SOURCE
+LDFLAGS += $(shell pkg-config --libs facade-face) \
+           $(shell pkg-config --libs gtk+-3.0 libcmark)
+
 .PHONY: all clean
 
 all: veneer

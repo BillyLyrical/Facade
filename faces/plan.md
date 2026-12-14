@@ -258,11 +258,20 @@ cd faces/myface
 make
 ```
 
-The Makefile should link against:
-- `-lfacade-face` (in `~/.facade/lib/`)
-- `-lipc` (in `facade/src/com/`)
-- `-lnng -lpthread` (in `nng/build/`)
-- Your toolkit libraries
+Faces use the installed C SDK (`#include <facade/…>` + `pkg-config facade-face`):
+
+```makefile
+FACADE_HOME ?= $(HOME)/.facade
+export PKG_CONFIG_PATH := $(FACADE_HOME)/lib/pkgconfig:$(PKG_CONFIG_PATH)
+
+include ../../config.mk
+CFLAGS  += -I$(FACADE_SDK_INC) $(shell pkg-config --cflags facade-face)
+LDFLAGS += $(shell pkg-config --libs facade-face)   # + toolkit libs
+```
+
+Headers: `<facade/face.h>`, `<facade/opcodes.h>`, `<facade/reverse_opcodes.h>`,
+`<facade/wire.h>`, `<facade/log.h>`. Refresh the SDK after header changes:
+`make -C bindings/c install`.
 
 ## Existing Faces
 
@@ -271,9 +280,9 @@ The Makefile should link against:
 | rapture | Clay + Raylib | `../faces/rapture/` (external repo) |
 | veneer | GTK3 (native) | `faces/veneer/` |
 | dandy | HTML + WebSocket | `faces/dandy/` |
+| flint | FLTK | `faces/flint/` |
 | cockpit | Raylib 3D rack | `../faces/cockpit/` (external repo) |
-| facade-ctl | headless CLI (JSON-lines) | `faces/facade-ctl/` |
+| facade-ctl | headless CLI (JSON-lines) | `faces/facade-ctl/` (in-tree ops tool) |
 
-External faces (rapture, cockpit) live outside this tree and build via
-`pkg-config facade-face` (installed SDK) or `FACADE_ROOT=…` against
-`facade/sdk/<year>/include`. See `facade/sdk/plan.md`.
+All faces build via `pkg-config facade-face` (installed SDK) or
+`-I$(FACADE_SDK_INC)` against `facade/sdk/<year>/include`. See `facade/sdk/plan.md`.

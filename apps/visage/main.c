@@ -8,9 +8,9 @@
 #include <signal.h>
 #include <unistd.h>
 
-#include "../../facade/src/bind/bind.h"
-#include "../../facade/src/com/wire.h"
-#include "../../facade/src/log.h"
+#include <facade/bind.h>
+#include <facade/wire.h>
+#include <facade/log.h>
 
 #define MAX_APPS   32
 #define MAX_FACES  16

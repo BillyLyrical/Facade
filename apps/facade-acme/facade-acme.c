@@ -14,8 +14,8 @@
 #include <time.h>
 #include <jansson.h>
 
-#include "../../facade/src/bind/bind.h"
-#include "../../facade/src/log.h"
+#include <facade/bind.h>
+#include <facade/log.h>
 
 #define EV_MAX 128
 #define VAR_MAX 64

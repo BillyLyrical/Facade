@@ -89,6 +89,13 @@ struct facade_surface {
 	int             external_handle;    /* FACE client that owns/will own seat */
 	uint8_t         external_pending;   /* 1 = armed, waiting for FACE_HELLO */
 	time_t          attach_deadline;    /* pending hello timeout; 0 = none */
+
+	/* Multi-viewer OBSERVE (mode 3): read-only FACE handles that get
+	 * tree/lifecycle fan-out without the seat. Independent of external_*;
+	 * never arms REPLACE. Disconnect drops the handle from this list. */
+#define FACADE_SURFACE_MAX_OBSERVERS 8
+	int             observer_handles[FACADE_SURFACE_MAX_OBSERVERS];
+	uint8_t         observer_count;
 };
 
 #define CROSSAPP_MAX_VARS 32

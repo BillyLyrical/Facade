@@ -62,10 +62,10 @@ Pure face-socket control plane so ctl never links `libfacade-bind`.
 Session remains the auth boundary (`facaded.md`); surface remains the
 seat owner. Opcodes assigned in `wire.h`: **0x28–0x2A** (face range).
 
-**Not in this cut:** multi-viewer second-handle fan-out (observe as a
-live reader) — that is v1.5 on top of `ATTACH_OBSERVE` once the broker
-allows more than one face handle per surface. **Attach integration
-tests** (take → set/signal → release) still open.
+**Not in this cut:** live app-direct var fan-out to observers (vars stay
+seat-only after handoff). Tree/lifecycle multi-viewer is implemented.
+**Attach integration tests** (take → set/signal → release) still open;
+`test/observe/` covers OBSERVE.
 
 ### Why FACE, not BIND
 
@@ -81,11 +81,17 @@ tests** (take → set/signal → release) still open.
 |------|-------|---------|
 | `TAKE` | 1 | Replace current writer; arm REPLACE; **no spawn** — caller FACE_HELLOs |
 | `GIVEN` | 2 | Surface already `WAITING_FACE` for this client (spawned or pre-armed); hello only |
-| `OBSERVE` | 3 | **Reserved** — reject with error until multi-viewer (v1.5) |
+| `OBSERVE` | 3 | Multi-viewer read-only: tree/lifecycle fan-out, never steals the seat |
 
 Policy for v1: FACE socket peer is local (UDS). `TAKE` allowed for any
 connected face client (same trust as being spawned). Remote/PSK later
 gates the same mode byte. Bind `--admin` is **not** required.
+
+**OBSERVE (implemented):** per-surface observer list (max 8). On attach,
+broker may snapshot `NEW_SURFACE`; subsequent tree emits, HIDE, CLOSE fan
+out to observers. `FACE_READY` from non-seat handles is ignored. Release
+detaches only (no REPLACE). App-direct var updates still go seat-only —
+live var fan-out is not in this cut.
 
 ### Messages (wire sketch)
 
@@ -151,7 +157,8 @@ into REPLACE spawn of the current `face_type` (same class as crash recovery).
 
 **`GIVEN`:** no SM change if already `WAITING_FACE`; reply 0 and let hello proceed.
 
-**`OBSERVE`:** status 4 (`unsupported`) until multi-viewer.
+**`OBSERVE`:** status 0 + observer bookkeeping; tree snapshot when one
+exists. Multi-viewer second-handle fan-out is live (v1.5).
 
 **Face type matching:** after attach, `surf->face_type` is the caller’s
 `face_type` string so later `face_find` / stickiness / release target
@@ -228,11 +235,12 @@ Keep transport-agnostic: same functions over `unix://` or later `quic://`.
 |--------------|------------|
 | `sessions` | `FACE_SESSIONS` |
 | `take <session>` | `FACE_ATTACH(TAKE)` + `FACE_HELLO` + `wait tree` |
-| `release` | `FACE_RELEASE` |
-| `tree` / `set` / `signal` | existing face callbacks + `send_*` (seat only) |
+| `observe <session>` | `FACE_ATTACH(OBSERVE)` + `wait tree` (no hello) |
+| `release` | `FACE_RELEASE` (seat REPLACE or observer detach) |
+| `tree` / `set` / `signal` | existing face callbacks + `send_*` (set/signal seat only) |
 | `quit` | disconnect (clean if released; else broker recovery) |
 
-Observe-only `tree` without take waits on multi-viewer (`ATTACH_OBSERVE`).
+Observe-only `tree` without take: `observe` then `tree`.
 
 ### Implementation order (when approved)
 
@@ -246,10 +254,10 @@ Observe-only `tree` without take waits on multi-viewer (`ATTACH_OBSERVE`).
 
 ### Non-goals of B (this draft)
 
-- Multi-viewer / second face handle  
-- Co-drive (two writers)  
-- Bind `--admin` or `STATE_SESSIONS` for ctl  
+- Co-drive (two writers)
+- Bind `--admin` or `STATE_SESSIONS` for ctl
 - QUIC / mTLS (same messages later)
+- Live var fan-out to observers (app↔face direct path)
 
 ### Coordination with V4 three-body (do not regress)
 
@@ -363,4 +371,4 @@ Also verified live: concurrent second `take` → `busy`; same-process double
 **Future (not v0.9):** keep the visible window as **observer** while ctl  
 holds a **write-only** wheel — same role split as multi-viewer / remote  
 agent drive (`quic.md`, `../todo/proxy.md`, `../todo/dexterity.md`).  
-OBSERVE mode remains reserved until multi-viewer (v1.5).
+OBSERVE multi-viewer is implemented (tree fan-out); var fan-out still open.

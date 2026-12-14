@@ -142,7 +142,7 @@ FACADE_API int facade_face_send_capture_image(facade_face_conn_t *f, uint16_t se
 
 #define FACADE_FACE_ATTACH_TAKE       1  /* wire FACE_ATTACH_TAKE */
 #define FACADE_FACE_ATTACH_GIVEN      2
-#define FACADE_FACE_ATTACH_OBSERVE    3  /* reserved: multi-viewer v1.5 */
+#define FACADE_FACE_ATTACH_OBSERVE    3  /* multi-viewer: read-only, no seat */
 
 #define FACADE_FACE_SESSIONS_MAX        32
 #define FACADE_FACE_SESSION_SURFACES_MAX 8
@@ -174,9 +174,12 @@ typedef struct {
 FACADE_API int facade_face_query_sessions(facade_face_conn_t *f,
                                           facade_face_sessions_t *out);
 
-/* Attach — before facade_face_hello when TAKE (mode FACADE_FACE_ATTACH_*).
- * face_type: caller identity ("facade-ctl" or path basename); TAKE requires
- * non-empty. surface_id 0 = first/only live surface of the session.
+/* Attach — mode FACADE_FACE_ATTACH_*.
+ * TAKE: before facade_face_hello; face_type required (caller identity).
+ * OBSERVE: multi-viewer read-only; no FACE_HELLO / FACE_READY / app handoff.
+ *   Broker fans out NEW_SURFACE + close/hide lifecycle to this handle.
+ *   Use facade_face_wait_for_tree() after a successful OBSERVE.
+ * surface_id 0 = first/only live surface of the session.
  * out_surface_id / out_session_id may be NULL. */
 FACADE_API int facade_face_attach(facade_face_conn_t *f, uint8_t mode,
                                   uint32_t session_id, uint8_t surface_id,
@@ -184,8 +187,9 @@ FACADE_API int facade_face_attach(facade_face_conn_t *f, uint8_t mode,
                                   uint8_t *out_surface_id,
                                   uint32_t *out_session_id);
 
-/* Release — only if this connection is the external seat. Reply first;
- * broker then REPLACEs to prev face (normal spawn). */
+/* Release — detach this connection from the surface.
+ * Seat (external TAKE): broker REPLACEs to prev face (normal spawn).
+ * Observer: drops fan-out only; drive seat unchanged. */
 FACADE_API int facade_face_release(facade_face_conn_t *f,
                                    uint32_t session_id, uint8_t surface_id,
                                    uint8_t *out_surface_id,

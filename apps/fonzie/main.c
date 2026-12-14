@@ -15,9 +15,9 @@
 #include <fontconfig/fontconfig.h>
 #include <MagickWand/MagickWand.h>
 
-#include "../../facade/src/bind/bind.h"
-#include "../../facade/src/com/wire.h"
-#include "../../facade/src/log.h"
+#include <facade/bind.h>
+#include <facade/wire.h>
+#include <facade/log.h>
 
 static facade_bind_t *bind = NULL;
 static uint16_t g_surface_id = 0;

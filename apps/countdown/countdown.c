@@ -12,8 +12,8 @@
 #include <unistd.h>
 #include <poll.h>
 
-#include "../../facade/src/bind/bind.h"
-#include "../../facade/src/log.h"
+#include <facade/bind.h>
+#include <facade/log.h>
 
 static facade_bind_t *bind = NULL;
 

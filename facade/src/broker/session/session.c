@@ -93,6 +93,74 @@ void surface_free(facade_surface_t *surf) {
 	surf->face_idx = UINT32_MAX;
 	surf->face_handle = -1;
 	surf->external_handle = -1;
+	surf->observer_count = 0;
+}
+
+/* --- Multi-viewer OBSERVE (mode 3) ---
+ * Read-only second seats: fan-out only, never external_handle / REPLACE. */
+
+int surface_observer_add(facade_surface_t *surf, int handle) {
+	if (!surf || handle < 0) return -1;
+	for (uint8_t i = 0; i < surf->observer_count; i++)
+		if (surf->observer_handles[i] == handle) return 0; /* idempotent */
+	if (surf->observer_count >= FACADE_SURFACE_MAX_OBSERVERS) return -1;
+	surf->observer_handles[surf->observer_count++] = handle;
+	return 0;
+}
+
+int surface_observer_remove(facade_surface_t *surf, int handle) {
+	if (!surf) return 0;
+	for (uint8_t i = 0; i < surf->observer_count; i++) {
+		if (surf->observer_handles[i] != handle) continue;
+		surf->observer_handles[i] =
+		    surf->observer_handles[--surf->observer_count];
+		return 1;
+	}
+	return 0;
+}
+
+int surface_observer_has(const facade_surface_t *surf, int handle) {
+	if (!surf) return 0;
+	for (uint8_t i = 0; i < surf->observer_count; i++)
+		if (surf->observer_handles[i] == handle) return 1;
+	return 0;
+}
+
+void surface_observer_fanout(facaded_t *m, facade_surface_t *surf,
+                             const msg_buf_t *msg) {
+	if (!m || !surf || !msg || !msg->data || !m->face_srv) return;
+	for (uint8_t i = 0; i < surf->observer_count; i++) {
+		int h = surf->observer_handles[i];
+		if (h < 0) continue;
+		msg_buf_t clone = {0};
+		clone.data = malloc(msg->len);
+		if (!clone.data) continue;
+		memcpy(clone.data, msg->data, msg->len);
+		clone.len = msg->len;
+		msg_send(m->face_srv, h, &clone);
+	}
+}
+
+void surface_observer_notify(facaded_t *m, facade_surface_t *surf,
+                             uint8_t cmd, uint8_t reason) {
+	if (!m || !surf || surf->observer_count == 0) return;
+	msg_buf_t msg = msg_begin(cmd,
+	                          (uint16_t)(surf->session ? surf->session->id : 0),
+	                          (uint8_t)surf->id);
+	msg_append_u8(&msg, reason);
+	/* Fan-out clones; free original without sending to seat. */
+	surface_observer_fanout(m, surf, &msg);
+	free(msg.data);
+}
+
+void surface_observers_drop_handle(facaded_t *m, int handle) {
+	if (!m) return;
+	for (uint32_t i = 0; i < m->session_count; i++) {
+		facade_session_t *s = &m->sessions[i];
+		if (!s->surfaces) continue;
+		for (uint32_t j = 0; j < s->surface_count; j++)
+			surface_observer_remove(&s->surfaces[j], handle);
+	}
 }
 
 /* --- Session management --- */

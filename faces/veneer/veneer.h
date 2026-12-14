@@ -3,9 +3,9 @@
 
 #include <gtk/gtk.h>
 #include <stdint.h>
-#include "../../facade/src/broker/parse/opcodes.h"
-#include "../../facade/src/face/face.h"
-#include "../../facade/src/com/wire.h"
+#include <facade/opcodes.h>
+#include <facade/face.h>
+#include <facade/wire.h>
 
 #define VENEER_MAX_WIDGETS 256
 #define VENEER_MAX_CHILDREN 64

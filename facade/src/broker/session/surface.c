@@ -153,5 +153,25 @@ int resolve_and_send_surface(facaded_t *m, facade_surface_t *surf,
 	         surf->id, tree_size,
 	         has_style ? "facade-kv" : "none");
 
+	/* Multi-viewer: same tree to OBSERVE handles, then the seat.
+	 * msg_send frees — fan-out must clone first. */
+	surface_observer_fanout(m, surf, &msg);
 	return msg_send(m->face_srv, f->face_handle, &msg);
+}
+
+/* Snapshot tree to one FACE handle (OBSERVE attach) without re-emitting
+ * to the seat or other observers. Stack face redirects the send target;
+ * observer list is masked so fan-out does not double-deliver. */
+int surface_send_tree_to(facaded_t *m, facade_surface_t *surf,
+                         facade_face_t *f, int handle) {
+	if (!m || !surf || !f || handle < 0) return -1;
+
+	facade_face_t tmp = *f;
+	tmp.face_handle = handle;
+
+	uint8_t saved = surf->observer_count;
+	surf->observer_count = 0;
+	int rc = resolve_and_send_surface(m, surf, &tmp);
+	surf->observer_count = saved;
+	return rc;
 }
