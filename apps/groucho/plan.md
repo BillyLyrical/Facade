@@ -32,17 +32,30 @@ groucho guides first-time users through setup on the **Setup tab**:
 
 The description StatusBar at the bottom shows context for what to do next.
 
-## Tab layout (v0.4)
+## Tab layout (groucho-0.2.4)
 
 | Tab | Purpose |
 |-----|---------|
-| Setup | First-time wizard: scan faces, set defaults, register apps |
-| Faces | List/add/remove faces, set default |
+| Faces | List/add/remove faces, set default, hot-reload switch |
+| Language | Global language/fallback/font (face-keyed prefs) |
 | Apps | Blueprints + logic registrations (app → blueprint → face) |
-| Translations | View/add translation entries, language management |
-| Fonts | Browse, preview, assign fonts to 9 standard Font Types |
+| App Config | Per-app identity: language, font, stylesheet, i18n sources, reimport |
+| Translations | View/add translation entries |
 
-Plus: description StatusBar (context help) + status StatusBar (feedback).
+Plus: status StatusBar (feedback).
+
+## App Config (i18n Phase 5)
+
+- App identity ComboBox populated from STATE_BLUEPRINTS identities
+- Load Prefs → STATE_PREFS seeds language/fallback/font/font_size entries
+- Apply Language / Apply Font → `set_pref(identity, key, val)`
+- Apply Stylesheet → `CMD_SET_STYLE` (0x57) → style_prefs (face + app + path)
+- i18n sources label: global pack, app pack, my_very_own paths
+- Blueprint i18n keys: client-side `@key` scan of selected .face
+- Reimport → DB / Clear Cache / Reload Blueprint buttons
+
+`bp_pref_get` resolves DB prefs by app_identity first, then face_id —
+matches identity-keyed `CMD_IMPORT_I18N` language read.
 
 ## Signal flow
 
@@ -60,11 +73,12 @@ apps/groucho/
 ├── plan.md
 ├── main.c                      # Entry: connect, register, poll, handle signals
 ├── Makefile
-└── groucho-admin-v0.1.blueprint # UI layout (loaded at runtime)
+└── groucho-0.2.4.face          # UI layout (loaded at runtime; main.c hardcodes name)
 ```
 
 Single .c file. groucho is a thin signal↔command bridge.
 Blueprint lives in a separate file so it can be edited without recompiling.
+Older `groucho-admin-v0.1.face` kept for reference (not loaded).
 
 ## Build
 
@@ -89,19 +103,26 @@ facaded only allows admin commands from apps listed here.
 
 | MSG type | Purpose | Response |
 |----------|---------|----------|
-| MSG_STATE_BLUEPRINTS (70) | Query blueprints | List of (logic, name, path) |
-| MSG_STATE_FACES (71) | Query faces | List of (id, path, name, is_default) |
-| MSG_STATE_LOGICS (72) | Query logic registrations | List of (logic, bp, face, auto_launch) |
-| MSG_STATE_LANGUAGES (76) | Query distinct languages | List of language codes |
-| MSG_STATE_TRANSLATIONS (77) | Query translations | List of (src_lang, dst_lang, src, dst) |
+| CMD_STATE_BLUEPRINTS (0x62) | Query blueprints | List of (identity, name, path) |
+| CMD_STATE_FACES (0x63) | Query faces | List of (id, path, name, is_default) |
+| CMD_STATE_LOGICS (0x64) | Query logic registrations | List of (logic, bp, face, auto_launch) |
+| CMD_STATE_PREFS (0x65) | Query prefs for face/identity | List of (key, value) |
+| CMD_STATE_LANGUAGES (0x67) | Query distinct languages | List of language codes |
+| CMD_STATE_TRANSLATIONS (0x68) | Query translations | List of (src_lang, dst_lang, src, dst) |
+| CMD_SET_STYLE (0x57) | Bind stylesheet to face+app | ACK |
+| CMD_IMPORT_I18N (0x50) | Reimport i18n for identity | ACK |
+| CMD_CLEAR_CACHE (0x4F) | Clear cache for identity | ACK |
+| CMD_SET_PREF (0x4A) | Set face/identity key-value | ACK |
 
 ## Backend gaps (known)
 
 - `store_pref_get/set` now generic key-value (user_prefs schema migrated)
 - `store_translation_foreach` exists but no per-language filtering
-- No per-app override table yet (deferred)
+- No per-app override table yet (deferred — Layer 4)
 - Label widget has no `name` property — description area uses StatusBar
 - No `onhover` property — description bar not hover-wired yet
+- No STATE for style_prefs — stylesheet path not loaded back into UI
+- No STATE for listing i18n source files — paths shown as static labels
 
 ## Status
 
@@ -116,6 +137,14 @@ v0.3:
 - ✅ Built by tools/update.sh
 - ✅ Blueprint versioning: pin blueprints to specific files
 - ✅ Per-app face mapping via logic_registrations
+
+v0.2.4 + i18n Phase 5 (current):
+- ✅ App Config tab: per-app language/font/stylesheet by identity
+- ✅ CMD_SET_STYLE 0x57 → store_style_set
+- ✅ bp_pref_get identity-first DB lookup (import/apply agree)
+- ✅ STATE_PREFS seeds App Config entries
+- ✅ i18n source path labels + Reimport/Clear Cache/Reload buttons
+- ✅ Blueprint @key scan display (client-side .face read)
 
 v0.4 (planned):
 - [ ] Fonts tab: browse, preview, assign fonts to 9 Font Types

@@ -150,6 +150,9 @@ FACADE_API int facade_bind_cmd_import_i18n(facade_bind_t *b, const char *identit
 FACADE_API int facade_bind_cmd_clear_cache(facade_bind_t *b, const char *identity);
 FACADE_API int facade_bind_cmd_set_font(facade_bind_t *b, const char *type,
                                          const char *font_path, const char *font_name);
+/* face_id + path required; app_identity "" = global style for face. */
+FACADE_API int facade_bind_cmd_set_style(facade_bind_t *b, const char *face_id,
+                                         const char *app_identity, const char *path);
 /* app_filter: NULL/"" = all surfaces; else app_name or app_identity. */
 FACADE_API int facade_bind_cmd_switch_face(facade_bind_t *b, const char *face_type,
                                            const char *app_filter);

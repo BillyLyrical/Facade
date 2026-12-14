@@ -38,6 +38,8 @@ static int handle_clear_cache(facaded_t *m, int handle,
                               const uint8_t *payload, uint16_t len);
 static int handle_import_i18n(facaded_t *m, int handle,
                               const uint8_t *payload, uint16_t len);
+static int handle_set_style(facaded_t *m, int handle,
+                            const uint8_t *payload, uint16_t len);
 static int handle_set_font(facaded_t *m, int handle,
                            const uint8_t *payload, uint16_t len);
 static int handle_switch_face(facaded_t *m, int handle,
@@ -468,6 +470,39 @@ static int handle_set_font(facaded_t *m, int handle,
 	return 0;
 }
 
+/* --- CMD_SET_STYLE --- */
+/* payload: face_id, app_identity, stylesheet_path
+ * empty app_identity = global style for this face */
+
+static int handle_set_style(facaded_t *m, int handle,
+                            const uint8_t *payload, uint16_t len) {
+	uint16_t off = 0;
+	const char *face_id = read_str(payload, len, &off);
+	const char *app_identity = read_str(payload, len, &off);
+	const char *path = read_str(payload, len, &off);
+
+	if (!face_id || !path) {
+		free((char *)face_id); free((char *)app_identity); free((char *)path);
+		send_ack(m, handle, 0, "missing arguments");
+		return -1;
+	}
+
+	/* Empty identity stores NULL → global fallback via store_style_get */
+	int rc = store_style_set(m->store, face_id,
+	                         (app_identity && app_identity[0]) ? app_identity : NULL,
+	                         path);
+	free((char *)face_id); free((char *)app_identity); free((char *)path);
+
+	if (rc != 0) {
+		send_ack(m, handle, 0, "failed to set style");
+		return -1;
+	}
+
+	log_info("CMD_SET_STYLE: OK");
+	send_ack(m, handle, 1, "ok");
+	return 0;
+}
+
 /* --- CMD_SWITCH_FACE --- */
 /* payload: face_type, app_filter — empty filter = global swap */
 
@@ -607,6 +642,7 @@ static admin_handler_t admin_handlers[CMD_COUNT] = {
 	[CMD_CLEAR_CACHE]        = handle_clear_cache,
 	[CMD_IMPORT_I18N]        = handle_import_i18n,
 	[CMD_SET_FONT]           = handle_set_font,
+	[CMD_SET_STYLE]          = handle_set_style,
 	[CMD_SWITCH_FACE]      = handle_switch_face,
 	[CMD_RELOAD_BLUEPRINT]   = handle_reload_blueprint,
 	[CMD_ADMIN_CLOSE_SURFACE] = handle_close_surface,

@@ -261,11 +261,21 @@ const char *bp_pref_get(const char *blueprint_dir, const char *app_identity,
 		}
 	}
 
-	/* 2. DB user_prefs table */
-	if (store && face_id && key) {
-		if (store_pref_get(store, face_id, key, g_pref_buf, sizeof(g_pref_buf)) == 0
-		    && g_pref_buf[0]) {
-			log_debug("BLUEPRINT: pref '%s'='%s' from DB", key, g_pref_buf);
+	/* 2. DB user_prefs — app identity first (import + App Config write
+	 * identity-keyed language; face_id is the older/global path). */
+	if (store && key) {
+		if (app_identity && app_identity[0] &&
+		    store_pref_get(store, app_identity, key,
+		                   g_pref_buf, sizeof(g_pref_buf)) == 0 &&
+		    g_pref_buf[0]) {
+			log_debug("BLUEPRINT: pref '%s'='%s' from DB (app)", key, g_pref_buf);
+			return g_pref_buf;
+		}
+		if (face_id &&
+		    store_pref_get(store, face_id, key,
+		                   g_pref_buf, sizeof(g_pref_buf)) == 0 &&
+		    g_pref_buf[0]) {
+			log_debug("BLUEPRINT: pref '%s'='%s' from DB (face)", key, g_pref_buf);
 			return g_pref_buf;
 		}
 	}

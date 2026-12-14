@@ -38,10 +38,23 @@ static char g_pref_font[512] = "";
 static char g_pref_font_size[32] = "";
 static char g_pref_fallback[512] = "";
 
+static char g_app_lang[128] = "";
+static char g_app_fallback[512] = "";
+static char g_app_font[512] = "";
+static char g_app_font_size[32] = "";
+static char g_app_style[512] = "";
+
 static char g_i18n_src[256] = "";
 static char g_i18n_dst[256] = "";
 static char g_i18n_lang[32] = "";
 static char g_i18n_app_select[256] = "";
+
+/* Blueprint scan cache: identity, name, path for i18n key display */
+#define BP_MAX 64
+static char g_bp_ids[BP_MAX][128];
+static char g_bp_names[BP_MAX][128];
+static char g_bp_paths[BP_MAX][512];
+static int  g_bp_count = 0;
 
 static volatile int g_remaining = 1;
 static void sighandler(int sig) { (void)sig; g_remaining = 0; }
@@ -102,17 +115,36 @@ static void status_check_expire(facade_bind_t *b) {
 static void handle_state_blueprints(const uint8_t *payload, uint16_t len) {
 	if (len < 2) return;
 	uint16_t count = (uint16_t)payload[0] | ((uint16_t)payload[1] << 8);
-	char options[4096]; int pos = 0; uint16_t off = 2;
+	char options[4096]; int pos = 0;
+	char ids[4096]; int ipos = 0;
+	uint16_t off = 2;
+	g_bp_count = 0;
 	for (uint16_t i = 0; i < count && off < len; i++) {
-		char logic[128], name[128], path[512];
-		if (read_wire_str(payload, len, &off, logic, sizeof(logic)) < 0) break;
+		char identity[128], name[128], path[512];
+		if (read_wire_str(payload, len, &off, identity, sizeof(identity)) < 0) break;
 		if (read_wire_str(payload, len, &off, name, sizeof(name)) < 0) break;
 		if (read_wire_str(payload, len, &off, path, sizeof(path)) < 0) break;
-		int w = snprintf(options + pos, sizeof(options) - pos, "%s/%s,", logic, name);
+		int w = snprintf(options + pos, sizeof(options) - pos, "%s/%s,", identity, name);
 		if (w > 0 && pos + w < (int)sizeof(options)) pos += w;
+		/* Unique identities for i18n_app_select */
+		if (identity[0] && !strstr(ids, identity)) {
+			w = snprintf(ids + ipos, sizeof(ids) - ipos, "%s,", identity);
+			if (w > 0 && ipos + w < (int)sizeof(ids)) ipos += w;
+		}
+		/* Cache path for blueprint i18n scan */
+		if (g_bp_count < BP_MAX) {
+			snprintf(g_bp_ids[g_bp_count], sizeof(g_bp_ids[0]), "%s", identity);
+			snprintf(g_bp_names[g_bp_count], sizeof(g_bp_names[0]), "%s", name);
+			snprintf(g_bp_paths[g_bp_count], sizeof(g_bp_paths[0]), "%s", path);
+			g_bp_count++;
+		}
 	}
 	if (pos > 0) options[--pos] = '\0';
-	if (g_surface_id && bind) facade_bind_send_var_string_to(bind, g_surface_id, "bp_select", options);
+	if (ipos > 0) ids[--ipos] = '\0';
+	if (g_surface_id && bind) {
+		facade_bind_send_var_string_to(bind, g_surface_id, "bp_select", options);
+		facade_bind_send_var_string_to(bind, g_surface_id, "i18n_app_select", ids);
+	}
 }
 
 static void handle_state_faces(const uint8_t *payload, uint16_t len) {
@@ -188,6 +220,99 @@ static void handle_state_translations(const uint8_t *payload, uint16_t len) {
 	if (g_surface_id && bind) facade_bind_send_var_string_to(bind, g_surface_id, "trans_list", options);
 }
 
+static void handle_state_prefs(const uint8_t *payload, uint16_t len) {
+	if (len < 2) return;
+	uint16_t count = (uint16_t)payload[0] | ((uint16_t)payload[1] << 8);
+	uint16_t off = 2;
+	for (uint16_t i = 0; i < count && off < len; i++) {
+		char key[128], val[512];
+		if (read_wire_str(payload, len, &off, key, sizeof(key)) < 0) break;
+		if (read_wire_str(payload, len, &off, val, sizeof(val)) < 0) break;
+		if (strcmp(key, "language") == 0)
+			snprintf(g_app_lang, sizeof(g_app_lang), "%s", val);
+		else if (strcmp(key, "fallback") == 0)
+			snprintf(g_app_fallback, sizeof(g_app_fallback), "%s", val);
+		else if (strcmp(key, "font") == 0)
+			snprintf(g_app_font, sizeof(g_app_font), "%s", val);
+		else if (strcmp(key, "font_size") == 0)
+			snprintf(g_app_font_size, sizeof(g_app_font_size), "%s", val);
+	}
+	if (g_surface_id && bind) {
+		facade_bind_send_var_string_to(bind, g_surface_id, "app_lang", g_app_lang);
+		facade_bind_send_var_string_to(bind, g_surface_id, "app_fallback", g_app_fallback);
+		facade_bind_send_var_string_to(bind, g_surface_id, "app_font", g_app_font);
+		facade_bind_send_var_string_to(bind, g_surface_id, "app_font_size", g_app_font_size);
+	}
+}
+
+static void update_i18n_sources(void) {
+	if (!g_surface_id || !bind) return;
+	const char *home = getenv("HOME");
+	char buf[1024];
+	if (*g_i18n_app_select)
+		snprintf(buf, sizeof(buf),
+		         "%s/.facade/i18n/{lang}.i18n  ·  %s/.facade/apps/%s/i18n/{lang}.i18n  ·  %s/.facade/my_very_own.i18n",
+		         home ? home : "~", home ? home : "~",
+		         g_i18n_app_select, home ? home : "~");
+	else
+		snprintf(buf, sizeof(buf), "Select an app to see source paths");
+	facade_bind_send_var_string_to(bind, g_surface_id, "i18n_sources", buf);
+}
+
+static void scan_bp_i18n_keys(const char *path) {
+	if (!g_surface_id || !bind) return;
+	char *text = read_file(path);
+	if (!text) {
+		facade_bind_send_var_string_to(bind, g_surface_id, "bp_i18n_keys", "(unreadable blueprint)");
+		return;
+	}
+	char keys[2048];
+	int pos = 0;
+	int nkeys = 0;
+	keys[0] = '\0';
+	for (const char *p = text; *p; p++) {
+		if (*p != '@') continue;
+		/* Skip @@ escapes and @UPPERCASE vars — collect lowercase @key */
+		if (p[1] == '@') { p++; continue; }
+		const char *q = p + 1;
+		if (*q < 'a' || *q > 'z') continue;
+		while ((*q >= 'a' && *q <= 'z') || (*q >= '0' && *q <= '9') || *q == '_')
+			q++;
+		int klen = (int)(q - (p + 1));
+		if (klen <= 0) continue;
+		char key[128];
+		int cl = klen < (int)sizeof(key) - 1 ? klen : (int)sizeof(key) - 1;
+		memcpy(key, p + 1, cl);
+		key[cl] = '\0';
+		/* Dedup on token boundary so @stop does not match @stop_x */
+		char probe[140];
+		snprintf(probe, sizeof(probe), "@%s", key);
+		int found = 0;
+		for (const char *s = keys; (s = strstr(s, probe)); s += strlen(probe)) {
+			char before = (s == keys) ? ' ' : s[-1];
+			char after = s[strlen(probe)];
+			if ((s == keys || before == ' ') &&
+			    (after == '\0' || after == ' ')) {
+				found = 1;
+				break;
+			}
+		}
+		if (found) { p = q - 1; continue; }
+		int w = snprintf(keys + pos, sizeof(keys) - pos, "%s@%s",
+		                 pos > 0 ? " " : "", key);
+		if (w > 0 && pos + w < (int)sizeof(keys)) { pos += w; nkeys++; }
+		p = q - 1;
+	}
+	free(text);
+	if (nkeys == 0)
+		facade_bind_send_var_string_to(bind, g_surface_id, "bp_i18n_keys", "(no @keys)");
+	else {
+		char msg[2200];
+		snprintf(msg, sizeof(msg), "%d key%s: %s", nkeys, nkeys != 1 ? "s" : "", keys);
+		facade_bind_send_var_string_to(bind, g_surface_id, "bp_i18n_keys", msg);
+	}
+}
+
 static void on_state(facade_bind_t *b, uint8_t cmd,
                      const uint8_t *payload, uint16_t len, void *ud) {
 	(void)b; (void)ud;
@@ -195,6 +320,7 @@ static void on_state(facade_bind_t *b, uint8_t cmd,
 	case CMD_STATE_BLUEPRINTS:   handle_state_blueprints(payload, len);   break;
 	case CMD_STATE_FACES:      handle_state_faces(payload, len);      break;
 	case CMD_STATE_LOGICS:       handle_state_logics(payload, len);       break;
+	case CMD_STATE_PREFS:        handle_state_prefs(payload, len);        break;
 	case CMD_STATE_LANGUAGES:    handle_state_languages(payload, len);    break;
 	case CMD_STATE_TRANSLATIONS: handle_state_translations(payload, len); break;
 	default: break;
@@ -220,6 +346,7 @@ static void refresh_all(void) {
 	refresh_logics();
 	refresh_languages();
 	refresh_translations();
+	update_i18n_sources();
 }
 
 /* --- Signal handler --- */
@@ -238,10 +365,36 @@ static void on_signal(facade_bind_t *b, uint16_t surface_id, const char *name,
 		} \
 	} while(0)
 
+	/* App identity selected → refresh i18n sources label */
+	if (strcmp(name, "i18n_app_select") == 0 && val && type == TAG_STRING) {
+		int n = val_len < (int)sizeof(g_i18n_app_select) - 1 ? val_len : (int)sizeof(g_i18n_app_select) - 1;
+		memcpy(g_i18n_app_select, val, n); g_i18n_app_select[n] = '\0';
+		update_i18n_sources();
+		return;
+	}
+
+	/* Blueprint selected → scan @keys for the i18n section */
+	if (strcmp(name, "bp_select") == 0 && val && type == TAG_STRING) {
+		int n = val_len < (int)sizeof(g_bp_selected) - 1 ? val_len : (int)sizeof(g_bp_selected) - 1;
+		memcpy(g_bp_selected, val, n); g_bp_selected[n] = '\0';
+		char *slash = strchr(g_bp_selected, '/');
+		if (slash) {
+			*slash = '\0';
+			for (int i = 0; i < g_bp_count; i++) {
+				if (strcmp(g_bp_ids[i], g_bp_selected) == 0 &&
+				    strcmp(g_bp_names[i], slash + 1) == 0) {
+					scan_bp_i18n_keys(g_bp_paths[i]);
+					break;
+				}
+			}
+			*slash = '/';
+		}
+		return;
+	}
+
 	CAPTURE("bp_logic",    g_bp_logic);
 	CAPTURE("bp_name",     g_bp_name);
 	CAPTURE("bp_path",     g_bp_path);
-	CAPTURE("bp_select",   g_bp_selected);
 	CAPTURE("fac_id",      g_fac_id);
 	CAPTURE("fac_path",    g_fac_path);
 	CAPTURE("fac_name",    g_fac_name);
@@ -254,6 +407,11 @@ static void on_signal(facade_bind_t *b, uint16_t surface_id, const char *name,
 	CAPTURE("pref_font",   g_pref_font);
 	CAPTURE("pref_font_size", g_pref_font_size);
 	CAPTURE("pref_fallback", g_pref_fallback);
+	CAPTURE("app_lang",    g_app_lang);
+	CAPTURE("app_fallback", g_app_fallback);
+	CAPTURE("app_font",    g_app_font);
+	CAPTURE("app_font_size", g_app_font_size);
+	CAPTURE("app_style",   g_app_style);
 	CAPTURE("i18n_src",    g_i18n_src);
 	CAPTURE("i18n_dst",    g_i18n_dst);
 	CAPTURE("i18n_lang",   g_i18n_lang);
@@ -403,6 +561,48 @@ static void on_signal(facade_bind_t *b, uint16_t surface_id, const char *name,
 		}
 		facade_bind_cmd_clear_cache(bind, g_i18n_app_select);
 		status(b, "cache cleared");
+	} else if (strcmp(name, "app_load_prefs") == 0) {
+		if (!*g_i18n_app_select) {
+			status(b, "Select an app identity first");
+			return;
+		}
+		facade_bind_cmd_query_prefs(bind, g_i18n_app_select);
+		status(b, "loading prefs...");
+	} else if (strcmp(name, "app_apply_lang") == 0) {
+		if (!*g_i18n_app_select) {
+			status(b, "Select an app identity first");
+			return;
+		}
+		if (*g_app_lang)
+			facade_bind_cmd_set_pref(bind, g_i18n_app_select, "language", g_app_lang);
+		if (*g_app_fallback)
+			facade_bind_cmd_set_pref(bind, g_i18n_app_select, "fallback", g_app_fallback);
+		status(b, "app language prefs applied");
+	} else if (strcmp(name, "app_apply_font") == 0) {
+		if (!*g_i18n_app_select) {
+			status(b, "Select an app identity first");
+			return;
+		}
+		if (*g_app_font)
+			facade_bind_cmd_set_pref(bind, g_i18n_app_select, "font", g_app_font);
+		if (*g_app_font_size)
+			facade_bind_cmd_set_pref(bind, g_i18n_app_select, "font_size", g_app_font_size);
+		status(b, "app font prefs applied");
+	} else if (strcmp(name, "app_apply_style") == 0) {
+		if (!*g_i18n_app_select) {
+			status(b, "Select an app identity first");
+			return;
+		}
+		if (!*g_fac_selected) {
+			status(b, "Select a face for the stylesheet first");
+			return;
+		}
+		if (!*g_app_style) {
+			status(b, "Enter a stylesheet path first");
+			return;
+		}
+		facade_bind_cmd_set_style(bind, g_fac_selected, g_i18n_app_select, g_app_style);
+		status(b, "stylesheet applied (Reload Blueprint to take effect)");
 	} else if (strcmp(name, "exit") == 0) {
 		log_info("groucho: exit signal received");
 		g_remaining = 0;
@@ -514,6 +714,11 @@ int main(int argc, char **argv) {
 	facade_bind_on_signal(bind, "pref_font", on_signal, NULL);
 	facade_bind_on_signal(bind, "pref_font_size", on_signal, NULL);
 	facade_bind_on_signal(bind, "pref_fallback", on_signal, NULL);
+	facade_bind_on_signal(bind, "app_lang", on_signal, NULL);
+	facade_bind_on_signal(bind, "app_fallback", on_signal, NULL);
+	facade_bind_on_signal(bind, "app_font", on_signal, NULL);
+	facade_bind_on_signal(bind, "app_font_size", on_signal, NULL);
+	facade_bind_on_signal(bind, "app_style", on_signal, NULL);
 	facade_bind_on_signal(bind, "i18n_src", on_signal, NULL);
 	facade_bind_on_signal(bind, "i18n_dst", on_signal, NULL);
 	facade_bind_on_signal(bind, "i18n_lang", on_signal, NULL);
@@ -542,6 +747,10 @@ int main(int argc, char **argv) {
 	facade_bind_on_signal(bind, "i18n_add", on_signal, NULL);
 	facade_bind_on_signal(bind, "i18n_reimport", on_signal, NULL);
 	facade_bind_on_signal(bind, "i18n_clear_cache", on_signal, NULL);
+	facade_bind_on_signal(bind, "app_load_prefs", on_signal, NULL);
+	facade_bind_on_signal(bind, "app_apply_lang", on_signal, NULL);
+	facade_bind_on_signal(bind, "app_apply_font", on_signal, NULL);
+	facade_bind_on_signal(bind, "app_apply_style", on_signal, NULL);
 	facade_bind_on_signal(bind, "trans_refresh", on_signal, NULL);
 	facade_bind_on_signal(bind, "exit", on_signal, NULL);
 

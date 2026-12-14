@@ -63,11 +63,15 @@ void schema_blueprints(sqlite3 *db) {
 					"(app_identity, bp_name, file_path, created_at) "
 					"SELECT logic_name, name, path, created_at FROM blueprints");
 				store_exec(db, "DROP TABLE blueprints");
+				store_exec(db, "ALTER TABLE _blueprints_new RENAME TO blueprints");
 			} else {
-				store_exec(db, "DROP TABLE blueprints");
+				/* Already app_identity schema — keep it; discard empty temp.
+				 * (Dropping blueprints here wiped pins on every store_open.) */
+				store_exec(db, "DROP TABLE IF EXISTS _blueprints_new");
 			}
+		} else {
+			store_exec(db, "ALTER TABLE _blueprints_new RENAME TO blueprints");
 		}
-		store_exec(db, "ALTER TABLE _blueprints_new RENAME TO blueprints");
 	}
 }
 

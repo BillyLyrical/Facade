@@ -51,30 +51,49 @@ void schema_faces(sqlite3 *db) {
 			sqlite3_finalize(chk);
 		}
 		if (has_old) {
-			sqlite3_stmt *mig;
+			/* Old schema has a language column; new has key/value. */
+			sqlite3_stmt *col;
+			int has_language = 0;
 			if (sqlite3_prepare_v2(db,
-				"SELECT face_id, language FROM user_prefs", -1, &mig, NULL) == SQLITE_OK) {
-				while (sqlite3_step(mig) == SQLITE_ROW) {
-					const char *fac = (const char *)sqlite3_column_text(mig, 0);
-					const char *lang = (const char *)sqlite3_column_text(mig, 1);
-					if (fac && lang) {
-						sqlite3_stmt *ins;
-						if (sqlite3_prepare_v2(db,
-							"INSERT OR REPLACE INTO _prefs_new "
-							"(face_id, key, value) VALUES (?, 'language', ?)",
-							-1, &ins, NULL) == SQLITE_OK) {
-							sqlite3_bind_text(ins, 1, fac, -1, SQLITE_STATIC);
-							sqlite3_bind_text(ins, 2, lang, -1, SQLITE_STATIC);
-							sqlite3_step(ins);
-							sqlite3_finalize(ins);
+				"PRAGMA table_info(user_prefs)", -1, &col, NULL) == SQLITE_OK) {
+				while (sqlite3_step(col) == SQLITE_ROW) {
+					const char *cname = (const char *)sqlite3_column_text(col, 1);
+					if (cname && strcmp(cname, "language") == 0) has_language = 1;
+				}
+				sqlite3_finalize(col);
+			}
+			if (has_language) {
+				sqlite3_stmt *mig;
+				if (sqlite3_prepare_v2(db,
+					"SELECT face_id, language FROM user_prefs", -1, &mig, NULL) == SQLITE_OK) {
+					while (sqlite3_step(mig) == SQLITE_ROW) {
+						const char *fac = (const char *)sqlite3_column_text(mig, 0);
+						const char *lang = (const char *)sqlite3_column_text(mig, 1);
+						if (fac && lang) {
+							sqlite3_stmt *ins;
+							if (sqlite3_prepare_v2(db,
+								"INSERT OR REPLACE INTO _prefs_new "
+								"(face_id, key, value) VALUES (?, 'language', ?)",
+								-1, &ins, NULL) == SQLITE_OK) {
+								sqlite3_bind_text(ins, 1, fac, -1, SQLITE_STATIC);
+								sqlite3_bind_text(ins, 2, lang, -1, SQLITE_STATIC);
+								sqlite3_step(ins);
+								sqlite3_finalize(ins);
+							}
 						}
 					}
+					sqlite3_finalize(mig);
 				}
-				sqlite3_finalize(mig);
+				store_exec(db, "DROP TABLE user_prefs");
+				store_exec(db, "ALTER TABLE _prefs_new RENAME TO user_prefs");
+			} else {
+				/* Already key/value schema — keep it; discard empty temp.
+				 * (Dropping here wiped prefs on every store_open.) */
+				store_exec(db, "DROP TABLE IF EXISTS _prefs_new");
 			}
-			store_exec(db, "DROP TABLE user_prefs");
+		} else {
+			store_exec(db, "ALTER TABLE _prefs_new RENAME TO user_prefs");
 		}
-		store_exec(db, "ALTER TABLE _prefs_new RENAME TO user_prefs");
 	}
 
 	store_exec(db,

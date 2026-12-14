@@ -317,6 +317,7 @@ Opcodes from `wire.h` (hex). Admin only after BIND `HELLO` with
 | 0x53 | CMD_RELOAD_BLUEPRINT | Re-parse and re-send trees |
 | 0x54 | CMD_ADMIN_CLOSE_SURFACE | Forcibly close any surface |
 | 0x55–0x56 | CMD_DECLARE_* | Cross-app exposed / accepted vars |
+| 0x57 | CMD_SET_STYLE | Bind stylesheet (`[face_id][app_identity][path]`) |
 
 State reads (same admin connection): `0x61` STATE_ACK … `0x6A` STATE_SESSIONS,
 `0x6B` STATE_VARS. See `admin/plan.md`.
