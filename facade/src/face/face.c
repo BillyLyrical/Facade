@@ -185,6 +185,9 @@ int facade_face_hello(facade_face_conn_t *f, const char *listen_uri) {
 }
 
 int facade_face_ready(facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id) {
+	/* Observer never owns the seat — FACE_READY would complete REPLACE
+	 * or re-OK a RUNNING surface. Swallow while observing. */
+	if (f && f->observing) return 0;
 	if (!f || !f->conn) return FACADE_FACE_ERR_CONN;
 
 	uint32_t msg_len = 0;
@@ -637,6 +640,15 @@ int facade_face_attach(facade_face_conn_t *f, uint8_t mode,
 
 	if (out_surface_id) *out_surface_id = f->attach_reply_surface;
 	if (out_session_id) *out_session_id = f->attach_reply_session;
+
+	/* Track multi-viewer vs seat so ready()/hello stay correct. */
+	if (f->attach_reply_status == FACADE_FACE_ATTACH_OK) {
+		if (mode == FACADE_FACE_ATTACH_OBSERVE)
+			f->observing = 1;
+		else if (mode == FACADE_FACE_ATTACH_TAKE ||
+		         mode == FACADE_FACE_ATTACH_GIVEN)
+			f->observing = 0;
+	}
 	return (int)f->attach_reply_status;
 }
 
@@ -667,6 +679,8 @@ int facade_face_release(facade_face_conn_t *f,
 
 	if (out_surface_id) *out_surface_id = f->attach_reply_surface;
 	if (out_session_id) *out_session_id = f->attach_reply_session;
+	if (f->attach_reply_status == FACADE_FACE_ATTACH_OK)
+		f->observing = 0;
 	return (int)f->attach_reply_status;
 }
 

@@ -61,6 +61,10 @@
         ws.send(JSON.stringify({type: "var", key: key, value: value}));
     }
 
+    function signal_name(props) {
+        return props.onclick || props.onchange || props.signal;
+    }
+
     /* ── simple markdown renderer ── */
 
     function simple_markdown(text) {
@@ -82,62 +86,64 @@
     /* ── widget creation ── */
 
     var creators = {
-        window: function(props) {
+        Window: function(props) {
             var el = document.createElement("div");
             el.className = "mw-window";
             if (props.title) el.title = props.title;
             return el;
         },
-        app: function() {
+        App: function() {
             var el = document.createElement("div");
             el.className = "mw-app";
             return el;
         },
-        box: function(props) {
+        Box: function(props) {
             var el = document.createElement("div");
             el.className = "mw-box mw-" + (props.orientation || "vertical");
             return el;
         },
-        label: function(props) {
+        Label: function(props) {
             var el = document.createElement("span");
             el.className = "mw-label";
             if (props.text) el.textContent = props.text;
-            if (props.alignment === "center") el.style.textAlign = "center";
-            else if (props.alignment === "right") el.style.textAlign = "right";
+            if (props.align === "center") el.style.textAlign = "center";
+            else if (props.align === "right") el.style.textAlign = "right";
             return el;
         },
-        button: function(props) {
+        Button: function(props) {
             var el = document.createElement("button");
             el.className = "mw-button";
             if (props.text) el.textContent = props.text;
-            if (props.signal) {
+            var sig = signal_name(props);
+            if (sig) {
                 el.addEventListener("click", function() {
-                    send_signal(props.signal, el.textContent);
+                    send_signal(sig, el.textContent);
                 });
             }
             if (props.tooltip) el.title = props.tooltip;
             return el;
         },
-        entry: function(props) {
+        Entry: function(props) {
             var el = document.createElement("input");
             el.className = "mw-entry";
             el.type = props.password ? "password" : "text";
             if (props.placeholder) el.placeholder = props.placeholder;
             if (props.text) el.value = props.text;
-            if (props.signal) {
+            var sig = signal_name(props);
+            if (sig) {
                 el.addEventListener("input", function() {
-                    send_signal(props.signal, el.value);
+                    send_signal(sig, el.value);
                     send_var("text", el.value);
                 });
             }
             return el;
         },
-        separator: function() {
+        Separator: function() {
             var el = document.createElement("hr");
             el.className = "mw-separator";
             return el;
         },
-        checkbox: function(props) {
+        Checkbox: function(props) {
             var wrap = document.createElement("label");
             wrap.className = "mw-checkbox";
             var cb = document.createElement("input");
@@ -152,7 +158,7 @@
             });
             return wrap;
         },
-        slider: function(props) {
+        Slider: function(props) {
             var el = document.createElement("input");
             el.className = "mw-slider";
             el.type = "range";
@@ -166,7 +172,7 @@
             });
             return el;
         },
-        stepper: function(props) {
+        Stepper: function(props) {
             var el = document.createElement("input");
             el.className = "mw-entry";
             el.type = "number";
@@ -180,7 +186,7 @@
             });
             return el;
         },
-        link: function(props) {
+        Link: function(props) {
             var el = document.createElement("a");
             el.className = "mw-link";
             if (props.text) el.textContent = props.text;
@@ -188,27 +194,28 @@
             el.target = "_blank";
             return el;
         },
-        image: function(props) {
+        Image: function(props) {
             var el = document.createElement("img");
             el.className = "mw-image";
             if (props.uri) el.src = props.uri;
             if (props.alt_text) el.alt = props.alt_text;
             return el;
         },
-        textarea: function(props) {
+        TextArea: function(props) {
             var el = document.createElement("textarea");
             el.className = "mw-textarea";
             if (props.text) el.value = props.text;
             if (props.placeholder) el.placeholder = props.placeholder;
-            if (props.signal) {
+            var sig = signal_name(props);
+            if (sig) {
                 el.addEventListener("input", function() {
-                    send_signal(props.signal, el.value);
+                    send_signal(sig, el.value);
                     send_var("text", el.value);
                 });
             }
             return el;
         },
-        combobox: function(props) {
+        ComboBox: function(props) {
             var el = document.createElement("select");
             el.className = "mw-combobox";
             if (props.options) {
@@ -224,7 +231,7 @@
             });
             return el;
         },
-        progressbar: function(props) {
+        ProgressBar: function(props) {
             var outer = document.createElement("div");
             outer.className = "mw-progressbar";
             var fill = document.createElement("div");
@@ -234,24 +241,24 @@
             outer._fill = fill;
             return outer;
         },
-        scrolled: function() {
+        ScrolledViewport: function() {
             var el = document.createElement("div");
             el.className = "mw-scrolled";
             return el;
         },
-        notebook: function() {
+        Notebook: function() {
             var el = document.createElement("div");
             el.className = "mw-notebook";
             return el;
         },
-        grid: function(props) {
+        Grid: function(props) {
             var el = document.createElement("div");
             el.className = "mw-grid";
             if (props.col_spacing) el.style.columnGap = props.col_spacing + "px";
             if (props.row_spacing) el.style.rowGap = props.row_spacing + "px";
             return el;
         },
-        radio: function(props) {
+        Radio: function(props) {
             var wrap = document.createElement("label");
             wrap.className = "mw-checkbox";
             var rb = document.createElement("input");
@@ -267,74 +274,77 @@
             });
             return wrap;
         },
-        hspacer: function() {
+        HSpacer: function() {
             var el = document.createElement("div");
             el.style.flex = "1";
             return el;
         },
-        vspacer: function() {
+        VSpacer: function() {
             var el = document.createElement("div");
             el.style.flex = "1";
             return el;
         },
-        menubar: function() {
+        MenuBar: function() {
             var el = document.createElement("div");
             el.className = "mw-menubar";
             return el;
         },
-        menu: function() {
+        Menu: function() {
             var el = document.createElement("div");
             el.className = "mw-menu";
             return el;
         },
-        menuitem: function(props) {
+        MenuItem: function(props) {
             var el = document.createElement("button");
             el.className = "mw-button mw-menuitem";
             if (props.text) el.textContent = props.text;
-            if (props.signal) {
+            var sig = signal_name(props);
+            if (sig) {
                 el.addEventListener("click", function() {
-                    send_signal(props.signal, props.text);
+                    send_signal(sig, props.text);
                 });
             }
             return el;
         },
-        toolbar: function() {
+        Toolbar: function() {
             var el = document.createElement("div");
             el.className = "mw-toolbar";
             return el;
         },
-        toolitem: function(props) {
+        ToolItem: function(props) {
             var el = document.createElement("button");
             el.className = "mw-button mw-toolitem";
             if (props.text) el.textContent = props.text;
             if (props.icon) el.textContent = props.icon;
-            if (props.signal) {
+            var sig = signal_name(props);
+            if (sig) {
                 el.addEventListener("click", function() {
-                    send_signal(props.signal, props.text || props.icon);
+                    send_signal(sig, props.text || props.icon);
                 });
             }
             return el;
         },
-        statusbar: function(props) {
+        StatusBar: function(props) {
             var el = document.createElement("div");
             el.className = "mw-statusbar";
             if (props.text) el.textContent = props.text;
             return el;
         },
-        filepicker: function(props) {
+        FilePicker: function(props) {
             var el = document.createElement("input");
             el.className = "mw-entry";
             el.type = "file";
             if (props.filter) el.accept = props.filter;
+            var sig = signal_name(props);
             el.addEventListener("change", function() {
                 if (el.files && el.files[0]) {
                     send_var("uri", el.files[0].name);
-                    send_signal(props.signal || "onchange", el.files[0].name);
+                    send_signal(sig || "onchange", el.files[0].name);
                 }
             });
             return el;
         },
-        dialog: function(props) {
+        Dialog: function(props) {
             var el = document.createElement("div");
             el.className = "mw-dialog";
             if (props.title) {
@@ -345,29 +355,30 @@
             }
             return el;
         },
-        emoji: function(props) {
+        Emoji: function(props) {
             var el = document.createElement("span");
             el.className = "mw-emoji";
             if (props.char) el.textContent = props.char;
             if (props.size) el.style.fontSize = props.size + "px";
             if (props.colour) el.style.color = props.colour;
-            if (props.signal) {
+            var sig = signal_name(props);
+            if (sig) {
                 el.style.cursor = "pointer";
                 el.addEventListener("click", function() {
-                    send_signal(props.signal, props.char);
+                    send_signal(sig, props.char);
                 });
             }
             if (props.tooltip) el.title = props.tooltip;
             return el;
         },
-        title: function(props) {
+        Title: function(props) {
             var el = document.createElement("div");
             el.className = "mw-title";
             if (props.text) el.textContent = props.text;
             if (props.size) el.style.fontSize = props.size + "pt";
             if (props.colour) el.style.color = props.colour;
             if (props.bg_colour) el.style.backgroundColor = props.bg_colour;
-            if (props.alignment) el.style.textAlign = props.alignment;
+            if (props.align) el.style.textAlign = props.align;
             if (props.font) el.style.fontFamily = props.font;
             if (props.style) {
                 if (props.style === "bold" || props.style === "bold-italic")
@@ -377,7 +388,7 @@
             }
             return el;
         },
-        expander: function(props) {
+        Expander: function(props) {
             var el = document.createElement("div");
             el.className = "mw-expander";
             var header = document.createElement("div");
@@ -396,15 +407,16 @@
             el.appendChild(body);
             el._body = body;
             el._expanded = !!props.expanded;
+            var sig = signal_name(props);
             header.addEventListener("click", function() {
                 el._expanded = !el._expanded;
                 body.style.display = el._expanded ? "block" : "none";
                 arrow.textContent = el._expanded ? "▼ " : "▶ ";
-                if (props.signal) send_signal(props.signal, el._expanded ? "true" : "false");
+                if (sig) send_signal(sig, el._expanded ? "true" : "false");
             });
             return el;
         },
-        markdown: function(props) {
+        Markdown: function(props) {
             var el = document.createElement("div");
             el.className = "mw-markdown";
             if (props.text) el.innerHTML = simple_markdown(props.text);
@@ -452,16 +464,16 @@
                 parent.remaining--;
             }
 
-            var isContainer = (w.type === "window" || w.type === "box" ||
-                               w.type === "scrolled" || w.type === "notebook" ||
-                               w.type === "menubar" || w.type === "menu" ||
-                               w.type === "toolbar" || w.type === "grid" ||
-                               w.type === "app" || w.type === "dialog" ||
-                               w.type === "expander");
+            var isContainer = (w.type === "Window" || w.type === "Box" ||
+                               w.type === "ScrolledViewport" || w.type === "Notebook" ||
+                               w.type === "MenuBar" || w.type === "Menu" ||
+                               w.type === "Toolbar" || w.type === "Grid" ||
+                               w.type === "App" || w.type === "Dialog" ||
+                               w.type === "Expander");
 
             if (node.children.length > 0 && isContainer) {
                 /* For expander, only add children to body if expanded */
-                if (w.type === "expander" && node.el._body) {
+                if (w.type === "Expander" && node.el._body) {
                     var expBody = node.el._body;
                     for (var c = 0; c < node.children.length; c++) {
                         var childNode = widgets[node.children[c]];
@@ -489,27 +501,27 @@
         node.props[key] = val;
 
         switch (node.type) {
-            case "label":
-            case "link":
+            case "Label":
+            case "Link":
                 if (key === "text" && typeof val === "string")
                     node.el.textContent = val;
                 break;
-            case "button":
-            case "menuitem":
-            case "toolitem":
+            case "Button":
+            case "MenuItem":
+            case "ToolItem":
                 if (key === "text" && typeof val === "string")
                     node.el.textContent = val;
                 break;
-            case "entry":
+            case "Entry":
                 if (key === "text" && typeof val === "string")
                     node.el.value = val;
                 break;
-            case "textarea":
+            case "TextArea":
                 if (key === "text" && typeof val === "string")
                     node.el.value = val;
                 break;
-            case "checkbox":
-            case "radio":
+            case "Checkbox":
+            case "Radio":
                 if (key === "checked") {
                     var cb = node.el.querySelector("input");
                     if (cb) cb.checked = !!val;
@@ -519,42 +531,42 @@
                     if (sp) sp.textContent = val;
                 }
                 break;
-            case "slider":
+            case "Slider":
                 if (key === "value" && val !== undefined)
                     node.el.value = val;
                 if (key === "min" && val !== undefined) node.el.min = val;
                 if (key === "max" && val !== undefined) node.el.max = val;
                 break;
-            case "stepper":
+            case "Stepper":
                 if (key === "value" && val !== undefined)
                     node.el.value = val;
                 break;
-            case "progressbar":
+            case "ProgressBar":
                 if (key === "value" && node.el._fill)
                     node.el._fill.style.width = (val * 100) + "%";
                 break;
-            case "image":
+            case "Image":
                 if (key === "uri") node.el.src = val;
                 break;
-            case "statusbar":
+            case "StatusBar":
                 if (key === "text") node.el.textContent = val;
                 break;
-            case "emoji":
+            case "Emoji":
                 if (key === "char") node.el.textContent = val;
                 if (key === "size") node.el.style.fontSize = val + "px";
                 if (key === "colour") node.el.style.color = val;
                 break;
-            case "title":
+            case "Title":
                 if (key === "text") node.el.textContent = val;
                 if (key === "size") node.el.style.fontSize = val + "pt";
                 if (key === "colour") node.el.style.color = val;
                 if (key === "bg_colour") node.el.style.backgroundColor = val;
-                if (key === "alignment") node.el.style.textAlign = val;
+                if (key === "align") node.el.style.textAlign = val;
                 break;
-            case "markdown":
+            case "Markdown":
                 if (key === "text") node.el.innerHTML = simple_markdown(val);
                 break;
-            case "expander":
+            case "Expander":
                 if (key === "text") {
                     var lbl = node.el.querySelector(".mw-expander-header span:last-child");
                     if (lbl) lbl.textContent = val;
@@ -567,7 +579,7 @@
                     if (arrow) arrow.textContent = val ? "▼ " : "▶ ";
                 }
                 break;
-            case "combobox":
+            case "ComboBox":
                 if (key === "options") {
                     node.el.innerHTML = "";
                     var opts = val.split(",");

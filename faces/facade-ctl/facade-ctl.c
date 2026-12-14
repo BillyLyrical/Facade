@@ -17,10 +17,10 @@
 #include <jansson.h>
 #include <stdint.h>
 
-#include "../../facade/src/face/face.h"
-#include "../../facade/src/broker/parse/opcodes.h"
-#include "../../facade/src/broker/parse/reverse_opcodes.h"
-#include "../../facade/src/log.h"
+#include <facade/face.h>
+#include <facade/opcodes.h>
+#include <facade/reverse_opcodes.h>
+#include <facade/log.h>
 
 #define LINE_MAX     65536
 #define MAX_NODES    512
@@ -62,6 +62,7 @@ static char g_face_uri[640];
 static char g_listen_uri[256];
 static int  g_connected;
 static int  g_seated;          /* successful TAKE and not yet released */
+static int  g_observing;       /* OBSERVE multi-viewer, not seat */
 static uint32_t g_session;
 static uint8_t  g_surface;
 static char g_face_type[NAME_MAX] = "facade-ctl";
@@ -358,6 +359,7 @@ static void face_teardown(void) {
 	}
 	g_connected = 0;
 	g_seated = 0;
+	g_observing = 0;
 	g_session = 0;
 	g_surface = 0;
 	tree_reset();
@@ -392,10 +394,13 @@ static int face_connect(uint32_t session_id) {
 	return 0;
 }
 
-/* Pump face until tree ready or timeout. */
+/* Pump face until tree ready or timeout.
+ * Do NOT clear g_tree_done here: OBSERVE may deliver NEW_SURFACE during
+ * facade_face_attach's drain (reply wait also dispatches cmds). Clearing
+ * would wipe a tree that already arrived. Callers start from tree_reset. */
 static int wait_tree(int timeout_ms) {
+	if (g_tree_done) return 1;
 	int elapsed = 0;
-	g_tree_done = 0;
 	while (elapsed < timeout_ms && g_running) {
 		if (facade_face_poll(g_face, 50) < 0)
 			return FACADE_FACE_ERR_RECV;
@@ -478,6 +483,10 @@ static void cmd_take(json_t *obj) {
 		reply_err("take", "already seated (release first)");
 		return;
 	}
+	if (g_observing) {
+		reply_err("take", "observing — release first");
+		return;
+	}
 
 	/* Reconnect bound to this session so FACE_HELLO carries it. */
 	if (face_connect(sid) != 0) {
@@ -538,6 +547,33 @@ static void cmd_release(void) {
 		reply_err("release", "not connected");
 		return;
 	}
+
+	/* Observer detach: same FACE_RELEASE, no seat REPLACE. */
+	if (g_observing && !g_seated) {
+		uint8_t out_surf = 0;
+		uint32_t out_sid = 0;
+		int st = facade_face_release(g_face, g_session, g_surface,
+		                             &out_surf, &out_sid);
+		if (st < 0) {
+			reply_err("release", facade_face_error_string(st));
+			return;
+		}
+		if (st != FACADE_FACE_ATTACH_OK) {
+			reply_err("release", attach_status_str(st));
+			return;
+		}
+		g_observing = 0;
+		face_teardown();
+		json_t *o = json_object();
+		json_object_set_new(o, "ok", json_true());
+		json_object_set_new(o, "cmd", json_string("release"));
+		json_object_set_new(o, "mode", json_string("observe"));
+		json_object_set_new(o, "session", json_integer(out_sid ? out_sid : 0));
+		json_object_set_new(o, "surface", json_integer(out_surf));
+		reply_json(o);
+		return;
+	}
+
 	if (!g_seated) {
 		reply_err("release", "not seated");
 		return;
@@ -566,6 +602,68 @@ static void cmd_release(void) {
 	json_object_set_new(o, "cmd", json_string("release"));
 	json_object_set_new(o, "session", json_integer(out_sid ? out_sid : 0));
 	json_object_set_new(o, "surface", json_integer(out_surf));
+	reply_json(o);
+}
+
+/* Multi-viewer OBSERVE: read-only tree fan-out, never takes the seat. */
+static void cmd_observe(json_t *obj) {
+	json_t *js = json_object_get(obj, "session");
+	if (!js || !json_is_integer(js)) {
+		reply_err("observe", "need session (integer)");
+		return;
+	}
+	uint32_t sid = (uint32_t)json_integer_value(js);
+	uint8_t surface = 0;
+	json_t *jf = json_object_get(obj, "surface");
+	if (jf && json_is_integer(jf))
+		surface = (uint8_t)json_integer_value(jf);
+
+	if (g_seated) {
+		reply_err("observe", "seated — release first");
+		return;
+	}
+	if (g_observing) {
+		reply_err("observe", "already observing");
+		return;
+	}
+
+	if (face_connect(sid) != 0) {
+		reply_err("observe", "connect failed");
+		return;
+	}
+
+	uint8_t out_surf = 0;
+	uint32_t out_sid = 0;
+	int st = facade_face_attach(g_face, FACADE_FACE_ATTACH_OBSERVE,
+	                            sid, surface, g_face_type,
+	                            &out_surf, &out_sid);
+	if (st < 0) {
+		reply_err("observe", facade_face_error_string(st));
+		return;
+	}
+	if (st != FACADE_FACE_ATTACH_OK) {
+		reply_err("observe", attach_status_str(st));
+		return;
+	}
+
+	/* No FACE_HELLO — broker fans out NEW_SURFACE to this handle.
+	 * Tree may already have arrived during attach's reply drain. */
+	int rc = wait_tree(5000);
+	if (rc <= 0) {
+		reply_err("observe", rc < 0 ? facade_face_error_string(rc) : "tree timeout");
+		return;
+	}
+
+	g_observing = 1;
+	g_session = out_sid ? out_sid : sid;
+	g_surface = out_surf;
+
+	json_t *o = json_object();
+	json_object_set_new(o, "ok", json_true());
+	json_object_set_new(o, "cmd", json_string("observe"));
+	json_object_set_new(o, "session", json_integer(g_session));
+	json_object_set_new(o, "surface", json_integer(g_surface));
+	json_object_set_new(o, "nodes", json_integer(g_nnodes));
 	reply_json(o);
 }
 
@@ -609,7 +707,10 @@ static void tree_flat(json_t *arr, int idx) {
 static void cmd_tree(json_t *obj) {
 	(void)obj;
 	if (!g_tree_valid || g_nnodes == 0) {
-		reply_err("tree", g_seated ? "no tree (yet)" : "not seated — take first");
+		const char *why = g_seated ? "no tree (yet)"
+		                : g_observing ? "no tree (yet)"
+		                              : "not seated — take or observe first";
+		reply_err("tree", why);
 		return;
 	}
 	json_t *o = json_object();
@@ -828,6 +929,7 @@ static void cmd_state(void) {
 	json_object_set_new(o, "cmd", json_string("state"));
 	json_object_set_new(o, "connected", json_boolean(g_connected));
 	json_object_set_new(o, "seated", json_boolean(g_seated));
+	json_object_set_new(o, "observing", json_boolean(g_observing));
 	json_object_set_new(o, "session", json_integer(g_session));
 	json_object_set_new(o, "surface", json_integer(g_surface));
 	json_object_set_new(o, "face_type", json_string(g_face_type));
@@ -858,6 +960,7 @@ static void handle_line(const char *line) {
 
 	if (strcmp(cmd, "sessions") == 0) cmd_sessions();
 	else if (strcmp(cmd, "take") == 0) cmd_take(obj);
+	else if (strcmp(cmd, "observe") == 0) cmd_observe(obj);
 	else if (strcmp(cmd, "release") == 0) cmd_release();
 	else if (strcmp(cmd, "tree") == 0) cmd_tree(obj);
 	else if (strcmp(cmd, "vars") == 0) cmd_vars();
@@ -906,7 +1009,7 @@ static void print_usage(void) {
 	        "  facade-ctl sessions\n"
 	        "      one-shot FACE_SESSIONS dump\n"
 	        "\n"
-	        "Commands (JSON): sessions, take, release, tree, vars, var,\n"
+	        "Commands (JSON): sessions, take, observe, release, tree, vars, var,\n"
 	        "  set, signal, screenshot, wait, state, quit\n"
 	        "\n"
 	        "FACE socket default: unix://$FACADE_HOME/sock/face.sock\n"

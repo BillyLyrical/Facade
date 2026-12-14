@@ -84,13 +84,14 @@ static void attach_drop_external(facade_surface_t *surf, int handle)
 int facaded_handle_face_disconnect(facaded_t *m, int handle) {
 	if (!m) return -1;
 
-	/* Clear external attach bookkeeping first (pending or seated). */
+	/* Clear external attach + multi-viewer observe bookkeeping first. */
 	for (uint32_t i = 0; i < m->session_count; i++) {
 		facade_session_t *s = &m->sessions[i];
 		if (!s->surfaces) continue;
 		for (uint32_t j = 0; j < s->surface_count; j++)
 			attach_drop_external(&s->surfaces[j], handle);
 	}
+	surface_observers_drop_handle(m, handle);
 
 	facade_face_t *f = NULL;
 	for (uint32_t i = 0; i < m->face_count; i++) {
@@ -241,14 +242,21 @@ int facaded_handle_face_hello(facaded_t *m, int handle,
 
 int facaded_handle_face_ready(facaded_t *m, int handle,
                               uint32_t session_id, uint32_t surface_id) {
-	(void)handle;
-	(void)m;
-
 	/* Topology A: window is (session, surface) — never a global id. */
 	facade_surface_t *surf = surface_find(m, session_id, surface_id);
 	if (!surf) {
 		log_warn("FACE_READY: no surface s%u/%u", session_id, surface_id);
 		return -1;
+	}
+
+	/* Only the seat (live face or pending external TAKE) may complete
+	 * READY. Observers receive trees but never own the cutover. */
+	int is_seat = (surf->face_handle == handle) ||
+	              (surf->external_pending && surf->external_handle == handle);
+	if (!is_seat) {
+		log_debug("FACE_READY: ignore non-seat handle=%d s%u/%u ext=%d",
+		          handle, session_id, surface_id, surf->external_handle);
+		return 0;
 	}
 
 	if (sm_state(&surf->sm) != SURFACE_WAITING_READY &&
@@ -317,7 +325,7 @@ int facaded_handle_face_sessions(facaded_t *m, int handle) {
 	return msg_send(m->face_srv, handle, &reply);
 }
 
-/* --- FACE_ATTACH (option B take / given) --- */
+/* --- FACE_ATTACH (option B take / given / observe) --- */
 
 int facaded_handle_face_attach(facaded_t *m, int handle,
                                uint16_t header_session, uint8_t header_surface,
@@ -328,13 +336,8 @@ int facaded_handle_face_attach(facaded_t *m, int handle,
 	if (off + 1 > len) return -1;
 	uint8_t mode = payload[off++];
 
-	if (mode == FACE_ATTACH_OBSERVE) {
-		log_info("FACE_ATTACH: OBSERVE unsupported (multi-viewer v1.5)");
-		face_attach_reply(m, handle, CMD_FACE_ATTACH,
-		                  FACE_ATTACH_UNSUPPORTED, 0, 0);
-		return 0;
-	}
-	if (mode != FACE_ATTACH_TAKE && mode != FACE_ATTACH_GIVEN) {
+	if (mode != FACE_ATTACH_TAKE && mode != FACE_ATTACH_GIVEN &&
+	    mode != FACE_ATTACH_OBSERVE) {
 		face_attach_reply(m, handle, CMD_FACE_ATTACH,
 		                  FACE_ATTACH_DENIED, 0, 0);
 		return 0;
@@ -376,6 +379,51 @@ int facaded_handle_face_attach(facaded_t *m, int handle,
 
 	uint8_t st = sm_state(&surf->sm);
 	uint8_t granted = (uint8_t)surf->id;
+
+	/* --- OBSERVE: multi-viewer, non-exclusive, no REPLACE --- */
+	if (mode == FACE_ATTACH_OBSERVE) {
+		if (st == SURFACE_DEAD) {
+			face_attach_reply(m, handle, CMD_FACE_ATTACH,
+			                  FACE_ATTACH_NO_SESSION, granted, session_id);
+			free((char *)face_type);
+			return 0;
+		}
+		/* Already this handle's seat: observe is redundant but ok. */
+		if (surf->external_handle == handle) {
+			face_attach_reply(m, handle, CMD_FACE_ATTACH,
+			                  FACE_ATTACH_OK, granted, session_id);
+			free((char *)face_type);
+			return 0;
+		}
+		if (surface_observer_add(surf, handle) != 0) {
+			log_info("FACE_ATTACH: OBSERVE full s%u/%u (max %d)",
+			         session_id, surf->id,
+			         FACADE_SURFACE_MAX_OBSERVERS);
+			face_attach_reply(m, handle, CMD_FACE_ATTACH,
+			                  FACE_ATTACH_BUSY, granted, session_id);
+			free((char *)face_type);
+			return 0;
+		}
+
+		/* Snapshot tree if one already exists (past WAITING_FACE). */
+		facade_face_t *seat = NULL;
+		if (surf->face_idx != UINT32_MAX && surf->face_idx < m->face_count)
+			seat = &m->faces[surf->face_idx];
+		uint8_t has_tree = (st == SURFACE_WAITING_READY ||
+		                    st == SURFACE_RUNNING ||
+		                    st == SURFACE_CLOSING ||
+		                    st == SURFACE_REOPEN_PROMPT ||
+		                    st == SURFACE_REPLACING);
+		if (seat && seat->face_handle >= 0 && has_tree)
+			surface_send_tree_to(m, surf, seat, handle);
+
+		log_info("FACE_ATTACH: OBSERVE s%u/%u handle=%d observers=%u state=%u",
+		         session_id, surf->id, handle, surf->observer_count, st);
+		face_attach_reply(m, handle, CMD_FACE_ATTACH,
+		                  FACE_ATTACH_OK, granted, session_id);
+		free((char *)face_type);
+		return 0;
+	}
 
 	/* Already the seat (pending or running) — idempotent ok. */
 	if (surf->external_handle == handle) {
@@ -445,6 +493,9 @@ int facaded_handle_face_attach(facaded_t *m, int handle,
 	surf->external_pending = 1;
 	surf->attach_deadline = time(NULL) + FACE_ATTACH_HELLO_TIMEOUT_SEC;
 
+	/* Becoming the seat: drop self from multi-viewer list. */
+	surface_observer_remove(surf, handle);
+
 	free(surf->switch_face_type);
 	surf->switch_face_type = strdup(face_type);
 	free(surf->face_type);
@@ -488,6 +539,20 @@ int facaded_handle_face_release(facaded_t *m, int handle,
 	if (!surf) {
 		face_attach_reply(m, handle, CMD_FACE_RELEASE,
 		                  FACE_ATTACH_NO_SESSION, surface_id, session_id);
+		return 0;
+	}
+
+	/* Observer detach: drop fan-out only — never REPLACE / never touch
+	 * external_handle. Seat release continues below. */
+	if (surf->external_handle != handle &&
+	    surface_observer_remove(surf, handle)) {
+		log_info("FACE_RELEASE: observer handle=%d s%u/%u observers=%u",
+		         handle,
+		         surf->session ? surf->session->id : 0, surf->id,
+		         surf->observer_count);
+		face_attach_reply(m, handle, CMD_FACE_RELEASE,
+		                  FACE_ATTACH_OK, (uint8_t)surf->id,
+		          surf->session ? surf->session->id : 0);
 		return 0;
 	}
 

@@ -130,14 +130,18 @@ Register `on_ack` and `on_state` callbacks to receive responses.
 
 ## Building
 
+Apps use the installed C SDK (`#include <facade/…>` + `pkg-config facade-bind`):
+
 ```makefile
 CC      ?= gcc
 CFLAGS  ?= -std=c99 -Wall -Wextra -O2
-NNG_DIR ?= $(HOME)/dev/nng
 
-CFLAGS  += -I../../facade/src -I$(NNG_DIR)/include -D_POSIX_C_SOURCE=199309L
-LDFLAGS += -L../../facade/lib -lfacade-bind -L../../facade/src/com -lipc \
-           -L$(NNG_DIR)/build -lnng -lpthread
+FACADE_HOME ?= $(HOME)/.facade
+export PKG_CONFIG_PATH := $(FACADE_HOME)/lib/pkgconfig:$(PKG_CONFIG_PATH)
+
+include ../../config.mk
+CFLAGS  += -I$(FACADE_SDK_INC) $(shell pkg-config --cflags facade-bind)
+LDFLAGS += $(shell pkg-config --libs facade-bind)
 
 all: myapp
 
@@ -145,7 +149,9 @@ myapp: main.o
 	$(CC) -o $@ $^ $(LDFLAGS)
 ```
 
-Link against `libfacade-bind.so` in `facade/lib/`.
+Headers: `<facade/bind.h>`, `<facade/log.h>`, `<facade/wire.h>`, …
+Widget/prop formal names: `<facade/reverse_opcodes.h>` → `widget_name()`, `property_name()`.
+Refresh the SDK after header changes: `make -C bindings/c install`.
 
 ## Close protocol
 

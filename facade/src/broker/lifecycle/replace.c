@@ -54,6 +54,8 @@ void lifecycle_effects_begin_replace(facade_surface_t *surf)
 		old = &m->faces[surf->face_idx];
 	uint16_t session_id = surf->session->id;
 	face_send_hide(m, old, session_id, surf->id, reason);
+	/* Observers see the same hide; tree re-emits when new seat builds. */
+	surface_observer_notify(m, surf, CMD_HIDE_SURFACE, reason);
 	surf->replace_old_face_idx = surf->face_idx;
 
 	/* External attach (option B TAKE): hide only — caller FACE_HELLOs.

@@ -124,6 +124,15 @@ void lifecycle_effects_die(facade_surface_t *surf, teardown_cause_t cause)
 	log_info("TEARDOWN: session %u surface %u cause=%s from=%u",
 	         session_id, sid, teardown_cause_name(cause), from);
 
+	/* Multi-viewer: drop observers' surface state before free. */
+	if (from == SURFACE_CLOSING || from == SURFACE_REOPEN_PROMPT ||
+	    cause == TEARDOWN_TIMEOUT)
+		surface_observer_notify(m, surf, CMD_CLOSE_ACK,
+		                        teardown_reason(cause));
+	else
+		surface_observer_notify(m, surf, CMD_CLOSE,
+		                        teardown_reason(cause));
+
 	/* CLOSING/REOPEN_PROMPT mean the face is waiting for ack or prompt
 	 * outcome. Timeout only fires from those. Anything else is forced. */
 	if (from == SURFACE_CLOSING || from == SURFACE_REOPEN_PROMPT ||

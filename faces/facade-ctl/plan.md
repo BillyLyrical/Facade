@@ -33,14 +33,15 @@ app ──tree──► facade-ctl (face) ◄── JSON-lines ── LLM / test
 |-----|---------|
 | `sessions` | FACE_SESSIONS dump |
 | `take` `{session, surface?}` | TAKE + FACE_HELLO + wait tree + FACE_READY |
-| `release` | FACE_RELEASE then disconnect |
+| `observe` `{session, surface?}` | OBSERVE multi-viewer: tree fan-out, no seat |
+| `release` | FACE_RELEASE (seat REPLACE or observer detach) |
 | `tree` | DFS widget list from on_widget/on_prop/on_bind |
 | `vars` / `var` `{name}` | Cached var values |
 | `set` `{var, value}` | `facade_face_send_var_*` (seat only) |
 | `signal` `{name, payload?}` | Same path as widget onclick (seat only) |
 | `screenshot` | unsupported (headless) |
 | `wait` `{ms}` | Pump face for N ms |
-| `state` | connected / seated / session / nodes |
+| `state` | connected / seated / observing / session / nodes |
 | `quit` | clean exit |
 
 One-shot: `facade-ctl sessions`
@@ -54,6 +55,15 @@ One-shot: `facade-ctl sessions`
 5. Pump for app reconnect to listen URI
 6. `set` / `signal` / `tree`
 7. `FACE_RELEASE` → disconnect (broker spawns prev face)
+
+## Observe → tree → release (multi-viewer)
+
+1. Connect (no FACE_HELLO)
+2. `facade_face_attach(OBSERVE, …)` — broker adds this handle to the
+   surface observer list and may snapshot `NEW_SURFACE`
+3. `facade_face_wait_for_tree` — `facade_face_ready` is a no-op while observing
+4. `tree` (read-only); `set`/`signal` still refuse (not seated)
+5. `FACE_RELEASE` — observer detach only; drive seat unchanged
 
 ## Rules (do not regress three-body)
 

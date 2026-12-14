@@ -15,6 +15,7 @@ session/
 ├── surface.c          # Blueprint pipeline (resolve → parse → emit → send)
 ├── face_handlers.c    # FACE protocol: HELLO, READY, CLOSE, disconnect,
 │                      #   FACE_SESSIONS / FACE_ATTACH / FACE_RELEASE (option B)
+│                      #   OBSERVE multi-viewer (read-only fan-out)
 ├── face_swap.c        # Hot reload: face swapping at runtime
 ├── crossapp.c         # Cross-app: var declarations, target query, relay routing
 └── plan.md
@@ -85,19 +86,22 @@ Commands handled by this module:
 
 - `facaded_handle_face_hello` — face registration, style dialects, PSK auth;
   completes external TAKE (`external_pending` → seated)
-- `facaded_handle_face_ready` — OK_SURFACE or reconnect (if swap pending)
+- `facaded_handle_face_ready` — OK_SURFACE or reconnect (if swap pending);
+  **seat handles only** (face_handle or pending external) — observers ignored
 - `facaded_handle_face_close` — three-body protocol:
   1. Face sends CLOSE → facaded sets SURFACE_CLOSING
   2. facaded sends LAST_SURFACE to app (asks quit or new surface)
   3. App responds QUIT → CLOSE_ACK to face, or REGISTER → NEW_SURFACE to face
   4. 5s timeout → CLOSE_ACK anyway (prevents zombies)
-- `facaded_handle_face_disconnect` — clear external attach for this handle;
-  check SURFACE_CLOSING (don't respawn), auto-respawn otherwise
+- `facaded_handle_face_disconnect` — clear external attach + observer lists
+  for this handle; check SURFACE_CLOSING (don't respawn), auto-respawn otherwise
 - `facaded_handle_face_sessions` — list sessions + per-surface seat info (0x28)
-- `facaded_handle_face_attach` — TAKE/GIVEN (0x29): arm REPLACE without
-  spawn when external_pending; one seat per surface; OBSERVE → unsupported
-- `facaded_handle_face_release` — (0x2A): only the external seat; clear
-  attach state, REPLACE with **normal spawn** of `prev_face_type`
+- `facaded_handle_face_attach` — TAKE/GIVEN/OBSERVE (0x29):
+  - TAKE/GIVEN: arm REPLACE without spawn when external_pending; one seat
+  - OBSERVE: multi-viewer read-only — add to `observer_handles[]`, optional
+    tree snapshot via `surface_send_tree_to`, **never** REPLACE / external_handle
+- `facaded_handle_face_release` — (0x2A): observer → drop from list only;
+  external seat → clear attach state, REPLACE with **normal spawn** of `prev_face_type`
 - `facaded_attach_timeouts` — pending TAKE hello deadline (facaded_poll)
 
 ### Attach surface fields (facaded.h)
@@ -108,9 +112,12 @@ Commands handled by this module:
 | `external_handle` | FACE client that owns/will own the seat; -1 = none |
 | `external_pending` | TAKE armed, awaiting FACE_HELLO (no spawn) |
 | `attach_deadline` | Pending hello timeout; 0 = none |
+| `observer_handles[]` | Multi-viewer OBSERVE handles (max 8); fan-out only |
+| `observer_count` | Live observer slots in `observer_handles` |
 
 Rules: arm only via `sm_run(REPLACE)`; disconnect ≠ release; crash
-respawns current `face_type`; one in-flight replace → busy.
+respawns current `face_type`; one in-flight replace → busy;
+observers never steal the seat (TAKE removes self from observer list).
 
 ### face_swap.c — Hot reload
 

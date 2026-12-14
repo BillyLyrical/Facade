@@ -7,5 +7,6 @@ Name: facade-face
 Description: Face-facing IPC library for the Facade framework
 Version: 2025
 Cflags: -I${includedir}
+# -lipc: public log.h symbols live in libipc.a (not re-exported by the .so)
 Libs: -L${libdir} -Wl,-rpath,${libdir} -lfacade-face -lipc -lnng -lpthread
-Libs.private: -lnng -lpthread
+Libs.private: -lipc -lnng -lpthread

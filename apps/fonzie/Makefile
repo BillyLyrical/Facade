@@ -1,10 +1,13 @@
 CC = gcc
 CFLAGS = -std=c99 -Wall -Wextra -pedantic -O2 -D_DEFAULT_SOURCE -DFACADE_LOG_FILE -D_POSIX_C_SOURCE=199309L $(shell pkg-config --cflags MagickWand)
-LDFLAGS = -L../../facade/lib -lfacade-bind -L../../facade/src/com -lipc -L$(NNG_DIR)/build -lnng -lpthread -lfontconfig $(shell pkg-config --libs MagickWand)
-LDFLAGS += -Wl,-rpath,$(HOME)/.facade/lib
+
+FACADE_HOME ?= $(HOME)/.facade
+export PKG_CONFIG_PATH := $(FACADE_HOME)/lib/pkgconfig:$(PKG_CONFIG_PATH)
 
 include ../../config.mk
-CFLAGS += -I$(FACADE_SDK_INC)
+CFLAGS  += -I$(FACADE_SDK_INC) $(shell pkg-config --cflags facade-bind)
+LDFLAGS += $(shell pkg-config --libs facade-bind) -lfontconfig $(shell pkg-config --libs MagickWand)
+
 all: fonzie
 
 fonzie: main.c

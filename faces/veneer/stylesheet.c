@@ -2,7 +2,7 @@
 /* veneer — GTK CSS provider + facade-kv Pango fallback */
 
 #include "veneer.h"
-#include "../../facade/src/log.h"
+#include <facade/log.h>
 #include <stdlib.h>
 #include <string.h>
 #include <gtk/gtk.h>

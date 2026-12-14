@@ -5,8 +5,8 @@
 #define FACADE_LOG_FILE
 #include "veneer.h"
 #include "widget.h"
-#include "../../facade/src/log.h"
-#include "../../facade/src/com/sm.h"
+#include <facade/log.h>
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/stat.h>

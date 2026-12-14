@@ -77,7 +77,9 @@ int facade_face_release(facade_face_conn_t *f,
                         uint32_t session_id, uint8_t surface_id,
                         uint8_t *out_surface_id, uint32_t *out_session_id);
 /* Return: >=0 FACE_ATTACH_* status (0=ok); <0 FACADE_FACE_ERR_*.
- * TAKE then facade_face_hello(); RELEASE then disconnect. */
+ * TAKE then facade_face_hello(); RELEASE then disconnect.
+ * OBSERVE: multi-viewer read-only — no hello/ready; wait_for_tree after
+ * attach; facade_face_ready is a no-op while observing. Release = detach. */
 
 /* Event loop */
 int facade_face_poll(facade_face_conn_t *f, int timeout_ms);

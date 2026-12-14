@@ -129,6 +129,10 @@ struct facade_face_client {
 	/* Startup helper — set by on_done during tree parse */
 	int tree_received;
 
+	/* OBSERVE attach in effect: read-only multi-viewer. Suppresses
+	 * facade_face_ready (observers must not complete seat REPLACE). */
+	int observing;
+
 	/* Attach API sync reply (query/attach/release wait helpers).
 	 * attach_expect_cmd is the cmd we are waiting for; 0 = idle.
 	 * attach_reply_cmd is the last attach reply that arrived. */

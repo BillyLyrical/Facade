@@ -4,7 +4,7 @@
 #define _DEFAULT_SOURCE
 #include "widget.h"
 #include "veneer.h"
-#include "../../facade/src/log.h"
+#include <facade/log.h>
 #include <string.h>
 #include <stdlib.h>
 #include <stdio.h>

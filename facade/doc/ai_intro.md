@@ -35,6 +35,7 @@ app → bind library → facaded → face library → face (GTK3/Clay/Raylib)
 | `facade/src/com/plan.md` | IPC transport layer: NNG, QUIC, server/client API |
 | `facade/src/bind/plan.md` | Bind protocol, app→facaded messages |
 | `facade/src/face/plan.md` | Face protocol, face→facaded messages, var bindings |
+| `facade/doc/facade_ctl.md` | Attach API (take/observe/release), facade-ctl CLI |
 | `facade/src/broker/i18n/plan.md` | i18n design: import, pluralization, interpolation, fallback |
 | `facade/spec/plan.md` | Spec pipeline: how to add properties/widgets |
 | `facade/doc/blueprint.md` | Blueprint format, widget catalog, property table, i18n syntax |
@@ -59,11 +60,35 @@ app → bind library → facaded → face library → face (GTK3/Clay/Raylib)
    receives OK_SURFACE with face URI, connects directly to face.
 3. **libfacade-face.so** — face-side library. Connects to facaded, receives
    NEW_SURFACE with widget tree, parses it, fires on_widget/on_prop/on_bind/on_done
-   callbacks.
+   callbacks. Also hosts the attach API: `facade_face_query_sessions` /
+   `facade_face_attach` / `facade_face_release` (opcodes 0x28–0x2A).
 4. **Faces** — veneer (GTK3), rapture (Clay/Raylib), dandy (browser). Render widgets,
    send signals back to apps, receive var updates.
 5. **squiz** — cut-down facaded for single-app dev. Handles full bind protocol
    for one session. No DB, no config.
+
+## Face Attach API (0x28–0x2A)
+
+Control plane on the FACE socket — discover, take the seat, or observe,
+without linking `libfacade-bind`. Full protocol: `facade/doc/facade_ctl.md`.
+
+| Mode | Value | Meaning |
+|------|-------|---------|
+| `TAKE` | 1 | Replace writer; arm REPLACE; no spawn — caller `FACE_HELLO`s |
+| `GIVEN` | 2 | Surface already waiting for this client; hello only |
+| `OBSERVE` | 3 | Multi-viewer read-only: tree/lifecycle fan-out, never steals seat |
+
+- **TAKE / GIVEN** become the seat: `attach` → `hello` → `wait_for_tree` →
+  drive → `release` (REPLACE spawns previous face).
+- **OBSERVE** does not hello/ready. Broker may snapshot `NEW_SURFACE` on
+  attach; subsequent tree emits and HIDE/CLOSE fan out to the observer.
+  `facade_face_ready` is a no-op while observing. Release detaches only.
+  App-direct vars stay seat-only (no live var fan-out to observers yet).
+- **`FACE_SESSIONS`** lists sessions + per-surface seat info; works without
+  being seat. facade-ctl: `sessions`, `take`, `observe`, `release`, `tree`.
+- **One seat per surface.** Observers are a parallel list (max 8). Second
+  TAKE while seated → `busy`. Disconnect ≠ release (crash recovery).
+- Test: `test/observe/test_observe.sh` (needs live facaded + hello).
 
 ## Wire Format
 
@@ -106,13 +131,17 @@ tree. Headers live in a year-versioned symlink farm; pkg-config finds them.
 facade/sdk/2025/include/facade/     # in-repo export tree (symlinks)
   facade-bind.h   # umbrella → bind.h
   facade-face.h   # umbrella → face.h
-  bind.h  face.h  log.h  opcodes.h  wire.h
+  bind.h  face.h  log.h  opcodes.h  reverse_opcodes.h  wire.h
 
 ~/.facade/include/facade/           # installed (cp -L — zero symlinks)
 ~/.facade/lib/pkgconfig/
   facade-bind.pc                    # Version: 2025
   facade-face.pc
 ```
+
+`reverse_opcodes.h` is header-only `widget_name()` / `property_name()` —
+formal widget/prop names for apps and tests (dandy, facade-ctl, blueprint
+tests). Do not roll local name tables.
 
 **Year policy:** 2025 is pre-demo alpha (not frozen). Freeze for 2026 after
 uptake; start 2027 later. See `facade/sdk/plan.md`.
@@ -149,13 +178,18 @@ cd facade/
 make -C src/com          # libipc.a (static, linked into everything)
 make -C src/bind         # libfacade-bind.so
 make -C src/face         # libfacade-face.so
-make -C src/broker       # facaded binary
+make -C src/broker       # facaded binary + libfacade-broker.so
 make -C src/squiz        # squiz binary
 make -C ../faces/veneer   # veneer (GTK3)
 make -C ../faces/rapture  # rapture (Raylib)
 
 # Install C SDK (headers + .pc) into $FACADE_HOME
 make -C bindings/c install
+
+# After face/broker rebuilds: refresh $FACADE_HOME/lib (update.sh does this)
+# facaded rpath prefers ~/.facade/lib over facade/lib — stale .so wins.
+cp facade/lib/libfacade-face.so* facade/lib/libfacade-broker.so* "$FACADE_HOME/lib/"
+systemctl --user restart facaded
 
 # Clean everything
 tools/clean.sh
@@ -174,6 +208,9 @@ tools/test.sh c           # installed-SDK pkg-config smoke test
 tools/test.sh i18n        # i18n tests
 tools/test.sh python      # python bindings
 tools/test.sh go          # go bindings
+
+# Multi-viewer OBSERVE (needs facaded + hello running)
+test/observe/test_observe.sh
 
 # Calculator with squiz (simplest demo)
 cd facade/
@@ -201,6 +238,9 @@ LD_LIBRARY_PATH=facade/lib:facade/lib \
 - **Config `[face]` passthrough** — all key=value pairs become raw stylesheet text
 - **App identity** — computed from `/proc/{pid}/exe` at HELLO time, format `name=hash[0:8]`. Anti-spoofing: facaded trusts the path, not the app's self-reported name
 - **Blueprint resolution** — pipeline: inline text → DB pin → filesystem scan → error. Code in `blueprint/` module, not session.c
+- **Stale `~/.facade/lib/*.so`** — facaded loads broker/face from `$FACADE_HOME/lib` first; after `make -C facade/src/{face,broker}` copy the `.so` there (or `tools/update.sh`) and restart, or OBSERVE/attach changes never load
+- **OBSERVE ≠ seat** — no FACE_HELLO/READY; `facade_face_ready` no-ops while observing; set/signal still require TAKE
+- **Face attach is FACE-only** — never teach bind "attach" (three-body rule)
 
 ## Key Processes in a Working Session
 
@@ -217,6 +257,11 @@ LD_LIBRARY_PATH=facade/lib:facade/lib \
 8. facaded sends OK_SURFACE (face URI) to app
 9. App connects directly to face's app server
 10. App ↔ Face communicate directly — facaded is out of the path
+
+Optional (facade-ctl / agent drive):
+  FACE_SESSIONS → FACE_ATTACH(TAKE|OBSERVE) → [TAKE: FACE_HELLO + tree]
+  → drive or read tree → FACE_RELEASE
+  OBSERVE: tree fan-out only; release does not REPLACE
 ```
 
 ## Spec Pipeline (Adding Properties/Widgets)

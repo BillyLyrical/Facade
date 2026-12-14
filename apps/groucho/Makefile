@@ -1,14 +1,14 @@
 CC      ?= gcc
 CFLAGS  ?= -std=c99 -Wall -Wextra -O2
 
-CFLAGS  += -I../../facade/src -I../../facade/src/bind -I$(NNG_DIR)/include \
-           -DFACADE_LOG_FILE -D_POSIX_C_SOURCE=199309L -D_GNU_SOURCE
-LDFLAGS += -L../../facade/lib -lfacade-bind -L../../facade/src/com -lipc \
-           -L$(NNG_DIR)/build -lnng -lpthread
-LDFLAGS += -Wl,-rpath,$(HOME)/.facade/lib
+FACADE_HOME ?= $(HOME)/.facade
+export PKG_CONFIG_PATH := $(FACADE_HOME)/lib/pkgconfig:$(PKG_CONFIG_PATH)
 
 include ../../config.mk
-CFLAGS += -I$(FACADE_SDK_INC)
+CFLAGS  += -I$(FACADE_SDK_INC) $(shell pkg-config --cflags facade-bind) \
+           -DFACADE_LOG_FILE -D_POSIX_C_SOURCE=199309L -D_GNU_SOURCE
+LDFLAGS += $(shell pkg-config --libs facade-bind)
+
 .PHONY: all clean
 
 all: groucho

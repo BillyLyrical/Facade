@@ -106,7 +106,7 @@
 /* CMD_FACE_ATTACH mode (payload u8) */
 #define FACE_ATTACH_TAKE       1
 #define FACE_ATTACH_GIVEN      2
-#define FACE_ATTACH_OBSERVE    3   /* reserved: multi-viewer (v1.5) */
+#define FACE_ATTACH_OBSERVE    3   /* multi-viewer: read-only fan-out, no seat */
 
 /* CMD_FACE_ATTACH / CMD_FACE_RELEASE reply status (payload u8) */
 #define FACE_ATTACH_OK         0
