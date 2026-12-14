@@ -71,7 +71,7 @@ int facade_face_close(facade_face_conn_t *f, uint16_t surface_id);
 
 Discover / take / release on the FACE socket — no bind link, no admin.
 Works before `facade_face_hello()` when taking. See
-`facade/todo/facade_ctl.md` and opcodes 0x28–0x2A in `wire.h`.
+`facade/doc/facade_ctl.md` and opcodes 0x28–0x2A in `wire.h`.
 
 ```c
 int facade_face_query_sessions(facade_face_conn_t *f, facade_face_sessions_t *out);

@@ -3,6 +3,7 @@
 set -e
 
 REPO="${REPO:-$(cd "$(dirname "$0")/.." && pwd)}"
+FACES_EXT="${FACES_EXT:-$REPO/../faces}"
 cd "$REPO"
 
 echo "cleaning build artifacts..."
@@ -13,8 +14,8 @@ make -C facade/src/broker clean 2>/dev/null >/dev/null
 make -C facade/src/squiz clean 2>/dev/null >/dev/null
 make -C facade/src/polyglot clean 2>/dev/null >/dev/null
 make -C faces/veneer clean 2>/dev/null >/dev/null
-make -C faces/rapture clean 2>/dev/null >/dev/null
-make -C faces/cockpit clean 2>/dev/null >/dev/null
+[ -d "$FACES_EXT/rapture" ] && make -C "$FACES_EXT/rapture" clean 2>/dev/null >/dev/null || true
+[ -d "$FACES_EXT/cockpit" ] && make -C "$FACES_EXT/cockpit" clean 2>/dev/null >/dev/null || true
 make -C faces/dandy clean 2>/dev/null >/dev/null
 make -C apps/groucho clean 2>/dev/null >/dev/null
 

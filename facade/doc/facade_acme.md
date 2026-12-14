@@ -1,7 +1,8 @@
 # facade-acme — LLM-puppetable Blueprint host
 
-> Status: Design (v0.9 scope frozen pending implementation)
-> Date: 2026-08-11
+> Status: **Implemented** (`apps/facade-acme/`, commit `6ed82a8`)  
+>   Scope lives here; agent usage: `../../apps/facade-acme/ai-acme-advice.md`
+> Date: 2026-08-11 (moved `todo/` → `doc/` after implementation)
 > Builds on: blueprint format, hot reload, capture, face stickiness
 > Sibling: `facade_ctl.md` (inspector/driver — different seat)
 > Enables: on-the-fly human UIs, agent-driven GUI tests, widget lab
@@ -119,7 +120,7 @@ ComboBox, Link, Image, FilePicker, Dialog, Separator, Var, …).
 density (forms, toolbars, multi-window) — feed gaps back into specs,
 do not fork a private widget dialect.
 
-## Implementation sketch (when approved)
+## Implementation (done)
 
 | Piece | Approach |
 |-------|----------|
@@ -139,12 +140,14 @@ do not fork a private widget dialect.
 
 ## Success criteria (v0.9)
 
-- [ ] `load` a blueprint string → human sees windows on chosen Face
-- [ ] `reload` a different bp → hot reload, same session
-- [ ] `set` / `state` round-trip; `signals` records a human click
-- [ ] `screenshot` writes a PNG via existing capture
-- [ ] Multi-window bp (two `Window[]`) works on rapture and veneer
-- [ ] No admin, no face auto-switch, no HTML path
+- [x] `load` a blueprint string → human sees windows on chosen Face
+- [x] `reload` a different bp → hot reload, same session
+- [x] `set` / `state` round-trip; `signals` records a human click
+- [ ] `screenshot` writes a PNG via existing capture  
+  (headless / capture path may still be incomplete — verify before closing)
+- [ ] Multi-window bp (two `Window[]`) works on rapture and veneer  
+  (rapture multi-window still open elsewhere)
+- [x] No admin, no face auto-switch, no HTML path
 
 ## Open decisions
 

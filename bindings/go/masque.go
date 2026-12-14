@@ -1,10 +1,10 @@
 package facade
 
 /*
-#cgo CFLAGS: -I../../facade/src/bind -I../../facade/src/com
+#cgo CFLAGS: -I../../facade/sdk/2025/include -I../../facade/src/bind -I../../facade/src/com
 #cgo LDFLAGS: -L../../facade/lib -lfacade-bind -lnng
 #include "bind.h"
-#include "wire.h"
+#include <facade/wire.h>
 #include <stdlib.h>
 
 extern void c_signal_trampoline(facade_bind_t *b, const char *name,

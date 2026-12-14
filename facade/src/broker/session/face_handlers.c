@@ -56,7 +56,7 @@ static facade_surface_t *attach_resolve_surface(facade_session_t *s,
 /* External seat died without FACE_RELEASE: drop attach state. If TAKE was
  * still pending (no FACE_HELLO), re-fire REPLACE so begin_replace takes
  * the spawn path (current face_type). Disconnect ≠ release — never restore
- * prev_face_type here (HANDOFF: crash respawns current face_type). */
+ * prev_face_type here (crash respawns current face_type, not prev). */
 static void attach_drop_external(facade_surface_t *surf, int handle)
 {
 	if (surf->external_handle != handle) return;

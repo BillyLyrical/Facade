@@ -13,6 +13,7 @@ LIB     = $(LIB_DIR)/libfacade-bind.so.2025
 SONAME  = libfacade-bind.so.2025
 
 include ../../../config.mk
+CFLAGS += -I$(FACADE_SDK_INC)
 .PHONY: all clean
 
 all: $(LIB) $(LIB_DIR)/libfacade-bind.so

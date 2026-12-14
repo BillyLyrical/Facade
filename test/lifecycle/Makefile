@@ -2,6 +2,7 @@ CC      ?= gcc
 CFLAGS  ?= -std=c99 -Wall -Wextra -O2 -D_POSIX_C_SOURCE=200809L
 
 include ../../config.mk
+CFLAGS += -I$(FACADE_SDK_INC)
 
 CFLAGS  += -I../../facade/src -I$(NNG_DIR)/include \
            -DFACADE_LOG_FILE -DFACADE_LOG_TESTING

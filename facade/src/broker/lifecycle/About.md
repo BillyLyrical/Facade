@@ -1,8 +1,8 @@
 # lifecycle/ — surface lifecycle map (as-is)
 
 **Phase 0 ground truth.** This file describes how close, reload, face-swap, and
-crash paths work in Facade. Target design and status live in `HANDOFF.md`
-and `facade/doc/states.md`.
+crash paths work in Facade. Target design and status live in
+`facade/doc/states.md`.
 
 When code and this file disagree, **the code is wrong or this file is stale** —
 fix one of them in the same change. The `SM:` transition logs are the runtime
@@ -297,7 +297,7 @@ cache to the new face connection. Facaded does **not** own vars.
 7. **CLOSING + REGISTER** is underspecified (new surface vs reuse).
 8. **Timers hardcoded**; logs disagree with values.
 
-These are the invariants Phase 1+ must establish (see `HANDOFF.md`).
+These are the invariants Phase 1+ must establish (see `facade/doc/states.md`).
 
 ---
 

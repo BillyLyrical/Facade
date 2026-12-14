@@ -27,4 +27,14 @@ RAYLIB_DIR ?= $(firstword \
 	$(wildcard $(FACADE_ROOT)/../raylib) \
 	$(wildcard $(HOME)/dev/raylib))
 
+# Public C SDK (year-versioned symlink tree). Headers use #include <facade/…>.
+# Export only — do NOT touch CFLAGS here: several Makefiles do
+# `include config.mk` before `CFLAGS ?= … -fPIC`, and an early
+# `CFLAGS +=` would materialize CFLAGS and skip their defaults.
+# Consumers add `-I$(FACADE_SDK_INC)` after their own CFLAGS setup.
+# Year epoch matches widget spec / SONAMEs — see facade/spec/plan.md.
+FACADE_SDK_YEAR ?= 2025
+FACADE_SDK_INC := $(FACADE_ROOT)/facade/sdk/$(FACADE_SDK_YEAR)/include
+
 export NNG_DIR NNG_INC NNG_LIB PICOQUIC_DIR CLAY_DIR RAYLIB_DIR
+export FACADE_SDK_YEAR FACADE_SDK_INC

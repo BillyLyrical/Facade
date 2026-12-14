@@ -1,6 +1,4 @@
 *.o
 dandy/dandy
-rapture/rapture
-cockpit/cockpit
 veneer/veneer
 facade-ctl/facade-ctl

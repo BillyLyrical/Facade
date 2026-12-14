@@ -5,7 +5,7 @@ COM_DIR  = ../../facade/src/com
 LIB_DIR  = ../../facade/lib
 
 CFLAGS  = -std=c99 -Wall -O2 -fPIC \
-          -I$(BIND_DIR) -I$(COM_DIR) \
+          -I$(FACADE_SDK_INC) -I$(BIND_DIR) -I$(COM_DIR) \
           $(shell $(PERL) -MExtUtils::Embed -e 'ccflags') \
           -I$(shell $(PERL) -MConfig -e 'print $$Config{archlib}')/CORE
 

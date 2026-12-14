@@ -1,7 +1,7 @@
 # ai-acme-advice — Using facade-acme as an agent
 
 > Practical notes from driving `facade-acme` against a live facaded + veneer.
-> Companion: `../../facade/todo/facade_acme.md` (product scope).
+> Companion: `../../facade/doc/facade_acme.md` (product scope).
 
 ## What it is
 

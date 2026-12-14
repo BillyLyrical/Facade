@@ -5,6 +5,8 @@ set -e
 REPO="${REPO:-$(cd "$(dirname "$0")/.." && pwd)}"
 FACADE_HOME="${FACADE_HOME:-$HOME/.facade}"
 BIN_DIR="$HOME/bin"
+# Third-party faces live outside the facade tree (sibling faces/)
+FACES_EXT="${FACES_EXT:-$REPO/../faces}"
 
 echo "=== facade update ==="
 
@@ -54,13 +56,17 @@ make -C faces/veneer clean 2>/dev/null >/dev/null
 make -C faces/veneer >/dev/null 2>&1 || { echo "BUILD FAILED: faces/veneer" >&2; exit 1; } 
 echo "  veneer"
 
-make -C faces/rapture clean 2>/dev/null >/dev/null
-make -C faces/rapture >/dev/null 2>&1 || { echo "BUILD FAILED: faces/rapture" >&2; exit 1; }
-echo "  rapture"
+if [ -d "$FACES_EXT/rapture" ]; then
+    make -C "$FACES_EXT/rapture" clean 2>/dev/null >/dev/null
+    make -C "$FACES_EXT/rapture" >/dev/null 2>&1 || { echo "BUILD FAILED: $FACES_EXT/rapture" >&2; exit 1; }
+    echo "  rapture"
+fi
 
-make -C faces/cockpit clean 2>/dev/null >/dev/null
-make -C faces/cockpit >/dev/null 2>&1 || { echo "BUILD FAILED: faces/cockpit" >&2; exit 1; }
-echo "  cockpit"
+if [ -d "$FACES_EXT/cockpit" ]; then
+    make -C "$FACES_EXT/cockpit" clean 2>/dev/null >/dev/null
+    make -C "$FACES_EXT/cockpit" >/dev/null 2>&1 || { echo "BUILD FAILED: $FACES_EXT/cockpit" >&2; exit 1; }
+    echo "  cockpit"
+fi
 
 make -C faces/dandy clean 2>/dev/null >/dev/null
 make -C faces/dandy >/dev/null 2>&1 || { echo "BUILD FAILED: faces/dandy" >&2; exit 1; }
@@ -100,6 +106,11 @@ cp facade/lib/libfacade-broker.so* "$FACADE_HOME/lib/"
 cp facade/lib/libnng.so* "$FACADE_HOME/lib/"
 echo "  libs -> $FACADE_HOME/lib/"
 
+# --- install C SDK (headers + pkg-config for third-party faces) ---
+if make -C bindings/c install PREFIX="$FACADE_HOME" >/dev/null 2>&1; then
+    echo "  C SDK -> $FACADE_HOME/{include,lib/pkgconfig}"
+fi
+
 # --- install binaries ---
 echo "installing binaries..."
 mkdir -p "$BIN_DIR"
@@ -107,8 +118,8 @@ cp facade/src/broker/facaded      "$BIN_DIR/"
 cp facade/src/squiz/squiz        "$BIN_DIR/"
 cp facade/src/polyglot/polyglot  "$BIN_DIR/"
 cp faces/veneer/veneer         "$BIN_DIR/"
-cp faces/rapture/rapture       "$BIN_DIR/"
-cp faces/cockpit/cockpit       "$BIN_DIR/"
+[ -f "$FACES_EXT/rapture/rapture" ] && cp "$FACES_EXT/rapture/rapture" "$BIN_DIR/" || true
+[ -f "$FACES_EXT/cockpit/cockpit" ] && cp "$FACES_EXT/cockpit/cockpit" "$BIN_DIR/" || true
 if [ -f faces/facade-ctl/facade-ctl ]; then
     cp faces/facade-ctl/facade-ctl "$BIN_DIR/"
 fi

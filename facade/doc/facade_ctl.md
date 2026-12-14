@@ -1,11 +1,13 @@
 # facade-ctl — Session inspector & controller
 
-> Status: Attach API + libfacade-face helpers + **ctl binary** implemented
->   (`faces/facade-ctl/`); attach integration tests still open
-> Date: 2026-08-11 (attach API section added after facaded.md review)
+> Status: **Implemented + live success criteria passed** (2026-12-14)
+>   Attach API (`wire.h` 0x28–0x2A) + libfacade-face helpers + binary
+>   `faces/facade-ctl/` → `~/bin/facade-ctl`. Suite attach tests still open.
+> Date: 2026-08-11 (moved `todo/` → `doc/` after v0.9 live run)
 > Builds on: session face stickiness, capture path, admin allowlist, face SM
 > Sibling: `facade_acme.md` (LLM-built UIs — different seat)
 > Enables: headless GUI tests, LLM app driving, later a11y tree dumps, multi-viewer
+> Related: `quic.md`, `../todo/proxy.md`, `../todo/dexterity.md` (remote / multi-peer)
 
 ## The idea
 
@@ -238,8 +240,9 @@ Observe-only `tree` without take waits on multi-viewer (`ATTACH_OBSERVE`).
 2. [x] Broker: face_handlers dispatch + external-attach arm in replace path  
 3. [x] `libfacade-face`: send/reply parse + public helpers  
 4. [x] `faces/facade-ctl/`: CLI + tree dump + take/release  
-5. [ ] Tests: take countdown → set/signal → release → veneer back  
+5. [x] Live: take countdown → set/signal → release → veneer back  
    (`test/lifecycle` still 20/20 after broker attach)
+6. [ ] Automated suite tests (5 cases below) in `test/`
 
 ### Non-goals of B (this draft)
 
@@ -252,7 +255,7 @@ Observe-only `tree` without take waits on multi-viewer (`ATTACH_OBSERVE`).
 
 Past bind/broker/face shutdown races were fixed by one surface SM, one
 teardown funnel (`lifecycle/teardown.c` + `surface_sm.c`), reasons on the
-wire, and **swap ≠ crash** (`HANDOFF.md`). ATTACH/RELEASE must not grow a
+wire, and **swap ≠ crash** (`lifecycle/About.md`). ATTACH/RELEASE must not grow a
 second lifecycle.
 
 | Rule | Meaning |
@@ -261,7 +264,7 @@ second lifecycle.
 | **App/bind never see new opcodes** | Bind still only gets `OK_SURFACE` / closed / vars — same as `CMD_SWITCH_FACE` today. |
 | **External seat = normal face path** | After arm: existing `FACE_HELLO` → `NEW_SURFACE` → `FACE_READY` → app `OK_SURFACE`. No parallel ready/close rules for ctl. |
 | **Disconnect ≠ release** | Clean hand-back is explicit `FACE_RELEASE`. Socket drop is `FACE_DISCONNECT` (crash recovery). Order: reply RELEASE → face gets HIDE/GONE → ctl disconnects. |
-| **Crash respawns current `face_type`** | After TAKE that is `facade-ctl`. Only RELEASE restores `prev_face`. Never use `switch_face_type` for crash (`HANDOFF.md`). |
+| **Crash respawns current `face_type`** | After TAKE that is `facade-ctl`. Only RELEASE restores `prev_face`. Never use `switch_face_type` for crash (`lifecycle/About.md`). |
 | **One in-flight replace per surface** | Second ATTACH/RELEASE while pending → status busy. Pending external hello times out into existing `FACE_DISCONNECT` recovery (same class as `on_die` during spawn). |
 | **No bind-side attach state** | Teaching bind “attach” recreates three-body confusion. Forbidden. |
 | **External `face_pid`** | Prefer UDS peer pid on FACE connect; never `SIGTERM` pid 0. `ref_count` / one entry per face type unchanged. |
@@ -279,7 +282,7 @@ second lifecycle.
 v0.9 is **local only** (`unix://` to facaded). Same wire protocol as
 any peer — later `--connect quic://…` is a URI change, not a rewrite.
 faceded remains the routing/auth daemon for peers; ctl is a normal peer,
-not a special daemon. QUIC is desired but parked (`proxy.md`).
+not a special daemon. QUIC is desired but parked (`../todo/proxy.md`).
 
 ## v0.9 scope (C, libfacade-face + control channel)
 
@@ -338,11 +341,26 @@ standard client. Keep ctl’s CLI transport-agnostic (URI in, protocol out).
    with corr_id on expanded header (deferred).
 5. External TAKE: one pending external attach per surface (queue/deny concurrent).
 
-## Success criteria (v0.9)
+## Success criteria (v0.9) — live run 2026-12-14
 
-- [ ] List sessions via `FACE_SESSIONS` and print a readable tree after take
-- [ ] Own/given session: set var + fire signal; app logic reacts
-- [ ] `take` + `release` restore previous face without app restart
+- [x] List sessions via `FACE_SESSIONS` and print a readable tree after take
+- [x] Own/given session: set var + fire signal; app logic reacts  
+  (`start` → Counting, `stop` → Paused, `set count` reflected)
+- [x] `take` + `release` restore previous face without app restart  
+  (app pid unchanged; veneer respawned; transient multi-veneer is  
+  existing `kill_deadline +20s` replace policy)
 - [x] Refuses set/signal when not seat (no attach / after release)
 - [x] No bind link, no admin flag in default help path
-- [ ] Works against countdown + veneer/rapture without code changes to those apps
+- [x] Works against countdown + veneer without code changes to those apps
+
+Also verified live: concurrent second `take` → `busy`; same-process double  
+`take` → `already seated`.
+
+**Known UX of TAKE (by design):** while ctl holds the seat the window is  
+**down** (headless face). Each `take`/`release` is a full FACE_SWAP  
+(hide → ctl → spawn prev). Batch drive under one seat to minimize blinks.
+
+**Future (not v0.9):** keep the visible window as **observer** while ctl  
+holds a **write-only** wheel — same role split as multi-viewer / remote  
+agent drive (`quic.md`, `../todo/proxy.md`, `../todo/dexterity.md`).  
+OBSERVE mode remains reserved until multi-viewer (v1.5).

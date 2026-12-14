@@ -4,6 +4,7 @@ LDFLAGS = -L../../facade/lib -lfacade-bind -L../../facade/src/com -lipc -L$(NNG_
 LDFLAGS += -Wl,-rpath,$(HOME)/.facade/lib
 
 include ../../config.mk
+CFLAGS += -I$(FACADE_SDK_INC)
 all: facade-acme
 
 facade-acme: facade-acme.c

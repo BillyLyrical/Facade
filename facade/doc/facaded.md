@@ -166,7 +166,7 @@ another `OK_SURFACE` with the new face URI and reconnects (var cache replays).
 **Attach API (option B, implemented):** face-socket discover / take /
 release — `FACE_SESSIONS` 0x28, `FACE_ATTACH` 0x29, `FACE_RELEASE` 0x2A.
 Arms the same REPLACE path (no spawn on TAKE until FACE_HELLO). Draft
-history and ctl mapping: `facade/todo/facade_ctl.md`. Not bind admin.
+history and ctl mapping: `facade/doc/facade_ctl.md`. Not bind admin.
 
 **FACE_HELLO is accepted only** when a surface is `WAITING_FACE` or
 `REPLACING`. Becoming the seat is spawn (facaded) or that state machine —
@@ -218,7 +218,7 @@ Rules that keep the three bodies from stepping on each other:
 7. **Timers on poll timeout** — `close_deadline` / `kill_deadline` run even when no socket events (previously zombies waited forever).
 8. **Stale face entry zeroed before respawn** — avoids infinite `FACE_DISCONNECT` → spawn → zero → respawn loops.
 
-Detail and test matrix: `HANDOFF.md`, `lifecycle/About.md`, `states.md`.
+Detail and test matrix: `lifecycle/About.md`, `states.md`.
 Integration: `test/lifecycle/` (20/20).
 
 ### Attach API (implemented) must not reopen this
@@ -242,7 +242,7 @@ External face clients (`FACE_SESSIONS` / `FACE_ATTACH` / `FACE_RELEASE`,
 - facaded shutdown SIGTERMs live faces
 - **Attach API (option B):** external face clients discover sessions and
   `take` / `release` without bind — `FACE_SESSIONS` / `FACE_ATTACH` /
-  `FACE_RELEASE` (0x28–0x2A); see `facade/todo/facade_ctl.md`
+  `FACE_RELEASE` (0x28–0x2A); see `facade/doc/facade_ctl.md`
 
 ## Blueprint Pipeline
 
