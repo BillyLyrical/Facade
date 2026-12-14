@@ -172,9 +172,14 @@ typedef struct {
     uint32_t   session_id; /* Topology A pair with surface_id */
     uint16_t   surface_id;
     int        tree_built;
+    /* Last broadcast tree JSON — replayed to WS clients that connect after
+     * on_done (browser opens later than the face handoff). */
+    char      *last_json;
+    size_t     last_json_len;
 } HtmlTree;
 
 static void html_tree_init(HtmlTree *t) {
+    free(t->last_json);
     memset(t, 0, sizeof(*t));
 }
 
@@ -279,14 +284,15 @@ typedef struct {
 static WsClient ws_clients[MAX_WS_CLIENTS];
 static int      ws_count = 0;
 
-static void ws_add(int fd) {
-    if (ws_count >= MAX_WS_CLIENTS) { close(fd); return; }
+static int ws_add(int fd) {
+    if (ws_count >= MAX_WS_CLIENTS) { close(fd); return -1; }
     WsClient *c = &ws_clients[ws_count++];
     c->fd = fd;
-    c->upgraded = 0;
+    c->upgraded = 1; /* handshake already done by caller */
     c->buf_len = 0;
     int flag = 1;
     setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &flag, sizeof(flag));
+    return 0;
 }
 
 static void ws_remove(int fd) {
@@ -334,6 +340,12 @@ static void ws_broadcast(const char *data, size_t len) {
         if (ws_clients[i].upgraded && ws_send_frame(ws_clients[i].fd, data, len) < 0)
             ws_remove(ws_clients[i].fd);
     }
+}
+
+/* Replay cached tree to a just-upgraded client (late join). */
+static void ws_send_cached_tree(int fd, const HtmlTree *t) {
+    if (t && t->last_json && t->last_json_len > 0)
+        ws_send_frame(fd, t->last_json, t->last_json_len);
 }
 
 /* ── websocket frame receive ──────────────────────────────────── */
@@ -562,8 +574,11 @@ static void http_handle_request(int fd) {
 
     if (strstr(buf, "Upgrade: websocket") || strstr(buf, "upgrade: websocket")) {
         if (ws_handshake(fd, buf) == 0) {
-            ws_add(fd);
-            log_info("dandy: websocket client connected");
+            if (ws_add(fd) == 0) {
+                /* Late join: on_done often fires before the browser connects. */
+                ws_send_cached_tree(fd, &g_tree);
+                log_info("dandy: websocket client connected (tree_built=%d)", g_tree.tree_built);
+            }
             return;
         }
         close(fd);
@@ -589,8 +604,11 @@ static void http_handle_request(int fd) {
 
 static void on_widget(uint16_t session_id, uint16_t sid, int32_t widget_type, uint32_t node_id,
                       uint8_t child_count, const uint32_t *child_ids, void *ud) {
-    (void)sid;
     HtmlTree *t = ud;
+    /* Capture pair early — client signals can only arrive after on_done,
+     * but keep it here so rebuilds (on_close → on_widget) stay correct. */
+    t->session_id = session_id;
+    t->surface_id = sid;
     HtmlWidget *e = html_tree_find(t, node_id);
     if (e) {
         e->child_count = child_count;
@@ -635,26 +653,46 @@ static void on_prop(uint16_t session_id, uint16_t sid, uint32_t node_id, int32_t
 }
 
 static void on_done(uint16_t session_id, uint16_t sid, void *ud) {
-    (void)sid;
     HtmlTree *t = ud;
 
-    log_info("dandy: on_done: %d widgets, root_id=%u", t->count, t->root_id);
+    /* Topology A pair for outbound signal/var — unset here means 0/0 on the
+     * wire and the app never sees the message (Quit "does nothing"). */
+    t->session_id = session_id;
+    t->surface_id = sid;
+
+    log_info("dandy: on_done: %d widgets, root_id=%u s%u/%u",
+             t->count, t->root_id, session_id, sid);
 
     char *json;
     size_t json_len;
     build_tree_json(t, &json, &json_len);
+
+    /* Keep for late WS joiners; free previous snapshot. */
+    free(t->last_json);
+    t->last_json = json;
+    t->last_json_len = json_len;
+
     ws_broadcast(json, json_len);
-    free(json);
 
     t->tree_built = 1;
+
+    /* Complete handoff — without this the app never gets surface_id,
+     * so vars (label text) are never pushed and FACE_SIGNAL has no app. */
+    if (g_face)
+        facade_face_ready(g_face, session_id, sid);
 }
 
 static void on_var(uint16_t session_id, uint16_t sid, uint32_t node_id, int32_t pkey,
                    uint8_t type, const void *val, uint16_t val_len, void *ud) {
-    (void)sid; (void)val_len; (void)ud;
+    (void)val_len;
+    HtmlTree *t = ud;
+    t->session_id = session_id;
+    t->surface_id = sid;
 
     const char *pname = prop_name(pkey);
     if (!pname) return;
+
+    log_info("dandy: var node=%u key=%s type=%u", node_id, pname, type);
 
     size_t cap = 512;
     size_t len = 0;
@@ -751,6 +789,11 @@ static void open_browser(int port) {
     char url[64];
     snprintf(url, sizeof(url), "http://localhost:%d", port);
 
+    /* --no-browser / DANDY_NO_BROWSER: tests and relaunches shouldn't stack
+     * tabs (each tab is another JS client holding a WebSocket). */
+    const char *no_b = getenv("DANDY_NO_BROWSER");
+    if (no_b && no_b[0] && no_b[0] != '0') return;
+
     const char *browser = getenv("BROWSER");
     if (!browser) browser = "xdg-open";
 
@@ -775,7 +818,7 @@ int main(int argc, char **argv) {
 
     const char *facaded_uri = NULL;
     uint32_t session_id = 0;
-    int port = 8080;
+    int port = 0; /* 0 = derive from session after parse */
     int no_browser = 0;
 
     for (int i = 1; i < argc; i++) {
@@ -793,6 +836,12 @@ int main(int argc, char **argv) {
         fprintf(stderr, "usage: dandy --facaded-socket <uri> --session-id <id> [--port <port>] [--no-browser]\n");
         return 1;
     }
+
+    /* One origin per session/app: shared 8080 made every face clobber the
+     * others' port, and one localStorage lock blocked every other tab.
+     * session 1 → 8080, session 2 → 8081, … */
+    if (port <= 0)
+        port = 8079 + (int)session_id;
 
     /* libipc is built with FACADE_LOG_FILE, so log lines go to facade_log_fp —
      * which stays NULL without log_init and silently drops every message.
@@ -897,18 +946,45 @@ int main(int argc, char **argv) {
 
     log_info("dandy: HTTP server on port %d", port);
 
-    /* Auto-open browser */
-    if (!no_browser) open_browser(port);
+    /* Auto-open only if no viewer already attached. Restarting the same
+     * session must reuse the open tab (it reconnects); a new tab is for a
+     * new instance (different session → different port/origin). */
+    if (!no_browser) {
+        int waited_ms = 0;
+        while (waited_ms < 1200 && ws_count == 0) {
+            struct pollfd pfd = { .fd = listen_fd, .events = POLLIN };
+            if (poll(&pfd, 1, 50) > 0) {
+                int cfd = accept(listen_fd, NULL, NULL);
+                if (cfd >= 0) http_handle_request(cfd);
+            }
+            facade_face_drain(g_face);
+            waited_ms += 50;
+        }
+        if (ws_count == 0)
+            open_browser(port);
+        else
+            log_info("dandy: viewer already attached — skip auto-open");
+    }
 
     /* ── main event loop ── */
     int running = 1;
     while (running) {
-        struct pollfd fds[2 + 1 + MAX_WS_CLIENTS];
+        struct pollfd fds[3 + MAX_WS_CLIENTS];
         int nfds = 0;
 
-        fds[nfds].fd = facade_face_fd(g_face);
+        int face_fd = facade_face_fd(g_face);
+        fds[nfds].fd = face_fd;
         fds[nfds].events = POLLIN;
         nfds++;
+
+        /* App channel: hello connects here and sends signals/vars.
+         * Without this fd, drain never runs and app_count stays 0. */
+        int app_fd = facade_face_app_fd(g_face);
+        if (app_fd >= 0) {
+            fds[nfds].fd = app_fd;
+            fds[nfds].events = POLLIN;
+            nfds++;
+        }
 
         fds[nfds].fd = listen_fd;
         fds[nfds].events = POLLIN;
@@ -923,12 +999,16 @@ int main(int argc, char **argv) {
         int ret = poll(fds, (nfds_t)nfds, 100);
         if (ret < 0) break;
 
+        /* Always drain: app accepts/vars can arrive with no broker traffic,
+         * and drain_data's poll(0) is cheap when nothing is pending. */
+        facade_face_drain(g_face);
+
         for (int i = 0; i < nfds; i++) {
             if (!(fds[i].revents & (POLLIN | POLLHUP | POLLERR))) continue;
             int fd = fds[i].fd;
 
-            if (fd == facade_face_fd(g_face)) {
-                facade_face_drain(g_face);
+            if (fd == face_fd || fd == app_fd) {
+                /* drained above */
             } else if (fd == listen_fd) {
                 int cfd = accept(listen_fd, NULL, NULL);
                 if (cfd >= 0) http_handle_request(cfd);

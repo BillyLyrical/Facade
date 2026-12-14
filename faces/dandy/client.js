@@ -8,16 +8,104 @@
     var app = document.getElementById("app");
     var status = document.getElementById("status");
 
+    /* Lock is per-origin (host:port). Each dandy session gets its own port,
+     * so apps never share a lock; within one app, only one tab drives WS. */
+    var LOCK_KEY = "dandy_viewer_lock";
+    var LOCK_TTL_MS = 15000;
+    var is_primary = false;
+    var lock_timer = null;
+
+    /* Make stacked tabs obvious: which port/session is this? */
+    if (status)
+        status.textContent = "connecting : " + (location.port || "80") + "…";
+
+    function lock_held_by_other() {
+        try {
+            var raw = localStorage.getItem(LOCK_KEY);
+            if (!raw) return false;
+            var rec = JSON.parse(raw);
+            if (!rec || !rec.id) return false;
+            if (rec.id === sessionStorage.dandy_tab_id) return false;
+            return (Date.now() - (rec.t || 0)) < LOCK_TTL_MS;
+        } catch (e) { return false; }
+    }
+
+    function acquire_lock() {
+        try {
+            if (!sessionStorage.dandy_tab_id)
+                sessionStorage.dandy_tab_id = String(Math.random());
+            localStorage.setItem(LOCK_KEY, JSON.stringify({
+                id: sessionStorage.dandy_tab_id,
+                t: Date.now()
+            }));
+            is_primary = true;
+            if (lock_timer) clearInterval(lock_timer);
+            lock_timer = setInterval(function() {
+                try {
+                    localStorage.setItem(LOCK_KEY, JSON.stringify({
+                        id: sessionStorage.dandy_tab_id,
+                        t: Date.now()
+                    }));
+                } catch (e) {}
+            }, 5000);
+            return true;
+        } catch (e) { return true; /* private mode: no lock */ }
+    }
+
+    function release_lock() {
+        if (lock_timer) { clearInterval(lock_timer); lock_timer = null; }
+        try {
+            var raw = localStorage.getItem(LOCK_KEY);
+            if (raw && JSON.parse(raw).id === sessionStorage.dandy_tab_id)
+                localStorage.removeItem(LOCK_KEY);
+        } catch (e) {}
+        is_primary = false;
+    }
+
+    function show_secondary() {
+        status.textContent = "open in another tab (:" +
+            (location.port || "80") + ") — close it or this one";
+        status.className = "error";
+        if (app) app.innerHTML = "";
+    }
+
+    window.addEventListener("storage", function(ev) {
+        if (ev.key !== LOCK_KEY) return;
+        if (is_primary && lock_held_by_other()) {
+            /* stolen (rare): drop our WS so only one client drives signals */
+            release_lock();
+            if (ws) { ws.onclose = null; try { ws.close(); } catch (e) {} ws = null; }
+            show_secondary();
+        } else if (!is_primary && !lock_held_by_other()) {
+            /* primary went away — take over */
+            start_viewer();
+        }
+    });
+
+    window.addEventListener("beforeunload", release_lock);
+
+    function start_viewer() {
+        /* First live tab wins. Auto-open is skipped server-side when a
+         * viewer is already attached, so a second tab here is intentional
+         * (user opened it) — it stays secondary instead of clobbering. */
+        if (lock_held_by_other()) { show_secondary(); return; }
+        if (!acquire_lock()) { show_secondary(); return; }
+        ws_connect();
+    }
+
     function ws_connect() {
+        if (!is_primary) return;
         var proto = location.protocol === "https:" ? "wss:" : "ws:";
         ws = new WebSocket(proto + "//" + location.host + "/ws");
 
         ws.onopen = function() {
+            if (!is_primary) { try { ws.close(); } catch (e) {} return; }
             status.textContent = "connected";
             status.className = "connected";
         };
 
         ws.onclose = function() {
+            if (!is_primary) return;
             status.textContent = "disconnected — reconnecting…";
             status.className = "error";
             setTimeout(ws_connect, 2000);
@@ -28,6 +116,7 @@
         };
 
         ws.onmessage = function(ev) {
+            if (!is_primary) return;
             var msg;
             try { msg = JSON.parse(ev.data); } catch(e) { return; }
             if (msg.type === "tree") render_tree(msg);
@@ -438,7 +527,8 @@
         app.innerHTML = "";
         widgets = {};
 
-        if (!tree.widgets || !tree.root) return;
+        /* root can be 0 (App node) — don't treat it as missing */
+        if (!tree.widgets || tree.root === undefined || tree.root === null) return;
 
         var byId = {};
         for (var i = 0; i < tree.widgets.length; i++) {
@@ -595,5 +685,5 @@
 
     /* ── start ── */
 
-    ws_connect();
+    start_viewer();
 })();

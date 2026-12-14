@@ -707,8 +707,7 @@ int facade_face_accept_app(facade_face_conn_t *f) {
 
 int facade_face_app_fd(facade_face_conn_t *f) {
 	if (!f || !f->app_srv) return -1;
-	/* TODO: map idx to client handle, return fd */
-	return -1;
+	return ipc_server_get_event_fd(f->app_srv);
 }
 
 /* --- Event loop --- */
