@@ -43,14 +43,20 @@ char *i18n_interpolate(const char *template_str,
 
 /* Import all i18n sources for an app.
  * Reads from:
- *   1. apps/{identity}/i18n/app.i18n        (override_level=0)
- *   2. apps/{identity}/i18n/my_very_own.i18n (override_level=2)
- *   3. global_i18n_dir/my_very_own.i18n      (override_level=1)
+ *   1. apps/{identity}/i18n/{lang}.i18n     (override_level=0) — language
+ *      from filename (en.i18n, fr.i18n, …). app.i18n is ignored.
+ *   2. apps/{identity}/i18n/my_very_own.i18n (override_level=2) — stored
+ *      under target_lang (not "my_very_own").
+ *   3. {facade_home}/my_very_own.i18n        (override_level=1) — same;
+ *      facade_home is parent of blueprint_dir. Also checks
+ *      {global_i18n_dir}/my_very_own.i18n for pack-dir layouts.
  * blueprint_dir is the base dir (e.g. ~/.facade/apps).
- * global_i18n_dir is the global i18n dir (e.g. ~/.facade/i18n).
+ * global_i18n_dir is the global pack dir (e.g. ~/.facade/i18n) or NULL.
+ * target_lang is the active language for my_very_own rows (NULL → "en").
  * Returns total entries imported, or -1 on error. */
 int i18n_import_app_sources(facade_store_t *store, const char *blueprint_dir,
                             const char *app_identity,
-                            const char *global_i18n_dir);
+                            const char *global_i18n_dir,
+                            const char *target_lang);
 
 #endif /* FACADE_I18N_H */

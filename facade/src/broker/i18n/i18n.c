@@ -390,41 +390,60 @@ static int file_exists(const char *path) {
 
 int i18n_import_app_sources(facade_store_t *store, const char *blueprint_dir,
                             const char *app_identity,
-                            const char *global_i18n_dir) {
+                            const char *global_i18n_dir,
+                            const char *target_lang) {
 	if (!store || !app_identity) return -1;
+	if (!target_lang || !target_lang[0]) target_lang = "en";
 
 	int total = 0;
 	char path[1024];
+	char home[1024];
 
-	/* 1. App source: apps/{identity}/i18n/app.i18n (override_level=0) */
-	snprintf(path, sizeof(path), "%s/%s/i18n/app.i18n",
+	/* 1. App source packs: apps/{identity}/i18n/{lang}.i18n (level 0).
+	 * import_dir skips app.i18n and my_very_own.i18n. */
+	snprintf(path, sizeof(path), "%s/%s/i18n",
 	         blueprint_dir ? blueprint_dir : "", app_identity);
-	if (file_exists(path)) {
-		int n = i18n_import_file_scoped(store, path, NULL, app_identity, 0);
-		if (n > 0) total += n;
-		log_info("i18n: imported app.i18n for %s: %d entries", app_identity, n);
-	}
+	int n = i18n_import_dir(store, path, app_identity, 0);
+	if (n > 0) total += n;
+	log_info("i18n: imported app packs for %s from %s: %d entries",
+	         app_identity, path, n);
 
-	/* 2. App personal: apps/{identity}/i18n/my_very_own.i18n (override_level=2) */
+	/* 2. App personal: apps/{identity}/i18n/my_very_own.i18n (level 2)
+	 *    under active target language — not lang "my_very_own". */
 	snprintf(path, sizeof(path), "%s/%s/i18n/my_very_own.i18n",
 	         blueprint_dir ? blueprint_dir : "", app_identity);
 	if (file_exists(path)) {
-		int n = i18n_import_file_scoped(store, path, NULL, app_identity, 2);
+		n = i18n_import_file_scoped(store, path, target_lang, app_identity, 2);
 		if (n > 0) total += n;
-		log_info("i18n: imported app my_very_own.i18n for %s: %d entries", app_identity, n);
+		log_info("i18n: imported app my_very_own for %s as %s: %d entries",
+		         app_identity, target_lang, n);
 	}
 
-	/* 3. Global personal: {global_i18n_dir}/my_very_own.i18n (override_level=1) */
-	if (global_i18n_dir) {
-		snprintf(path, sizeof(path), "%s/my_very_own.i18n", global_i18n_dir);
+	/* 3. Global personal: {facade_home}/my_very_own.i18n (level 1).
+	 *    facade_home = parent of blueprint_dir (~/.facade/apps → ~/.facade). */
+	if (blueprint_dir && blueprint_dir[0]) {
+		snprintf(home, sizeof(home), "%s/..", blueprint_dir);
+		snprintf(path, sizeof(path), "%s/my_very_own.i18n", home);
 		if (file_exists(path)) {
-			int n = i18n_import_file_scoped(store, path, NULL, app_identity, 1);
+			n = i18n_import_file_scoped(store, path, target_lang, app_identity, 1);
 			if (n > 0) total += n;
-			log_info("i18n: imported global my_very_own.i18n for %s: %d entries",
-			         app_identity, n);
+			log_info("i18n: imported global my_very_own as %s: %d entries",
+			         target_lang, n);
 		}
 	}
 
-	log_info("i18n: total imported %d entries for %s", total, app_identity);
+	/* Legacy pack-dir layout: {global_i18n_dir}/my_very_own.i18n */
+	if (global_i18n_dir && global_i18n_dir[0]) {
+		snprintf(path, sizeof(path), "%s/my_very_own.i18n", global_i18n_dir);
+		if (file_exists(path)) {
+			n = i18n_import_file_scoped(store, path, target_lang, app_identity, 1);
+			if (n > 0) total += n;
+			log_info("i18n: imported pack-dir my_very_own as %s: %d entries",
+			         target_lang, n);
+		}
+	}
+
+	log_info("i18n: total imported %d entries for %s (target=%s)",
+	         total, app_identity, target_lang);
 	return total;
 }
