@@ -1,11 +1,13 @@
 #!/bin/sh
 # test.sh — run facade test suites
-#   test.sh           run all tests
-#   test.sh parse     parser tests only
-#   test.sh i18n      i18n tests only
-#   test.sh python    python bindings
-#   test.sh go        go bindings
-#   test.sh calc      calculator demo (requires squiz + rapture)
+#   test.sh             run all tests
+#   test.sh parse       parser tests only
+#   test.sh i18n        i18n tests only
+#   test.sh lifecycle   demo gate (20/20 V4 scenarios)
+#   test.sh c           installed-SDK pkg-config smoke test
+#   test.sh python      python bindings
+#   test.sh go          go bindings
+#   test.sh calc        calculator demo (requires squiz + rapture)
 
 REPO="${REPO:-$(cd "$(dirname "$0")/.." && pwd)}"
 cd "$REPO"
@@ -23,9 +25,10 @@ run_test() {
 		return
 	fi
 	# Run from the binary's dir — each test gets its own log/ and tmp/
+	# 60s: lifecycle alone runs ~22s (20 V4 scenarios).
 	bindir="$(dirname "$binary")"
 	basedir="$(cd "$bindir" && pwd)"
-	OUTPUT=$(cd "$basedir" && timeout 30 "./$(basename "$binary")" "$@" 2>&1)
+	OUTPUT=$(cd "$basedir" && timeout 60 "./$(basename "$binary")" "$@" 2>&1)
 	if [ $? -eq 0 ]; then
 		echo "PASS"
 		PASS=$((PASS + 1))
@@ -65,6 +68,8 @@ case "${1:-all}" in
 		build_and_run "blueprint" test/blueprint
 		build_and_run "cache" test/cache
 		build_and_run "config" test/config
+		build_and_run "lifecycle" test/lifecycle
+		build_and_run "c" test/c
 		# python and go need specific runners
 		printf "%-20s " "python"
 		if [ -f test/python/test_bind.py ]; then
@@ -101,6 +106,12 @@ case "${1:-all}" in
 	config)
 		build_and_run "config" test/config
 		;;
+	lifecycle)
+		build_and_run "lifecycle" test/lifecycle
+		;;
+	c)
+		build_and_run "c" test/c
+		;;
 	python)
 		printf "%-20s " "python"
 		if [ -f test/python/test_bind.py ]; then
@@ -122,7 +133,7 @@ case "${1:-all}" in
 		fi
 		;;
 	*)
-		echo "usage: test.sh [all|parse|i18n|store|blueprint|cache|config|python|go]"
+		echo "usage: test.sh [all|parse|i18n|store|blueprint|cache|config|lifecycle|c|python|go]"
 		exit 1
 		;;
 esac

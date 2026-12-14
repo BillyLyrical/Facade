@@ -1,24 +1,31 @@
+# test/c — installed-SDK smoke test.
+#
+# Builds ONLY against pkg-config (no facade-tree includes). Proves a
+# third-party consumer can compile, link, and run against the frozen
+# SDK under ~/.facade. Requires: make -C bindings/c install
 
-CC      = gcc
-CFLAGS  = -std=c99 -Wall -Wextra -pedantic -O2 \
-          -I../../facade/src -I../../bindings/c \
-          -I$(NNG_DIR)/include
-LDFLAGS = -L../../facade/src/bind -lfacade-bind \
-          -L../../facade/src/com -lipc \
-          -L$(NNG_DIR)/build -lnng -lpthread \
-          -Wl,-rpath,$(HOME)/.facade/lib -Wl,-rpath,$(NNG_DIR)/build
+CC          ?= gcc
+CFLAGS      ?= -std=c99 -Wall -Wextra -pedantic -O2
+FACADE_HOME ?= $(HOME)/.facade
+export PKG_CONFIG_PATH := $(FACADE_HOME)/lib/pkgconfig:$(PKG_CONFIG_PATH)
 
-include ../../config.mk
-CFLAGS += -I$(FACADE_SDK_INC)
+ifeq ($(shell pkg-config --exists facade-bind facade-face 2>/dev/null && echo yes),yes)
+  CFLAGS += $(shell pkg-config --cflags facade-bind facade-face)
+  LDLIBS += $(shell pkg-config --libs facade-bind facade-face)
+else
+  $(error facade-bind.pc / facade-face.pc not found — run: make -C bindings/c install)
+endif
+
 .PHONY: all test clean
 
 all: test_cbind
 
 test_cbind: test_cbind.c
-	$(CC) $(CFLAGS) -o $@ $< $(LDFLAGS)
+	$(CC) $(CFLAGS) -o $@ $< $(LDLIBS)
 
 test: test_cbind
-	LD_LIBRARY_PATH=$(HOME)/.facade/lib:$(HOME)/dev/nng/build ./test_cbind
+	./test_cbind
 
 clean:
 	rm -f test_cbind
+	rm -rf tmp/* log/*
