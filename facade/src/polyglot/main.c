@@ -348,6 +348,33 @@ static int cmd_zip(const char *dir, const char *output) {
 	return 0;
 }
 
+/* --- Export --- */
+
+static int cmd_export(facade_store_t *store, const char *lang,
+                      const char *out_path, const char *i18n_dir) {
+	if (!lang || !lang[0]) {
+		fprintf(stderr, "error: --lang <code> required (e.g. fr, en-GB)\n");
+		return 1;
+	}
+	char path[512];
+	if (out_path && out_path[0]) {
+		snprintf(path, sizeof(path), "%s", out_path);
+	} else {
+		snprintf(path, sizeof(path), "%s/%s.i18n", i18n_dir, lang);
+	}
+	int n = i18n_export_file(store, path, lang);
+	if (n < 0) {
+		fprintf(stderr, "error: export failed for '%s'\n", lang);
+		return 1;
+	}
+	if (n == 0) {
+		fprintf(stderr, "no entries for '%s' in store\n", lang);
+		return 1;
+	}
+	fprintf(stdout, "exported %d entries → %s\n", n, path);
+	return 0;
+}
+
 /* --- Main --- */
 
 static int find_arg(int argc, char **argv, const char *name) {
@@ -367,6 +394,8 @@ static void usage(void) {
 		"  import                    Interactive import — pick languages to install\n"
 		"  import --file <path>      Import a single .i18n file\n"
 		"  import --dir <path>       Import all .i18n files in a directory\n"
+		"  export --lang <code>      Export language from DB to .i18n file\n"
+		"  export --lang <code> --out <file>  Export to a specific path\n"
 		"  zip                       Zip all .i18n files into a .i18nz archive\n"
 		"  zip --out <file>          Zip into a specific file\n"
 		"\n"
@@ -438,6 +467,25 @@ int main(int argc, char **argv) {
 		else
 			rc = cmd_import_interactive(store, i18n_dir);
 
+		store_close(store);
+		return rc;
+	}
+
+	if (strcmp(cmd, "export") == 0) {
+		facade_store_t *store = store_open(db_path);
+		if (!store) {
+			fprintf(stderr, "error: cannot open %s\n", db_path);
+			return 1;
+		}
+		const char *lang = NULL;
+		const char *out = NULL;
+		int lang_idx = find_arg(argc, argv, "--lang");
+		if (lang_idx > 0 && lang_idx + 1 < argc)
+			lang = argv[lang_idx + 1];
+		int out_idx = find_arg(argc, argv, "--out");
+		if (out_idx > 0 && out_idx + 1 < argc)
+			out = argv[out_idx + 1];
+		int rc = cmd_export(store, lang, out, i18n_dir);
 		store_close(store);
 		return rc;
 	}

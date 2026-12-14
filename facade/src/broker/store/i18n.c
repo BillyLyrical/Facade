@@ -81,7 +81,9 @@ void schema_i18n(sqlite3 *db) {
 		}
 	}
 
-	/* Create i18n_resolved VIEW: picks highest override_level per scope */
+	/* Create i18n_resolved VIEW: picks highest override_level per scope.
+	 * Join uses IS (not =) so app_identity NULL rows match — SQL NULL=NULL
+	 * is never true, which silently dropped every unscoped pack row. */
 	store_exec(db, "DROP VIEW IF EXISTS i18n_resolved");
 	store_exec(db,
 		"CREATE VIEW IF NOT EXISTS i18n_resolved AS "
@@ -93,7 +95,7 @@ void schema_i18n(sqlite3 *db) {
 		"  GROUP BY symbol, language, app_identity"
 		") best ON i.symbol = best.symbol "
 		"      AND i.language = best.language "
-		"      AND i.app_identity = best.app_identity "
+		"      AND i.app_identity IS best.app_identity "
 		"      AND i.override_level = best.lvl");
 }
 
@@ -293,6 +295,39 @@ void store_language_foreach(facade_store_t *s, language_foreach_fn fn, void *ud)
 		"ORDER BY 1",
 		lang_cb, &ctx, &err);
 	if (err) { log_error("store: language_foreach: %s", err); sqlite3_free(err); }
+}
+
+struct i18n_ctx { i18n_foreach_fn fn; void *ud; };
+
+void store_i18n_foreach_lang(facade_store_t *s, const char *lang,
+                             const char *app_identity, i18n_foreach_fn fn, void *ud) {
+	if (!lang || !fn) return;
+	sqlite3_stmt *stmt;
+	int rc;
+	if (app_identity) {
+		rc = sqlite3_prepare_v2(store_db(s),
+			"SELECT symbol, output_string FROM i18n_resolved "
+			"WHERE language = ? AND app_identity = ? "
+			"ORDER BY symbol",
+			-1, &stmt, NULL);
+	} else {
+		rc = sqlite3_prepare_v2(store_db(s),
+			"SELECT symbol, output_string FROM i18n_resolved "
+			"WHERE language = ? AND app_identity IS NULL "
+			"ORDER BY symbol",
+			-1, &stmt, NULL);
+	}
+	if (rc != SQLITE_OK) return;
+	sqlite3_bind_text(stmt, 1, lang, -1, SQLITE_STATIC);
+	if (app_identity)
+		sqlite3_bind_text(stmt, 2, app_identity, -1, SQLITE_STATIC);
+	while (sqlite3_step(stmt) == SQLITE_ROW) {
+		const char *sym = (const char *)sqlite3_column_text(stmt, 0);
+		const char *out = (const char *)sqlite3_column_text(stmt, 1);
+		if (sym && out)
+			fn(sym, out, ud);
+	}
+	sqlite3_finalize(stmt);
 }
 
 struct trans_ctx { translation_foreach_fn fn; void *ud; };

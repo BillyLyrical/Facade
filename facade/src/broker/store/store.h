@@ -113,6 +113,12 @@ int store_style_remove(facade_store_t *s, const char *face_id,
 typedef void (*language_foreach_fn)(const char *lang, void *ud);
 void store_language_foreach(facade_store_t *s, language_foreach_fn fn, void *ud);
 
+/* Resolved i18n rows for one language (highest override_level wins).
+ * app_identity NULL = unscoped/global only; non-NULL = that app's rows. */
+typedef void (*i18n_foreach_fn)(const char *symbol, const char *output, void *ud);
+void store_i18n_foreach_lang(facade_store_t *s, const char *lang,
+                             const char *app_identity, i18n_foreach_fn fn, void *ud);
+
 typedef void (*translation_foreach_fn)(const char *src_lang, const char *dst_lang,
                                        const char *src, const char *dst, void *ud);
 void store_translation_foreach(facade_store_t *s, translation_foreach_fn fn, void *ud);
