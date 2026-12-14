@@ -21,7 +21,7 @@
 static const uint64_t allowed_bits[][PROP_BITMAP_WORDS] = {
 	/*  -5 = Unresolved           */ { 0x0000000000000801ULL, 0x0000000000000000ULL },
 	/*  -4 = Layout               */ { 0x0000000000000000ULL, 0x0000000000000000ULL },
-	/*  -3 = Translate            */ { 0x0000000000000002ULL, 0x0000000000000000ULL },
+	/*  -3 = Translate            */ { 0x0000000000000082ULL, 0x0000000000000000ULL },
 	/*  -2 = Macro                */ { 0x0000000000000801ULL, 0x0000000000000000ULL },
 	/*  -1 = Blueprint            */ { 0x0000000000000bbcULL, 0x0000000000000000ULL },
 	/*   0 = END                  */ { 0x0000000000000000ULL, 0x0000000000000000ULL },

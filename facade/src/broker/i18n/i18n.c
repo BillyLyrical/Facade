@@ -76,10 +76,8 @@ const char *i18n_lookup(const char *source_lang, const char *target_lang,
 	if (!i18n || !i18n->store || !string || !string[0])
 		return NULL;
 
-	/* Same language — no DB translation needed, let Blueprint map handle it */
-	if (source_lang && target_lang && strcmp(source_lang, target_lang) == 0)
-		return NULL;
-
+	/* Same language still checks DB (overrides), then NULL so Blueprint
+	 * Translate can supply source-language strings. */
 	const char *tgt = target_lang ? target_lang : i18n->target_lang;
 
 	/* Try scoped i18n lookup (app identity + global, via VIEW) */
@@ -95,6 +93,10 @@ const char *i18n_lookup(const char *source_lang, const char *target_lang,
 	                   g_translation_buf, MAX_TRANSLATION) > 0) {
 		return g_translation_buf;
 	}
+
+	/* Same language — no cross-lang direct pair; Blueprint map next */
+	if (source_lang && tgt && strcmp(source_lang, tgt) == 0)
+		return NULL;
 
 	/* Try direct translations (src_string → dst_string) */
 	const char *src = source_lang ? source_lang : i18n->source_lang;
@@ -115,10 +117,8 @@ int i18n_translate_tree(facade_i18n_t *i18n, FacadeTree *tree) {
 	const char *src_lang = i18n ? i18n->source_lang : "en";
 	const char *tgt_lang = i18n ? i18n->target_lang : "en";
 
-	/* Same language — no translation needed, Blueprint blocks are metadata only */
-	if (src_lang && tgt_lang && strcmp(src_lang, tgt_lang) == 0)
-		return 0;
-
+	/* Always run: same-lang resolves DB overrides then Blueprint source;
+	 * cross-lang resolves target then falls back to Blueprint. */
 	TranslationLookupFn fn = i18n ? i18n_lookup : NULL;
 
 	FacadeTree *result = facade_translate(tree, src_lang, tgt_lang, fn, i18n);
