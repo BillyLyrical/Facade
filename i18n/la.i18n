@@ -250,12 +250,14 @@ spacer = spatium
 # Plurals
 # ──────────────────────────────────────────────
 item_count = @COUNT rēs
-file_count = @COUNT epistula(e)
+file_count = @COUNT epistula
+file_count += @COUNT epistulae
 user_count = @COUNT ūsor
 record_count = @COUNT īnsēnsis
 error_count = @COUNT error
 warning_count = @COUNT admonitiōnēs
-page_count = @COUNT pagina(e)
+page_count = @COUNT pagina
+page_count += @COUNT paginae
 comment_count = @COUNT annotātiōnēs
 message_count = @COUNT nūntiī
 notification_count = @COUNT admonitiōnēs

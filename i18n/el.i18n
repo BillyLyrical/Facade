@@ -247,18 +247,28 @@ separator = Διαχωριστής
 spacer = Κενό
 
 # ──────────────────────────────────────────────
-# Plural examples — regular plurals use plain = with (s) suffix
+# Plural examples — = base/singular, += plural
 # ──────────────────────────────────────────────
-item_count = @COUNT στοιχείο(α)
-file_count = @COUNT αρχείο(α)
-user_count = @COUNT χρήστη(ες)
-record_count = @COUNT εγγραφή(ές)
-error_count = @COUNT σφάλμα(τα)
-warning_count = @COUNT προειδοποίηση(εις)
-page_count = @COUNT σελίδα(ες)
-comment_count = @COUNT σχόλιο(α)
-message_count = @COUNT μήνυμα(τα)
-notification_count = @COUNT ειδοποίηση(εις)
+item_count = @COUNT στοιχείο
+item_count += @COUNT στοιχεία
+file_count = @COUNT αρχείο
+file_count += @COUNT αρχεία
+user_count = @COUNT χρήστης
+user_count += @COUNT χρήστες
+record_count = @COUNT εγγραφή
+record_count += @COUNT εγγραφές
+error_count = @COUNT σφάλμα
+error_count += @COUNT σφάλματα
+warning_count = @COUNT προειδοποίηση
+warning_count += @COUNT προειδοποιήσεις
+page_count = @COUNT σελίδα
+page_count += @COUNT σελίδες
+comment_count = @COUNT σχόλιο
+comment_count += @COUNT σχόλια
+message_count = @COUNT μήνυμα
+message_count += @COUNT μήνυματα
+notification_count = @COUNT ειδοποίηση
+notification_count += @COUNT ειδοποιήσεις
 
 # ──────────────────────────────────────────────
 # Irregular plurals — = is base/singular, += is irregular plural

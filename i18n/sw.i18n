@@ -219,16 +219,26 @@ separator = Kigawanyaji
 spacer = Nafasi
 
 # Plural examples
-item_count = @COUNT kitu(vitu)
-file_count = @COUNT faili(faili)
-user_count = @COUNT mtumiaji(watumiaji)
-record_count = @COUNT rekodi(rekodi)
-error_count = @COUNT hitilafu(hitilafu)
-warning_count = @COUNT onyo(onyo)
-page_count = @COUNT ukurasa(ukurasa)
-comment_count = @COUNT maoni(maoni)
-message_count = @COUNT ujumbe(ujumbe)
-notification_count = @COUNT arifa(arifa)
+item_count = @COUNT kitu
+item_count += @COUNT vitu
+file_count = @COUNT faili
+file_count += @COUNT faili
+user_count = @COUNT mtumiaji
+user_count += @COUNT watumiaji
+record_count = @COUNT rekodi
+record_count += @COUNT rekodi
+error_count = @COUNT hitilafu
+error_count += @COUNT hitilafu
+warning_count = @COUNT onyo
+warning_count += @COUNT onyo
+page_count = @COUNT ukurasa
+page_count += @COUNT ukurasa
+comment_count = @COUNT maoni
+comment_count += @COUNT maoni
+message_count = @COUNT ujumbe
+message_count += @COUNT ujumbe
+notification_count = @COUNT arifa
+notification_count += @COUNT arifa
 
 # Irregular plurals
 person_count = @COUNT mtu

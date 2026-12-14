@@ -163,9 +163,9 @@ page = Página
 of = de
 total = Total
 count = Recuento
-items = Elemento(s)
-rows = Fila(s)
-columns = Columna(s)
+items = Elementos
+rows = Filas
+columns = Columnas
 no_data = Sin datos
 
 # ──────────────────────────────────────────────
@@ -253,12 +253,14 @@ item_count = @COUNT elemento(s)
 file_count = @COUNT archivo(s)
 user_count = @COUNT usuario(s)
 record_count = @COUNT registro(s)
-error_count = @COUNT error(es)
+error_count = @COUNT error
+error_count += @COUNT errores
 warning_count = @COUNT advertencia(s)
 page_count = @COUNT página(s)
 comment_count = @COUNT comentario(s)
 message_count = @COUNT mensaje(s)
-notification_count = @COUNT notificación(es)
+notification_count = @COUNT notificación
+notification_count += @COUNT notificaciones
 
 # ──────────────────────────────────────────────
 # Irregular plurals

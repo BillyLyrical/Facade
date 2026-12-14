@@ -247,7 +247,7 @@ separator = Ayırıcı
 spacer = Boşluk
 
 # ──────────────────────────────────────────────
-# Plural examples — regular plurals use plain = with (s) suffix
+# Plural examples — = base/singular, += plural
 # ──────────────────────────────────────────────
 item_count = @COUNT öğe
 file_count = @COUNT dosya

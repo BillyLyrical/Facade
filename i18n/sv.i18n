@@ -247,18 +247,26 @@ separator = Avgränsare
 spacer = Mellanrum
 
 # ──────────────────────────────────────────────
-# Plural examples — regular plurals use plain = with (s) suffix
+# Plural examples — = base/singular, += plural
 # ──────────────────────────────────────────────
 item_count = @COUNT objekt
-file_count = @COUNT fil(er)
-user_count = @COUNT användar(e)
-record_count = @COUNT post(er)
+file_count = @COUNT fil
+file_count += @COUNT filer
+user_count = @COUNT användar
+user_count += @COUNT användare
+record_count = @COUNT post
+record_count += @COUNT poster
 error_count = @COUNT fel
-warning_count = @COUNT varning(ar)
-page_count = @COUNT si(da/or)
-comment_count = @COUNT kommentar(er)
-message_count = @COUNT meddelande(n)
-notification_count = @COUNT avisering(ar)
+warning_count = @COUNT varning
+warning_count += @COUNT varningar
+page_count = @COUNT sida
+page_count += @COUNT sidor
+comment_count = @COUNT kommentar
+comment_count += @COUNT kommentarer
+message_count = @COUNT meddelande
+message_count += @COUNT meddelanden
+notification_count = @COUNT avisering
+notification_count += @COUNT aviseringar
 
 # ──────────────────────────────────────────────
 # Irregular plurals — = is base/singular, += is irregular plural

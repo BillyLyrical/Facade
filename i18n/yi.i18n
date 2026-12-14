@@ -248,18 +248,28 @@ separator = אָפּטיילער
 spacer = אָפּרוים
 
 # ──────────────────────────────────────────────
-# Plural examples — regular plurals use plain = with (s) suffix
+# Plural examples — = base/singular, += plural
 # ──────────────────────────────────────────────
-item_count = @COUNT זאַכן(s)
-file_count = @COUNT טעקע(s)
-user_count = @COUNT נוצער(s)
-record_count = @COUNT רעקאָרד(s)
-error_count = @COUNT אַההאַה(s)
-warning_count = @COUNT פֿאַרזיכטיק(s)
-page_count = @COUNT בלאַט(s)
-comment_count = @COUNT באַמערקונג(s)
-message_count = @COUNT אָנזאָג(s)
-notification_count = @COUNT אָנזאָג(s)
+item_count = @COUNT זאַכן
+item_count += @COUNT זאַכן
+file_count = @COUNT טעקע
+file_count += @COUNT טעקעס
+user_count = @COUNT נוצער
+user_count += @COUNT נוצען
+record_count = @COUNT רעקאָרד
+record_count += @COUNT רעקאָרדס
+error_count = @COUNT אַההאַה
+error_count += @COUNT אַההאַהס
+warning_count = @COUNT פֿאַרזיכטיק
+warning_count += @COUNT פֿאַרזיכטיקן
+page_count = @COUNT בלאַט
+page_count += @COUNT בלעטער
+comment_count = @COUNT באַמערקונג
+comment_count += @COUNT באַמערקונגען
+message_count = @COUNT אָנזאָג
+message_count += @COUNT אָנזאָגן
+notification_count = @COUNT אָנזאָג
+notification_count += @COUNT אָנזאָגן
 
 # ──────────────────────────────────────────────
 # Irregular plurals — = is base/singular, += is irregular plural

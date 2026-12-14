@@ -163,9 +163,9 @@ page = Seite
 of = von
 total = Gesamt
 count = Anzahl
-items = Element(e)
-rows = Zeile(n)
-columns = Spalte(n)
+items = Elemente
+rows = Zeilen
+columns = Spalten
 no_data = Keine Daten
 
 # ──────────────────────────────────────────────
@@ -249,16 +249,24 @@ spacer = Abstandshalter
 # ──────────────────────────────────────────────
 # Plural examples
 # ──────────────────────────────────────────────
-item_count = @COUNT Element(e)
-file_count = @COUNT Datei(en)
+item_count = @COUNT Element
+item_count += @COUNT Elemente
+file_count = @COUNT Datei
+file_count += @COUNT Dateien
 user_count = @COUNT Benutzer
-record_count = @COUNT Datensatz/(-)
+record_count = @COUNT Datensatz
+record_count += @COUNT Datensätze
 error_count = @COUNT Fehler
-warning_count = @COUNT Warnung(en)
-page_count = @COUNT Seite(n)
-comment_count = @COUNT Kommentar(e)
-message_count = @COUNT Nachricht(en)
-notification_count = @COUNT Benachrichtigung(en)
+warning_count = @COUNT Warnung
+warning_count += @COUNT Warnungen
+page_count = @COUNT Seite
+page_count += @COUNT Seiten
+comment_count = @COUNT Kommentar
+comment_count += @COUNT Kommentare
+message_count = @COUNT Nachricht
+message_count += @COUNT Nachrichten
+notification_count = @COUNT Benachrichtigung
+notification_count += @COUNT Benachrichtigungen
 
 # ──────────────────────────────────────────────
 # Irregular plurals

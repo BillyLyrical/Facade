@@ -249,16 +249,26 @@ spacer = Väli
 # ──────────────────────────────────────────────
 # Plural examples — Finnish has no plural forms
 # ──────────────────────────────────────────────
-item_count = @COUNT kohde(tta)
-file_count = @COUNT tiedosto(a)
-user_count = @COUNT käyttäjää
-record_count = @COUNT tietue(tta)
-error_count = @COUNT virhe(tä)
-warning_count = @COUNT varoitus(ta)
-page_count = @COUNT sivu(a)
-comment_count = @COUNT kommentti(a)
-message_count = @COUNT viesti(ä)
-notification_count = @COUNT ilmoitus(ta)
+item_count = @COUNT kohde
+item_count += @COUNT kohdetta
+file_count = @COUNT tiedosto
+file_count += @COUNT tiedostoa
+user_count = @COUNT käyttäjä
+user_count += @COUNT käyttäjiä
+record_count = @COUNT tietue
+record_count += @COUNT tietuetta
+error_count = @COUNT virhe
+error_count += @COUNT virhetä
+warning_count = @COUNT varoitus
+warning_count += @COUNT varoitusta
+page_count = @COUNT sivu
+page_count += @COUNT sivua
+comment_count = @COUNT kommentti
+comment_count += @COUNT kommenttia
+message_count = @COUNT viesti
+message_count += @COUNT viestiä
+notification_count = @COUNT ilmoitus
+notification_count += @COUNT ilmoitusta
 
 # ──────────────────────────────────────────────
 # Irregular plurals — = is base/singular, += is irregular plural

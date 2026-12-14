@@ -250,15 +250,21 @@ spacer = Ruimte
 # Plurals
 # ──────────────────────────────────────────────
 item_count = @COUNT item(s)
-file_count = @COUNT bestand(en)
+file_count = @COUNT bestand
+file_count += @COUNT bestanden
 user_count = @COUNT gebruiker(s)
 record_count = @COUNT record(s)
-error_count = @COUNT fout(en)
-warning_count = @COUNT waarschuwing(en)
-page_count = @COUNT pagina('s)
+error_count = @COUNT fout
+error_count += @COUNT fouten
+warning_count = @COUNT waarschuwing
+warning_count += @COUNT waarschuwingen
+page_count = @COUNT pagina
+page_count += @COUNT pagina's
 comment_count = @COUNT reactie(s)
-message_count = @COUNT bericht(en)
-notification_count = @COUNT melding(en)
+message_count = @COUNT bericht
+message_count += @COUNT berichten
+notification_count = @COUNT melding
+notification_count += @COUNT meldingen
 person_count = @COUNT persoon
 person_count += @COUNT personen
 child_count = @COUNT kind

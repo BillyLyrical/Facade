@@ -249,16 +249,26 @@ spacer = مسافة
 # ──────────────────────────────────────────────
 # Plural examples — Arabic has 6 plural categories
 # ──────────────────────────────────────────────
-item_count = @COUNT عناصر
-file_count = @COUNT ملف(s)
-user_count = @COUNT مستخدم(s)
-record_count = @COUNT سجل(s)
-error_count = @COUNT خطأ(s)
-warning_count = @COUNT تحذير(s)
-page_count = @COUNT صفحة(s)
-comment_count = @COUNT تعليق(s)
-message_count = @COUNT رسالة(s)
-notification_count = @COUNT إشعار(s)
+item_count = @COUNT عنصر
+item_count += @COUNT عناصر
+file_count = @COUNT ملف
+file_count += @COUNT ملفات
+user_count = @COUNT مستخدم
+user_count += @COUNT مستخدمون
+record_count = @COUNT سجل
+record_count += @COUNT سجلات
+error_count = @COUNT خطأ
+error_count += @COUNT أخطاء
+warning_count = @COUNT تحذير
+warning_count += @COUNT تحذيرات
+page_count = @COUNT صفحة
+page_count += @COUNT صفحات
+comment_count = @COUNT تعليق
+comment_count += @COUNT تعليقات
+message_count = @COUNT رسالة
+message_count += @COUNT رسائل
+notification_count = @COUNT إشعار
+notification_count += @COUNT إشعارات
 
 # ──────────────────────────────────────────────
 # Irregular plurals — person → أشخاص, child → أطفال

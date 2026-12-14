@@ -248,7 +248,7 @@ separator = فاصل
 spacer = مسافة
 
 # ──────────────────────────────────────────────
-# Plural examples — regular plurals use plain = with (s) suffix
+# Plural examples — = base/singular, += plural
 # ──────────────────────────────────────────────
 item_count = @COUNT صنف
 file_count = @COUNT ملف
