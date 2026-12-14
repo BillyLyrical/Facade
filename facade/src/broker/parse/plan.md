@@ -143,6 +143,11 @@ FacadeTree *facade_translate(FacadeTree *tree,
 
 Walks AST, finds `@key` references in string properties (filtering by `node_idx`), calls lookup to replace with translated strings.
 
+Collect side: each `Translate[]` may carry `language("…")` (plain string) and
+`@key("value")` entries (`PROP_TRANSLATE_KEY`, compound `key\0value`). Map is
+keyed by `(lang, key)`; omitted language = source default. Lookup order:
+target lang block → source lang / unspecified → keep `@key`.
+
 ### Pass 4 — Emit (`emitter.c`)
 
 Binary wire format:

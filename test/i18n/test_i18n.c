@@ -418,6 +418,82 @@ static void test_import_app_sources(void) {
     system("rm -rf tmp/.face");
 }
 
+/* --- Interpolation (Phase 2) --- */
+
+static void test_interpolate_pure(void) {
+    log_debug("test_interpolate_pure...");
+
+    const char *names[] = { "count", "USERNAME" };
+    const char *vals[]  = { "42", "Ada" };
+
+    char *s = i18n_interpolate("Hello, @USERNAME", names, vals, 2);
+    ASSERT(s != NULL, "interpolate returns");
+    ASSERT(s && strcmp(s, "Hello, Ada") == 0, "USERNAME → Ada");
+    free(s);
+
+    /* bind("count") matches @COUNT case-insensitively */
+    s = i18n_interpolate("@COUNT items", names, vals, 2);
+    ASSERT(s && strcmp(s, "42 items") == 0, "COUNT → 42 (case-insensitive)");
+    free(s);
+
+    /* Unknown uppercase left as-is */
+    s = i18n_interpolate("x @NOPE y", names, vals, 2);
+    ASSERT(s && strcmp(s, "x @NOPE y") == 0, "unknown @NOPE kept");
+    free(s);
+
+    /* Lowercase not treated as var (translation-key convention) */
+    s = i18n_interpolate("keep @count lower", names, vals, 2);
+    ASSERT(s && strcmp(s, "keep @count lower") == 0, "lowercase @count kept");
+    free(s);
+
+    /* No @ → still returns a copy */
+    s = i18n_interpolate("plain", names, vals, 2);
+    ASSERT(s && strcmp(s, "plain") == 0, "plain copy");
+    free(s);
+}
+
+static void test_translate_tree_interpolate(void) {
+    log_debug("test_translate_tree_interpolate...");
+
+    facade_store_t *s = store_open(":memory:");
+    ASSERT(s != NULL, "open store");
+    i18n_import_file(s, fpath("test_basic.i18n"), "en");
+
+    facade_i18n_t *i18n = i18n_create(s);
+    i18n_set_source_lang(i18n, "en");
+    i18n_set_target_lang(i18n, "en");
+
+    /* @person_count → DB "@COUNT person"; Var default seeds COUNT → 7 */
+    const char *src =
+        "Window[\n"
+        "  Label[ text(@person_count) Var[ bind(\"count\") default(\"7\") ] ]\n"
+        "  Label[ text(\"Hi @USERNAME\") ]\n"
+        "]";
+    const char *err;
+    int line, col;
+    FacadeTree *t = facade_parse(src, NULL, &err, &line, &col);
+    ASSERT(t != NULL, "parse interpolate blueprint");
+
+    int rc = i18n_translate_tree(i18n, t);
+    ASSERT(rc == 0, "translate+interpolate succeeds");
+
+    int seeded = 0, username_left = 0, leftover_count = 0;
+    for (uint32_t i = 0; i < t->prop_count; i++) {
+        FacadeProperty *p = &t->props[i];
+        if (p->val.type != FACADE_VAL_STRING || !p->val.as.s) continue;
+        if (strcmp(p->val.as.s, "7 person") == 0) seeded = 1;
+        if (strcmp(p->val.as.s, "Hi @USERNAME") == 0) username_left = 1;
+        if (strstr(p->val.as.s, "@COUNT")) leftover_count = 1;
+    }
+    ASSERT(seeded, "@COUNT seeded from Var default → \"7 person\"");
+    ASSERT(username_left, "@USERNAME without default left for face");
+    ASSERT(!leftover_count, "no leftover @COUNT after seed");
+
+    facade_tree_free(t);
+    i18n_free(i18n);
+    store_close(s);
+}
+
 /* --- Main --- */
 
 int main(void) {
@@ -437,6 +513,8 @@ int main(void) {
     test_import_file_scoped();
     test_import_dir();
     test_import_app_sources();
+    test_interpolate_pure();
+    test_translate_tree_interpolate();
 
     log_info("i18n tests: %d/%d passed", tests_passed, tests_run);
     return tests_passed == tests_run ? 0 : 1;

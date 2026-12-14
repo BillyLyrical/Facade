@@ -12,8 +12,10 @@
 /* Widget opcodes */
 #include "opcodes.h"
 
-/* Find the Translate block in the tree and build a simple key->value map */
+/* key→value map tagged with optional block language.
+ * langs[i]==NULL means no language("…") on that Translate block → source default. */
 typedef struct {
+	char **langs;
 	char **keys;
 	char **values;
 	uint32_t count;
@@ -21,62 +23,90 @@ typedef struct {
 } TransMap;
 
 static void trans_map_init(TransMap *m) {
+	m->langs = NULL;
 	m->keys = NULL;
 	m->values = NULL;
 	m->count = 0;
 	m->cap = 0;
 }
 
-static void trans_map_add(TransMap *m, const char *key, const char *value) {
+static void trans_map_add(TransMap *m, const char *lang, const char *key, const char *value) {
 	if (m->count >= m->cap) {
 		uint32_t cap = m->cap ? m->cap * 2 : 16;
+		char **ll = realloc(m->langs, cap * sizeof(char *));
 		char **kk = realloc(m->keys, cap * sizeof(char *));
 		char **vv = realloc(m->values, cap * sizeof(char *));
-		if (!kk || !vv) { free(kk); free(vv); return; }
+		if (!ll || !kk || !vv) { free(ll); free(kk); free(vv); return; }
+		m->langs = ll;
 		m->keys = kk;
 		m->values = vv;
 		m->cap = cap;
 	}
+	m->langs[m->count] = lang ? strdup(lang) : NULL;
 	m->keys[m->count] = strdup(key);
 	m->values[m->count] = strdup(value);
 	m->count++;
 }
 
-static const char *trans_map_lookup(const TransMap *m, const char *key) {
+/* Prefer target_lang block; else source_lang or unspecified (source default). */
+static const char *trans_map_lookup(const TransMap *m, const char *key,
+                                    const char *source_lang, const char *target_lang) {
+	if (target_lang) {
+		for (uint32_t i = 0; i < m->count; i++) {
+			if (m->langs[i] && strcmp(m->langs[i], target_lang) == 0 &&
+			    strcmp(m->keys[i], key) == 0)
+				return m->values[i];
+		}
+	}
 	for (uint32_t i = 0; i < m->count; i++) {
-		if (strcmp(m->keys[i], key) == 0)
+		if (m->langs[i] == NULL) {
+			if (strcmp(m->keys[i], key) == 0)
+				return m->values[i];
+		} else if (source_lang && strcmp(m->langs[i], source_lang) == 0 &&
+		           strcmp(m->keys[i], key) == 0) {
 			return m->values[i];
+		}
 	}
 	return NULL;
 }
 
 static void trans_map_free(TransMap *m) {
 	for (uint32_t i = 0; i < m->count; i++) {
+		free(m->langs[i]);
 		free(m->keys[i]);
 		free(m->values[i]);
 	}
+	free(m->langs);
 	free(m->keys);
 	free(m->values);
 }
 
-/* Walk the tree to find Translate blocks and extract key->value pairs */
+/* Walk Translate blocks: language() tags the block; @key entries are translate_key. */
 static void collect_translations(const FacadeTree *tree, uint32_t node_idx, TransMap *map) {
 	const FacadeNode *node = &tree->nodes[node_idx];
 
-	/* If this is a Translate widget, extract its properties as key->value */
 	if (node->opcode == WIDGET_TRANSLATE) {
+		const char *block_lang = NULL;
 		for (uint32_t i = 0; i < tree->prop_count; i++) {
 			const FacadeProperty *prop = &tree->props[i];
-			if (prop->node_idx == node_idx && prop->val.type == FACADE_VAL_STRING && prop->val.as.s) {
-				/* val.as.s is compound: "key\0value" */
-				const char *key = prop->val.as.s;
-				const char *val = key + strlen(key) + 1;
-				trans_map_add(map, key, val);
-			}
+			if (prop->node_idx != node_idx || prop->val.type != FACADE_VAL_STRING ||
+			    !prop->val.as.s)
+				continue;
+			if (prop->opcode == PROP_LANGUAGE)
+				block_lang = prop->val.as.s;
+		}
+		for (uint32_t i = 0; i < tree->prop_count; i++) {
+			const FacadeProperty *prop = &tree->props[i];
+			if (prop->node_idx != node_idx || prop->opcode != PROP_TRANSLATE_KEY ||
+			    prop->val.type != FACADE_VAL_STRING || !prop->val.as.s)
+				continue;
+			/* val.as.s is compound: "key\0value" */
+			const char *key = prop->val.as.s;
+			const char *val = key + strlen(key) + 1;
+			trans_map_add(map, block_lang, key, val);
 		}
 	}
 
-	/* Recurse into children */
 	for (uint32_t i = 0; i < node->child_count; i++)
 		collect_translations(tree, tree->children[node->child_start + i], map);
 }
@@ -118,7 +148,7 @@ static char *replace_at_keys(const char *s, const TransMap *map,
 			if (lookup)
 				translated = lookup(source_lang, target_lang, key, ud);
 			if (!translated)
-				translated = trans_map_lookup(map, key);
+				translated = trans_map_lookup(map, key, source_lang, target_lang);
 			if (translated) {
 				uint32_t tlen = (uint32_t)strlen(translated);
 				memcpy(dst, translated, tlen);

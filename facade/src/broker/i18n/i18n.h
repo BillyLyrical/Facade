@@ -23,11 +23,21 @@ void i18n_set_app_identity(facade_i18n_t *i18n, const char *identity);
 const char *i18n_lookup(const char *source_lang, const char *target_lang,
                         const char *string, void *ud);
 
-/* Translate a tree in-place (calls facade_translate with i18n_lookup) */
+/* Translate a tree in-place (calls facade_translate with i18n_lookup).
+ * After @key resolve, seeds @UPPERCASE placeholders from Var defaults. */
 int i18n_translate_tree(facade_i18n_t *i18n, FacadeTree *tree);
 
 /* Convenience: translate a single string */
 const char *i18n_translate(facade_i18n_t *i18n, const char *src);
+
+/* Pure: replace @UPPERCASE placeholders in template.
+ * var_names/var_vals are parallel arrays (var_count entries).
+ * Match is case-insensitive against var_names (bind("count") fills @COUNT).
+ * Unmatched placeholders are left as-is. Returns malloc'd string; caller
+ * frees. NULL only on OOM or NULL template. */
+char *i18n_interpolate(const char *template_str,
+                       const char **var_names, const char **var_vals,
+                       uint32_t var_count);
 
 /* --- Import pipeline --- */
 
