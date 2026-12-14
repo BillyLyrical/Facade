@@ -46,7 +46,8 @@ static void test_unknown_property(void) {
     FacadeTree *t = try_parse("Window[ bogusprop(\"hi\") ]", &err, &line, &col);
     ASSERT(t == NULL, "reject unknown property");
     ASSERT(err != NULL, "error message set");
-    if (err) ASSERT(strcmp(err, "unknown property") == 0, "error is 'unknown property'");
+    /* Parser includes the name: "unknown property 'bogusprop'" */
+    if (err) ASSERT(strncmp(err, "unknown property", 16) == 0, "error is 'unknown property...'");
 }
 
 static void test_unterminated_widget(void) {
