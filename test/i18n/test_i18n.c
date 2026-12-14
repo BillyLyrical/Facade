@@ -738,6 +738,124 @@ static void test_export_roundtrip(void) {
     store_close(s2);
 }
 
+/* --- Layer 4: personal DB overrides (level 3) --- */
+
+static void test_layer4_override_beats_packs(void) {
+    log_debug("test_layer4_override_beats_packs...");
+    facade_store_t *s = store_open(":memory:");
+    ASSERT(s != NULL, "open in-memory store");
+
+    /* Pack row at level 0 (global) */
+    ASSERT(store_i18n_add(s, "hello", "fr", "Bonjour") == 0, "pack hello");
+    char out[256];
+    ASSERT(store_i18n_get(s, "hello", "fr", out, sizeof(out)) == 1, "pack found");
+    ASSERT(strcmp(out, "Bonjour") == 0, "pack value");
+
+    /* Level-3 global override wins */
+    ASSERT(store_i18n_set_override(s, "hello", "fr", "Salut perso", NULL) == 0,
+           "set global override");
+    ASSERT(store_i18n_get(s, "hello", "fr", out, sizeof(out)) == 1, "override found");
+    ASSERT(strcmp(out, "Salut perso") == 0, "override beats pack");
+
+    /* Empty output clears */
+    ASSERT(store_i18n_set_override(s, "hello", "fr", "", NULL) == 0, "clear via empty");
+    ASSERT(store_i18n_get(s, "hello", "fr", out, sizeof(out)) == 1, "pack back");
+    ASSERT(strcmp(out, "Bonjour") == 0, "pack wins after clear");
+
+    store_close(s);
+}
+
+static void test_layer4_per_app_scope(void) {
+    log_debug("test_layer4_per_app_scope...");
+    facade_store_t *s = store_open(":memory:");
+    ASSERT(s != NULL, "open in-memory store");
+
+    /* App pack at level 0 for appA */
+    ASSERT(store_i18n_add_scoped(s, "stop", "en", "Stop", "appA=1", 0) == 0,
+           "appA pack stop");
+    /* Global pack */
+    ASSERT(store_i18n_add(s, "stop", "en", "Halt") == 0, "global stop");
+
+    /* Per-app override for appA */
+    ASSERT(store_i18n_set_override(s, "stop", "en", "Cease", "appA=1") == 0,
+           "set appA override");
+    char out[256];
+    ASSERT(store_i18n_get_scoped(s, "stop", "en", "appA=1", out, sizeof(out)) == 1,
+           "appA lookup");
+    ASSERT(strcmp(out, "Cease") == 0, "appA override wins");
+
+    /* appB unaffected — falls through to global */
+    ASSERT(store_i18n_get_scoped(s, "stop", "en", "appB=2", out, sizeof(out)) == 1,
+           "appB lookup");
+    ASSERT(strcmp(out, "Halt") == 0, "appB sees global, not appA override");
+
+    /* Clear appA override → pack wins again */
+    ASSERT(store_i18n_clear_override(s, "stop", "en", "appA=1") == 0, "clear appA");
+    ASSERT(store_i18n_get_scoped(s, "stop", "en", "appA=1", out, sizeof(out)) == 1,
+           "appA after clear");
+    ASSERT(strcmp(out, "Stop") == 0, "appA pack wins after clear");
+
+    store_close(s);
+}
+
+static void test_layer4_import_does_not_clobber(void) {
+    log_debug("test_layer4_import_does_not_clobber...");
+    facade_store_t *s = store_open(":memory:");
+    ASSERT(s != NULL, "open in-memory store");
+
+    /* Pack import level 0 */
+    int n = i18n_import_file_scoped(s, fpath("test_basic.i18n"), "en",
+                                    "testapp=imp", 0);
+    ASSERT(n == 8, "imported pack");
+
+    /* Interactive override on same key */
+    ASSERT(store_i18n_set_override(s, "hello", "en", "Hi there", "testapp=imp") == 0,
+           "set override");
+
+    /* Reimport pack — level 3 must survive (different PK) */
+    n = i18n_import_file_scoped(s, fpath("test_basic.i18n"), "en",
+                                "testapp=imp", 0);
+    ASSERT(n == 8, "reimported pack");
+    char out[256];
+    ASSERT(store_i18n_get_scoped(s, "hello", "en", "testapp=imp", out, sizeof(out)) == 1,
+           "lookup after reimport");
+    ASSERT(strcmp(out, "Hi there") == 0, "override survives reimport");
+
+    store_close(s);
+}
+
+static void test_layer4_export_includes_override(void) {
+    log_debug("test_layer4_export_includes_override...");
+    facade_store_t *s = store_open(":memory:");
+    ASSERT(s != NULL, "open in-memory store");
+
+    ASSERT(store_i18n_add(s, "hello", "en", "Hello") == 0, "pack hello");
+    ASSERT(store_i18n_set_override(s, "hello", "en", "Heyo", NULL) == 0,
+           "global override");
+    ASSERT(store_i18n_set_override(s, "only_ov", "en", "Mine", NULL) == 0,
+           "override-only key");
+
+    system("mkdir -p tmp");
+    const char *out = "tmp/export_layer4.i18n";
+    remove(out);
+    int exported = i18n_export_file(s, out, "en");
+    ASSERT(exported == 2, "exported both keys (override wins for hello)");
+
+    FILE *f = fopen(out, "r");
+    ASSERT(f != NULL, "export file exists");
+    if (f) {
+        char buf[4096];
+        size_t got = fread(buf, 1, sizeof(buf) - 1, f);
+        buf[got] = '\0';
+        fclose(f);
+        ASSERT(strstr(buf, "hello = Heyo") != NULL, "export has override value");
+        ASSERT(strstr(buf, "hello = Hello") == NULL, "export lacks pack value");
+        ASSERT(strstr(buf, "only_ov = Mine") != NULL, "export has override-only key");
+    }
+    remove(out);
+    store_close(s);
+}
+
 /* --- Main --- */
 
 int main(void) {
@@ -763,6 +881,10 @@ int main(void) {
     test_plural_lookup();
     test_plural_tree_auto_count();
     test_export_roundtrip();
+    test_layer4_override_beats_packs();
+    test_layer4_per_app_scope();
+    test_layer4_import_does_not_clobber();
+    test_layer4_export_includes_override();
 
     log_info("i18n tests: %d/%d passed", tests_passed, tests_run);
     return tests_passed == tests_run ? 0 : 1;

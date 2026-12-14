@@ -156,6 +156,7 @@
 #define CMD_DECLARE_EXPOSED    0x55
 #define CMD_DECLARE_ACCEPTED   0x56
 #define CMD_SET_STYLE          0x57
+#define CMD_SET_I18N           0x58   /* Layer 4: personal i18n override (level 3) */
 
 /* Signal: signal operations */
 #define CMD_SIGNAL_SEND        0x59

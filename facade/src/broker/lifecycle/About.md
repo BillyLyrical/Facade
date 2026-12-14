@@ -408,6 +408,9 @@ REPLACING ──FACE_READY──────────────────
 1. **begin** — `CMD_HIDE_SURFACE(reason)` to the current face (no dialog),
    remember `replace_old_face_idx`, then spawn/attach target face and
    `resolve_and_send_surface` (`CMD_NEW_SURFACE`).
+   **Attach-live** (face already READY): nested `sm_run(FACE_READY)` after
+   send — the live face never re-sends it; without this SM sticks in
+   `REPLACING` and the next reload is rejected (Layer 4 live find).
 2. **finish** (on `FACE_READY`) — `CMD_OK_SURFACE(uri, reason)` to the app;
    if the face changed, `CMD_SURFACE_GONE(reason)` to the old face and
    release its `ref_count`.

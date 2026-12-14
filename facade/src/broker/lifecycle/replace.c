@@ -110,6 +110,11 @@ void lifecycle_effects_begin_replace(facade_surface_t *surf)
 		log_info("REPLACE: attach live face '%s' pid=%d surface %u",
 		         target, f->face_pid, surf->id);
 		resolve_and_send_surface(m, surf, f);
+		/* Attach-live: face is already READY — it will not re-send
+		 * FACE_READY. Without this, SM stays REPLACING and the next
+		 * reload (CMD_RELOAD_BLUEPRINT / CMD_SET_I18N) is rejected
+		 * (not RUNNING). Nested sm_run completes cutover → RUNNING. */
+		sm_run(&surf->sm, SURFACE_EV_FACE_READY);
 	}
 }
 

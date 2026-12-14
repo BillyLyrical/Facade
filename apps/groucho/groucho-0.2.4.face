@@ -225,6 +225,16 @@ App[ Window[ title("Groucho v0.2.7") width(750) height(600) Box[ orientation("ve
         Entry[ onchange("i18n_lang") placeholder("lang") tooltip("ISO code (e.g. fr)") ]
         Button[ text("Add") onclick("i18n_add") tooltip("Add translation entry") ]
       ]
+      Separator[]
+      Label[ text("Personal override (DB)") bold(true) ]
+      Label[ text(Var[ bind("ov_status") default("key → value in lang; scope = selected app or global") ]) tooltip("Level-3 override beats packs and my_very_own until cleared") ]
+      Box[ orientation("horizontal") margin(4)
+        Entry[ onchange("i18n_src") placeholder("key") tooltip("i18n symbol (e.g. hello, stop)") ]
+        Entry[ onchange("i18n_dst") placeholder("value") tooltip("Replacement string (empty Clear removes override)") ]
+        Entry[ onchange("i18n_lang") placeholder("lang") tooltip("ISO code (e.g. fr)") ]
+        Button[ text("Set Override") onclick("i18n_set_override") tooltip("Write level-3 override for selected app (or global if none); live surfaces re-emit") ]
+        Button[ text("Clear") onclick("i18n_clear_override") tooltip("Remove level-3 override so packs/my_very_own win again") ]
+      ]
     ]
 
   ]

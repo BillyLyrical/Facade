@@ -153,6 +153,11 @@ FACADE_API int facade_bind_cmd_set_font(facade_bind_t *b, const char *type,
 /* face_id + path required; app_identity "" = global style for face. */
 FACADE_API int facade_bind_cmd_set_style(facade_bind_t *b, const char *face_id,
                                          const char *app_identity, const char *path);
+/* Layer 4 personal i18n override (level 3). app_identity "" = global;
+ * value "" = clear override. Triggers surface re-emit on facaded. */
+FACADE_API int facade_bind_cmd_set_i18n(facade_bind_t *b, const char *app_identity,
+                                        const char *lang, const char *key,
+                                        const char *value);
 /* app_filter: NULL/"" = all surfaces; else app_name or app_identity. */
 FACADE_API int facade_bind_cmd_switch_face(facade_bind_t *b, const char *face_type,
                                            const char *app_filter);

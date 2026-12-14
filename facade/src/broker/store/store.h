@@ -73,6 +73,13 @@ int store_i18n_get_scoped(facade_store_t *s, const char *symbol,
                           char *output_out, int output_cap);
 int store_i18n_import_file(facade_store_t *s, const char *path,
                            const char *app_identity, int override_level);
+/* Layer 4: interactive personal override (override_level=3).
+ * app_identity NULL = global scope. set with empty output → clear. */
+int store_i18n_set_override(facade_store_t *s, const char *symbol,
+                            const char *lang, const char *output,
+                            const char *app_identity);
+int store_i18n_clear_override(facade_store_t *s, const char *symbol,
+                              const char *lang, const char *app_identity);
 
 /* Config (broker_config table) */
 int store_config_get(facade_store_t *s, const char *key, char *val_out, int val_cap);

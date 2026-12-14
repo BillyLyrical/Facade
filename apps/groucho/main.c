@@ -545,6 +545,31 @@ static void on_signal(facade_bind_t *b, uint16_t surface_id, const char *name,
 		facade_bind_cmd_add_translation(bind, "en", g_i18n_lang, g_i18n_src, g_i18n_dst);
 		status(b, "translation added");
 		refresh_translations();
+	} else if (strcmp(name, "i18n_set_override") == 0) {
+		if (!*g_i18n_src || !*g_i18n_dst || !*g_i18n_lang) {
+			status(b, "Fill key, value, and lang first");
+			return;
+		}
+		/* Scope: selected app identity, or global when none. */
+		facade_bind_cmd_set_i18n(bind, g_i18n_app_select,
+		                         g_i18n_lang, g_i18n_src, g_i18n_dst);
+		char msg[160];
+		snprintf(msg, sizeof(msg), "override set: %s=%s (%s, %s)",
+		         g_i18n_src, g_i18n_dst, g_i18n_lang,
+		         *g_i18n_app_select ? g_i18n_app_select : "global");
+		status(b, msg);
+	} else if (strcmp(name, "i18n_clear_override") == 0) {
+		if (!*g_i18n_src || !*g_i18n_lang) {
+			status(b, "Fill key and lang first");
+			return;
+		}
+		facade_bind_cmd_set_i18n(bind, g_i18n_app_select,
+		                         g_i18n_lang, g_i18n_src, "");
+		char msg[160];
+		snprintf(msg, sizeof(msg), "override cleared: %s (%s, %s)",
+		         g_i18n_src, g_i18n_lang,
+		         *g_i18n_app_select ? g_i18n_app_select : "global");
+		status(b, msg);
 	} else if (strcmp(name, "trans_refresh") == 0) {
 		refresh_translations();
 	} else if (strcmp(name, "i18n_reimport") == 0) {
@@ -745,6 +770,8 @@ int main(int argc, char **argv) {
 	facade_bind_on_signal(bind, "pref_apply_font", on_signal, NULL);
 	facade_bind_on_signal(bind, "launch_fonzie", on_signal, NULL);
 	facade_bind_on_signal(bind, "i18n_add", on_signal, NULL);
+	facade_bind_on_signal(bind, "i18n_set_override", on_signal, NULL);
+	facade_bind_on_signal(bind, "i18n_clear_override", on_signal, NULL);
 	facade_bind_on_signal(bind, "i18n_reimport", on_signal, NULL);
 	facade_bind_on_signal(bind, "i18n_clear_cache", on_signal, NULL);
 	facade_bind_on_signal(bind, "app_load_prefs", on_signal, NULL);

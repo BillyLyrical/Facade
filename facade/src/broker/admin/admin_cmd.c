@@ -40,6 +40,8 @@ static int handle_import_i18n(facaded_t *m, int handle,
                               const uint8_t *payload, uint16_t len);
 static int handle_set_style(facaded_t *m, int handle,
                             const uint8_t *payload, uint16_t len);
+static int handle_set_i18n(facaded_t *m, int handle,
+                           const uint8_t *payload, uint16_t len);
 static int handle_set_font(facaded_t *m, int handle,
                            const uint8_t *payload, uint16_t len);
 static int handle_switch_face(facaded_t *m, int handle,
@@ -510,6 +512,67 @@ static int handle_set_style(facaded_t *m, int handle,
 	return 0;
 }
 
+/* --- CMD_SET_I18N --- */
+/* Layer 4 personal override (override_level=3).
+ * payload: app_identity, lang, key, value
+ * empty app_identity = global scope; empty value = clear override.
+ * After write, re-emits matching surfaces so the new string shows
+ * without a separate Reload Blueprint (same UX as SET_STYLE push). */
+
+static int handle_set_i18n(facaded_t *m, int handle,
+                           const uint8_t *payload, uint16_t len) {
+	uint16_t off = 0;
+	const char *app_identity = read_str(payload, len, &off);
+	const char *lang = read_str(payload, len, &off);
+	const char *key = read_str(payload, len, &off);
+	const char *value = read_str(payload, len, &off);
+
+	if (!lang || !lang[0] || !key || !key[0] || !value) {
+		free((char *)app_identity); free((char *)lang);
+		free((char *)key); free((char *)value);
+		send_ack(m, handle, 0, "missing arguments");
+		return -1;
+	}
+
+	const char *id = (app_identity && app_identity[0]) ? app_identity : NULL;
+	int cleared = !value[0];
+	int rc = cleared
+		? store_i18n_clear_override(m->store, key, lang, id)
+		: store_i18n_set_override(m->store, key, lang, value, id);
+
+	if (rc != 0) {
+		free((char *)app_identity); free((char *)lang);
+		free((char *)key); free((char *)value);
+		send_ack(m, handle, 0, "failed to set i18n override");
+		return -1;
+	}
+
+	/* Auto-reload: re-emit live surfaces so i18n_translate_tree picks
+	 * up the new winner. Global override → all; per-app → that app. */
+	int reloaded = 0;
+	for (uint32_t i = 0; i < m->session_count; i++) {
+		facade_session_t *s = &m->sessions[i];
+		if (!s->surfaces) continue;
+		if (id && s->app_identity && strcmp(s->app_identity, id) != 0)
+			continue;
+		for (uint32_t j = 0; j < s->surface_count; j++) {
+			facade_surface_t *surf = &s->surfaces[j];
+			if (!surf->face_type) continue;
+			if (facade_broker_reload_surface((facade_broker_t *)m,
+			                                 s->id, surf->id) == 0)
+				reloaded++;
+		}
+	}
+
+	log_info("CMD_SET_I18N: %s '%s'='%s' scope=%s → %d surfaces reloaded",
+	         cleared ? "cleared" : "set", key, cleared ? "" : value,
+	         id ? id : "global", reloaded);
+	free((char *)app_identity); free((char *)lang);
+	free((char *)key); free((char *)value);
+	send_ack(m, handle, 1, "ok");
+	return 0;
+}
+
 /* --- CMD_SWITCH_FACE --- */
 /* payload: face_type, app_filter — empty filter = global swap */
 
@@ -650,6 +713,7 @@ static admin_handler_t admin_handlers[CMD_COUNT] = {
 	[CMD_IMPORT_I18N]        = handle_import_i18n,
 	[CMD_SET_FONT]           = handle_set_font,
 	[CMD_SET_STYLE]          = handle_set_style,
+	[CMD_SET_I18N]          = handle_set_i18n,
 	[CMD_SWITCH_FACE]      = handle_switch_face,
 	[CMD_RELOAD_BLUEPRINT]   = handle_reload_blueprint,
 	[CMD_ADMIN_CLOSE_SURFACE] = handle_close_surface,

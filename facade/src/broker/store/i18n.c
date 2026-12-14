@@ -118,9 +118,13 @@ int store_i18n_add(facade_store_t *s, const char *symbol,
 
 int store_i18n_get(facade_store_t *s, const char *symbol,
                    const char *lang, char *output_out, int output_cap) {
+	/* Global scope only, via resolved view so level-3 overrides beat
+	 * pack rows. Raw table scan returned an arbitrary level. */
 	sqlite3_stmt *stmt;
 	int rc = sqlite3_prepare_v2(store_db(s),
-		"SELECT output_string FROM i18n WHERE symbol = ? AND language = ?",
+		"SELECT output_string FROM i18n_resolved "
+		"WHERE symbol = ? AND language = ? AND app_identity IS NULL "
+		"LIMIT 1",
 		-1, &stmt, NULL);
 	if (rc != SQLITE_OK) return -1;
 	sqlite3_bind_text(stmt, 1, symbol, -1, SQLITE_STATIC);
@@ -176,6 +180,46 @@ int store_i18n_get_scoped(facade_store_t *s, const char *symbol,
 	}
 	sqlite3_finalize(stmt);
 	return found;
+}
+
+/* Layer 4: interactive override at level 3. Same table/view as file
+ * imports — i18n_resolved picks MAX(override_level) per scope, so 3
+ * beats pack(0) / global my_very_own(1) / app my_very_own(2). Import
+ * never writes level 3, so reimport cannot clobber these rows. */
+int store_i18n_set_override(facade_store_t *s, const char *symbol,
+                            const char *lang, const char *output,
+                            const char *app_identity) {
+	if (!s || !symbol || !lang || !output) return -1;
+	/* Empty output = clear (caller may pass "" as a convenience). */
+	if (!output[0])
+		return store_i18n_clear_override(s, symbol, lang, app_identity);
+	return store_i18n_add_scoped(s, symbol, lang, output, app_identity, 3);
+}
+
+int store_i18n_clear_override(facade_store_t *s, const char *symbol,
+                              const char *lang, const char *app_identity) {
+	if (!s || !symbol || !lang) return -1;
+	sqlite3_stmt *stmt;
+	int rc;
+	if (app_identity && app_identity[0]) {
+		rc = sqlite3_prepare_v2(store_db(s),
+			"DELETE FROM i18n WHERE symbol = ? AND language = ? "
+			"AND app_identity = ? AND override_level = 3",
+			-1, &stmt, NULL);
+	} else {
+		rc = sqlite3_prepare_v2(store_db(s),
+			"DELETE FROM i18n WHERE symbol = ? AND language = ? "
+			"AND app_identity IS NULL AND override_level = 3",
+			-1, &stmt, NULL);
+	}
+	if (rc != SQLITE_OK) return -1;
+	sqlite3_bind_text(stmt, 1, symbol, -1, SQLITE_STATIC);
+	sqlite3_bind_text(stmt, 2, lang, -1, SQLITE_STATIC);
+	if (app_identity && app_identity[0])
+		sqlite3_bind_text(stmt, 3, app_identity, -1, SQLITE_STATIC);
+	rc = sqlite3_step(stmt);
+	sqlite3_finalize(stmt);
+	return rc == SQLITE_DONE ? 0 : -1;
 }
 
 int store_i18n_import_file(facade_store_t *s, const char *path,
