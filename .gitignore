@@ -17,20 +17,19 @@ opcodes.h
 # SDK export tree tracks the opcodes.h symlink (public surface)
 !facade/sdk/**/opcodes.h
 
-# Test artifacts
-test/*/log/
-test/*/tmp/
+# Test artifacts (tmp/ + log/ already covered by the global rules above)
 test/*/*_test
 test/*/test_*
+# …but these test_* names are sources/fixtures, not binaries
 !test/*/test_*.c
-test/*/config_test
-test/*/store_test
-test/*/blueprint_test
-test/*/cache_test
-test/quic/test_quic
-test/com/test_ipc
-test/facebind/mock_face
-test/facebind/test_bind_face
+!test/*/test_*.sh
+!test/*/test_*.py
+!test/*/test_*.blueprint
+test/*/mock_face
+test/.facade/
+test/.face/
+**/__pycache__/
+test/go/*.test
 
 # Built binaries (install to ~/bin/ via update.sh)
 facade/src/facaded/facaded
@@ -45,11 +44,4 @@ apps/groucho/groucho
 apps/countdown/countdown
 apps/visage/visage
 apps/hello/hello
-test/.facade/
-
-# lifecycle integration tests
-test/lifecycle/mock_face
-test/lifecycle/test_lifecycle
-test/lifecycle/tmp/
-test/lifecycle/log/
 facade/src/broker/facaded
