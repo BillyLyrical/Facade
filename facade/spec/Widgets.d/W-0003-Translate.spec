@@ -1,7 +1,7 @@
 Widget(
 	id(-3)
 	name(Translate)
-	properties(translate_key)
+	properties(translate_key language)
 )
 ------------------------------------------------------------------------
 
@@ -20,11 +20,22 @@ Compile-time only. Meta-widget for internationalisation (i18n). Contains
 
 ```
 Translate[
+  language("en")
   @cancel("Cancel")
   @ok("OK")
   @welcome("Welcome, @username")
 ]
+
+Translate[
+  language("fr")
+  @cancel("Annuler")
+  @ok("D'accord")
+]
 ```
+
+`language("…")` tags which target language this block’s entries apply to.
+Multiple Translate blocks may appear in one blueprint (one per language).
+Omit `language` for source-language defaults (usually `en`).
 
 The `@` prefix in blueprints is syntactic sugar. The parser stores each
 entry as a `translate_key` property with a compound string "key\0value".

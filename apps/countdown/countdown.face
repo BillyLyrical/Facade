@@ -1,5 +1,5 @@
 Window[
-    title("Countdown - Single")
+    title(@countdown_single)
     width(400)
     height(250)
     Box[
@@ -14,13 +14,20 @@ Window[
         Separator[]
         Box[
             orientation("horizontal")
-            Button[ text("Start") onclick("start") ]
-            Button[ text("Stop") onclick("stop") ]
-            Button[ text("Reset") onclick("reset") ]
-            Button[ text("Toggle View") onclick("toggle") ]
+            Button[ text(@start) onclick("start") ]
+            Button[ text(@stop) onclick("stop") ]
+            Button[ text(@reset) onclick("reset") ]
+            Button[ text(@toggle_view) onclick("toggle") ]
         ]
         Label[
             text(Var[bind("status") default("Ready")])
         ]
+    ]
+    Translate[
+        @countdown_single("Countdown - Single")
+        @start("Start")
+        @stop("Stop")
+        @reset("Reset")
+        @toggle_view("Toggle View")
     ]
 ]

@@ -118,9 +118,14 @@ static void test_lookup_basic(void) {
     i18n_set_source_lang(i18n, "en");
     i18n_set_target_lang(i18n, "en");
 
-    /* Same language — returns NULL (no translation needed) */
+    /* Same language still resolves DB overrides (personal/admin) */
     const char *result = i18n_translate(i18n, "hello");
-    ASSERT(result == NULL, "same lang returns NULL");
+    ASSERT(result != NULL, "same lang returns DB override");
+    ASSERT(result && strcmp(result, "Hello") == 0, "same lang hello = Hello");
+
+    /* Missing key → NULL (Blueprint TransMap fills at tree level) */
+    result = i18n_translate(i18n, "no_such_key");
+    ASSERT(result == NULL, "missing key returns NULL");
 
     i18n_free(i18n);
     store_close(s);
@@ -162,10 +167,21 @@ static void test_translate_tree(void) {
     FacadeTree *t = facade_parse(src, NULL, &err, &line, &col);
     ASSERT(t != NULL, "parse blueprint with @keys");
 
-    /* Translate — same language, @hello should stay as @hello */
-    /* (i18n_translate_tree skips when source == target) */
+    /* Same language — DB override wins; Blueprint supplies source strings */
     int rc = i18n_translate_tree(i18n, t);
     ASSERT(rc == 0, "translate tree succeeds");
+
+    int found_hello = 0, found_cancel = 0, leftover_at = 0;
+    for (uint32_t i = 0; i < t->prop_count; i++) {
+        FacadeProperty *p = &t->props[i];
+        if (p->val.type != FACADE_VAL_STRING || !p->val.as.s) continue;
+        if (strcmp(p->val.as.s, "Hello") == 0) found_hello = 1;
+        if (strcmp(p->val.as.s, "Cancel") == 0) found_cancel = 1;
+        if (p->val.as.s[0] == '@') leftover_at = 1;
+    }
+    ASSERT(found_hello, "@hello resolved from DB");
+    ASSERT(found_cancel, "@cancel resolved from DB");
+    ASSERT(!leftover_at, "no unresolved @keys after translate");
 
     facade_tree_free(t);
     i18n_free(i18n);
@@ -201,21 +217,22 @@ static void test_security_blueprint_cannot_override_db(void) {
     i18n_set_source_lang(i18n, "en");
     i18n_set_target_lang(i18n, "en");
 
-    /* Same language — i18n_translate_tree skips */
+    /* Same language — DB wins over Blueprint (no hijack) */
     int rc = i18n_translate_tree(i18n, t);
     ASSERT(rc == 0, "translate tree succeeds");
 
-    /* Find the @cancel property — should still be @cancel (not translated */
-    /* because source == target, translate_tree skips) */
-    int found_cancel = 0;
+    int found_cancel = 0, found_hello = 0, hijacked = 0;
     for (uint32_t i = 0; i < t->prop_count; i++) {
         FacadeProperty *p = &t->props[i];
-        if (p->val.type == FACADE_VAL_STRING && p->val.as.s &&
-            strcmp(p->val.as.s, "@cancel") == 0) {
-            found_cancel = 1;
-        }
+        if (p->val.type != FACADE_VAL_STRING || !p->val.as.s) continue;
+        if (strcmp(p->val.as.s, "Cancel") == 0) found_cancel = 1;
+        if (strcmp(p->val.as.s, "Hello") == 0) found_hello = 1;
+        if (strstr(p->val.as.s, "Hijacked") || strstr(p->val.as.s, "Sneaky"))
+            hijacked = 1;
     }
-    ASSERT(found_cancel, "@cancel preserved (same-language skips translation)");
+    ASSERT(found_cancel, "DB @cancel wins (Cancel)");
+    ASSERT(found_hello, "DB @hello wins (Hello)");
+    ASSERT(!hijacked, "Blueprint hijack blocked");
 
     facade_tree_free(t);
     i18n_free(i18n);

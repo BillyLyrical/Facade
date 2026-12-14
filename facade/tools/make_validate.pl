@@ -5,14 +5,14 @@
 #
 # Reads:  spec/widgets.master
 #         spec/properties.master
-# Writes: src/facaded/parse/allowed_props.h
+# Writes: src/broker/parse/allowed_props.h
 
 use strict;
 use warnings;
 
 my $WidgetMaster = 'spec/widgets.master';
 my $PropMaster   = 'spec/properties.master';
-my $header       = 'src/facaded/parse/allowed_props.h';
+my $header       = 'src/broker/parse/allowed_props.h';
 
 # ------------------------------------------
 # Parse property master spec: name -> opcode
