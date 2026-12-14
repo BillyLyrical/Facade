@@ -247,7 +247,7 @@ separator = 分隔线
 spacer = 间隔
 
 # ──────────────────────────────────────────────
-# 复数 — 规则复数使用 (s) 后缀
+# Plural examples — = base/singular, += plural
 # ──────────────────────────────────────────────
 item_count = @COUNT 个项目
 file_count = @COUNT 个文件

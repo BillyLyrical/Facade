@@ -222,11 +222,13 @@ spacer = Rocket gap
 item_count = @COUNT unit(s)
 file_count = @COUNT bank(s)
 user_count = @COUNT citizen(s)
-record_count = @COUNT entr(y/ies)
+record_count = @COUNT entry
+record_count += @COUNT entries
 error_count = @COUNT fault(s)
 warning_count = @COUNT signal(s)
 page_count = @COUNT page(s)
-comment_count = @COUNT entr(y/ies)
+comment_count = @COUNT entry
+comment_count += @COUNT entries
 message_count = @COUNT msg(s)
 notification_count = @COUNT alert(s)
 

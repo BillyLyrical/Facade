@@ -327,8 +327,8 @@ them — just the ones you care about.
 `notification_count`
 
 ### Plurals (irregular)
-`person_count` / `person_count += @count people`,
-`child_count` / `child_count += @count children`
+`person_count` / `person_count += @COUNT people`,
+`child_count` / `child_count += @COUNT children`
 
 ## Getting Help
 

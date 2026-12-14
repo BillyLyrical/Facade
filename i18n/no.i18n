@@ -247,17 +247,25 @@ separator = Skillelinje
 spacer = Mellomrom
 
 # ──────────────────────────────────────────────
-# Plural examples — regular plurals use plain = with (s) suffix
+# Plural examples — = base/singular, += plural
 # ──────────────────────────────────────────────
-item_count = @COUNT element(er)
-file_count = @COUNT fil(er)
-user_count = @COUNT bruker(e)
-record_count = @COUNT post(er)
+item_count = @COUNT element
+item_count += @COUNT elementer
+file_count = @COUNT fil
+file_count += @COUNT filer
+user_count = @COUNT bruker
+user_count += @COUNT brukere
+record_count = @COUNT post
+record_count += @COUNT poster
 error_count = @COUNT feil
-warning_count = @COUNT advarsel(er)
-page_count = @COUNT side(r)
-comment_count = @COUNT kommentar(er)
-message_count = @COUNT melding(er)
+warning_count = @COUNT advarsel
+warning_count += @COUNT advarseler
+page_count = @COUNT side
+page_count += @COUNT sider
+comment_count = @COUNT kommentar
+comment_count += @COUNT kommentarer
+message_count = @COUNT melding
+message_count += @COUNT meldinger
 notification_count = @COUNT varsel
 
 # ──────────────────────────────────────────────

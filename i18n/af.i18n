@@ -255,9 +255,12 @@ user_count = @COUNT gebruiker(s)
 record_count = @COUNT rekord(s)
 error_count = @COUNT fout(s)
 warning_count = @COUNT waarskuwing(s)
-page_count = @COUNT bladsy(e)
-comment_count = @COUNT kommentaar(e)
-message_count = @COUNT boodskap(pe)
+page_count = @COUNT bladsy
+page_count += @COUNT bladsye
+comment_count = @COUNT kommentaar
+comment_count += @COUNT kommentaare
+message_count = @COUNT boodskap
+message_count += @COUNT boodskappe
 notification_count = @COUNT kennisgewing(s)
 
 # ──────────────────────────────────────────────

@@ -258,7 +258,8 @@ warning_count = @COUNT heads up
 page_count = @COUNT page(s)
 comment_count = @COUNT comment(s)
 message_count = @COUNT message(s)
-notification_count = @COUNT notificatio(n)
+notification_count = @COUNT notification
+notification_count += @COUNT notifications
 
 # ──────────────────────────────────────────────
 # Irregular plurals

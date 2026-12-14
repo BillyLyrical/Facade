@@ -163,9 +163,9 @@ page = Page
 of = sur
 total = Total
 count = Nombre
-items = Élément(s)
-rows = Ligne(s)
-columns = Colonne(s)
+items = Éléments
+rows = Lignes
+columns = Colonnes
 no_data = Aucune donnée
 
 # ──────────────────────────────────────────────

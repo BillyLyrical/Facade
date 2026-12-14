@@ -219,16 +219,26 @@ separator = பிரிப்பான்
 spacer = இடைவெளி
 
 # Plural examples
-item_count = @COUNT உருப்படி(கள்)
-file_count = @COUNT கோப்பு(கள்)
-user_count = @COUNT பயனர்(கள்)
-record_count = @COUNT பதிவு(கள்)
-error_count = @COUNT பிழை(கள்)
-warning_count = @COUNT எச்சரிக்கை(கள்)
-page_count = @COUNT பக்கம்(கள்)
-comment_count = @COUNT கருத்து(கள்)
-message_count = @COUNT செய்தி(கள்)
-notification_count = @COUNT அறிவிப்பு(கள்)
+item_count = @COUNT உருப்படி
+item_count += @COUNT உருப்படிகள்
+file_count = @COUNT கோப்பு
+file_count += @COUNT கோப்புகள்
+user_count = @COUNT பயனர்
+user_count += @COUNT பயனர்கள்
+record_count = @COUNT பதிவு
+record_count += @COUNT பதிவுகள்
+error_count = @COUNT பிழை
+error_count += @COUNT பிழைகள்
+warning_count = @COUNT எச்சரிக்கை
+warning_count += @COUNT எச்சரிக்கைகள்
+page_count = @COUNT பக்கம்
+page_count += @COUNT பக்கங்கள்
+comment_count = @COUNT கருத்து
+comment_count += @COUNT கருத்துகள்
+message_count = @COUNT செய்தி
+message_count += @COUNT செய்திகள்
+notification_count = @COUNT அறிவிப்பு
+notification_count += @COUNT அறிவிப்புகள்
 
 # Irregular plurals
 person_count = @COUNT நபர்

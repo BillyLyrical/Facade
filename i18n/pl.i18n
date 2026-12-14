@@ -163,9 +163,9 @@ page = Strona
 of = z
 total = Razem
 count = Liczba
-items = Element(y)
-rows = Wiersz(e)
-columns = Kolumn(y)
+items = Elementy
+rows = Wiersze
+columns = Kolumny
 no_data = Brak danych
 
 # ──────────────────────────────────────────────
@@ -247,18 +247,25 @@ separator = Separator
 spacer = Odstęp
 
 # ──────────────────────────────────────────────
-# Plural examples — Polish has complex plural rules
-# (s) works for many common nouns
+# Plural examples — = base/singular, += plural
 # ──────────────────────────────────────────────
-item_count = @COUNT element(ów)
-file_count = @COUNT plik(ów)
-user_count = @COUNT użytkownik(ów)
-record_count = @COUNT rekord(ów)
-error_count = @COUNT błąd(ów)
+item_count = @COUNT element
+item_count += @COUNT elementów
+file_count = @COUNT plik
+file_count += @COUNT plików
+user_count = @COUNT użytkownik
+user_count += @COUNT użytkowników
+record_count = @COUNT rekord
+record_count += @COUNT rekordów
+error_count = @COUNT błąd
+error_count += @COUNT błądów
 warning_count = @COUNT ostrzeżeń
-page_count = @COUNT stron(a)
-comment_count = @COUNT komentarz(e)
-message_count = @COUNT wiadomośc(i)
+page_count = @COUNT strona
+page_count += @COUNT stron
+comment_count = @COUNT komentarz
+comment_count += @COUNT komentarze
+message_count = @COUNT wiadomość
+message_count += @COUNT wiadomości
 notification_count = @COUNT powiadomień
 
 # ──────────────────────────────────────────────
