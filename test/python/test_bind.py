@@ -92,16 +92,16 @@ def main():
     vars_ = []
     got_surface = [False]
 
-    def on_click(name, val):
-        sigs.append(("signal", name, val))
-        print(f"  >> signal: {name} = {val}")
+    def on_click(surface_id, name, val):
+        sigs.append(("signal", surface_id, name, val))
+        print(f"  >> signal s{surface_id}: {name} = {val}")
 
-    def on_var(name, val):
-        vars_.append((name, val))
-        print(f"  >> var: {name} = {val}")
+    def on_var(surface_id, name, val):
+        vars_.append((surface_id, name, val))
+        print(f"  >> var s{surface_id}: {name} = {val}")
 
-    def on_var_all(name, val):
-        print(f"  >> var_all: {name} = {val}")
+    def on_var_all(surface_id, name, val):
+        print(f"  >> var_all s{surface_id}: {name} = {val}")
 
     def on_face_crash():
         sigs.append(("crash", None, None))

@@ -157,10 +157,17 @@ rendering. `heft` accepts "small" (0.8x) or "large" (1.2x).
 
 ## Connecting to Facaded
 
-```c
-#include "bind.h"
+Build against the installed C SDK (see `ai_intro.md` — The C SDK):
 
-facade_bind_t *b = facade_bind_connect("unix:///home/user/.facade/sock/broker.sock");
+```bash
+export PKG_CONFIG_PATH=$HOME/.facade/lib/pkgconfig
+cc -o myapp myapp.c $(pkg-config --cflags --libs facade-bind)
+```
+
+```c
+#include <facade/facade-bind.h>
+
+facade_bind_t *b = facade_bind_connect("unix:///home/user/.facade/sock/facaded.sock");
 facade_bind_hello(b, "my-app", 0);
 facade_bind_register(b, "main.face");
 ```
@@ -545,25 +552,35 @@ pushes variables; the framework handles display.
 ## Building
 
 ```bash
-cd facade/src/bind
-make
-cp libfacade-bind.so ~/.facade/lib/
+# Install the SDK once (headers + pkg-config)
+make -C bindings/c install
+
+# Then build your app from anywhere
+export PKG_CONFIG_PATH=$HOME/.facade/lib/pkgconfig
+cc -o myapp myapp.c $(pkg-config --cflags --libs facade-bind)
 ```
 
 Your app links against `libfacade-bind.so`. This library handles all IPC.
 You never touch sockets, NNG, or raw message formatting.
+
+In-tree tests/apps can skip pkg-config and use `config.mk`:
+
+```makefile
+include ../../config.mk
+CFLAGS += -I$(FACADE_SDK_INC)    # after your own CFLAGS ?=
+```
 
 ## Language Bindings
 
 Apps can be written in any language that can call C. Bindings wrap
 `libfacade-bind.so` and handle the IPC protocol:
 
-| Language | Status | Location |
-|----------|--------|----------|
-| C | Stable | `bindings/c/` |
-| Go | Working | `bindings/go/` |
-| Python | Working | `bindings/python/` |
-| Perl | Broken | — |
+| Language | Status | Location | Import |
+|----------|--------|----------|--------|
+| C | Stable | `bindings/c/` | `#include <facade/facade-bind.h>` |
+| Go | Working | `bindings/go/` | `github.com/facade/bindings/go` |
+| Python | Working | `bindings/python/` | `from facade import Bind` |
+| Perl | Working | `bindings/perl/` | `use Facade::Bind` |
 
 All bindings share the same underlying protocol. See `bindings/plan.md`
 for the bind API, wire format, and how to add new language bindings.
@@ -627,12 +644,12 @@ make CFLAGS="-DFACADE_LOG_LEVEL=5 -DFACADE_LOG_IPC=1"
 ```
 
 For facaded itself, logs are already at debug level (see
-`facade/src/facaded/Makefile`). Check `~/.facade/log/facaded.log`.
+`facade/src/broker/Makefile`). Check `~/.facade/log/facaded.log`.
 
 ## Minimal Example
 
 ```c
-#include "bind.h"
+#include <facade/facade-bind.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -652,7 +669,7 @@ void on_signal(facade_bind_t *b, uint16_t surface_id, const char *name,
 }
 
 int main(void) {
-    facade_bind_t *b = facade_bind_connect("unix:///home/user/.facade/sock/broker.sock");
+    facade_bind_t *b = facade_bind_connect("unix:///home/user/.facade/sock/facaded.sock");
     if (!b) return 1;
 
     facade_bind_on_signal(b, "increment", on_signal, NULL);
@@ -716,7 +733,7 @@ Admin apps log to file, not stderr:
 
 ```c
 #define FACADE_LOG_FILE
-#include "log.h"
+#include <facade/log.h>
 
 char log_path[256];
 const char *mh = getenv("FACADE_HOME");
@@ -811,25 +828,31 @@ Regular apps are rejected.
 
 ## Testing
 
-Facade apps are tested with plain C binaries. No framework, no assertions
-library — just a `main()` that runs checks and exits 0 on success.
+Facade apps are tested with plain C binaries under `test/`. No framework,
+no assertions library — just a `main()` that runs checks and exits 0 on
+success.
 
 ### Test Structure
 
 ```
-facade/tests/
+test/
   my_app/
-    my_app_test.c      # test source
+    my_app_test.c      # test source (binary: test_* or *_test)
     Makefile            # build + link
     fixtures/           # test data (.face, .i18n files)
+    tmp/                # runtime scratch (gitignored)
+    log/                # logs (gitignored)
 ```
+
+Permanent suites (Makefile + `test_*` binary) must also be wired into
+`tools/test.sh`. See `test/readme.md`.
 
 ### Writing a Test
 
 ```c
-#include "../../src/facaded/blueprint/blueprint.h"
-#include "../../src/facaded/store/store.h"
-#include "../../src/log.h"
+#include "../../facade/src/broker/blueprint/blueprint.h"
+#include "../../facade/src/broker/store/store.h"
+#include "../../facade/src/log.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -846,7 +869,7 @@ static int tests_passed = 0;
     } \
 } while(0)
 
-static const char *TEST_DB = "/home/clam/dev/Facade/tests/tmp/.facade/log/my_test.db";
+static const char *TEST_DB = "tmp/my_test.db";
 
 static void cleanup(void) { remove(TEST_DB); }
 
@@ -875,8 +898,7 @@ int main(void) {
 
 ### Test Harness
 
-The test harness provides a self-contained `FACADE_HOME` at
-`tests/tmp/.facade/` with clean directories:
+Shared isolated facade home for integration runs:
 
 ```bash
 tools/test_harness.sh setup   # create dirs, config, install libs
@@ -892,17 +914,17 @@ store and blueprint modules directly.
 
 ```makefile
 CC = gcc
-CFLAGS = -std=c99 -Wall -Wextra -pedantic -O2 -I../../src -I../../src/facaded
+CFLAGS = -std=c99 -Wall -Wextra -pedantic -O2 -I../../facade/src -I../../facade/src/broker
 
-STORE_OBJS = ../../src/facaded/store/store.o \
-             ../../src/facaded/store/blueprint.o \
-             ../../src/facaded/store/face.o \
-             ../../src/facaded/store/i18n.o \
-             ../../src/facaded/store/cache.o
+STORE_OBJS = ../../facade/src/broker/store/store.o \
+             ../../facade/src/broker/store/blueprint.o \
+             ../../facade/src/broker/store/face.o \
+             ../../facade/src/broker/store/i18n.o \
+             ../../facade/src/broker/store/cache.o
 
 all: my_app_test
 
-my_app_test: my_app_test.o ../../src/facaded/blueprint/blueprint.o $(STORE_OBJS) ../../src/log.o
+my_app_test: my_app_test.o ../../facade/src/broker/blueprint/blueprint.o $(STORE_OBJS) ../../facade/src/com/log.o
 	$(CC) $(CFLAGS) -o $@ $^ -lsqlite3
 
 test: my_app_test
@@ -910,7 +932,7 @@ test: my_app_test
 
 clean:
 	rm -f *.o my_app_test
-	rm -rf /home/clam/dev/Facade/tests/tmp/.facade/apps
+	rm -rf tmp/* log/*
 
 .PHONY: all test clean
 ```
@@ -923,20 +945,17 @@ tools/test.sh
 
 # Specific suite
 tools/test.sh parse
-tools/test.sh i18n
+tools/test.sh lifecycle
 
-# Your test directly
-cd facade/tests/my_app && make test
+# Your test directly (must run from its own directory — relative paths)
+cd test/my_app && make test
 ```
 
 ### Test Data
 
-Use `tests/tmp/.facade/` for temporary test files. Clean up after
-yourself — the harness wipes this directory between runs.
-
-Fixture files (`.face`, `.i18n`) live in `fixtures/` subdirectories.
-Write them with `write_file()` helpers, not hardcoded strings, so
-you can inspect what went wrong.
+Use `test/<name>/tmp/` for temporary files and `test/<name>/log/` for
+logs (both gitignored). Fixture files (`.face`, `.i18n`) live in
+`fixtures/` subdirectories.
 
 ## Common Error Patterns
 

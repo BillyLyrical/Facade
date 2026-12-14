@@ -71,7 +71,19 @@ if (got_tree <= 0) {
 }
 /* Safe to build widgets now */
 build_widgets(f);
-facade_face_ready(f, surface_id);
+/* Topology A: (session_id, surface_id) — never surface alone */
+facade_face_ready(f, session_id, surface_id);
+```
+
+Build against the installed C SDK:
+
+```bash
+export PKG_CONFIG_PATH=$HOME/.facade/lib/pkgconfig
+cc -o myface myface.c $(pkg-config --cflags --libs facade-face)
+```
+
+```c
+#include <facade/facade-face.h>
 ```
 
 ## State Machine (Internal)

@@ -2,7 +2,19 @@
 
 ## Overview
 
-`libfacade-bind.so` is the app-facing library that handles all communication with facaded and faces. Apps never touch raw sockets — they use this library's C API (or Perl bindings).
+`libfacade-bind.so` is the app-facing library that handles all communication with facaded and faces. Apps never touch raw sockets — they use this library's C API (or Go/Python/Perl bindings).
+
+Build against the **installed C SDK** (see `ai_intro.md` — The C SDK):
+
+```bash
+make -C bindings/c install
+export PKG_CONFIG_PATH=$HOME/.facade/lib/pkgconfig
+cc -o myapp myapp.c $(pkg-config --cflags --libs facade-bind)
+```
+
+```c
+#include <facade/facade-bind.h>
+```
 
 ## Architecture
 
@@ -47,7 +59,7 @@ void           facade_bind_disconnect(facade_bind_t *b);
 int            facade_bind_fd(const facade_bind_t *b);
 ```
 
-- `facaded_uri`: URI of facaded's BIND socket (e.g., `unix:///home/user/.facade/sock/broker.sock`)
+- `facaded_uri`: URI of facaded's BIND socket (e.g., `unix:///home/user/.facade/sock/facaded.sock`)
 - Returns `NULL` on failure
 - `facade_bind_fd()` returns the file descriptor for poll/epoll integration
 
@@ -221,8 +233,9 @@ fprintf(stderr, "Error: %s\n", err);
 ## Example: Minimal App
 
 ```c
-#include "bind.h"
+#include <facade/facade-bind.h>
 #include <stdio.h>
+#include <string.h>
 #include <unistd.h>
 
 void on_signal(facade_bind_t *b, uint16_t surface_id, const char *name,
@@ -234,7 +247,7 @@ void on_signal(facade_bind_t *b, uint16_t surface_id, const char *name,
 }
 
 int main(void) {
-    facade_bind_t *b = facade_bind_connect("unix:///home/user/.facade/sock/broker.sock");
+    facade_bind_t *b = facade_bind_connect("unix:///home/user/.facade/sock/facaded.sock");
     if (!b) return 1;
 
     facade_bind_on_signal(b, "quit", on_signal, NULL);
@@ -261,9 +274,13 @@ thread for callback processing.
 ## Building
 
 ```bash
-cd facade/src/bind
-make
-cp libfacade-bind.so ~/.facade/lib/
+# SDK install (once) — headers + .pc into $FACADE_HOME
+make -C bindings/c install
+
+# Then from anywhere
+export PKG_CONFIG_PATH=$HOME/.facade/lib/pkgconfig
+cc -o myapp myapp.c $(pkg-config --cflags --libs facade-bind)
 ```
 
-Links against: `libipc.a` (com/), NNG (`libnng`).
+Links against: `libfacade-bind.so`, `libipc.a` (static), NNG (`libnng`).
+pkg-config supplies all of these plus the rpath.

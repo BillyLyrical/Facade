@@ -73,15 +73,25 @@ case "${1:-all}" in
 		# python and go need specific runners
 		printf "%-20s " "python"
 		if [ -f test/python/test_bind.py ]; then
-			OUTPUT=$(cd test/python && python3 test_bind.py 2>&1)
-			if [ $? -eq 0 ]; then echo "PASS"; PASS=$((PASS + 1))
-			else echo "FAIL"; echo "$OUTPUT" | tail -5; FAIL=$((FAIL + 1)); fi
+			if ! timeout 60 make -C bindings/python >/dev/null 2>&1; then
+				echo "FAIL (build)"
+				FAIL=$((FAIL + 1))
+			else
+				OUTPUT=$(cd test/python && \
+					PYTHONPATH=../../bindings/python \
+					LD_LIBRARY_PATH=../../facade/lib \
+					python3 test_bind.py 2>&1)
+				if [ $? -eq 0 ]; then echo "PASS"; PASS=$((PASS + 1))
+				else echo "FAIL"; echo "$OUTPUT" | tail -5; FAIL=$((FAIL + 1)); fi
+			fi
 		else
 			echo "SKIP (not built)"; SKIP=$((SKIP + 1))
 		fi
 		printf "%-20s " "go"
-		if [ -d test/go ]; then
-			OUTPUT=$(go test -v -count=1 ./test/go/ 2>&1)
+		if [ -f test/go/facade_test.go ]; then
+			OUTPUT=$(cd test/go && \
+				LD_LIBRARY_PATH=../../facade/lib \
+				go test -v -count=1 . 2>&1)
 			if [ $? -eq 0 ]; then echo "PASS"; PASS=$((PASS + 1))
 			else echo "FAIL"; echo "$OUTPUT" | tail -5; FAIL=$((FAIL + 1)); fi
 		else
@@ -115,17 +125,27 @@ case "${1:-all}" in
 	python)
 		printf "%-20s " "python"
 		if [ -f test/python/test_bind.py ]; then
-			OUTPUT=$(cd test/python && python3 test_bind.py 2>&1)
-			if [ $? -eq 0 ]; then echo "PASS"; PASS=$((PASS + 1))
-			else echo "FAIL"; echo "$OUTPUT" | tail -5; FAIL=$((FAIL + 1)); fi
+			if ! timeout 60 make -C bindings/python >/dev/null 2>&1; then
+				echo "FAIL (build)"
+				FAIL=$((FAIL + 1))
+			else
+				OUTPUT=$(cd test/python && \
+					PYTHONPATH=../../bindings/python \
+					LD_LIBRARY_PATH=../../facade/lib \
+					python3 test_bind.py 2>&1)
+				if [ $? -eq 0 ]; then echo "PASS"; PASS=$((PASS + 1))
+				else echo "FAIL"; echo "$OUTPUT" | tail -5; FAIL=$((FAIL + 1)); fi
+			fi
 		else
 			echo "SKIP (not built)"; SKIP=$((SKIP + 1))
 		fi
 		;;
 	go)
 		printf "%-20s " "go"
-		if [ -d test/go ]; then
-			OUTPUT=$(go test -v -count=1 ./test/go/ 2>&1)
+		if [ -f test/go/facade_test.go ]; then
+			OUTPUT=$(cd test/go && \
+				LD_LIBRARY_PATH=../../facade/lib \
+				go test -v -count=1 . 2>&1)
 			if [ $? -eq 0 ]; then echo "PASS"; PASS=$((PASS + 1))
 			else echo "FAIL"; echo "$OUTPUT" | tail -5; FAIL=$((FAIL + 1)); fi
 		else

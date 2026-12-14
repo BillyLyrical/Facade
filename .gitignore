@@ -31,6 +31,18 @@ test/.face/
 **/__pycache__/
 test/go/*.test
 
+# Binding build artifacts
+bindings/python/*.o
+bindings/python/_facade_bind*.so
+bindings/c/example_app
+bindings/c/example_face
+bindings/perl/blib/
+bindings/perl/Makefile.old
+bindings/perl/lib/Facade/Bind.c
+bindings/perl/lib/Facade/Bind.o
+bindings/perl/lib/Facade/Bind.so
+bindings/perl/lib/auto/
+
 # Built binaries (install to ~/bin/ via update.sh)
 facade/src/facaded/facaded
 facade/src/squiz/squiz

@@ -7,12 +7,12 @@ package facade
 #include <facade/wire.h>
 #include <stdlib.h>
 
-extern void c_signal_trampoline(facade_bind_t *b, const char *name,
-                                 uint8_t type, const void *val,
-                                 uint16_t val_len, void *ud);
-extern void c_var_trampoline(facade_bind_t *b, const char *name,
-                              uint8_t type, const void *val,
-                              uint16_t val_len, void *ud);
+extern void c_signal_trampoline(facade_bind_t *b, uint16_t surface_id,
+                                 const char *name, uint8_t type,
+                                 const void *val, uint16_t val_len, void *ud);
+extern void c_var_trampoline(facade_bind_t *b, uint16_t surface_id,
+                              const char *name, uint8_t type,
+                              const void *val, uint16_t val_len, void *ud);
 extern void c_face_crashed_trampoline(facade_bind_t *b, void *ud);
 extern void c_disconnected_trampoline(facade_bind_t *b, void *ud);
 extern void c_ack_trampoline(facade_bind_t *b, int ok, const char *msg, void *ud);
@@ -41,9 +41,9 @@ var (
 )
 
 type handlerSet struct {
-	signal       func(name string, val any)
-	varCb        func(name string, val any)
-	varAll       func(name string, val any)
+	signal       func(surfaceID uint16, name string, val any)
+	varCb        func(surfaceID uint16, name string, val any)
+	varAll       func(surfaceID uint16, name string, val any)
 	faceCrashed  func()
 	disconnected func()
 	ack          func(ok bool, msg string)
@@ -54,7 +54,7 @@ type handlerSet struct {
 }
 
 //export goSignalCB
-func goSignalCB(ud unsafe.Pointer, name *C.char, cType C.uint8_t,
+func goSignalCB(ud unsafe.Pointer, surfaceID C.uint16_t, name *C.char, cType C.uint8_t,
 	val unsafe.Pointer, valLen C.uint16_t) {
 	id := uintptr(ud)
 	mu.Lock()
@@ -63,11 +63,11 @@ func goSignalCB(ud unsafe.Pointer, name *C.char, cType C.uint8_t,
 	if !ok || h.signal == nil {
 		return
 	}
-	h.signal(C.GoString(name), unmarshalValue(uint8(cType), val, uint16(valLen)))
+	h.signal(uint16(surfaceID), C.GoString(name), unmarshalValue(uint8(cType), val, uint16(valLen)))
 }
 
 //export goVarCB
-func goVarCB(ud unsafe.Pointer, name *C.char, cType C.uint8_t,
+func goVarCB(ud unsafe.Pointer, surfaceID C.uint16_t, name *C.char, cType C.uint8_t,
 	val unsafe.Pointer, valLen C.uint16_t) {
 	id := uintptr(ud)
 	mu.Lock()
@@ -78,11 +78,12 @@ func goVarCB(ud unsafe.Pointer, name *C.char, cType C.uint8_t,
 	}
 	v := unmarshalValue(uint8(cType), val, uint16(valLen))
 	n := C.GoString(name)
+	sid := uint16(surfaceID)
 	if h.varCb != nil {
-		h.varCb(n, v)
+		h.varCb(sid, n, v)
 	}
 	if h.varAll != nil {
-		h.varAll(n, v)
+		h.varAll(sid, n, v)
 	}
 }
 
@@ -266,7 +267,7 @@ func (b *Bind) Register(blueprint string) error {
 	return nil
 }
 
-func (b *Bind) OnSignal(name string, fn func(string, any)) {
+func (b *Bind) OnSignal(name string, fn func(surfaceID uint16, name string, val any)) {
 	cName := C.CString(name)
 	defer C.free(unsafe.Pointer(cName))
 	b.hset.signal = fn
@@ -274,7 +275,7 @@ func (b *Bind) OnSignal(name string, fn func(string, any)) {
 		(C.facade_signal_fn)(unsafe.Pointer(C.c_signal_trampoline)), unsafe.Pointer(b.id))
 }
 
-func (b *Bind) OnVar(name string, fn func(string, any)) {
+func (b *Bind) OnVar(name string, fn func(surfaceID uint16, name string, val any)) {
 	cName := C.CString(name)
 	defer C.free(unsafe.Pointer(cName))
 	b.hset.varCb = fn
@@ -282,7 +283,7 @@ func (b *Bind) OnVar(name string, fn func(string, any)) {
 		(C.facade_var_fn)(unsafe.Pointer(C.c_var_trampoline)), unsafe.Pointer(b.id))
 }
 
-func (b *Bind) OnVarAll(fn func(string, any)) {
+func (b *Bind) OnVarAll(fn func(surfaceID uint16, name string, val any)) {
 	b.hset.varAll = fn
 	C.facade_bind_on_var_all(b.ptr,
 		(C.facade_var_fn)(unsafe.Pointer(C.c_var_trampoline)), unsafe.Pointer(b.id))
@@ -355,7 +356,7 @@ func (b *Bind) SendSignalString(name, val string) error {
 	defer C.free(unsafe.Pointer(cName))
 	cVal := C.CString(val)
 	defer C.free(unsafe.Pointer(cVal))
-	rc := C.facade_bind_send_signal_string(b.ptr, cName, cVal)
+	rc := C.facade_bind_send_signal_string_to(b.ptr, C.uint16_t(b.SurfaceID()), cName, cVal)
 	if rc != 0 {
 		return errors.New(C.GoString(C.facade_bind_error_string(rc)))
 	}
@@ -366,7 +367,7 @@ func (b *Bind) SendSignalInt(name string, val int32) error {
 	cName := C.CString(name)
 	defer C.free(unsafe.Pointer(cName))
 	v := C.int32_t(val)
-	rc := C.facade_bind_send_signal(b.ptr, cName, C.TAG_INT, unsafe.Pointer(&v))
+	rc := C.facade_bind_send_signal_int_to(b.ptr, C.uint16_t(b.SurfaceID()), cName, v)
 	if rc != 0 {
 		return errors.New(C.GoString(C.facade_bind_error_string(rc)))
 	}
@@ -377,7 +378,7 @@ func (b *Bind) SendSignalFloat(name string, val float64) error {
 	cName := C.CString(name)
 	defer C.free(unsafe.Pointer(cName))
 	v := C.double(val)
-	rc := C.facade_bind_send_signal(b.ptr, cName, C.TAG_FLOAT, unsafe.Pointer(&v))
+	rc := C.facade_bind_send_signal_float_to(b.ptr, C.uint16_t(b.SurfaceID()), cName, v)
 	if rc != 0 {
 		return errors.New(C.GoString(C.facade_bind_error_string(rc)))
 	}
@@ -387,7 +388,7 @@ func (b *Bind) SendSignalFloat(name string, val float64) error {
 func (b *Bind) SendSignalNone(name string) error {
 	cName := C.CString(name)
 	defer C.free(unsafe.Pointer(cName))
-	rc := C.facade_bind_send_signal_none(b.ptr, cName)
+	rc := C.facade_bind_send_signal_none_to(b.ptr, C.uint16_t(b.SurfaceID()), cName)
 	if rc != 0 {
 		return errors.New(C.GoString(C.facade_bind_error_string(rc)))
 	}
@@ -399,7 +400,7 @@ func (b *Bind) SendVarString(name, val string) error {
 	defer C.free(unsafe.Pointer(cName))
 	cVal := C.CString(val)
 	defer C.free(unsafe.Pointer(cVal))
-	rc := C.facade_bind_send_var_string(b.ptr, cName, cVal)
+	rc := C.facade_bind_send_var_string_to(b.ptr, C.uint16_t(b.SurfaceID()), cName, cVal)
 	if rc != 0 {
 		return errors.New(C.GoString(C.facade_bind_error_string(rc)))
 	}
@@ -410,7 +411,7 @@ func (b *Bind) SendVarInt(name string, val int32) error {
 	cName := C.CString(name)
 	defer C.free(unsafe.Pointer(cName))
 	v := C.int32_t(val)
-	rc := C.facade_bind_send_var(b.ptr, cName, C.TAG_INT, unsafe.Pointer(&v))
+	rc := C.facade_bind_send_var_int_to(b.ptr, C.uint16_t(b.SurfaceID()), cName, v)
 	if rc != 0 {
 		return errors.New(C.GoString(C.facade_bind_error_string(rc)))
 	}
@@ -421,7 +422,7 @@ func (b *Bind) SendVarFloat(name string, val float64) error {
 	cName := C.CString(name)
 	defer C.free(unsafe.Pointer(cName))
 	v := C.double(val)
-	rc := C.facade_bind_send_var(b.ptr, cName, C.TAG_FLOAT, unsafe.Pointer(&v))
+	rc := C.facade_bind_send_var_float_to(b.ptr, C.uint16_t(b.SurfaceID()), cName, v)
 	if rc != 0 {
 		return errors.New(C.GoString(C.facade_bind_error_string(rc)))
 	}
@@ -435,7 +436,7 @@ func (b *Bind) SendVarBool(name string, val bool) error {
 	if val {
 		v = 1
 	}
-	rc := C.facade_bind_send_var_bool(b.ptr, cName, v)
+	rc := C.facade_bind_send_var_bool_to(b.ptr, C.uint16_t(b.SurfaceID()), cName, v)
 	if rc != 0 {
 		return errors.New(C.GoString(C.facade_bind_error_string(rc)))
 	}

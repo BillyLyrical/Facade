@@ -8,9 +8,12 @@ setup(
         Extension(
             "_facade_bind",
             ["_facade_bind.c"],
-include_dirs=["../../facade/src/bind", "../../facade/src/com"],
-library_dirs=["../../facade/lib"],
+            include_dirs=["../../facade/sdk/2025/include",
+                          "../../facade/src/bind",
+                          "../../facade/src/com"],
+            library_dirs=["../../facade/lib"],
             libraries=["facade-bind"],
+            extra_link_args=["-Wl,-rpath,../../facade/lib"],
         )
     ],
 )

@@ -44,12 +44,12 @@ func main() {
 		os.Exit(1)
 	}
 
-	b.OnSignal("click", func(name string, val any) {
-		fmt.Printf("signal: %s\n", name)
+	b.OnSignal("click", func(surfaceID uint16, name string, val any) {
+		fmt.Printf("signal s%d: %s\n", surfaceID, name)
 	})
 
-	b.OnVarAll(func(name string, val any) {
-		fmt.Printf("var: %s = %v\n", name, val)
+	b.OnVarAll(func(surfaceID uint16, name string, val any) {
+		fmt.Printf("var s%d: %s = %v\n", surfaceID, name, val)
 	})
 
 	b.OnFaceCrashed(func() {

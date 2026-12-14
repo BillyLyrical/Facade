@@ -8,19 +8,19 @@ Facade. The SM is the single source of truth for component behavior.
 ## Architecture
 
 ```
-facade/src/state/          ← SM tables, handlers, names (SOURCE OF TRUTH)
-  face_sm.c
-  bind_sm.c
-  facaded_sm.c
+facade/src/com/sm.h, sm.c       ← generic SM types + implementation
+facade/src/face/face_internal.h ← face SM enum, table, handlers, names
+facade/src/broker/lifecycle/
+  surface_sm.c / surface_sm.h   ← V4 surface lifecycle SM
 
-facade/src/face/face_cmd.c    ← thin dispatch: parse wire → sm_run()
-facade/src/bind/bind_recv.c   ← thin dispatch: parse wire → sm_run()
-facade/src/facaded/session/   ← thin dispatch: parse wire → sm_run()
+facade/src/face/face_cmd.c      ← thin dispatch: parse wire → sm_run()
+facade/src/bind/bind_recv.c     ← thin dispatch: parse wire → sm_run()
+facade/src/broker/session/      ← thin dispatch: parse wire → sm_run()
 ```
 
-The dispatch files parse wire headers and route to `sm_run()`. The
-`state/` files contain the tables, handlers, and name arrays. Reading
-one `state/*.c` file tells you everything that component does.
+The dispatch files parse wire headers and route to `sm_run()`. The SM
+tables/handlers live next to their component. Reading one SM file tells
+you everything that component does.
 
 ---
 
@@ -250,7 +250,6 @@ wrong events, or the table has wrong entries.
 |------|----------|
 | `facade/src/com/sm.h` | Generic SM types and API |
 | `facade/src/com/sm.c` | Generic SM implementation |
-| `facade/src/state/face_sm.c` | Face SM: table, handlers, names |
-| `facade/src/state/bind_sm.c` | Bind SM: table, handlers, names |
-| `facade/src/state/facaded_sm.c` | Facaded SM: table, handlers, names |
+| `facade/src/face/face_internal.h` | Face SM: enum, table, handlers, names |
+| `facade/src/broker/lifecycle/surface_sm.c` | Surface lifecycle SM (V4) |
 | `facade/doc/states.md` | SM specifications (states, events, transitions) |

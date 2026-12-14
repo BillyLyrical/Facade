@@ -1,26 +1,26 @@
 #include "bind.h"
 #include <stdint.h>
 
-extern void goSignalCB(void *ud, char *name, uint8_t type,
-                        void *val, uint16_t val_len);
-extern void goVarCB(void *ud, char *name, uint8_t type,
-                     void *val, uint16_t val_len);
+extern void goSignalCB(void *ud, uint16_t surface_id, char *name,
+                        uint8_t type, void *val, uint16_t val_len);
+extern void goVarCB(void *ud, uint16_t surface_id, char *name,
+                     uint8_t type, void *val, uint16_t val_len);
 extern void goFaceCrashedCB(void *ud);
 extern void goDisconnectedCB(void *ud);
 extern void goAckCB(void *ud, int ok, char *msg);
 extern void goStateCB(void *ud, uint8_t type, uint8_t sub, uint8_t *payload, uint16_t len);
 extern void goCaptureCB(void *ud, uint16_t surface_id, uint8_t *png, uint32_t png_len);
 
-void c_signal_trampoline(facade_bind_t *b, const char *name,
-                         uint8_t type, const void *val,
+void c_signal_trampoline(facade_bind_t *b, uint16_t surface_id,
+                         const char *name, uint8_t type, const void *val,
                          uint16_t val_len, void *ud) {
-	goSignalCB(ud, (char *)name, type, (void *)val, val_len);
+	goSignalCB(ud, surface_id, (char *)name, type, (void *)val, val_len);
 }
 
-void c_var_trampoline(facade_bind_t *b, const char *name,
-                      uint8_t type, const void *val,
+void c_var_trampoline(facade_bind_t *b, uint16_t surface_id,
+                      const char *name, uint8_t type, const void *val,
                       uint16_t val_len, void *ud) {
-	goVarCB(ud, (char *)name, type, (void *)val, val_len);
+	goVarCB(ud, surface_id, (char *)name, type, (void *)val, val_len);
 }
 
 void c_face_crashed_trampoline(facade_bind_t *b, void *ud) {

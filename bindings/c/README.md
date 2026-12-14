@@ -40,8 +40,8 @@ The shared libraries themselves (`libfacade-bind.so`, `libfacade-face.so`)
 must be installed separately from the facade build:
 
 ```bash
-cd ~/dev/Facade/facade/src/bind && make install
-cd ~/dev/Facade/facade/src/face && make install
+make -C ../../facade/src/bind install
+make -C ../../facade/src/face install
 ```
 
 ## Build Examples
@@ -117,24 +117,27 @@ facade_face_disconnect(f);
 
 ## Callback Signatures
 
+Topology A: every callback carries `surface_id` (which window).
+
 ```c
 /* Variable update from face */
-void var_fn(facade_bind_t *b, const char *name, uint8_t type,
-            const void *val, uint16_t val_len, void *ud);
+void var_fn(facade_bind_t *b, uint16_t surface_id, const char *name,
+            uint8_t type, const void *val, uint16_t val_len, void *ud);
 
 /* Signal from face */
-void signal_fn(facade_bind_t *b, const char *name, uint8_t type,
-               const void *val, uint16_t val_len, void *ud);
+void signal_fn(facade_bind_t *b, uint16_t surface_id, const char *name,
+               uint8_t type, const void *val, uint16_t val_len, void *ud);
 
 /* Face process crashed */
 void crashed_fn(facade_bind_t *b, void *ud);
 
 /* Widget tree parsed (face side) */
-void widget_fn(uint16_t surface_id, int32_t widget_type,
-               uint32_t node_id, void *ud);
+void widget_fn(uint16_t session_id, uint16_t surface_id, int32_t widget_type,
+               uint32_t node_id, uint8_t child_count,
+               const uint32_t *child_ids, void *ud);
 
 /* Tree fully parsed (face side) */
-void done_fn(uint16_t surface_id, void *ud);
+void done_fn(uint16_t session_id, uint16_t surface_id, void *ud);
 ```
 
 ## Value Types
@@ -149,27 +152,40 @@ void done_fn(uint16_t surface_id, void *ud);
 ## pkg-config
 
 ```bash
-pkg-config --cflags facade-bind     # -I~/.facade/include
-pkg-config --libs facade-bind       # -L~/.facade/lib -lfacade-bind -lfacade-ipc
-pkg-config --cflags facade-face     # -I~/.facade/include
-pkg-config --libs facade-face       # -L~/.facade/lib -lfacade-face -lfacade-ipc
+pkg-config --cflags facade-bind     # -I$PREFIX/include
+pkg-config --libs facade-bind       # -L$PREFIX/lib -lfacade-bind -lipc -lnng -lpthread
+pkg-config --cflags facade-face     # -I$PREFIX/include
+pkg-config --libs facade-face       # -L$PREFIX/lib -lfacade-face -lipc -lnng -lpthread
 ```
 
 ## Project Structure
 
 ```
 bindings/c/
-├── facade/
-│   ├── facade-bind.h     # App-facing API (umbrella header)
-│   └── facade-face.h     # Face-facing API (umbrella header)
-├── facade-bind.pc        # pkg-config for apps
+├── facade-bind.pc        # pkg-config for apps (Version: 2025)
 ├── facade-face.pc        # pkg-config for faces
 ├── examples/
 │   ├── example_app.c     # Minimal app
-│   └── example_face.c  # Minimal face
-├── Makefile              # Install + build examples
+│   └── example_facade.c  # Minimal face
+├── Makefile              # install SDK + build examples
 └── README.md             # This file
 ```
+
+Public headers live in the year-versioned SDK tree (not here):
+
+```
+facade/sdk/2025/include/facade/
+├── facade-bind.h         # umbrella → bind.h
+├── facade-face.h         # umbrella → face.h
+├── bind.h                # symlink to live API
+├── face.h
+├── log.h
+├── opcodes.h
+└── wire.h
+```
+
+`make install` copies that tree (dereferenced) to `$PREFIX/include/facade/`
+and writes the `.pc` files under `$PREFIX/lib/pkgconfig/`.
 
 ## License
 

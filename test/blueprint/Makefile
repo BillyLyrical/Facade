@@ -11,13 +11,16 @@ STORE_OBJS = ../../facade/src/broker/store/store.o \
 include ../../config.mk
 all: blueprint_test
 
-blueprint_test: blueprint_test.o ../../facade/src/broker/blueprint/blueprint.o $(STORE_OBJS) ../../facade/src/com/log.o
+blueprint_test: blueprint_test.o ../../facade/src/broker/blueprint/blueprint.o ../../facade/src/broker/blueprint/identity.o $(STORE_OBJS) ../../facade/src/com/log.o
 	$(CC) $(CFLAGS) -o $@ $^ -lsqlite3
 
 blueprint_test.o: blueprint_test.c ../../facade/src/broker/blueprint/blueprint.h ../../facade/src/broker/store/store.h ../../facade/src/sha256.h ../../facade/src/log.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 ../../facade/src/broker/blueprint/blueprint.o:
+	$(MAKE) -C ../../facade/src/broker/blueprint
+
+../../facade/src/broker/blueprint/identity.o:
 	$(MAKE) -C ../../facade/src/broker/blueprint
 
 ../../facade/src/broker/store/store.o:
