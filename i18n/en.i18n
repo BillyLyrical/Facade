@@ -1,0 +1,273 @@
+# en.i18n — General English (neutral base) for Facade i18n
+# Bland, middle-of-the-road English: shared vocabulary, no regional flavour.
+# Fallback target when a locale-specific en-* file is not selected.
+# Translators: copy this file, translate the values, save as translations.txt
+# in your .i18nz zip.
+
+[locale]
+[about]
+title = English
+description = General neutral English
+
+number_format = X,XXX.XX
+decimal_sep = .
+thousand_sep = ,
+date_format = YYYY-MM-DD
+time_format = HH:mm
+currency = $
+currency_pos = before
+list_sep = ,
+first_day_of_week = 1
+zero_is_plural = true
+text_dir = ltr
+
+[translations]
+
+# ──────────────────────────────────────────────
+# Dialog buttons
+# ──────────────────────────────────────────────
+ok = OK
+cancel = Cancel
+yes = Yes
+no = No
+apply = Apply
+close = Close
+save = Save
+save_as = Save As
+dont_save = Don't Save
+discard = Discard
+delete = Delete
+remove = Remove
+edit = Edit
+copy = Copy
+paste = Paste
+cut = Cut
+undo = Undo
+redo = Redo
+retry = Retry
+abort = Abort
+ignore = Ignore
+continue_ = Continue
+finish = Finish
+next = Next
+previous = Previous
+back = Back
+forward = Forward
+
+# ──────────────────────────────────────────────
+# File operations
+# ──────────────────────────────────────────────
+open = Open
+new = New
+create = Create
+import_ = Import
+export = Export
+upload = Upload
+download = Download
+browse = Browse
+find = Find
+replace = Replace
+
+# ──────────────────────────────────────────────
+# Navigation
+# ──────────────────────────────────────────────
+home = Home
+refresh = Refresh
+reload = Reload
+search = Search
+help = Help
+about = About
+preferences = Preferences
+settings = Settings
+exit = Exit
+quit = Quit
+
+# ──────────────────────────────────────────────
+# Form labels
+# ──────────────────────────────────────────────
+name = Name
+email = Email
+password = Password
+username = Username
+subject = Subject
+message = Message
+comment = Comment
+title = Title
+description = Description
+author = Author
+date = Date
+time = Time
+url = URL
+phone = Phone
+address = Address
+city = City
+county = County
+country = Country
+postcode = Postal Code
+notes = Notes
+
+# ──────────────────────────────────────────────
+# Form actions
+# ──────────────────────────────────────────────
+submit = Submit
+reset = Reset
+search_ = Search
+subscribe = Subscribe
+unsubscribe = Unsubscribe
+register = Register
+login = Login
+logout = Logout
+sign_up = Sign Up
+sign_in = Sign In
+forgot_password = Forgot Password
+
+# ──────────────────────────────────────────────
+# Status messages
+# ──────────────────────────────────────────────
+success = Success
+error = Error
+warning = Warning
+info = Info
+loading = Loading
+please_wait = Please Wait
+done = Done
+saved = Saved
+unsaved_changes = Unsaved Changes
+no_results = No Results
+empty = Empty
+none = None
+all = All
+selected = Selected
+
+# ──────────────────────────────────────────────
+# Data operations
+# ──────────────────────────────────────────────
+add = Add
+update = Update
+sort = Sort
+filter = Filter
+group = Group
+select_all = Select All
+deselect_all = Deselect All
+expand = Expand
+collapse = Collapse
+show = Show
+hide = Hide
+enable = Enable
+disable = Disable
+
+# ──────────────────────────────────────────────
+# Table / list
+# ──────────────────────────────────────────────
+row = Row
+column = Column
+first = First
+last = Last
+page = Page
+of = of
+total = Total
+count = Count
+items = Items
+rows = Rows
+columns = Columns
+no_data = No Data
+
+# ──────────────────────────────────────────────
+# View / layout
+# ──────────────────────────────────────────────
+zoom_in = Zoom In
+zoom_out = Zoom Out
+full_screen = Full Screen
+minimise = Minimize
+maximise = Maximize
+restore = Restore
+tabs = Tabs
+list_view = List View
+grid_view = Grid View
+details = Details
+preview = Preview
+
+# ──────────────────────────────────────────────
+# Text formatting
+# ──────────────────────────────────────────────
+bold = Bold
+italic = Italic
+underline = Underline
+strikethrough = Strikethrough
+align_left = Align Left
+align_centre = Align Center
+align_right = Align Right
+font = Font
+font_size = Font Size
+
+# ──────────────────────────────────────────────
+# Confirmation prompts
+# ──────────────────────────────────────────────
+are_you_sure = Are you sure?
+confirm_delete = Delete this?
+confirm_overwrite = Overwrite it?
+confirm_exit = Quit anyway?
+confirm_cancel = Discard changes?
+
+# ──────────────────────────────────────────────
+# Time / date
+# ──────────────────────────────────────────────
+today = Today
+yesterday = Yesterday
+tomorrow = Tomorrow
+now = Now
+never = Never
+always = Always
+start = Start
+end = End
+
+# ──────────────────────────────────────────────
+# User / account
+# ──────────────────────────────────────────────
+profile = Profile
+account = Account
+admin = Admin
+user = User
+guest = Guest
+role = Role
+permissions = Permissions
+logout_ = Log Out
+
+# ──────────────────────────────────────────────
+# Misc UI
+# ──────────────────────────────────────────────
+menu = Menu
+toolbar = Toolbar
+sidebar = Sidebar
+status_bar = Status Bar
+tooltip = Tooltip
+placeholder = Placeholder
+label = Label
+button = Button
+link = Link
+icon = Icon
+image = Image
+separator = Separator
+spacer = Spacer
+
+# ──────────────────────────────────────────────
+# Plural examples — regular plurals use plain = with (s) suffix
+# ──────────────────────────────────────────────
+item_count = @COUNT item(s)
+file_count = @COUNT file(s)
+user_count = @COUNT user(s)
+record_count = @COUNT record(s)
+error_count = @COUNT error(s)
+warning_count = @COUNT warning(s)
+page_count = @COUNT page(s)
+comment_count = @COUNT comment(s)
+message_count = @COUNT message(s)
+notification_count = @COUNT notification(s)
+
+# ──────────────────────────────────────────────
+# Irregular plurals — = is base/singular, += is irregular plural
+# ──────────────────────────────────────────────
+person_count = @COUNT person
+person_count += @COUNT people
+child_count = @COUNT child
+child_count += @COUNT children

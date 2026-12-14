@@ -4,7 +4,7 @@
 #   i18n.sh zip [out]          create .i18nz archive (default: i18n/facade-i18n.i18nz)
 #   i18n.sh list               list available translations from 00INDEX
 #   i18n.sh import [file|dir]  import .i18n files into database
-#   i18n.sh import-all         import all 68 bundled translations
+#   i18n.sh import-all         import all bundled translations
 
 REPO="${REPO:-$(cd "$(dirname "$0")/.." && pwd)}"
 POLYGLOT="$REPO/facade/src/polyglot/polyglot"
@@ -14,34 +14,36 @@ if [ ! -f "$POLYGLOT" ]; then
 	exit 1
 fi
 
+# Always operate on the repo's bundled pack, not $FACADE_HOME/i18n.
+# polyglot takes <command> [options] — command must be first non-flag arg.
 I18N_DIR="$REPO/i18n"
 
 case "$1" in
 	index)
-		cd "$I18N_DIR" && "$POLYGLOT" index
+		"$POLYGLOT" index --i18n-dir "$I18N_DIR"
 		;;
 	zip)
-		cd "$I18N_DIR" && "$POLYGLOT" zip ${2:+--out "$2"}
+		"$POLYGLOT" zip --i18n-dir "$I18N_DIR" ${2:+--out "$2"}
 		;;
 	list)
-		cd "$I18N_DIR" && "$POLYGLOT" list
+		"$POLYGLOT" list --i18n-dir "$I18N_DIR"
 		;;
 	import)
 		if [ -n "$2" ]; then
 			if [ -d "$2" ]; then
-				cd "$I18N_DIR" && "$POLYGLOT" import --dir "$2"
+				"$POLYGLOT" import --i18n-dir "$I18N_DIR" --dir "$2"
 			elif [ -f "$2" ]; then
-				cd "$I18N_DIR" && "$POLYGLOT" import --file "$2"
+				"$POLYGLOT" import --i18n-dir "$I18N_DIR" --file "$2"
 			else
 				echo "not found: $2"
 				exit 1
 			fi
 		else
-			cd "$I18N_DIR" && "$POLYGLOT" import
+			"$POLYGLOT" import --i18n-dir "$I18N_DIR"
 		fi
 		;;
 	import-all)
-		cd "$I18N_DIR" && "$POLYGLOT" import --dir .
+		"$POLYGLOT" import --i18n-dir "$I18N_DIR" --dir "$I18N_DIR"
 		;;
 	*)
 		echo "usage: i18n.sh [index|zip|list|import|import-all] [arg]"
