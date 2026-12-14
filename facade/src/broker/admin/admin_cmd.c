@@ -410,7 +410,14 @@ static int handle_import_i18n(facaded_t *m, int handle,
 			snprintf(global_i18n, sizeof(global_i18n), "%s/../i18n", bp_dir);
 		}
 
-		int n = i18n_import_app_sources(m->store, bp_dir, identity, global_i18n);
+		/* my_very_own rows load under the app's active language */
+		char lang[64] = "en";
+		if (store_pref_get(m->store, identity, "language",
+		                   lang, sizeof(lang)) != 0 || !lang[0])
+			snprintf(lang, sizeof(lang), "en");
+
+		int n = i18n_import_app_sources(m->store, bp_dir, identity,
+		                                global_i18n, lang);
 		free((char *)identity);
 
 		if (n < 0) {

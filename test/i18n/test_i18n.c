@@ -370,24 +370,36 @@ static void test_import_app_sources(void) {
     system("mkdir -p ../.facade/apps/testapp=aaa/i18n");
     system("mkdir -p ../.facade/i18n");
 
-    /* Write app.i18n — language derived from filename = "app" */
-    FILE *f = fopen("../.facade/apps/testapp=aaa/i18n/app.i18n", "w");
+    /* Language packs — language from filename, not "app" */
+    FILE *f = fopen("../.facade/apps/testapp=aaa/i18n/en.i18n", "w");
     if (f) {
-        fprintf(f, "[translations]\nhello = Hola\nsave = Guardar\n");
+        fprintf(f, "[translations]\nhello = Hello\nsave = Save\n");
+        fclose(f);
+    }
+    f = fopen("../.facade/apps/testapp=aaa/i18n/fr.i18n", "w");
+    if (f) {
+        fprintf(f, "[translations]\nhello = Bonjour\nsave = Enregistrer\n");
         fclose(f);
     }
 
-    /* Write app-specific my_very_own.i18n — language = "my_very_own" */
+    /* Legacy trap file — must be ignored by import_dir */
+    f = fopen("../.facade/apps/testapp=aaa/i18n/app.i18n", "w");
+    if (f) {
+        fprintf(f, "[translations]\nhello = Hola trap\nsave = Guardar trap\n");
+        fclose(f);
+    }
+
+    /* App personal — imported under active target lang (fr), not "my_very_own" */
     f = fopen("../.facade/apps/testapp=aaa/i18n/my_very_own.i18n", "w");
     if (f) {
-        fprintf(f, "[translations]\nhello = Hola personal\n");
+        fprintf(f, "[translations]\nhello = Salut perso\n");
         fclose(f);
     }
 
-    /* Write global my_very_own.i18n — language = "my_very_own" */
-    f = fopen("../.facade/i18n/my_very_own.i18n", "w");
+    /* Global personal at ~/.facade/my_very_own.i18n (parent of apps/) */
+    f = fopen("../.facade/my_very_own.i18n", "w");
     if (f) {
-        fprintf(f, "[translations]\nhello = Hello global override\n");
+        fprintf(f, "[translations]\nhello = Salut global\n");
         fclose(f);
     }
 
@@ -396,26 +408,50 @@ static void test_import_app_sources(void) {
 
     int total = i18n_import_app_sources(s, "../.facade/apps",
                                         "testapp=aaa",
-                                        "../.facade/i18n");
+                                        "../.facade/i18n",
+                                        "fr");
     ASSERT(total > 0, "imported app sources");
 
     char out[256];
-    /* App personal (level=2) should win over global personal (level=1) */
-    /* Both use language "my_very_own" derived from filename */
-    ASSERT(store_i18n_get_scoped(s, "hello", "my_very_own", "testapp=aaa", out, sizeof(out)) == 1,
-           "hello resolved (my_very_own lang)");
-    ASSERT(strcmp(out, "Hola personal") == 0,
-           "app personal (level 2) wins over global personal (level 1)");
+    /* Pack languages from filenames (save is not in my_very_own) */
+    ASSERT(store_i18n_get_scoped(s, "save", "en", "testapp=aaa", out, sizeof(out)) == 1,
+           "save en from en.i18n");
+    ASSERT(strcmp(out, "Save") == 0, "en save = Save");
+    ASSERT(store_i18n_get_scoped(s, "save", "fr", "testapp=aaa", out, sizeof(out)) == 1,
+           "save fr from fr.i18n");
+    ASSERT(strcmp(out, "Enregistrer") == 0, "fr save = Enregistrer");
 
-    /* save comes only from app.i18n (level=0), language="app" */
-    ASSERT(store_i18n_get_scoped(s, "save", "app", "testapp=aaa", out, sizeof(out)) == 1,
-           "save from app.i18n");
-    ASSERT(strcmp(out, "Guardar") == 0, "save = Guardar");
+    /* app.i18n trap ignored — no lang "app" */
+    ASSERT(store_i18n_get_scoped(s, "hello", "app", "testapp=aaa", out, sizeof(out)) == 0,
+           "app.i18n trap not imported as lang app");
+
+    /* my_very_own under target fr: app level 2 beats pack level 0 and global level 1 */
+    ASSERT(store_i18n_get_scoped(s, "hello", "fr", "testapp=aaa", out, sizeof(out)) == 1,
+           "my_very_own resolved under fr");
+    ASSERT(strcmp(out, "Salut perso") == 0,
+           "app personal (level 2) wins over pack/global under fr");
+
+    /* Global my_very_own alone would apply if app personal missing —
+       verify global file was read at level 1 via a key only there */
+    f = fopen("../.facade/my_very_own.i18n", "w");
+    if (f) {
+        fprintf(f, "[translations]\nonly_global = Unique\n");
+        fclose(f);
+    }
+    /* re-import to pick up the extra key */
+    total = i18n_import_app_sources(s, "../.facade/apps",
+                                    "testapp=aaa",
+                                    "../.facade/i18n",
+                                    "fr");
+    ASSERT(store_i18n_get_scoped(s, "only_global", "fr", "testapp=aaa", out, sizeof(out)) == 1,
+           "global my_very_own key under fr");
+    ASSERT(strcmp(out, "Unique") == 0, "global value");
 
     store_close(s);
 
     /* Cleanup */
-    system("rm -rf tmp/.face");
+    system("rm -rf ../.facade/apps/testapp=aaa");
+    system("rm -f ../.facade/my_very_own.i18n ../.facade/i18n/my_very_own.i18n");
 }
 
 /* --- Interpolation (Phase 2) --- */

@@ -248,6 +248,13 @@ int i18n_import_file_scoped(facade_store_t *store, const char *path,
 
 /* --- Import directory --- */
 
+/* Not language packs: app.i18n (lang would be "app") and my_very_own
+ * (user patches — imported separately under the active target language). */
+static int is_non_language_pack(const char *name) {
+	return strcmp(name, "app.i18n") == 0 ||
+	       strcmp(name, "my_very_own.i18n") == 0;
+}
+
 int i18n_import_dir(facade_store_t *store, const char *dir,
                     const char *app_identity, int override_level) {
 	DIR *d = opendir(dir);
@@ -259,6 +266,7 @@ int i18n_import_dir(facade_store_t *store, const char *dir,
 
 	while ((ent = readdir(d)) != NULL) {
 		if (!ends_with_i18n(ent->d_name)) continue;
+		if (is_non_language_pack(ent->d_name)) continue;
 		snprintf(path, sizeof(path), "%s/%s", dir, ent->d_name);
 		const char *lang = i18n_lang_from_filename(path);
 		int n = i18n_import_file_scoped(store, path, lang,
