@@ -30,10 +30,13 @@ Pure C, no external HTTP library. Self-contained WebSocket implementation
 
 **Startup:**
 1. Parse args: `--facaded-socket`, `--session-id`, `--port`, `--no-browser`
-2. `facade_face_connect()` → register callbacks → `facade_face_hello()`
-3. Start HTTP server on `--port` (default 8080)
-4. Auto-open browser via `$BROWSER` or `xdg-open`
-5. Enter `poll()` loop: face fd + HTTP listen fd + WebSocket clients
+2. Default port = `8079 + session_id` (session 1 → 8080) — one origin per
+   app instance so tabs/locks never clobber across instances
+3. `facade_face_connect()` → register callbacks → `facade_face_hello()`
+4. Start HTTP server on derived/explicit `--port`
+5. Auto-open browser only if no WS viewer attached within ~1.2s (restart
+   reuses the open tab; `DANDY_NO_BROWSER=1` / `--no-browser` skips)
+6. Enter `poll()` loop: face fd + app-channel fd + HTTP listen + WebSocket
 
 **Callbacks (v2 face API):**
 - `on_widget` → build HtmlWidget tree from flat callback stream
