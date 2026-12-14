@@ -678,6 +678,66 @@ static void test_plural_tree_auto_count(void) {
     store_close(s);
 }
 
+/* --- Export --- */
+
+static void test_export_roundtrip(void) {
+    log_debug("test_export_roundtrip...");
+    facade_store_t *s = store_open(":memory:");
+    ASSERT(s != NULL, "open in-memory store");
+
+    int n = i18n_import_file(s, fpath("test_basic.i18n"), "en");
+    ASSERT(n == 8, "imported 8 entries");
+
+    system("mkdir -p tmp");
+    const char *out = "tmp/export_en.i18n";
+    remove(out);
+
+    int exported = i18n_export_file(s, out, "en");
+    ASSERT(exported == 8, "exported 8 entries");
+
+    /* File must exist and contain plural pair as += */
+    FILE *f = fopen(out, "r");
+    ASSERT(f != NULL, "export file exists");
+    if (f) {
+        char buf[4096];
+        size_t got = fread(buf, 1, sizeof(buf) - 1, f);
+        buf[got] = '\0';
+        fclose(f);
+        ASSERT(strstr(buf, "[translations]") != NULL, "has [translations]");
+        ASSERT(strstr(buf, "hello = Hello") != NULL, "has hello = Hello");
+        ASSERT(strstr(buf, "person_count = @COUNT person") != NULL, "has singular =");
+        ASSERT(strstr(buf, "person_count += @COUNT people") != NULL, "has plural +=");
+        ASSERT(strstr(buf, "person_count +=") != NULL || strstr(buf, "+=") != NULL, "uses +=");
+    }
+
+    /* Re-import into a fresh store — values must match */
+    facade_store_t *s2 = store_open(":memory:");
+    ASSERT(s2 != NULL, "open second store");
+    int n2 = i18n_import_file(s2, out, "en");
+    ASSERT(n2 == 8, "reimported 8 entries");
+
+    char a[256], b[256];
+    ASSERT(store_i18n_get(s, "hello", "en", a, sizeof(a)) == 1, "orig hello");
+    ASSERT(store_i18n_get(s2, "hello", "en", b, sizeof(b)) == 1, "roundtrip hello");
+    ASSERT(strcmp(a, b) == 0, "hello matches after roundtrip");
+
+    ASSERT(store_i18n_get(s, "person_count+", "en", a, sizeof(a)) == 1, "orig plural");
+    ASSERT(store_i18n_get(s2, "person_count+", "en", b, sizeof(b)) == 1, "roundtrip plural");
+    ASSERT(strcmp(a, b) == 0, "plural matches after roundtrip");
+    ASSERT(strcmp(a, "@COUNT people") == 0, "plural value preserved");
+
+    /* Unknown language → 0 entries, no file left */
+    const char *missing = "tmp/export_zz.i18n";
+    remove(missing);
+    int none = i18n_export_file(s2, missing, "zz");
+    ASSERT(none == 0, "export unknown lang returns 0");
+    ASSERT(access(missing, F_OK) != 0, "no file for unknown lang");
+
+    remove(out);
+    store_close(s);
+    store_close(s2);
+}
+
 /* --- Main --- */
 
 int main(void) {
@@ -702,6 +762,7 @@ int main(void) {
     test_plural_predicates();
     test_plural_lookup();
     test_plural_tree_auto_count();
+    test_export_roundtrip();
 
     log_info("i18n tests: %d/%d passed", tests_passed, tests_run);
     return tests_passed == tests_run ? 0 : 1;

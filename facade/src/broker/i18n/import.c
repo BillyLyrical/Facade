@@ -361,26 +361,55 @@ int i18n_read_about(const char *path, char *title, int title_cap,
 
 /* --- Export --- */
 
-static void export_i18n_cb(const char *symbol, const char *lang,
-                           const char *output, void *ud) {
-	FILE *f = (FILE *)ud;
-	/* Check if this is a + form (irregular plural) */
+struct export_ctx {
+	FILE *f;
+	int count;
+};
+
+static void export_i18n_cb(const char *symbol, const char *output, void *ud) {
+	struct export_ctx *ctx = ud;
 	int slen = (int)strlen(symbol);
 	if (slen > 0 && symbol[slen - 1] == '+') {
-		/* Strip trailing + for display */
-		fprintf(f, "%.*s += %s\n", slen - 1, symbol, output);
+		/* Stored key+ → file form: key += value */
+		fprintf(ctx->f, "%.*s += %s\n", slen - 1, symbol, output);
 	} else {
-		fprintf(f, "%s = %s\n", symbol, output);
+		fprintf(ctx->f, "%s = %s\n", symbol, output);
 	}
+	ctx->count++;
 }
 
 int i18n_export_file(facade_store_t *store, const char *path,
                      const char *lang) {
-	(void)store;
-	(void)lang;
-	(void)export_i18n_cb;
+	if (!store || !path || !lang || !lang[0]) {
+		log_error("i18n_export: missing store/path/lang");
+		return -1;
+	}
 
-	/* TODO: iterate i18n table for lang, write to file */
-	log_error("i18n_export: not yet implemented");
-	return -1;
+	FILE *f = fopen(path, "wb");
+	if (!f) {
+		log_error("i18n_export: cannot open %s", path);
+		return -1;
+	}
+
+	/* Header + minimal [locale]/[about]. Locale formatting rules are not
+	 * stored in the DB yet (import skips [locale]); reimport only needs
+	 * [translations]. Title/description can be filled by hand. */
+	fprintf(f, "# %s.i18n — exported from Facade DB\n", lang);
+	fprintf(f, "\n[locale]\n[about]\n");
+	fprintf(f, "title = %s\n", lang);
+	fprintf(f, "description = Exported from Facade DB\n");
+	fprintf(f, "\n[translations]\n\n");
+
+	struct export_ctx ctx = { .f = f, .count = 0 };
+	store_i18n_foreach_lang(store, lang, NULL, export_i18n_cb, &ctx);
+	fclose(f);
+
+	if (ctx.count == 0) {
+		log_warn("i18n_export: no entries for lang '%s' → %s", lang, path);
+		unlink(path);
+		return 0;
+	}
+
+	log_info("i18n_export: wrote %d entries to %s", ctx.count, path);
+	return ctx.count;
 }

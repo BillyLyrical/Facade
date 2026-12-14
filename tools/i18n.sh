@@ -5,6 +5,7 @@
 #   i18n.sh list               list available translations from 00INDEX
 #   i18n.sh import [file|dir]  import .i18n files into database
 #   i18n.sh import-all         import all bundled translations
+#   i18n.sh export <lang> [out] export language from DB to .i18n
 
 REPO="${REPO:-$(cd "$(dirname "$0")/.." && pwd)}"
 POLYGLOT="$REPO/facade/src/polyglot/polyglot"
@@ -45,8 +46,15 @@ case "$1" in
 	import-all)
 		"$POLYGLOT" import --i18n-dir "$I18N_DIR" --dir "$I18N_DIR"
 		;;
+	export)
+		if [ -z "$2" ]; then
+			echo "usage: i18n.sh export <lang> [outfile]"
+			exit 1
+		fi
+		"$POLYGLOT" export --i18n-dir "$I18N_DIR" --lang "$2" ${3:+--out "$3"}
+		;;
 	*)
-		echo "usage: i18n.sh [index|zip|list|import|import-all] [arg]"
+		echo "usage: i18n.sh [index|zip|list|import|import-all|export] [arg]"
 		echo ""
 		echo "commands:"
 		echo "  index       generate 00INDEX from [about] sections in .i18n files"
@@ -54,5 +62,6 @@ case "$1" in
 		echo "  list        show available translations with titles"
 		echo "  import [f]  import a .i18n file or directory into the database"
 		echo "  import-all  import all bundled translations"
+		echo "  export <l>  export language from DB to .i18n (optional outfile)"
 		;;
 esac
