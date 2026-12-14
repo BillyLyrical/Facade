@@ -18,6 +18,7 @@ app ──tree──► facade-ctl (face) ◄── JSON-lines ── LLM / test
 | `facade-ctl.c` | Single-file CLI: connect, attach, tree cache, commands |
 | `Makefile` | Builds + `install` → `~/bin/facade-ctl` |
 | `plan.md` | This file |
+| `ai-ctl-advice.md` | LLM/agent usage advice (companion to facade-acme’s advice) |
 
 ## Wire / library
 

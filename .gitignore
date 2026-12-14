@@ -14,6 +14,8 @@ log/
 protocol/
 lookups.c
 opcodes.h
+# SDK export tree tracks the opcodes.h symlink (public surface)
+!facade/sdk/**/opcodes.h
 
 # Test artifacts
 test/*/log/
@@ -35,8 +37,9 @@ facade/src/facaded/facaded
 facade/src/squiz/squiz
 facade/src/polyglot/polyglot
 faces/veneer/veneer
-faces/rapture/rapture
 faces/dandy/dandy
+faces/facade-ctl/facade-ctl
+apps/facade-acme/facade-acme
 apps/fonzie/fonzie
 apps/groucho/groucho
 apps/countdown/countdown

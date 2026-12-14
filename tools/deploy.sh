@@ -24,6 +24,7 @@ fi
 TARGET="$1"
 REPO="${REPO:-$(cd "$(dirname "$0")/.." && pwd)}"
 FACADE_HOME="${FACADE_HOME:-$HOME/.facade}"
+FACES_EXT="${FACES_EXT:-$REPO/../faces}"
 
 echo "=== deploying to $TARGET ==="
 
@@ -44,7 +45,8 @@ cp "$REPO"/facade/src/broker/facaded      ~/tmp/facade-deploy/
 cp "$REPO"/facade/src/squiz/squiz        ~/tmp/facade-deploy/
 cp "$REPO"/facade/src/polyglot/polyglot  ~/tmp/facade-deploy/
 cp "$REPO"/faces/veneer/veneer         ~/tmp/facade-deploy/
-cp "$REPO"/faces/rapture/rapture       ~/tmp/facade-deploy/
+[ -f "$FACES_EXT/rapture/rapture" ] && cp "$FACES_EXT/rapture/rapture" ~/tmp/facade-deploy/ || true
+[ -f "$FACES_EXT/cockpit/cockpit" ] && cp "$FACES_EXT/cockpit/cockpit" ~/tmp/facade-deploy/ || true
 [ -f "$REPO"/apps/groucho/groucho ] && cp "$REPO"/apps/groucho/groucho ~/tmp/facade-deploy/
 rsync -az ~/tmp/facade-deploy/ "$TARGET":~/bin/
 rm -rf ~/tmp/facade-deploy

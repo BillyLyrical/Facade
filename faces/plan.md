@@ -268,8 +268,12 @@ The Makefile should link against:
 
 | Face | Toolkit | Location |
 |--------|---------|----------|
-| rapture | Clay + Raylib | `faces/rapture/` |
+| rapture | Clay + Raylib | `../faces/rapture/` (external repo) |
 | veneer | GTK3 (native) | `faces/veneer/` |
 | dandy | HTML + WebSocket | `faces/dandy/` |
-| cockpit | Raylib 3D rack | `faces/cockpit/` |
+| cockpit | Raylib 3D rack | `../faces/cockpit/` (external repo) |
 | facade-ctl | headless CLI (JSON-lines) | `faces/facade-ctl/` |
+
+External faces (rapture, cockpit) live outside this tree and build via
+`pkg-config facade-face` (installed SDK) or `FACADE_ROOT=…` against
+`facade/sdk/<year>/include`. See `facade/sdk/plan.md`.

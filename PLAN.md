@@ -1,197 +1,133 @@
-# PLAN.md — Move hot-reload / multi-surface plumbing into libfacade-bind
+# PLAN.md — Demo track (remote + LLM UI tools)
 
-**Goal:** apps keep *policy* (exit when last window closes, ignore crash mid-swap, push vars).  
-**Bind owns** *plumbing*: surface list truth, reload gating, “surface ready” notification.
+**Goal:** Demo that beats X11/VNC for “app on one host, window on my desktop,” with **facade-ctl** and **facade-acme** as first-class LLM UI tools.
 
-**Out of scope:** `facade/spec/**`, `protocol/**` (spec season — chair-owned).  
-**Wire:** no new opcodes required for stages 1–3 (optional stage 5).
+**Out of scope for this demo:** dexterity/relay, multi-viewer observer/wheel (unless stage needs the window to stay up), bind Stage 5 (`CMD_RELOAD_BLUEPRINT`) unless reload flickers on stage.
 
----
-
-## Problem (as of countdown.c)
-
-Countdown carries workarounds for bind gaps. They must not be the template for every app.
-
-| App-side hack | Bind gap it papers over |
-|---------------|-------------------------|
-| `g_surfaces[]` mirror + `adopt_bind_surfaces()` poll | No ready callback; bind list not trusted after user close |
-| `g_dead[]` | `CMD_SURFACE_CLOSED` does not drop sid from `b->surfaces[]` |
-| `g_reloading` + toggle guard | `on_surface_closed` still fires during reload (only SM `LAST_SURFACE` handler checks `b->reloading`) |
-| Clear lists by hand on reload | `facade_bind_reload` + close path leave inconsistent app/bind views |
-
-Also: `facade_bind_reload()` iterates `b->surfaces` while `facade_bind_close_surface()` **mutates** that array (skip / UAF risk). Must snapshot sids first.
+**Constraints:** no `facade/spec/**` edits; no commit/push unless asked; C99; temp/logs under `test/NAME/`; scratch `~/dev/Facade/tmp/`; lifecycle **20/20** stays green.
 
 ---
 
-## Target semantics (systemic)
+## Phase 0 — Ship hygiene
 
-```
-bind surface list = only live, connected-or-connecting surfaces
-  OK_SURFACE / auto_connect  → add
-  SURFACE_CLOSED (broker)    → remove, then notify (unless reloading)
-  facade_bind_close_surface  → remove after send (already does)
-  reload start               → set reloading; close all (remove); register
-  first OK_SURFACE after reload → clear reloading; notify ready
+- Commit the pending set: HANDOFF removal, `facade_ctl`/`facade_acme` `todo/`→`doc/`, `.gitignore`, `ai-ctl-advice.md`, plan/comment fixes.
+- Decide push / tag / demo branch; keep a clean tree as baseline.
+- **Done when:** `git status` clean (or only intentional WIP); demo ref identified.
 
-App callbacks (policy):
-  on_surface_ready(sid, reason)   // first connect OR post-reload/swap
-  on_surface_closed(...)          // only real closes, never mid-reload
-  on_face_crashed / on_disconnected  // unchanged; crash already muted while reloading
-```
+## Phase 1 — Plan the demo
 
-`facade_bind_surface_count` / `_at` remain the read API for live sids only.
+- Audience (dev / LLM-agent story), machines (A = app host, B = desktop), network (LAN direct QUIC only).
+- Golden path beats: install → facaded A → face on B → ctl `take`/`set`/`signal`/`release` → acme `load`/`reload` → swap face → hand back.
+- What “better than X11/VNC” means in numbers (var/signal RTT, resize) — measure once in Phase 2.
+- Pick demo UIs: **single-window** unless fltk multi-window lands first; faces = veneer + FLTK (+ dandy smoke).
+- Short agent pitch: why ctl/acme beat pixel automation.
+- **Done when:** one-page demo script outline (feeds Phase 7); no code required.
 
----
+## Phase 2 — Remote demo spine
 
-## Stages
+- QUIC: app on A, face on B; PSK; same wire as local (`proxy.md` phases 1–4 already in tree).
+- facade-ctl across the wire: `sessions` / `take` / `set` / `signal` / `release`.
+- facade-acme across the wire: `load` / `reload` / drive vars + signals.
+- Record latency vs local once (Phase 1 bar).
+- **Done when:** two-machine (or two-ns) run of the golden path works without debugging mid-demo.
 
-### Stage 1 — Bind list truth on `SURFACE_CLOSED`
+## Phase 3 — Faces for the swap
 
-**Files:** `facade/src/bind/bind_recv.c` (CMD_SURFACE_CLOSED / LAST_SURFACE), maybe `bind.c` helper.
+- **FLTK face** against `../fltk` — second first-class face for swap.
+- Smoke **dandy**; keep **veneer** as default.
+- Move **rapture** and **cockpit** out of `facade/` (location: separate tree/repo — confirm before move).
+- Avoid multi-window demo UIs unless fltk supports them.
+- **Done when:** swap veneer ↔ fltk (and dandy if green) on local and over QUIC.
 
-1. After parsing reason/remaining/text, **before** app callback:
-   - if `b->reloading`: do **not** call `on_surface_closed` (Stage 2 can share this); still `bind_surface_remove` if present (reload already closed — usually already gone).
-   - else: `bind_surface_remove(b, sid)` then fire `on_surface_closed` **only if** the sid was known (or always fire for wire fidelity — pick one; recommend: remove if present, always notify — apps that care about unknown sids already filter).
-2. **Policy recommendation:** notify only when sid was in the list (avoids ghost closes). Document in `bind.h`.
-3. Careful: `bind_surface_remove` frees face_conn + var cache. On close, that is correct (connection is dead). Do not remove on reload *before* OK_SURFACE if var cache must replay — **reload path already closes via `facade_bind_close_surface`**, which already removes + frees cache. Reload var cache: bind currently frees on close; post-reload vars are re-sent by app `push_display`. Acceptable; note in plan if we want cache survive across reload later (not this plan).
+## Phase 4 — LLM tools demo-safe
 
-**Acceptance:** user X on last window → app sees `surface_count==0` without maintaining `g_dead[]`.
+- facade-ctl suite (from `facade/doc/facade_ctl.md`):
+  1. take → set/signal → release → prev face, app never restarts  
+  2. take → app QUIT mid-replace  
+  3. take → ctl SIGKILL without release → respawn current `face_type`, app survives  
+  4. release → user X on restored face  
+  5. double TAKE → busy  
+- `test/lifecycle` **20/20** after every broker change.
+- Close acme success criteria the demo uses (screenshot if shown; multi-window only if used) — `facade/doc/facade_acme.md`.
+- **Var replay / blank text after FACE_SWAP** — fix or prove fixed (empty Title after release was observed).
+- Niggles: multi-veneer `kill_deadline +20s`, USER_CLOSED → DEAD, TAKE window-down (document batch-drive under one seat).
+- **App journal (bind, opt-in)** — demo subset of debug/rollback/advisor:
+  - **Default off**; turn on via env (e.g. `FACADE_JOURNAL=…`) and acme `{"cmd":"record","on":true}` (same flag under the hood).
+  - **Format:** append-only **JSONL**, one event/line, mode `0600`, under `$FACADE_HOME/journal/` per app (signals, vars, ready/closed + reason). No broker, no face recording.
+  - Hooks only at bind choke points (`on_signal`, var send, ready/closed); ~1 small file + acme command. Advisor/rewind = thin readers later (not demo-blocking).
+- **Done when:** ctl suite automated or scripted green; lifecycle green; no blank UI on swap; `record` on → greppable JSONL for one acme session.
 
----
+## Phase 5 — Platform
 
-### Stage 2 — Suppress `on_surface_closed` while `b->reloading`
+| Workitem | Notes |
+|----------|--------|
+| Bindings | Perl, Go, Python → latest bind surface API (`on_surface_ready`, etc.) |
+| Thread-safety | **Decision:** harden vs document single-thread + instance-safety; minimal code only after decision |
+| Logging + `~/.facade` | Final layout (`log/`, `sock/`, `lib/`, `db/`, config) and which files/levels |
+| Identity | Drop `tools/identity.sh` → small **C CLI hasher**; **same hash as in-code**; stronger alg (SHA-256 or BLAKE3 — pick one); migration if identity is stored |
+| i18n | Exercise translate path end-to-end |
+| Install | `tools/update.sh` / install docs from a **clean** machine |
+| Docs | **Pass:** fix `ai_intro` / `writing_apps` paths `facaded/`→`broker/`; align `actual_command_flow` with `states.md` (`on_last_surface` removed, `CMD_COUNT` 0x73, FACE_ATTACH 0x28–0x2A); refresh `capture.md` status (0x26/0x27 assigned); rename `serendipities/masqued.md`→`facaded.md`; `quic.md` → `../todo/proxy.md`; **`writing_states.md`: refresh or merge into `states.md`** (paths, surface SM / V4); general stale-link tidy |
 
-**Files:** `bind_recv.c` (SURFACE_CLOSED case), `bind.c` (`facade_bind_reload`).
+**Done when:** each row has a pass/fail note in the demo checklist.
 
-1. Gate callback: `if (!b->reloading && b->on_surface_closed) …`
-2. SM path: existing `bind_sm_on_last_surface` already ignores event when reloading — keep.
-3. `facade_bind_reload`:
-   - snapshot `uint16_t sids[N]; int n = surface_count;` then close each (fixes mutation bug)
-   - `b->reloading = 1` before closes
-   - on `facade_bind_register` failure: `b->reloading = 0`
-4. Clear `b->reloading` on first successful post-reload surface add (`bind_surface_add` from `auto_connect_face` when `reloading`) **and** fire ready (Stage 3).
-5. Optional safety: reload timeout is **not** required if disconnect clears flag; clear `reloading` on disconnect/dead SM.
+## Phase 6 — Security pass
 
-**Acceptance:** toggle 1↔2 window: no `on_surface_closed` with `USER_CLOSED`/`APP_CLOSE` mid-toggle; no premature exit.
+Checklist (write findings; fix what blocks demo, file the rest):
 
----
+- Face attach: local UDS, **no peer-cred** — any local client can TAKE; **must not** be the remote trust model.
+- QUIC: PSK + deny-by-default allowlist; no bind admin / no ctl `--admin` default path.
+- Attach/replace/disconnect races; identity hash change; anything opened this cycle.
+- **Done when:** short security notes + blockers fixed or explicitly accepted for demo.
 
-### Stage 3 — Ready notification (kill adopt-poll)
+## Phase 7 — Demo packaging
 
-**Files:** `bind.h`, `bind_internal.h`, `bind.c`, `bind_recv.c`, `bindings/*`.
-
-1. New callback (name bikeshed: `facade_bind_on_surface_ready` preferred):
-
-```c
-typedef void (*facade_surface_ready_fn)(facade_bind_t *b, uint16_t surface_id,
-                                        uint8_t reason, void *ud);
-FACADE_API int facade_bind_on_surface_ready(facade_bind_t *b,
-                                            facade_surface_ready_fn fn, void *ud);
-```
-
-2. Fire when:
-   - first `OK_SURFACE` after register (initial tree)
-   - `OK_SURFACE` after reload/swap/crash respawn (reason from payload if present: `HOT_RELOAD` / `FACE_SWAP` / `FACE_RESTARTED` / `NONE`)
-3. Order: add surface to list → clear `reloading` if set → fire ready → (existing var replay stays).
-4. **Bindings (same PR or immediate follow-up):** Go `OnSurfaceReady`, Python `on_surface_ready`, Perl `on_surface_ready` — mirror `on_surface_closed` pattern in:
-   - `bindings/go/masque.go`
-   - `bindings/python/_masque_bind.c`
-   - `bindings/perl/lib/Masque/Bind.xs`
-5. Public C header is `facade/src/bind/bind.h` (FACADE_API). Do not remove `-fvisibility=hidden`.
-
-**Acceptance:** app can `on_surface_ready` → push vars; no per-poll `adopt_bind_surfaces`.
-
----
-
-### Stage 4 — Slim countdown to policy
-
-**File:** `apps/countdown/countdown.c` (+ `plan.md` note).
-
-**Delete:**
-- `g_surfaces[]`, `g_surface_count`, `g_dead[]`, `g_dead_count`
-- `has_surface` / `add_surface` / `remove_surface` / `mark_dead` / `is_dead` / `adopt_bind_surfaces`
-- app `g_reloading` (bind owns it)
-- toggle-in-reload guard via app flag → optional: expose `facade_bind_is_reloading(b)` **or** ignore toggle until ready callback (simple: set `g_switching` until `on_surface_ready`)
-
-**Keep:**
-- `g_two_window`, blueprint file choice
-- `reload_blueprint()` → thin wrapper: read file → `facade_bind_reload` → `note(...)`
-- `push_display()` iterating `facade_bind_surface_count` / `_at` (or track one active sid from ready)
-- `on_surface_closed`: if `remaining==0` → `g_remaining=0` (exit policy)
-- `on_face_crashed`: exit unless switch-in-progress (use ready-based flag, not bind internals)
-- `note` / `log` var (app-specific)
-
-**Signal `has_surface`:** use `facade_bind_surface_id` / count / `_at` only — no dead list.
-
-**Acceptance:** Phase 1 test regime (1↔2 toggle, X last window) green; countdown line count down; no duplicated SM.
+- One golden path script: install → facaded A → face B → ctl drive → acme load → swap → release.
+- `tools/demo.sh` extension or `facade/doc/demo_remote.md`.
+- Agent-facing pitch (ctl + acme): one screen, commands, “why not xdotool.”
+- Final gate: lifecycle 20/20 + ctl suite + remote path on demo branch.
+- **Done when:** stranger can follow the doc on two machines.
 
 ---
 
-### Stage 5 (optional, separate) — True wire reload
+## Suggested order of commits
 
-Not required to “move plumbing into bind,” but listed so it isn’t confused with Stage 2:
+1. Phase 0 hygiene (docs/HANDOFF/gitignore)  
+2. Phase 4 ctl suite + FACE_SWAP var fix + bind journal (local)  
+3. Phase 2 remote spine fixes (only what two-host exposes)  
+4. Phase 3 fltk + dandy + relocations  
+5. Phase 5 platform pieces in independent commits  
+6. Phase 6 security fixes  
+7. Phase 7 demo script + docs  
 
-- Prefer broker `CMD_RELOAD_BLUEPRINT` (REPLACING + HIDE) over close+register inside `facade_bind_reload`.
-- Requires app-or-admin path already partially in `admin_cmd.c`; bind helper should send that instead of close loop **when** broker supports it for non-admin (HANDOFF: app-or-admin plan).
-- Defer until Stages 1–4 green unless Phase 1 still shows flicker.
+Phases 5–6 can interleave once Phase 2 is stable; do not block remote on identity/bindings.
 
----
+## Risks / tricky bits
 
-## Test plan
+- **Remote trust:** local TAKE policy must not leak onto QUIC without auth.
+- **Var cache across swap/reload:** app `push_display` / bind replay must cover new face; blank text is a demo-killer.
+- **Identity alg change:** breaks existing `~/.facade` / DB rows if not migrated.
+- **Thread-safety half-done:** worse than documenting single-threaded if we only fix some paths.
+- **Moving rapture/cockpit:** break Makefiles, install scripts, face registry paths in one commit.
+- **Two-host demo flakiness:** prefer containers/VMs with fixed IPs over mystery Wi‑Fi.
+- **Journal privacy:** app-local only; never log var payloads to broker/facade logs by default; `0600` + off-by-default.
 
-| Gate | Command / action |
-|------|------------------|
-| Baseline | `make -C test/lifecycle test` → **20/20** (must stay green) |
-| Unit-ish | `tools/test.sh` all (parse/i18n/store/blueprint/cache/config + bindings if present) |
-| Bind behavior | Manual or small test: register → user close → `surface_count==0` without app dead-list |
-| Reload | `tools/demo.sh --countdown` (or squiz/facaded): Toggle View ×5; no mid-close exit; vars reappear |
-| Crash mid-reload | Optional: kill face during toggle; app must not exit if still reloading (bind suppresses) |
-| Bindings | `go test` / python smoke if APIs added (Stage 3) |
-| Demo | `tools/demo.sh` hello still works |
+## Definition of demo-done
 
-Logs: `$FACADE_HOME/log/countdown.log`, facaded log; clear `~/.facade/log` before runs (AGENTS.md).
+- [ ] Clean tree, tagged/branched for demo  
+- [ ] Written demo plan (Phase 1) matches what is actually run  
+- [ ] App on A, face on B; ctl + acme work over QUIC  
+- [ ] veneer ↔ fltk swap (dandy smoke OK)  
+- [ ] ctl suite + lifecycle 20/20 green  
+- [ ] No blank vars after FACE_SWAP on the golden path  
+- [ ] Journal: `record` off by default; on → JSONL for acme session  
+- [ ] Bindings / i18n / install / logging / identity decisions recorded (even if “document only”)  
+- [ ] Security notes reviewed; demo blockers fixed  
+- [ ] One-script golden path + short LLM pitch  
 
----
+## Non-goals (this plan)
 
-## Order of work (commits)
-
-1. **bind:** fix `facade_bind_reload` snapshot + suppress `on_surface_closed` when reloading + remove sid on SURFACE_CLOSED (Stages 1–2)  
-2. **bind:** `facade_bind_on_surface_ready` + fire sites + `bind.h` docs (Stage 3)  
-3. **bindings:** Go/Python/Perl wrappers (Stage 3b)  
-4. **countdown:** delete plumbing; policy only (Stage 4)  
-5. **docs:** `TEST_REGIME.md` long-term section → “done in bind”; `facade/src/bind/plan.md` + `apps/countdown/plan.md`  
-6. Optional Stage 5 separate PR  
-
-Do not touch `facade/spec/**` or `protocol/**`.
-
----
-
-## Risks / tricky bits (keep in comments)
-
-- **`sm_run` / free order:** never free surface after `sm_run` commits — bind side: `bind_surface_remove` before free is already the pattern; don’t free `ctx` mid-callback.  
-- **Sid reuse after reload:** clear `reloading` only after new surface is in the list; do not treat old `SURFACE_CLOSED` as “last window” (Stage 2 suppress).  
-- **Var cache:** freed on remove/reload today; ready → app must re-push (countdown `push_display` already does). Document for other apps.  
-- **`facade_bind_close_surface` vs broker close:** both must leave list consistent; app-initiated close already removes — SURFACE_CLOSED for same sid may be “unknown” → don’t double-notify (Stage 1).  
-- **Multi-language:** C-only first is OK if Stage 3 lands same cycle as countdown uses it — otherwise Go/Python apps still poll-adopt.  
-- **Visibility:** new API needs `FACADE_API` or it won’t export.
-
----
-
-## Definition of done
-
-- [x] lifecycle 20/20  
-- [x] countdown has **no** `g_dead` / `adopt_bind_surfaces` / app `g_reloading`  
-- [x] `on_surface_ready` exists and is used by countdown  
-- [x] `facade_bind_reload` does not mutate-while-iterate  
-- [x] mid-reload `on_surface_closed` not delivered  
-- [x] `TEST_REGIME.md` + bind/countdown plan.md updated  
-- [ ] `tools/demo.sh --countdown` golden path clean  
-
----
-
-## Non-goals
-
-- Full `CMD_RELOAD_BLUEPRINT` cutover (Stage 5, separate)  
-- Spec / widget ID / capability-mask work (`protocol/` — chair)  
-- Face-side SM rework  
-- Changing V4 broker teardown funnel  
+- Dexterity / relay / multi-hop  
+- Multi-viewer observe, co-drive, full multi-user multi-host productization  
+- Bind Stage 5 wire reload (unless Phase 4 finds flicker)  
+- Spec season / widget ID work (`facade/spec/` chair-owned)  

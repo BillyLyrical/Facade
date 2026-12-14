@@ -66,7 +66,8 @@ A **Hello Facade** window appears; **Greet** updates the label, **Quit** tears d
 | [facade/doc/ai_intro.md](facade/doc/ai_intro.md) | architecture, IPC flow, where to read what |
 | [facade/doc/hot_reload.md](facade/doc/hot_reload.md) | hot reload and face swapping |
 | [facade/doc/blueprint.md](facade/doc/blueprint.md) | blueprint format, widget catalog, i18n |
-| [HANDOFF.md](HANDOFF.md) | handoff notes and lifecycle coverage |
+| [facade/src/broker/lifecycle/About.md](facade/src/broker/lifecycle/About.md) | lifecycle map (as-built) |
+| [facade/doc/states.md](facade/doc/states.md) | surface SM + reasons |
 | [tools/about.md](tools/about.md) | setup, update, logs, test scripts |
 
 ## Status

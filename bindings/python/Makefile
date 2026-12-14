@@ -12,12 +12,17 @@ all: _facade_bind$(EXT_SUFFIX)
 _facade_bind$(EXT_SUFFIX): _facade_bind.o
 	$(CC) -shared -o $@ $^ -L$(LIB_DIR) -lfacade-bind
 
-_facade_bind.o: _facade_bind.c $(BIND_DIR)/bind.h
+# Source still carries the old masque name; output is facade_*
+_masque_bind.o: _masque_bind.c $(BIND_DIR)/bind.h
 	$(CC) -std=c99 -Wall -fPIC -O2 \
+		-I$(FACADE_SDK_INC) \
 		-I$(BIND_DIR) \
 		-I$(BIND_DIR)/../com \
 		-I$(shell $(PYTHON) -c "import sysconfig; print(sysconfig.get_path('include'))") \
 		-c $< -o $@
+
+_facade_bind$(EXT_SUFFIX): _masque_bind.o
+	$(CC) -shared -o $@ $^ -L$(LIB_DIR) -lfacade-bind
 
 install: _facade_bind$(EXT_SUFFIX)
 	$(PYTHON) -c "import site; print(site.getsitepackages()[0])" | \

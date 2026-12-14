@@ -220,6 +220,16 @@ if [ -d "$SRC_LIB" ]; then
 	echo "installed facade libs"
 fi
 
+# Install C SDK headers + pkg-config so third-party faces/apps can build
+# via `pkg-config --cflags --libs facade-face` (no source-tree path needed).
+if [ -f "$REPO_DIR/bindings/c/Makefile" ]; then
+	if make -C "$REPO_DIR/bindings/c" install PREFIX="$FACADE_HOME" >/dev/null 2>&1; then
+		echo "installed facade C SDK (headers + pkg-config) -> $FACADE_HOME"
+	else
+		echo "warning: C SDK install failed (bindings/c)"
+	fi
+fi
+
 # Install systemd user service
 if [ "$FACADE_HOME" = "$HOME/.facade" ] || [ "$FACADE_HOME" = "${HOME}/.facade" ]; then
 	SVC_DIR="$HOME/.config/systemd/user"

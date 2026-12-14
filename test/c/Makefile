@@ -9,6 +9,7 @@ LDFLAGS = -L../../facade/src/bind -lfacade-bind \
           -Wl,-rpath,$(HOME)/.facade/lib -Wl,-rpath,$(NNG_DIR)/build
 
 include ../../config.mk
+CFLAGS += -I$(FACADE_SDK_INC)
 .PHONY: all test clean
 
 all: test_cbind

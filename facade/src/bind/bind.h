@@ -2,8 +2,8 @@
 #define FACADE_BIND_H
 
 #include <stdint.h>
-#include "../broker/parse/opcodes.h"
-#include "../com/wire.h"   /* REASON_*, reason_name() */
+#include <facade/opcodes.h>
+#include <facade/wire.h>   /* REASON_*, reason_name() */
 
 #define FACADE_API __attribute__((visibility("default")))
 

@@ -14,6 +14,7 @@ PARSE_OBJS = ../broker/parse/parser.o ../broker/parse/validate.o \
 BIN = squiz
 
 include ../../../config.mk
+CFLAGS += -I$(FACADE_SDK_INC)
 .PHONY: all clean
 
 all: $(BIN)

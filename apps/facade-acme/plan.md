@@ -4,7 +4,7 @@
 
 Normal Facade **bind/app** whose blueprint is supplied at runtime (stdio
 JSON-lines). The human picks the Face; acme never switches faces.
-See `../../facade/todo/facade_acme.md` for product scope.
+See `../../facade/doc/facade_acme.md` for product scope.
 
 ## Seat
 
