@@ -499,7 +499,7 @@ static void test_translate_tree_interpolate(void) {
     i18n_set_source_lang(i18n, "en");
     i18n_set_target_lang(i18n, "en");
 
-    /* @person_count → DB "@COUNT person"; Var default seeds COUNT → 7 */
+    /* @person_count → plural form people (count=7); @COUNT seeded from Var */
     const char *src =
         "Window[\n"
         "  Label[ text(@person_count) Var[ bind(\"count\") default(\"7\") ] ]\n"
@@ -517,15 +517,163 @@ static void test_translate_tree_interpolate(void) {
     for (uint32_t i = 0; i < t->prop_count; i++) {
         FacadeProperty *p = &t->props[i];
         if (p->val.type != FACADE_VAL_STRING || !p->val.as.s) continue;
-        if (strcmp(p->val.as.s, "7 person") == 0) seeded = 1;
+        if (strcmp(p->val.as.s, "7 people") == 0) seeded = 1;
         if (strcmp(p->val.as.s, "Hi @USERNAME") == 0) username_left = 1;
         if (strstr(p->val.as.s, "@COUNT")) leftover_count = 1;
     }
-    ASSERT(seeded, "@COUNT seeded from Var default → \"7 person\"");
+    ASSERT(seeded, "@COUNT seeded; plural pick people (count=7)");
     ASSERT(username_left, "@USERNAME without default left for face");
     ASSERT(!leftover_count, "no leftover @COUNT after seed");
 
     facade_tree_free(t);
+    i18n_free(i18n);
+    store_close(s);
+}
+
+/* --- Pluralization (Phase 3) --- */
+
+static void test_plural_predicates(void) {
+    log_debug("test_plural_predicates...");
+
+    /* zero_is_plural=1 (English): 0 plural, 1 singular, n plural */
+    ASSERT(i18n_is_plural(0, 1) == 1, "0 is plural when zero_is_plural");
+    ASSERT(i18n_is_plural(1, 1) == 0, "1 is singular");
+    ASSERT(i18n_is_plural(5, 1) == 1, "5 is plural");
+    ASSERT(i18n_is_plural(-3, 1) == 1, "negative is plural");
+
+    /* zero_is_plural=0: only count!=1 (and !=0) is plural */
+    ASSERT(i18n_is_plural(0, 0) == 0, "0 singular when not zero_is_plural");
+    ASSERT(i18n_is_plural(1, 0) == 0, "1 singular");
+    ASSERT(i18n_is_plural(5, 0) == 1, "5 plural");
+
+    /* (s) sugar */
+    char *s = i18n_apply_s("item(s)", 0);
+    ASSERT(s && strcmp(s, "item") == 0, "singular strips (s)");
+    free(s);
+    s = i18n_apply_s("item(s)", 1);
+    ASSERT(s && strcmp(s, "items") == 0, "plural (s)→s");
+    free(s);
+    ASSERT(i18n_apply_s("person", 0) == NULL, "no (s) → NULL");
+    ASSERT(i18n_apply_s("person", 1) == NULL, "no (s) plural → NULL");
+}
+
+static void test_plural_lookup(void) {
+    log_debug("test_plural_lookup...");
+    facade_store_t *s = store_open(":memory:");
+    ASSERT(s != NULL, "open store");
+    i18n_import_file(s, fpath("test_basic.i18n"), "en");
+
+    facade_i18n_t *i18n = i18n_create(s);
+    i18n_set_source_lang(i18n, "en");
+    i18n_set_target_lang(i18n, "en");
+
+    /* No count → base form, no (s) transform */
+    const char *r = i18n_translate(i18n, "person_count");
+    ASSERT(r && strcmp(r, "@COUNT person") == 0, "no count → base person");
+    r = i18n_translate(i18n, "item_count");
+    ASSERT(r && strcmp(r, "@COUNT item(s)") == 0, "no count → raw (s)");
+
+    /* Singular */
+    i18n_set_count(i18n, 1);
+    r = i18n_translate(i18n, "person_count");
+    ASSERT(r && strcmp(r, "@COUNT person") == 0, "count=1 → person");
+    r = i18n_translate(i18n, "item_count");
+    ASSERT(r && strcmp(r, "@COUNT item") == 0, "count=1 → item (strip s)");
+
+    /* Plural */
+    i18n_set_count(i18n, 5);
+    r = i18n_translate(i18n, "person_count");
+    ASSERT(r && strcmp(r, "@COUNT people") == 0, "count=5 → people (key+)");
+    r = i18n_translate(i18n, "item_count");
+    ASSERT(r && strcmp(r, "@COUNT items") == 0, "count=5 → items (s kept)");
+
+    /* zero_is_plural: 0 → plural */
+    i18n_set_count(i18n, 0);
+    r = i18n_translate(i18n, "person_count");
+    ASSERT(r && strcmp(r, "@COUNT people") == 0, "count=0 → people");
+
+    /* zero_is_plural off: 0 → singular base */
+    i18n_set_zero_is_plural(i18n, 0);
+    r = i18n_translate(i18n, "person_count");
+    ASSERT(r && strcmp(r, "@COUNT person") == 0, "count=0 zero_off → person");
+
+    i18n_clear_count(i18n);
+    r = i18n_translate(i18n, "person_count");
+    ASSERT(r && strcmp(r, "@COUNT person") == 0, "cleared count → base");
+
+    i18n_free(i18n);
+    store_close(s);
+}
+
+static void test_plural_tree_auto_count(void) {
+    log_debug("test_plural_tree_auto_count...");
+    facade_store_t *s = store_open(":memory:");
+    ASSERT(s != NULL, "open store");
+    i18n_import_file(s, fpath("test_basic.i18n"), "en");
+
+    facade_i18n_t *i18n = i18n_create(s);
+    i18n_set_source_lang(i18n, "en");
+    i18n_set_target_lang(i18n, "en");
+
+    /* count=1 → singular person + (s) strip on item */
+    const char *src1 =
+        "Window[\n"
+        "  Label[ text(@person_count) Var[ bind(\"count\") default(\"1\") ] ]\n"
+        "  Label[ text(@item_count) Var[ bind(\"count\") default(\"1\") ] ]\n"
+        "]";
+    const char *err;
+    int line, col;
+    FacadeTree *t = facade_parse(src1, NULL, &err, &line, &col);
+    ASSERT(t != NULL, "parse singular tree");
+    ASSERT(i18n_translate_tree(i18n, t) == 0, "translate singular");
+
+    int person = 0, item = 0;
+    for (uint32_t i = 0; i < t->prop_count; i++) {
+        FacadeProperty *p = &t->props[i];
+        if (p->val.type != FACADE_VAL_STRING || !p->val.as.s) continue;
+        if (strcmp(p->val.as.s, "1 person") == 0) person = 1;
+        if (strcmp(p->val.as.s, "1 item") == 0) item = 1;
+    }
+    ASSERT(person, "auto count=1 → \"1 person\"");
+    ASSERT(item, "auto count=1 → \"1 item\" ((s) strip)");
+    facade_tree_free(t);
+
+    /* count=3 → plural people / items */
+    const char *src3 =
+        "Window[\n"
+        "  Label[ text(@person_count) Var[ bind(\"count\") default(\"3\") ] ]\n"
+        "  Label[ text(@item_count) Var[ bind(\"count\") default(\"3\") ] ]\n"
+        "]";
+    t = facade_parse(src3, NULL, &err, &line, &col);
+    ASSERT(t != NULL, "parse plural tree");
+    ASSERT(i18n_translate_tree(i18n, t) == 0, "translate plural");
+
+    person = 0; item = 0;
+    for (uint32_t i = 0; i < t->prop_count; i++) {
+        FacadeProperty *p = &t->props[i];
+        if (p->val.type != FACADE_VAL_STRING || !p->val.as.s) continue;
+        if (strcmp(p->val.as.s, "3 people") == 0) person = 1;
+        if (strcmp(p->val.as.s, "3 items") == 0) item = 1;
+    }
+    ASSERT(person, "auto count=3 → \"3 people\"");
+    ASSERT(item, "auto count=3 → \"3 items\"");
+    facade_tree_free(t);
+
+    /* Auto count cleared after tree — next tree without count uses base */
+    const char *src_none = "Window[ Label[ text(@person_count) ] ]";
+    t = facade_parse(src_none, NULL, &err, &line, &col);
+    ASSERT(t != NULL, "parse no-count tree");
+    ASSERT(i18n_translate_tree(i18n, t) == 0, "translate no-count");
+    person = 0;
+    for (uint32_t i = 0; i < t->prop_count; i++) {
+        FacadeProperty *p = &t->props[i];
+        if (p->val.type == FACADE_VAL_STRING && p->val.as.s &&
+            strcmp(p->val.as.s, "@COUNT person") == 0)
+            person = 1;
+    }
+    ASSERT(person, "auto count cleared → base form");
+    facade_tree_free(t);
+
     i18n_free(i18n);
     store_close(s);
 }
@@ -551,6 +699,9 @@ int main(void) {
     test_import_app_sources();
     test_interpolate_pure();
     test_translate_tree_interpolate();
+    test_plural_predicates();
+    test_plural_lookup();
+    test_plural_tree_auto_count();
 
     log_info("i18n tests: %d/%d passed", tests_passed, tests_run);
     return tests_passed == tests_run ? 0 : 1;

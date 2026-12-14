@@ -19,6 +19,22 @@ const char *i18n_target_lang(const facade_i18n_t *i18n);
 /* Set app identity for scoped lookups */
 void i18n_set_app_identity(facade_i18n_t *i18n, const char *identity);
 
+/* Plural count for the next lookup/translate_tree.
+ * When set, @key resolves to key+ (plural) or key (singular), and (s)
+ * sugar is applied to the chosen value. Clear with i18n_clear_count(). */
+void i18n_set_count(facade_i18n_t *i18n, long count);
+void i18n_clear_count(facade_i18n_t *i18n);
+/* 0 → singular, nonzero → plural (default 1 / English). */
+void i18n_set_zero_is_plural(facade_i18n_t *i18n, int on);
+
+/* Pure: plural predicate. count==1 is always singular. */
+int i18n_is_plural(long count, int zero_is_plural);
+
+/* Pure: English (s) sugar on a resolved value.
+ * plural=0 → strip "(s)"; plural=1 → "(s)" → "s".
+ * Returns malloc'd string, or NULL if no "(s)" present (caller keeps orig). */
+char *i18n_apply_s(const char *value, int plural);
+
 /* Translation lookup — used as TranslationLookupFn callback */
 const char *i18n_lookup(const char *source_lang, const char *target_lang,
                         const char *string, void *ud);

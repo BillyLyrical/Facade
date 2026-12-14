@@ -18,6 +18,9 @@ struct facade_i18n {
 	char           *source_lang;
 	char           *target_lang;
 	char           *app_identity;
+	int             has_count;
+	long            count;
+	int             zero_is_plural; /* default 1 */
 };
 
 /* --- Lifecycle --- */
@@ -28,6 +31,7 @@ facade_i18n_t *i18n_create(facade_store_t *store) {
 	i->store = store;
 	i->source_lang = strdup("en");
 	i->target_lang = strdup("en");
+	i->zero_is_plural = 1;
 	return i;
 }
 
@@ -59,6 +63,48 @@ void i18n_set_app_identity(facade_i18n_t *i18n, const char *identity) {
 	i18n->app_identity = identity ? strdup(identity) : NULL;
 }
 
+/* --- Plural --- */
+
+void i18n_set_count(facade_i18n_t *i18n, long count) {
+	if (!i18n) return;
+	i18n->has_count = 1;
+	i18n->count = count;
+}
+
+void i18n_clear_count(facade_i18n_t *i18n) {
+	if (!i18n) return;
+	i18n->has_count = 0;
+	i18n->count = 0;
+}
+
+void i18n_set_zero_is_plural(facade_i18n_t *i18n, int on) {
+	if (!i18n) return;
+	i18n->zero_is_plural = on ? 1 : 0;
+}
+
+int i18n_is_plural(long count, int zero_is_plural) {
+	if (count == 1) return 0;
+	if (count == 0) return zero_is_plural ? 1 : 0;
+	return 1;
+}
+
+char *i18n_apply_s(const char *value, int plural) {
+	if (!value) return NULL;
+	const char *hit = strstr(value, "(s)");
+	if (!hit) return NULL;
+
+	size_t pre = (size_t)(hit - value);
+	size_t tail = strlen(hit + 3);
+	/* singular: drop "(s)"; plural: keep the s only */
+	size_t mid = plural ? 1 : 0;
+	char *out = malloc(pre + mid + tail + 1);
+	if (!out) return NULL;
+	memcpy(out, value, pre);
+	if (plural) out[pre] = 's';
+	memcpy(out + pre + mid, hit + 3, tail + 1);
+	return out;
+}
+
 const char *i18n_source_lang(const facade_i18n_t *i18n) {
 	return i18n ? i18n->source_lang : "en";
 }
@@ -71,6 +117,48 @@ const char *i18n_target_lang(const facade_i18n_t *i18n) {
 
 static char g_translation_buf[MAX_TRANSLATION];
 
+/* Fetch symbol (prefer key+ when plural), then apply (s) if count known. */
+static int lookup_symbol(facade_i18n_t *i18n, const char *sym,
+                         const char *tgt, char *out, int out_cap) {
+	int plural = i18n->has_count &&
+	             i18n_is_plural(i18n->count, i18n->zero_is_plural);
+	int found = 0;
+
+	if (plural) {
+		char plus[256];
+		int n = snprintf(plus, sizeof(plus), "%s+", sym);
+		if (n > 0 && n < (int)sizeof(plus)) {
+			if (i18n->app_identity)
+				found = store_i18n_get_scoped(i18n->store, plus, tgt,
+				                              i18n->app_identity,
+				                              out, out_cap) > 0;
+			if (!found)
+				found = store_i18n_get(i18n->store, plus, tgt,
+				                       out, out_cap) > 0;
+		}
+	}
+
+	if (!found) {
+		if (i18n->app_identity)
+			found = store_i18n_get_scoped(i18n->store, sym, tgt,
+			                              i18n->app_identity,
+			                              out, out_cap) > 0;
+		if (!found)
+			found = store_i18n_get(i18n->store, sym, tgt,
+			                       out, out_cap) > 0;
+	}
+
+	if (found && i18n->has_count) {
+		char *applied = i18n_apply_s(out, plural);
+		if (applied) {
+			strncpy(out, applied, (size_t)out_cap - 1);
+			out[out_cap - 1] = '\0';
+			free(applied);
+		}
+	}
+	return found;
+}
+
 const char *i18n_lookup(const char *source_lang, const char *target_lang,
                         const char *string, void *ud) {
 	facade_i18n_t *i18n = (facade_i18n_t *)ud;
@@ -81,19 +169,9 @@ const char *i18n_lookup(const char *source_lang, const char *target_lang,
 	 * Translate can supply source-language strings. */
 	const char *tgt = target_lang ? target_lang : i18n->target_lang;
 
-	/* Try scoped i18n lookup (app identity + global, via VIEW) */
-	if (i18n->app_identity) {
-		if (store_i18n_get_scoped(i18n->store, string, tgt, i18n->app_identity,
-		                           g_translation_buf, MAX_TRANSLATION) > 0) {
-			return g_translation_buf;
-		}
-	}
-
-	/* Fall back to unscoped i18n symbols */
-	if (store_i18n_get(i18n->store, string, tgt,
-	                   g_translation_buf, MAX_TRANSLATION) > 0) {
+	/* Scoped + unscoped symbol (plural-aware when count is set) */
+	if (lookup_symbol(i18n, string, tgt, g_translation_buf, MAX_TRANSLATION))
 		return g_translation_buf;
-	}
 
 	/* Same language — no cross-lang direct pair; Blueprint map next */
 	if (source_lang && tgt && strcmp(source_lang, tgt) == 0)
@@ -358,6 +436,22 @@ int i18n_translate_tree(facade_i18n_t *i18n, FacadeTree *tree) {
 	const char *src_lang = i18n ? i18n->source_lang : "en";
 	const char *tgt_lang = i18n ? i18n->target_lang : "en";
 
+	/* Collect Var defaults first so count can drive plural pick in lookup. */
+	VarMap vars;
+	varmap_init(&vars);
+	collect_var_defaults(tree, &vars);
+
+	int auto_count = 0;
+	if (i18n && !i18n->has_count) {
+		for (uint32_t i = 0; i < vars.count; i++) {
+			if (var_name_eq(vars.names[i], "count")) {
+				i18n_set_count(i18n, strtol(vars.vals[i], NULL, 10));
+				auto_count = 1;
+				break;
+			}
+		}
+	}
+
 	/* Always run: same-lang resolves DB overrides then Blueprint source;
 	 * cross-lang resolves target then falls back to Blueprint. */
 	TranslationLookupFn fn = i18n ? i18n_lookup : NULL;
@@ -366,11 +460,12 @@ int i18n_translate_tree(facade_i18n_t *i18n, FacadeTree *tree) {
 	(void)result;
 
 	/* Seed @UPPERCASE from Var defaults; face re-interpolates at runtime. */
-	VarMap vars;
-	varmap_init(&vars);
-	collect_var_defaults(tree, &vars);
 	interpolate_tree_defaults(tree, tree->root_idx, &vars);
 	varmap_free(&vars);
+
+	/* Don't leak auto-derived count into a later tree on the same i18n. */
+	if (auto_count)
+		i18n_clear_count(i18n);
 	return 0;
 }
 
