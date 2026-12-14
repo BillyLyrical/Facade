@@ -57,3 +57,4 @@ apps/countdown/countdown
 apps/visage/visage
 apps/hello/hello
 facade/src/broker/facaded
+tools/facade-identity

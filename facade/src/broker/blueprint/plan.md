@@ -28,9 +28,9 @@ Priority: user (DB) > convention (filesystem) > app (inline) > error.
 
 Examples:
 ```
-~/.facade/apps/groucho=a3f2b/blueprints/admin=v0.1.face
-~/.facade/apps/groucho=a3f2b/blueprints/main=v2.0.face
-~/.facade/apps/chieftan=56423/blueprints/calc=v1.0.face
+~/.facade/apps/groucho=4f8bc8c4/blueprints/admin=v0.1.face
+~/.facade/apps/groucho=4f8bc8c4/blueprints/main=v2.0.face
+~/.facade/apps/chieftan=a1b2c3d4/blueprints/calc=v1.0.face
 ```
 
 Version naming is human-readable, not functional. The DB is the authority.
@@ -68,11 +68,19 @@ char *bp_app_face(facade_store_t *store, const char *app_name);
 blueprint/
 ├── blueprint.h    # Public API — resolution, identity, config, stylesheets
 ├── blueprint.c    # Resolution pipeline + filesystem scan + SHA256 verify
+├── identity.c     # bp_compute_identity — /proc/pid/exe → identity_hash.h
 ├── cache.h        # Cache API — get-or-regenerate, clear
 ├── cache.c        # Checksum-based cache invalidation
 ├── Makefile
 └── plan.md        # This file
 ```
+
+## Identity
+
+`bp_compute_identity(name, pid)` resolves `/proc/{pid}/exe` and formats
+`name=hash[0:8]` via **`facade/src/identity_hash.h`** (SHA-256 of path, 8 hex).
+Same header is included by `tools/facade-identity` — one source of truth.
+Fallback when exe unavailable: `name=00000000` + warn.
 
 ## Cache
 

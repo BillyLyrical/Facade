@@ -293,10 +293,10 @@ static void test_store_blueprint_save(void) {
 	store_close(s);
 }
 
-/* C bp_compute_identity must equal tools/identity.sh for the same exe path.
- * identity.sh is the normative hash (facade/todo/blueprint_install.md). */
-static void test_identity_matches_identity_sh(void) {
-	log_debug("test_identity_matches_identity_sh...");
+/* C bp_compute_identity must equal facade-identity for the same exe path.
+ * identity_hash.h is the normative hash (facade-identity CLI shares it). */
+static void test_identity_matches_cli(void) {
+	log_debug("test_identity_matches_cli...");
 
 	char exe[4096];
 	ssize_t len = readlink("/proc/self/exe", exe, sizeof(exe) - 1);
@@ -304,36 +304,37 @@ static void test_identity_matches_identity_sh(void) {
 	if (len <= 0) return;
 	exe[len] = '\0';
 
-	/* Shell side: tools/identity.sh <resolved-path> */
+	/* CLI side: facade-identity <resolved-path> (realpath already done). */
 	char cmd[4608];
-	/* identity.sh only readlink -f when path is a symlink; pass real path. */
-	snprintf(cmd, sizeof(cmd), "../../tools/identity.sh '%s'", exe);
+	snprintf(cmd, sizeof(cmd), "../../tools/facade-identity '%s'", exe);
 	FILE *fp = popen(cmd, "r");
-	ASSERT(fp != NULL, "popen identity.sh");
+	ASSERT(fp != NULL, "popen facade-identity");
 	if (!fp) return;
-	char sh_id[256] = {0};
-	if (!fgets(sh_id, sizeof(sh_id), fp)) sh_id[0] = '\0';
+	char cli_id[256] = {0};
+	if (!fgets(cli_id, sizeof(cli_id), fp)) cli_id[0] = '\0';
 	pclose(fp);
-	/* strip trailing newline */
-	size_t sl = strlen(sh_id);
-	while (sl > 0 && (sh_id[sl - 1] == '\n' || sh_id[sl - 1] == '\r'))
-		sh_id[--sl] = '\0';
+	size_t sl = strlen(cli_id);
+	while (sl > 0 && (cli_id[sl - 1] == '\n' || cli_id[sl - 1] == '\r'))
+		cli_id[--sl] = '\0';
 
-	ASSERT(sh_id[0] != '\0', "identity.sh produced output");
-	if (!sh_id[0]) return;
+	ASSERT(cli_id[0] != '\0', "facade-identity produced output");
+	if (!cli_id[0]) return;
 
 	/* C side: same pid → /proc/pid/exe */
 	char *c_id = bp_compute_identity("whatever", getpid());
 	ASSERT(c_id != NULL, "bp_compute_identity returns");
 	if (!c_id) return;
 
-	log_info("  identity.sh: %s", sh_id);
+	log_info("  facade-identity: %s", cli_id);
 	log_info("  bp_compute_identity: %s", c_id);
-	ASSERT(strcmp(c_id, sh_id) == 0, "C identity equals tools/identity.sh");
+	ASSERT(strcmp(c_id, cli_id) == 0, "C identity equals facade-identity");
+	/* name + '=' + 8 hex */
+	const char *eq = strchr(c_id, '=');
+	ASSERT(eq != NULL, "identity has =");
+	ASSERT(strlen(eq + 1) == 8, "hash is 8 hex chars");
 	free(c_id);
 
-	/* Cross-check a second known path (identity.sh only hashes the string
-	 * after optional symlink resolve — use a non-symlink absolute path). */
+	/* Known paths: CLI must be stable and well-formed. */
 	const char *paths[] = {
 		"/home/clam/bin/groucho",
 		"/opt/other/bin/countdown",
@@ -341,26 +342,31 @@ static void test_identity_matches_identity_sh(void) {
 		NULL
 	};
 	for (int i = 0; paths[i]; i++) {
-		snprintf(cmd, sizeof(cmd), "../../tools/identity.sh '%s'", paths[i]);
+		snprintf(cmd, sizeof(cmd), "../../tools/facade-identity '%s'", paths[i]);
 		fp = popen(cmd, "r");
 		if (!fp) continue;
-		if (!fgets(sh_id, sizeof(sh_id), fp)) sh_id[0] = '\0';
+		if (!fgets(cli_id, sizeof(cli_id), fp)) cli_id[0] = '\0';
 		pclose(fp);
-		sl = strlen(sh_id);
-		while (sl > 0 && (sh_id[sl - 1] == '\n' || sh_id[sl - 1] == '\r'))
-			sh_id[--sl] = '\0';
+		sl = strlen(cli_id);
+		while (sl > 0 && (cli_id[sl - 1] == '\n' || cli_id[sl - 1] == '\r'))
+			cli_id[--sl] = '\0';
 
-		/* Emulate identity.sh in C: basename + fnv of path string as given
-		 * (no symlink resolve — same as script when -L is false).
-		 * For a direct comparison of the hash only, run through a child that
-		 * has that path as exe is hard; instead recompute with same rules. */
-		const char *base = strrchr(paths[i], '/');
-		base = base ? base + 1 : paths[i];
-		/* Recompute via identity.sh is enough for script stability; C path
-		 * form is covered by the self-exe check above. Assert format. */
-		ASSERT(strstr(sh_id, "=") != NULL, "identity.sh format name=hash");
-		ASSERT(strlen(sh_id) > 6, "identity has hash suffix");
-		(void)base;
+		ASSERT(strchr(cli_id, '=') != NULL, "facade-identity format name=hash");
+		eq = strchr(cli_id, '=');
+		ASSERT(eq && strlen(eq + 1) == 8, "hash is 8 hex chars");
+		/* Same path twice → same id */
+		char cmd2[4608];
+		snprintf(cmd2, sizeof(cmd2), "../../tools/facade-identity '%s'", paths[i]);
+		FILE *fp2 = popen(cmd2, "r");
+		char again[256] = {0};
+		if (fp2) {
+			if (!fgets(again, sizeof(again), fp2)) again[0] = '\0';
+			pclose(fp2);
+		}
+		sl = strlen(again);
+		while (sl > 0 && (again[sl - 1] == '\n' || again[sl - 1] == '\r'))
+			again[--sl] = '\0';
+		ASSERT(strcmp(cli_id, again) == 0, "facade-identity deterministic");
 	}
 }
 
@@ -369,7 +375,7 @@ int main(void) {
 	log_init(NULL);
 	log_info("=== blueprint_test ===");
 	setup_dirs();
-	test_identity_matches_identity_sh();
+	test_identity_matches_cli();
 	test_filesystem_fallback();
 	test_db_pin_checksum();
 	test_checksum_mismatch_detection();

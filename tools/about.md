@@ -99,16 +99,20 @@ tools/test_harness.sh status       # check processes
 tools/test_harness.sh env          # print env vars for sourcing
 ```
 
-### identity.sh — compute app identity (legacy)
+### facade-identity — compute app identity
 
-Computes the legacy `name=hash` identity string from the binary path.
-No longer needed — apps now use `~/.facade/apps/{name}/` directly.
+C CLI sharing `facade/src/identity_hash.h` with the broker (single source of
+truth). Output: `name=hash[0:8]` (basename + SHA-256 of resolved path, 8 hex).
+Most users never run this — facade manages `~/.facade/apps/{identity}/` on
+install. Call it from the tree or install optionally:
 
 ```bash
-tools/identity.sh ~/bin/fonzie      # → fonzie=81a80 (legacy)
+make -C tools                         # build ./tools/facade-identity
+./tools/facade-identity ~/bin/groucho # → groucho=4f8bc8c4
+make -C tools install                 # optional: copy to ~/bin/
 ```
 
-For new installs, just create `~/.facade/apps/{name}/` and place blueprints there.
+Replaces the old `tools/identity.sh` (FNV-1a / 5 hex / Python).
 
 ### migrate_dirs.sh — migrate blueprints to identity-based layout
 

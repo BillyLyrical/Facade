@@ -64,7 +64,7 @@
 | Bindings | Perl, Go, Python → latest bind surface API (`on_surface_ready`, etc.) |
 | Thread-safety | **Decision:** harden vs document single-thread + instance-safety; minimal code only after decision |
 | Logging + `~/.facade` | Final layout (`log/`, `sock/`, `lib/`, `db/`, config) and which files/levels |
-| Identity | Drop `tools/identity.sh` → small **C CLI hasher**; **same hash as in-code**; stronger alg (SHA-256 or BLAKE3 — pick one); migration if identity is stored |
+| Identity | **Done:** drop `tools/identity.sh` → `tools/facade-identity` C CLI; **same hash as in-code** (`identity_hash.h`); SHA-256 → 8 hex; `setup.sh` migrates dirs+DB |
 | i18n | Exercise translate path end-to-end |
 | Install | `tools/update.sh` / install docs from a **clean** machine |
 | Docs | **Pass:** fix `ai_intro` / `writing_apps` paths `facaded/`→`broker/`; align `actual_command_flow` with `states.md` (`on_last_surface` removed, `CMD_COUNT` 0x73, FACE_ATTACH 0x28–0x2A); refresh `capture.md` status (0x26/0x27 assigned); rename `serendipities/masqued.md`→`facaded.md`; `quic.md` → `../todo/proxy.md`; **`writing_states.md`: refresh or merge into `states.md`** (paths, surface SM / V4); general stale-link tidy |

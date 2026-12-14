@@ -14,7 +14,7 @@ blueprint.o: blueprint.c blueprint.h ../store/store.h ../../sha256.h
 cache.o: cache.c cache.h ../store/store.h ../../sha256.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
-identity.o: identity.c blueprint.h
+identity.o: identity.c blueprint.h ../../identity_hash.h ../../sha256.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:

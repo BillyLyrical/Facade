@@ -44,8 +44,11 @@ blueprint_test.o: blueprint_test.c ../../facade/src/broker/blueprint/blueprint.h
 ../../facade/src/com/log.o:
 	$(MAKE) -C ../../facade/src/com log.o
 
-test: blueprint_test
+test: blueprint_test ../../tools/facade-identity
 	./blueprint_test
+
+../../tools/facade-identity:
+	$(MAKE) -C ../../tools facade-identity
 
 clean:
 	rm -f *.o blueprint_test

@@ -106,21 +106,22 @@ facaded does **not** trust the HELLO name alone. At HELLO it reads
 `/proc/{pid}/exe` and builds:
 
 ```
-identity = basename(exe) + "=" + fnv1a32(resolved_exe_path)[0:5]
+identity = basename(exe) + "=" + sha256(resolved_exe_path)[0:4] as 8 hex
 ```
 
-The hash function is **`tools/identity.sh`** (normative — C must match it):
+The hash lives in **`facade/src/identity_hash.h`** (normative — broker and CLI share it):
 
 ```bash
-tools/identity.sh ~/bin/groucho
-# → groucho=d0bb5     (example; hash depends on the absolute path)
+make -C tools
+./tools/facade-identity ~/bin/groucho
+# → groucho=4f8bc8c4    (example; hash depends on the absolute path)
 ```
 
 Blueprints and per-app data live under that identity:
 
 ```
-~/.facade/apps/groucho=d0bb5/          # hashed dir (real files)
-~/.facade/apps/groucho -> groucho=d0bb5  # optional short symlink for humans
+~/.facade/apps/groucho=4f8bc8c4/            # hashed dir (real files)
+~/.facade/apps/groucho -> groucho=4f8bc8c4  # optional short symlink for humans
 ```
 
 Same basename at a different install path ⇒ different hash ⇒ no clobber.
@@ -134,7 +135,7 @@ import it into `~/.facade/apps/{identity}/` (see
 Until that lands, copy manually:
 
 ```bash
-ID=$(tools/identity.sh ~/bin/groucho)          # e.g. groucho=d0bb5
+ID=$(./tools/facade-identity ~/bin/groucho)   # e.g. groucho=4f8bc8c4
 mkdir -p "$HOME/.facade/apps/$ID"
 cp apps/groucho/*.face "$HOME/.facade/apps/$ID/"
 # optional readable alias:
@@ -156,7 +157,7 @@ Two places under `~/.facade`:
 ```bash
 mkdir -p ~/.facade/i18n
 # app source (example — fonzie ships en.i18n in-tree):
-ID=$(tools/identity.sh ~/bin/fonzie)
+ID=$(./tools/facade-identity ~/bin/fonzie)
 mkdir -p "$HOME/.facade/apps/$ID/i18n"
 cp apps/fonzie/en.i18n "$HOME/.facade/apps/$ID/i18n/app.i18n"
 ```
@@ -247,7 +248,7 @@ Preview only (no logic — just the window):
 |------|--------|
 | Full broker + multi-app | `tools/update.sh`, then `hello` (no squiz) |
 | How apps work | [`apps/plan.md`](apps/plan.md), [`apps/hello/plan.md`](apps/hello/plan.md) |
-| Identity / blueprint / i18n install | section **2b** above · [`facade/todo/blueprint_install.md`](facade/todo/blueprint_install.md) · `tools/identity.sh` |
+| Identity / blueprint / i18n install | section **2b** above · [`facade/todo/blueprint_install.md`](facade/todo/blueprint_install.md) · `tools/facade-identity` |
 | Face registry (add/remove/list renderers) | section **2b** “Face registry” · [`facade/doc/install.md`](facade/doc/install.md) |
 | Architecture / wire | [`facade/doc/ai_intro.md`](facade/doc/ai_intro.md) |
 | Tools (logs, tests, i18n) | [`tools/about.md`](tools/about.md) |
