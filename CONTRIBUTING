@@ -1,0 +1,17 @@
+
+I've been thinking about this Declarative GUI system for over 16 years. I couldn't recruit anyone to help me, and the people that I explained it to, were just confused by what I was trying to do.
+
+LLMs have alllowed me to get it working.
+
+I still need other people to discuss and determine what widgets we need.
+
+I want to version the Widget catalog by year.  So every year the Facade community discusses, and develops an extension to the official Facade widget list.
+
+This requires that there be a Facade community.  So if you have an opinion about what widgets should be in the spec, tell me. I guess we'll prolly need a discussion forum.
+
+also Faces....
+
+Facade lets you display the widgets on a "Face", a GUI renderer, like GTK or QT or a TUI (Terminal UI) or a html interface or...
+
+We can have a plethora of faces, with LLMs they are fairly easy to create.  Anyone can create a "Face" that explores the GUI idea and style they are interested in, and instead of some app dev having to commit to that GUI, any Facade user can use that Face as one of their renderers.  So your potential pool of users is so much larger, as a coder doesn't have to take the risk of tying their code base to a new unproven GUI toolkit.
+
