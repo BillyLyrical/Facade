@@ -244,6 +244,22 @@ int facade_bind_cmd_set_style(facade_bind_t *b, const char *face_id,
 	return rc;
 }
 
+/* --- CMD_SET_I18N (Layer 4 personal override) --- */
+
+int facade_bind_cmd_set_i18n(facade_bind_t *b, const char *app_identity,
+                             const char *lang, const char *key,
+                             const char *value) {
+	uint32_t len = 0;
+	uint8_t *extra = NULL;
+	if (bind_append_str(&extra, &len, app_identity ? app_identity : "") < 0) { free(extra); return FACADE_BIND_ERR_NOMEM; }
+	if (bind_append_str(&extra, &len, lang ? lang : "") < 0) { free(extra); return FACADE_BIND_ERR_NOMEM; }
+	if (bind_append_str(&extra, &len, key ? key : "") < 0) { free(extra); return FACADE_BIND_ERR_NOMEM; }
+	if (bind_append_str(&extra, &len, value ? value : "") < 0) { free(extra); return FACADE_BIND_ERR_NOMEM; }
+	int rc = send_admin_cmd(b, CMD_SET_I18N, extra, len);
+	free(extra);
+	return rc;
+}
+
 /* --- Query commands --- */
 
 int facade_bind_cmd_query_fonts(facade_bind_t *b) {

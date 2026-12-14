@@ -55,6 +55,7 @@ Each command is a flat byte. Jump table dispatch via `admin_handlers[CMD_COUNT]`
 | DECLARE_EXPOSED | 0x55 | `[var_name]` | STATE_ACK |
 | DECLARE_ACCEPTED | 0x56 | `[var_name]` | STATE_ACK |
 | SET_STYLE | 0x57 | `[face_id][app_identity][path]` | STATE_ACK (+ live CMD_CONFIG push) |
+| SET_I18N | 0x58 | `[app_identity][lang][key][value]` | STATE_ACK (+ surface re-emit; empty value = clear level-3 override) |
 
 ### Read queries (STATE_*)
 
@@ -108,6 +109,8 @@ int admin_handle(facaded_t *m, int handle, uint8_t cmd,
 4. **STATE_SESSIONS** — lists all active sessions with surface counts for groucho.
 5. **CMD_ADMIN_CLOSE_SURFACE** — admin can forcibly close any surface by id.
 6. **CMD_RELOAD_BLUEPRINT** — re-parses and re-sends tree to all matching surfaces.
+7. **CMD_SET_I18N** — Layer 4 level-3 override; empty identity = global,
+   empty value = clear; re-emits matching surfaces after write.
 
 ## Security
 

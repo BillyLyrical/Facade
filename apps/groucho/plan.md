@@ -111,6 +111,7 @@ facaded only allows admin commands from apps listed here.
 | CMD_STATE_LANGUAGES (0x67) | Query distinct languages | List of language codes |
 | CMD_STATE_TRANSLATIONS (0x68) | Query translations | List of (src_lang, dst_lang, src, dst) |
 | CMD_SET_STYLE (0x57) | Bind stylesheet to face+app | ACK |
+| CMD_SET_I18N (0x58) | Personal i18n override (level 3); empty value = clear | ACK + surface re-emit |
 | CMD_IMPORT_I18N (0x50) | Reimport i18n for identity | ACK |
 | CMD_CLEAR_CACHE (0x4F) | Clear cache for identity | ACK |
 | CMD_SET_PREF (0x4A) | Set face/identity key-value | ACK |
@@ -119,7 +120,7 @@ facaded only allows admin commands from apps listed here.
 
 - `store_pref_get/set` now generic key-value (user_prefs schema migrated)
 - `store_translation_foreach` exists but no per-language filtering
-- No per-app override table yet (deferred — Layer 4)
+- ✅ Layer 4: per-app/global i18n overrides via CMD_SET_I18N (Translations tab Set/Clear)
 - Label widget has no `name` property — description area uses StatusBar
 - No `onhover` property — description bar not hover-wired yet
 - No STATE for style_prefs — stylesheet path not loaded back into UI

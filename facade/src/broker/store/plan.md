@@ -79,7 +79,7 @@ Domain modules use `store_db(s)` — they never touch the struct directly.
 | Table | PK | Notes |
 |-------|----|----|
 | `translations` | `(source_lang, target_lang, source_string)` | |
-| `i18n` | `(symbol, language, app_identity)` | Migrated to add `app_identity` + `override_level` |
+| `i18n` | `(symbol, language, app_identity, override_level)` | Layer 4: level 3 = interactive override (`store_i18n_set_override` / `clear_override`) |
 | `i18n_resolved` | VIEW | Picks highest override_level per scope |
 
 ### cache.c

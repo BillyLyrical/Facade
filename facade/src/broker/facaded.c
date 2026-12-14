@@ -141,7 +141,7 @@ static int handle_crossapp_signal(facaded_t *m, int handle,
 /* --- Admin/state command range check --- */
 
 static inline int is_admin_cmd(uint8_t cmd) {
-	return cmd >= CMD_ADD_BLUEPRINT && cmd <= CMD_SET_STYLE;
+	return cmd >= CMD_ADD_BLUEPRINT && cmd <= CMD_SET_I18N;
 }
 
 static inline int is_state_cmd(uint8_t cmd) {

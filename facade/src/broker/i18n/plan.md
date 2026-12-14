@@ -29,8 +29,15 @@ Complete the i18n system with three additions:
 ### Lookup chain
 
 - Scoped: `store_i18n_get_scoped()` queries `i18n_resolved` with `app_identity` filter
-- Unscoped: `store_i18n_get()` queries raw `i18n` table
+- Unscoped: `store_i18n_get()` queries `i18n_resolved` global scope (level-3 wins)
 - `i18n_lookup()` tries scoped first, falls back to unscoped, then direct translations
+
+### Layer 4 personal overrides (DONE)
+
+- `store_i18n_set_override()` / `store_i18n_clear_override()` — level 3 rows
+- `CMD_SET_I18N` (0x58) / `facade_bind_cmd_set_i18n()` / groucho Set/Clear
+- Import never writes level 3 → reimport cannot clobber; export includes
+  global level-3 rows via same view
 
 ### Translation tables
 
