@@ -77,10 +77,15 @@ Commands handled by this module:
 - `facaded_handle_send_blueprint` — stub (Phase 1)
 - `facaded_handle_use_blueprint` — stub (Phase 1)
 
-### surface.c — Blueprint pipeline
+### surface.c — Blueprint pipeline + style hot-reload
 
 - `resolve_and_send_surface(m, surf, f)` — bp_resolve → parse → expand_macros → validate → i18n → emit → send
 - Sends CMD_NEW_SURFACE (0x30) to face with tree + stylesheet
+- Captures file-backed `style_path`/`style_mtime` for mtime watch
+- `surface_send_style_config` — CMD_CONFIG (0x60) with file contents
+- `surface_style_watch(m, now)` — facaded_poll timer: mtime moved → CMD_CONFIG
+- `surface_style_push_matching(m, face_id, identity)` — after CMD_SET_STYLE;
+  exported as `facade_broker_style_push` for admin policy
 
 ### face_handlers.c — FACE protocol (three-body close + attach API)
 

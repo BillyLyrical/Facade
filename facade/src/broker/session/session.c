@@ -86,6 +86,7 @@ void surface_free(facade_surface_t *surf) {
 	free(surf->switch_face_type);
 	free(surf->reopen_text);
 	free(surf->prev_face_type);
+	free(surf->style_path);
 	memset(surf, 0, sizeof(*surf));
 	/* Only allowed sm_set_state: slot recycle bookkeeping (DEAD sentinel).
 	 * Lifecycle transitions must go through sm_run. */

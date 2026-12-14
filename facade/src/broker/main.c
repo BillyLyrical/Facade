@@ -75,14 +75,16 @@ static char *op_resolve_stylesheet(void *ud, const char *app_identity,
                                    const char *face_type,
                                    const uint8_t *dialects,
                                    uint8_t dialect_count,
-                                   uint8_t *out_dialect) {
+                                   uint8_t *out_dialect,
+                                   char *path_out, size_t path_cap) {
 	facaded_t *m = ud;
 	const char *global_style = (m->config && m->config->face_style &&
 	                            m->config->face_style[0])
 	                               ? m->config->face_style : NULL;
 	return bp_resolve_stylesheet(m->store, app_identity, face_type,
 	                             dialects, dialect_count,
-	                             global_style, out_dialect);
+	                             global_style, out_dialect,
+	                             path_out, path_cap);
 }
 
 static void op_apply_i18n(void *ud, const char *app_identity,

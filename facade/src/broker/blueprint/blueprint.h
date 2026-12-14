@@ -1,6 +1,7 @@
 #ifndef FACADE_BLUEPRINT_H
 #define FACADE_BLUEPRINT_H
 
+#include <stddef.h>
 #include "../store/store.h"
 
 /* Compute app identity from name and PID.
@@ -59,11 +60,14 @@ const char *bp_pref_get(const char *blueprint_dir, const char *app_identity,
 /* Resolve stylesheet for a session.
  * Checks style_prefs DB, reads file, determines dialect from extension.
  * Returns malloc'd style text (caller frees), or NULL.
- * dialect_out receives the style dialect constant. */
+ * dialect_out receives the style dialect constant.
+ * path_out (optional) receives the file path when style came from a file
+ * (empty string for global facade-kv config text — nothing to watch). */
 char *bp_resolve_stylesheet(facade_store_t *store, const char *app_identity,
                             const char *face_type,
                             const uint8_t *face_dialects, uint8_t dialect_count,
                             const char *global_style,
-                            uint8_t *dialect_out);
+                            uint8_t *dialect_out,
+                            char *path_out, size_t path_cap);
 
 #endif /* FACADE_BLUEPRINT_H */

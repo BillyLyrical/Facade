@@ -1,0 +1,79 @@
+/* Classic Mac OS X Aqua Theme for GTK3 (~2KB) */
+@define-color bg_color #ededed;
+@define-color fg_color #1d1d1d;
+@define-color selected_bg #3875d7;
+
+window, .background {
+    background-color: @bg_color;
+    color: @fg_color;
+    background-image: repeating-linear-gradient(to bottom, #f5f5f5 0px, #f5f5f5 2px, #ececec 2px, #ececec 4px);
+}
+
+headerbar, .titlebar {
+    background-image: linear-gradient(to bottom, #e6e6e6, #c8c8c8);
+    border-bottom: 1px solid #888888;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+    padding: 4px 6px;
+}
+
+button {
+    border-radius: 12px;
+    border: 1px solid #7a7a7a;
+    padding: 3px 12px;
+    color: #111111;
+    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.8);
+    background-image: linear-gradient(to bottom, #ffffff 0%, #e4e4e4 48%, #d6d6d6 52%, #f2f2f2 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 1px 1px rgba(0, 0, 0, 0.12);
+}
+
+button:hover {
+    background-image: linear-gradient(to bottom, #ffffff 0%, #eef5fc 48%, #dce9f9 52%, #f7fbff 100%);
+}
+
+button:active, button:checked, button.suggested-action {
+    color: #ffffff;
+    border-color: #1d579b;
+    text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.4);
+    background-image: linear-gradient(to bottom, #8fc5f8 0%, #3a84df 48%, #2268c8 52%, #5ba3f5 100%);
+}
+
+entry {
+    background-color: #ffffff;
+    border: 1px solid #9a9a9a;
+    border-radius: 4px;
+    padding: 4px 6px;
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.18);
+}
+
+entry:focus {
+    border-color: #4a90d9;
+    box-shadow: 0 0 0 2px rgba(74, 144, 217, 0.45);
+}
+
+menubar, menu {
+    background-color: rgba(248, 248, 248, 0.95);
+    border: 1px solid #b0b0b0;
+}
+
+menuitem:hover, *:selected {
+    background-image: linear-gradient(to bottom, #5193ea, #2669c9);
+    background-color: @selected_bg;
+    color: #ffffff;
+}
+
+scrollbar slider, progressbar progress {
+    border-radius: 8px;
+    border: 1px solid #2b66b1;
+    background-image: linear-gradient(to bottom, #96cbff 0%, #3b86e0 50%, #66acf7 100%);
+}
+
+progressbar trough {
+    background-color: #dcdcdc;
+    border-radius: 8px;
+    border: 1px solid #999999;
+}
+/* phase7 touch */
+/* phase7 touch2 */
+/* phase7 touch3 */
+/* phase7 touch4 */
+/* phase7 mtime probe */

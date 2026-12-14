@@ -266,12 +266,14 @@ static char *op_resolve_stylesheet(void *ud, const char *app_identity,
                                    const char *face_type,
                                    const uint8_t *dialects,
                                    uint8_t dialect_count,
-                                   uint8_t *out_dialect) {
+                                   uint8_t *out_dialect,
+                                   char *path_out, size_t path_cap) {
 	squiz_inputs_t *in = ud;
 	(void)app_identity;
 	(void)face_type;
 	(void)dialects;
 	(void)dialect_count;
+	if (path_out && path_cap) path_out[0] = '\0';
 	if (!in->style_path) return NULL;
 	uint32_t len = 0;
 	char *text = read_file(in->style_path, &len);
@@ -282,6 +284,10 @@ static char *op_resolve_stylesheet(void *ud, const char *app_identity,
 		*out_dialect = STYLE_DIALECT_CSS;
 	else if (ext && strcmp(ext, ".qss") == 0)
 		*out_dialect = STYLE_DIALECT_QSS;
+	if (path_out && path_cap) {
+		strncpy(path_out, in->style_path, path_cap - 1);
+		path_out[path_cap - 1] = '\0';
+	}
 	return text;
 }
 

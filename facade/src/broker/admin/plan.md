@@ -54,7 +54,7 @@ Each command is a flat byte. Jump table dispatch via `admin_handlers[CMD_COUNT]`
 | ADMIN_CLOSE_SURFACE | 0x54 | `[uint16 surface_id]` | STATE_ACK |
 | DECLARE_EXPOSED | 0x55 | `[var_name]` | STATE_ACK |
 | DECLARE_ACCEPTED | 0x56 | `[var_name]` | STATE_ACK |
-| SET_STYLE | 0x57 | `[face_id][app_identity][path]` | STATE_ACK |
+| SET_STYLE | 0x57 | `[face_id][app_identity][path]` | STATE_ACK (+ live CMD_CONFIG push) |
 
 ### Read queries (STATE_*)
 
