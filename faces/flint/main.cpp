@@ -382,8 +382,16 @@ static void rebuild_tree(FlintSurface *surf) {
 }
 
 static void ipc_poll(void *) {
+	/* Re-arm while alive — main loop watches g_running / FLINT_DEAD.
+	 * program_should_quit alone does NOT leave Fl::run() on X11 (FLTK 1.4);
+	 * main.cpp uses Fl::wait(0.01) + flag checks instead. */
 	if (!g_running) {
 		log_info("flint: received signal, exiting");
+		flint_state = FLINT_DEAD;
+		Fl::program_should_quit(1);
+		return;
+	}
+	if (flint_state == FLINT_DEAD) {
 		Fl::program_should_quit(1);
 		return;
 	}
@@ -400,6 +408,7 @@ static void ipc_poll(void *) {
 	int rc = facade_face_drain(face);
 	if (rc < 0) {
 		log_warn("flint: face drain error %d, exiting", rc);
+		flint_state = FLINT_DEAD;
 		Fl::program_should_quit(1);
 		return;
 	}
@@ -413,12 +422,14 @@ static void ipc_poll(void *) {
 			total += surfaces[i].window_count;
 		if (total == 0) {
 			log_warn("flint: idle 60s with no windows, exiting");
+			flint_state = FLINT_DEAD;
 			Fl::program_should_quit(1);
 			return;
 		}
 	}
 
-	Fl::repeat_timeout(0.01, ipc_poll);
+	if (g_running && flint_state != FLINT_DEAD)
+		Fl::repeat_timeout(0.01, ipc_poll);
 }
 
 static void sighandler(int) { g_running = 0; }
@@ -443,6 +454,10 @@ int main(int argc, char **argv) {
 		        "usage: flint --facaded-socket <uri> --session-id <id>\n");
 		return 1;
 	}
+
+	/* Built-in FLTK look — before any widgets are created.
+	 * Forks can swap this for their own scheme / hard-coded style. */
+	Fl::scheme("plastic");
 
 	char log_path[256];
 	snprintf(log_path, sizeof(log_path), "%s/dev/tmp/flint-%u.log",
@@ -513,7 +528,11 @@ int main(int argc, char **argv) {
 
 	Fl::add_timeout(0.01, ipc_poll);
 	fltk_running = 1;
-	Fl::run();
+	/* Fl::run() ignores program_should_quit on X11 — poll flags instead.
+	 * Fl::wait(0.01) still fires ipc_poll timeouts and window events. */
+	while (g_running && flint_state != FLINT_DEAD &&
+	       !Fl::program_should_quit())
+		Fl::wait(0.01);
 
 	for (int i = 0; i < surface_count; i++)
 		flint_destroy_windows(&surfaces[i]);

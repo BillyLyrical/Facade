@@ -240,6 +240,23 @@ static void apply_label_style(FlintWidget *w, Fl_Widget *fl) {
 		    (uchar)strtol(colour + 5, nullptr, 16));
 		fl->labelcolor(c);
 	}
+
+	/* align("center") etc. — same map as veneer ph_align */
+	const char *align = flint_get_str(w, PROP_ALIGN, nullptr);
+	if (align) {
+		Fl_Align a = fl->align() | FL_ALIGN_INSIDE;
+		if (strcmp(align, "center") == 0 || strcmp(align, "centre") == 0)
+			a = FL_ALIGN_CENTER | FL_ALIGN_INSIDE | FL_ALIGN_WRAP;
+		else if (strcmp(align, "left") == 0)
+			a = FL_ALIGN_LEFT | FL_ALIGN_INSIDE;
+		else if (strcmp(align, "right") == 0)
+			a = FL_ALIGN_RIGHT | FL_ALIGN_INSIDE;
+		else if (strcmp(align, "top") == 0)
+			a = FL_ALIGN_TOP | FL_ALIGN_INSIDE;
+		else if (strcmp(align, "bottom") == 0)
+			a = FL_ALIGN_BOTTOM | FL_ALIGN_INSIDE;
+		fl->align(a);
+	}
 }
 
 /* --- opcode builders --- */
@@ -301,6 +318,7 @@ static Fl_Widget *w_box(FlintWidget *w, FlintCtx *ctx) {
 static Fl_Widget *w_label(FlintWidget *w, FlintCtx *) {
 	const char *text = flint_get_str(w, PROP_TEXT, "");
 	auto *box = new Fl_Box(0, 0, 80, 20, text);
+	/* default left; apply_label_style overrides from align() prop */
 	box->align(FL_ALIGN_LEFT | FL_ALIGN_INSIDE);
 	apply_label_style(w, box);
 	apply_common(w, box);
