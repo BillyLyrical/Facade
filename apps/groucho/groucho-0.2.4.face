@@ -190,7 +190,7 @@ App[ Window[ title("Groucho v0.2.7") width(750) height(600) Box[ orientation("ve
       ]
       Box[ orientation("horizontal") margin(4)
         HSpacer[ width(100) expandable(true) ]
-        Button[ text("Apply Stylesheet") onclick("app_apply_style") tooltip("Bind stylesheet to face + app (Reload Blueprint to apply)") ]
+        Button[ text("Apply Stylesheet") onclick("app_apply_style") tooltip("Bind stylesheet to face + app; live surfaces hot-reload via CMD_CONFIG") ]
         HSpacer[ width(100) expandable(true) ]
       ]
       Separator[]

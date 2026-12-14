@@ -49,7 +49,8 @@ Plus: status StatusBar (feedback).
 - App identity ComboBox populated from STATE_BLUEPRINTS identities
 - Load Prefs → STATE_PREFS seeds language/fallback/font/font_size entries
 - Apply Language / Apply Font → `set_pref(identity, key, val)`
-- Apply Stylesheet → `CMD_SET_STYLE` (0x57) → style_prefs (face + app + path)
+- Apply Stylesheet → `CMD_SET_STYLE` (0x57) → style_prefs + immediate
+  `CMD_CONFIG` hot-reload to live matching surfaces (no Reload Blueprint)
 - i18n sources label: global pack, app pack, my_very_own paths
 - Blueprint i18n keys: client-side `@key` scan of selected .face
 - Reimport → DB / Clear Cache / Reload Blueprint buttons

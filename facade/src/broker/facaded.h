@@ -73,6 +73,12 @@ struct facade_surface {
 	char           *bp_text;
 	char           *bp_path;
 
+	/* Stylesheet hot-reload watch (Phase 7): file path + last mtime.
+	 * style_path NULL = nothing to watch (global config text or none). */
+	char           *style_path;
+	time_t          style_mtime;
+	uint8_t         style_dialect;
+
 	/* Hot reload / face swap */
 	char           *switch_face_type;  /* target face type during swap */
 	time_t          close_deadline;    /* CLOSING / REOPEN_PROMPT grace */

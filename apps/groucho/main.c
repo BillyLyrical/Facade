@@ -602,7 +602,7 @@ static void on_signal(facade_bind_t *b, uint16_t surface_id, const char *name,
 			return;
 		}
 		facade_bind_cmd_set_style(bind, g_fac_selected, g_i18n_app_select, g_app_style);
-		status(b, "stylesheet applied (Reload Blueprint to take effect)");
+		status(b, "stylesheet applied (hot-reload)");
 	} else if (strcmp(name, "exit") == 0) {
 		log_info("groucho: exit signal received");
 		g_remaining = 0;

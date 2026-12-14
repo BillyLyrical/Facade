@@ -31,6 +31,16 @@ int resolve_and_send_surface(facaded_t *m, facade_surface_t *surf,
 int surface_send_tree_to(facaded_t *m, facade_surface_t *surf,
                          facade_face_t *f, int handle);
 
+/* Stylesheet hot-reload (surface.c) */
+/* Send CMD_CONFIG with current file contents to seat + observers. */
+int surface_send_style_config(facaded_t *m, facade_surface_t *surf,
+                              facade_face_t *f);
+/* Re-read style_path if mtime changed → CMD_CONFIG. Called from facaded_poll. */
+void surface_style_watch(facaded_t *m, time_t now);
+/* CMD_SET_STYLE: push new path to live surfaces matching face+identity. */
+void surface_style_push_matching(facaded_t *m, const char *face_id,
+                                 const char *app_identity);
+
 /* Multi-viewer OBSERVE helpers (session.c) */
 int  surface_observer_add(facade_surface_t *surf, int handle);
 int  surface_observer_remove(facade_surface_t *surf, int handle);

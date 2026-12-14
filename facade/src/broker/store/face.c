@@ -311,8 +311,22 @@ int store_pref_set(facade_store_t *s, const char *face_id,
 int store_style_set(facade_store_t *s, const char *face_id,
                     const char *app_identity, const char *stylesheet_path) {
 	sqlite3_stmt *stmt;
+	/* SQLite treats NULLs as distinct in PRIMARY KEY, so INSERT OR REPLACE
+	 * never overwrites a global (app_identity IS NULL) row — delete first. */
 	int rc = sqlite3_prepare_v2(store_db(s),
-		"INSERT OR REPLACE INTO style_prefs "
+		"DELETE FROM style_prefs WHERE face_id = ? "
+		"AND (app_identity IS ? OR (app_identity IS NULL AND ? IS NULL))",
+		-1, &stmt, NULL);
+	if (rc != SQLITE_OK) return -1;
+	sqlite3_bind_text(stmt, 1, face_id, -1, SQLITE_STATIC);
+	sqlite3_bind_text(stmt, 2, app_identity, -1, SQLITE_STATIC);
+	sqlite3_bind_text(stmt, 3, app_identity, -1, SQLITE_STATIC);
+	rc = sqlite3_step(stmt);
+	sqlite3_finalize(stmt);
+	if (rc != SQLITE_DONE) return -1;
+
+	rc = sqlite3_prepare_v2(store_db(s),
+		"INSERT INTO style_prefs "
 		"(face_id, app_identity, stylesheet_path) VALUES (?, ?, ?)",
 		-1, &stmt, NULL);
 	if (rc != SQLITE_OK) return -1;
@@ -326,15 +340,27 @@ int store_style_set(facade_store_t *s, const char *face_id,
 
 int store_style_get(facade_store_t *s, const char *face_id,
                     const char *app_identity, char *path_out, int path_cap) {
+	/* face_id may be an id ("veneer") or a path ("/…/veneer") — try both
+	 * so groucho's short id matches a surface face_type that is a path. */
+	const char *base = face_id ? strrchr(face_id, '/') : NULL;
+	base = base ? base + 1 : face_id;
+	if (!base || !base[0]) return 0;
+
 	sqlite3_stmt *stmt;
 	int rc = sqlite3_prepare_v2(store_db(s),
 		"SELECT stylesheet_path FROM style_prefs "
-		"WHERE face_id = ? AND (app_identity = ? OR app_identity IS NULL) "
-		"ORDER BY app_identity DESC NULLS LAST LIMIT 1",
+		"WHERE (face_id = ? OR face_id = ?) "
+		"AND (app_identity = ? OR app_identity IS NULL) "
+		"ORDER BY "
+		"  CASE WHEN face_id = ? THEN 0 ELSE 1 END, "
+		"  app_identity DESC NULLS LAST "
+		"LIMIT 1",
 		-1, &stmt, NULL);
 	if (rc != SQLITE_OK) return -1;
 	sqlite3_bind_text(stmt, 1, face_id, -1, SQLITE_STATIC);
-	sqlite3_bind_text(stmt, 2, app_identity, -1, SQLITE_STATIC);
+	sqlite3_bind_text(stmt, 2, base, -1, SQLITE_STATIC);
+	sqlite3_bind_text(stmt, 3, app_identity, -1, SQLITE_STATIC);
+	sqlite3_bind_text(stmt, 4, face_id, -1, SQLITE_STATIC);
 	int found = 0;
 	if (sqlite3_step(stmt) == SQLITE_ROW) {
 		const char *path = (const char *)sqlite3_column_text(stmt, 0);

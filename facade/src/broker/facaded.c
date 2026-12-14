@@ -409,6 +409,9 @@ int facaded_poll(facaded_t *m, int timeout_ms) {
 	/* Pending FACE_ATTACH(TAKE) hello deadline → spawn fallback. */
 	facaded_attach_timeouts(m, now);
 
+	/* Stylesheet mtime watch → CMD_CONFIG (Phase 7 hot-reload). */
+	surface_style_watch(m, now);
+
 	/* Check for pending face kills (non-blocking) */
 	for (uint32_t i = 0; i < m->face_count; i++) {
 		facade_face_t *f = &m->faces[i];

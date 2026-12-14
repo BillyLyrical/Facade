@@ -305,13 +305,17 @@ char *bp_resolve_stylesheet(facade_store_t *store, const char *app_identity,
                             const char *face_type,
                             const uint8_t *face_dialects, uint8_t dialect_count,
                             const char *global_style,
-                            uint8_t *dialect_out) {
+                            uint8_t *dialect_out,
+                            char *path_out, size_t path_cap) {
 	if (dialect_out) *dialect_out = STYLE_DIALECT_NONE;
+	if (path_out && path_cap) path_out[0] = '\0';
 
-	/* 1. Check style_prefs DB (app-specific, then global) */
+	/* 1. Check style_prefs DB (app-specific, then global)
+	 * store_style_get: 1=found, 0=miss (same as store_face_get). */
 	char path[1024] = {0};
 	if (store && face_type) {
-		if (store_style_get(store, face_type, app_identity, path, sizeof(path)) == 0 && path[0]) {
+		if (store_style_get(store, face_type, app_identity, path,
+		                    sizeof(path)) && path[0]) {
 			uint8_t dialect = dialect_from_ext(path);
 			if (dialect_count == 0 || dialect_in_list(dialect, face_dialects, dialect_count)) {
 				FILE *f = fopen(path, "r");
@@ -326,6 +330,10 @@ char *bp_resolve_stylesheet(facade_store_t *store, const char *app_identity,
 							text[n] = '\0';
 							fclose(f);
 							if (dialect_out) *dialect_out = dialect;
+							if (path_out && path_cap) {
+								strncpy(path_out, path, path_cap - 1);
+								path_out[path_cap - 1] = '\0';
+							}
 							log_debug("BLUEPRINT: stylesheet from DB: %s (dialect=%d)", path, dialect);
 							return text;
 						}
@@ -337,7 +345,7 @@ char *bp_resolve_stylesheet(facade_store_t *store, const char *app_identity,
 		}
 	}
 
-	/* 2. Fall back to global facade-kv style */
+	/* 2. Fall back to global facade-kv style (config text, not a file) */
 	if (global_style && global_style[0]) {
 		if (dialect_count == 0 || dialect_in_list(STYLE_DIALECT_FACADE_KV, face_dialects, dialect_count)) {
 			if (dialect_out) *dialect_out = STYLE_DIALECT_FACADE_KV;

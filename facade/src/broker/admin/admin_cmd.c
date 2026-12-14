@@ -491,6 +491,13 @@ static int handle_set_style(facaded_t *m, int handle,
 	int rc = store_style_set(m->store, face_id,
 	                         (app_identity && app_identity[0]) ? app_identity : NULL,
 	                         path);
+
+	/* Hot-reload: push new style to live matching surfaces (no full
+	 * blueprint re-emit — face applies via CMD_CONFIG / on_config). */
+	if (rc == 0)
+		facade_broker_style_push((facade_broker_t *)m, face_id,
+		                          app_identity);
+
 	free((char *)face_id); free((char *)app_identity); free((char *)path);
 
 	if (rc != 0) {

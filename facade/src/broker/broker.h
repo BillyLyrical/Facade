@@ -67,13 +67,16 @@ typedef struct {
 	/*
 	 * Stylesheet for this surface's face. Return malloc'd CSS/KV text
 	 * or NULL for none; *out_dialect gets the dialect actually found.
+	 * path_out/path_cap (optional): file path when style came from a file
+	 * (empty for global config text) — used for mtime hot-reload watch.
 	 * (Host owns style policy: global style, face prefs, store.)
 	 */
 	char *(*resolve_stylesheet)(void *ud, const char *app_identity,
 	                            const char *face_type,
 	                            const uint8_t *dialects,
 	                            uint8_t dialect_count,
-	                            uint8_t *out_dialect);
+	                            uint8_t *out_dialect,
+	                            char *path_out, size_t path_cap);
 
 	/*
 	 * Translate the parsed tree before emit. tree is a FacadeTree*
@@ -216,6 +219,13 @@ FACADE_API int facade_broker_close_surface(facade_broker_t *b,
 FACADE_API int facade_broker_declare_vars(facade_broker_t *b, int handle,
                                           const uint8_t *payload,
                                           uint16_t len, int is_exposed);
+
+/* CMD_SET_STYLE hot-reload: re-resolve style for live surfaces matching
+ * face_id (+ optional app_identity) and push CMD_CONFIG. Call after the
+ * host has written style_prefs. */
+FACADE_API void facade_broker_style_push(facade_broker_t *b,
+                                         const char *face_id,
+                                         const char *app_identity);
 
 #ifdef __cplusplus
 }
