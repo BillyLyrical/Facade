@@ -155,6 +155,7 @@
 #define CMD_ADMIN_CLOSE_SURFACE 0x54
 #define CMD_DECLARE_EXPOSED    0x55
 #define CMD_DECLARE_ACCEPTED   0x56
+#define CMD_SET_STYLE          0x57
 
 /* Signal: signal operations */
 #define CMD_SIGNAL_SEND        0x59

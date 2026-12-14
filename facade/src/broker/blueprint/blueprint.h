@@ -49,7 +49,7 @@ const char *bp_app_config_get(const bp_app_config_t *cfg, const char *key);
  * Resolution: per-app config → DB user_prefs → NULL.
  * blueprint_dir is the base dir (e.g. ~/.facade/apps).
  * app_identity is "name=hash[0:5]".
- * face_id is the face to check in DB prefs.
+ * face_id is the face to check in DB prefs (fallback after identity).
  * key is the preference key (e.g. "font", "language").
  * Returns value string (do not free) or NULL. */
 const char *bp_pref_get(const char *blueprint_dir, const char *app_identity,
