@@ -40,11 +40,10 @@ Complete the i18n system with three additions:
 
 ### What's NOT done yet
 
-- Translate block parsing (`@key("value")` syntax in blueprints)
-- Interpolation (`@var` replacement in resolved templates)
 - Pluralization engine (`(s)` suffix and `key+` irregular forms)
 - Groucho UI: "Reimport → DB" button
 - Export (`i18n_export_file` is a stub)
+- Face-side runtime re-interpolate of leftover `@UPPERCASE` (broker seeds Var defaults only)
 
 ## Architecture
 
@@ -234,13 +233,10 @@ No separate files. One file, one format, two operators.
 
 ### Implementation
 
-Add `i18n_interpolate()` function:
-
-```c
-const char *i18n_interpolate(const char *template,
-                              const char **var_names, const char **var_vals,
-                              uint32_t var_count);
-```
+**Done:** `i18n_interpolate(template, var_names, var_vals, count)` in `i18n.c` —
+pure, malloc result, replaces `@UPPERCASE` (case-insensitive vs bind names).
+Called from `i18n_translate_tree()` after `@key` resolve to seed string props
+from Var defaults. Unmatched placeholders stay for face runtime.
 
 Replaces `@varname` with the corresponding value from the var map.
 

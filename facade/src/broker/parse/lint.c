@@ -42,7 +42,9 @@ static void collect_trans_keys(const FacadeTree *tree, uint32_t node_idx, KeyLis
 	if (node->opcode == WIDGET_TRANSLATE) {
 		for (uint32_t i = 0; i < tree->prop_count; i++) {
 			const FacadeProperty *p = &tree->props[i];
-			if (p->node_idx == node_idx && p->val.type == FACADE_VAL_STRING && p->val.as.s)
+			/* Only @key entries — language() is a plain string, not compound */
+			if (p->node_idx == node_idx && p->opcode == PROP_TRANSLATE_KEY &&
+			    p->val.type == FACADE_VAL_STRING && p->val.as.s)
 				keylist_add(kl, p->val.as.s);  /* compound: "key\0value" */
 		}
 	}

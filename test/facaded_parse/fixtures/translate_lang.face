@@ -1,0 +1,16 @@
+Blueprint[
+  Window[
+    Label[ text(@hello) ]
+    Button[ text(@cancel) ]
+  ]
+  Translate[
+    language("en")
+    @hello("Hello")
+    @cancel("Cancel")
+  ]
+  Translate[
+    language("fr")
+    @hello("Bonjour")
+    @cancel("Annuler")
+  ]
+]

@@ -5,6 +5,7 @@
 #include "i18n.h"
 #include "import.h"
 #include "../../log.h"
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -111,6 +112,246 @@ const char *i18n_lookup(const char *source_lang, const char *target_lang,
 
 /* --- Translate a tree --- */
 
+/* @UPPERCASE = var placeholder; @lowercase = translation key (already resolved). */
+static int is_upper_token(const char *s, int len) {
+	int saw_alpha = 0;
+	for (int i = 0; i < len; i++) {
+		unsigned char c = (unsigned char)s[i];
+		if (c >= 'A' && c <= 'Z') {
+			saw_alpha = 1;
+		} else if (c >= 'a' && c <= 'z') {
+			return 0;
+		} else if (!(c >= '0' && c <= '9') && c != '_') {
+			return 0;
+		}
+	}
+	return saw_alpha;
+}
+
+static int var_name_eq(const char *a, const char *b) {
+	if (!a || !b) return 0;
+	while (*a && *b) {
+		unsigned char ca = (unsigned char)*a++;
+		unsigned char cb = (unsigned char)*b++;
+		if (ca >= 'A' && ca <= 'Z') ca = (unsigned char)(ca - 'A' + 'a');
+		if (cb >= 'A' && cb <= 'Z') cb = (unsigned char)(cb - 'A' + 'a');
+		if (ca != cb) return 0;
+	}
+	return *a == *b;
+}
+
+char *i18n_interpolate(const char *template_str,
+                       const char **var_names, const char **var_vals,
+                       uint32_t var_count) {
+	if (!template_str) return NULL;
+	if (!strchr(template_str, '@')) return strdup(template_str);
+
+	size_t cap = strlen(template_str) + 1;
+	char *buf = malloc(cap);
+	if (!buf) return NULL;
+	size_t len = 0;
+
+	const char *src = template_str;
+	while (*src) {
+		if (*src != '@') {
+			if (len + 1 >= cap) {
+				size_t ncap = cap * 2;
+				char *n = realloc(buf, ncap);
+				if (!n) { free(buf); return NULL; }
+				buf = n;
+				cap = ncap;
+			}
+			buf[len++] = *src++;
+			continue;
+		}
+
+		const char *tok = src + 1;
+		int tlen = 0;
+		while (tok[tlen] && (isalnum((unsigned char)tok[tlen]) || tok[tlen] == '_'))
+			tlen++;
+
+		const char *rep = NULL;
+		if (tlen > 0 && is_upper_token(tok, tlen)) {
+			for (uint32_t i = 0; i < var_count; i++) {
+				char name[128];
+				int nlen = tlen < 127 ? tlen : 127;
+				memcpy(name, tok, nlen);
+				name[nlen] = '\0';
+				if (var_names[i] && var_vals[i] && var_name_eq(var_names[i], name)) {
+					rep = var_vals[i];
+					break;
+				}
+			}
+		}
+
+		if (rep) {
+			size_t rl = strlen(rep);
+			while (len + rl + 1 >= cap) {
+				size_t ncap = (cap + rl + 1) * 2;
+				char *n = realloc(buf, ncap);
+				if (!n) { free(buf); return NULL; }
+				buf = n;
+				cap = ncap;
+			}
+			memcpy(buf + len, rep, rl);
+			len += rl;
+			src = tok + tlen;
+		} else {
+			/* Keep @token as-is (unknown var, or not uppercase) */
+			if (len + (size_t)tlen + 2 >= cap) {
+				size_t ncap = cap + (size_t)tlen + 2;
+				char *n = realloc(buf, ncap);
+				if (!n) { free(buf); return NULL; }
+				buf = n;
+				cap = ncap;
+			}
+			buf[len++] = '@';
+			memcpy(buf + len, tok, tlen);
+			len += tlen;
+			src = tok + tlen;
+		}
+	}
+	buf[len] = '\0';
+	return buf;
+}
+
+/* --- Var defaults → seed map --- */
+
+typedef struct {
+	char **names;
+	char **vals;
+	uint32_t count;
+	uint32_t cap;
+} VarMap;
+
+static void varmap_init(VarMap *m) {
+	m->names = NULL;
+	m->vals = NULL;
+	m->count = 0;
+	m->cap = 0;
+}
+
+static void varmap_add(VarMap *m, const char *name, const char *val) {
+	if (!name || !name[0] || !val) return;
+	if (m->count >= m->cap) {
+		uint32_t cap = m->cap ? m->cap * 2 : 8;
+		char **nn = realloc(m->names, cap * sizeof(char *));
+		char **vv = realloc(m->vals, cap * sizeof(char *));
+		if (!nn || !vv) { free(nn); free(vv); return; }
+		m->names = nn;
+		m->vals = vv;
+		m->cap = cap;
+	}
+	m->names[m->count] = strdup(name);
+	m->vals[m->count] = strdup(val);
+	m->count++;
+}
+
+static void varmap_free(VarMap *m) {
+	for (uint32_t i = 0; i < m->count; i++) {
+		free(m->names[i]);
+		free(m->vals[i]);
+	}
+	free(m->names);
+	free(m->vals);
+}
+
+static void binding_default_str(const FacadeValue *v, char *out, size_t out_cap) {
+	out[0] = '\0';
+	if (!v->as.binding.has_default) return;
+	switch (v->as.binding.default_type) {
+	case FACADE_VAL_STRING:
+		if (v->as.binding.default_val.s)
+			snprintf(out, out_cap, "%s", v->as.binding.default_val.s);
+		break;
+	case FACADE_VAL_INT:
+		snprintf(out, out_cap, "%lld", (long long)v->as.binding.default_val.i);
+		break;
+	case FACADE_VAL_FLOAT:
+		snprintf(out, out_cap, "%g", v->as.binding.default_val.f);
+		break;
+	case FACADE_VAL_BOOL:
+		snprintf(out, out_cap, "%u", v->as.binding.default_val.b ? 1u : 0u);
+		break;
+	default:
+		break;
+	}
+}
+
+/* Defaults live either on FACADE_VAL_BINDING values, or as sibling
+ * bind/default props on a Var[] child widget. */
+static void collect_var_defaults(const FacadeTree *tree, VarMap *m) {
+	for (uint32_t i = 0; i < tree->prop_count; i++) {
+		const FacadeProperty *p = &tree->props[i];
+		if (p->val.type != FACADE_VAL_BINDING) continue;
+		char buf[256];
+		binding_default_str(&p->val, buf, sizeof(buf));
+		if (buf[0])
+			varmap_add(m, p->val.as.binding.var_name, buf);
+	}
+
+	for (uint32_t n = 0; n < tree->node_count; n++) {
+		if (tree->nodes[n].opcode != WIDGET_VAR) continue;
+		const char *bind_name = NULL;
+		const char *def_val = NULL;
+		for (uint32_t i = 0; i < tree->prop_count; i++) {
+			const FacadeProperty *p = &tree->props[i];
+			if (p->node_idx != n) continue;
+			if (p->opcode == PROP_BIND && p->val.type == FACADE_VAL_BINDING)
+				bind_name = p->val.as.binding.var_name;
+			else if (p->opcode == PROP_DEFAULT && p->val.type == FACADE_VAL_STRING)
+				def_val = p->val.as.s;
+		}
+		if (bind_name && def_val)
+			varmap_add(m, bind_name, def_val);
+	}
+}
+
+static int string_has_upper_at(const char *s) {
+	if (!s || !strchr(s, '@')) return 0;
+	const char *p = s;
+	while ((p = strchr(p, '@')) != NULL) {
+		const char *tok = p + 1;
+		int tlen = 0;
+		while (tok[tlen] && (isalnum((unsigned char)tok[tlen]) || tok[tlen] == '_'))
+			tlen++;
+		if (tlen > 0 && is_upper_token(tok, tlen))
+			return 1;
+		p = tok + tlen;
+	}
+	return 0;
+}
+
+static void interpolate_tree_defaults(FacadeTree *tree, uint32_t node_idx,
+                                      const VarMap *m) {
+	if (m->count == 0) return;
+	FacadeNode *node = &tree->nodes[node_idx];
+
+	if (node->opcode != WIDGET_TRANSLATE) {
+		for (uint32_t i = 0; i < tree->prop_count; i++) {
+			FacadeProperty *p = &tree->props[i];
+			if (p->node_idx != node_idx || p->val.type != FACADE_VAL_STRING ||
+			    !p->val.as.s)
+				continue;
+			if (!string_has_upper_at(p->val.as.s))
+				continue;
+			char **names = m->names;
+			char **vals = m->vals;
+			char *out = i18n_interpolate(p->val.as.s,
+			                             (const char **)names,
+			                             (const char **)vals,
+			                             m->count);
+			if (out) {
+				free(p->val.as.s);
+				p->val.as.s = out;
+			}
+		}
+	}
+
+	for (uint32_t i = 0; i < node->child_count; i++)
+		interpolate_tree_defaults(tree, tree->children[node->child_start + i], m);
+}
+
 int i18n_translate_tree(facade_i18n_t *i18n, FacadeTree *tree) {
 	if (!tree) return -1;
 
@@ -123,6 +364,13 @@ int i18n_translate_tree(facade_i18n_t *i18n, FacadeTree *tree) {
 
 	FacadeTree *result = facade_translate(tree, src_lang, tgt_lang, fn, i18n);
 	(void)result;
+
+	/* Seed @UPPERCASE from Var defaults; face re-interpolates at runtime. */
+	VarMap vars;
+	varmap_init(&vars);
+	collect_var_defaults(tree, &vars);
+	interpolate_tree_defaults(tree, tree->root_idx, &vars);
+	varmap_free(&vars);
 	return 0;
 }
 
