@@ -120,12 +120,13 @@ Safe to wipe; don’t treat as suites.
 2. **`blueprint` / `config` fail to build** — pre-existing: missing
    `bp_compute_identity` link; `config.h` path drift. Not introduced by
    the lifecycle/`c` wiring.
-3. **`python` / `go` fail in `test.sh`** — env/module setup (no
-   `facade` on `PYTHONPATH`; `go test ./test/go/` needs a module root).
-   Wired but not green.
-4. **`test/task.md`** — old session notes; doesn’t belong in a test tree.
-5. **Built binaries sit next to sources** — gitignored, but `make clean`
+3. **`test/task.md`** — old session notes; doesn’t belong in a test tree.
+4. **Built binaries sit next to sources** — gitignored, but `make clean`
    per suite (or `tools/clean.sh`) before packaging.
+
+Note: `python` and `go` are green in `tools/test.sh` (PYTHONPATH /
+`cd test/go` module root). Bare `go test ./test/go` from the repo root
+still needs a workspace module — use the wired entry points.
 
 ## Adding a permanent test
 
