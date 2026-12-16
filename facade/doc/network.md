@@ -144,12 +144,110 @@ tcp://   → (future) NNG TCP — enables ssh -L without a second protocol
 | `ws://` / `wss://` | Browser faces / corporate HTTP-only — after demo |
 | `vsock://` | VM↔host — niche until a real VM use case |
 | `bt://` | Embedded — wait for hardware demand |
+| `usb://` | Not specified — discussion only ([future transports & embedded HMI](#future-transports--embedded-hmi-discussion--not-built)) |
 
-Decision checklist for a new transport: fd for poll? ordered+reliable? pair-bidirectional? multi-connection? CONNECT/DISCONNECT/MSG? natural auth/encryption/firewall profile? — if no fd and no sideband pipe, it cannot be a transport.
+Decision checklist for a new transport: fd for poll? ordered+reliable? pair-bidirectional? multi-connection? CONNECT/DISCONNECT/MSG? natural auth/encryption/firewall profile? — if no fd and no sideband pipe, it cannot be a transport. **OSC / MIDI / HID are edge app protocols, not transports** — see embedded section below.
 
 ### Adding a transport (summary)
 
 Implement server and/or client ops → expose fd → register in `transport.c` → scheme in `transport_scheme()` → `#ifdef HAVE_*` → unit + facaded integration test. **No protocol logic in the transport.**
+
+---
+
+## Future transports & embedded HMI (discussion — not built)
+
+> **Status:** brainstorm only (2026-12-17). Nothing here is scheduled for N0–N7.  
+> **Audience:** anyone exploring Facade as a control-surface / embedded UI stack (synths, panels, sensors).  
+> **Related:** [Transports](#transports) (requirements + candidates) · [`serendipities/transport.md`](serendipities/transport.md) · [`demo_peer.md`](demo_peer.md) (what the demo actually claims).
+
+### Layering (do not invert)
+
+| Layer | Belongs here | Examples |
+|-------|----------------|----------|
+| **Transport ops** | Byte pipes under the **same** Facade wire (`transport.h`) | `unix://`, `quic://`, planned `tcp://` / `ssh://`, candidates `ws://`, `vsock://`, **`bt://`**, **`usb://`** |
+| **Wire** | Framed messages (surface, vars, signals, HELLO…) | Unchanged on every pipe |
+| **Edge interop** | *Other* protocols speaking to **apps** (or a bridge app) | **OSC**, MIDI, HID reports, Modbus, many device APIs |
+
+**Rule of thumb:** if it moves Facade frames with ordered reliable bytes + an fd for `poll()`, it is a **transport**. If it already has its own address space / typetags / note protocol, it is **edge I/O** — same class as talking to a synth from `hello`, not a new `libipc` backend.
+
+### Candidate transports (expanded)
+
+Existing short list: `ws://`/`wss://` (browser / HTTP-only paths), `vsock://` (VM↔host), `bt://` (embedded — wait for hardware demand). **USB is not in the tree today** (prior art is Bluetooth/VSOCK only).
+
+| Scheme / medium | Shape | Why consider | Why still deferred |
+|-----------------|-------|-------------|---------------------|
+| `bt://` / BLE | RFCOMM or BLE byte stream → existing ops | Phone/tablet as face when no IP LAN; panel gear already has BLE | Pairing/trust, MTU/fragmentation, sleepy links; demand not proven |
+| `usb://` (CDC-ACM / bulk) | Gadget device exposes a TTY/pipe; host side same framing | Wired kiosk / instrument face; no UDP, no Wi‑Fi | Not a spec’d scheme yet; **HID** and **USB-MIDI** are *not* full byte pipes for blueprints — stay edge devices |
+| `ws://` / `wss://` | Browser face or corporate TCP/443 | HTML/dandy-style face without local binary | After demo (already deferred) |
+| `vsock://` | Hypervisor CID | VM guests as faces/hosts | Niche until a real VM use case |
+| `tcp://` | NNG TCP | Unlocks documented `ssh -L` recipe without a second protocol | Already marked future in scheme dispatch |
+
+Checklist for any of the above is unchanged: **fd for poll, ordered+reliable, pair-bidirectional, multi-connection, CONNECT/DISCONNECT/MSG, auth/encryption/firewall profile** — or it is not a transport (see decision checklist above).
+
+**OSC is not on this list.** OSC is an application protocol (addresses, typetags, bundles). Native `osc://` as a Facade transport would invert layers and gain little vs UDP + Facade framing. **Right shape:** gateway at the **app** edge (below).
+
+### OSC (and friends) as edge gateways
+
+For musical / industrial devices that already speak OSC (or MIDI, etc.):
+
+```text
+  [synth / MCU / softsynth]
+          │  OSC / MIDI / HID  — device protocol, device timing
+          ▼
+  bridge app (ordinary bind client)  ──UDS──►  facaded  ──►  face UI
+     maps /cutoff ↔ var,  signal → /note_on
+```
+
+- Bridge is **an app**, not a transport and not a face — same topology rule: clients stay local to *their* broker.
+- Mapping is explicit naming (blueprint `bind` / `onclick` ↔ OSC address), not magic.
+- Realtime note/motor loops **stay on the device path**; Facade carries **control + display**, not sample-accurate streams.
+- Optional later recipe (docs only, like N5’s `ssh -L`): liblo sidecar + config table. **Not** an N-goal; not built.
+
+### Embedded / “standard interface protocol” (utility discussion)
+
+**Why Facade is a plausible HMI/control-surface protocol**
+
+- Declarative **blueprint** + **vars** + **signals** suits panels and remote UIs: structure once, then state and events — no framebuffer streaming (unlike VNC/X11).
+- One wire over UDS, QUIC, or a future `bt://`/`usb://` — firmware bridge and a rich desktop face share the session model.
+- Seat/take maps to “who owns the panel” (local glass vs remote tablet) without a second remote-desktop product.
+- Demo discipline (deny-by-default, non-claims, no public BIND/FACE) transfers to device exposure.
+
+**What it is not**
+
+| Not this | Why |
+|----------|-----|
+| Sample-accurate I/O bus | Wrong layer; keep MIDI/OSC/CAN on MCU or bridge |
+| 8 KB MCU runtime | Blueprint parser + NNG + sqlite → **Linux-class board** or companion chip running facaded |
+| Finished multi-vendor “standard” | Wire/blueprint/identity still evolving; would need a **device profile** + frozen non-claims first |
+
+**Topology-consistent embedded pattern**
+
+```text
+MCU / sensor / synth ──UART/OSC/HID──► bridge app ──UDS──► facaded
+                                              │
+              face (BLE panel / desktop / phone) ◄── FACE UDS or broker peer
+```
+
+Device electronics = **app-side I/O**. “Display anywhere” = normal faces + optional broker↔broker QUIC (already built). USB/BT, if ever added, are how the **face** or the **bridge** reaches the box — not a reason to open BIND/FACE to the wire.
+
+**In-car control UI (another candidate domain)** — same pattern as general embedded HMI: head-unit **bridge app** owns climate/media/seat state and talks CAN/LIN/OEM APIs on the edge; **faces** render cluster / center stack / passenger glass; multi-display ≈ multi-face / seat takeover. **Not** vehicle dynamics or ASIL safety loops; **not** automotive productization — infotainment-class UI only (QM). Stricter constraints than a desk Pi: boot/RAM, no root, glanceable latency — measure knob→var paths; do not put FACE/BIND on vehicle Ethernet without a gateway story. Non-claim: “in-car control UI discussion,” **not** “car-wide standard protocol.”
+
+### Open questions (if anyone pursues this)
+
+1. Is **`bt://`/`usb://`** worth a spike only after a concrete device (one synth, one panel), or pure paper?
+2. **Device profile:** minimal widget set, var rate limits, blueprint size budget for small screens?
+3. **Discovery:** static config (current peer model) vs mDNS/BLE advertise — default stay static?
+4. **Who owns OSC mapping** — app code, a shared `tools/` recipe, or a separate bridge project?
+5. **Trust:** device-local UDS only, vs QUIC peer from a trusted LAN, vs BLE pairing as identity — committee-level, same family as peer identity open questions.
+6. Non-claim language: “control surface / HMI demo,” **not** “audio engine,” **not** “USB gadget product,” **not** “OSC-native Facade,” **not** “ASIL / car-wide protocol.”
+
+### Explicit non-claims (this section)
+
+- No `osc://`, `usb://`, or `bt://` implementation exists or is promised by N0–N7.
+- No change to topology: clients remain local-UDS; remote remains configured broker↔broker.
+- Bluetooth/USB/OSC discussion does **not** reopen SSH (N5) or peer identity (committee).
+- Embedded utility is **exploratory** — not a demo bar and not a product commitment.
+- In-car control UI is the same class of exploration — **not** safety-certified automotive software.
 
 ---
 
@@ -570,7 +668,8 @@ N5 was ordered as “parallel; can be the network proof.” **N4 became the netw
 ## Explicit non-goals (this plan)
 
 - Dexterity / NAT relay mesh ([`dexterity.md`](../todo/dexterity.md) left in place)
-- WebSocket / VSOCK / Bluetooth transports
+- WebSocket / VSOCK / Bluetooth / USB transports (**discussion only** in [Future transports & embedded HMI](#future-transports--embedded-hmi-discussion--not-built) — not scheduled)
+- OSC / MIDI as Facade transports (edge gateways only, same section)
 - Multi-viewer / multi-user co-drive
 - **54321 multi-user demux / shared public UDP edge** (see Single public port — future ops)
 - Broker gossip mesh / subscription routing ([`scale.md`](../todo/scale.md))
@@ -606,20 +705,3 @@ N5 was ordered as “parallel; can be the network proof.” **N4 became the netw
 - [x] N6: non-claims in demo doc (`demo_peer.md`); config/install updated; `deploy.sh` notes planned `demo_remote.sh`
 - [x] N7: PLAN Phase 2/6 notes updated (LAN peer path + committee-owned identity); lifecycle still **20/20**
 - [ ] Final peer identity **not** invented here — open questions handed to committee
-
----
-
-## Changelog
-
-- **2026-12-17 (N7):** PLAN tick. **`PLAN.md` Phase 2** → partial: QUIC linked + LAN golden path green (`test_net.sh`, no netns); ctl sessions A/B + take/set/signal/release on B; two-host deferred; acme N/A on peer path. **Phase 6** → partial: PSK/deny-by-default green (`test_auth.sh`); local TAKE not remote trust; peer-proxy refresh fix noted; **identity product = Facade Central Committee**. network.md N7 done-when ticked. **lifecycle 20/20** reconfirmed.
-
-- **2026-12-17 (N6):** Docs/tooling. **New [`demo_peer.md`](demo_peer.md)** — peer demo one-pager (topology, ports, minimal A/B config, deny-by-default rules, how to run `test_net.sh`, **non-claims**). **`config.md`:** `[transport]` (`quic_listen`/`quic_cert`/`quic_key`/`quic_psk`) + `[peers]` (`peer`, `share`) tables, `quic://` URI note, full example. **`install.md`:** Peer/QUIC section (certs via `tools/quic_certs.sh`, config pointers, logs → `debug_logs.md` only) + post-deploy peer note. **`tools/deploy.sh` + `tools/about.md`:** header/usage note for planned `tools/demo_remote.sh` (`PEER=` + `N4_REMOTE=1` against `test_net.sh`) — script **not written** yet. No `facade/spec/**` edits.
-
-- **2026-12-17 (N5):** **SSH not built** — deferred to **Facade Central Committee** (operator will not pick transport/auth policy alone). Replaced N5 build-plan bullets with a **decision brief**: why deferred (no second host; no unattended localhost `ssh -L` without touching `authorized_keys`; N4 already proves QUIC LAN); what SSH would carrier (loopback `quic://` behind `ssh -L`, same peer wire); **options S0–S5** stay-QUIC / docs-only / localhost script / two-host beat / `ssh://` client / tunnel-as-identity; risks (overclaim, carrier≠auth, scope); decision questions for the committee. Pointer added atop the existing SSH section. **N5 done-when: deferral recorded.** No `ssh://` code, no test script, no SSH config changes.
-- **2026-12-17 (N4):** LAN-peer golden path green **without netns/root** (revised: no `CAP_NET_ADMIN` assumed). **`test/quic/test_net.sh` ALL PASS** — two homes, QUIC `quic_listen`/`peer` on **`192.168.1.11`** (enp5s0) + PSK; share→peer, remote session, tree, var/signal, `uri=peer://`; `facade-ctl sessions` on A and B; **take/set/signal/release on B** (face host). **Two-host: deferred — no second host** (`PEER=` + `N4_REMOTE=1` ready when a `deploy.sh` target exists). **Limitation recorded:** `take` on A for `peer://` (role=1) → tree timeout — sessions-only on A, not inventing ctl-over-QUIC; acme not applicable (hello + self-signed QUIC). **Bug fixed:** `peer_proxy_connect` kept the old face proxy after take/replace — new face never saw `app_count>0` (`set`/`signal` “app not connected”); now drops and reconnects on every role=2 FACE_HELLO. Regressions: `test_peer.sh` ALL PASS; `test_auth.sh` ALL PASS; lifecycle **20/20**.
-- **2026-12-17 (N3):** Deny-by-default auth green. **`test/quic/test_auth.sh` ALL PASS:** wrong PSK → mismatch + no auth/bridge; unshared app → local spawn, no share→peer; B empty `share` → inbound `NEW_SURFACE` rejected; empty `admin` list → HELLO `admin rejected` + admin cmd refused; non-loopback `quic_listen` + empty `quic_psk` → **refuse start** (loopback still starts; HELLO denied). **Holes closed:** (1) QUIC dispatch no longer falls through to `face_handlers` — only peer HELLO / authed peer frames (unauthenticated TAKE etc. dropped; disconnect no longer treated as face); (2) empty `quic_psk` rejects peer HELLO and refuses outbound `[peers]` dial; (3) non-loopback listen without PSK refused in `facaded_start`; (4) inbound `NEW_SURFACE` denied when B `share` empty; (5) `op_admin_allowed` fail-closed (no config → deny) + missing hook also denies. **Also:** outbound share path waits on `authed` (OK_HELLO), not mere QUIC connect. New: `test/quic/{test_auth.sh,admin_probe.c}`. N2 `test_peer.sh` ALL PASS; lifecycle **20/20**.
-- **2026-12-17 (N2):** Peer link green. **`test/quic/test_peer.sh` ALL PASS** (two homes, QUIC on loopback): share→peer, remote session + tree, FACE_HELLO/READY, **var** hello→peer→mock_face, **signal** mock_face→peer→hello, `uri='peer://'`, no local face spawn. Lifecycle **20/20**. **Bugs fixed:** (1) `facaded_poll` returned on `n==0` before `peer_poll_out` — quiet bind/face never drained peer CONNECT/HELLO; (2) FACE_HELLO PSK ran whenever `quic_psk` set — local UDS faces never append PSK, so every local face was rejected; enforce only when trailing PSK present; (3) picoquic `packet_loop` `delay_max=10s` — `add_to_stream` from the broker thread did not wake blocked `select()`; server+client now `picoquic_start_network_thread` + `picoquic_wake_up_network_thread` after every `add_to_stream`. Idle timeout 600s both ends. **Also:** `SM: OK_SURFACE` logs `uri=` (was blind to `peer://`); mock_face `MOCK_PEER_ECHO=1` + `on_var`/`on_signal` (echo deferred until `facade_face_poll` accepts the peer proxy — `send_to_apps` is a no-op while `app_count==0`). New: `broker/{peer.c,peer.h,transport_bridge.c}`, `tools/quic_certs.sh`.
-- **2026-12-16 (demo scope / multi-user port):** Added **Demo strategy** — beat A `ssh -L` can be the **minimum network proof** (loopback QUIC/tcp inside tunnel); beat B native QUIC is optional headline. New section **Single public port / multi-user host (54321)**: options 1 peerable-user / 2 primary-edge / 3 L7 demuxer / per-user ports normative; QUIC Initial hides SNI so no dumb UDP forward; **no BIND/FACE on public edge**; demuxer = non-goal. SSH section: QUIC×sshd = carrier only; **SSH cannot address UDS paths**. Non-claims + N5 + non-goals updated.
-- **2026-12-16 (N1):** Link QUIC into facaded **exe only** (picoquic statics not PIC). `broker/Makefile` auto-detects picoquic → `-DHAVE_QUIC`, links `../com/quic_transport.o` + picoquic/picotls/OpenSSL + host `socket_host.o`. **Bug fixed:** server packet loop hard-coded `LISTEN_PORT` (4433) — now uses port from URI. **Export bridge:** `facade_broker_register_transport` (`transport_bridge.c`) — libipc’s `transport_register` is hidden in the `.so` (`--exclude-libs`). Certs: `tools/quic_certs.sh` → `$FACADE_HOME/certs/`. **Done when:** `facaded --quic-listen quic://127.0.0.1:4433` logs listener start and accepts `test/quic client`. Lifecycle still **20/20**.
-- **2026-12-16 (N0):** picoquic sibling `git pull` → `b561872` (was 903 behind; stale CMake cache from `/home/masque/...` wiped, fresh configure + build). picotls `WITH_FUSION=OFF` — com/test Makefiles already optional-link fusion. **Bug fixed:** `quic_transport.c` `event_write` wrote event **struct** onto the self-pipe; NNG path writes **`ipc_event_t*`**. Readers treated type/handle bytes as a pointer (`0x100000001` crash). Aligned to pointer protocol. `test/quic` Server/Client **PASS**.
-- **2026-12-16:** Consolidated `doc/quic.md` + `todo/{multihost,network,proxy,ssh,transports}.md` into this file; sources deleted (git history). **Topology normative change:** one broker per `user@host`; clients local-only; **remote = configured broker↔broker** over QUIC/SSH; local broker = user control point. **Data path:** after peer auth, brokers *may* hand off direct app↔face like local handoff — **only if possible and safe**; default demo stays broker-mediated. Auth = initial scaffold + committee open questions. Build plan N2 rewritten (peer link, not face dial). Honest status replaces overclaimed “remote face done.”
