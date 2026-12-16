@@ -274,6 +274,8 @@ Older docs claimed “remote face ✅ / facaded QUIC ✅” — **overclaims**; 
 
 SSH is everywhere; port 22 usually open. For this topology SSH is **how two brokers reach each other when UDP is hostile**, and optionally **who** is trusted (sshd already authenticated the machine/user). For the **minimum network demo**, SSH can be the **primary carrier** (beat A above): prove two-host Facade first; native QUIC is the headline when UDP works.
 
+> **N5 status (2026-12-17): not built.** The SSH *option* is documented here and in [N5](#n5--ssh-option--deferred-to-committee) for the **Facade Central Committee** to accept, reshape, or drop. Operator did not implement a scripted beat or `ssh://` client; see N5 for the decision brief, options, and risks. QUIC LAN (N4) remains the shipped network proof.
+
 ### How QUIC interacts with sshd
 
 **They do not speak to each other.** QUIC is UDP; sshd is TCP/22. SSH only **carries bytes** (or provides identity), it does not terminate or route QUIC.
@@ -474,14 +476,75 @@ Order: **picoquic green → facaded HAVE_QUIC → peer link → config/deny → 
 
 **Done when:** green on best available network path without mid-run debug; two-host result recorded (incl. deferral).
 
-### N5 — SSH fallback (parallel; **can be the network proof**)
+### N5 — SSH option — **deferred to committee**
 
-- Document `ssh -L` peer recipe (loopback `quic://` or `tcp://127.0.0.1` behind tunnel) — **beat A**.
-- Optional: `ssh://` client ops later.
-- Native QUIC two-host (beat B) when UDP is easy; not blocked on SSH.
-- **Or** record “SSH deferred; QUIC LAN only” as accepted demo limit if beat B ships first.
+**Status: not built. Deferral recorded (N5 done-when satisfied).**  
+**Decision owner: Facade Central Committee** (peer identity, transport policy, demo claims). This plan does **not** pick SSH over QUIC, does **not** add `ssh://` to the wire, and does **not** treat localhost `ssh -L` as a two-host proof.
 
-**Done when:** one scripted SSH beat **or** deferral written here. Prefer SSH beat if LAN UDP is hostile — it still proves two-host Facade.
+#### Why deferred (not “impossible”)
+
+| Factor | Observation (2026-12-17) |
+|--------|---------------------------|
+| Second host | No configured `deploy.sh` target; two-host SSH beat cannot run end-to-end here. |
+| Local tunnel auth | `sshd` listens on :22, but unattended `ssh -L` to `localhost` needs a key in `authorized_keys` that this operator chose not to change for a demo. |
+| Network proof already green | N4 `test_net.sh` proves QUIC off loopback without root/`CAP_NET_ADMIN`. SSH is **insurance**, not the only path. |
+| Policy call | Whether sshd identity *is* peer identity, whether `ssh://` belongs in facaded, and what the demo may claim are **committee** questions — not demo-script questions. |
+
+#### What SSH would be (same peer wire, different carrier)
+
+SSH does **not** parse Facade, ALPN, or PSK. It only **forwards TCP** (and optionally answers “who may open the tunnel”):
+
+```text
+# Host B (client)                         # Host A (already running facaded)
+ssh -L 127.0.0.1:14433:127.0.0.1:4433 user@host-a
+# B config: peer = quic://127.0.0.1:14433
+# A config: quic_listen = quic://127.0.0.1:4433 + quic_psk
+# Bytes: B ──QUIC──► :14433 ══ ssh -L over :22 ══► A :4433
+```
+
+Optional variant (not built): A listens `tcp://127.0.0.1:…` behind the tunnel; B dials `tcp://127.0.0.1:14433` — SSH is the crypto/auth; same session/share wire. `tcp://` is still **future** transport in this tree (see transports table above).
+
+Full mechanics, non-claims, and QUIC↔sshd interaction: **[SSH (fallback peer transport + trust)](#ssh-fallback-peer-transport--trust)** earlier in this file.
+
+#### Options the committee can choose
+
+| # | Option | What ships | Effort | Demo claim if chosen |
+|---|--------|------------|--------|----------------------|
+| **S0** | **Stay QUIC-only** (status quo after this deferral) | Docs only (this section + SSH recipe above). N5 closed as deferred. | None | “Network proof = QUIC LAN; SSH not in demo.” |
+| **S1** | **Documented recipe only** | Keep/expand `ssh -L` how-to; no test, no `ssh://` in code. | Docs | “Operator *may* tunnel; not exercised in CI.” |
+| **S2** | **Scripted localhost beat** | `test/quic/test_ssh.sh`: loopback QUIC + `ssh -L` to localhost + share bridge asserts. Needs key auth to localhost (or documented setup). | Small test | “Tunnel recipe works on one box.” **Not** two-host. |
+| **S3** | **Real two-host SSH beat** | Same script with `PEER`/`ssh` to a second machine via `deploy.sh`. | Medium + second host | “Two-host Facade over sshd carrier.” Closest to old beat A. |
+| **S4** | **First-class `ssh://` client** | `com/ssh_transport.c`: spawn `ssh -L`, dial forwarded port; optional `peer = ssh://user@host:…`. | Medium transport | “Peer config can name SSH.” Still client-only; no SSH server in facaded. |
+| **S5** | **Tunnel = peer identity** | Committee policy: sshd auth replaces or supplements PSK HELLO; optional key-fingerprint allowlist. | Design + auth work | Strong identity story — **explicitly out of scope until committee owns it.** |
+
+**Recommendation of this plan (not a decision):** keep **S0** until a second host exists or UDP is actually hostile; prefer **S2** over **S3** if a cheap recipe proof is wanted; treat **S4/S5** as product/auth work, not demo blockers. N4 already satisfies “network proof.”
+
+#### Do we need it?
+
+- **Yes, if** UDP/firewall will be common in the field, or the project wants sshd as the trust narrative (multi-user already demuxes on :22).
+- **No, if** LAN QUIC + PSK scaffold is enough for the demo and non-claims already say identity is committee-owned.
+
+N5 was ordered as “parallel; can be the network proof.” **N4 became the network proof instead.** SSH remains optional insurance.
+
+#### Risks (if anyone builds S2–S5 later)
+
+1. **Overclaim** — localhost tunnel ≠ two-host; “SSH done” ≠ identity done.
+2. **Conflation** — tunnel (carrier) vs PSK/HELLO (peer auth) vs sshd (host/user). Mixing them silently is how demos lie.
+3. **Scope creep** — auto-spawn tunnels, bastions, `ssh user@host:~/.facade/sock/…` (invalid), remote facaded lifecycle.
+4. **Timebox** — plan risk table: *SSH half-done → timebox N5; QUIC LAN is the required beat.*
+5. **Local ops** — long-lived `-L` processes, port collisions (e.g. 14433), key material in test homes.
+6. **Non-goals** — no SSH server inside facaded; mesh/NAT/54321 demux remain non-goals above.
+
+#### Decision questions for the committee
+
+1. Is **sshd** an acceptable **peer trust** anchor (S5), or only a **byte carrier** with PSK unchanged?
+2. Should `peer = ssh://…` be a **supported config** (S4) or forever “operator runs `ssh -L` by hand” (S1/S2)?
+3. What may the **demo/README claim** when SSH is used (and what must stay non-claim)?
+4. Does a **scripted localhost beat** (S2) count as done for any future gate, or only **two-host** (S3)?
+5. Who owns **key fingerprint allowlists** vs PSK sunset (cross-ref auth open questions above)?
+
+**Done when (this plan):** one scripted SSH beat **or** deferral written here.  
+**Result: deferral written 2026-12-17 — N5 not built; options S0–S5 above for Facade Central Committee.**
 
 ### N6 — Docs / tooling
 
@@ -533,7 +596,7 @@ Order: **picoquic green → facaded HAVE_QUIC → peer link → config/deny → 
 - [x] N2: **two brokers** peer over QUIC; local face on B shows app on A (`test/quic/test_peer.sh` ALL PASS; lifecycle 20/20)
 - [x] N3: wrong PSK fails; share/deny + remote admin deny by default (`test/quic/test_auth.sh` ALL PASS; lifecycle 20/20)
 - [x] N4: LAN-peer golden path green without netns/root (`test/quic/test_net.sh` ALL PASS on `192.168.1.11`); two-host **deferred — no second host**
-- [ ] N5: SSH peer beat green **or** deferral recorded
+- [x] N5: SSH **not built** — deferral + committee decision brief (options S0–S5) recorded under N5; QUIC LAN remains the network proof
 - [ ] N6: non-claims in demo doc; config/install updated
 - [ ] N7: PLAN Phase 2/6 notes updated; lifecycle still 20/20
 - [ ] Final peer identity **not** invented here — open questions handed to committee
@@ -542,6 +605,7 @@ Order: **picoquic green → facaded HAVE_QUIC → peer link → config/deny → 
 
 ## Changelog
 
+- **2026-12-17 (N5):** **SSH not built** — deferred to **Facade Central Committee** (operator will not pick transport/auth policy alone). Replaced N5 build-plan bullets with a **decision brief**: why deferred (no second host; no unattended localhost `ssh -L` without touching `authorized_keys`; N4 already proves QUIC LAN); what SSH would carrier (loopback `quic://` behind `ssh -L`, same peer wire); **options S0–S5** stay-QUIC / docs-only / localhost script / two-host beat / `ssh://` client / tunnel-as-identity; risks (overclaim, carrier≠auth, scope); decision questions for the committee. Pointer added atop the existing SSH section. **N5 done-when: deferral recorded.** No `ssh://` code, no test script, no SSH config changes.
 - **2026-12-17 (N4):** LAN-peer golden path green **without netns/root** (revised: no `CAP_NET_ADMIN` assumed). **`test/quic/test_net.sh` ALL PASS** — two homes, QUIC `quic_listen`/`peer` on **`192.168.1.11`** (enp5s0) + PSK; share→peer, remote session, tree, var/signal, `uri=peer://`; `facade-ctl sessions` on A and B; **take/set/signal/release on B** (face host). **Two-host: deferred — no second host** (`PEER=` + `N4_REMOTE=1` ready when a `deploy.sh` target exists). **Limitation recorded:** `take` on A for `peer://` (role=1) → tree timeout — sessions-only on A, not inventing ctl-over-QUIC; acme not applicable (hello + self-signed QUIC). **Bug fixed:** `peer_proxy_connect` kept the old face proxy after take/replace — new face never saw `app_count>0` (`set`/`signal` “app not connected”); now drops and reconnects on every role=2 FACE_HELLO. Regressions: `test_peer.sh` ALL PASS; `test_auth.sh` ALL PASS; lifecycle **20/20**.
 - **2026-12-17 (N3):** Deny-by-default auth green. **`test/quic/test_auth.sh` ALL PASS:** wrong PSK → mismatch + no auth/bridge; unshared app → local spawn, no share→peer; B empty `share` → inbound `NEW_SURFACE` rejected; empty `admin` list → HELLO `admin rejected` + admin cmd refused; non-loopback `quic_listen` + empty `quic_psk` → **refuse start** (loopback still starts; HELLO denied). **Holes closed:** (1) QUIC dispatch no longer falls through to `face_handlers` — only peer HELLO / authed peer frames (unauthenticated TAKE etc. dropped; disconnect no longer treated as face); (2) empty `quic_psk` rejects peer HELLO and refuses outbound `[peers]` dial; (3) non-loopback listen without PSK refused in `facaded_start`; (4) inbound `NEW_SURFACE` denied when B `share` empty; (5) `op_admin_allowed` fail-closed (no config → deny) + missing hook also denies. **Also:** outbound share path waits on `authed` (OK_HELLO), not mere QUIC connect. New: `test/quic/{test_auth.sh,admin_probe.c}`. N2 `test_peer.sh` ALL PASS; lifecycle **20/20**.
 - **2026-12-17 (N2):** Peer link green. **`test/quic/test_peer.sh` ALL PASS** (two homes, QUIC on loopback): share→peer, remote session + tree, FACE_HELLO/READY, **var** hello→peer→mock_face, **signal** mock_face→peer→hello, `uri='peer://'`, no local face spawn. Lifecycle **20/20**. **Bugs fixed:** (1) `facaded_poll` returned on `n==0` before `peer_poll_out` — quiet bind/face never drained peer CONNECT/HELLO; (2) FACE_HELLO PSK ran whenever `quic_psk` set — local UDS faces never append PSK, so every local face was rejected; enforce only when trailing PSK present; (3) picoquic `packet_loop` `delay_max=10s` — `add_to_stream` from the broker thread did not wake blocked `select()`; server+client now `picoquic_start_network_thread` + `picoquic_wake_up_network_thread` after every `add_to_stream`. Idle timeout 600s both ends. **Also:** `SM: OK_SURFACE` logs `uri=` (was blind to `peer://`); mock_face `MOCK_PEER_ECHO=1` + `on_var`/`on_signal` (echo deferred until `facade_face_poll` accepts the peer proxy — `send_to_apps` is a no-op while `app_count==0`). New: `broker/{peer.c,peer.h,transport_bridge.c}`, `tools/quic_certs.sh`.
