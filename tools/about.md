@@ -8,18 +8,57 @@ read  `facade/doc/install.md`
 
 ## Scripts
 
-### setup.sh — first-time environment setup
+### setup.sh — first-time environment setup (batch truth)
 
 Creates the `$FACADE_HOME` directory structure, default config, pre-initializes the
-SQLite DB (avoids glibc malloc corruption on fresh databases), installs NNG + facade
-libs to `$FACADE_HOME/lib/`, and installs the systemd user service.
+SQLite DB (avoids glibc malloc corruption on fresh databases), seeds `font_types`
+and faces from `~/bin`, installs NNG + facade libs to `$FACADE_HOME/lib/`, and
+installs the systemd user service.
 
 ```bash
 tools/setup.sh                    # set up ~/.facade
 FACADE_HOME=/other/path tools/setup.sh  # custom home
 ```
 
-Safe to re-run — skips existing config and DB.
+Safe to re-run — skips existing config and DB. **No display, no facaded, no
+wizard required.** Every other path assumes this (or an equivalent home) exists.
+
+#### First-run split: setup.sh · facade-wiz · groucho
+
+| Layer | When | What |
+|-------|------|------|
+| **`tools/setup.sh`** | Always (batch) | Dirs, create-if-missing config, empty DB, font/face seeds, libs, systemd unit |
+| **`facade-wiz`** (`apps/facade-wiz/`) | Optional, new users | Interactive defaults under **squiz** (no facaded): default face, font_size, style pick, i18n import → writes the same config/DB, then exits |
+| **groucho** / **fonzie** | After facaded is up | Ongoing admin (faces, prefs, styles via `CMD_SET_STYLE`, fonts tab) |
+
+```bash
+# Typical new-user path
+tools/setup.sh          # batch bootstrap (or let facade-wiz run it)
+tools/update.sh         # build + install binaries including facade-wiz
+# optional interactive pass (needs an installed face, e.g. veneer):
+squiz -f "$HOME/bin/veneer" \
+      -b "$HOME/.facade/apps/facade-wiz/facade-wiz.face" \
+      -l "$HOME/bin/facade-wiz"
+systemctl --user enable --now facaded
+```
+
+squiz hosts the wizard UI only (in-process broker, temp sockets). Writes go to
+**real `$FACADE_HOME`** via the same file/sqlite patterns as `setup.sh` — not a
+second setup stack. Ongoing changes belong in groucho, not the wizard.
+
+### facade-wiz — optional interactive first-run (under squiz)
+
+App under `apps/facade-wiz/`. Runs **without facaded/systemd/`[prefs] admin`**.
+Ensures `setup.sh` has run, then collects:
+
+- default face (rescan `~/bin` · same seed list as setup)
+- font size (`[face] font_size`)
+- optional style under `$FACADE_HOME/styles/facade-kv/` (bind later in groucho)
+- optional `tools/i18n.sh import-all`
+
+**Finish** writes config + face rows and exits. Does not enable systemd, does
+not configure QUIC peers, does not replace groucho. Details:
+`apps/facade-wiz/plan.md`.
 
 ### update.sh — rebuild and restart everything
 
@@ -161,8 +200,10 @@ tools/logs.sh groucho  # test in groucho UI
 
 **Fresh machine setup:**
 ```bash
-tools/setup.sh         # create dirs + config + DB
+tools/setup.sh         # create dirs + config + DB (batch; always safe)
 tools/update.sh        # build + install everything
+# optional GUI first-run (see facade-wiz under setup.sh), then:
+systemctl --user enable --now facaded
 ```
 
 **Deploy to another machine:**
@@ -184,8 +225,10 @@ tools/deploy.sh user@other-host    # ship it
     facade-kv/            # generic key=value stylesheets
     gtk3/                 # GTK CSS stylesheets
   apps/                   # per-app directories
-    groucho/              # admin app
+    groucho/              # admin app (ongoing)
       admin-v0.1.face   # blueprint files (by extension)
+    facade-wiz/           # optional first-run wizard blueprint
+      facade-wiz.face
     fonzie/               # font selector app
       fonzie.face
   i18n/                   # personal translation overrides (preserved)
