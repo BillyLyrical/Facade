@@ -1,0 +1,57 @@
+App[
+    Window[
+        title("Facade Setup")
+        width(560)
+        height(480)
+        Box[
+            orientation("vertical")
+            margin(16)
+            Label[
+                text("Facade first-run setup")
+                heft("large")
+                bold(true)
+            ]
+            Label[
+                text(Var[bind("summary") default("Batch bootstrap runs tools/setup.sh. This wizard only picks defaults.")])
+                wrap(true)
+                tooltip("What Apply will write")
+            ]
+            Separator[]
+            Label[ text("Default face") tooltip("Renderer used for new sessions") ]
+            Box[
+                orientation("horizontal")
+                ComboBox[
+                    options(Var[bind("face_list") default("")])
+                    onchange("face_pick")
+                    tooltip("Registered face id for [face] default")
+                ]
+                Button[ text("Rescan") onclick("rescan_faces") tooltip("Re-seed faces from ~/bin") ]
+            ]
+            Label[ text("Language pack (import into DB)") tooltip("Runs tools/i18n.sh import-all") ]
+            Box[
+                orientation("horizontal")
+                Button[ text("Import all") onclick("import_i18n") tooltip("Import bundled language packs into the DB") ]
+            ]
+            Label[ text("Font size (px)") tooltip("Writes [face] font_size") ]
+            Entry[
+                placeholder("14")
+                onchange("font_size")
+                tooltip("Pixel size for face stylesheet (default 14)")
+            ]
+            Label[ text("Stylesheet under styles/facade-kv (optional)") tooltip("File name only; bind later in groucho") ]
+            ComboBox[
+                options(Var[bind("style_list") default("")])
+                onchange("style_pick")
+                tooltip("Existing .kv/.css under styles/facade-kv")
+            ]
+            Separator[]
+            Label[ text(Var[bind("status") default("Ready.")]) tooltip("Wizard status") ]
+            Box[
+                orientation("horizontal")
+                HSpacer[]
+                Button[ text("Quit") onclick("quit") tooltip("Exit without Apply") ]
+                Button[ text("Apply & finish") onclick("finish") tooltip("Write config + face seed, then exit") ]
+            ]
+        ]
+    ]
+]

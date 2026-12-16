@@ -102,6 +102,10 @@ make -C apps/fonzie clean 2>/dev/null >/dev/null
 make -C apps/fonzie >/dev/null 2>&1 || { echo "BUILD FAILED: apps/fonzie" >&2; exit 1; }
 echo "  fonzie"
 
+make -C apps/facade-wiz clean 2>/dev/null >/dev/null
+make -C apps/facade-wiz >/dev/null 2>&1 || { echo "BUILD FAILED: apps/facade-wiz" >&2; exit 1; }
+echo "  facade-wiz"
+
 # --- install libs ---
 echo "installing libs..."
 cp facade/lib/libfacade-bind.so* "$FACADE_HOME/lib/"
@@ -138,6 +142,11 @@ if [ -f apps/visage/visage ]; then
 fi
 if [ -f apps/fonzie/fonzie ]; then
     cp apps/fonzie/fonzie "$BIN_DIR/"
+fi
+if [ -f apps/facade-wiz/facade-wiz ]; then
+    cp apps/facade-wiz/facade-wiz "$BIN_DIR/"
+    mkdir -p "$FACADE_HOME/apps/facade-wiz"
+    cp apps/facade-wiz/facade-wiz.face "$FACADE_HOME/apps/facade-wiz/"
 fi
 cp apps/facaderade/facaderade "$BIN_DIR/"
 echo "  bins -> $BIN_DIR/"

@@ -21,16 +21,16 @@
 ## Phase 1 — Plan the demo — **partial**
 
 - [x] PLAN.md itself is the track outline; local golden path exists (`tools/demo.sh`, squiz + veneer + hello/countdown).
-- [ ] Audience / machines / network beat sheet as a one-page script (feeds Phase 7).
-- [ ] Golden path beats written for **remote**: install → facaded A → face on B → ctl `take`/`set`/`signal`/`release` → acme `load`/`reload` → swap face → hand back.
+- [ ] Audience / machines / network beat sheet as a one-page script (feeds Phase 7). — **partial:** peer topology + config + run steps in [`facade/doc/demo_peer.md`](facade/doc/demo_peer.md); full audience/machines sheet still open.
+- [ ] Golden path beats written for **remote**: install → facaded A → face on B → ctl `take`/`set`/`signal`/`release` → acme `load`/`reload` → swap face → hand back. — **partial:** LAN beats + non-claims in `demo_peer.md` (`test_net.sh`); acme not on peer path; two-host still deferred; swap-over-QUIC open (Phase 3).
 - [ ] “Better than X11/VNC” numbers (var/signal RTT, resize) — measure once in Phase 2.
 - [x] Demo UIs: **flint** (FLTK) + veneer + dandy smoke; single-window unless fltk multi-window lands.
 - [ ] Short agent pitch: why ctl/acme beat pixel automation (advice docs exist; not yet the one-screen pitch).
-- **Done when:** one-page demo script outline; no code required. — **not yet**
+- **Done when:** one-page demo script outline; no code required. — **not yet** (peer one-pager banked; full script open)
 
 ## Phase 2 — Remote demo spine — **partial** (LAN peer golden path green; two-host deferred)
 
-- [x] QUIC transport in tree and **linked into facaded** (`HAVE_QUIC`): `com/quic_transport.c`, broker listen/dial, FACE_HELLO PSK, peer HELLO + share bridge. **Spec + build plan:** `facade/doc/network.md` (one broker per user@host; clients local-only; remote = broker↔broker; **N0–N6 green**; SSH option deferred to committee N5; committee owns final auth). One-pager: `facade/doc/demo_peer.md`.
+- [x] QUIC transport in tree and **linked into facaded** (`HAVE_QUIC`): `com/quic_transport.c`, broker listen/dial, FACE_HELLO PSK, peer HELLO + share bridge. **Spec + build plan:** `facade/doc/network.md` (one broker per user@host; clients local-only; remote = broker↔broker; **N0–N7 green** except final peer identity → committee; SSH deferred N5). One-pager: `facade/doc/demo_peer.md`. Future transports / embedded HMI = discussion only in `network.md` (not built).
 - [x] App on A, face on B over **LAN direct QUIC** (`test/quic/test_net.sh` ALL PASS on non-loopback IP + PSK; **no netns/root**). Loopback N2 `test_peer.sh` still green. **Two-machine: deferred — no second host** (`PEER=` + `N4_REMOTE=1` ready).
 - [x] facade-ctl **on hosts that own the drive path** (local UDS only): `sessions` on A and B; **`take`/`set`/`signal`/`release` on B** (face host). Limitation: `take` on A for `peer://` (role=1) → tree timeout — sessions-only on A (not inventing ctl-over-QUIC). Not “ctl across the wire” as a foreign dial — topology forbids that.
 - [ ] facade-acme across the wire: `load` / `reload` / drive vars + signals. — **not applicable to peer demo** (hello + self-signed QUIC; acme is a local bind app).
@@ -91,13 +91,13 @@ Checklist (write findings; fix what blocks demo, file the rest):
 - [x] Short security notes + blockers fixed or explicitly accepted for demo. — **scaffold documented** in `network.md` (non-claims, deny-by-default table) + `demo_peer.md`; remaining product identity **accepted as committee-owned** (not demo blocker).
 - **Reference:** `facade/doc/network.md` (topology + auth scaffold + build plan N0–N7) · `facade/doc/demo_peer.md` (one-pager non-claims).
 
-## Phase 7 — Demo packaging — **open**
+## Phase 7 — Demo packaging — **open** (one-pager banked; script + pitch open)
 
-- [ ] One golden path script: install → facaded A → face B → ctl drive → acme load → swap → release.
-- [ ] Extend `tools/demo.sh` **or** add `facade/doc/demo_remote.md` (current `demo.sh` is **local squiz only**).
+- [ ] One golden path script: install → facaded A → face B → ctl drive → acme load → swap → release. — **partial:** `test/quic/test_net.sh` is the LAN peer golden path (no install/acme/swap); full pipeline still open.
+- [ ] Extend `tools/demo.sh` **or** land planned `tools/demo_remote.sh` (not written). — **partial:** [`facade/doc/demo_peer.md`](facade/doc/demo_peer.md) is the peer one-pager; `demo.sh` still **local squiz only**; `deploy.sh` / `about.md` note the planned wrapper.
 - [ ] Agent-facing pitch (ctl + acme): one screen, commands, “why not xdotool.” (Building blocks: `faces/facade-ctl/ai-ctl-advice.md`, `apps/facade-acme/ai-acme-advice.md`.)
 - [ ] Final gate: lifecycle 20/20 + ctl suite + remote path on demo branch.
-- **Done when:** stranger can follow the doc on two machines. — **not yet**
+- **Done when:** stranger can follow the doc on two machines. — **not yet** (one host green; two-host needs deploy target)
 
 ---
 
@@ -105,12 +105,12 @@ Checklist (write findings; fix what blocks demo, file the rest):
 
 1. Phase 0 hygiene (settle README/html WIP; tag or demo branch)  
 2. Phase 4 ctl suite + FACE_SWAP var proof + bind journal (local)  
-3. Phase 2 remote spine (only what two-host exposes) + Phase 6 notes that block it  
+3. Phase 2 leftover **only when a two-host target exists** (`PEER=` / `N4_REMOTE=1`); LAN spine + deny-by-default already green  
 4. Phase 3 local veneer↔fltk gated swap, then QUIC swap  
 5. Phase 5 leftover platform rows (**docs pass**, clean-machine install) — thread-safety decision **C done** (`concurrency.md` + W0–W4)
-6. Phase 7 demo script + short LLM pitch + final gate  
+6. Phase 7 `demo_remote.sh` (or extend `demo.sh`) + short LLM pitch + final gate  
 
-Phases 5–6 can interleave once Phase 2 is stable; do not block remote on identity/bindings (identity + bind ready API already landed).
+Phases 5–6 can interleave; do not block remote on identity/bindings (identity + bind ready API already landed). Peer identity / SSH remain **committee** (`network.md` N5).
 
 ## Risks / tricky bits
 
@@ -127,7 +127,7 @@ Phases 5–6 can interleave once Phase 2 is stable; do not block remote on ident
 
 - [ ] Clean tree, tagged/branched for demo  
 - [ ] Written demo plan (Phase 1) matches what is actually run  
-- [ ] App on A, face on B; ctl + acme work over QUIC  
+- [ ] App on A, face on B; ctl + acme work over QUIC — **LAN peer path green** (`test_net.sh`); ctl on **face host** only (no ctl-over-QUIC); acme **N/A** to peer demo; two-host deferred  
 - [ ] veneer ↔ fltk swap (dandy smoke OK) — **local gated run + over QUIC**  
 - [ ] ctl suite + lifecycle 20/20 green — **suite still manual / not automated**  
 - [ ] No blank vars after FACE_SWAP on the golden path — **unproven this cycle**  
@@ -142,7 +142,7 @@ Phases 5–6 can interleave once Phase 2 is stable; do not block remote on ident
 - facade-ctl + facade-acme + face attach API in tree; advice docs present.
 - lifecycle **20/20** (re-run at gate).
 - i18n end-to-end + stylesheet hot-reload + Layer 4; `facade-identity` C CLI.
-- QUIC transport code **in facaded** (`HAVE_QUIC`); multi-host **spec + build plan + demo one-pager** in `facade/doc/network.md` + `facade/doc/demo_peer.md` (broker↔broker topology; auth scaffold + committee open questions). **N0–N7 plan gates green 2026-12-17** (LAN peer path; two-host deferred; SSH deferred to committee).
+- QUIC transport code **in facaded** (`HAVE_QUIC`); multi-host **spec + build plan + demo one-pager** in `facade/doc/network.md` + `facade/doc/demo_peer.md` (broker↔broker topology; auth scaffold + committee open questions). **N0–N7 plan gates green 2026-12-17** (LAN peer path; two-host deferred; SSH deferred to committee). Future transports / embedded HMI = **discussion only** in `network.md` (not scheduled).
 - Logging documented: **`facade/doc/debug_logs.md`**; journal design: **`facade/todo/journal.md`** (neither replaces the other).
 
 ## Non-goals (this plan)
@@ -151,3 +151,5 @@ Phases 5–6 can interleave once Phase 2 is stable; do not block remote on ident
 - Multi-viewer observe, co-drive, full multi-user multi-host productization  
 - Bind Stage 5 wire reload (unless Phase 4 finds flicker)  
 - Spec season / widget ID work (`facade/spec/` chair-owned)  
+- Future transports as built features (`bt://` / `usb://` / `ws://` / `vsock://` / `tcp://`) and in-car HMI — brainstorm in `network.md` only  
+- SSH as a shipped peer transport (committee N5; QUIC LAN is the proof)  

@@ -45,6 +45,42 @@ clean stale logs, and restart facaded.
 
 See `tools/about.md` for all available scripts.
 
+### First-run split: setup.sh · facade-wiz · groucho
+
+New users do **not** need the wizard to get a working home — `setup.sh` is
+enough (batch, no display). The wizard is an **optional** interactive pass for
+picking defaults before facaded is enabled.
+
+| Layer | When | What |
+|-------|------|------|
+| **`tools/setup.sh`** | Always (batch truth) | Dirs, create-if-missing config, empty DB schema, seed `font_types` + faces from `~/bin`, libs, systemd unit. Idempotent. |
+| **`apps/facade-wiz/`** (under **squiz**) | Optional, new users | Walks default face, font size, optional style file, optional i18n import. **No facaded, no systemd, no `[prefs] admin`.** Ensures setup ran, writes the same config/DB, exits. |
+| **groucho** / **fonzie** | After facaded is up | Ongoing admin (faces, prefs, `CMD_SET_STYLE`, font types). Never first-boot-only. |
+
+```bash
+tools/setup.sh    # or skip if facade-wiz will run it for you
+tools/update.sh   # builds facade-wiz + faces into ~/bin
+
+# optional GUI first-run (needs an installed face, e.g. veneer):
+squiz -f "$HOME/bin/veneer" \
+      -b "$HOME/.facade/apps/facade-wiz/facade-wiz.face" \
+      -l "$HOME/bin/facade-wiz"
+
+systemctl --user enable --now facaded
+```
+
+**CSS / styles live under** `$FACADE_HOME/styles/{facade-kv,gtk3}/`. The wizard
+only *picks* an existing file name; binding path → (face, app) is `style_prefs`
+via groucho `CMD_SET_STYLE` once facaded runs. Global colors stay in config
+`[face]` (bundled as facade-kv on NEW_SURFACE).
+
+**Fonts:** setup seeds nine `font_types` via fontconfig. Wizard may set
+`font_size` only — full type assignment is fonzie/groucho (`todo/font_type.md`).
+
+**Apps ship `.face` + `.i18n`:** blueprint import layout is
+`facade/todo/blueprint_install.md` (`apps/{identity}/blueprints/` +
+`i18n/`). Wizard does not replace that install path.
+
 ## Directory Layout
 
 ```
@@ -58,8 +94,10 @@ See `tools/about.md` for all available scripts.
     facade-kv/            # generic key=value stylesheets
     gtk3/                 # GTK CSS stylesheets
   apps/                   # per-app directories
-    groucho/              # admin app
+    groucho/              # admin app (ongoing setup after facaded)
       admin-v0.1.face   # blueprint files (by extension)
+    facade-wiz/           # optional first-run wizard (squiz; see split above)
+      facade-wiz.face
     fonzie/               # font selector app
       fonzie.face
     countdown/            # timer app
@@ -74,13 +112,14 @@ See `tools/about.md` for all available scripts.
 
 | Script | Purpose |
 |--------|---------|
-| `tools/setup.sh` | First-time environment: dirs, config, DB schema, systemd |
+| `tools/setup.sh` | First-time **batch** environment: dirs, config, DB schema, seeds, systemd |
 | `tools/update.sh` | Stop, rebuild, install, restart |
 | `tools/clean.sh` | Remove build artifacts and stale logs |
 | `tools/logs.sh` | View or clear log files |
 | `tools/i18n.sh` | Polyglot wrapper: index, list, import, zip |
 | `tools/test.sh` | Run test suites |
 | `tools/deploy.sh` | Deploy to remote machine via rsync/ssh |
+| `apps/facade-wiz` | Optional interactive first-run under squiz (not a `tools/` script) |
 
 Full docs: `tools/about.md`
 
