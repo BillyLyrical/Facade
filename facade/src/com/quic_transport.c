@@ -141,10 +141,21 @@ static void event_write(event_pipe_t *ep, ipc_event_type_t type, int handle,
 typedef struct {
 	picoquic_quic_t   *quic;
 	event_pipe_t       event_pipe;
-	pthread_t          loop_thread;
+	/* Threaded packet loop with wake pipe — add_to_stream from the
+	 * broker thread must picoquic_wake_up_network_thread or select()
+	 * can sleep up to delay_max (10s) with data already queued. */
+	picoquic_network_thread_ctx_t *net_thread;
+	picoquic_packet_loop_param_t  *param;
 	int                running;
+	int                port;           /* from URI — not LISTEN_PORT */
 	quic_handle_map_t  map;
 } quic_server_ctx_t;
+
+static void quic_wake(quic_server_ctx_t *ctx)
+{
+	if (ctx->net_thread)
+		picoquic_wake_up_network_thread(ctx->net_thread);
+}
 
 /* Server stream callback — called by picoquic for stream events */
 static int server_stream_callback(picoquic_cnx_t *cnx, uint64_t stream_id,
@@ -217,6 +228,9 @@ static int server_loop_callback(picoquic_quic_t *quic,
 	case picoquic_packet_loop_ready:
 		log_ipc("quic server: packet loop ready");
 		break;
+	case picoquic_packet_loop_wake_up:
+		/* Cross-thread send queued data — just re-enter the loop. */
+		break;
 	case picoquic_packet_loop_after_receive:
 	case picoquic_packet_loop_after_send:
 		/* Nothing to do — picoquic handles I/O */
@@ -230,21 +244,6 @@ static int server_loop_callback(picoquic_quic_t *quic,
 		return PICOQUIC_NO_ERROR_TERMINATE_PACKET_LOOP;
 
 	return 0;
-}
-
-/* Background thread: runs picoquic packet loop */
-static void *server_loop_thread(void *arg)
-{
-	quic_server_ctx_t *ctx = arg;
-
-	socket_ignore_sigpipe();
-
-	/* This blocks until the loop terminates */
-	picoquic_packet_loop(ctx->quic, LISTEN_PORT, AF_INET, 0,
-	    0, 0, server_loop_callback, ctx);
-
-	log_ipc("quic server: packet loop exited");
-	return NULL;
 }
 
 /* Parse "quic://host:port" → port number (default 4433) */
@@ -296,6 +295,7 @@ static int quic_server_init(facade_transport_t *t, const char *uri, int flags)
 		free(ctx);
 		return -1;
 	}
+	ctx->port = port;
 
 	/* Create self-pipe */
 	if (event_pipe_init(&ctx->event_pipe) != 0) {
@@ -334,12 +334,32 @@ static int quic_server_init(facade_transport_t *t, const char *uri, int flags)
 		return -1;
 	}
 
-	/* Start packet loop in background thread */
+	/* Demo peer link is mostly idle between frames — picoquic's default
+	 * 30s idle timeout drops a healthy HELLO'd peer mid-session. */
+	picoquic_set_default_idle_timeout(ctx->quic, 600000); /* 10 min */
+
+	/* Threaded loop with wake pipe (not bare picoquic_packet_loop —
+	 * that path has no wake, so add_to_stream waits up to delay_max). */
 	ctx->running = 1;
-	if (pthread_create(&ctx->loop_thread, NULL, server_loop_thread, ctx) != 0) {
-		log_error("quic server: pthread_create failed");
+	ctx->param = calloc(1, sizeof(*ctx->param));
+	if (!ctx->param) {
 		picoquic_free(ctx->quic);
 		event_pipe_close(&ctx->event_pipe);
+		handle_map_destroy(&ctx->map);
+		free(ctx);
+		return -1;
+	}
+	ctx->param->local_port = (uint16_t)port;
+	ctx->param->local_af = AF_INET;
+	int tret = 0;
+	ctx->net_thread = picoquic_start_network_thread(
+	    ctx->quic, ctx->param, server_loop_callback, ctx, &tret);
+	if (!ctx->net_thread) {
+		log_error("quic server: start_network_thread failed (%d)", tret);
+		free(ctx->param);
+		picoquic_free(ctx->quic);
+		event_pipe_close(&ctx->event_pipe);
+		handle_map_destroy(&ctx->map);
 		free(ctx);
 		return -1;
 	}
@@ -377,6 +397,7 @@ static int quic_server_send(facade_transport_t *t, int client_handle,
 	int rv = picoquic_add_to_stream(cnx, stream_id, data, len, 0);
 	if (rv != 0)
 		return -rv;
+	quic_wake(ctx);
 
 	log_ipc("quic server: send handle=%d len=%zu", client_handle, len);
 	return 0;
@@ -402,6 +423,8 @@ static int quic_server_broadcast(facade_transport_t *t, const void *data,
 		}
 	}
 	pthread_mutex_unlock(&ctx->map.lock);
+	if (sent > 0)
+		quic_wake(ctx);
 
 	return sent > 0 ? 0 : -1;
 }
@@ -441,7 +464,11 @@ static void quic_server_destroy(facade_transport_t *t)
 		return;
 
 	ctx->running = 0;
-	pthread_join(ctx->loop_thread, NULL);
+	if (ctx->net_thread) {
+		picoquic_delete_network_thread(ctx->net_thread);
+		ctx->net_thread = NULL;
+	}
+	free(ctx->param);
 	picoquic_free(ctx->quic);
 	handle_map_destroy(&ctx->map);
 	event_pipe_close(&ctx->event_pipe);
@@ -467,9 +494,16 @@ typedef struct {
 	picoquic_cnx_t  *cnx;
 	uint64_t         stream_id;
 	event_pipe_t     event_pipe;
-	pthread_t        loop_thread;
+	picoquic_network_thread_ctx_t *net_thread;
+	picoquic_packet_loop_param_t  *param;
 	int              running;
 } quic_client_ctx_t;
+
+static void client_wake(quic_client_ctx_t *ctx)
+{
+	if (ctx->net_thread)
+		picoquic_wake_up_network_thread(ctx->net_thread);
+}
 
 /* Client stream callback */
 static int client_stream_callback(picoquic_cnx_t *cnx, uint64_t stream_id,
@@ -525,6 +559,9 @@ static int client_loop_callback(picoquic_quic_t *quic,
 	case picoquic_packet_loop_ready:
 		log_ipc("quic client: packet loop ready");
 		break;
+	case picoquic_packet_loop_wake_up:
+		/* Cross-thread send queued data — just re-enter the loop. */
+		break;
 	default:
 		break;
 	}
@@ -533,20 +570,6 @@ static int client_loop_callback(picoquic_quic_t *quic,
 		return PICOQUIC_NO_ERROR_TERMINATE_PACKET_LOOP;
 
 	return 0;
-}
-
-/* Client background thread */
-static void *client_loop_thread(void *arg)
-{
-	quic_client_ctx_t *ctx = arg;
-
-	socket_ignore_sigpipe();
-
-	picoquic_packet_loop(ctx->quic, 0, AF_INET, 0,
-	    0, 0, client_loop_callback, ctx);
-
-	log_ipc("quic client: packet loop exited");
-	return NULL;
 }
 
 /* --- Client ops --- */
@@ -599,6 +622,9 @@ static int quic_client_connect(facade_transport_t *t, const char *uri)
 		return -1;
 	}
 
+	/* Match server: idle peer link must survive quiet periods (see server). */
+	picoquic_set_default_idle_timeout(ctx->quic, 600000); /* 10 min */
+
 	/* Create connection */
 	struct sockaddr_in addr;
 	memset(&addr, 0, sizeof(addr));
@@ -627,10 +653,24 @@ static int quic_client_connect(facade_transport_t *t, const char *uri)
 		return -1;
 	}
 
-	/* Start packet loop in background thread */
+	/* Threaded loop with wake pipe — same as server (see quic_wake). */
 	ctx->running = 1;
-	if (pthread_create(&ctx->loop_thread, NULL, client_loop_thread, ctx) != 0) {
-		log_error("quic client: pthread_create failed");
+	ctx->param = calloc(1, sizeof(*ctx->param));
+	if (!ctx->param) {
+		picoquic_close(ctx->cnx, 0);
+		picoquic_free(ctx->quic);
+		event_pipe_close(&ctx->event_pipe);
+		free(ctx);
+		return -1;
+	}
+	ctx->param->local_port = 0;
+	ctx->param->local_af = AF_INET;
+	int tret = 0;
+	ctx->net_thread = picoquic_start_network_thread(
+	    ctx->quic, ctx->param, client_loop_callback, ctx, &tret);
+	if (!ctx->net_thread) {
+		log_error("quic client: start_network_thread failed (%d)", tret);
+		free(ctx->param);
 		picoquic_close(ctx->cnx, 0);
 		picoquic_free(ctx->quic);
 		event_pipe_close(&ctx->event_pipe);
@@ -656,6 +696,7 @@ static int quic_client_send(facade_transport_t *t, const void *data, size_t len)
 	int rv = picoquic_add_to_stream(ctx->cnx, ctx->stream_id, data, len, 0);
 	if (rv != 0)
 		return -rv;
+	client_wake(ctx);
 
 	log_ipc("quic client: send len=%zu", len);
 	return 0;
@@ -688,7 +729,11 @@ static void quic_client_destroy(facade_transport_t *t)
 	ctx->running = 0;
 	if (ctx->cnx)
 		picoquic_close(ctx->cnx, 0);
-	pthread_join(ctx->loop_thread, NULL);
+	if (ctx->net_thread) {
+		picoquic_delete_network_thread(ctx->net_thread);
+		ctx->net_thread = NULL;
+	}
+	free(ctx->param);
 	if (ctx->quic)
 		picoquic_free(ctx->quic);
 	event_pipe_close(&ctx->event_pipe);

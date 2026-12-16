@@ -566,7 +566,7 @@ int bind_send_to_surface(facade_bind_t *b, uint16_t surface_id,
                          uint8_t cmd, const char *name,
                          uint8_t val_type, const void *val) {
 	bind_surface_t *s = b ? bind_surface_find(b, surface_id) : NULL;
-	if (!s || !s->face_conn) return FACADE_BIND_ERR_CONN;
+	if (!s) return FACADE_BIND_ERR_CONN;
 
 	uint32_t extra_len = 0;
 	uint8_t *extra = NULL;
@@ -582,8 +582,15 @@ int bind_send_to_surface(facade_bind_t *b, uint16_t surface_id,
 	free(extra);
 	if (!msg) return FACADE_BIND_ERR_NOMEM;
 
+	/* N2 remote face: face_conn NULL → send on bind socket (facaded → peer). */
+	ipc_client_t *dest = s->face_conn ? s->face_conn : b->conn;
+	if (!dest) {
+		free(msg);
+		return FACADE_BIND_ERR_CONN;
+	}
+
 	if (b) pthread_mutex_lock(&b->send_lock);
-	int rc = ipc_client_send(s->face_conn, msg, msg_len);
+	int rc = ipc_client_send(dest, msg, msg_len);
 	if (b) pthread_mutex_unlock(&b->send_lock);
 	free(msg);
 	return rc == 0 ? 0 : FACADE_BIND_ERR_SEND;

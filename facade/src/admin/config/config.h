@@ -27,6 +27,9 @@ typedef struct {
 	char *quic_cert;     /* TLS cert file path */
 	char *quic_key;      /* TLS key file path */
 	char *quic_psk;      /* pre-shared key for auth */
+	/* peers (N2 broker↔broker) — [peers] section */
+	char *peers;         /* comma-separated peer URIs (quic://host:port) */
+	char *share;         /* app names or "*" — sessions allowed to cross */
 } facade_config_t;
 
 facade_config_t *config_load(const char *path);

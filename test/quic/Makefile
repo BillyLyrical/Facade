@@ -27,13 +27,17 @@ LDFLAGS = -L$(COM_DIR) -lipc \
 
 .PHONY: all clean run
 
-all: test_quic
+all: test_quic admin_probe
 
 test_quic: test_quic.c $(COM_DIR)/libipc.a
 	$(CC) $(CFLAGS) -o $@ $< $(LDFLAGS)
+
+admin_probe: admin_probe.c $(COM_DIR)/libipc.a
+	$(CC) $(CFLAGS) -I$(COM_DIR) -o $@ $< -L$(COM_DIR) -lipc \
+	      -L$(NNG_LIB) -lnng -lpthread
 
 run: test_quic
 	./test_quic
 
 clean:
-	rm -f test_quic
+	rm -f test_quic admin_probe

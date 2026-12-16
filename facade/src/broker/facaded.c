@@ -3,6 +3,7 @@
 
 #include "facaded.h"
 #include "internal.h"
+#include "peer.h"
 #include "session/session.h"
 #include "lifecycle/teardown.h"
 #include "admin/admin.h"
@@ -138,6 +139,31 @@ static int handle_crossapp_signal(facaded_t *m, int handle,
 	                               session_id, surface_id, payload, payload_len);
 }
 
+/* App → peer: FACE_VAR / FACE_SIGNAL on bind (remote face, face_conn NULL). */
+static int handle_bind_face_var(facaded_t *m, int handle,
+                                uint16_t session_id, uint8_t surface_id,
+                                const uint8_t *payload, uint16_t payload_len) {
+	facade_session_t *s = session_find_by_handle(m, handle);
+	if (!s) {
+		log_warn("BIND: FACE_VAR from unknown handle %d", handle);
+		return -1;
+	}
+	return peer_forward_app_data(m, s, CMD_FACE_VAR, surface_id,
+	                             payload, payload_len);
+}
+
+static int handle_bind_face_signal(facaded_t *m, int handle,
+                                   uint16_t session_id, uint8_t surface_id,
+                                   const uint8_t *payload, uint16_t payload_len) {
+	facade_session_t *s = session_find_by_handle(m, handle);
+	if (!s) {
+		log_warn("BIND: FACE_SIGNAL from unknown handle %d", handle);
+		return -1;
+	}
+	return peer_forward_app_data(m, s, CMD_FACE_SIGNAL, surface_id,
+	                             payload, payload_len);
+}
+
 /* --- Admin/state command range check --- */
 
 static inline int is_admin_cmd(uint8_t cmd) {
@@ -146,6 +172,30 @@ static inline int is_admin_cmd(uint8_t cmd) {
 
 static inline int is_state_cmd(uint8_t cmd) {
 	return cmd >= CMD_STATE_ACK && cmd <= CMD_STATE_VARS;
+}
+
+/* N3: loopback host in a quic:// URI (peer auth policy for non-open listen). */
+static int quic_uri_is_loopback(const char *uri) {
+	if (!uri) return 0;
+	const char *p = strstr(uri, "://");
+	p = p ? p + 3 : uri;
+	if (*p == '[') { /* [::1] or [::] */
+		const char *e = strchr(p, ']');
+		if (!e) return 0;
+		size_t n = (size_t)(e - p - 1);
+		return (n == 3 && strncmp(p + 1, "::1", 3) == 0);
+	}
+	char host[256];
+	size_t i = 0;
+	while (p[i] && p[i] != ':' && p[i] != '/' && i + 1 < sizeof(host)) {
+		host[i] = p[i];
+		i++;
+	}
+	host[i] = '\0';
+	if (strcmp(host, "localhost") == 0) return 1;
+	if (strcmp(host, "127.0.0.1") == 0) return 1;
+	if (strncmp(host, "127.", 4) == 0) return 1; /* 127.0.0.0/8 */
+	return 0;
 }
 
 /* --- BIND command jump table --- */
@@ -163,6 +213,9 @@ static cmd_handler_t bind_handlers[CMD_COUNT] = {
 	[CMD_CROSSAPP_VAR_GET] = handle_crossapp_var_get,
 	[CMD_CROSSAPP_VAR_SET] = handle_crossapp_var_set,
 	[CMD_CROSSAPP_SIGNAL]  = handle_crossapp_signal,
+	/* Remote face: app sends these on bind when face_conn is NULL */
+	[CMD_FACE_VAR]      = handle_bind_face_var,
+	[CMD_FACE_SIGNAL]   = handle_bind_face_signal,
 };
 
 /* --- FACE command handlers --- */
@@ -247,6 +300,12 @@ facaded_t *facaded_create(const char *bind_uri, const char *face_uri) {
 	facaded_t *m = calloc(1, sizeof(*m));
 	if (!m) return NULL;
 
+	for (int i = 0; i < 8; i++) {
+		m->peer_inbound[i] = -1;
+		m->peer_proxy_fds[i] = -1;
+		m->peer_proxy_sess[i] = 0;
+	}
+
 	m->bind_srv = ipc_server_init(bind_uri, 0);
 	if (!m->bind_srv) {
 		log_error("failed to bind BIND socket: %s", bind_uri);
@@ -290,6 +349,15 @@ int facaded_start(facaded_t *m) {
 	if (m->config && m->config->quic_listen && m->config->quic_listen[0]) {
 		const char *quic_uri = m->config->quic_listen;
 
+		/* N3: non-loopback listen without PSK is an open peer — refuse.
+		 * Loopback without PSK still starts (peer HELLO is denied in peer.c). */
+		if ((!m->config->quic_psk || !m->config->quic_psk[0]) &&
+		    !quic_uri_is_loopback(quic_uri)) {
+			log_error("QUIC: refuse non-loopback listen %s without quic_psk (deny-by-default)",
+			          quic_uri);
+			return -1;
+		}
+
 		/* Set cert/key env vars for quic_transport */
 		if (m->config->quic_cert && m->config->quic_cert[0])
 			setenv("FACADE_QUIC_CERT", m->config->quic_cert, 1);
@@ -315,6 +383,9 @@ int facaded_start(facaded_t *m) {
 		log_info("QUIC listener started on %s", quic_uri);
 	}
 
+	/* N2: dial configured peers (no-op if [peers] empty / no HAVE_QUIC) */
+	peer_connect_all(m);
+
 	log_info("facaded started");
 	return 0;
 }
@@ -327,6 +398,8 @@ void facaded_stop(facaded_t *m) {
 
 void facaded_free(facaded_t *m) {
 	if (!m) return;
+
+	peer_shutdown(m);
 
 	/* Kill all face processes before cleanup */
 	for (uint32_t i = 0; i < m->face_count; i++) {
@@ -426,6 +499,12 @@ int facaded_poll(facaded_t *m, int timeout_ms) {
 			memset(f, 0, sizeof(*f));
 		}
 	}
+
+	/* N2: drain outbound peers + face proxies every tick — including poll
+	 * timeouts. Tricky: early-return on n==0 used to skip this, so a quiet
+	 * bind/face never drained peer CONNECT and HELLO never went out. */
+	peer_poll_out(m);
+	peer_proxy_poll(m);
 
 	if (n == 0) return 0;
 
@@ -536,17 +615,22 @@ int facaded_poll(facaded_t *m, int timeout_ms) {
 				break;
 			case IPC_EVENT_DISCONNECT:
 				log_debug("QUIC: client %d disconnected", evt->client_handle);
-				facaded_handle_face_disconnect(m, evt->client_handle);
+				/* Peer handle ≠ face handle — clear inbound slot only.
+				 * Unauthenticated QUIC was never a face (N3). */
+				if (peer_is_inbound(m, evt->client_handle)) {
+					for (int i = 0; i < 8; i++)
+						if (m->peer_inbound[i] == evt->client_handle)
+							m->peer_inbound[i] = -1;
+					log_warn("PEER: inbound handle %d dropped", evt->client_handle);
+				} else {
+					log_debug("QUIC: unauthenticated handle %d dropped", evt->client_handle);
+				}
 				break;
 			case IPC_EVENT_MSG: {
 				const uint8_t *p = (const uint8_t *)evt->data;
 				uint16_t plen = (uint16_t)evt->len;
 				if (plen < WIRE_HEADER_SIZE) break;
 				int8_t cmd_raw = (int8_t)p[0];
-				uint16_t session_id = unpack_u16(p + 1);
-				uint8_t surface_id = p[3];
-				const uint8_t *payload = p + WIRE_HEADER_SIZE;
-				uint16_t payload_len = plen - WIRE_HEADER_SIZE;
 
 				if (cmd_raw < 0) {
 					log_warn("QUIC: expanded header not yet implemented (cmd=%d)", cmd_raw);
@@ -554,14 +638,22 @@ int facaded_poll(facaded_t *m, int timeout_ms) {
 				}
 
 				uint8_t cmd = (uint8_t)cmd_raw;
-				if (cmd >= CMD_COUNT || !face_handlers[cmd]) {
-					log_warn("QUIC: unknown cmd %d", cmd_raw);
+
+				/* N3: QUIC is broker↔broker only. Clients (app/face/ctl)
+				 * stay on UDS — no face_handlers fallthrough. Wrong PSK
+				 * leaves the handle out of peer_inbound, so later frames
+				 * are dropped here (also: local TAKE never inherited). */
+				if (cmd == CMD_HELLO) {
+					peer_handle_hello(m, evt->client_handle,
+					    p + WIRE_HEADER_SIZE, plen - WIRE_HEADER_SIZE);
 					break;
 				}
-
-				face_handlers[cmd](m, evt->client_handle,
-				                   session_id, surface_id,
-				                   payload, payload_len);
+				if (peer_is_inbound(m, evt->client_handle)) {
+					peer_handle_frame(m, evt->client_handle, p, plen);
+					break;
+				}
+				log_warn("QUIC: drop cmd=0x%02x from unauthenticated handle %d",
+				         cmd, evt->client_handle);
 			}
 			}
 			ipc_event_free(evt);

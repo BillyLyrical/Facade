@@ -102,6 +102,10 @@ struct facade_surface {
 #define FACADE_SURFACE_MAX_OBSERVERS 8
 	int             observer_handles[FACADE_SURFACE_MAX_OBSERVERS];
 	uint8_t         observer_count;
+
+	/* N2: raw NEW_SURFACE frame from peer, delivered on local FACE_HELLO */
+	uint8_t        *peer_tree;
+	uint32_t        peer_tree_len;
 };
 
 #define CROSSAPP_MAX_VARS 32
@@ -142,6 +146,13 @@ struct facade_session {
 	/* Cross-app: vars this session accepts from other apps */
 	crossapp_var_t  accepted[CROSSAPP_MAX_VARS];
 	uint32_t        accepted_count;
+
+	/* N2 peer bridge (see peer.h / network.md) */
+	int             peer_role;      /* 0=local, 1=app-local+face-remote, 2=app-remote+face-local */
+	int             peer_idx;       /* outbound peer index when role=1 */
+	int             peer_handle;    /* inbound quic handle when role=2 */
+	uint32_t        peer_remote_id; /* peer's session id for wire headers */
+	int             proxy_handle;   /* role=2: local face app-channel client (-1 none) */
 };
 
 /* --- FACE process --- */
@@ -169,6 +180,13 @@ struct facade_broker {
 
 	/* QUIC transport (optional) */
 	facade_transport_t *quic_srv;   /* QUIC server transport, NULL if not configured */
+
+	/* N2 peer links (peer.c) — fixed array, FACADE_MAX_PEERS */
+	void           *peers;          /* facade_peer_t[] — opaque here to avoid peer.h cycle */
+	int             peer_count;
+	int             peer_inbound[8]; /* authed quic server handles; -1 free */
+	int             peer_proxy_fds[8]; /* role=2 face app-channel clients */
+	int             peer_proxy_sess[8]; /* session id per proxy slot */
 
 	facade_store_t *store;
 	facade_config_t *config;

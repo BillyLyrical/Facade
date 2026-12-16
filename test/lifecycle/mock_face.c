@@ -4,6 +4,8 @@
  *   MOCK_PROMPT=ok|force     answer for Reopen Prompt (default ok)
  *   MOCK_USER_CLOSE_MS=N     if >0, send facade_face_close after tree ready
  *   MOCK_PID=path            write getpid() for crash tests
+ *   MOCK_PEER_ECHO=1         after FACE_READY, send greet signal + ack var
+ *                            (N2 peer round-trip; default off)
  *
  * Tricky: facaded posix_spawns this process, so it inherits facaded's
  * environ — not the test's setenv(). Per-scenario knobs go in MOCK_ENV
@@ -24,9 +26,11 @@
 static facade_face_conn_t *g_face;
 static volatile int g_running = 1;
 static uint16_t g_sid;
+static uint16_t g_surf;
 static int g_hidden;
 static int g_prompt_seen;
 static int g_hide_seen;
+static int g_echo_pending;
 
 static void sighandler(int sig) {
 	(void)sig;
@@ -69,6 +73,20 @@ static void on_done(uint16_t sid, uint16_t surf, void *ud) {
 	g_sid = sid;
 	log_info("mock_face: DONE sid=%u surf=%u — FACE_READY", sid, surf);
 	facade_face_ready(g_face, sid, surf);
+
+	/* N2 peer round-trip: after ready, push a signal (and optional var)
+	 * back toward the remote app. MUST wait until the poll loop has
+	 * drained at least once — peer_proxy connects at FACE_HELLO but the
+	 * face's app_srv only accepts it in drain_data; send_to_apps is a
+	 * no-op while app_count==0. Deferred via g_echo_pending. Default
+	 * off so lifecycle stays put. */
+	const char *echo = getenv("MOCK_PEER_ECHO");
+	if (echo && echo[0] == '1') {
+		g_sid = sid;
+		g_surf = surf;
+		g_echo_pending = 1;
+		log_info("mock_face: PEER_ECHO queued signal='greet' + var='ack'");
+	}
 
 	const char *ms = getenv("MOCK_USER_CLOSE_MS");
 	if (ms && atoi(ms) > 0) {
@@ -128,6 +146,27 @@ static void on_log(int level, const char *msg, void *ud) {
 	        (level >= 0 && level <= 3) ? lv[level] : "?", msg);
 }
 
+/* VAR_SET from app (local or peer-proxied). Fires only when a binding
+ * for the var name exists — bindings come from the delivered tree. */
+static void on_var(uint16_t sid, uint16_t surf, uint32_t node, int32_t prop,
+                   uint8_t type, const void *val, uint16_t val_len, void *ud) {
+	(void)ud;
+	char buf[64];
+	snprintf(buf, sizeof(buf), "%.*s", (int)val_len, val ? (const char *)val : "");
+	log_info("mock_face: VAR s%u/%u node=%u prop=%d type=%u val='%s'",
+	         sid, surf, node, prop, type, buf);
+}
+
+/* SIGNAL_SEND from app — no binding required. */
+static void on_signal(uint16_t sid, uint16_t surf, const char *name,
+                      uint8_t type, const void *val, uint16_t val_len, void *ud) {
+	(void)ud;
+	char buf[64];
+	snprintf(buf, sizeof(buf), "%.*s", (int)val_len, val ? (const char *)val : "");
+	log_info("mock_face: SIGNAL s%u/%u name='%s' type=%u val='%s'",
+	         sid, surf, name ? name : "?", type, buf);
+}
+
 int main(int argc, char **argv) {
 	load_mock_env();
 
@@ -169,6 +208,8 @@ int main(int argc, char **argv) {
 	facade_face_on_close(g_face, on_close, NULL);
 	facade_face_on_close_ack(g_face, on_close_ack, NULL);
 	facade_face_on_prompt_reopen(g_face, on_prompt_reopen, NULL);
+	facade_face_on_var(g_face, on_var, NULL);
+	facade_face_on_signal(g_face, on_signal, NULL);
 	facade_face_set_log(g_face, on_log, NULL);
 
 	char listen[128];
@@ -182,12 +223,27 @@ int main(int argc, char **argv) {
 	}
 
 	while (g_running) {
-		struct pollfd p = { facade_face_fd(g_face), POLLIN, 0 };
-		if (poll(&p, 1, 100) > 0) {
-			if (facade_face_drain(g_face) < 0) {
-				log_warn("mock_face: drain error");
-				break;
+		/* facade_face_poll watches facaded + app_srv. A raw poll on
+		 * facade_face_fd alone misses peer_proxy CONNECT — send_to_apps
+		 * then sees app_count==0 and the echo is lost. */
+		int n = facade_face_poll(g_face, 100);
+		if (n < 0 && n != FACADE_FACE_ERR_REENTRANT) {
+			log_warn("mock_face: poll error %d", n);
+			break;
+		}
+		/* Echo after the proxy is accepted as an app. nng dial is async —
+		 * retry a few times rather than fire once into app_count==0. */
+		if (g_echo_pending) {
+			int rs = -1, rv = -1;
+			for (int t = 0; t < 20 && (rs != 0 || rv != 0); t++) {
+				facade_face_drain(g_face);
+				rs = facade_face_send_signal_string(g_face, g_sid, g_surf, "greet", "peer-echo");
+				rv = facade_face_send_var_string(g_face, g_sid, g_surf, "ack", "ready");
+				if (rs != 0 || rv != 0)
+					poll(NULL, 0, 20);
 			}
+			g_echo_pending = 0;
+			log_info("mock_face: PEER_ECHO sent greet rc=%d ack rc=%d", rs, rv);
 		}
 	}
 

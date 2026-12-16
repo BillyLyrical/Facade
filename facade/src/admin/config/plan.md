@@ -20,6 +20,8 @@ Provides `facade_config_t` with defaults derived from `FACADE_HOME`.
 | `[auth]` | `login`, `password` | Authentication credentials |
 | `[prefs]` | `admin` | Comma-separated list of logic names allowed admin access |
 | `[face]` | `default`, `font`, `font_size`, + any key=value | Face defaults and facade-kv stylesheet |
+| `[transport]` | `quic_listen`, `quic_cert`, `quic_key`, `quic_psk` | QUIC peer listen + demo PSK |
+| `[peers]` | `peer` (repeatable), `share` | Broker↔broker dial URIs; apps/`*` allowed to cross |
 
 ## Defaults
 
