@@ -7,7 +7,7 @@
 > Builds on: session face stickiness, capture path, admin allowlist, face SM
 > Sibling: `facade_acme.md` (LLM-built UIs — different seat)
 > Enables: headless GUI tests, LLM app driving, later a11y tree dumps, multi-viewer
-> Related: `quic.md`, `../todo/proxy.md`, `../todo/dexterity.md` (remote / multi-peer)
+> Related: `network.md`, `../todo/dexterity.md` (remote / multi-peer)
 
 ## The idea
 
@@ -47,7 +47,7 @@ app (countdown) ──tree──► facade-ctl (face) ◄── CLI ── LLM /
 
 **Rationale:** universal inject (old “option A”) is xdotool with extra
 steps and no auth. Face sockets today have no peer-cred; until remote
-auth lands (`proxy.md`, `transports.md`), ctl must not be a global write
+auth lands (`../doc/network.md`), ctl must not be a global write
 key. Admin stays a flag, never the default identity. **Take/release go
 through the face attach API** (same trust as being spawned as a face),
 not bind `CMD_SWITCH_FACE`.
@@ -290,7 +290,7 @@ second lifecycle.
 v0.9 is **local only** (`unix://` to facaded). Same wire protocol as
 any peer — later `--connect quic://…` is a URI change, not a rewrite.
 faceded remains the routing/auth daemon for peers; ctl is a normal peer,
-not a special daemon. QUIC is desired but parked (`../todo/proxy.md`).
+not a special daemon. Peer QUIC is specified in `network.md` (broker↔broker; not yet built).
 
 ## v0.9 scope (C, libfacade-face + control channel)
 
@@ -370,5 +370,5 @@ Also verified live: concurrent second `take` → `busy`; same-process double
 
 **Future (not v0.9):** keep the visible window as **observer** while ctl  
 holds a **write-only** wheel — same role split as multi-viewer / remote  
-agent drive (`quic.md`, `../todo/proxy.md`, `../todo/dexterity.md`).  
+agent drive (`network.md`, `../todo/dexterity.md`).  
 OBSERVE multi-viewer is implemented (tree fan-out); var fan-out still open.

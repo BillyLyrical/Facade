@@ -2,7 +2,7 @@
 
 > Status: Proposal
 > Date: 2026-07-13
-> Related: `session_model.md`, `browsing.md`, `transports.md`
+> Related: `session_model.md`, `browsing.md`, `../doc/network.md`
 
 ## The problem
 

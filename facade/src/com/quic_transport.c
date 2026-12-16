@@ -119,6 +119,9 @@ static void handle_map_set_stream(quic_handle_map_t *map, picoquic_cnx_t *cnx,
 
 /* --- Self-pipe event helpers --- */
 
+/* Self-pipe carries an ipc_event_t* (same protocol as ipc_server/ipc_client).
+ * Tricky: writing the struct by value made readers treat type/handle bytes as
+ * a pointer (crash 0x100000001). Ownership transfers to the reader. */
 static void event_write(event_pipe_t *ep, ipc_event_type_t type, int handle,
     const void *data, size_t len)
 {
@@ -130,8 +133,7 @@ static void event_write(event_pipe_t *ep, ipc_event_type_t type, int handle,
 	evt->len           = len;
 	if (data && len > 0)
 		memcpy(evt->data, data, len);
-	event_pipe_write(ep, evt, sizeof(*evt));
-	free(evt);
+	event_pipe_write(ep, &evt, sizeof(evt));
 }
 
 /* --- Server context --- */

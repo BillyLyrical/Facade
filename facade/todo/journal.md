@@ -3,7 +3,7 @@
 > Status: **Design draft for community discussion** (not implemented)  
 > Date: 2026-12-15  
 > Related: `../PLAN.md` Phase 4 (app journal, opt-in), `facade/doc/facade_acme.md`, `facade/doc/facade_ctl.md`, `sniffing.md`, `state_change.md`  
-> Sibling pattern: `multihost.md` (proposal → phases → open questions)
+> Sibling pattern: `../doc/network.md` (spec → build plan → open questions)
 
 ## Why this exists
 
@@ -56,7 +56,7 @@ facade-acme and facade-ctl sessions should leave a trail an agent can `grep` aft
 ### Non-goals (this proposal)
 
 - Full-system VNC-style pixel recording  
-- Multi-user co-drive audit product (see `multihost.md`)  
+- Multi-user co-drive audit product (see `../doc/network.md` auth non-claims)  
 - Replacing `facade_log` / journald for ops  
 - Broker-side var payload mirroring into daemon logs (privacy)
 
@@ -115,7 +115,7 @@ Recording is a **side effect on a seat’s choke points**. Three seats see diffe
 | **Misses** | App-side values the broker never inspects (it routes, it doesn’t own widget state); face-internal apply |
 | **Pros** | **Authoritative lifecycle and multi-app timeline**; one place for “what did the desktop do”; security-relevant attach/QUIC events; correlation spine (`session`, `face_type`, reasons) |
 | **Cons** | Hottest path — journaling every var payload here is a privacy + perf trap (PLAN already: never mirror var payloads to broker logs by default); tempting to dump wire bytes → complects routing with forensics; single global file needs careful multi-writer design |
-| **Best for** | G1 lifecycle bugs, multi-app story, security review (`multihost.md`), join key for app+face journals |
+| **Best for** | G1 lifecycle bugs, multi-app story, security review (`../doc/network.md`), join key for app+face journals |
 
 **Verdict:** **Broker records lifecycle / topology, not payload streams — by default.** Optional later: broker `session_trace` for replace/take/attach with **no var values**.
 
@@ -312,7 +312,7 @@ Open: advisor as `polyglot` subcommand, acme `{"cmd":"advise"}`, or separate `fa
 - Broker meta (v1): lifecycle only — **no payload dump**.  
 - QUIC/remote: journal is still **local to the machine that runs the seat**; do not ship journals over the wire in v0.  
 - Advisor must not become a covert exfil path — default read-local.  
-- Related: `multihost.md` (auth), `sniffing.md` (wire observation — different tool, do not merge).
+- Related: `../doc/network.md` (auth), `sniffing.md` (wire observation — different tool, do not merge).
 
 ---
 
@@ -335,7 +335,7 @@ Open: advisor as `polyglot` subcommand, acme `{"cmd":"advise"}`, or separate `fa
 |-------|------|---------|
 | **v0** | Bind journal: env + acme `record`, JSONL, both directions, `meta`/`ready`/`closed`/disconnect | PLAN Phase 4 |
 | **v0.1** | Playback reader (replay app inputs or dump timeline); greppable demo evidence | v0 |
-| **v1** | Broker **meta** (attach/replace/face_type/session) — no payloads; join key | v0 + `multihost` demo needs |
+| **v1** | Broker **meta** (attach/replace/face_type/session) — no payloads; join key | v0 + `../doc/network.md` demo needs |
 | **v2** | Face seat journal (`role:face`, apply/gesture) | demand for visual playback |
 | **v2+** | Merge tool; advisor readers; optional live tail | stable schema `v:1` |
 

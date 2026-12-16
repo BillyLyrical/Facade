@@ -10,13 +10,13 @@
 
 ---
 
-## Phase 0 — Ship hygiene — **partial**
+## Phase 0 — Ship hygiene — **partial** (clean tree; demo ref pending decision)
 
 - [x] Pending set committed through multi-host QUIC proposal (`509b45f`); HANDOFF-era docs and ctl/acme landed in-tree.
 - [x] `facade/todo/Go_Flavored_Concurrency_in_C.html` **removed** (external prior art only; staged delete).
-- [ ] Intentional WIP still open: `README.md` rewrite.
-- [ ] Decide push / tag / demo branch; keep a clean tree as baseline.
-- **Done when:** `git status` clean (or only intentional WIP); demo ref identified. — **not yet**
+- [x] Intentional WIP settled: `README.md` rewrite committed (`44b0ed6`); working tree **clean**.
+- [ ] Decide push / tag / demo branch; keep a clean tree as baseline. — **awaiting user pick** (push to `psycho` / `github`; tag e.g. `demo-pre`; branch e.g. `demo/remote`)
+- **Done when:** `git status` clean (or only intentional WIP); demo ref identified. — **clean ✓; demo ref not yet**
 
 ## Phase 1 — Plan the demo — **partial**
 
@@ -30,7 +30,7 @@
 
 ## Phase 2 — Remote demo spine — **open** (transport in tree; demo not run)
 
-- [x] QUIC transport in tree: `proxy.md` phases 1–4, `com/quic_transport.c`, broker `--quic-*` / `HAVE_QUIC`, FACE_HELLO PSK. Proposal: `facade/todo/multihost.md` (Phase 0 = demo spine, still unchecked there).
+- [x] QUIC transport in tree: `com/quic_transport.c`, broker `--quic-*` / `HAVE_QUIC` (not yet linked into facaded), FACE_HELLO PSK check. **Spec + build plan:** `facade/doc/network.md` (one broker per user@host; clients local-only; remote = broker↔broker over QUIC/SSH; picoquic → HAVE_QUIC → peer link → PSK/deny → two-ns/host; SSH beat; committee owns final auth).
 - [ ] App on A, face on B over LAN direct QUIC only; same wire as local.
 - [ ] facade-ctl across the wire: `sessions` / `take` / `set` / `signal` / `release`.
 - [ ] facade-acme across the wire: `load` / `reload` / drive vars + signals.
@@ -77,7 +77,7 @@
 | Identity | **Done:** `tools/facade-identity` C CLI; same hash as in-code (`identity_hash.h`); SHA-256 → 8 hex (`c67cb60`). |
 | i18n | **Done (exercise):** translate path end-to-end through Phase 7 stylesheet hot-reload + Layer 4 DB overrides (`056ce9d`…`5d494f9`); packs/docs in `doc/i18n.md`. |
 | Install | **Partial:** `tools/update.sh` / setup in tree; not re-verified from a **clean** machine this cycle. |
-| Docs | **Partial:** **done this cycle:** `facade/doc/debug_logs.md` (logging regime + journal distinction); journal design `todo/journal.md`. **Still open:** `actual_command_flow` still says `CMD_COUNT = 0x72` (code is **0x73**) and still mentions `on_last_surface` in places; `serendipities/masqued.md` not renamed → `facaded.md`; `doc/quic.md` still beside `todo/proxy.md`; `writing_states.md` not merged/refreshed; `capture.md` status; general stale-link tidy. `ai_intro` / `writing_apps` `facaded/`→`broker/` path pass still wanted; `install.md` Logging section can link `debug_logs.md`. |
+| Docs | **Partial:** **done this cycle:** `facade/doc/debug_logs.md` (logging regime + journal distinction); journal design `todo/journal.md`; **`facade/doc/network.md`** consolidates quic/multihost/proxy/ssh/transports (sources deleted). **Still open:** `actual_command_flow` still says `CMD_COUNT = 0x72` (code is **0x73**) and still mentions `on_last_surface` in places; `serendipities/masqued.md` not renamed → `facaded.md`; `writing_states.md` not merged/refreshed; `capture.md` status; general stale-link tidy. `ai_intro` / `writing_apps` `facaded/`→`broker/` path pass still wanted; `install.md` Logging section can link `debug_logs.md`. |
 
 **Done when:** each row has a pass/fail note in the demo checklist. — **identity + i18n + bind ready API pass; rest open**
 
@@ -86,10 +86,10 @@
 Checklist (write findings; fix what blocks demo, file the rest):
 
 - [ ] Face attach: local UDS, **no peer-cred** — any local client can TAKE; **must not** be the remote trust model.
-- [ ] QUIC: PSK + deny-by-default allowlist; no bind admin / no ctl `--admin` default path. (`multihost.md` records intent; “not fully demoed over QUIC.”)
+- [ ] Peer/QUIC: PSK + deny-by-default allowlist; no bind admin / no ctl `--admin` default path. (`facade/doc/network.md` Auth section; “not fully demoed over QUIC.”)
 - [ ] Attach/replace/disconnect races; identity hash change; anything opened this cycle.
 - [ ] Short security notes + blockers fixed or explicitly accepted for demo.
-- **Reference:** `facade/todo/multihost.md` (phases 0–1 = demo spine + fail-closed remote admin/ctl).
+- **Reference:** `facade/doc/network.md` (topology + auth scaffold + build plan N0–N7).
 
 ## Phase 7 — Demo packaging — **open**
 
@@ -142,7 +142,7 @@ Phases 5–6 can interleave once Phase 2 is stable; do not block remote on ident
 - facade-ctl + facade-acme + face attach API in tree; advice docs present.
 - lifecycle **20/20** (re-run at gate).
 - i18n end-to-end + stylesheet hot-reload + Layer 4; `facade-identity` C CLI.
-- QUIC transport code present; multi-host auth **proposal** written (`todo/multihost.md`).
+- QUIC transport code present; multi-host **spec + build plan** in `facade/doc/network.md` (broker↔broker topology; auth scaffold + committee open questions).
 - Logging documented: **`facade/doc/debug_logs.md`**; journal design: **`facade/todo/journal.md`** (neither replaces the other).
 
 ## Non-goals (this plan)

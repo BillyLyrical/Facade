@@ -1,12 +1,12 @@
 # Next — Dev Plan
 
 > Updated 2026-07-13
-> Integrates: `session_model.md`, `proxy.md`, `browsing.md`, `threadsafe.md`
+> Integrates: `session_model.md`, `../doc/network.md`, `browsing.md`, `threadsafe.md`
 
 ## What's done
 
-- QUIC transport (picoquic, transport abstraction) — `proxy.md` Phases 1–2
-- PSK auth — `proxy.md` Phase 3
+- QUIC transport (picoquic, transport abstraction) — `../doc/network.md` (broker peers)
+- PSK auth — `../doc/network.md` (peer scaffold)
 - Hot reload (var cache, MSG_RECONNECT, face swap) — `session_model.md` per-surface
 - Crash recovery (FACE_DISCONNECT → auto-restart) — `session_model.md` per-surface
 - Groucho "Switch Face" button
@@ -197,7 +197,7 @@ connection continues over wired. Same for WiFi → mobile hotspot.
 **Goal:** `ssh://user@host:port/service` works. Faces tunnel through
 SSH to reach remote facaded instances. No QUIC needed — SSH handles
 encryption, auth, and firewall traversal. Works through corporate
-firewalls, bastion hosts, containers. See `ssh.md`.
+firewalls, bastion hosts, containers. See `../doc/network.md` (SSH).
 
 **Files:**
 
@@ -273,7 +273,7 @@ These can be done any time:
 
 ## Future transport candidates
 
-See `transports.md` for the full decision framework.
+See `../doc/network.md` for the full decision framework.
 
 - [ ] WebSocket (`ws://`, `wss://`) — NNG has it, works through HTTP proxies, browser faces
 - [ ] VSOCK (`vsock://`) — VM ↔ host, standard socket API, no network stack
@@ -296,7 +296,7 @@ Phase 11: Production security            ← mTLS, audit logging
 
 Phases 1–4 are the internal architecture (session_model.md).
 Phase 5–7 are the user-facing layer (browsing.md).
-Phase 8 is QUIC-native (proxy.md, no application-level changes).
-Phase 9 is SSH (ssh.md).
-Phase 10–11 are transport hardening (proxy.md).
+Phase 8 is QUIC-native (`../doc/network.md`, no application-level changes).
+Phase 9 is SSH (`../doc/network.md`).
+Phase 10–11 are transport hardening (`../doc/network.md`).
 Thread safety is part of Phase 4 (threadsafe.md).
