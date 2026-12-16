@@ -5,6 +5,14 @@
 #
 # Deploys: ~/bin/*, ~/.facade/lib/*, tools/setup.sh
 # Preserves: remote config, db, i18n, blueprints
+#
+# Peer / multi-host demo (N6 note):
+#   After deploy, set [transport] quic_* + [peers] on BOTH hosts
+#   (see facade/doc/demo_peer.md and facade/doc/config.md).
+#   Planned: tools/demo_remote.sh — wrap test/quic/test_net.sh with
+#   PEER=quic://<host>:4433 N4_REMOTE=1 against a deploy target.
+#   Not implemented yet; use the recipe above until then.
+#   SSH as peer transport: deferred to committee (facade/doc/network.md N5).
 
 set -e
 
@@ -18,6 +26,8 @@ if [ -z "$1" ]; then
 	echo "    runtime nng libs are shipped in facade/lib — no separate build needed"
 	echo ""
 	echo "if --dev, also syncs the repo so the remote can rebuild."
+	echo ""
+	echo "peer demo after deploy: facade/doc/demo_peer.md"
 	exit 1
 fi
 
