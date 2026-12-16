@@ -132,6 +132,44 @@ The `[face]` config settings are bundled into the NEW_SURFACE message as a facad
 
 The stylesheet arrives before the widget tree, so faces can apply styles during initial parsing. For faces that support hot-reload (like GTK), facaded can also send MSG_CONFIG at runtime to change stylesheets on the fly.
 
+### `[transport]` (QUIC peer link)
+
+Opt-in broker↔broker QUIC. Clients (apps/faces/ctl) never use these URIs.
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `quic_listen` | URI | (none) | Accept inbound peer brokers. **Non-loopback host requires `quic_psk`** or facaded refuses to start (deny-by-default). |
+| `quic_cert` | path | (none) | TLS cert PEM for the QUIC listener |
+| `quic_key` | path | (none) | TLS key PEM for the QUIC listener |
+| `quic_psk` | string | (empty) | Shared secret on peer HELLO. Empty → inbound HELLO rejected and outbound `[peers]` dial refused. **Required for any non-loopback `quic_listen`.** |
+
+Demo certs: `FACADE_HOME=… tools/quic_certs.sh` → `$FACADE_HOME/certs/` (self-signed; not production). One-pager: [`demo_peer.md`](demo_peer.md). Full topology/auth: [`network.md`](network.md).
+
+**Example (listen side):**
+```ini
+[transport]
+quic_listen = quic://192.168.1.11:4433
+quic_cert = /home/user/.facade/certs/cert.pem
+quic_key = /home/user/.facade/certs/key.pem
+quic_psk = change-me-demo-psk
+```
+
+### `[peers]` (outbound / share policy)
+
+| Key | Type | Default | Description |
+|-----|------|---------|-------------|
+| `peer` | URI (repeatable) | (none) | Broker dial targets, e.g. `quic://host-b:4433`. Comma-joined when repeated. No discovery — config only. |
+| `share` | list | (empty = **deny all**) | App names allowed to cross (`hello` or `*`). Empty on the **app side** → session stays local. Empty on the **listen side** → inbound `NEW_SURFACE` rejected. |
+
+**Example (dial side):**
+```ini
+[peers]
+peer = quic://192.168.1.11:4433
+share = hello
+```
+
+Admin allowlist stays in `[prefs] admin` (empty = deny all admin). Peer sessions are never admin.
+
 ## Full Example Config
 
 ```ini
@@ -152,6 +190,16 @@ admin = chieftan
 [face]
 font = /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
 font_size = 14
+
+# Peer link (optional — see demo_peer.md / network.md)
+# [transport]
+# quic_listen = quic://192.168.1.11:4433
+# quic_cert = /home/user/.facade/certs/cert.pem
+# quic_key = /home/user/.facade/certs/key.pem
+# quic_psk = change-me-demo-psk
+# [peers]
+# peer = quic://other-host:4433
+# share = hello
 ```
 
 ## Development Config
@@ -177,13 +225,16 @@ font_size = 14
 
 ## URI Format
 
-Socket URIs use the `unix://` scheme:
+Socket URIs use the `unix://` scheme for local IPC:
 
 ```
 unix:///path/to/socket.sock
 ```
 
 The IPC layer strips `unix://` before passing to NNG (which prepends `ipc://` internally).
+
+Peer QUIC URIs use `quic://host:port` (see `[transport]` / `[peers]` above).  
+`tcp://` and `ssh://` are **not** implemented as peer schemes today (see [`network.md`](network.md)).
 
 ## Environment Variables
 

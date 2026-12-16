@@ -3,7 +3,7 @@
 > Status: **Spec + build plan** (demo spine). Auth *product* identity = **dev committee later**.  
 > Date: 2026-12-16 (consolidated)  
 > Supersedes (deleted, in git history): `doc/quic.md` · `todo/multihost.md` · `todo/network.md` · `todo/proxy.md` · `todo/ssh.md` · `todo/transports.md`  
-> Related: [`dexterity.md`](../todo/dexterity.md) (NAT relay — **out of scope**) · [`scale.md`](../todo/scale.md) (future broker mesh) · [`browsing.md`](../todo/browsing.md) (`face://`) · [`session_model.md`](../todo/session_model.md) · [`../PLAN.md`](../PLAN.md) Phase 2 / 6 / 7 · [`ipc_flow.md`](ipc_flow.md) · [`config.md`](config.md) · [`../src/com/plan.md`](../src/com/plan.md)
+> Related: [`demo_peer.md`](demo_peer.md) (one-pager) · [`dexterity.md`](../todo/dexterity.md) (NAT relay — **out of scope**) · [`scale.md`](../todo/scale.md) (future broker mesh) · [`browsing.md`](../todo/browsing.md) (`face://`) · [`session_model.md`](../todo/session_model.md) · [`../PLAN.md`](../PLAN.md) Phase 2 / 6 / 7 · [`ipc_flow.md`](ipc_flow.md) · [`config.md`](config.md) · [`../src/com/plan.md`](../src/com/plan.md)
 
 ---
 
@@ -553,6 +553,8 @@ N5 was ordered as “parallel; can be the network proof.” **N4 became the netw
 - `tools/demo_remote.sh` note in `deploy.sh`.
 - **Do not** edit `facade/spec/**`.
 
+**Done when:** non-claims in demo doc; config/install updated. **Green 2026-12-17** — [`demo_peer.md`](demo_peer.md) one-pager; `config.md` `[transport]`/`[peers]`; `install.md` peer/QUIC section; `deploy.sh` + `tools/about.md` note for planned `demo_remote.sh`.
+
 ### N7 — PLAN tick
 
 - Phase 2: two-ns/two-host peer golden path green.
@@ -597,13 +599,15 @@ N5 was ordered as “parallel; can be the network proof.” **N4 became the netw
 - [x] N3: wrong PSK fails; share/deny + remote admin deny by default (`test/quic/test_auth.sh` ALL PASS; lifecycle 20/20)
 - [x] N4: LAN-peer golden path green without netns/root (`test/quic/test_net.sh` ALL PASS on `192.168.1.11`); two-host **deferred — no second host**
 - [x] N5: SSH **not built** — deferral + committee decision brief (options S0–S5) recorded under N5; QUIC LAN remains the network proof
-- [ ] N6: non-claims in demo doc; config/install updated
+- [x] N6: non-claims in demo doc (`demo_peer.md`); config/install updated; `deploy.sh` notes planned `demo_remote.sh`
 - [ ] N7: PLAN Phase 2/6 notes updated; lifecycle still 20/20
 - [ ] Final peer identity **not** invented here — open questions handed to committee
 
 ---
 
 ## Changelog
+
+- **2026-12-17 (N6):** Docs/tooling. **New [`demo_peer.md`](demo_peer.md)** — peer demo one-pager (topology, ports, minimal A/B config, deny-by-default rules, how to run `test_net.sh`, **non-claims**). **`config.md`:** `[transport]` (`quic_listen`/`quic_cert`/`quic_key`/`quic_psk`) + `[peers]` (`peer`, `share`) tables, `quic://` URI note, full example. **`install.md`:** Peer/QUIC section (certs via `tools/quic_certs.sh`, config pointers, logs → `debug_logs.md` only) + post-deploy peer note. **`tools/deploy.sh` + `tools/about.md`:** header/usage note for planned `tools/demo_remote.sh` (`PEER=` + `N4_REMOTE=1` against `test_net.sh`) — script **not written** yet. No `facade/spec/**` edits.
 
 - **2026-12-17 (N5):** **SSH not built** — deferred to **Facade Central Committee** (operator will not pick transport/auth policy alone). Replaced N5 build-plan bullets with a **decision brief**: why deferred (no second host; no unattended localhost `ssh -L` without touching `authorized_keys`; N4 already proves QUIC LAN); what SSH would carrier (loopback `quic://` behind `ssh -L`, same peer wire); **options S0–S5** stay-QUIC / docs-only / localhost script / two-host beat / `ssh://` client / tunnel-as-identity; risks (overclaim, carrier≠auth, scope); decision questions for the committee. Pointer added atop the existing SSH section. **N5 done-when: deferral recorded.** No `ssh://` code, no test script, no SSH config changes.
 - **2026-12-17 (N4):** LAN-peer golden path green **without netns/root** (revised: no `CAP_NET_ADMIN` assumed). **`test/quic/test_net.sh` ALL PASS** — two homes, QUIC `quic_listen`/`peer` on **`192.168.1.11`** (enp5s0) + PSK; share→peer, remote session, tree, var/signal, `uri=peer://`; `facade-ctl sessions` on A and B; **take/set/signal/release on B** (face host). **Two-host: deferred — no second host** (`PEER=` + `N4_REMOTE=1` ready when a `deploy.sh` target exists). **Limitation recorded:** `take` on A for `peer://` (role=1) → tree timeout — sessions-only on A, not inventing ctl-over-QUIC; acme not applicable (hello + self-signed QUIC). **Bug fixed:** `peer_proxy_connect` kept the old face proxy after take/replace — new face never saw `app_count>0` (`set`/`signal` “app not connected”); now drops and reconnects on every role=2 FACE_HELLO. Regressions: `test_peer.sh` ALL PASS; `test_auth.sh` ALL PASS; lifecycle **20/20**.

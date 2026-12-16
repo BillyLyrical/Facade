@@ -118,6 +118,23 @@ font_size = 14
 
 Full reference: `facade/doc/config.md`
 
+## Peer / QUIC (multi-host, optional)
+
+Local UDS is the default. To accept or dial **broker↔broker** QUIC peers:
+
+1. **Certs (demo self-signed only):**
+   ```bash
+   FACADE_HOME=~/.facade tools/quic_certs.sh
+   # → ~/.facade/certs/{cert,key}.pem
+   ```
+2. **Config** — add `[transport]` + `[peers]` (see [`config.md`](config.md) and the one-pager [`demo_peer.md`](demo_peer.md)).
+   - Non-loopback `quic_listen` **requires** `quic_psk` (facaded refuses to start otherwise).
+   - `share` empty = nothing crosses (deny-by-default).
+3. **Logs** — peer HELLO / share lines live in `~/.facade/log/facaded.log`; how to read them: [`debug_logs.md`](debug_logs.md).
+
+Scripted check on one machine: `./test/quic/test_net.sh` (LAN IP) or `./test/quic/test_peer.sh` (loopback).  
+Remote deploy: `tools/deploy.sh user@host` then apply peer config on **both** hosts (see deploy.sh header + `demo_peer.md`).
+
 ## Face registry
 
 Installed **renderers** (faces) live in the SQLite `faces` table — not on a
@@ -211,6 +228,8 @@ scp ~/.facade/lib/libfacade-*.so user@remote:~/.facade/lib/
 ssh user@remote tools/setup.sh
 ssh user@remote tools/update.sh
 ```
+
+**After deploy (peer demo):** configure `[transport]` + `[peers]` on each host (different IPs, shared `quic_psk`). One-pager: [`demo_peer.md`](demo_peer.md). A future `tools/demo_remote.sh` may wrap `test/quic/test_net.sh` against a `PEER=` target — not implemented yet; see header of `tools/deploy.sh`.
 
 ## Systemd
 

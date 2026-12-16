@@ -139,6 +139,11 @@ tools/deploy.sh user@host --dev    # also sync repo for remote builds
 
 Requires: ssh key access, gcc/make/sqlite3 on remote.
 
+**Peer demo after deploy:** configure `[transport]` + `[peers]` on both
+hosts — one-pager `facade/doc/demo_peer.md`. Planned wrapper
+`tools/demo_remote.sh` (not yet written) would run
+`test/quic/test_net.sh` with `PEER=… N4_REMOTE=1`.
+
 ## Common Workflows
 
 **Daily development:**
