@@ -725,6 +725,12 @@ int facade_bind_capture_surface(facade_bind_t *b, uint16_t surface_id) {
 
 int facade_bind_poll(facade_bind_t *b, int timeout_ms) {
 	if (!b || !b->conn) return FACADE_BIND_ERR_CONN;
+	/* C2: no nested receive pump from a callback (checked before recv_lock
+	 * so we fail cleanly instead of deadlocking on a non-recursive mutex). */
+	if (b->in_drain) {
+		log_error("bind: nested facade_bind_poll rejected");
+		return FACADE_BIND_ERR_REENTRANT;
+	}
 
 	struct pollfd fds[1 + BIND_MAX_SURFACES];
 	int nfds = 0;
@@ -751,6 +757,7 @@ int facade_bind_poll(facade_bind_t *b, int timeout_ms) {
 	int result = 0;
 
 	pthread_mutex_lock(&b->recv_lock);
+	b->in_drain = 1;
 
 	if (fds[0].revents & (POLLIN | POLLHUP | POLLERR)) {
 		int rc = bind_recv_one(b, b->conn);
@@ -771,6 +778,7 @@ int facade_bind_poll(facade_bind_t *b, int timeout_ms) {
 		}
 	}
 
+	b->in_drain = 0;
 	pthread_mutex_unlock(&b->recv_lock);
 	return result;
 }
@@ -779,11 +787,17 @@ int facade_bind_poll(facade_bind_t *b, int timeout_ms) {
 
 int facade_bind_drain(facade_bind_t *b) {
 	if (!b || !b->conn) return FACADE_BIND_ERR_CONN;
+	/* C2: nested drain from a callback — see facade_bind_poll */
+	if (b->in_drain) {
+		log_error("bind: nested facade_bind_drain rejected");
+		return FACADE_BIND_ERR_REENTRANT;
+	}
 
 	int count = 0;
 	int more = 1;
 
 	pthread_mutex_lock(&b->recv_lock);
+	b->in_drain = 1;
 
 	while (more) {
 		more = 0;
@@ -791,7 +805,11 @@ int facade_bind_drain(facade_bind_t *b) {
 		struct pollfd pfd = { .fd = ipc_client_get_event_fd(b->conn), .events = POLLIN };
 		while (poll(&pfd, 1, 0) > 0) {
 			int rc = bind_recv_one(b, b->conn);
-			if (rc < 0) { pthread_mutex_unlock(&b->recv_lock); return rc; }
+			if (rc < 0) {
+				b->in_drain = 0;
+				pthread_mutex_unlock(&b->recv_lock);
+				return rc;
+			}
 			count++;
 			more = 1;
 		}
@@ -801,7 +819,11 @@ int facade_bind_drain(facade_bind_t *b) {
 				struct pollfd pfd2 = { .fd = ipc_client_get_event_fd(b->surfaces[i].face_conn), .events = POLLIN };
 				while (poll(&pfd2, 1, 0) > 0) {
 					int rc = bind_recv_one(b, b->surfaces[i].face_conn);
-					if (rc < 0) { pthread_mutex_unlock(&b->recv_lock); return rc; }
+					if (rc < 0) {
+						b->in_drain = 0;
+						pthread_mutex_unlock(&b->recv_lock);
+						return rc;
+					}
 					count++;
 					more = 1;
 				}
@@ -809,6 +831,7 @@ int facade_bind_drain(facade_bind_t *b) {
 		}
 	}
 
+	b->in_drain = 0;
 	pthread_mutex_unlock(&b->recv_lock);
 	return count;
 }
@@ -817,11 +840,12 @@ int facade_bind_drain(facade_bind_t *b) {
 
 const char *facade_bind_error_string(int err) {
 	switch (err) {
-	case FACADE_BIND_ERR_CONN:  return "connection failed";
-	case FACADE_BIND_ERR_SEND:  return "send failed";
-	case FACADE_BIND_ERR_RECV:  return "recv failed";
-	case FACADE_BIND_ERR_PROTO: return "protocol error";
-	case FACADE_BIND_ERR_NOMEM: return "out of memory";
-	default:                    return "unknown error";
+	case FACADE_BIND_ERR_CONN:      return "connection failed";
+	case FACADE_BIND_ERR_SEND:      return "send failed";
+	case FACADE_BIND_ERR_RECV:      return "recv failed";
+	case FACADE_BIND_ERR_PROTO:     return "protocol error";
+	case FACADE_BIND_ERR_NOMEM:     return "out of memory";
+	case FACADE_BIND_ERR_REENTRANT: return "nested poll/drain from callback";
+	default:                        return "unknown error";
 	}
 }

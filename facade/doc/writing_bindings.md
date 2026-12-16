@@ -267,9 +267,13 @@ int main(void) {
 
 ## Thread Safety
 
-`libfacade-bind` is **thread-safe**. Send functions can be called from any
-thread. Callbacks fire from `facade_bind_poll()` — stay on your main
-thread for callback processing.
+See [`concurrency.md`](concurrency.md) (C1–C3). Short form:
+
+- **Send**: any thread.
+- **Poll / drain / registration**: one owner thread; callbacks fire from
+  `facade_bind_poll()` / `facade_bind_drain()` on that thread.
+- **From callbacks:** send allowed; nested poll/drain →
+  `FACADE_BIND_ERR_REENTRANT`.
 
 ## Building
 

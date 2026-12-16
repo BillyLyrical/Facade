@@ -83,6 +83,8 @@ struct facade_bind {
 	/* Thread safety — separate send/recv locks (recv_lock → send_lock order) */
 	pthread_mutex_t send_lock;
 	pthread_mutex_t recv_lock;
+	/* Set while poll/drain owns the recv path; nested entry → ERR_REENTRANT */
+	int in_drain;
 
 	/* Signals and vars (global, shared across surfaces) */
 	bind_signal_entry_t signals[BIND_MAX_SIGNALS];

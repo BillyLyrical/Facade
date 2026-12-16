@@ -8,7 +8,7 @@ commit; they land under per-test `tmp/` / `log/`.
 
 | Role | Contract | Examples |
 |------|----------|----------|
-| **Permanent** | Has a `Makefile` + `test_*` / `*_test` binary **and** a line in `tools/test.sh` (or root `make test`) | `facaded_parse`, `i18n`, `lifecycle`, `com` |
+| **Permanent** | Has a `Makefile` + `test_*` / `*_test` binary **and** a line in `tools/test.sh` (or root `make test`) | `facaded_parse`, `i18n`, `lifecycle`, `com`, `contracts` |
 | **Adhoc** | Manual script or one-off; no runner wiring required | `countdown/`, `groucho/` |
 | **Artifacts only** | Runtime scratch from a session; no sources | `dandy_squiz/`, `facade_acme/` (only `tmp/`+`log/`) |
 
@@ -19,7 +19,7 @@ suite with a Makefile is a gap, not a feature (see [Known gaps](#known-gaps)).
 
 ```bash
 tools/test.sh              # all wired permanent suites
-tools/test.sh parse        # one suite (parse|i18n|store|blueprint|cache|config|lifecycle|c|python|go)
+tools/test.sh parse        # one suite (parse|i18n|store|blueprint|cache|config|lifecycle|contracts|c|python|go)
 make -C test/lifecycle test  # demo gate (20/20) — also wired as tools/test.sh lifecycle
 make test                  # root: only test/com
 ```

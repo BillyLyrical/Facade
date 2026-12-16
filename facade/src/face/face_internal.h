@@ -89,6 +89,8 @@ struct facade_face_client {
 	/* Thread safety */
 	pthread_mutex_t send_lock;
 	pthread_mutex_t recv_lock;
+	/* Set while poll/drain owns the recv path; nested entry → ERR_REENTRANT */
+	int in_drain;
 
 	/* Connected app handles */
 	int           app_handles[64];

@@ -72,8 +72,6 @@ typedef struct {
 	uint32_t      surface_id;
 } staged_tree_t;
 
-static staged_tree_t g_staged;
-
 /* OPS logging helpers */
 static const char *ops_tag_name(int8_t tag) {
 	switch (tag) {
@@ -307,19 +305,24 @@ int face_parse_tree(facade_face_conn_t *f, uint32_t session_id, uint32_t surface
                     const uint8_t *data, uint32_t len) {
 	if (!f || !data || len < 4) return FACADE_FACE_ERR_TREE;
 
-	g_staged.node_count = 0;
-	g_staged.session_id = session_id;
-	g_staged.surface_id = surface_id;
+	/* C3: stage buffer is per-call, not process-global — two face_conn_t
+	 * in one process must not share parse state (was static g_staged). */
+	staged_tree_t *staged = calloc(1, sizeof(*staged));
+	if (!staged) return FACADE_FACE_ERR_NOMEM;
+
+	staged->session_id = session_id;
+	staged->surface_id = surface_id;
 
 	log_ops("Parse start s%u/%u len=%u", session_id, surface_id, len);
 
 	uint32_t offset = 0;
-	if (parse_node(&g_staged, data, len, &offset, 0, UINT32_MAX) < 0) {
+	if (parse_node(staged, data, len, &offset, 0, UINT32_MAX) < 0) {
 		log_error("face: tree parse failed at offset=%u len=%u", offset, len);
+		free(staged);
 		return FACADE_FACE_ERR_TREE;
 	}
 
-	log_debug("Parse done nodes=%u", g_staged.node_count);
+	log_debug("Parse done nodes=%u", staged->node_count);
 
 	/* Replace this surface's bindings for the new tree (session-scoped
 	 * registry — other surfaces in the session keep theirs). */
@@ -327,8 +330,8 @@ int face_parse_tree(facade_face_conn_t *f, uint32_t session_id, uint32_t surface
 	face_bind_session_t *bs = face_bind_session_ensure(f, session_id);
 
 	/* Stage 1: fire on_widget + on_prop + on_bind per node */
-	for (uint32_t i = 0; i < g_staged.node_count; i++) {
-		staged_node_t *node = &g_staged.nodes[i];
+	for (uint32_t i = 0; i < staged->node_count; i++) {
+		staged_node_t *node = &staged->nodes[i];
 
 		if (f->on_widget)
 			f->on_widget(session_id, surface_id, node->widget_type, node->node_id,
@@ -349,8 +352,8 @@ int face_parse_tree(facade_face_conn_t *f, uint32_t session_id, uint32_t surface
 				uint32_t bind_node_id = node->node_id;
 				int32_t  bind_prop_key = key;
 				if (node->widget_type == WIDGET_VAR &&
-				    node->parent_id < g_staged.node_count) {
-					staged_node_t *parent = &g_staged.nodes[node->parent_id];
+				    node->parent_id < staged->node_count) {
+					staged_node_t *parent = &staged->nodes[node->parent_id];
 					bind_node_id = parent->node_id;
 					bind_prop_key = default_bind_prop(parent->widget_type);
 				}
@@ -386,6 +389,7 @@ int face_parse_tree(facade_face_conn_t *f, uint32_t session_id, uint32_t surface
 		}
 	}
 
+	free(staged);
 	/* on_done is NOT fired here. Tricky: dispatch_surface calls
 	 * face_parse_tree then on_config (style) then on_done. Firing here
 	 * as well double-invoked on_done (two FACE_READY sends). Fire only

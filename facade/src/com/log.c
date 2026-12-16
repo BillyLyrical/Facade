@@ -13,6 +13,8 @@
 #include <time.h>
 #include <unistd.h>
 
+/* Process-wide log session tag (documented C3 exception — not seat state).
+ * One process, one tag; set once from the host after connect. */
 static unsigned g_log_session = 0;
 
 void facade_log_set_session(unsigned session_id)

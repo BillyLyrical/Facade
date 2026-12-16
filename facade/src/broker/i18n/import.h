@@ -2,6 +2,7 @@
 #define FACADE_I18N_IMPORT_H
 
 #include "../store/store.h"
+#include <stddef.h>
 
 /* Parse a .i18n file and load into store (unscoped) */
 int i18n_import_file(facade_store_t *store, const char *path,
@@ -21,8 +22,9 @@ int i18n_import_dir(facade_store_t *store, const char *dir,
 int i18n_import_zip(facade_store_t *store, const char *zip_path,
                     const char *app_identity, int override_level);
 
-/* Extract language code from filename: "fr.i18n" → "fr", "en-GB.i18n" → "en-GB" */
-const char *i18n_lang_from_filename(const char *path);
+/* Extract language code from filename: "fr.i18n" → "fr", "en-GB.i18n" → "en-GB".
+ * Writes into out (NUL-terminated); returns out. Caller owns the buffer (C3). */
+char *i18n_lang_from_filename(const char *path, char *out, size_t out_sz);
 
 /* Export store translations to a .i18n file */
 int i18n_export_file(facade_store_t *store, const char *path,

@@ -170,15 +170,16 @@ int i18n_import_file(facade_store_t *store, const char *path,
 
 /* --- Language from filename --- */
 
-const char *i18n_lang_from_filename(const char *path) {
+char *i18n_lang_from_filename(const char *path, char *out, size_t out_sz) {
+	if (!out || out_sz == 0) return out;
+	out[0] = '\0';
+	if (!path) return out;
 	const char *base = strrchr(path, '/');
 	base = base ? base + 1 : path;
-	static char lang[128];
-	strncpy(lang, base, sizeof(lang) - 1);
-	lang[sizeof(lang) - 1] = '\0';
-	char *ext = strstr(lang, ".i18n");
+	snprintf(out, out_sz, "%s", base);
+	char *ext = strstr(out, ".i18n");
 	if (ext) *ext = '\0';
-	return lang;
+	return out;
 }
 
 /* --- Import (scoped) --- */
@@ -191,8 +192,9 @@ static int ends_with_i18n(const char *name) {
 int i18n_import_file_scoped(facade_store_t *store, const char *path,
                             const char *lang,
                             const char *app_identity, int override_level) {
+	char lang_buf[128];
 	if (!lang || !lang[0])
-		lang = i18n_lang_from_filename(path);
+		lang = i18n_lang_from_filename(path, lang_buf, sizeof(lang_buf));
 
 	FILE *f = fopen(path, "rb");
 	if (!f) {
@@ -268,7 +270,8 @@ int i18n_import_dir(facade_store_t *store, const char *dir,
 		if (!ends_with_i18n(ent->d_name)) continue;
 		if (is_non_language_pack(ent->d_name)) continue;
 		snprintf(path, sizeof(path), "%s/%s", dir, ent->d_name);
-		const char *lang = i18n_lang_from_filename(path);
+		char lang[128];
+		i18n_lang_from_filename(path, lang, sizeof(lang));
 		int n = i18n_import_file_scoped(store, path, lang,
 		                               app_identity, override_level);
 		if (n > 0) total += n;

@@ -217,12 +217,15 @@ For face-level hot reload (swap face type):
 
 ## Thread Safety
 
-Thread-safe. Uses two mutexes:
+Normative: [`../../doc/concurrency.md`](../../doc/concurrency.md) (C1–C3).
+
+Uses two mutexes:
 - `send_lock` — protects all IPC send operations
 - `recv_lock` — protects poll/drain/callback registration
 
-Callbacks fire under `recv_lock`. Safe to call send from callbacks.
-Faces are currently single-threaded — no changes needed.
+Send APIs: any thread. Poll/drain: owner thread only. Callbacks fire under
+`recv_lock` and may send; nested drain → `FACADE_FACE_ERR_REENTRANT`.
+Concrete faces stay single-threaded on the toolkit thread.
 
 ## Gotchas
 

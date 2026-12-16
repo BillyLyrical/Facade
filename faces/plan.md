@@ -209,14 +209,13 @@ gets its own `VeneerSurface` with独立 widget tree and windows.
 
 ## Thread Safety
 
-`libfacade-face` is thread-safe. Uses `send_lock` and `recv_lock`
-mutexes to protect concurrent access:
-- `send_lock` protects all IPC send operations
-- `recv_lock` protects poll/drain/callback registration
-- Callbacks fire under `recv_lock` — safe to call send from callbacks
+Normative: [`facade/doc/concurrency.md`](../facade/doc/concurrency.md) (C1–C3).
 
-Faces (veneer, rapture, dandy) are currently single-threaded
-and don't need changes. The library is safe if you add worker threads later.
+`libfacade-face`: send from any thread; poll/drain on the owner (UI) thread.
+Callbacks may send; nested drain is rejected (`FACADE_FACE_ERR_REENTRANT`).
+
+Faces (veneer, flint, dandy) are single-threaded on the toolkit thread.
+Worker threads, if any, may only call send APIs.
 
 ## Supported Widgets
 

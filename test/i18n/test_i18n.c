@@ -306,10 +306,11 @@ static void test_security_db_wins_over_blueprint(void) {
 
 static void test_lang_from_filename(void) {
     log_debug("test_lang_from_filename...");
-    ASSERT(strcmp(i18n_lang_from_filename("fr.i18n"), "fr") == 0, "fr.i18n -> fr");
-    ASSERT(strcmp(i18n_lang_from_filename("en-GB.i18n"), "en-GB") == 0, "en-GB.i18n -> en-GB");
-    ASSERT(strcmp(i18n_lang_from_filename("en.pirate.i18n"), "en.pirate") == 0, "en.pirate -> en.pirate");
-    ASSERT(strcmp(i18n_lang_from_filename("/path/to/de.i18n"), "de") == 0, "/path/to/de.i18n -> de");
+    char buf[128];
+    ASSERT(strcmp(i18n_lang_from_filename("fr.i18n", buf, sizeof(buf)), "fr") == 0, "fr.i18n -> fr");
+    ASSERT(strcmp(i18n_lang_from_filename("en-GB.i18n", buf, sizeof(buf)), "en-GB") == 0, "en-GB.i18n -> en-GB");
+    ASSERT(strcmp(i18n_lang_from_filename("en.pirate.i18n", buf, sizeof(buf)), "en.pirate") == 0, "en.pirate -> en.pirate");
+    ASSERT(strcmp(i18n_lang_from_filename("/path/to/de.i18n", buf, sizeof(buf)), "de") == 0, "/path/to/de.i18n -> de");
 }
 
 static void test_import_file_scoped(void) {

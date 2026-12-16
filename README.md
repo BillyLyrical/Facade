@@ -1,6 +1,8 @@
-# Facade: Declarative UIs over IPC
+# Facade: Framework Agnostic Client Application Display Engine
 
-Facade is a UI framework in C99 where **apps declare** their interface and **faces render** it — decoupled over IPC. Swap a GTK3 window for a Raylib canvas or a WebSocket viewer without touching app code. Blueprint, stylesheet, and i18n hot-reload while the app keeps running.
+Facade is a declarative GUI over IPC protocol where **Apps declare** their interface and **Faces render** it.
+
+Read the documents in `facade/doc/` to understand.
 
 ```
 app ──bind──▶ facaded ──face──▶ face (GTK3 / Clay / Raylib / WebSocket)
@@ -72,7 +74,9 @@ A **Hello Facade** window appears; **Greet** updates the label, **Quit** tears d
 
 ## Status
 
-Pre-1.0, moving fast. The V4 lifecycle (hide-first teardown, reason codes, `REPLACING` cutover, crash recovery) is in and covered by `make -C test/lifecycle test`. APIs and the wire protocol may still change.
+Pre-1.0, because Facade is a **Protocol** it really needs a **Community** to discuss and decide it's **Spec**.
+
+
 
 ## License
 

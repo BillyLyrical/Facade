@@ -12,8 +12,10 @@
  * in allowed_props.h (generated bitmap of allowed properties per widget).
  */
 
+#define _POSIX_C_SOURCE 200809L
 #include "parser.h"
 #include "../../log.h"
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -44,7 +46,8 @@ FacadeErrorList facade_validate(const FacadeTree *tree) {
 			}
 			result.errors[result.count].line = prop->line;
 			result.errors[result.count].col = prop->col;
-			result.errors[result.count].msg = "unknown property";
+			/* C3: each msg owns its storage (was one shared static) */
+			result.errors[result.count].msg = strdup("unknown property");
 			log_debug("validation: unknown property on widget '%s' at %d:%d",
 			          widget_name(node->opcode), prop->line, prop->col);
 			result.count++;
@@ -57,12 +60,12 @@ FacadeErrorList facade_validate(const FacadeTree *tree) {
 				if (!tmp) break;
 				result.errors = tmp;
 			}
-			static char errmsg[256];
+			char errmsg[256];
 			snprintf(errmsg, sizeof(errmsg), "property '%s' not allowed on widget '%s'",
 			         property_name(prop->opcode), widget_name(node->opcode));
 			result.errors[result.count].line = prop->line;
 			result.errors[result.count].col = prop->col;
-			result.errors[result.count].msg = errmsg;
+			result.errors[result.count].msg = strdup(errmsg);
 			log_debug("validation: %s at %d:%d", errmsg, prop->line, prop->col);
 			result.count++;
 		}
@@ -76,5 +79,8 @@ FacadeErrorList facade_validate(const FacadeTree *tree) {
 }
 
 void facade_error_free(FacadeErrorList errors) {
+	if (!errors.errors) return;
+	for (uint32_t i = 0; i < errors.count; i++)
+		free((char *)errors.errors[i].msg);
 	free(errors.errors);
 }

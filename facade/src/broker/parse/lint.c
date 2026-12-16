@@ -116,7 +116,7 @@ static void lint_walk(const FacadeTree *tree, uint32_t node_idx, int depth,
 		}
 		result->errors[result->count].line = node->line;
 		result->errors[result->count].col = node->col;
-		result->errors[result->count].msg = "deep nesting (depth > 8), consider refactoring";
+		result->errors[result->count].msg = strdup("deep nesting (depth > 8), consider refactoring");
 		result->count++;
 	}
 
@@ -129,7 +129,7 @@ static void lint_walk(const FacadeTree *tree, uint32_t node_idx, int depth,
 		}
 		result->errors[result->count].line = node->line;
 		result->errors[result->count].col = node->col;
-		result->errors[result->count].msg = "many children (>16), consider splitting";
+		result->errors[result->count].msg = strdup("many children (>16), consider splitting");
 		result->count++;
 	}
 
@@ -141,7 +141,7 @@ static void lint_walk(const FacadeTree *tree, uint32_t node_idx, int depth,
 		}
 		result->errors[result->count].line = node->line;
 		result->errors[result->count].col = node->col;
-		result->errors[result->count].msg = "interactive widget missing tooltip (accessibility)";
+		result->errors[result->count].msg = strdup("interactive widget missing tooltip (accessibility)");
 		result->count++;
 	}
 
@@ -153,7 +153,7 @@ static void lint_walk(const FacadeTree *tree, uint32_t node_idx, int depth,
 		}
 		result->errors[result->count].line = node->line;
 		result->errors[result->count].col = node->col;
-		result->errors[result->count].msg = "image missing alt_text (accessibility)";
+		result->errors[result->count].msg = strdup("image missing alt_text (accessibility)");
 		result->count++;
 	}
 
@@ -196,12 +196,12 @@ FacadeErrorList facade_lint(const FacadeTree *tree, const char *source) {
 						err_cap *= 2;
 						result.errors = realloc(result.errors, err_cap * sizeof(FacadeError));
 					}
-					static char eqmsg[128];
+					char eqmsg[128];
 					snprintf(eqmsg, sizeof(eqmsg),
 					         " '=' found — Facade uses property(\"value\") not property = value");
 					result.errors[result.count].line = line_num;
 					result.errors[result.count].col = col;
-					result.errors[result.count].msg = eqmsg;
+					result.errors[result.count].msg = strdup(eqmsg);
 					result.count++;
 				}
 			}
@@ -233,10 +233,10 @@ FacadeErrorList facade_lint(const FacadeTree *tree, const char *source) {
 			/* Find the node that references this key for line info */
 			result.errors[result.count].line = 0;
 			result.errors[result.count].col = 0;
-			static char msg[256];
+			char msg[256];
 			snprintf(msg, sizeof(msg), "@%s referenced but not defined in Translate[]",
 			         at_refs.keys[i]);
-			result.errors[result.count].msg = msg;
+			result.errors[result.count].msg = strdup(msg);
 			result.count++;
 		}
 	}
@@ -255,12 +255,12 @@ FacadeErrorList facade_lint(const FacadeTree *tree, const char *source) {
 				err_cap *= 2;
 				result.errors = realloc(result.errors, err_cap * sizeof(FacadeError));
 			}
-			static char msg[256];
+			char msg[256];
 			snprintf(msg, sizeof(msg), "Translate key '%s' defined but never referenced",
 			         trans_keys.keys[i]);
 			result.errors[result.count].line = 0;
 			result.errors[result.count].col = 0;
-			result.errors[result.count].msg = msg;
+			result.errors[result.count].msg = strdup(msg);
 			result.count++;
 		}
 	}
