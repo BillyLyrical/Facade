@@ -11,7 +11,7 @@ All protocol complexity lives here — app developers get a clean API.
 - **Callback-driven.** on_signal, on_var — app reacts to events.
 - **Non-blocking.** poll/drain drives the event loop.
 - **Multi-surface.** Tracks multiple surfaces with per-surface var cache.
-- **Thread-safe.** send_lock + recv_lock. Callbacks can safely send.
+- **Send-safe.** send_lock + recv_lock; callbacks on owner poll thread; no nested drain. See `facade/doc/concurrency.md`.
 
 ## Files
 
@@ -55,12 +55,16 @@ Apps keep policy (exit on last close, push vars on ready). Do not mirror the sur
 
 ## Thread Safety
 
+Normative: [`../../doc/concurrency.md`](../../doc/concurrency.md) (C1–C3).
+
 Two locks, strict ordering: recv_lock → send_lock (never reversed).
 
 | Lock | Protects |
 |------|----------|
 | send_lock | All IPC send calls, surface array mutations |
 | recv_lock | poll/dispatch, callback registration, state changes |
+
+Send APIs: any thread. Poll/drain: owner thread only. Nested poll/drain from a callback → `FACADE_BIND_ERR_REENTRANT`.
 
 ## State Machine
 

@@ -274,8 +274,8 @@ Windows are named `(session, surface)` — session-local surface index,
 no global id. A face may host many sessions (and a user may run many
 faces). See `actual_command_flow.md` / `spec/plan.md`.
 
-Thread-safe: send_lock + recv_lock. Multi-surface: tracks multiple
-face connections with per-surface var cache.
+Send-safe (send_lock + recv_lock; see `concurrency.md`). Multi-surface:
+tracks multiple face connections with per-surface var cache.
 
 ### libfacade-face.so (face-facing)
 

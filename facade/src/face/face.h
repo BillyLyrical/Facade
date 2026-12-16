@@ -232,6 +232,8 @@ FACADE_API const void     *face_binding_default(const face_binding_t *b);
 #define FACADE_FACE_ERR_PROTO  -4
 #define FACADE_FACE_ERR_NOMEM  -5
 #define FACADE_FACE_ERR_TREE   -6
+/* Nested facade_face_poll/drain from a callback (C2 — concurrency.md) */
+#define FACADE_FACE_ERR_REENTRANT -7
 
 FACADE_API const char *facade_face_error_string(int err);
 

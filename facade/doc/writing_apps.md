@@ -78,8 +78,9 @@ following logs across multiple files.
 coordinates. You describe structure; the face determines layout.
 This is intentional but limiting for some use cases.
 
-**Thread-safe.** `libfacade-bind` uses separate send/recv locks. Callbacks
-fire from `facade_bind_poll()` on the calling thread.
+**Send-safe, not fully multi-thread.** `libfacade-bind` allows send APIs
+from any thread; poll/drain and callbacks stay on one owner thread
+([`concurrency.md`](concurrency.md)).
 
 **New tooling.** No IDE support, no visual designers, no existing
 ecosystem. You write blueprints in a text editor and run your app to
@@ -587,9 +588,13 @@ for the bind API, wire format, and how to add new language bindings.
 
 ## Thread Safety
 
-`libfacade-bind` is thread-safe. Send functions can be called from any
-thread. Callbacks fire from `facade_bind_poll()` — stay on your main
-thread for callback processing.
+See [`concurrency.md`](concurrency.md) (C1–C3). Short form for apps:
+
+- **Send** (`facade_bind_send_*`): any thread.
+- **Poll / drain / registration**: one owner thread; callbacks fire from
+  `facade_bind_poll()` / `facade_bind_drain()` on that thread.
+- **From callbacks:** send is allowed; nested poll/drain returns
+  `FACADE_BIND_ERR_REENTRANT` (do not re-enter the receive pump).
 
 ## Debug Logs
 

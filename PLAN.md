@@ -72,7 +72,7 @@
 | Workitem | Status / notes |
 |----------|----------------|
 | Bindings | **Done (API):** Perl, Go, Python expose `on_surface_ready` / `OnSurfaceReady`. Pre-existing non-Topology-A drift elsewhere may remain in old tests. |
-| Thread-safety | **Plan written, decision open:** `facade/todo/thread_safety.md` — freeze C1 thread / C2 re-enter / C3 instance per seat; fix doc contradictions (`face.md` vs `writing_facades`); nested-drain guard; `g_staged` + static buffers. Recommend **contract + close gaps** (not multi-thread broker, not Go-style runtime). Awaiting user pick A/B/C. |
+| Thread-safety | **Decision C recorded + gaps closed:** contracts frozen in `facade/doc/concurrency.md` (C1 thread / C2 re-enter / C3 instance); docs aligned (`face.md` contradiction fixed); nested-drain guards → `FACADE_*_ERR_REENTRANT`; `g_staged` per-call; static errmsg/lang fixed; `g_log_session` documented process-wide. Contract tests: `test/contracts` (wired in `tools/test.sh`). Not multi-thread broker; not a Go-style runtime. |
 | Logging + `~/.facade` | **Partial → doc pass:** layout in use (`log/`, `sock/`, `lib/`, `db/`, config). **Current regime documented:** `facade/doc/debug_logs.md` (compile-time levels, paths, no runtime switch, vs journal). **Not done:** release/debug build profile; runtime log level; bind `.so` log isolation footgun still open. Journal stays separate: `todo/journal.md`. |
 | Identity | **Done:** `tools/facade-identity` C CLI; same hash as in-code (`identity_hash.h`); SHA-256 → 8 hex (`c67cb60`). |
 | i18n | **Done (exercise):** translate path end-to-end through Phase 7 stylesheet hot-reload + Layer 4 DB overrides (`056ce9d`…`5d494f9`); packs/docs in `doc/i18n.md`. |
@@ -107,7 +107,7 @@ Checklist (write findings; fix what blocks demo, file the rest):
 2. Phase 4 ctl suite + FACE_SWAP var proof + bind journal (local)  
 3. Phase 2 remote spine (only what two-host exposes) + Phase 6 notes that block it  
 4. Phase 3 local veneer↔fltk gated swap, then QUIC swap  
-5. Phase 5 leftover platform rows (**thread-safety decision + `todo/thread_safety.md` W0–W4**, docs pass, clean-machine install)  
+5. Phase 5 leftover platform rows (**docs pass**, clean-machine install) — thread-safety decision **C done** (`concurrency.md` + W0–W4)
 6. Phase 7 demo script + short LLM pitch + final gate  
 
 Phases 5–6 can interleave once Phase 2 is stable; do not block remote on identity/bindings (identity + bind ready API already landed).
@@ -117,7 +117,7 @@ Phases 5–6 can interleave once Phase 2 is stable; do not block remote on ident
 - **Remote trust:** local TAKE policy must not leak onto QUIC without auth.
 - **Var cache across swap/reload:** app `push_display` / bind replay must cover new face; blank text is a demo-killer.
 - **Identity alg change:** done with `facade-identity` + `identity_hash.h`; migration path was `setup.sh` — re-verify on clean home if demo uses a fresh `~/.facade`.
-- **Thread-safety half-done:** worse than documenting single-threaded if we only fix some paths. **Plan:** `facade/todo/thread_safety.md` (contracts C1–C3; recommended option C). Removed external HTML (`Go_Flavored_Concurrency_in_C.html`) — prior art only, not a Facade design.
+- **Thread-safety half-done:** worse than documenting single-threaded if we only fix some paths. **Resolved this cycle (option C):** contracts frozen (`facade/doc/concurrency.md`); nested-drain guards; instance-safety holes closed; `test/contracts` green. External HTML (`Go_Flavored_Concurrency_in_C.html`) removed — prior art only, not a Facade design.
 - **Moving rapture/cockpit:** **done** (out of tree; `FACES_EXT` in tools). External face repos may still have uncommitted Makefile/includes.
 - **Two-host demo flakiness:** prefer containers/VMs with fixed IPs over mystery Wi‑Fi.
 - **Journal privacy:** app-local only; never log var payloads to broker/facade logs by default; `0600` + off-by-default. **Not built yet** (design: `todo/journal.md`).
@@ -132,7 +132,7 @@ Phases 5–6 can interleave once Phase 2 is stable; do not block remote on ident
 - [ ] ctl suite + lifecycle 20/20 green — **suite still manual / not automated**  
 - [ ] No blank vars after FACE_SWAP on the golden path — **unproven this cycle**  
 - [ ] Journal: `record` off by default; on → JSONL for acme session — **not implemented** (design `todo/journal.md`; current debug logs in `doc/debug_logs.md`)  
-- [x] Bindings / i18n / install / logging / identity decisions recorded (even if “document only”) — **identity + i18n + OnSurfaceReady done; logging regime documented (`debug_logs.md`); thread-safety *plan* written (`todo/thread_safety.md`), A/B/C decision + implementation still open; runtime log level / release profile open**  
+- [x] Bindings / i18n / install / logging / identity decisions recorded (even if “document only”) — **identity + i18n + OnSurfaceReady done; logging regime documented (`debug_logs.md`); thread-safety decision **C** done (`concurrency.md`, W0–W4, `test/contracts`); runtime log level / release profile open**  
 - [ ] Security notes reviewed; demo blockers fixed  
 - [ ] One-script golden path + short LLM pitch  
 

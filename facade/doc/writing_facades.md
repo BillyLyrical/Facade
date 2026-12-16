@@ -424,19 +424,15 @@ gboolean rebuild_tree(gpointer data) {
 
 ## Thread Safety
 
-Both libraries are thread-safe:
+Normative contracts: [`concurrency.md`](concurrency.md) (C1 thread / C2 re-enter / C3 instance).
 
-**`libfacade-face`:**
-- `send_lock` protects all IPC send operations
-- `recv_lock` protects poll/drain/callback registration
-- Callbacks fire under `recv_lock` — safe to call send from callbacks
-- Faces (veneer, rapture, dandy) are single-threaded, no changes needed
-
-**`libfacade-bind`:**
-- `send_lock` protects all send operations
-- `recv_lock` protects poll/dispatch/registration
-- Lock order: recv → send (never reversed)
-- Callbacks can safely call send (recv held → callback → send)
+**Both `libfacade-face` and `libfacade-bind`:**
+- **Send** from any thread (`send_lock`).
+- **Poll / drain / registration** on one owner thread (`recv_lock`).
+- Lock order: recv → send (never reversed).
+- Callbacks may **send**; they must **not** re-enter poll/drain
+  (`FACADE_*_ERR_REENTRANT`).
+- Concrete faces stay single-threaded on the toolkit thread.
 
 ## Adding New Widgets
 
@@ -547,9 +543,9 @@ if (n < 0) {
 
 ### Thread Safety
 
-`libfacade-face` is now thread-safe. Current faces are single-threaded
-and don't need changes. If you add worker threads, the library handles
-concurrent access.
+See [`concurrency.md`](concurrency.md). Send is multi-thread safe; poll/drain
+and callbacks stay on the owner (UI) thread. Worker threads may send only.
+Current faces are single-threaded and need no changes.
 
 ### Multiple Faces
 

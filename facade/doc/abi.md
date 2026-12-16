@@ -105,9 +105,11 @@ These hold for all three core libs; the header comments are the contract.
 6. **Single-threaded pump.** The library never spawns threads and is not
    thread-safe. You own the poll loop (`fd()` + `drain()`), same as
    bind/face today. Thread-safety, if ever needed, is a new API in a new
-   spec year — not a changed guarantee.
+   spec year — not a changed guarantee. Bind/face seat contracts (send-safe
+   vs poll owner) live in [`concurrency.md`](concurrency.md).
 7. **Re-entrancy is not promised.** Don't call back into the library from
-   inside a callback except through documented re-entry points.
+   inside a callback except through documented re-entry points
+   ([`concurrency.md`](concurrency.md) C2).
 
 ---
 

@@ -22,6 +22,8 @@ typedef struct {
 	FacadeTree  tree;
 	Scanner     scanner;
 	const char *err_msg;
+	/* Owned copy for dynamic messages (C3: no function-static errmsg) */
+	char        err_buf[256];
 	int         err_line;
 	int         err_col;
 	int         has_error;
@@ -48,13 +50,29 @@ static int32_t  resolve_property(const char *name, int len);
 
 /* --- Error --- */
 
+/* Last facade_parse / facade_expand_macros failure text.
+ * Ownership rule (C3): valid until the next call in this process.
+ * Broker seat is single-threaded; not seat state. */
+static char g_parse_err_out[256];
+
+static const char *parse_err_publish(const char *msg) {
+	if (!msg) {
+		g_parse_err_out[0] = '\0';
+		return NULL;
+	}
+	snprintf(g_parse_err_out, sizeof(g_parse_err_out), "%s", msg);
+	return g_parse_err_out;
+}
+
 static void parser_error(Parser *p, const char *msg) {
 	if (p->has_error) return;
 	p->has_error = 1;
-	p->err_msg = msg;
+	/* Copy so callers may pass stack buffers; literals stay valid either way. */
+	snprintf(p->err_buf, sizeof(p->err_buf), "%s", msg ? msg : "parse error");
+	p->err_msg = p->err_buf;
 	p->err_line = p->scanner.line;
 	p->err_col = p->scanner.col;
-	log_debug("parse error: %s at %d:%d", msg, p->scanner.line, p->scanner.col);
+	log_debug("parse error: %s at %d:%d", p->err_msg, p->scanner.line, p->scanner.col);
 }
 
 /* --- Tree growth --- */
@@ -134,7 +152,7 @@ FacadeTree *facade_parse(const char *source, const char *app_name,
 	scanner_skip_ws(&p.scanner);
 	uint32_t root_idx = parse_widget(&p);
 	if (root_idx == UINT32_MAX) {
-		if (err_msg) *err_msg = p.err_msg;
+		if (err_msg) *err_msg = parse_err_publish(p.err_msg);
 		if (err_line) *err_line = p.err_line;
 		if (err_col) *err_col = p.err_col;
 		facade_tree_clear(&p.tree);
@@ -237,7 +255,7 @@ FacadeTree *facade_parse(const char *source, const char *app_name,
 	}
 
 	if (p.has_error) {
-		if (err_msg) *err_msg = p.err_msg;
+		if (err_msg) *err_msg = parse_err_publish(p.err_msg);
 		if (err_line) *err_line = p.err_line;
 		if (err_col) *err_col = p.err_col;
 		facade_tree_clear(&p.tree);
@@ -247,7 +265,7 @@ FacadeTree *facade_parse(const char *source, const char *app_name,
 	FacadeTree *result = malloc(sizeof(FacadeTree));
 	if (!result) {
 		facade_tree_clear(&p.tree);
-		if (err_msg) *err_msg = "out of memory";
+		if (err_msg) *err_msg = parse_err_publish("out of memory");
 		return NULL;
 	}
 	*result = p.tree;

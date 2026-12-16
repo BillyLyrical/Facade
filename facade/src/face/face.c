@@ -714,6 +714,12 @@ int facade_face_app_fd(facade_face_conn_t *f) {
 
 int facade_face_poll(facade_face_conn_t *f, int timeout_ms) {
 	if (!f || !f->conn) return FACADE_FACE_ERR_CONN;
+	/* C2: no nested receive pump from a callback (checked before recv_lock
+	 * so we fail cleanly instead of deadlocking on a non-recursive mutex). */
+	if (f->in_drain) {
+		log_error("face: nested facade_face_poll rejected");
+		return FACADE_FACE_ERR_REENTRANT;
+	}
 
 	struct pollfd fds[2];
 	int nfds = 0;
@@ -732,31 +738,48 @@ int facade_face_poll(facade_face_conn_t *f, int timeout_ms) {
 	if (n <= 0) return n;
 
 	pthread_mutex_lock(&f->recv_lock);
+	f->in_drain = 1;
 	int count = drain_cmd(f);
 	if (count >= 0) {
 		int m = drain_data(f);
 		if (m >= 0) count += m;
 	}
+	f->in_drain = 0;
 	pthread_mutex_unlock(&f->recv_lock);
 	return count;
 }
 
 int facade_face_drain(facade_face_conn_t *f) {
-	if (!f) return FACADE_FACE_ERR_CONN;
+	if (!f || !f->conn) return FACADE_FACE_ERR_CONN;
+	/* C2: nested drain from a callback — see facade_face_poll */
+	if (f->in_drain) {
+		log_error("face: nested facade_face_drain rejected");
+		return FACADE_FACE_ERR_REENTRANT;
+	}
 
 	pthread_mutex_lock(&f->recv_lock);
+	f->in_drain = 1;
 	int count = 0;
 	int more = 1;
 	while (more) {
 		more = 0;
 		int n = drain_cmd(f);
-		if (n < 0) { pthread_mutex_unlock(&f->recv_lock); return n; }
+		if (n < 0) {
+			f->in_drain = 0;
+			pthread_mutex_unlock(&f->recv_lock);
+			return n;
+		}
 		count += n;
 		int m = drain_data(f);
-		if (m < 0) { pthread_mutex_unlock(&f->recv_lock); return m; }
+		if (m < 0) {
+			f->in_drain = 0;
+			pthread_mutex_unlock(&f->recv_lock);
+			return m;
+		}
 		count += m;
 		if (n > 0 || m > 0) more = 1;
 	}
+	f->in_drain = 0;
 	pthread_mutex_unlock(&f->recv_lock);
 	return count;
 }
@@ -845,12 +868,13 @@ const void *face_binding_default(const face_binding_t *b) {
 
 const char *facade_face_error_string(int err) {
 	switch (err) {
-	case FACADE_FACE_ERR_CONN:   return "connection failed";
-	case FACADE_FACE_ERR_SEND:   return "send failed";
-	case FACADE_FACE_ERR_RECV:   return "recv failed";
-	case FACADE_FACE_ERR_PROTO:  return "protocol error";
-	case FACADE_FACE_ERR_NOMEM:  return "out of memory";
-	case FACADE_FACE_ERR_TREE:   return "tree parse error";
-	default:                     return "unknown error";
+	case FACADE_FACE_ERR_CONN:      return "connection failed";
+	case FACADE_FACE_ERR_SEND:      return "send failed";
+	case FACADE_FACE_ERR_RECV:      return "recv failed";
+	case FACADE_FACE_ERR_PROTO:     return "protocol error";
+	case FACADE_FACE_ERR_NOMEM:     return "out of memory";
+	case FACADE_FACE_ERR_TREE:      return "tree parse error";
+	case FACADE_FACE_ERR_REENTRANT: return "nested poll/drain from callback";
+	default:                        return "unknown error";
 	}
 }

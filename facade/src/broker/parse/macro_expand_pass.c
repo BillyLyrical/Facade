@@ -210,6 +210,8 @@ static FacadeTree *expand_macros(FacadeTree *tree, MacroRegistry *reg,
 			const MacroDef *def = macro_registry_lookup(reg, name_prop->val.as.s);
 			if (!def) {
 				if (err_msg) {
+					/* Ownership: valid until next expand/parse in this process
+					 * (same rule as facade_parse err_msg — C3). */
 					static char err_buf[128];
 					snprintf(err_buf, sizeof(err_buf), "unknown widget '%s'", name_prop->val.as.s);
 					*err_msg = err_buf;

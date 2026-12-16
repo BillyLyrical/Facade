@@ -188,6 +188,8 @@ FACADE_API int facade_bind_drain(facade_bind_t *b);
 #define FACADE_BIND_ERR_RECV   -3
 #define FACADE_BIND_ERR_PROTO  -4
 #define FACADE_BIND_ERR_NOMEM  -5
+/* Nested facade_bind_poll/drain from a callback (C2 — concurrency.md) */
+#define FACADE_BIND_ERR_REENTRANT -6
 
 FACADE_API const char *facade_bind_error_string(int err);
 

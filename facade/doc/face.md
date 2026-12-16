@@ -315,7 +315,12 @@ int main(int argc, char **argv) {
 
 ## Thread Safety
 
-`libfacade-face` is **not** thread-safe. Use from a single thread only. For multi-threaded faces, use a mutex around the `facade_face_conn_t` handle.
+Contracts are normative in [`concurrency.md`](concurrency.md) (C1 thread / C2 re-enter / C3 instance).
+
+- **Send** (`facade_face_send_*`): any thread (`send_lock`).
+- **Poll / drain / callback registration**: one owner thread only.
+- **Callbacks:** may call send APIs; must **not** re-enter `facade_face_drain` / `facade_face_poll` (returns `FACADE_FACE_ERR_REENTRANT`).
+- Concrete faces stay single-threaded on the toolkit thread.
 
 ## Building
 

@@ -69,6 +69,7 @@ case "${1:-all}" in
 		build_and_run "cache" test/cache
 		build_and_run "config" test/config
 		build_and_run "lifecycle" test/lifecycle
+		build_and_run "contracts" test/contracts
 		build_and_run "c" test/c
 		# python and go need specific runners
 		printf "%-20s " "python"
@@ -118,6 +119,9 @@ case "${1:-all}" in
 		;;
 	lifecycle)
 		build_and_run "lifecycle" test/lifecycle
+		;;
+	contracts)
+		build_and_run "contracts" test/contracts
 		;;
 	c)
 		build_and_run "c" test/c

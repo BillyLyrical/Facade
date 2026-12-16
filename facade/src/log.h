@@ -58,7 +58,9 @@ extern int facade_log_stderr;
 void facade_log_write(int level, const char *file, int line,
                       const char *fmt, ...);
 
-/* Prefix later lines with the facaded session id. 0 clears it. */
+/* Prefix later lines with the facaded session id. 0 clears it.
+ * Process-wide tag (C3 — concurrency.md): one process, one session
+ * in the log prefix. Not seat/instance state. */
 void facade_log_set_session(unsigned session_id);
 
 #ifdef FACADE_LOG_FILE
