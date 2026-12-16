@@ -17,7 +17,13 @@ ifeq ($(HAVE_QUIC),1)
 CFLAGS  += -I$(PICOQUIC_DIR)/picoquic -I$(PICOTLS_SRC)/include -DHAVE_QUIC=1
 # Circular deps between picoquic-log and picoquic-core; use --start-group
 PICOQUIC_LIBS := -Wl,--start-group -lpicoquic-log -lpicoquic-core -Wl,--end-group
+# picotls-fusion is optional (WITH_FUSION may be OFF on newer picotls).
+FUSION_LIB := $(firstword $(wildcard $(PICOTLS_BUILD)/libpicotls-fusion.a))
+ifneq ($(FUSION_LIB),)
 PICOTLS_LIBS  := -Wl,--start-group -lpicotls-fusion -lpicotls-minicrypto -lpicotls-openssl -lpicotls-core -Wl,--end-group
+else
+PICOTLS_LIBS  := -Wl,--start-group -lpicotls-minicrypto -lpicotls-openssl -lpicotls-core -Wl,--end-group
+endif
 LDFLAGS += -L$(PICOQUIC_BUILD) -L$(PICOTLS_BUILD) \
            $(PICOQUIC_LIBS) $(PICOTLS_LIBS) \
            -lssl -lcrypto -lm

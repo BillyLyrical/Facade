@@ -2,6 +2,8 @@
 
 Facade is a declarative GUI over IPC protocol where **Apps declare** their interface and **Faces render** it.
 
+Currently Facade is a demo proof of Concept, the Final Spec (what Widgets we use and Network protocols etc) need to be discussed by a community of devs.  Myplan is that Facade will version by YEAR.  This demo is verion v2025.
+
 Read the documents in `facade/doc/` to understand.
 
 ```

@@ -20,11 +20,8 @@ app → bind library → facaded → face library → face (GTK3/Clay/Raylib)
 |------|------|
 | `tools/about.md` | Tools directory: setup, update, clean, logs, i18n, test, deploy scripts |
 | `facade/doc/ipc_flow.md` | IPC protocol, wire format, message types, handoff sequence |
-| `facade/doc/quic.md` | QUIC transport: picoquic, transport abstraction, remote faces |
+| `facade/doc/network.md` | Network/multi-host: topology (broker↔broker), transports (QUIC/SSH), auth scaffold, build plan |
 | `facade/doc/hot_reload.md` | Hot reload: var cache, MSG_RECONNECT, face swapping |
-| `facade/todo/ssh.md` | SSH transport: tunneling, auth, remote execution |
-| `facade/todo/transports.md` | Transport architecture: requirements, candidates, decision framework |
-| `facade/todo/proxy.md` | Remote faces: QUIC, relay, handoff, agent delegation |
 | `facade/todo/browsing.md` | face:// URI scheme: remote services, caching, overrides |
 | `facade/todo/session_model.md` | Session/surface split: multi-window, service modes, scaling |
 | `facade/todo/scale.md` | Scale: millions of sessions, protocol decisions, app engines |

@@ -2,7 +2,7 @@
 
 > Status: Proposal
 > Date: 2026-07-13
-> Builds on: `proxy.md`, `sasquatch.md`, `transports.md`
+> Builds on: `../doc/network.md`, `sasquatch.md`, `../doc/network.md`
 
 ## The idea
 
@@ -10,7 +10,7 @@
 You don't own the remote server. You don't have shell. You show up
 with a face, the server serves you a UI.
 
-This is the user-facing layer. `proxy.md` handles transport.
+This is the user-facing layer. `../doc/network.md` handles transport.
 `sasquatch.md` handles the remote server. This document covers
 how the user experiences remote services.
 
@@ -459,7 +459,7 @@ presentation. Neither knows about the other's implementation.
 ## Auth
 
 The server (sasquatch) decides what's required per service. The URI
-carries identity hints. See `proxy.md` for transport-level auth.
+carries identity hints. See `../doc/network.md` for transport-level auth.
 
 | Scenario | Auth | URI |
 |----------|------|-----|
@@ -597,10 +597,10 @@ The face doesn't know it's remote. Same API, same callbacks.
 | URI parser | Small | — |
 | Service registry (directory-based config) | Small | `sasquatch.md` |
 | `HELLO(flags=REMOTE)` wire protocol | Small | — |
-| `--connect face://` on faces | Medium | `proxy.md` Phase 2 |
+| `--connect face://` on faces | Medium | `../doc/network.md` |
 | Cached blueprint negotiation | Medium | — |
 | User blueprint overrides | Medium | — |
 | Access control (per-service allow/deny) | Medium | `sasquatch.md` |
-| Direct handoff (app ↔ face after tree) | Large | `proxy.md` Phase 5 |
+| Direct handoff (app ↔ face after tree) | Large | `../doc/network.md` data-path gates |
 | Groucho service management panel | Medium | `sasquatch.md` |
-| mTLS auth | Large | `proxy.md` Phase 8 |
+| mTLS auth | Large | `../doc/network.md` auth committee |

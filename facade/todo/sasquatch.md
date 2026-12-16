@@ -1,7 +1,7 @@
 # sasquatch — Remote Facade Server
 
 > Status: Proposal (updated for new wire protocol)
-> Builds on: `new_wire_plan.md`, `new_wire_COMMANDS.md`, `proxy.md`
+> Builds on: `new_wire_plan.md`, `new_wire_COMMANDS.md`, `../doc/network.md`
 
 ## What it is
 

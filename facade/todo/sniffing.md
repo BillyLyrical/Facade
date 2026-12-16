@@ -2,7 +2,7 @@
 
 > Status: Proposal
 > Date: 2026-07-14
-> Builds on: `proxy.md`
+> Builds on: `../doc/network.md`
 
 ## The ugly truth
 
@@ -66,7 +66,7 @@ App ←→ facaded (relay + recorder) ←→ Face
 - Full visibility — sees all traffic
 - No changes to app or face
 - Centralized — one place to configure recording
-- Natural extension of relay mode (proxy.md Phase 5)
+- Natural extension of relay mode (`../doc/network.md` proxy/relay)
 
 **Cons:**
 - Relay sees everything (decrypts QUIC)
@@ -358,7 +358,7 @@ The user owns all ends.
 
 For remote use (cloud relay, third-party proxy): assume traffic is
 observed. Don't send sensitive data through relays you don't control.
-If you must, implement E2E encryption (proxy.md Phase 8: mTLS).
+If you must, implement E2E encryption (`../doc/network.md` auth committee: mTLS).
 
 For recording: record locally, not on the relay. The relay sees
 enough metadata already.
@@ -412,12 +412,12 @@ replay /tmp/old_system.log --face new_face
 | Piece | Effort | Depends on |
 |-------|--------|-----------|
 | Recording format (binary + JSON index) | Small | — |
-| Facaded recording in relay mode | Medium | proxy.md Phase 5 |
+| Facaded recording in relay mode | Medium | `../doc/network.md` relay (future) |
 | Standalone sniffer (MITM proxy) | Medium | — |
 | Replay tool | Medium | Recording format |
 | Admin commands (start/stop recording) | Small | Admin protocol |
 | Privacy controls (include/exclude filters) | Small | Recording format |
-| E2E encryption (true content protection) | Large | proxy.md Phase 8 |
+| E2E encryption (true content protection) | Large | `../doc/network.md` auth (committee) |
 
 ## The motto
 

@@ -58,3 +58,15 @@ apps/visage/visage
 apps/hello/hello
 facade/src/broker/facaded
 tools/facade-identity
+
+# Local demo certs — never commit private keys (see facade/doc/network.md)
+test/quic/certs/
+
+# Local demo certs — never commit private keys (network.md)
+test/quic/certs/
+
+# Local QUIC demo certs — never commit private keys (see facade/doc/network.md)
+test/quic/certs/
+
+# Local demo QUIC certs — never commit private keys (see facade/doc/network.md)
+test/quic/certs/
