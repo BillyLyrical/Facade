@@ -4,6 +4,7 @@
 
 #include "../facaded.h"
 #include "../internal.h"
+#include "../peer.h"
 #include "../../log.h"
 #include "../parse/parser.h"
 #include "session.h"
@@ -170,6 +171,14 @@ int resolve_and_send_surface(facaded_t *m, facade_surface_t *surf,
 	log_info("BLUEPRINT: surface %u tree %u bytes style=%s",
 	         surf->id, tree_size,
 	         has_style ? "yes" : "none");
+
+	/* N2: remote face — ship tree over peer instead of local FACE socket. */
+	if (surf->session && surf->session->peer_role == 1) {
+		int rc = peer_send_tree(m, surf->session, msg.data, msg.len);
+		free(msg.data);
+		msg.data = NULL;
+		return rc;
+	}
 
 	/* Multi-viewer: same tree to OBSERVE handles, then the seat.
 	 * msg_send frees — fan-out must clone first. */

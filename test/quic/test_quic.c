@@ -120,7 +120,7 @@ static int test_server(void)
 	return 0;
 }
 
-static int test_client(void)
+static int test_client(int expect_reply)
 {
 	printf("[client] connect %s\n", TEST_URI);
 
@@ -165,8 +165,8 @@ static int test_client(void)
 	rv = ops->client_send(&t, TEST_MSG, strlen(TEST_MSG));
 	printf("[client] send: rv=%d\n", rv);
 
-	/* Wait for reply */
-	{
+	/* Optional reply (loopback test server echoes; facaded does not). */
+	if (expect_reply) {
 		struct epoll_event events[1];
 		int n = epoll_wait(ep, events, 1, 5000);
 		if (n <= 0) {
@@ -190,13 +190,20 @@ static int test_client(void)
 	return 0;
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
 	/* QUIC ops are host-linked, not compiled into the transport table
 	 * (see com/transport.c). */
 	extern const facade_server_ops_t quic_server_ops;
 	extern const facade_client_ops_t quic_client_ops;
 	transport_register(&quic_server_ops, &quic_client_ops);
+
+	/* Client-only: talk to an already-running server (e.g. facaded
+	 * --quic-listen). N1: connect+send is enough — no echo expected. */
+	if (argc > 1 && strcmp(argv[1], "client") == 0) {
+		printf("=== QUIC Client-Only ===\n\n");
+		return test_client(0);
+	}
 
 	printf("=== QUIC Transport Test ===\n\n");
 
@@ -210,7 +217,7 @@ int main(void)
 	if (pid == 0) {
 		/* Child: wait for server to start, then run client */
 		sleep(1);
-		return test_client();
+		return test_client(1);
 	}
 
 	/* Parent: run server */

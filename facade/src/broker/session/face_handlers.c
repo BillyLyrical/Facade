@@ -8,6 +8,7 @@
 #include "../lifecycle/replace.h"
 #include "../internal.h"
 #include "../spawn.h"
+#include "../peer.h"
 #include "../../log.h"
 #include <stdlib.h>
 #include <string.h>
@@ -211,7 +212,10 @@ int facaded_handle_face_hello(facaded_t *m, int handle,
 		          f->style_dialects[2], f->style_dialects[3], f->style_dialect_count);
 	}
 
-	if (m->config && m->config->quic_psk && m->config->quic_psk[0]) {
+	/* Optional trailing PSK (QUIC face path only). Local UDS FACE_HELLO
+	 * ends after dialects — faces never append PSK — so require payload
+	 * remaining or a broker with quic_psk would reject every local face. */
+	if (m->config && m->config->quic_psk && m->config->quic_psk[0] && off < len) {
 		const char *client_psk = read_str(payload, len, &off);
 		if (!client_psk || strcmp(client_psk, m->config->quic_psk) != 0) {
 			log_warn("FACE_HELLO: session %u PSK auth failed", s->id);
@@ -231,6 +235,23 @@ int facaded_handle_face_hello(facaded_t *m, int handle,
 
 	log_info("FACE_HELLO: session %u surface %u face='%s' uri='%s' pid=%d",
 	         s->id, surf->id, f->face_type, uri, f->face_pid);
+
+	/* N2 role=2: open proxy to face's app channel so FACE_VAR can cross. */
+	if (s->peer_role == 2)
+		peer_proxy_connect(m, s, uri);
+
+	/* N2 role=2: deliver stashed peer NEW_SURFACE instead of local resolve. */
+	if (s->peer_role == 2 && surf->peer_tree && surf->peer_tree_len) {
+		int rc = ipc_server_send(m->face_srv, handle,
+		    surf->peer_tree, surf->peer_tree_len);
+		log_info("FACE_HELLO: delivered peer tree %u bytes rc=%d",
+		         surf->peer_tree_len, rc);
+		free(surf->peer_tree);
+		surf->peer_tree = NULL;
+		surf->peer_tree_len = 0;
+		free((char *)uri);
+		return rc;
+	}
 
 	free((char *)uri);
 

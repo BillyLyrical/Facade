@@ -16,9 +16,23 @@ It also freezes the **multi-host topology** so we stop re-litigating it: **one b
 **Demo bar (non-negotiable):**
 
 1. App on host A, face on host B — **same wire as local**, each side talking only to **its own** facaded.
-2. Two inter-broker protocols: **QUIC** (headline) and **SSH** (firewall / trust-by-sshd fallback).
-3. Auth for demo = **TLS in transit + one shared secret on the peer link** + **deny-by-default** remote admin/ctl. Not multi-user. Not mTLS CA. Not new wire opcodes for auth.
+2. Two inter-broker paths in the plan: **QUIC** (headline when UDP works) and **SSH** (firewall / trust-by-sshd). **Either may carry the network proof** — see [Demo strategy](#demo-strategy-enough-to-prove-network).
+3. Auth for demo = **TLS in transit + one shared secret on the peer link** (QUIC path) **or trust sshd on the tunnel** + **deny-by-default** remote admin/ctl. Not multi-user. Not mTLS CA. Not new wire opcodes for auth.
 4. Written **non-claims** in the demo one-pager (what it does / does not do / what the committee decides later).
+
+### Demo strategy (enough to prove network)
+
+**Goal:** prove Facade works across a machine boundary with the **smallest** green path — not a multi-tenant edge product.
+
+| Beat | Path | Proves | Cost |
+|------|------|--------|------|
+| **A — SSH tunnel (recommended minimum)** | `ssh -L` carries peer link; each broker still uses `quic://127.0.0.1:…` (or later `tcp://`) on loopback | **Real two-host** app↔face; identity = sshd; no public UDP; no cert distribution on the wire | Needs SSH access between hosts; UDP never exposed |
+| **B — Native QUIC** | Direct `quic://host:4433` + PSK | Headline “QUIC peer” story | UDP open/firewall; demo certs + PSK |
+| **A then B** | Same peer wire; only the **dial URI** changes | Full demo bar (2) | Slightly more setup |
+
+**Recommendation for “just enough”:** ship **beat A first** (SSH → loopback QUIC or tcp behind tunnel). It exercises **N2 peer link + share bridge** without fighting NAT/UDP. Keep **B** as the optional headline when the LAN allows UDP. Do **not** block the network proof on a multi-user 54321 demuxer (below).
+
+SSH **cannot** address `user@host:~/.facade/sock/….sock` — SSH connects to **sshd**, not a UDS path. Reaching a remote UDS means “run a command *on* that host” (or proxy UDS over SSH); mesh clients still never dial foreign UDS.
 
 ---
 
@@ -139,6 +153,48 @@ Implement server and/or client ops → expose fd → register in `transport.c` �
 
 ---
 
+## Single public port / multi-user host (54321)
+
+**Problem:** one broker per `user@host`, but a host may run several users’ facaded processes. Only one process can own a given UDP port for inbound peers (no `SO_REUSEPORT` — kernel 4-tuple hash sends a peer to an **arbitrary** broker).
+
+### Options (inbound single port)
+
+| # | Shape | Meaning | Cost |
+|---|--------|---------|------|
+| **1** | **One peerable `user@host` on 54321** | Only that user’s broker is mesh-reachable; others stay UDS-local or dial **out** | Simplest; other users need another path to peer |
+| **2** | **Primary edge + internal secondaries** | Primary owns 54321; secondaries reach mesh via localhost to primary, or **outbound-only** peers | Primary = host SPOF / policy chokepoint |
+| **3** | **Root-or-high-port mux/demuxer on 54321** | One socket owner authenticates peer → hands off to `127.0.0.1:<per-user-quic-port>` | New process **in the crypto path**; extra trust boundary |
+| **—** | Per-user ports in peer config | Upstream knows `host:54322` etc. | **Normative fallback**; 54321 only as single-user demo default |
+
+**54321 is >1024** — a demuxer does **not** need root unless it binds 443/22.
+
+### QUIC vs a dumb forwarder
+
+- ClientHello/**SNI is encrypted** in QUIC Initial — a stateless UDP rewriter **cannot** read which user without **terminating** QUIC.
+- Real demux = **L7 mux**: terminate QUIC+TLS, read peer HELLO (identity + PSK), connect to backend, splice. Connection IDs cannot be “handed off” to facaded like a TCP splice.
+- **Outbound-only secondaries** (variant of 1/2): brokers that never listen still **dial** the mesh — QUIC-friendly, no shared listen port.
+
+### SSH as the host mux (already in plan)
+
+**Port 22 is already a multi-user demux** with identity (sshd). After auth, `ssh -L` / remote command reaches **that** user’s localhost broker. No custom UDP mux. See [SSH](#ssh-fallback-peer-transport--trust).
+
+### What must stay off the public port
+
+| Never on 54321 / mux backend exposed publicly | Why |
+|-----------------------------------------------|-----|
+| BIND / FACE UDS or their TCP equivalents | Clients are **local-only**; public edge would bypass topology |
+| Remote `--admin` without explicit allow | Deny-by-default (N3) |
+
+Optional **broker↔broker handoff** after peer auth is a **separate** gate (see Proxy/handoff) — demuxer only gets you to the **right broker**, it is not a client fabric.
+
+### Demo / build stance
+
+- **Not required for N2–N4.** Network proof = beat A/B above (per-user or loopback+SSH).
+- Demuxer (option 3) = **future ops component**, own plan/threat model — **non-goal** for this demo spine.
+- Freeze: *multi-user host inbound = one peerable user, primary-edge, outbound-only, or SSH:22; single UDP port is not multi-tenant.*
+
+---
+
 ## QUIC (primary peer transport)
 
 ### What / why
@@ -199,13 +255,14 @@ Demo/build plan uses **picoquic** (already in tree, N0 green). Other options for
 | Piece | Status |
 |-------|--------|
 | `com/quic_transport.c` + transport ops | In tree; into `libipc.a` when `HAVE_QUIC` |
-| `transport.c` dispatch | NNG always; QUIC after `transport_register` |
+| `transport.c` dispatch | NNG always; QUIC after `transport_register` (via `facade_broker_register_transport` bridge — libipc hidden in `.so`) |
 | picoquic sibling built | **Yes** — `b561872` (2026-12-16 pull + rebuild; fusion OFF → Makefiles link core/minicrypto/openssl only) |
-| `facaded` linked `HAVE_QUIC` + register + listen | **No** (Makefile “not linked at this stage”) |
+| `facaded` linked `HAVE_QUIC` + register + listen | **Yes (N1)** — picoquic/picotls/OpenSSL into **exe only**; `facaded --quic-listen quic://127.0.0.1:4433` accepts `test/quic` client (2026-12-16) |
+| Demo certs | `tools/quic_certs.sh` → `$FACADE_HOME/certs/` (self-signed, non-claim) |
 | Client `ipc_client_connect` → `quic://` | **No** — always `nng_dial` UDS path |
 | FACE_HELLO PSK **check** (broker) | Partial (when `quic_psk` set) |
-| FACE_HELLO PSK **send** (peer/client) | **Missing / unverified** |
-| Peer broker link (session bridge) | **Not implemented** |
+| FACE_HELLO PSK **send** (peer/client) | **Yes** — peer HELLO carries PSK (thin; committee owns identity) |
+| Peer broker link (session bridge) | **Yes (N2)** — `[peers]` share → remote face; tree+var+signal round-trip (`test/quic/test_peer.sh`) |
 | `test/quic` Makefile default path | **Fixed** — uses `config.mk` `PICOQUIC_DIR` (`../picoquic`) |
 | Live `~/.facade/config` | UDS only; no `quic_listen` / peers |
 
@@ -215,21 +272,37 @@ Older docs claimed “remote face ✅ / facaded QUIC ✅” — **overclaims**; 
 
 ## SSH (fallback peer transport + trust)
 
-SSH is everywhere; port 22 usually open. For this topology SSH is **how two brokers reach each other when UDP is hostile**, and optionally **who** is trusted (sshd already authenticated the machine/user).
+SSH is everywhere; port 22 usually open. For this topology SSH is **how two brokers reach each other when UDP is hostile**, and optionally **who** is trusted (sshd already authenticated the machine/user). For the **minimum network demo**, SSH can be the **primary carrier** (beat A above): prove two-host Facade first; native QUIC is the headline when UDP works.
+
+### How QUIC interacts with sshd
+
+**They do not speak to each other.** QUIC is UDP; sshd is TCP/22. SSH only **carries bytes** (or provides identity), it does not terminate or route QUIC.
+
+```text
+peer broker ──QUIC/TLS──► [optional: bytes inside ssh -L over TCP/22] ──► local facaded quic://127.0.0.1:…
+```
+
+| Role | What SSH does | What it does not do |
+|------|---------------|---------------------|
+| Tunnel | `ssh -L` moves packets between localhost ports | Parse ALPN, PSK, or Facade wire |
+| Identity | sshd authenticates `user@host` before the tunnel exists | Replace peer HELLO PSK on the QUIC path (unless committee says “tunnel = auth”) |
+| Multi-user mux | 22 already demuxes **users** → that user’s local forward | Accept `user@host:~/.facade/sock/….sock` as an SSH destination |
+
+**SSH cannot connect to a UDS path.** `user@remote:~/.facade/sock/…` is not an SSH URI. Reaching a remote socket = run something *on* that host (shell, `socat` over SSH, forced command). Mesh clients still **never** dial foreign UDS — only broker↔broker (possibly tunneled).
 
 ### Demo beat (client-only tunnel; no SSH server inside facaded)
 
 ```bash
-# On host B — forward local port to host A's QUIC (or tcp) peer listener
+# On host B — forward local port to host A's peer listener (QUIC or tcp on loopback on A)
 ssh -L 127.0.0.1:14433:127.0.0.1:4433 user@host-a
-# facaded B peer config points at 127.0.0.1:14433 (or a small tcp:// listener)
+# facaded B peer config: quic://127.0.0.1:14433  (QUIC still ends on A's facaded)
 ```
 
-Or documented recipe: facaded also listens `tcp://127.0.0.1:PORT` **behind** `ssh -L`; peer dial uses `tcp://` — SSH is the auth; no custom crypto.
+Or: A listens `tcp://127.0.0.1:PORT` behind the tunnel; B dials `tcp://127.0.0.1:14433` — SSH is the auth; no custom crypto. Same **peer/session wire** either way.
 
 | Piece | Demo |
 |-------|------|
-| `ssh -L` recipe | **Required documentation** |
+| `ssh -L` recipe | **Required documentation** (beat A can be the network proof) |
 | `ssh://` scheme + `ssh_transport.c` | Optional (N5+); spawn `ssh -L`, dial localhost |
 | SSH key fingerprint allowlist on peer | **Committee / later** — not demo PSK replacement yet |
 | Remote exec `ssh user@host facaded` | Deploy pattern (`tools/deploy.sh`), not wire protocol |
@@ -242,8 +315,9 @@ Or documented recipe: facaded also listens `tcp://127.0.0.1:PORT` **behind** `ss
 | Firewall | UDP often blocked | TCP/22 |
 | Perf / migration | Better / yes | Worse / no |
 | Server | picoquic in facaded | sshd already there |
+| Multi-user one port | Needs mux (above) or per-user ports | **Native** (sshd) |
 
-**Use QUIC when UDP works; SSH when it doesn’t.** Same peer/session wire either way.
+**Use QUIC when UDP works; SSH when it doesn’t (or as the minimal two-host proof).** Same peer/session wire either way.
 
 ---
 
@@ -325,18 +399,20 @@ Open questions (from old multihost + this topology):
 **The demo shows:**
 
 - Each host runs **its own** facaded; apps/faces/ctl use **local UDS only**
-- **Broker↔broker** over **QUIC** (TLS 1.3) with a **shared PSK** on the peer link
-- Optional **SSH** path for environments that block UDP (if N5 shipped)
+- **Broker↔broker** over **QUIC** (TLS 1.3 + shared PSK) **and/or SSH-tunneled** loopback (sshd as carrier/identity)
 - User **config** chooses peers and what is shared; deny-by-default remote admin
 - Local UDS path unchanged and still the default
+- (If built) one public port discussion = **not** multi-tenant — see Single public port
 
 **The demo does not show:**
 
 - Multi-user identity, per-principal keys, revocation, or mTLS PKI
 - A production remote-access / multi-tenant product
+- A 54321 demuxer / shared UDP edge across users (future ops, non-goal here)
 - Broker mesh, gossip, or NAT traversal
 - Auth baked into new wire opcodes
 - Faces or apps dialing across the network on their own
+- SSH to `user@host:~/.facade/sock/….sock` (not an SSH address)
 
 **Committee later:** keys vs SSH fingerprints vs mTLS; PSK sunset; peer admin policy; mesh vs pairwise only.
 
@@ -372,7 +448,7 @@ Order: **picoquic green → facaded HAVE_QUIC → peer link → config/deny → 
 5. App/face/ctl **stay on UDS** — no client `quic://` multi-host path required for the beat.
 6. Lifecycle **20/20 on pure local UDS** still green (bridge off = no behavior change).
 
-**Done when:** two processes (two netns later) : app+facaded A, face+facaded B, peer up over QUIC, tree+var+signal round-trip; local-only config unchanged.
+**Done when:** two processes (two netns later) : app+facaded A, face+facaded B, peer up over QUIC, tree+var+signal round-trip; local-only config unchanged. **Green 2026-12-17** — `test/quic/test_peer.sh` (two homes on one host; same wire as two-ns).
 
 ### N3 — Config prefs + deny-by-default auth
 
@@ -384,7 +460,7 @@ Order: **picoquic green → facaded HAVE_QUIC → peer link → config/deny → 
 | Remote admin / ctl `--admin` | Denied unless explicit allowlist |
 | Local TAKE policy | Not inherited by unauthenticated peers |
 
-**Done when:** wrong PSK fails; unshared session does not cross; remote admin refused by default.
+**Done when:** wrong PSK fails; unshared session does not cross; remote admin refused by default. **Green 2026-12-17** — `test/quic/test_auth.sh` ALL PASS (wrong PSK / unshared / B empty share / remote admin / non-loopback refuse); N2 `test_peer.sh` + lifecycle 20/20 still green.
 
 ### N4 — Two-ns then two-host golden path
 
@@ -395,13 +471,14 @@ Order: **picoquic green → facaded HAVE_QUIC → peer link → config/deny → 
 
 **Done when:** two-ns green without mid-run debug; two-host result recorded.
 
-### N5 — SSH fallback (parallel, timeboxed)
+### N5 — SSH fallback (parallel; **can be the network proof**)
 
-- Document `ssh -L` peer recipe (S2: optional `tcp://127.0.0.1` behind tunnel, or QUIC-to-localhost).
+- Document `ssh -L` peer recipe (loopback `quic://` or `tcp://127.0.0.1` behind tunnel) — **beat A**.
 - Optional: `ssh://` client ops later.
-- **Or** record “SSH deferred; QUIC LAN only” as accepted demo limit.
+- Native QUIC two-host (beat B) when UDP is easy; not blocked on SSH.
+- **Or** record “SSH deferred; QUIC LAN only” as accepted demo limit if beat B ships first.
 
-**Done when:** one scripted SSH beat **or** deferral written here.
+**Done when:** one scripted SSH beat **or** deferral written here. Prefer SSH beat if LAN UDP is hostile — it still proves two-host Facade.
 
 ### N6 — Docs / tooling
 
@@ -423,6 +500,7 @@ Order: **picoquic green → facaded HAVE_QUIC → peer link → config/deny → 
 - Dexterity / NAT relay mesh ([`dexterity.md`](../todo/dexterity.md) left in place)
 - WebSocket / VSOCK / Bluetooth transports
 - Multi-viewer / multi-user co-drive
+- **54321 multi-user demux / shared public UDP edge** (see Single public port — future ops)
 - Broker gossip mesh / subscription routing ([`scale.md`](../todo/scale.md))
 - Changing broker session SM for concurrency or auth
 - Restoring removed external prior-art HTML
@@ -448,9 +526,9 @@ Order: **picoquic green → facaded HAVE_QUIC → peer link → config/deny → 
 ## Done when (this plan)
 
 - [x] N0: picoquic verified (`b561872`); `test/quic` green with `../picoquic`
-- [ ] N1: facaded listens `quic://` when configured
-- [ ] N2: **two brokers** peer over QUIC; local face on B shows app on A
-- [ ] N3: wrong PSK fails; share/deny + remote admin deny by default
+- [x] N1: facaded listens `quic://` when configured (exe-only HAVE_QUIC; `test/quic client` accepts)
+- [x] N2: **two brokers** peer over QUIC; local face on B shows app on A (`test/quic/test_peer.sh` ALL PASS; lifecycle 20/20)
+- [x] N3: wrong PSK fails; share/deny + remote admin deny by default (`test/quic/test_auth.sh` ALL PASS; lifecycle 20/20)
 - [ ] N4: two-ns golden path green; two-host pass/fail recorded
 - [ ] N5: SSH peer beat green **or** deferral recorded
 - [ ] N6: non-claims in demo doc; config/install updated
@@ -461,5 +539,9 @@ Order: **picoquic green → facaded HAVE_QUIC → peer link → config/deny → 
 
 ## Changelog
 
+- **2026-12-17 (N3):** Deny-by-default auth green. **`test/quic/test_auth.sh` ALL PASS:** wrong PSK → mismatch + no auth/bridge; unshared app → local spawn, no share→peer; B empty `share` → inbound `NEW_SURFACE` rejected; empty `admin` list → HELLO `admin rejected` + admin cmd refused; non-loopback `quic_listen` + empty `quic_psk` → **refuse start** (loopback still starts; HELLO denied). **Holes closed:** (1) QUIC dispatch no longer falls through to `face_handlers` — only peer HELLO / authed peer frames (unauthenticated TAKE etc. dropped; disconnect no longer treated as face); (2) empty `quic_psk` rejects peer HELLO and refuses outbound `[peers]` dial; (3) non-loopback listen without PSK refused in `facaded_start`; (4) inbound `NEW_SURFACE` denied when B `share` empty; (5) `op_admin_allowed` fail-closed (no config → deny) + missing hook also denies. **Also:** outbound share path waits on `authed` (OK_HELLO), not mere QUIC connect. New: `test/quic/{test_auth.sh,admin_probe.c}`. N2 `test_peer.sh` ALL PASS; lifecycle **20/20**.
+- **2026-12-17 (N2):** Peer link green. **`test/quic/test_peer.sh` ALL PASS** (two homes, QUIC on loopback): share→peer, remote session + tree, FACE_HELLO/READY, **var** hello→peer→mock_face, **signal** mock_face→peer→hello, `uri='peer://'`, no local face spawn. Lifecycle **20/20**. **Bugs fixed:** (1) `facaded_poll` returned on `n==0` before `peer_poll_out` — quiet bind/face never drained peer CONNECT/HELLO; (2) FACE_HELLO PSK ran whenever `quic_psk` set — local UDS faces never append PSK, so every local face was rejected; enforce only when trailing PSK present; (3) picoquic `packet_loop` `delay_max=10s` — `add_to_stream` from the broker thread did not wake blocked `select()`; server+client now `picoquic_start_network_thread` + `picoquic_wake_up_network_thread` after every `add_to_stream`. Idle timeout 600s both ends. **Also:** `SM: OK_SURFACE` logs `uri=` (was blind to `peer://`); mock_face `MOCK_PEER_ECHO=1` + `on_var`/`on_signal` (echo deferred until `facade_face_poll` accepts the peer proxy — `send_to_apps` is a no-op while `app_count==0`). New: `broker/{peer.c,peer.h,transport_bridge.c}`, `tools/quic_certs.sh`.
+- **2026-12-16 (demo scope / multi-user port):** Added **Demo strategy** — beat A `ssh -L` can be the **minimum network proof** (loopback QUIC/tcp inside tunnel); beat B native QUIC is optional headline. New section **Single public port / multi-user host (54321)**: options 1 peerable-user / 2 primary-edge / 3 L7 demuxer / per-user ports normative; QUIC Initial hides SNI so no dumb UDP forward; **no BIND/FACE on public edge**; demuxer = non-goal. SSH section: QUIC×sshd = carrier only; **SSH cannot address UDS paths**. Non-claims + N5 + non-goals updated.
+- **2026-12-16 (N1):** Link QUIC into facaded **exe only** (picoquic statics not PIC). `broker/Makefile` auto-detects picoquic → `-DHAVE_QUIC`, links `../com/quic_transport.o` + picoquic/picotls/OpenSSL + host `socket_host.o`. **Bug fixed:** server packet loop hard-coded `LISTEN_PORT` (4433) — now uses port from URI. **Export bridge:** `facade_broker_register_transport` (`transport_bridge.c`) — libipc’s `transport_register` is hidden in the `.so` (`--exclude-libs`). Certs: `tools/quic_certs.sh` → `$FACADE_HOME/certs/`. **Done when:** `facaded --quic-listen quic://127.0.0.1:4433` logs listener start and accepts `test/quic client`. Lifecycle still **20/20**.
 - **2026-12-16 (N0):** picoquic sibling `git pull` → `b561872` (was 903 behind; stale CMake cache from `/home/masque/...` wiped, fresh configure + build). picotls `WITH_FUSION=OFF` — com/test Makefiles already optional-link fusion. **Bug fixed:** `quic_transport.c` `event_write` wrote event **struct** onto the self-pipe; NNG path writes **`ipc_event_t*`**. Readers treated type/handle bytes as a pointer (`0x100000001` crash). Aligned to pointer protocol. `test/quic` Server/Client **PASS**.
 - **2026-12-16:** Consolidated `doc/quic.md` + `todo/{multihost,network,proxy,ssh,transports}.md` into this file; sources deleted (git history). **Topology normative change:** one broker per `user@host`; clients local-only; **remote = configured broker↔broker** over QUIC/SSH; local broker = user control point. **Data path:** after peer auth, brokers *may* hand off direct app↔face like local handoff — **only if possible and safe**; default demo stays broker-mediated. Auth = initial scaffold + committee open questions. Build plan N2 rewritten (peer link, not face dial). Honest status replaces overclaimed “remote face done.”

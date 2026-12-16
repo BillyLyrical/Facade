@@ -22,7 +22,8 @@ extern char **environ;
 
 #ifdef HAVE_QUIC
 /* Host-linked transport: picoquic is not PIC, so QUIC lives in the
- * executable and is registered here (see com/transport.c). */
+ * executable and is registered into the .so's table via
+ * facade_broker_register_transport (see transport_bridge.c). */
 extern const facade_server_ops_t quic_server_ops;
 extern const facade_client_ops_t quic_client_ops;
 #endif
@@ -140,7 +141,8 @@ static pid_t op_spawn_face(void *ud, const char *face_path,
 
 static int op_admin_allowed(void *ud, const char *app_name) {
 	facaded_t *m = ud;
-	return m->config ? config_admin_allowed(m->config, app_name) : 1;
+	/* N3 fail-closed: no config → no allowlist → deny admin. */
+	return (m && m->config) ? config_admin_allowed(m->config, app_name) : 0;
 }
 
 static int op_on_admin(void *ud, int handle, uint8_t cmd,
@@ -150,7 +152,7 @@ static int op_on_admin(void *ud, int handle, uint8_t cmd,
 
 int main(int argc, char **argv) {
 #ifdef HAVE_QUIC
-	transport_register(&quic_server_ops, &quic_client_ops);
+	facade_broker_register_transport(&quic_server_ops, &quic_client_ops);
 #endif
 
 	const char *config_path = NULL;

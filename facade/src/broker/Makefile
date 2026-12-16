@@ -5,8 +5,9 @@
 # Like libfacade-bind / libfacade-face: the .so embeds libipc.a and needs
 # libnng.so.1 as a dynamic dep (facade/lib). QUIC is host-supplied when
 # enabled (picoquic statics are not PIC): link ../com/quic_transport.o +
-# picoquic libs into the exe and call transport_register() at startup —
-# see main.c's HAVE_QUIC block. Not linked at this stage.
+# picoquic libs into the exe and register via facade_broker_register_transport
+# (transport_bridge.c in the .so — libipc's transport_register is hidden
+# behind --exclude-libs). See main.c's HAVE_QUIC block.
 #
 # Stage-2 carve: the .so still resolves policy symbols (store, blueprint,
 # i18n, config, admin_handle) from the facaded executable at runtime.
@@ -26,30 +27,60 @@ CFLAGS  += -fvisibility=hidden
 
 CFLAGS  += -I.. -I$(NNG_DIR)/include -DFACADE_LOG_IPC=1 -DFACADE_LOG_OPS=1 -DFACADE_LOG_DB=1 -DFACADE_LOG_FILE -D_POSIX_C_SOURCE=199309L
 
+# picoquic paths (optional — same discovery as com/)
+PICOQUIC_BUILD   ?= $(PICOQUIC_DIR)/build
+PICOTLS_SRC      ?= $(PICOQUIC_BUILD)/_deps/picotls-src
+PICOTLS_BUILD    ?= $(PICOQUIC_BUILD)/_deps/picotls-build
+
+HAVE_QUIC := $(shell test -f $(PICOQUIC_BUILD)/libpicoquic-core.a && echo 1 || echo 0)
+
+ifeq ($(HAVE_QUIC),1)
+CFLAGS += -DHAVE_QUIC=1
+endif
+
 LIB_DIR = ../../lib
 LIB     = $(LIB_DIR)/libfacade-broker.so.2025
 SONAME  = libfacade-broker.so.2025
 
 # Mechanism → the .so
-MECH_OBJS = broker.o facaded.o spawn.o \
+MECH_OBJS = broker.o facaded.o spawn.o peer.o \
             session/session.o session/surface.o session/face_handlers.o \
             session/face_swap.o session/crossapp.o \
             lifecycle/teardown.o lifecycle/surface_sm.o lifecycle/replace.o lifecycle/crash.o \
             parse/parser.o parse/validate.o parse/emitter.o parse/translate.o parse/lookups.o \
             parse/macro_serialize.o parse/macro_registry.o parse/macro_expand.o parse/macro_expand_pass.o \
-            blueprint/identity.o log_bridge.o
+            blueprint/identity.o log_bridge.o transport_bridge.o
 
 # Policy → the facaded executable
 # message_host.o: stateless wire builders, also in libipc (hidden in the .so).
 # Host copy so admin can build frames without reaching into lib internals.
 # log_host.o: same reason — facade_log_* is hidden behind the visibility gate.
+# socket_host.o: event_pipe_* for quic_transport.o (also hidden in the .so).
 POLICY_OBJS = main.o \
               admin/admin_cmd.o admin/admin_state.o \
-              message_host.o log_host.o translate_host.o \
+              message_host.o log_host.o translate_host.o socket_host.o \
               blueprint/blueprint.o blueprint/cache.o \
               i18n/i18n.o i18n/import.o \
               store/store.o store/blueprint.o store/face.o store/i18n.o store/cache.o store/font.o \
               ../admin/config/config.o
+
+# QUIC: picoquic statics are not PIC → exe only, never the .so.
+ifeq ($(HAVE_QUIC),1)
+QUIC_OBJS = ../com/quic_transport.o
+# picotls-fusion is optional (WITH_FUSION may be OFF on newer picotls).
+FUSION_LIB := $(firstword $(wildcard $(PICOTLS_BUILD)/libpicotls-fusion.a))
+ifneq ($(FUSION_LIB),)
+PICOTLS_LIBS := -Wl,--start-group -lpicotls-fusion -lpicotls-minicrypto -lpicotls-openssl -lpicotls-core -Wl,--end-group
+else
+PICOTLS_LIBS := -Wl,--start-group -lpicotls-minicrypto -lpicotls-openssl -lpicotls-core -Wl,--end-group
+endif
+QUIC_LDLIBS  = -L$(PICOQUIC_BUILD) -L$(PICOTLS_BUILD) \
+               -Wl,--start-group -lpicoquic-log -lpicoquic-core -Wl,--end-group \
+               $(PICOTLS_LIBS) -lssl -lcrypto -lm -lpthread
+else
+QUIC_OBJS =
+QUIC_LDLIBS =
+endif
 
 BIN  = facaded
 
@@ -63,6 +94,7 @@ SO_LDFLAGS += -Wl,--exclude-libs,libipc.a
 # The exe: mechanism .so + sqlite. IPC symbols come from the .so.
 BIN_LDFLAGS  = -L$(LIB_DIR) -lfacade-broker -lsqlite3
 BIN_LDFLAGS += -Wl,-rpath,$(HOME)/.facade/lib -Wl,-rpath,$(abspath $(LIB_DIR))
+BIN_LDFLAGS += $(QUIC_LDLIBS)
 
 .PHONY: all clean
 
@@ -81,8 +113,8 @@ $(LIB): $(MECH_OBJS) | $(LIB_DIR)
 $(LIB_DIR)/libfacade-broker.so: $(LIB)
 	ln -sf $(SONAME) $@
 
-$(BIN): $(POLICY_OBJS) $(LIB)
-	$(CC) $(CFLAGS) -o $@ $(POLICY_OBJS) $(BIN_LDFLAGS)
+$(BIN): $(POLICY_OBJS) $(QUIC_OBJS) $(LIB)
+	$(CC) $(CFLAGS) -o $@ $(POLICY_OBJS) $(QUIC_OBJS) $(BIN_LDFLAGS)
 
 $(LIB_DIR):
 	mkdir -p $(LIB_DIR)
@@ -143,19 +175,31 @@ translate_host.o: parse/translate.c parse/parser.h
 spawn.o: spawn.c spawn.h facaded.h internal.h ../log.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
+peer.o: peer.c peer.h facaded.h session/session.h
+	$(CC) $(CFLAGS) -c $< -o $@
+
 log_bridge.o: log_bridge.c broker.h ../log.h
 	$(CC) $(CFLAGS) -c $< -o $@
+
+# .so-side export of transport_register for hosts that link QUIC (main.c).
+transport_bridge.o: transport_bridge.c broker.h ../com/transport.h
+	$(CC) $(CFLAGS) -c $< -o $@
+
+# Host-side socket/event_pipe for quic_transport.o (hidden in the .so).
+socket_host.o: ../com/socket.c ../com/socket.h
+	$(CC) $(CFLAGS) -fvisibility=hidden -c ../com/socket.c -o $@
+
+# Built by com/ when picoquic is present; needed as an exe link input.
+../com/quic_transport.o:
+	$(MAKE) -C ../com
 
 i18n/i18n.o i18n/import.o:
 	$(MAKE) -C i18n
 
-blueprint/identity.o: blueprint/identity.c blueprint/blueprint.h
-	$(CC) $(CFLAGS) -c $< -o $@
-
-blueprint/blueprint.o blueprint/cache.o:
+blueprint/identity.o blueprint/blueprint.o blueprint/cache.o:
 	$(MAKE) -C blueprint
 
-main.o: main.c facaded.h ../log.h ../admin/config/config.h
+main.o: main.c facaded.h ../log.h ../admin/config/config.h ../com/transport.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 ../admin/config/config.o:

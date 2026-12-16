@@ -55,6 +55,8 @@ facade_config_t *config_load(const char *path) {
 	cfg->close_grace_ms = 5000;
 	cfg->prompt_grace_ms = 30000;
 	cfg->face_kill_ms = 20000;
+	cfg->peers = strdup("");
+	cfg->share = strdup("");
 
 	/* If no explicit path, derive from FACADE_HOME */
 	char default_path[512];
@@ -123,6 +125,25 @@ facade_config_t *config_load(const char *path) {
 			else if (strcmp(key, "quic_cert") == 0) { free(cfg->quic_cert); cfg->quic_cert = strdup(val); }
 			else if (strcmp(key, "quic_key") == 0) { free(cfg->quic_key); cfg->quic_key = strdup(val); }
 			else if (strcmp(key, "quic_psk") == 0) { free(cfg->quic_psk); cfg->quic_psk = strdup(val); }
+		} else if (strcmp(section, "peers") == 0) {
+			/* peer = quic://… (repeatable, comma-joined); share = name|* */
+			if (strcmp(key, "peer") == 0) {
+				if (!cfg->peers || !cfg->peers[0]) {
+					free(cfg->peers);
+					cfg->peers = strdup(val);
+				} else {
+					size_t n = strlen(cfg->peers) + strlen(val) + 2;
+					char *joined = realloc(cfg->peers, n);
+					if (joined) {
+						strcat(joined, ",");
+						strcat(joined, val);
+						cfg->peers = joined;
+					}
+				}
+			} else if (strcmp(key, "share") == 0) {
+				free(cfg->share);
+				cfg->share = strdup(val);
+			}
 		}
 	}
 
@@ -147,6 +168,8 @@ void config_free(facade_config_t *cfg) {
 	free(cfg->quic_cert);
 	free(cfg->quic_key);
 	free(cfg->quic_psk);
+	free(cfg->peers);
+	free(cfg->share);
 	free(cfg);
 }
 
@@ -171,6 +194,9 @@ const char *config_get(facade_config_t *cfg, const char *section, const char *ke
 		if (strcmp(key, "quic_cert") == 0) return cfg->quic_cert;
 		if (strcmp(key, "quic_key") == 0) return cfg->quic_key;
 		if (strcmp(key, "quic_psk") == 0) return cfg->quic_psk;
+	} else if (strcmp(section, "peers") == 0) {
+		if (strcmp(key, "peer") == 0) return cfg->peers;
+		if (strcmp(key, "share") == 0) return cfg->share;
 	}
 
 	return NULL;

@@ -11,6 +11,7 @@
 #include "crash.h"
 #include "../session/session.h"
 #include "../spawn.h"
+#include "../peer.h"
 #include "../internal.h"
 #include "../../log.h"
 #include <time.h>
@@ -63,6 +64,24 @@ static int on_register(void *ctx, uint8_t event)
 	facade_surface_t *surf = ctx;
 	facaded_t *m = surf_m(surf);
 	if (!m || !surf->session) return -1;
+
+	/* N2 remote face (role=1): no local spawn — tree already sent / sending
+	 * via resolve_and_send_surface → peer. Wait for peer FACE_READY. */
+	if (surf->session->peer_role == 1) {
+		log_debug("SM-ENTER: REGISTER session %u surface %u → peer face",
+		          surf->session->id, surf->id);
+		facade_face_t *f = (surf->face_idx < m->face_count)
+		                   ? &m->faces[surf->face_idx] : NULL;
+		if (!f) {
+			log_error("SM: peer face missing stub, surface %u", surf->id);
+			msg_buf_t err = msg_begin(CMD_ERROR, 0, 0);
+			msg_append_str(&err, "peer face not ready");
+			msg_send(m->bind_srv, surf->session->app_handle, &err);
+			surface_free(surf);
+			return -1;
+		}
+		return resolve_and_send_surface(m, surf, f);
+	}
 
 	log_debug("SM-ENTER: REGISTER session %u surface %u → spawn face '%s'",
 	          surf->session->id, surf->id,
@@ -133,6 +152,14 @@ static int on_face_ready(void *ctx, uint8_t event)
 		return 0;
 	}
 
+	/* N2 role=2: local face ready for a remote app — notify peer, no OK_SURFACE. */
+	if (surf->session->peer_role == 2) {
+		log_info("SM: FACE_READY s%u/%u → peer (remote app)",
+		         surf->session->id, surf->id);
+		peer_notify_face_ready(m, surf->session, (uint8_t)surf->id);
+		return 0;
+	}
+
 	if (surf->face_idx >= m->face_count) return -1;
 	facade_face_t *f = &m->faces[surf->face_idx];
 	if (!f->face_uri) return -1;
@@ -153,8 +180,9 @@ static int on_face_ready(void *ctx, uint8_t event)
 	msg_append_str(&msg, f->face_uri);
 	msg_append_u8(&msg, reason);
 	/* Mis-route probe: which session/surface/handle gets the OK? */
-	log_info("SM: OK_SURFACE s%u/%u → app_handle=%d app='%s' reason=%s",
+	log_info("SM: OK_SURFACE s%u/%u uri='%s' → app_handle=%d app='%s' reason=%s",
 	         surf->session ? surf->session->id : 0, surf->id,
+	         f->face_uri ? f->face_uri : "?",
 	         surf->session->app_handle,
 	         surf->session->app_name ? surf->session->app_name : "?",
 	         reason_name(reason));

@@ -216,6 +216,27 @@ static int auto_connect_face(facade_bind_t *b, uint16_t surface_id,
 	log_info("bind: OK_SURFACE surface=%u uri='%s' reason=%s",
 	         surface_id, uri, reason_name(reason));
 
+	/* N2 remote face: peer:// — no direct face_conn; vars go via bind. */
+	if (strncmp(uri, "peer://", 7) == 0) {
+		free(uri);
+		pthread_mutex_lock(&b->send_lock);
+		bind_surface_add(b, surface_id, NULL);
+		if (b->active_surface_idx < 0) {
+			for (int i = 0; i < b->surface_count; i++) {
+				if (b->surfaces[i].surface_id == surface_id) {
+					b->active_surface_idx = i;
+					break;
+				}
+			}
+		}
+		b->state = BIND_RUNNING;
+		pthread_mutex_unlock(&b->send_lock);
+		log_info("bind: remote face surface=%u (broker-mediated vars)",
+		         surface_id);
+		fire_surface_ready(b, surface_id, reason);
+		return 0;
+	}
+
 	ipc_client_t *face_conn = ipc_client_connect(uri);
 	free(uri);
 

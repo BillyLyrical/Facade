@@ -8,6 +8,7 @@
 #include "../lifecycle/surface_sm.h"
 #include "../internal.h"
 #include "../spawn.h"
+#include "../peer.h"
 #include "../blueprint/blueprint.h"
 #include "../../log.h"
 #include <stdlib.h>
@@ -87,6 +88,9 @@ void surface_free(facade_surface_t *surf) {
 	free(surf->reopen_text);
 	free(surf->prev_face_type);
 	free(surf->style_path);
+	free(surf->peer_tree);
+	surf->peer_tree = NULL;
+	surf->peer_tree_len = 0;
 	memset(surf, 0, sizeof(*surf));
 	/* Only allowed sm_set_state: slot recycle bookkeeping (DEAD sentinel).
 	 * Lifecycle transitions must go through sm_run. */
@@ -175,6 +179,7 @@ facade_session_t *session_alloc(facaded_t *m) {
 			memset(s, 0, sizeof(*s));
 			s->id = m->next_session_id++;
 			s->m = m;
+			s->proxy_handle = -1;
 			return s;
 		}
 	}
@@ -191,12 +196,15 @@ facade_session_t *session_alloc(facaded_t *m) {
 	memset(s, 0, sizeof(*s));
 	s->id = m->next_session_id++;
 	s->m = m;
+	s->proxy_handle = -1;
 	return s;
 }
 
 facade_session_t *session_find(facaded_t *m, uint32_t id) {
 	for (uint32_t i = 0; i < m->session_count; i++) {
-		if (m->sessions[i].id == id && m->sessions[i].app_handle != 0)
+		/* peer_role=2: app lives on peer; app_handle is quic handle (may be 0 pre-auth) */
+		if (m->sessions[i].id == id &&
+		    (m->sessions[i].app_handle != 0 || m->sessions[i].peer_role == 2))
 			return &m->sessions[i];
 	}
 	return NULL;
@@ -205,7 +213,8 @@ facade_session_t *session_find(facaded_t *m, uint32_t id) {
 facade_session_t *session_find_by_handle(facaded_t *m, int handle) {
 	for (uint32_t i = 0; i < m->session_count; i++) {
 		if (m->sessions[i].app_handle == handle &&
-		    m->sessions[i].app_handle != 0)
+		    m->sessions[i].app_handle != 0 &&
+		    m->sessions[i].peer_role != 2)
 			return &m->sessions[i];
 	}
 	return NULL;
@@ -222,6 +231,7 @@ void session_free(facade_session_t *s) {
 	free(s->app_identity);
 	free(s->face_type);
 	memset(s, 0, sizeof(*s));
+	s->proxy_handle = -1;
 }
 
 /* --- FACE management --- */
@@ -316,8 +326,9 @@ int facaded_handle_hello(facaded_t *m, int handle,
 		         s->id, s->app_identity);
 	}
 
-	if (s->is_admin && m->ops.admin_allowed) {
-		if (!m->ops.admin_allowed(m->ops.ud, s->app_name)) {
+	/* N3: missing hook also denies — never leave is_admin=1 unguarded. */
+	if (s->is_admin) {
+		if (!m->ops.admin_allowed || !m->ops.admin_allowed(m->ops.ud, s->app_name)) {
 			log_warn("HELLO: admin rejected for '%s'", s->app_name);
 			s->is_admin = 0;
 		}
@@ -402,7 +413,32 @@ int facaded_handle_register(facaded_t *m, int handle,
 	free(surf->face_type);
 	surf->face_type = strdup(s->face_type);
 
+	/* N2: opt-in share + live peer → remote face (role=1). Stub face entry
+	 * so OK_SURFACE can carry peer:// and SM has a face_idx. */
+	if (peer_share_allowed(m, s->app_name) && peer_any_outbound(m) >= 0) {
+		s->peer_role = 1;
+		s->peer_idx = peer_any_outbound(m);
+		facade_face_t *stub = face_alloc(m);
+		if (stub) {
+			free(stub->face_type);
+			stub->face_type = strdup(s->face_type ? s->face_type : "peer");
+			stub->face_handle = -1;
+			free(stub->face_uri);
+			stub->face_uri = strdup("peer://");
+			surf->face_idx = (uint32_t)(stub - m->faces);
+			surf->face_handle = -1;
+		}
+		log_info("REGISTER: session %u share→peer idx=%d", s->id, s->peer_idx);
+	}
+
 	/* Event selection (not effects): reuse vs spawn are two SM events. */
+	if (s->peer_role == 1) {
+		/* No local spawn — tree goes to peer; wait for peer FACE_READY. */
+		log_info("REGISTER: session %u surface %u remote face via peer",
+		         s->id, surf->id);
+		sm_run(&surf->sm, SURFACE_EV_REGISTER);
+		return 0;
+	}
 	if (face_find(m, surf->face_type)) {
 		log_info("REGISTER: session %u surface %u reusing FACE '%s'",
 		         s->id, surf->id, surf->face_type);
