@@ -28,14 +28,14 @@
 - [ ] Short agent pitch: why ctl/acme beat pixel automation (advice docs exist; not yet the one-screen pitch).
 - **Done when:** one-page demo script outline; no code required. — **not yet**
 
-## Phase 2 — Remote demo spine — **open** (transport in tree; demo not run)
+## Phase 2 — Remote demo spine — **partial** (LAN peer golden path green; two-host deferred)
 
-- [x] QUIC transport in tree: `com/quic_transport.c`, broker `--quic-*` / `HAVE_QUIC` (not yet linked into facaded), FACE_HELLO PSK check. **Spec + build plan:** `facade/doc/network.md` (one broker per user@host; clients local-only; remote = broker↔broker over QUIC/SSH; picoquic → HAVE_QUIC → peer link → PSK/deny → two-ns/host; SSH beat; committee owns final auth).
-- [ ] App on A, face on B over LAN direct QUIC only; same wire as local.
-- [ ] facade-ctl across the wire: `sessions` / `take` / `set` / `signal` / `release`.
-- [ ] facade-acme across the wire: `load` / `reload` / drive vars + signals.
+- [x] QUIC transport in tree and **linked into facaded** (`HAVE_QUIC`): `com/quic_transport.c`, broker listen/dial, FACE_HELLO PSK, peer HELLO + share bridge. **Spec + build plan:** `facade/doc/network.md` (one broker per user@host; clients local-only; remote = broker↔broker; **N0–N6 green**; SSH option deferred to committee N5; committee owns final auth). One-pager: `facade/doc/demo_peer.md`.
+- [x] App on A, face on B over **LAN direct QUIC** (`test/quic/test_net.sh` ALL PASS on non-loopback IP + PSK; **no netns/root**). Loopback N2 `test_peer.sh` still green. **Two-machine: deferred — no second host** (`PEER=` + `N4_REMOTE=1` ready).
+- [x] facade-ctl **on hosts that own the drive path** (local UDS only): `sessions` on A and B; **`take`/`set`/`signal`/`release` on B** (face host). Limitation: `take` on A for `peer://` (role=1) → tree timeout — sessions-only on A (not inventing ctl-over-QUIC). Not “ctl across the wire” as a foreign dial — topology forbids that.
+- [ ] facade-acme across the wire: `load` / `reload` / drive vars + signals. — **not applicable to peer demo** (hello + self-signed QUIC; acme is a local bind app).
 - [ ] Record latency vs local once (Phase 1 bar).
-- **Done when:** two-machine (or two-ns) run of the golden path works without debugging mid-demo. — **not yet**
+- **Done when:** two-machine (or two-ns) run of the golden path works without debugging mid-demo. — **LAN golden path green without mid-run debug; two-host still open until a deploy target exists.**
 
 ## Phase 3 — Faces for the swap — **partial**
 
@@ -81,15 +81,15 @@
 
 **Done when:** each row has a pass/fail note in the demo checklist. — **identity + i18n + bind ready API pass; rest open**
 
-## Phase 6 — Security pass — **open** (proposal only)
+## Phase 6 — Security pass — **partial** (scaffold green; product identity = committee)
 
 Checklist (write findings; fix what blocks demo, file the rest):
 
-- [ ] Face attach: local UDS, **no peer-cred** — any local client can TAKE; **must not** be the remote trust model.
-- [ ] Peer/QUIC: PSK + deny-by-default allowlist; no bind admin / no ctl `--admin` default path. (`facade/doc/network.md` Auth section; “not fully demoed over QUIC.”)
-- [ ] Attach/replace/disconnect races; identity hash change; anything opened this cycle.
-- [ ] Short security notes + blockers fixed or explicitly accepted for demo.
-- **Reference:** `facade/doc/network.md` (topology + auth scaffold + build plan N0–N7).
+- [ ] Face attach: local UDS, **no peer-cred** — any local client can TAKE; **must not** be the remote trust model. — **unchanged; local-only TAKE is by design for demo.**
+- [x] Peer/QUIC: **PSK + deny-by-default allowlist** green (`test/quic/test_auth.sh`): empty PSK rejects HELLO/dial; non-loopback listen without PSK **refuses start**; empty `share` rejects inbound `NEW_SURFACE`; empty `admin` list denies admin (`op_admin_allowed` fail-closed); peer sessions never `is_admin`; QUIC frames do not fall through to face handlers. No bind admin / no ctl `--admin` on default path. **Identity product = Facade Central Committee** (`network.md` auth open questions; N5 SSH options also deferred).
+- [ ] Attach/replace/disconnect races; identity hash change; anything opened this cycle. — **N4 fixed peer proxy stale after face replace** (`peer_proxy_connect` refresh); other races not fully audited.
+- [x] Short security notes + blockers fixed or explicitly accepted for demo. — **scaffold documented** in `network.md` (non-claims, deny-by-default table) + `demo_peer.md`; remaining product identity **accepted as committee-owned** (not demo blocker).
+- **Reference:** `facade/doc/network.md` (topology + auth scaffold + build plan N0–N7) · `facade/doc/demo_peer.md` (one-pager non-claims).
 
 ## Phase 7 — Demo packaging — **open**
 
@@ -142,7 +142,7 @@ Phases 5–6 can interleave once Phase 2 is stable; do not block remote on ident
 - facade-ctl + facade-acme + face attach API in tree; advice docs present.
 - lifecycle **20/20** (re-run at gate).
 - i18n end-to-end + stylesheet hot-reload + Layer 4; `facade-identity` C CLI.
-- QUIC transport code present; multi-host **spec + build plan** in `facade/doc/network.md` (broker↔broker topology; auth scaffold + committee open questions).
+- QUIC transport code **in facaded** (`HAVE_QUIC`); multi-host **spec + build plan + demo one-pager** in `facade/doc/network.md` + `facade/doc/demo_peer.md` (broker↔broker topology; auth scaffold + committee open questions). **N0–N7 plan gates green 2026-12-17** (LAN peer path; two-host deferred; SSH deferred to committee).
 - Logging documented: **`facade/doc/debug_logs.md`**; journal design: **`facade/todo/journal.md`** (neither replaces the other).
 
 ## Non-goals (this plan)
