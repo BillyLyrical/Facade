@@ -420,7 +420,7 @@ Open questions (from old multihost + this topology):
 
 ## Build plan (N0–N7)
 
-Order: **picoquic green → facaded HAVE_QUIC → peer link → config/deny → two-ns proof → SSH fallback → docs → PLAN tick.**
+Order: **picoquic green → facaded HAVE_QUIC → peer link → config/deny → LAN golden path (no netns) → SSH fallback → docs → PLAN tick.**
 
 ### N0 — picoquic / test hygiene
 
@@ -462,14 +462,17 @@ Order: **picoquic green → facaded HAVE_QUIC → peer link → config/deny → 
 
 **Done when:** wrong PSK fails; unshared session does not cross; remote admin refused by default. **Green 2026-12-17** — `test/quic/test_auth.sh` ALL PASS (wrong PSK / unshared / B empty share / remote admin / non-loopback refuse); N2 `test_peer.sh` + lifecycle 20/20 still green.
 
-### N4 — Two-ns then two-host golden path
+### N4 — LAN-peer golden path (no netns) then two-host
 
-1. Script: `tools/demo_remote.sh` or `test/quic/` two-netns (fixed IPs).
-2. Beats: app+facaded A, face+facaded B, peer QUIC; ctl `sessions`/`take`/`set`/`signal`/`release` **on the host that owns the drive path**; acme load/reload if applicable.
-3. Then two real hosts via `deploy.sh` + config (`quic_listen`, certs, PSK, `[peers]`).
-4. Record pass/fail in this file.
+**Revised:** Facade cannot assume root or `CAP_NET_ADMIN` — **no netns/veth**.
 
-**Done when:** two-ns green without mid-run debug; two-host result recorded.
+1. Script: `test/quic/test_net.sh` — two-home layout; **peer URI configurable** (`PEER=quic://host:4433`, `FACADE_PEER_IP`).
+2. Default peer = **non-loopback host LAN IP** + PSK (proves QUIC leaves `127.0.0.1`, no privileges). Override for a real second machine. If only loopback: honest DEFERRED — **never fake two-ns**.
+3. Beats: app+facaded A, face+facaded B, peer QUIC; `facade-ctl` `sessions` on A (owns app session) and `sessions`/`take`/`set`/`signal`/`release` on B (face host / drive seat); acme load/reload **only if applicable** (hello demo: not applicable).
+4. Two-host: same script against a `deploy.sh` target with `PEER=quic://<host>:4433 N4_REMOTE=1` when one exists; **record pass/fail OR “deferred — no second host”** here.
+5. Open point recorded: `take` on A for `peer://` (role=1) → tree timeout (not inventing ctl-over-QUIC); sessions-only on A. Full ctl drive sequence runs on B.
+
+**Done when:** green on best available network path without mid-run debug; two-host result recorded (incl. deferral).
 
 ### N5 — SSH fallback (parallel; **can be the network proof**)
 
@@ -529,7 +532,7 @@ Order: **picoquic green → facaded HAVE_QUIC → peer link → config/deny → 
 - [x] N1: facaded listens `quic://` when configured (exe-only HAVE_QUIC; `test/quic client` accepts)
 - [x] N2: **two brokers** peer over QUIC; local face on B shows app on A (`test/quic/test_peer.sh` ALL PASS; lifecycle 20/20)
 - [x] N3: wrong PSK fails; share/deny + remote admin deny by default (`test/quic/test_auth.sh` ALL PASS; lifecycle 20/20)
-- [ ] N4: two-ns golden path green; two-host pass/fail recorded
+- [x] N4: LAN-peer golden path green without netns/root (`test/quic/test_net.sh` ALL PASS on `192.168.1.11`); two-host **deferred — no second host**
 - [ ] N5: SSH peer beat green **or** deferral recorded
 - [ ] N6: non-claims in demo doc; config/install updated
 - [ ] N7: PLAN Phase 2/6 notes updated; lifecycle still 20/20
@@ -539,6 +542,7 @@ Order: **picoquic green → facaded HAVE_QUIC → peer link → config/deny → 
 
 ## Changelog
 
+- **2026-12-17 (N4):** LAN-peer golden path green **without netns/root** (revised: no `CAP_NET_ADMIN` assumed). **`test/quic/test_net.sh` ALL PASS** — two homes, QUIC `quic_listen`/`peer` on **`192.168.1.11`** (enp5s0) + PSK; share→peer, remote session, tree, var/signal, `uri=peer://`; `facade-ctl sessions` on A and B; **take/set/signal/release on B** (face host). **Two-host: deferred — no second host** (`PEER=` + `N4_REMOTE=1` ready when a `deploy.sh` target exists). **Limitation recorded:** `take` on A for `peer://` (role=1) → tree timeout — sessions-only on A, not inventing ctl-over-QUIC; acme not applicable (hello + self-signed QUIC). **Bug fixed:** `peer_proxy_connect` kept the old face proxy after take/replace — new face never saw `app_count>0` (`set`/`signal` “app not connected”); now drops and reconnects on every role=2 FACE_HELLO. Regressions: `test_peer.sh` ALL PASS; `test_auth.sh` ALL PASS; lifecycle **20/20**.
 - **2026-12-17 (N3):** Deny-by-default auth green. **`test/quic/test_auth.sh` ALL PASS:** wrong PSK → mismatch + no auth/bridge; unshared app → local spawn, no share→peer; B empty `share` → inbound `NEW_SURFACE` rejected; empty `admin` list → HELLO `admin rejected` + admin cmd refused; non-loopback `quic_listen` + empty `quic_psk` → **refuse start** (loopback still starts; HELLO denied). **Holes closed:** (1) QUIC dispatch no longer falls through to `face_handlers` — only peer HELLO / authed peer frames (unauthenticated TAKE etc. dropped; disconnect no longer treated as face); (2) empty `quic_psk` rejects peer HELLO and refuses outbound `[peers]` dial; (3) non-loopback listen without PSK refused in `facaded_start`; (4) inbound `NEW_SURFACE` denied when B `share` empty; (5) `op_admin_allowed` fail-closed (no config → deny) + missing hook also denies. **Also:** outbound share path waits on `authed` (OK_HELLO), not mere QUIC connect. New: `test/quic/{test_auth.sh,admin_probe.c}`. N2 `test_peer.sh` ALL PASS; lifecycle **20/20**.
 - **2026-12-17 (N2):** Peer link green. **`test/quic/test_peer.sh` ALL PASS** (two homes, QUIC on loopback): share→peer, remote session + tree, FACE_HELLO/READY, **var** hello→peer→mock_face, **signal** mock_face→peer→hello, `uri='peer://'`, no local face spawn. Lifecycle **20/20**. **Bugs fixed:** (1) `facaded_poll` returned on `n==0` before `peer_poll_out` — quiet bind/face never drained peer CONNECT/HELLO; (2) FACE_HELLO PSK ran whenever `quic_psk` set — local UDS faces never append PSK, so every local face was rejected; enforce only when trailing PSK present; (3) picoquic `packet_loop` `delay_max=10s` — `add_to_stream` from the broker thread did not wake blocked `select()`; server+client now `picoquic_start_network_thread` + `picoquic_wake_up_network_thread` after every `add_to_stream`. Idle timeout 600s both ends. **Also:** `SM: OK_SURFACE` logs `uri=` (was blind to `peer://`); mock_face `MOCK_PEER_ECHO=1` + `on_var`/`on_signal` (echo deferred until `facade_face_poll` accepts the peer proxy — `send_to_apps` is a no-op while `app_count==0`). New: `broker/{peer.c,peer.h,transport_bridge.c}`, `tools/quic_certs.sh`.
 - **2026-12-16 (demo scope / multi-user port):** Added **Demo strategy** — beat A `ssh -L` can be the **minimum network proof** (loopback QUIC/tcp inside tunnel); beat B native QUIC is optional headline. New section **Single public port / multi-user host (54321)**: options 1 peerable-user / 2 primary-edge / 3 L7 demuxer / per-user ports normative; QUIC Initial hides SNI so no dumb UDP forward; **no BIND/FACE on public edge**; demuxer = non-goal. SSH section: QUIC×sshd = carrier only; **SSH cannot address UDS paths**. Non-claims + N5 + non-goals updated.

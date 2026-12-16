@@ -16,7 +16,7 @@ Remote = **configured broker↔broker** only (`facade/doc/network.md`).
 | `transport_bridge.c` | Export `transport_register` into the `.so` (libipc hidden) |
 | `session/` | Sessions, surfaces, FACE/BIND handlers, cross-app |
 | `lifecycle/` | Surface SM, teardown, replace, crash |
-| `peer.c` / `peer.h` | **N2/N3:** peer dial + HELLO/PSK + share bridge + deny-by-default |
+| `peer.c` / `peer.h` | **N2/N3/N4:** peer dial + HELLO/PSK + share bridge + deny-by-default + proxy refresh |
 | `spawn.c` | posix_spawn faces |
 | `store/`, `blueprint/`, `i18n/`, `parse/`, `admin/` | Policy / support |
 
@@ -58,6 +58,21 @@ Committee owns identity; this is demo scaffold only (`network.md` N3).
 
 `test/quic/test_auth.sh` covers wrong PSK, unshared, remote admin, non-loopback refuse.
 `test/quic/test_peer.sh` (N2) and lifecycle 20/20 must stay green.
+
+## LAN golden path (N4 — no netns)
+
+`test/quic/test_net.sh`: two homes, QUIC on non-loopback LAN IP + PSK.
+`facade-ctl sessions` on A; full `take`/`set`/`signal`/`release` on B (face host).
+`take` on A for `peer://` (role=1) → tree timeout (open point; sessions-only).
+
+**Tricky:** role=2 `peer_proxy_connect` used to no-op when a proxy already
+existed for the session. After face replace (mock_face → facade-ctl TAKE),
+the proxy stayed on the dead URI — new face never saw `app_count>0`
+(`set`/`signal`: “app not connected”). Fix: drop any existing proxy for the
+session and reconnect on every FACE_HELLO (URI may have changed).
+
+`test/quic/test_net.sh` + `test_peer.sh` + `test_auth.sh` + lifecycle 20/20
+must stay green.
 
 ## Dependency graph
 

@@ -603,15 +603,35 @@ void peer_poll_out(facaded_t *m) {
 
 /* --- proxy: local face app-channel ↔ peer (face→app vars) --- */
 
+/* Drop one proxy slot (face replaced / session teardown). */
+static void peer_proxy_drop(facaded_t *m, int slot) {
+	if (!m || slot < 0 || slot >= 8) return;
+	if (facade_peer_proxy_cli[slot]) {
+		ipc_client_destroy(facade_peer_proxy_cli[slot]);
+		facade_peer_proxy_cli[slot] = NULL;
+	}
+	m->peer_proxy_fds[slot] = -1;
+	m->peer_proxy_sess[slot] = 0;
+}
+
 int peer_proxy_connect(facaded_t *m, facade_session_t *s, const char *face_listen_uri) {
 	if (!m || !s || !face_listen_uri || !face_listen_uri[0]) return -1;
 	/* Only for remote-app sessions */
 	if (s->peer_role != 2) return 0;
 
+	/* FACE_HELLO after take/face-switch carries a NEW listen URI. An old
+	 * proxy left in the slot keeps pointing at the dead face — new face
+	 * never sees app_count>0 (set/signal: "app not connected"). Always
+	 * drop any existing proxy for this session before reconnecting. */
 	int slot = -1;
 	for (int i = 0; i < 8; i++) {
-		if (m->peer_proxy_fds[i] >= 0 && m->peer_proxy_sess[i] == (int)s->id)
-			return 0; /* already */
+		if (m->peer_proxy_fds[i] >= 0 && m->peer_proxy_sess[i] == (int)s->id) {
+			log_info("PEER: proxy refresh drop slot=%d s%u (face URI change)",
+			         i, s->id);
+			if (s->proxy_handle == i)
+				s->proxy_handle = -1;
+			peer_proxy_drop(m, i);
+		}
 		if (m->peer_proxy_fds[i] < 0 && slot < 0) slot = i;
 	}
 	if (slot < 0) {
