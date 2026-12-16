@@ -65,6 +65,21 @@ tools/setup.sh    # first time only — dirs, config, DB, systemd user unit
 tools/update.sh   # rebuild + install + restart
 ```
 
+**Optional first-run wizard:** after `update.sh`, new users can pick defaults
+(default face, font size, style, i18n import) under **squiz** — no facaded yet:
+
+```bash
+squiz -f "$HOME/bin/veneer" \
+      -b "$HOME/.facade/apps/facade-wiz/facade-wiz.face" \
+      -l "$HOME/bin/facade-wiz"
+# then: systemctl --user enable --now facaded
+```
+
+`tools/setup.sh` alone is enough for a working home (batch truth). The wizard
+only writes the same config/DB via `apps/facade-wiz/` — ongoing admin stays in
+groucho. Split details: [`tools/about.md`](tools/about.md) ·
+[`facade/doc/install.md`](facade/doc/install.md).
+
 Manual order if you prefer step-by-step:
 
 ```bash
@@ -247,6 +262,7 @@ Preview only (no logic — just the window):
 | Goal | Where |
 |------|--------|
 | Full broker + multi-app | `tools/update.sh`, then `hello` (no squiz) |
+| First-run wizard (optional) | section **2** · [`apps/facade-wiz/plan.md`](apps/facade-wiz/plan.md) · split in [`tools/about.md`](tools/about.md) |
 | How apps work | [`apps/plan.md`](apps/plan.md), [`apps/hello/plan.md`](apps/hello/plan.md) |
 | Identity / blueprint / i18n install | section **2b** above · [`facade/todo/blueprint_install.md`](facade/todo/blueprint_install.md) · `tools/facade-identity` |
 | Face registry (add/remove/list renderers) | section **2b** “Face registry” · [`facade/doc/install.md`](facade/doc/install.md) |
