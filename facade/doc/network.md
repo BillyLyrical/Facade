@@ -561,6 +561,10 @@ N5 was ordered as “parallel; can be the network proof.” **N4 became the netw
 - Phase 6: security notes = this scaffold + “committee owns identity.”
 - Final gate: lifecycle 20/20 on UDS.
 
+**Done when:** PLAN Phase 2/6 notes updated; lifecycle still 20/20. **Green 2026-12-17** — `PLAN.md` Phase 2 = partial (LAN golden path green, two-host deferred) + Phase 6 = partial (PSK/deny green; identity = committee); lifecycle **20/20**.
+
+> Note: “two-ns” in older bullets was **revised out** of N4 (no root/netns). Phase 2 records **LAN QUIC** golden path + deferred two-host instead.
+
 ---
 
 ## Explicit non-goals (this plan)
@@ -600,12 +604,14 @@ N5 was ordered as “parallel; can be the network proof.” **N4 became the netw
 - [x] N4: LAN-peer golden path green without netns/root (`test/quic/test_net.sh` ALL PASS on `192.168.1.11`); two-host **deferred — no second host**
 - [x] N5: SSH **not built** — deferral + committee decision brief (options S0–S5) recorded under N5; QUIC LAN remains the network proof
 - [x] N6: non-claims in demo doc (`demo_peer.md`); config/install updated; `deploy.sh` notes planned `demo_remote.sh`
-- [ ] N7: PLAN Phase 2/6 notes updated; lifecycle still 20/20
+- [x] N7: PLAN Phase 2/6 notes updated (LAN peer path + committee-owned identity); lifecycle still **20/20**
 - [ ] Final peer identity **not** invented here — open questions handed to committee
 
 ---
 
 ## Changelog
+
+- **2026-12-17 (N7):** PLAN tick. **`PLAN.md` Phase 2** → partial: QUIC linked + LAN golden path green (`test_net.sh`, no netns); ctl sessions A/B + take/set/signal/release on B; two-host deferred; acme N/A on peer path. **Phase 6** → partial: PSK/deny-by-default green (`test_auth.sh`); local TAKE not remote trust; peer-proxy refresh fix noted; **identity product = Facade Central Committee**. network.md N7 done-when ticked. **lifecycle 20/20** reconfirmed.
 
 - **2026-12-17 (N6):** Docs/tooling. **New [`demo_peer.md`](demo_peer.md)** — peer demo one-pager (topology, ports, minimal A/B config, deny-by-default rules, how to run `test_net.sh`, **non-claims**). **`config.md`:** `[transport]` (`quic_listen`/`quic_cert`/`quic_key`/`quic_psk`) + `[peers]` (`peer`, `share`) tables, `quic://` URI note, full example. **`install.md`:** Peer/QUIC section (certs via `tools/quic_certs.sh`, config pointers, logs → `debug_logs.md` only) + post-deploy peer note. **`tools/deploy.sh` + `tools/about.md`:** header/usage note for planned `tools/demo_remote.sh` (`PEER=` + `N4_REMOTE=1` against `test_net.sh`) — script **not written** yet. No `facade/spec/**` edits.
 
