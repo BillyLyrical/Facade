@@ -1,11 +1,15 @@
-# apps/ — How to Write a Facade App
+# apps/ — How to write a Facade app
+
+## Audience: LLM / dev
+
+Normative guide for implementing apps under `apps/`. Humans: see
+[`README.md`](README.md) for the app index; start with `hello/`.
 
 ## What is a facade app?
 
-A facade app is a C program that connects to facaded via the BIND socket,
-registers a blueprint, and communicates with a face through signals and
-vars. Facaded owns the DB, the config, and the spawning. Your app just
-handles logic.
+A C program that connects to facaded via the BIND socket, registers a
+blueprint, and communicates with a face through signals and vars. Facaded
+owns the DB, the config, and the spawning. Your app just handles logic.
 
 ## Lifecycle
 
@@ -155,33 +159,17 @@ Refresh the SDK after header changes: `make -C bindings/c install`.
 
 ## Close protocol
 
-When the user clicks X on the window, the three-body close protocol runs:
+When the user clicks X on the window, the three-body close protocol runs
+(see `facade/src/broker/lifecycle/About.md` for the as-built map):
 
-1. Face sends `CMD_CLOSE` to facaded
-2. Facaded sends `LAST_SURFACE` to your app
+1. Face signals close toward facaded
+2. Facaded notifies the app (`CMD_SURFACE_CLOSED` / remaining count)
 3. Your app decides: exit or create a new surface
-4. Facaded sends `CLOSE_ACK` to the face
+4. Face is released / previous face may respawn
 
-You **must** register an `on_last_surface` callback. Without it, the
-message is silently dropped and your app stays alive with no window.
-
-```c
-static void on_last_surface(facade_bind_t *b, uint16_t surface_id,
-                            uint32_t running, void *ud) {
-    (void)b; (void)running; (void)ud;
-    log_info("app: LAST_SURFACE surface=%u running=%u", surface_id, running);
-    g_running = 0;
-}
-
-/* In main, before the event loop: */
-facade_bind_on_last_surface(bind, on_last_surface, NULL);
-```
-
-If `running > 0`, other surfaces are still open — your app can keep going.
-If `running == 0`, this was the last surface — exit.
-
-Facaded has a 5-second timeout. If your app doesn't respond, facaded
-sends `CLOSE_ACK` anyway and the face exits.
+Register the surface-closed / last-surface style callback your bind API
+exposes. If `remaining == 0`, exit the loop and disconnect. Facaded has a
+close grace timeout; if you do not respond, the broker finishes teardown.
 
 When the app exits (BIND disconnect), facaded cleans up the session.
 
@@ -189,4 +177,13 @@ When the app exits (BIND disconnect), facaded cleans up the session.
 
 | App | Purpose | Location |
 |-----|---------|----------|
+| hello | Minimal example | `apps/hello/` |
+| countdown | Timer / multi-window demo | `apps/countdown/` |
 | groucho | Admin/preference manager | `apps/groucho/` |
+| fonzie | Font type assignment | `apps/fonzie/` |
+| visage | Live face try + registry commit | `apps/visage/` |
+| facade-wiz | Optional first-run wizard | `apps/facade-wiz/` |
+| facade-acme | JSON-lines blueprint host | `apps/facade-acme/` |
+| facaderade | pid-file facaded control | `apps/facaderade/` |
+
+Per-app agent notes: each directory’s `plan.md`. Human index: `README.md`.
