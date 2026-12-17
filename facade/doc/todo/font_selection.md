@@ -128,7 +128,7 @@ from cache.
 
 ## DB Schema
 
-Already defined in `todo/font_type.md`:
+Already defined in `font_type.md`:
 
 ```sql
 CREATE TABLE font_types (

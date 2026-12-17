@@ -2,7 +2,7 @@
 
 > Status: **Current regime** (as of 2026-12-15)  
 > Audience: developers debugging Facade; operators reading `~/.facade/log/`  
-> Related: [install.md](install.md) (log paths), [writing_apps.md](writing_apps.md) (app CFLAGS), [`../todo/journal.md`](../todo/journal.md) (**planned** session journal — not this)  
+> Related: [install.md](install.md) (log paths), [writing_apps.md](writing_apps.md) (app CFLAGS), [`todo/journal.md`](todo/journal.md) (**planned** session journal — not this)  
 > Tools: `tools/logs.sh` — tail or clear files only
 
 ## What these are
@@ -166,7 +166,7 @@ tools/logs.sh --clear      # delete $FACADE_HOME/log/*.log and common face logs
 
 ## Debug logs vs journal (planned)
 
-Session journaling is **separate** and **not implemented**. Design: [`../todo/journal.md`](../todo/journal.md); demo hook: [`../PLAN.md`](../PLAN.md) Phase 4.
+Session journaling is **separate** and **not implemented**. Design: [`todo/journal.md`](todo/journal.md); demo hook: [`../PLAN.md`](../PLAN.md) Phase 4.
 
 | | **Debug logs (this doc)** | **Journal (planned)** |
 |--|---------------------------|------------------------|
@@ -202,7 +202,7 @@ They can coexist: debug logs stay for development; journal is an opt-in artifact
 | Component Makefiles | Forced `-DFACADE_LOG_*` |
 | `tools/logs.sh` | Tail / clear |
 | `facade/doc/writing_apps.md` | App author logging CFLAGS |
-| `facade/todo/journal.md` | Future session journal (not this) |
+| `facade/doc/todo/journal.md` | Future session journal (not this) |
 
 ## Non-goals (this document)
 

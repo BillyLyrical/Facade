@@ -6,7 +6,7 @@ Periodically we'll come through and sort/reprioritize this file.
 
 ## Embedded Surface widget
 
-see also `todo/service_app.md`
+see also `service_app.md`
 
 A widget that renders another app's UI inside the parent app's window.
 Like an `<iframe>` for facade — one app embeds another's surface.
@@ -141,7 +141,7 @@ Emoji widget - new widget spec
 title_widget.md
 
 Swell[] widget - new widget spec for SqueezeBox
-(proposal in facade/todo/window_sizing.md)
+(proposal in facade/doc/todo/window_sizing.md)
 
 
 ## V1 Widget Union — GTK3, GTK4, Qt, wxWidgets

@@ -13,7 +13,7 @@
 ## Phase 0 — Ship hygiene — **partial** (clean tree; demo ref pending decision)
 
 - [x] Pending set committed through multi-host QUIC proposal (`509b45f`); HANDOFF-era docs and ctl/acme landed in-tree.
-- [x] `facade/todo/Go_Flavored_Concurrency_in_C.html` **removed** (external prior art only; staged delete).
+- [x] `facade/doc/todo/Go_Flavored_Concurrency_in_C.html` **removed** (external prior art only; staged delete).
 - [x] Intentional WIP settled: `README.md` rewrite committed (`44b0ed6`); working tree **clean**.
 - [ ] Decide push / tag / demo branch; keep a clean tree as baseline. — **awaiting user pick** (push to `psycho` / `github`; tag e.g. `demo-pre`; branch e.g. `demo/remote`)
 - **Done when:** `git status` clean (or only intentional WIP); demo ref identified. — **clean ✓; demo ref not yet**
@@ -61,7 +61,7 @@
 - [ ] acme `screenshot` PNG (if shown on stage); multi-window bp only if used.
 - [ ] **Var replay / blank text after FACE_SWAP** — fix or prove fixed (empty Title after release was observed; rapture missing count was open earlier — unproven on golden path).
 - [x] Niggles documented (multi-veneer `kill_deadline +20s`, USER_CLOSED → DEAD, TAKE window-down / batch-drive under one seat) — in `facade_ctl.md`.
-- [ ] **App journal (bind, opt-in)** — **not implemented** — full design (goals, app/face/broker placement, playback, advisor, community questions): **`facade/todo/journal.md`**. Distinct from existing **debug logs** (documented in **`facade/doc/debug_logs.md`**). Demo subset:
+- [ ] **App journal (bind, opt-in)** — **not implemented** — full design (goals, app/face/broker placement, playback, advisor, community questions): **`facade/doc/todo/journal.md`**. Distinct from existing **debug logs** (documented in **`facade/doc/debug_logs.md`**). Demo subset:
   - **Default off**; turn on via env (e.g. `FACADE_JOURNAL=…`) and acme `{"cmd":"record","on":true}` (same flag under the hood).
   - **Format:** append-only **JSONL**, one event/line, mode `0600`, under `$FACADE_HOME/journal/` per app (signals, vars, ready/closed + reason). No broker, no face recording.
   - Hooks only at bind choke points (`on_signal`, var send, ready/closed); ~1 small file + acme command. Advisor/rewind = thin readers later (not demo-blocking).
@@ -73,11 +73,11 @@
 |----------|----------------|
 | Bindings | **Done (API):** Perl, Go, Python expose `on_surface_ready` / `OnSurfaceReady`. Pre-existing non-Topology-A drift elsewhere may remain in old tests. |
 | Thread-safety | **Decision C recorded + gaps closed:** contracts frozen in `facade/doc/concurrency.md` (C1 thread / C2 re-enter / C3 instance); docs aligned (`face.md` contradiction fixed); nested-drain guards → `FACADE_*_ERR_REENTRANT`; `g_staged` per-call; static errmsg/lang fixed; `g_log_session` documented process-wide. Contract tests: `test/contracts` (wired in `tools/test.sh`). Not multi-thread broker; not a Go-style runtime. |
-| Logging + `~/.facade` | **Partial → doc pass:** layout in use (`log/`, `sock/`, `lib/`, `db/`, config). **Current regime documented:** `facade/doc/debug_logs.md` (compile-time levels, paths, no runtime switch, vs journal). **Not done:** release/debug build profile; runtime log level; bind `.so` log isolation footgun still open. Journal stays separate: `todo/journal.md`. |
+| Logging + `~/.facade` | **Partial → doc pass:** layout in use (`log/`, `sock/`, `lib/`, `db/`, config). **Current regime documented:** `facade/doc/debug_logs.md` (compile-time levels, paths, no runtime switch, vs journal). **Not done:** release/debug build profile; runtime log level; bind `.so` log isolation footgun still open. Journal stays separate: `facade/doc/todo/journal.md`. |
 | Identity | **Done:** `tools/facade-identity` C CLI; same hash as in-code (`identity_hash.h`); SHA-256 → 8 hex (`c67cb60`). |
 | i18n | **Done (exercise):** translate path end-to-end through Phase 7 stylesheet hot-reload + Layer 4 DB overrides (`056ce9d`…`5d494f9`); packs/docs in `doc/i18n.md`. |
 | Install | **Partial:** `tools/update.sh` / setup in tree; not re-verified from a **clean** machine this cycle. |
-| Docs | **Partial:** **done this cycle:** `facade/doc/debug_logs.md` (logging regime + journal distinction); journal design `todo/journal.md`; **`facade/doc/network.md`** consolidates quic/multihost/proxy/ssh/transports (sources deleted). **Still open:** `actual_command_flow` still says `CMD_COUNT = 0x72` (code is **0x73**) and still mentions `on_last_surface` in places; `serendipities/masqued.md` not renamed → `facaded.md`; `writing_states.md` not merged/refreshed; `capture.md` status; general stale-link tidy. `ai_intro` / `writing_apps` `facaded/`→`broker/` path pass still wanted; `install.md` Logging section can link `debug_logs.md`. |
+| Docs | **Partial:** **done this cycle:** `facade/doc/debug_logs.md` (logging regime + journal distinction); journal design `facade/doc/todo/journal.md`; **`facade/doc/network.md`** consolidates quic/multihost/proxy/ssh/transports (sources deleted). **Still open:** `actual_command_flow` still says `CMD_COUNT = 0x72` (code is **0x73**) and still mentions `on_last_surface` in places; `serendipities/masqued.md` not renamed → `facaded.md`; `writing_states.md` not merged/refreshed; `capture.md` status; general stale-link tidy. `ai_intro` / `writing_apps` `facaded/`→`broker/` path pass still wanted; `install.md` Logging section can link `debug_logs.md`. |
 
 **Done when:** each row has a pass/fail note in the demo checklist. — **identity + i18n + bind ready API pass; rest open**
 
@@ -120,7 +120,7 @@ Phases 5–6 can interleave; do not block remote on identity/bindings (identity 
 - **Thread-safety half-done:** worse than documenting single-threaded if we only fix some paths. **Resolved this cycle (option C):** contracts frozen (`facade/doc/concurrency.md`); nested-drain guards; instance-safety holes closed; `test/contracts` green. External HTML (`Go_Flavored_Concurrency_in_C.html`) removed — prior art only, not a Facade design.
 - **Moving rapture/cockpit:** **done** (out of tree; `FACES_EXT` in tools). External face repos may still have uncommitted Makefile/includes.
 - **Two-host demo flakiness:** prefer containers/VMs with fixed IPs over mystery Wi‑Fi.
-- **Journal privacy:** app-local only; never log var payloads to broker/facade logs by default; `0600` + off-by-default. **Not built yet** (design: `todo/journal.md`).
+- **Journal privacy:** app-local only; never log var payloads to broker/facade logs by default; `0600` + off-by-default. **Not built yet** (design: `facade/doc/todo/journal.md`).
 - **Debug logs ≠ journal:** today’s logging is compile-time debug text (`debug_logs.md`); default level 4 + forced `FACADE_LOG_FILE`/IPC on many targets. Do not treat `facaded.log` as a session journal or ship a “quiet” build without an explicit CFLAGS profile.
 
 ## Definition of demo-done
@@ -131,7 +131,7 @@ Phases 5–6 can interleave; do not block remote on identity/bindings (identity 
 - [ ] veneer ↔ fltk swap (dandy smoke OK) — **local gated run + over QUIC**  
 - [ ] ctl suite + lifecycle 20/20 green — **suite still manual / not automated**  
 - [ ] No blank vars after FACE_SWAP on the golden path — **unproven this cycle**  
-- [ ] Journal: `record` off by default; on → JSONL for acme session — **not implemented** (design `todo/journal.md`; current debug logs in `doc/debug_logs.md`)  
+- [ ] Journal: `record` off by default; on → JSONL for acme session — **not implemented** (design `facade/doc/todo/journal.md`; current debug logs in `doc/debug_logs.md`)  
 - [x] Bindings / i18n / install / logging / identity decisions recorded (even if “document only”) — **identity + i18n + OnSurfaceReady done; logging regime documented (`debug_logs.md`); thread-safety decision **C** done (`concurrency.md`, W0–W4, `test/contracts`); runtime log level / release profile open**  
 - [ ] Security notes reviewed; demo blockers fixed  
 - [ ] One-script golden path + short LLM pitch  
@@ -143,7 +143,7 @@ Phases 5–6 can interleave; do not block remote on identity/bindings (identity 
 - lifecycle **20/20** (re-run at gate).
 - i18n end-to-end + stylesheet hot-reload + Layer 4; `facade-identity` C CLI.
 - QUIC transport code **in facaded** (`HAVE_QUIC`); multi-host **spec + build plan + demo one-pager** in `facade/doc/network.md` + `facade/doc/demo_peer.md` (broker↔broker topology; auth scaffold + committee open questions). **N0–N7 plan gates green 2026-12-17** (LAN peer path; two-host deferred; SSH deferred to committee). Future transports / embedded HMI = **discussion only** in `network.md` (not scheduled).
-- Logging documented: **`facade/doc/debug_logs.md`**; journal design: **`facade/todo/journal.md`** (neither replaces the other).
+- Logging documented: **`facade/doc/debug_logs.md`**; journal design: **`facade/doc/todo/journal.md`** (neither replaces the other).
 
 ## Non-goals (this plan)
 

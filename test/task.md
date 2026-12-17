@@ -104,8 +104,8 @@ The probe succeeds in agent's shell but fails in user's terminal. Possible cause
 - `apps/countdown/Makefile` — fixed identity.sh path
 
 ### Deleted
-- `facade/todo/state_machine_plan.md` — consolidated into states.md
-- `facade/todo/state_public_api.md` — consolidated into states.md
+- `facade/doc/todo/state_machine_plan.md` — consolidated into states.md
+- `facade/doc/todo/state_public_api.md` — consolidated into states.md
 
 ## Key Learnings
 

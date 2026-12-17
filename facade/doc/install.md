@@ -30,7 +30,7 @@ a file name; binding path → (face, app) is `style_prefs` via groucho
 full type assignment is fonzie/groucho (`todo/font_type.md`).
 
 **Apps ship `.face` + `.i18n`:** layout is
-[`facade/todo/blueprint_install.md`](../todo/blueprint_install.md). Wizard does
+[`facade/doc/todo/blueprint_install.md`](todo/blueprint_install.md). Wizard does
 not replace that path.
 
 ---
@@ -181,7 +181,7 @@ registering alternate faces.
 | Config `[face] default` / `--face` | Face when no other choice | Full list |
 | Live `m->faces[]` / surfaces | Face processes **up** | Everything on disk |
 
-Blueprints are separate — [`todo/blueprint_install.md`](../todo/blueprint_install.md),
+Blueprints are separate — [`todo/blueprint_install.md`](todo/blueprint_install.md),
 [`LETS_GET_STARTED.md`](../../../LETS_GET_STARTED.md) §2. Do not store renderer
 binaries in blueprint dirs.
 

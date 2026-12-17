@@ -4,7 +4,7 @@
 > Decision: freeze these tables; fix code/docs that violate them.
 > Not a multi-threaded broker; not a fiber/channel runtime.
 > Debug logs and the app journal are **unrelated** to these contracts
-> (see [`debug_logs.md`](debug_logs.md), [`../todo/journal.md`](../todo/journal.md)).
+> (see [`debug_logs.md`](debug_logs.md), [`todo/journal.md`](todo/journal.md)).
 
 Related: [`abi.md`](abi.md) · [`face.md`](face.md) · [`writing_apps.md`](writing_apps.md) ·
 [`writing_bindings.md`](writing_bindings.md) · [`writing_facades.md`](writing_facades.md) ·

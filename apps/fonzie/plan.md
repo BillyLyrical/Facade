@@ -3,7 +3,7 @@
 ## What is this?
 
 fonzie is a facade admin app for browsing, previewing, and assigning fonts
-to the 9 standard Font Types defined in `todo/font_type.md`.
+to the 9 standard Font Types defined in `facade/doc/todo/font_type.md`.
 
 ## Architecture
 

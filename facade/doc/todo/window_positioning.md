@@ -38,7 +38,7 @@
 | Face→broker lifecycle cmds | FACE_HELLO / FACE_READY / FACE_CLOSE (reason only) |
 | Prefs / config tables | `user_prefs`, `broker_config` (SQLite under `~/.facade/db/`) |
 | Screen size knowledge | **Face only** (GDK); broker has no display |
-| Multi-window model (proposal) | `todo/window_sizing.md` — App has many Windows; surface = window set |
+| Multi-window model (proposal) | `window_sizing.md` — App has many Windows; surface = window set |
 
 **Answer already leaning:** write to the **DB**, not `~/.facade/app/` files.
 Apps dir = shipped blueprints + pins; geometry is broker-owned runtime state,
@@ -328,8 +328,8 @@ Ordered so nothing lands before the vote:
 
 ## Related
 
-- `todo/window_sizing.md` — SqueezeBox, multi-window model, min_width
-- `todo/new_widgets.md` — widget/property requests (role may land here)
-- `todo/a11y.md` — notes wire focus/geometry also sits behind spec fence
+- `window_sizing.md` — SqueezeBox, multi-window model, min_width
+- `new_widgets.md` — widget/property requests (role may land here)
+- `a11y.md` — notes wire focus/geometry also sits behind spec fence
 - `style_prefs` / `store/face.c` — identity + admin write patterns
 - `tools/setup.sh`, `apps/facade-wiz` — first-run; geometry not in wizard
