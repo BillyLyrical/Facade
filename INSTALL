@@ -11,13 +11,10 @@ Sibling layout expected by config.mk (siblings of facade/, or $HOME/dev/<name>):
                     or https://github.com/BillyLyrical/Facade.git
       nng/        ← IPC transport (required)
       picoquic/   ← QUIC (optional; facaded uses it when present)
-      clay/       ← rapture face (optional)
-      raylib/     ← rapture face (optional)
-      raygui/     ← rapture (optional)
       fltk/       ← flint face (optional; system FLTK 1.4 also works)
 
 Override discovery any time:  make NNG_DIR=/path/to/nng
-(Same pattern for PICOQUIC_DIR, CLAY_DIR, RAYLIB_DIR.)
+(Same pattern for PICOQUIC_DIR.)
 
 
 1. System packages
@@ -60,11 +57,6 @@ From $REPO (parent of facade/):
     # Optional — QUIC
     git clone https://github.com/private-octopus/picoquic.git picoquic
 
-    # Optional — rapture face
-    git clone https://github.com/nicbarker/clay clay
-    git clone https://github.com/raysan5/raylib.git raylib
-    git clone https://github.com/raysan5/raygui raygui
-
     # Optional — flint face source (or apt libfltk1.4-dev)
     git clone https://github.com/fltk/fltk.git fltk
 
@@ -94,9 +86,6 @@ picoquic (QUIC; pulls picotls into its build tree):
     #   ../picoquic/build/libpicoquic-core.a
     #   ../picoquic/build/_deps/picotls-build/   (libpicotls-*.a)
     # Do not silent-delete once facaded is linked with QUIC.
-
-clay + raylib (rapture): follow each project's build; Makefiles use
-CLAY_DIR / RAYLIB_DIR from config.mk.
 
 flint (FLTK): fltk-config on PATH (apt) or built ../fltk —
 see faces/flint/plan.md.
