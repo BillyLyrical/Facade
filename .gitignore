@@ -63,11 +63,5 @@ tools/facade-identity
 # Local demo certs — never commit private keys (see facade/doc/network.md)
 test/quic/certs/
 
-# Local demo certs — never commit private keys (network.md)
-test/quic/certs/
-
-# Local QUIC demo certs — never commit private keys (see facade/doc/network.md)
-test/quic/certs/
-
-# Local demo QUIC certs — never commit private keys (see facade/doc/network.md)
-test/quic/certs/
+# Local QUIC test binary (built in-tree, not a source artifact)
+test/quic/admin_probe
