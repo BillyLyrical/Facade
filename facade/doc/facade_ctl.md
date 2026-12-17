@@ -7,7 +7,7 @@
 > Builds on: session face stickiness, capture path, admin allowlist, face SM
 > Sibling: `facade_acme.md` (LLM-built UIs — different seat)
 > Enables: headless GUI tests, LLM app driving, later a11y tree dumps, multi-viewer
-> Related: `network.md`, `../todo/dexterity.md` (remote / multi-peer)
+> Related: `network.md`, `todo/dexterity.md` (remote / multi-peer)
 
 ## The idea
 
@@ -370,5 +370,5 @@ Also verified live: concurrent second `take` → `busy`; same-process double
 
 **Future (not v0.9):** keep the visible window as **observer** while ctl  
 holds a **write-only** wheel — same role split as multi-viewer / remote  
-agent drive (`network.md`, `../todo/dexterity.md`).  
+agent drive (`network.md`, `todo/dexterity.md`).  
 OBSERVE multi-viewer is implemented (tree fan-out); var fan-out still open.

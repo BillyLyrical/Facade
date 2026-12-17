@@ -92,7 +92,7 @@ Reinstalling to a new path changes the identity (old dir is orphaned).
 
 Apps should ship a `.face` next to the binary. On first run the broker can
 import it into `~/.facade/apps/{identity}/` (see
-[`facade/todo/blueprint_install.md`](facade/todo/blueprint_install.md)).
+[`facade/doc/todo/blueprint_install.md`](facade/doc/todo/blueprint_install.md)).
 Until that lands, copy manually:
 
 ```bash
@@ -132,7 +132,7 @@ tools/i18n.sh import-all    # polyglot → ~/.facade/db/facade.db
 Personal overrides are plain `.i18n` files you edit; they are preserved by
 `tools/update.sh`. App `app.i18n` is re-imported on app register when present.
 
-Design notes: [`facade/todo/blueprint_install.md`](facade/todo/blueprint_install.md),
+Design notes: [`facade/doc/todo/blueprint_install.md`](facade/doc/todo/blueprint_install.md),
 [`facade/doc/translation.md`](facade/doc/translation.md).
 
 ### Face registry (renderers)
@@ -167,7 +167,7 @@ Full write-up: [`facade/doc/install.md`](facade/doc/install.md) → **Face regis
 | Full broker + multi-app | `tools/update.sh`, then `hello` (no squiz) |
 | First-run wizard (optional) | [INSTALL](INSTALL) §6 · [`apps/facade-wiz/plan.md`](apps/facade-wiz/plan.md) · split in [`tools/about.md`](tools/about.md) |
 | How apps work | [`apps/plan.md`](apps/plan.md), [`apps/hello/plan.md`](apps/hello/plan.md) |
-| Identity / blueprint / i18n install | section **2** above · [`facade/todo/blueprint_install.md`](facade/todo/blueprint_install.md) · `tools/facade-identity` |
+| Identity / blueprint / i18n install | section **2** above · [`facade/doc/todo/blueprint_install.md`](facade/doc/todo/blueprint_install.md) · `tools/facade-identity` |
 | Face registry (add/remove/list renderers) | section **2** “Face registry” · [`facade/doc/install.md`](facade/doc/install.md) |
 | Architecture / wire | [`facade/doc/ai_intro.md`](facade/doc/ai_intro.md) |
 | Tools (logs, tests, i18n) | [`tools/about.md`](tools/about.md) |

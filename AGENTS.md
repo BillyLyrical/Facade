@@ -39,7 +39,7 @@ put binaries in ~/bin/
 read tools/about.md
 and use our the tools their to install/deploy/update
 
-facade/todo/new_widgets.md is a place to append widget & properties requests and suggestions,
+facade/doc/todo/new_widgets.md is a place to append widget & properties requests and suggestions,
 so we can revisit these ideas when you're not busy.
 
 

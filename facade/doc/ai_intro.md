@@ -23,11 +23,11 @@ app → bind library → facaded → face library → face (GTK3/Clay/Raylib)
 | `facade/doc/network.md` | Network/multi-host: topology (broker↔broker), transports (QUIC/SSH), auth scaffold, build plan |
 | `facade/doc/demo_peer.md` | Peer demo one-pager: ports, PSK, A/B config, non-claims |
 | `facade/doc/hot_reload.md` | Hot reload: var cache, MSG_RECONNECT, face swapping |
-| `facade/todo/browsing.md` | face:// URI scheme: remote services, caching, overrides |
-| `facade/todo/session_model.md` | Session/surface split: multi-window, service modes, scaling |
-| `facade/todo/scale.md` | Scale: millions of sessions, protocol decisions, app engines |
-| `facade/todo/threadsafe.md` | Thread safety: concurrent bind library design |
-| `facade/todo/next.md` | Dev plan: phased implementation order |
+| `facade/doc/todo/browsing.md` | face:// URI scheme: remote services, caching, overrides |
+| `facade/doc/todo/session_model.md` | Session/surface split: multi-window, service modes, scaling |
+| `facade/doc/todo/scale.md` | Scale: millions of sessions, protocol decisions, app engines |
+| `facade/doc/todo/threadsafe.md` | Thread safety: concurrent bind library design |
+| `facade/doc/todo/next.md` | Dev plan: phased implementation order |
 | `facade/src/broker/plan.md` | facaded architecture, session lifecycle, config |
 | `facade/src/broker/blueprint/plan.md` | Blueprint resolution: identity computation, DB/filesystem pipeline |
 | `facade/src/com/plan.md` | IPC transport layer: NNG, QUIC, server/client API |

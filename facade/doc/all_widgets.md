@@ -136,11 +136,11 @@ is restricted to its specific meta widget. They're stripped during emission.
 ### Tier 4: Useful (2-3 toolkits) — NOT YET IMPLEMENTED
 
 These widgets exist in multiple toolkits but have no Facade opcode yet.
-See `facade/todo/new_widgets.md` for candidates.
+See `facade/doc/todo/new_widgets.md` for candidates.
 
 ### Tier 5: Specialized (1-2 toolkits) — NOT YET IMPLEMENTED
 
-These widgets are toolkit-specific or niche. See `facade/todo/new_widgets.md`.
+These widgets are toolkit-specific or niche. See `facade/doc/todo/new_widgets.md`.
 
 ## Text Formatting Properties
 

@@ -3,7 +3,7 @@
 > Status: **Spec + build plan** (demo spine). Auth *product* identity = **dev committee later**.  
 > Date: 2026-12-16 (consolidated)  
 > Supersedes (deleted, in git history): `doc/quic.md` · `todo/multihost.md` · `todo/network.md` · `todo/proxy.md` · `todo/ssh.md` · `todo/transports.md`  
-> Related: [`demo_peer.md`](demo_peer.md) (one-pager) · [`dexterity.md`](../todo/dexterity.md) (NAT relay — **out of scope**) · [`scale.md`](../todo/scale.md) (future broker mesh) · [`browsing.md`](../todo/browsing.md) (`face://`) · [`session_model.md`](../todo/session_model.md) · [`../PLAN.md`](../PLAN.md) Phase 2 / 6 / 7 · [`ipc_flow.md`](ipc_flow.md) · [`config.md`](config.md) · [`../src/com/plan.md`](../src/com/plan.md)
+> Related: [`demo_peer.md`](demo_peer.md) (one-pager) · [`dexterity.md`](todo/dexterity.md) (NAT relay — **out of scope**) · [`scale.md`](todo/scale.md) (future broker mesh) · [`browsing.md`](todo/browsing.md) (`face://`) · [`session_model.md`](todo/session_model.md) · [`../PLAN.md`](../PLAN.md) Phase 2 / 6 / 7 · [`ipc_flow.md`](ipc_flow.md) · [`config.md`](config.md) · [`../src/com/plan.md`](../src/com/plan.md)
 
 ---
 
@@ -51,7 +51,7 @@ Transport between brokers      →  quic:// (preferred) or ssh-tunneled tcp (fal
 - **The local broker is the sole network edge and policy point.** User config decides who we peer with, what sessions/vars are shared, and what a remote peer may do.
 - **A face never dials `quic://` a foreign host.** QUIC’s client/dial capability exists so **brokers** can outbound-connect to peers (and so tests can dial a listener). It is not a client shortcut around the local broker.
 - Future “html-like” / `face://` remote browse still **goes through the local broker** — same control story.
-- **Broker↔broker mesh / gossip** (many peers, subscriptions) is **future** ([`scale.md`](../todo/scale.md)); this spec is **configured pairwise peers**, not a mesh.
+- **Broker↔broker mesh / gossip** (many peers, subscriptions) is **future** ([`scale.md`](todo/scale.md)); this spec is **configured pairwise peers**, not a mesh.
 
 ### Diagram (demo)
 
@@ -442,7 +442,7 @@ Default for the demo spine: **broker-mediated** (proven, simplest). Direct hando
 
 ### Relay (opaque forwarder — **not** broker federation)
 
-When both ends lack inbound reachability: a **relay** forwards **encrypted QUIC packets** without parsing Facade. Distinct from peer brokers (which *do* speak Facade). Dexterity/NAT mesh → [`dexterity.md`](../todo/dexterity.md); **non-goal for demo**.
+When both ends lack inbound reachability: a **relay** forwards **encrypted QUIC packets** without parsing Facade. Distinct from peer brokers (which *do* speak Facade). Dexterity/NAT mesh → [`dexterity.md`](todo/dexterity.md); **non-goal for demo**.
 
 ### Handoff / session transfer (product, later)
 
@@ -667,12 +667,12 @@ N5 was ordered as “parallel; can be the network proof.” **N4 became the netw
 
 ## Explicit non-goals (this plan)
 
-- Dexterity / NAT relay mesh ([`dexterity.md`](../todo/dexterity.md) left in place)
+- Dexterity / NAT relay mesh ([`dexterity.md`](todo/dexterity.md) left in place)
 - WebSocket / VSOCK / Bluetooth / USB transports (**discussion only** in [Future transports & embedded HMI](#future-transports--embedded-hmi-discussion--not-built) — not scheduled)
 - OSC / MIDI as Facade transports (edge gateways only, same section)
 - Multi-viewer / multi-user co-drive
 - **54321 multi-user demux / shared public UDP edge** (see Single public port — future ops)
-- Broker gossip mesh / subscription routing ([`scale.md`](../todo/scale.md))
+- Broker gossip mesh / subscription routing ([`scale.md`](todo/scale.md))
 - Changing broker session SM for concurrency or auth
 - Restoring removed external prior-art HTML
 - Editing `facade/spec/**`
