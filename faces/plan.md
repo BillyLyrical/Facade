@@ -16,7 +16,7 @@ facaded sends NEW_SURFACE (widget tree bytecode)
     ↓
 face parses tree via callbacks (on_widget, on_prop, on_bind, on_done)
     ↓
-face renders using its toolkit (Raylib, wxWidgets, GTK, etc.)
+face renders using its toolkit (FLTK, wxWidgets, GTK, etc.)
     ↓
 app connects directly to face's listen_uri
     ↓
@@ -276,11 +276,9 @@ Headers: `<facade/face.h>`, `<facade/opcodes.h>`, `<facade/reverse_opcodes.h>`,
 
 | Face | Toolkit | Location |
 |--------|---------|----------|
-| rapture | Clay + Raylib | `../faces/rapture/` (external repo) |
 | veneer | GTK3 (native) | `faces/veneer/` |
 | dandy | HTML + WebSocket | `faces/dandy/` |
 | flint | FLTK | `faces/flint/` |
-| cockpit | Raylib 3D rack | `../faces/cockpit/` (external repo) |
 | facade-ctl | headless CLI (JSON-lines) | `faces/facade-ctl/` (in-tree ops tool) |
 
 All faces build via `pkg-config facade-face` (installed SDK) or

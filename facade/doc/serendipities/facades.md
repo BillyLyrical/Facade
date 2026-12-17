@@ -8,13 +8,13 @@ This minimal responsibility gives us things we didn't design for.
 
 ## Faces are interchangeable
 
-Any face can render any blueprint. Switch veneer for rapture —
+Any face can render any blueprint. Switch veneer for flint —
 same app, same blueprint, same vars, same signals. Different
 rendering.
 
 ```
 App → facaded → veneer (GTK3)     same blueprint
-App → facaded → rapture (Clay)    different rendering
+App → facaded → flint (FLTK)    different rendering
 App → facaded → waxeye (terminal) different rendering
 ```
 

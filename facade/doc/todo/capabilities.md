@@ -6,7 +6,7 @@
 
 ## The idea
 
-Faces declare their engine (gtk3, gtk4, qt, wx, raylib) during registration.
+Faces declare their engine (gtk3, gtk4, qt, wx, FLTK) during registration.
 The face library loads a capability table for that engine and transforms
 widget tree data accordingly. Blueprints stay portable, faces stay simple,
 transformations are centralized.
@@ -61,7 +61,7 @@ static const engine_caps_t engine_table[] = {
     { "gtk4",   "_", 1, 1, 1 },
     { "qt",     "&", 1, 1, 1 },
     { "wx",     "&", 1, 1, 1 },
-    { "raylib", NULL, 0, 0, 0 },
+    { "FLTK", NULL, 0, 0, 0 },
     { NULL, NULL, 0, 0, 0 }
 };
 ```
@@ -75,7 +75,7 @@ on engine capabilities:
 - Input: `"{S}end"` from blueprint
 - GTK engine: output `"_Send"` to face
 - Qt/wx engine: output `"&Send"` to face
-- Raylib engine: output `"Send"` (no mnemonic support)
+- FLTK engine: output `"Send"` (no mnemonic support)
 
 **Transformation happens in the face library, not the face.**
 Face receives pre-processed text, calls toolkit API directly.
@@ -204,7 +204,7 @@ the face sees it. Face calls normal widget creation APIs.
 | `facade/src/face/face_internal.h` | Add `engine[]` and `caps` fields to struct |
 | `facade/src/face/face_tree.c` | Call `transform_text()` during tree parsing |
 | `faces/veneer/main.c` | Add `facade_face_set_engine(face, "gtk3")` after connect |
-| `faces/rapture/main.c` | Add `facade_face_set_engine(face, "raylib")` after connect |
+| `faces/flint/main.c` | Add `facade_face_set_engine(face, "FLTK")` after connect |
 
 ## Future capabilities
 
@@ -223,7 +223,7 @@ The engine table can be extended for other toolkit differences:
 ## Migration
 
 1. Add engine registration API to face library
-2. Add `facade_face_set_engine()` call to veneer, rapture, waxeye
+2. Add `facade_face_set_engine()` call to veneer, flint, waxeye
 3. Add text transformation in face_tree.c
 4. Update blueprint syntax to use `{X}` for mnemonics
 5. No face changes needed — transformations are transparent

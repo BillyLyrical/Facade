@@ -137,7 +137,7 @@ Design notes: [`facade/doc/todo/blueprint_install.md`](facade/doc/todo/blueprint
 
 ### Face registry (renderers)
 
-Faces (veneer, rapture, cockpit, dandy, …) are **not** under
+Faces (veneer, flint, dandy, …) are **not** under
 `~/.facade/apps/`. They are registered by id → binary path in the SQLite
 `faces` table so facaded can spawn them by name.
 
@@ -146,7 +146,7 @@ Faces (veneer, rapture, cockpit, dandy, …) are **not** under
 sqlite3 ~/.facade/db/facade.db 'SELECT id, path, is_default FROM faces;'
 
 # seed missing rows from ~/bin (also runs on first tools/setup.sh):
-#   veneer rapture cockpit dandy → INSERT OR IGNORE
+#   veneer flint dandy → INSERT OR IGNORE
 tools/setup.sh
 ```
 

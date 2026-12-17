@@ -51,7 +51,7 @@ only one.
 ### Blueprint vs face
 
 - **Blueprint** — `.face` UI definition (what apps ship).
-- **Face** — renderer process (veneer, rapture, cockpit, …).
+- **Face** — renderer process (veneer, flint, cockpit, …).
 
 This design is only about **blueprints** and **app identity**.
 
@@ -390,7 +390,7 @@ hold every byte in SQLite if the file lives under its home.
 ## Resolution vs face selection (unchanged boundary)
 
 - **Blueprint** identity/path/text → this design.
-- **Which face** (veneer vs rapture): still  
+- **Which face** (veneer vs flint): still  
   `logic_registrations` / config `[face] default` via `resolve_app_face`.  
   Do not overload blueprint install with face choice; `blueprints.face` column
   remains optional override.

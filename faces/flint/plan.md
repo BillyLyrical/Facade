@@ -108,7 +108,7 @@ Do **not** hand-roll the first-tree wait (same warning as veneer).
   widget destruction frees the heap context (no dangling stack copies —
   the trap veneer hit with `g_new` + rebuild).
 
-## Close lifecycle (same as veneer / rapture)
+## Close lifecycle (same as veneer / flint)
 
 | Event | Behavior |
 |-------|----------|

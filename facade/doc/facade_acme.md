@@ -21,7 +21,7 @@ LLM / agent ──control (stdio|sock)──► facade-acme (bind/app)
                                      REGISTER / reload (bp string)
                                           │
                                           ▼
-                                       facaded ──tree──► Face (user’s choice: veneer, rapture, …)
+                                       facaded ──tree──► Face (user’s choice: veneer, flint, …)
                                           ▲                    │
                                           └── vars / signals ──┘  human clicks
 ```
@@ -145,8 +145,8 @@ do not fork a private widget dialect.
 - [x] `set` / `state` round-trip; `signals` records a human click
 - [ ] `screenshot` writes a PNG via existing capture  
   (headless / capture path may still be incomplete — verify before closing)
-- [ ] Multi-window bp (two `Window[]`) works on rapture and veneer  
-  (rapture multi-window still open elsewhere)
+- [ ] Multi-window bp (two `Window[]`) works on flint and veneer  
+  (flint multi-window still open elsewhere)
 - [x] No admin, no face auto-switch, no HTML path
 
 ## Open decisions

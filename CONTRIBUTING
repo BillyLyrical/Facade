@@ -5,7 +5,9 @@ LLMs have alllowed me to get it working.
 
 I still need other people to discuss and determine what widgets we need.
 
-I want to version the Widget catalog by year.  So every year the Facade community discusses, and develops an extension to the official Facade widget list.
+I want to version the Widget catalog by year.  So every year the Facade community discusses and develops an extension to the official Facade widget list.
+
+I kinds sorta want widgets to be added in tranches of 8, so that sending a compatability check (not yet implemented) would be send the YEAR and a bit-field.
 
 This requires that there be a Facade community.  So if you have an opinion about what widgets should be in the spec, tell me. I guess we'll prolly need a discussion forum.
 
@@ -15,3 +17,5 @@ Facade lets you display the widgets on a "Face", a GUI renderer, like GTK or QT 
 
 We can have a plethora of faces, with LLMs they are fairly easy to create.  Anyone can create a "Face" that explores the GUI idea and style they are interested in, and instead of some app dev having to commit to that GUI, any Facade user can use that Face as one of their renderers.  So your potential pool of users is so much larger, as a coder doesn't have to take the risk of tying their code base to a new unproven GUI toolkit.
 
+If you vendor a GUI framework you can LLM create a Facade Face in an hour.
+If you would like to add or edit and i18n file, please do and send me a Pull Request.

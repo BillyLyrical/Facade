@@ -6,7 +6,7 @@ HTML face for facade. Renders widget trees as HTML in a web browser via WebSocke
 
 A single C binary that:
 
-1. Connects to facaded via the face API (same as veneer/rapture)
+1. Connects to facaded via the face API (same as veneer/flint)
 2. Runs an HTTP server serving `index.html`, `style.css`, `client.js`
 3. Bridges widget trees to the browser over WebSocket
 

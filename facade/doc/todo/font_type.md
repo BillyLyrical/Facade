@@ -34,7 +34,7 @@ that reference non-standard Types won't resolve on systems without that mapping.
 
 ```sql
 CREATE TABLE font_types (
-    face TEXT,       -- NULL = global default, or "rapture", "veneer", etc.
+    face TEXT,       -- NULL = global default, or "flint", "veneer", etc.
     theme TEXT,        -- NULL = no theme override, or theme name
     app TEXT,          -- NULL = no app override, or app identity
     type TEXT,         -- "led", "mono", "sans", etc. (Font Type)
@@ -50,7 +50,7 @@ Three override levels. Most specific wins:
 |-------|-------|---------|
 | `app` | Single app only | groucho uses a different mono font |
 | `theme` | All apps using this theme | "dark" theme uses Noto Sans Mono |
-| `face` | All apps using this face | rapture's default mono font |
+| `face` | All apps using this face | flint's default mono font |
 | global | Everything (all NULLs) | User's system-wide default |
 
 ## Resolution
@@ -145,8 +145,8 @@ Heuristic is advisory — user overrides via selection UI.
 
 ```
 1. Blueprint: font("led")
-2. facaded: facade_font_resolve("led", "rapture", NULL, "groucho")
-   → DB: ("rapture", NULL, "groucho", "led") → /usr/share/fonts/pc/Px_Toshi.../Px_ToshibaLCD.ttf
+2. facaded: facade_font_resolve("led", "flint", NULL, "groucho")
+   → DB: ("flint", NULL, "groucho", "led") → /usr/share/fonts/pc/Px_Toshi.../Px_ToshibaLCD.ttf
 3. facaded sends font path to face via stylesheet
 4. Face loads the font — never sees Types, just paths
 ```

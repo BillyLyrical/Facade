@@ -2,7 +2,7 @@
 
 Practical guide for building Facade faces. Read `face.md` for the
 `libfacade-face` API reference. This document covers architecture,
-patterns, and lessons learned from veneer (GTK3) and rapture (Clay/Raylib).
+patterns, and lessons learned from veneer (GTK3) and flint (FLTK).
 
 ## What a Face Does
 
@@ -129,7 +129,7 @@ OK_SURFACE). u8 is the per-session index size, not a face-wide id.
 
 Your face must work in both production shapes: **one shared face** for a
 whole busy desktop (many sessions at once), and **one of many faces**
-(the user may run veneer + rapture + dandy + third-party concurrently).
+(the user may run veneer + flint + dandy + third-party concurrently).
 Either way the table key is `(session, surface)`. Face type is not part
 of the window id — the same pair can move to another face on switch.
 
@@ -159,7 +159,7 @@ GtkWidget *widget_build(VeneerWidget *w, VeneerCtx *ctx) {
 **Keep the array size in sync with opcodes.h.** When new widgets are
 added (check `WIDGET_*` constants), expand the dispatch table and
 update the bounds check. Same pattern for render tables in other
-faces (rapture uses `RenderFn`).
+faces (flint uses `RenderFn`).
 
 Adding a new widget: write the function, add one table entry. No
 scanning, no string comparison.
@@ -169,8 +169,8 @@ scanning, no string comparison.
 ### Veneer: Opcode-Indexed Jump Table
 
 With many properties, if/else chains are unwieldy. Veneer uses a
-property handler jump table (rapture reads props inline in render
-functions since Clay is immediate-mode):
+property handler jump table (retained-mode faces read props in a
+table; immediate-mode faces read them during render):
 
 ```c
 typedef void (*PropHandler)(VeneerWidget *w, GtkWidget *gtk);
@@ -209,18 +209,15 @@ text (Label), options (ComboBox), placeholder (Entry), etc.
 Split: universal properties go through `apply_properties()`.
 Widget-specific properties go in the `w_<widget>()` function.
 
-### Rapture: Inline Property Reads
+### Immediate-mode faces: inline property reads
 
-Rapture uses Clay's immediate-mode rendering. Properties are read
-directly in each `r_<widget>()` render function:
+Immediate-mode faces read properties during the render pass,
+directly in each `r_<widget>()` function:
 
 ```c
-static void r_label(RaptureWidget *w) {
-    const char *text = rapture_get_str(w, PROP_TEXT, "");
-    Clay_String ct = { .chars = text, .length = strlen(text) };
-    CLAY(CLAY_IDI("label", w->id), { /* layout config */ }) {
-        CLAY_TEXT(ct, CLAY_TEXT_CONFIG({ /* style */ }));
-    }
+static void r_label(FlintWidget *w) {
+    const char *text = flint_get_str(w, PROP_TEXT, "");
+    /* draw label using text + current style */
 }
 ```
 
@@ -294,15 +291,15 @@ void on_var(uint16_t sid, uint32_t node_id, int32_t pkey,
 }
 ```
 
-**Rapture:** Flat array lookup by node_id → `RaptureWidget`, re-render next frame
+**Immediate-mode:** Flat array lookup by node_id → `FlintWidget`, re-render next frame
 ```c
 void on_var(uint16_t sid, uint32_t node_id, int32_t pkey,
             uint8_t type, const void *val, uint16_t val_len, void *ud) {
-    RaptureWidget *w = rapture_find(&tree, node_id);
+    FlintWidget *w = flint_find(&tree, node_id);
     if (w) {
         if (pkey == PROP_TEXT && type == TAG_STRING)
-            rapture_set_str(w, pkey, (const char *)val);
-        /* Clay re-renders automatically on next frame */
+            flint_set_str(w, pkey, (const char *)val);
+        /* re-render next frame */
     }
 }
 ```
@@ -314,7 +311,7 @@ The request arrives as `CMD_CAPTURE_REQUEST` on the command channel.
 
 The face must:
 1. Look up the surface by `surface_id` from the header
-2. Capture using its native API (GDK, Raylib, wxWidgets)
+2. Capture using its native API (GDK, FLTK, wxWidgets)
 3. Encode to PNG
 4. Send `CMD_CAPTURE_IMAGE` with `[u32 len][bytes]` payload
 5. On failure or unsupported: send `CMD_CAPTURE_IMAGE` with `len = 0`
@@ -463,16 +460,11 @@ static GtkWidget *w_mywidget(VeneerWidget *w, VeneerCtx *ctx) {
 [WIDGET_MYWIDGET] = w_mywidget,
 ```
 
-**Rapture (immediate mode):**
+**Immediate mode:**
 ```c
-static void r_mywidget(RaptureWidget *w) {
-    const char *text = rapture_get_str(w, PROP_TEXT, "");
-    Clay_String ct = { .chars = text, .length = strlen(text) };
-    CLAY(CLAY_IDI("mywidget", w->id), {
-        .layout = { .sizing = { CLAY_SIZING_GROW(0), CLAY_SIZING_FIXED(40) } },
-    }) {
-        CLAY_TEXT(ct, CLAY_TEXT_CONFIG({ .fontSize = g_theme.body_size }));
-    }
+static void r_mywidget(FlintWidget *w) {
+    const char *text = flint_get_str(w, PROP_TEXT, "");
+    /* draw widget using text; size from props / layout */
 }
 
 /* In render_table_default: */
@@ -500,11 +492,11 @@ static void ph_myprop(VeneerWidget *w, GtkWidget *gtk) {
 [PROP_MYPROP] = ph_myprop,
 ```
 
-**Rapture:** Read the property inline in the render function:
+**Immediate mode:** Read the property inline in the render function:
 ```c
-static void r_mywidget(RaptureWidget *w) {
-    int32_t myprop = rapture_get_bool(w, PROP_MYPROP, 0);
-    /* Use myprop in Clay layout config */
+static void r_mywidget(FlintWidget *w) {
+    int32_t myprop = flint_get_bool(w, PROP_MYPROP, 0);
+    /* Use myprop when laying out this widget */
 }
 ```
 
@@ -587,4 +579,4 @@ Use for quick iteration on widget/property implementation.
 - `all_widgets.md` — Widget catalog, property tables
 - `spec/plan.md` — Spec pipeline, adding widgets/properties
 - `faces/veneer/` — GTK3 reference implementation (retained mode)
-- `faces/rapture/` — Clay/Raylib implementation (immediate mode)
+- `faces/flint/` — FLTK implementation (immediate mode)

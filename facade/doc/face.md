@@ -220,7 +220,7 @@ void on_capture(uint16_t surface_id, void *ud) {
 ```
 
 - `png_len = 0` signals unsupported or error
-- PNG encoding is face-specific (GDK, Raylib, wxWidgets)
+- PNG encoding is face-specific (GDK, FLTK, wxWidgets)
 - See `capture.md` for implementation details per face
 
 ### Event Loop
@@ -278,7 +278,7 @@ for (uint32_t i = 0; i < count; i++) {
 #include <unistd.h>
 
 static facade_face_conn_t *face;
-static RaptureTree tree;
+static FlintTree tree;
 
 void on_widget(uint16_t sid, int32_t wtype, uint32_t nid,
                uint8_t child_count, const uint32_t *child_ids, void *ud) {

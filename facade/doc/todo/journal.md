@@ -102,7 +102,7 @@ Recording is a **side effect on a seat’s choke points**. Three seats see diffe
 | **Sees** | Tree/prop delivery, widget construction, user gesture → `send_signal`, var apply into widgets, capture/config/hide/close |
 | **Misses** | App logic that never hit the wire; broker policy (why replace chose face X) |
 | **Pros** | Only place that knows **what pixels/widget state** existed; essential for “user saw empty Title” when the var never arrived *or* arrived and wasn’t applied; face crash/hang evidence |
-| **Cons** | One face may serve **many apps** — file must be keyed by `(session, surface)` or it mixes tenants; concrete faces (GTK/FLTK/raylib) may want extra private lines; headless `facade-ctl` seat is a special case |
+| **Cons** | One face may serve **many apps** — file must be keyed by `(session, surface)` or it mixes tenants; concrete faces (GTK/FLTK) may want extra private lines; headless `facade-ctl` seat is a special case |
 | **Best for** | G2 face replay, visual debug, “did the face apply the var?” |
 
 **Verdict:** **Second seat, same schema family, different `role` field.** Not required for demo golden path; required before claiming full visual playback.

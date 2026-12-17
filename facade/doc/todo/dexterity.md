@@ -465,7 +465,7 @@ Dexterity provides a user interface for driving and monitoring.
 │                                                      │
 │  Active Routes:                                      │
 │    App "lights" → home-pi → veneer     [relay]       │
-│    App "dash"   → tokyo.dex → rapture  [relay]       │
+│    App "dash"   → tokyo.dex → flint  [relay]       │
 │    App "monitor" → direct              [handoff]     │
 │                                                      │
 │  Policy:                                             │
@@ -481,7 +481,7 @@ Dexterity provides a user interface for driving and monitoring.
 
 Dexterity itself is a facade app. Its GUI is a facade blueprint,
 this means:
-- The GUI is native (GTK, Raylib, terminal)
+- The GUI is native (GTK, FLTK, terminal)
 - The GUI works remotely (through the relay)
 - The GUI is declarative (blueprint, not code)
 - The GUI can be driven by an agent (AI face)
@@ -747,7 +747,7 @@ Mesh routes between regions.
 | Handoff to direct connection | Medium | Negotiate direct path |
 | WebSocket fallback | Medium | NNG WebSocket support |
 | TUI (terminal interface) | Medium | ncurses or similar |
-| GUI (facade face) | Medium | Blueprint + veneer/rapture |
+| GUI (facade face) | Medium | Blueprint + veneer/flint |
 | Audit log | Small | SQLite logging |
 
 ## Phases

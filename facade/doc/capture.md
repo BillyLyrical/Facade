@@ -84,15 +84,6 @@ gdk_pixbuf_save_to_buffer(pix, &buf, &len, "png", NULL, NULL);
 g_free(buf); g_object_unref(pix);
 ```
 
-### rapture (Raylib)
-
-```c
-Image img = LoadScreenData();          // reads framebuffer
-unsigned char *png = ExportImageToMemory(img, IMAGE_FORMAT_PNG, &len);
-// send png, len as CMD_CAPTURE_IMAGE
-RL_FREE(png); UnloadImage(img);
-```
-
 ### Face checklist
 
 1. Handle `CMD_CAPTURE_REQUEST` in the command dispatch (face_cmd.c or equivalent)
@@ -121,8 +112,7 @@ existing relay infrastructure.
 5. Implement `facade_bind_capture_surface()` in bind library
 6. Add `facade_face_on_capture()` callback in face library
 7. Implement in veneer (simplest — GDK has `gdk_pixbuf_get_from_window`)
-8. Implement in rapture
-9. Update `ipc_flow.md` and `face.md` with new commands
+8. Update `ipc_flow.md` and `face.md` with new commands
 
 ## Design Notes
 

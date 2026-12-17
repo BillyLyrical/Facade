@@ -10,7 +10,7 @@
 
 Two mechanisms keep the UI alive without restarting the app:
 
-1. **Face swap** — swap the rendering engine at runtime (rapture → veneer)
+1. **Face swap** — swap the rendering engine at runtime (flint → veneer)
 2. **Blueprint reload** — re-parse and re-send the widget tree when the blueprint changes
 
 Both use the **REPLACING cutover**: hide old surface → build new tree →

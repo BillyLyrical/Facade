@@ -7,7 +7,7 @@ Currently Facade is a demo proof of Concept, the Final Spec (what Widgets we use
 Read the documents in `facade/doc/` to understand.
 
 ```
-app ──bind──▶ facaded ──face──▶ face (GTK3 / Clay / Raylib / WebSocket)
+app ──bind──▶ facaded ──face──▶ face (GTK3 / FLTK / WebSocket)
                   ↕
                DB (sqlite)
         (after handoff: app ◀──▶ face, direct)
@@ -28,7 +28,7 @@ app ──bind──▶ facaded ──face──▶ face (GTK3 / Clay / Raylib /
 | `facade/src/squiz` | single-app broker for quick demos — no config, no DB |
 | `facade/src/bind` | `libfacade-bind` — app-side library (C, with Go/Python/Perl bindings) |
 | `faces/veneer` | GTK3 face |
-| `faces/rapture` | Clay/Raylib face |
+| `faces/flint` | FLTK face |
 | `faces/dandy` | WebSocket/browser face |
 | `apps/` | hello, countdown, groucho, polyglot — example apps |
 | `facade/spec/` | source of truth for widgets and properties |
