@@ -35,38 +35,16 @@ app ──bind──▶ facaded ──face──▶ face (GTK3 / Clay / Raylib /
 
 ## Quick start
 
-Debian/Ubuntu, from the repo root:
+Install deps, clone siblings, build, and run — **[INSTALL](INSTALL)** is the single source of truth.
 
-```bash
-sudo apt install build-essential pkg-config cmake \
-  libsqlite3-dev libssl-dev libgtk-3-dev libcmark-dev
-# optional: libjansson-dev (apps/facade-acme), libmagickwand-dev (fonzie)
-
-make nng                    # build the vendored NNG sibling (../nng)
-tools/setup.sh              # first time: ~/.facade, config, DB, systemd unit
-tools/update.sh             # build everything, install, restart facaded
-```
-
-Then run **hello** under **squiz** (full walkthrough with flags explained):
-**[LETS_GET_STARTED.md](LETS_GET_STARTED.md)**
-
-```bash
-export LD_LIBRARY_PATH="$PWD/facade/lib:../nng/build:$LD_LIBRARY_PATH"
-
-./facade/src/squiz/squiz \
-  -f "$PWD/faces/veneer/veneer" \
-  -b "$PWD/apps/hello/hello.face" \
-  -l "$PWD/apps/hello/hello" \
-  -- --blueprint "$PWD/apps/hello/hello.face"
-```
-
-A **Hello Facade** window appears; **Greet** updates the label, **Quit** tears down.
+Then walk through the first window (squiz + hello, flags explained): **[LETS_GET_STARTED.md](LETS_GET_STARTED.md)**.
 
 ## Documentation
 
 | Doc | Contents |
 |-----|----------|
-| [LETS_GET_STARTED.md](LETS_GET_STARTED.md) | install → build → first window |
+| [INSTALL](INSTALL) | **install and build** (packages, siblings, setup/update, verify) |
+| [LETS_GET_STARTED.md](LETS_GET_STARTED.md) | first window walkthrough, identity / blueprints / i18n |
 | [facade/doc/ai_intro.md](facade/doc/ai_intro.md) | architecture, IPC flow, where to read what |
 | [facade/doc/hot_reload.md](facade/doc/hot_reload.md) | hot reload and face swapping |
 | [facade/doc/blueprint.md](facade/doc/blueprint.md) | blueprint format, widget catalog, i18n |
