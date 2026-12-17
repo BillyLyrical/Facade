@@ -67,7 +67,7 @@ tools/logs.sh --clear      # delete all log files
 ```
 
 Locations: `$FACADE_HOME/log/{facaded,groucho}.log`,
-`~/dev/tmp/{veneer,rapture}-*.log`. Also
+`~/dev/tmp/veneer-*.log`. Also
 [`facade/doc/install.md`](../facade/doc/install.md) → Logging.
 
 ### i18n.sh — translations via polyglot
@@ -170,7 +170,7 @@ tools/deploy.sh user@other-host
 
 ```
 ~/.facade/     FACADE_HOME — config, db, lib, log, sock, styles, apps, i18n
-~/bin/         facaded, squiz, polyglot, groucho, veneer, rapture, apps
+~/bin/         facaded, squiz, polyglot, groucho, veneer, apps
 ```
 
 **update.sh** refreshes `~/bin/*`, `~/.facade/lib/*` · preserves config, DB,

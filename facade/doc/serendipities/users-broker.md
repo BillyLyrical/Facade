@@ -51,7 +51,7 @@ CMD_ADD_BLUEPRINT. ComboBox selection → STATE_FACES. That's it.
 This means:
 - **groucho can be replaced** — write your own admin app, same API
 - **groucho can be extended** — add tabs, add commands, add widgets
-- **groucho renders on any face** — veneer, rapture, waxeye, whatever
+- **groucho renders on any face** — veneer, flint, waxeye, whatever
 - **groucho is just 500 lines** — thin signal↔command bridge
 
 ## Third-party admin apps are expected
@@ -119,8 +119,8 @@ Every STATE_* response delivers a list. The admin app renders these as
 combo boxes:
 
 ```
-STATE_FACES response → ["veneer", "rapture", "waxeye"]
-  → groucho sends var("fac_select", "veneer,rapture,waxeye")
+STATE_FACES response → ["veneer", "flint", "waxeye"]
+  → groucho sends var("fac_select", "veneer,flint,waxeye")
   → face renders ComboBox with those options
 ```
 
@@ -132,7 +132,7 @@ This means:
 - **No custom widget protocol** — standard ComboBox widget
 - **Dynamic lists** — query DB, update ComboBox, no blueprint change
 - **Selection feedback** — face sends signal when user selects
-- **Works with any face** — veneer, rapture, waxeye all have ComboBox
+- **Works with any face** — veneer, flint, waxeye all have ComboBox
 
 ## The admin app doesn't know about the DB
 
@@ -274,7 +274,7 @@ forwards signals.
 
 This means:
 - **Admin UI is just a UI** — same widgets, same properties, same rendering
-- **Any face works** — veneer for GTK, rapture for Clay, waxeye for terminal
+- **Any face works** — veneer for GTK, flint for FLTK, waxeye for terminal
 - **No admin-specific rendering** — no special colors, no special widgets
 - **The user sees a normal app** — not a system tool, not a config file editor
 

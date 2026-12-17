@@ -41,7 +41,7 @@
 
 - [x] **FLTK face** `faces/flint` (veneer parity; system FLTK 1.4 / `../fltk` discovery).
 - [x] **dandy** smoked further (late-join tree, FACE_READY, app-channel poll, per-session tabs — `04c47e8`); **veneer** remains default.
-- [x] **rapture** and **cockpit** moved out of `facade/` → `/home/clam/dev/Facade/faces/` (standalone git; `4160ea5`).
+- [x] **rapture** and **cockpit** removed from main docs/build (were moved to `/home/clam/dev/Facade/faces/`; standalone git `4160ea5`). Main tree faces: veneer, flint, dandy, facade-ctl.
 - [ ] Swap veneer ↔ fltk **local** proven end-to-end (and dandy if green) — build/parity exist; not recorded as a gated run.
 - [ ] Swap **over QUIC** (DoD).
 - [ ] Avoid multi-window demo UIs unless fltk supports them. — **in force**
@@ -59,7 +59,7 @@
 - [x] `test/lifecycle` **20/20** last reconfirmed after broker/bind changes — **re-run at every gate**.
 - [x] facade-acme core success (`load` / `reload` / `set` / `state` / `signals`) — `facade/doc/facade_acme.md`.
 - [ ] acme `screenshot` PNG (if shown on stage); multi-window bp only if used.
-- [ ] **Var replay / blank text after FACE_SWAP** — fix or prove fixed (empty Title after release was observed; rapture missing count was open earlier — unproven on golden path).
+- [ ] **Var replay / blank text after FACE_SWAP** — fix or prove fixed (empty Title after release was observed; face missing count was open earlier — unproven on golden path).
 - [x] Niggles documented (multi-veneer `kill_deadline +20s`, USER_CLOSED → DEAD, TAKE window-down / batch-drive under one seat) — in `facade_ctl.md`.
 - [ ] **App journal (bind, opt-in)** — **not implemented** — full design (goals, app/face/broker placement, playback, advisor, community questions): **`facade/doc/todo/journal.md`**. Distinct from existing **debug logs** (documented in **`facade/doc/debug_logs.md`**). Demo subset:
   - **Default off**; turn on via env (e.g. `FACADE_JOURNAL=…`) and acme `{"cmd":"record","on":true}` (same flag under the hood).
@@ -118,7 +118,7 @@ Phases 5–6 can interleave; do not block remote on identity/bindings (identity 
 - **Var cache across swap/reload:** app `push_display` / bind replay must cover new face; blank text is a demo-killer.
 - **Identity alg change:** done with `facade-identity` + `identity_hash.h`; migration path was `setup.sh` — re-verify on clean home if demo uses a fresh `~/.facade`.
 - **Thread-safety half-done:** worse than documenting single-threaded if we only fix some paths. **Resolved this cycle (option C):** contracts frozen (`facade/doc/concurrency.md`); nested-drain guards; instance-safety holes closed; `test/contracts` green. External HTML (`Go_Flavored_Concurrency_in_C.html`) removed — prior art only, not a Facade design.
-- **Moving rapture/cockpit:** **done** (out of tree; `FACES_EXT` in tools). External face repos may still have uncommitted Makefile/includes.
+- **Moving rapture/cockpit:** **done** (out of tree; `FACES_EXT` in tools). Main docs no longer present them as current faces.
 - **Two-host demo flakiness:** prefer containers/VMs with fixed IPs over mystery Wi‑Fi.
 - **Journal privacy:** app-local only; never log var payloads to broker/facade logs by default; `0600` + off-by-default. **Not built yet** (design: `facade/doc/todo/journal.md`).
 - **Debug logs ≠ journal:** today’s logging is compile-time debug text (`debug_logs.md`); default level 4 + forced `FACADE_LOG_FILE`/IPC on many targets. Do not treat `facaded.log` as a session journal or ship a “quiet” build without an explicit CFLAGS profile.
@@ -138,7 +138,7 @@ Phases 5–6 can interleave; do not block remote on identity/bindings (identity 
 
 ### Already true (not demo-done, but banked)
 
-- FLTK face **flint** in tree; rapture/cockpit **relocated**; dandy late-join/FACE_READY improvements.
+- FLTK face **flint** in tree; rapture/cockpit out of main docs; dandy late-join/FACE_READY improvements.
 - facade-ctl + facade-acme + face attach API in tree; advice docs present.
 - lifecycle **20/20** (re-run at gate).
 - i18n end-to-end + stylesheet hot-reload + Layer 4; `facade-identity` C CLI.

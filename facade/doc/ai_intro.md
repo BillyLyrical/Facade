@@ -9,7 +9,7 @@ Apps connect via BIND socket, faces via FACE socket. After handoff, app ↔ face
 communicate directly over IPC (NNG PAIR1 polyamorous over UDS).
 
 ```
-app → bind library → facaded → face library → face (GTK3/Clay/Raylib)
+app → bind library → facaded → face library → face (GTK3/FLTK/WebSocket)
                         ↕
                        DB (sqlite)
 ```
@@ -60,7 +60,7 @@ app → bind library → facaded → face library → face (GTK3/Clay/Raylib)
    NEW_SURFACE with widget tree, parses it, fires on_widget/on_prop/on_bind/on_done
    callbacks. Also hosts the attach API: `facade_face_query_sessions` /
    `facade_face_attach` / `facade_face_release` (opcodes 0x28–0x2A).
-4. **Faces** — veneer (GTK3), rapture (Clay/Raylib), dandy (browser). Render widgets,
+4. **Faces** — veneer (GTK3), flint (FLTK), dandy (browser). Render widgets,
    send signals back to apps, receive var updates.
 5. **squiz** — cut-down facaded for single-app dev. Handles full bind protocol
    for one session. No DB, no config.
@@ -179,7 +179,7 @@ make -C src/face         # libfacade-face.so
 make -C src/broker       # facaded binary + libfacade-broker.so
 make -C src/squiz        # squiz binary
 make -C ../faces/veneer   # veneer (GTK3)
-make -C ../faces/rapture  # rapture (Raylib)
+make -C ../faces/flint    # flint (FLTK)
 
 # Install C SDK (headers + .pc) into $FACADE_HOME
 make -C bindings/c install
@@ -214,7 +214,7 @@ test/observe/test_observe.sh
 cd facade/
 LD_LIBRARY_PATH=facade/lib:facade/lib \
   ./facade/src/squiz/squiz \
-    -f faces/rapture/rapture \
+    -f faces/veneer/veneer \
     -b tests/calculator/calculator.face \
     -l tests/calculator/calculator \
     -t 10000 -- tests/calculator/calculator.face

@@ -125,7 +125,7 @@ Installed **renderers** live in the SQLite `faces` table — not a filesystem sc
 
 | Column | Meaning |
 |--------|---------|
-| `id` | Short name on the wire (`veneer`, `rapture`, …) |
+| `id` | Short name on the wire (`veneer`, `flint`, …) |
 | `path` | Absolute path to the face binary |
 | `name` | Display name (often same as `id`) |
 | `is_default` | 0/1 — one default row |
@@ -136,7 +136,7 @@ sqlite3 ~/.facade/db/facade.db 'SELECT id, path, is_default FROM faces;'
 
 ### Add a face
 
-1. **`tools/setup.sh`** — seeds `~/bin/{veneer,rapture,cockpit,dandy}` with
+1. **`tools/setup.sh`** — seeds `~/bin/{veneer,flint,dandy}` with
    `INSERT OR IGNORE` when the binary exists. Default set only on first seed.
 2. **Admin wire** — `CMD_ADD_FACE` / `facade_bind_cmd_add_face` (admin only).
 3. **Groucho → Faces → Scan** — probes a fixed list under `~/bin`.
@@ -247,7 +247,7 @@ Binaries with `FACADE_LOG_FILE` log to file only (no stderr).
 | facaded | `~/.facade/log/facaded.log` |
 | groucho | `~/.facade/log/groucho.log` |
 | veneer | `~/dev/tmp/veneer-*.log` (per-session) |
-| rapture | `~/dev/tmp/rapture-*.log` (per-session) |
+| veneer | `~/dev/tmp/veneer-*.log` (per-session) |
 
 ```bash
 tools/logs.sh              # all logs

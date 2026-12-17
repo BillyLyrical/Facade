@@ -119,7 +119,7 @@ remote broker via URI.
 | `store/` | Service CRUD (add, remove, list, get). |
 | `session.c` | `HELLO(flags=REMOTE)` path — external face, don't spawn. |
 | `com/wire.h` | `HELLO_FLAG_REMOTE` constant. |
-| Face `main.c` | `--connect face://` flag on veneer/rapture/waxeye. |
+| Face `main.c` | `--connect face://` flag on veneer/flint/waxeye. |
 
 **Test:** Local test — face connects to local facaded via QUIC URI.
 

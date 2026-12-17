@@ -388,7 +388,7 @@ prompt, REPLACING cutover.
 | Face | Behaviour |
 |---|---|
 | veneer | `gtk_widget_hide` |
-| rapture | `MinimizeWindow` / `RestoreWindow` on `on_done` |
+| flint | `MinimizeWindow` / `RestoreWindow` on `on_done` |
 | waxeye | `wxFrame::Hide` (needs wxWidgets to build here) |
 | dandy | WebSocket `{"type":"hide"}` |
 
@@ -428,7 +428,7 @@ Destroy uses existing `CMD_SURFACE_GONE` (0x34) + reason.
 
 **Not in this cut:** var-cache replay is still bind-side on `OK_SURFACE`
 (already worked); REPLACING has no separate timeout (uses face disconnect
-/ app quit); other faces (rapture, waxeye, dandy) need `on_hide` ports.
+/ app quit); other faces (flint, waxeye, dandy) need `on_hide` ports.
 
 ---
 

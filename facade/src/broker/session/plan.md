@@ -29,7 +29,7 @@ session/
 - First REGISTER seeds it from `resolve_app_face` → default.
 - `session_switch_face` overwrites it with the swap target.
 - Later REGISTERs inherit it — otherwise reload snaps back to the registry face
-  (veneer) even after the user swapped to rapture.
+  (veneer) even after the user swapped to flint.
 
 ## Dependency graph
 

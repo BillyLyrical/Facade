@@ -250,7 +250,7 @@ inline, used 9 times, and stays local to that blueprint.
 
 ### System: FilePicker Fallback
 
-Toolkits differ. GTK has a native FilePicker; Raylib doesn't. A system
+Toolkits differ. GTK has a native FilePicker; FLTK doesn't. A system
 macro builds one from Entry + Button. The app writes `FilePicker[...]`
 and it works everywhere.
 

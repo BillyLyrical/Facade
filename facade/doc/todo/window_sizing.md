@@ -118,12 +118,12 @@ Every widget can have a `sizing` property. A property has **one value** —
 
 The face maps these to its toolkit's layout model:
 
-| Sizing mode | Clay | GTK3 | Qt | HTML/CSS |
+| Sizing mode | FLTK | GTK3 | Qt | HTML/CSS |
 |-------------|------|------|----|----------|
-| `grow` | `CLAY_SIZING_GROW` | `hexpand=TRUE` | `QSizePolicy::Expanding` | `flex: 1` |
-| `fit` | `CLAY_SIZING_FIT` | natural size | `QSizePolicy::Preferred` | `width: fit-content` |
-| `fixed` | `CLAY_SIZING_FIXED` | `set_size_request()` | `setFixedWidth()` | `width: Ndu` |
-| `percent` | `CLAY_SIZING_PERCENT` | (manual calc) | (manual calc) | `width: N%` |
+| `grow` | expand | `hexpand=TRUE` | `QSizePolicy::Expanding` | `flex: 1` |
+| `fit` | natural size | natural size | `QSizePolicy::Preferred` | `width: fit-content` |
+| `fixed` | `set_size()` | `set_size_request()` | `setFixedWidth()` | `width: Ndu` |
+| `percent` | (manual calc) | (manual calc) | (manual calc) | `width: N%` |
 
 ### Width and Height Properties
 

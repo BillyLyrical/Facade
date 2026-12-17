@@ -56,7 +56,7 @@ presentation.
 User's machine                          Remote server (sasquatch)
 ┌─────────────┐                         ┌──────────────────┐
 │  face     │── QUIC ────────────────→│  sasquatch       │
-│  (rapture)  │←─ widget tree ─────────│  service registry│
+│  (flint)  │←─ widget tree ─────────│  service registry│
 │             │── signals/vars ────────→│  app instances   │
 │  facaded    │                         │                  │
 │  (proxy)    │                         └──────────────────┘
@@ -70,7 +70,7 @@ User's machine                          Remote server (sasquatch)
 ### Connect
 
 ```bash
-rapture face://alice@server.example.com:54321/lights
+flint face://alice@server.example.com:54321/lights
 ```
 
 1. Parse URI → host, port, user, service
@@ -534,8 +534,8 @@ Dashboards compose widgets from multiple remote services.
 ### Home automation
 
 ```bash
-rapture face://user@hub.local:54321/lights
-rapture face://user@hub.local:54321/thermostat
+flint face://user@hub.local:54321/lights
+flint face://user@hub.local:54321/thermostat
 ```
 
 One hub, many services. Each is a face:// URI. Open on any device.
@@ -543,7 +543,7 @@ One hub, many services. Each is a face:// URI. Open on any device.
 ### Remote build machine
 
 ```bash
-rapture face://dev@buildserver:54321/monitor
+flint face://dev@buildserver:54321/monitor
 ```
 
 Build monitor UI on your laptop. Close laptop, go home, reconnect —
@@ -552,7 +552,7 @@ same state.
 ### Shared dashboard
 
 ```bash
-rapture face://dashboard.local:54321/status
+flint face://dashboard.local:54321/status
 ```
 
 No auth. Shared session. Team sees the same screen.
@@ -560,7 +560,7 @@ No auth. Shared session. Team sees the same screen.
 ### Hardware as a service
 
 ```bash
-rapture face://synth.local:54321/panel
+flint face://synth.local:54321/panel
 ```
 
 The synth IS the server. One blueprint, every screen. No app store,
@@ -575,7 +575,7 @@ machine.
 ## The face's --connect flag
 
 ```bash
-rapture --connect face://alice@server:54321/lights
+flint --connect face://alice@server:54321/lights
 ```
 
 This replaces the normal "connect to local facaded, wait for spawn"

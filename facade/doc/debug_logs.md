@@ -121,7 +121,7 @@ With `FACADE_LOG_FILE` (file only, no stderr):
 | facaded | `$FACADE_HOME/log/facaded.log` (default `~/.facade/log/facaded.log`) |
 | groucho and many apps | `$FACADE_HOME/log/{app-name}.log` |
 | veneer | `~/dev/tmp/veneer-%u.log` (per-session; dir must exist) |
-| rapture | `~/dev/tmp/rapture-%u.log` |
+| veneer | `~/dev/tmp/veneer-%u.log` |
 | dandy | often stderr / face log path |
 | tests | under test tree tmp when `FACADE_LOG_TESTING` |
 

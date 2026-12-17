@@ -34,7 +34,7 @@ Related: [`abi.md`](abi.md) · [`face.md`](face.md) · [`writing_apps.md`](writi
 | **Broker** | Host main loop only (NNG/QUIC wake the fd; **no** broker logic on worker threads) | **Single-threaded pump** |
 | **Bind** | App main (`poll`/`drain`); optional **other** threads may **send** | **Send-safe; callbacks on poll thread** |
 | **Face lib** | Face main (poll/drain); optional send from workers | **Send-safe; callbacks on drain/UI thread** |
-| **Concrete faces** | UI toolkit thread (GTK/FLTK/raylib) | **Single-threaded UI** |
+| **Concrete faces** | UI toolkit thread (GTK/FLTK) | **Single-threaded UI** |
 | **com/ IPC** | Internal NNG/QUIC threads + event pipe | Isolated; bridges into seat loops |
 
 **Non-goal:** thousands of cheap fibers/goroutines, cross-seat shared locks, multi-threaded `facade_broker_poll`.
