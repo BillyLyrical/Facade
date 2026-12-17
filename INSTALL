@@ -1,0 +1,207 @@
+INSTALL — Facade
+================
+
+Single source of truth for install and build. Debian/Ubuntu assumptions.
+
+Sibling layout expected by config.mk (siblings of facade/, or $HOME/dev/<name>):
+
+    $REPO/
+      facade/     ← this repository
+                    git@psycho:~/facade.git
+                    or https://github.com/BillyLyrical/Facade.git
+      nng/        ← IPC transport (required)
+      picoquic/   ← QUIC (optional; facaded uses it when present)
+      clay/       ← rapture face (optional)
+      raylib/     ← rapture face (optional)
+      raygui/     ← rapture (optional)
+      fltk/       ← flint face (optional; system FLTK 1.4 also works)
+
+Override discovery any time:  make NNG_DIR=/path/to/nng
+(Same pattern for PICOQUIC_DIR, CLAY_DIR, RAYLIB_DIR.)
+
+
+1. System packages
+------------------
+
+Required (hello + veneer + facaded core):
+
+    sudo apt install \
+      build-essential pkg-config cmake \
+      libsqlite3-dev libssl-dev \
+      libgtk-3-dev libcmark-dev
+
+  build-essential, pkg-config, cmake   compile Facade + nng
+  libsqlite3-dev                       facaded SQLite DB (sqlite3.h)
+  libssl-dev                           TLS/QUIC (libssl, libcrypto)
+  libgtk-3-dev                         veneer (GTK3 face)
+  libcmark-dev                         veneer Markdown widget
+
+Optional:
+
+    sudo apt install libfltk1.4-dev     # flint — if ../fltk not built
+    sudo apt install libmagickwand-dev  # fonzie
+    sudo apt install libjansson-dev     # apps/facade-acme only
+    # sudo apt install orca             # a11y demo; not required to build
+
+
+2. Clone
+--------
+
+From $REPO (parent of facade/):
+
+    # Facade
+    git clone git@psycho:~/facade.git facade
+    # or: git clone https://github.com/BillyLyrical/Facade.git facade
+    # GitHub path case Facade/facade is the same repo.
+
+    # Required — NNG (private on psycho; needs SSH to psycho)
+    git clone git@psycho:~/nng.git nng
+
+    # Optional — QUIC
+    git clone https://github.com/private-octopus/picoquic.git picoquic
+
+    # Optional — rapture face
+    git clone https://github.com/nicbarker/clay clay
+    git clone https://github.com/raysan5/raylib.git raylib
+    git clone https://github.com/raysan5/raygui raygui
+
+    # Optional — flint face source (or apt libfltk1.4-dev)
+    git clone https://github.com/fltk/fltk.git fltk
+
+
+3. Build NNG (required)
+-----------------------
+
+From facade/ repo root:
+
+    make nng
+
+Equivalent:
+
+    cd ../nng && mkdir -p build && cd build \
+      && cmake .. -DCMAKE_BUILD_TYPE=Release && make -j"$(nproc)"
+    # make nng also copies libnng.so* into facade/lib/
+
+Hello + veneer need only NNG + section 1 packages.
+
+
+4. Optional sibling builds
+--------------------------
+
+picoquic (QUIC; pulls picotls into its build tree):
+
+    # CMake out-of-tree — see picoquic README. facaded expects:
+    #   ../picoquic/build/libpicoquic-core.a
+    #   ../picoquic/build/_deps/picotls-build/   (libpicotls-*.a)
+    # Do not silent-delete once facaded is linked with QUIC.
+
+clay + raylib (rapture): follow each project's build; Makefiles use
+CLAY_DIR / RAYLIB_DIR from config.mk.
+
+flint (FLTK): fltk-config on PATH (apt) or built ../fltk —
+see faces/flint/plan.md.
+
+
+5. Build Facade
+---------------
+
+One-shot (recommended):
+
+    tools/setup.sh     # first time: ~/.facade dirs, config, DB, seeds, systemd
+    tools/update.sh    # rebuild all, install, clean logs, restart facaded
+
+Idempotent; re-run either any time. setup.sh is batch (no display).
+update.sh installs libs to ~/.facade/lib and binaries to ~/bin.
+
+Manual build order (if you prefer step-by-step):
+
+    make -C facade/src/com        # libipc.a
+    make -C facade/src/bind       # libfacade-bind.so
+    make -C facade/src/face       # libfacade-face.so
+    make -C facade/src/broker     # facaded
+    make -C facade/src/squiz      # squiz
+    make -C faces/veneer          # veneer (GTK3)
+    make -C apps/hello            # hello
+    make -C apps/countdown        # optional demo
+
+Manual install (what update.sh does for the usual set):
+
+    mkdir -p ~/bin ~/.facade/lib
+    cp facade/lib/libfacade-bind.so facade/lib/libfacade-face.so ~/.facade/lib/
+    cp facade/src/broker/facaded facade/src/squiz/squiz ~/bin/
+    cp faces/veneer/veneer ~/bin/
+    cp apps/hello/hello ~/bin/
+
+Library path when running from the tree (not needed once installed
+into ~/.facade/lib with normal loader paths):
+
+    export LD_LIBRARY_PATH="$PWD/facade/lib:${LD_LIBRARY_PATH}"
+
+
+6. Optional first-run wizard
+----------------------------
+
+After update.sh — pick defaults (face, font size, style, i18n) under
+squiz; no facaded yet. Batch path (setup.sh alone) is enough without it.
+Ongoing admin is groucho, not the wizard.
+
+    squiz -f "$HOME/bin/veneer" \
+          -b "$HOME/.facade/apps/facade-wiz/facade-wiz.face" \
+          -l "$HOME/bin/facade-wiz"
+    # then: systemctl --user enable --now facaded
+
+Split details: tools/about.md · facade/doc/install.md ·
+apps/facade-wiz/plan.md
+
+
+7. Verify
+---------
+
+Hello under squiz (absolute paths; flags explained in LETS_GET_STARTED.md):
+
+    cd ~/dev/Facade/facade
+    export LD_LIBRARY_PATH="$PWD/facade/lib:${LD_LIBRARY_PATH}"
+
+    ./facade/src/squiz/squiz \
+      -f "$PWD/faces/veneer/veneer" \
+      -b "$PWD/apps/hello/hello.face" \
+      -l "$PWD/apps/hello/hello" \
+      -- --blueprint "$PWD/apps/hello/hello.face"
+
+A **Hello Facade** window appears; **Greet** updates the label; **Quit**
+tears down.
+
+Full stack:
+
+    systemctl --user status facaded
+    tools/logs.sh facaded
+
+Tests (from repo root; long jobs can pipe through ~/bin/suck):
+
+    tools/test.sh
+    make -C test/lifecycle test    # expect RESULT: 20 passed, 0 failed
+
+
+8. Layout after install
+-----------------------
+
+    ~/.facade/     FACADE_HOME — config, db, lib, log, sock, styles, apps,
+                   i18n (config + DB preserved by update.sh)
+    ~/bin/         facaded, squiz, veneer, apps (refreshed by update.sh)
+    facade/lib/    staged shared libs (libfacade-*.so, libnng.so*)
+
+Runtime/config reference (INI keys, face registry, FACADE_HOME):
+facade/doc/install.md
+
+
+9. Documentation
+----------------
+
+    README.md                    overview
+    LETS_GET_STARTED.md          run walkthrough (squiz hello, identity, i18n)
+    tools/about.md               setup/update/logs/test scripts
+    facade/doc/install.md        config, FACADE_HOME, face registry
+    facade/doc/network.md        QUIC / picoquic / peer notes
+    facade/doc/ai_intro.md       architecture
+
+License: Apache 2.0 — see LICENSE and NOTICE.

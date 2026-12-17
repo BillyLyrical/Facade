@@ -1,85 +1,39 @@
 # Facade Installation & Configuration
 
-## Prerequisites (Debian/Ubuntu)
+**Install and build: [`INSTALL`](../../../INSTALL)** is the single source of truth
+(packages, sibling clones, `make nng`, `setup.sh` / `update.sh`, verify).
 
-```bash
-sudo apt install \
-  build-essential pkg-config \
-  libsqlite3-dev libssl-dev \
-  libgtk-3-dev libcmark-dev
-```
+This page is **runtime** configuration: `FACADE_HOME`, INI config, face
+registry, systemd, logs, troubleshooting.
 
-| Package | Required by | Why |
-|---------|-------------|-----|
-| `build-essential` | all | gcc, make |
-| `pkg-config` | veneer, fonzie | library detection |
-| `libsqlite3-dev` | facaded | database (`sqlite3.h`) |
-| `libssl-dev` | facaded | TLS/QUIC (`libssl`, `libcrypto`) |
-| `libgtk-3-dev` | veneer | GTK3 face |
-| `libcmark-dev` | veneer | CommonMark/Markdown widget |
+Scripts index: [`tools/about.md`](../../../tools/about.md) ·
+first window: [`LETS_GET_STARTED.md`](../../../LETS_GET_STARTED.md)
 
-**Vendored (no system install needed):**
-- NNG (IPC transport) — `nng/`
-- picoquic (QUIC transport) — `picoquic/`
-- Clay + raylib (rapture face) — `faces/rapture/`
+---
 
-**Optional:**
-- `libmagickwand-dev` — fonzie app (image processing)
-- `libjansson-dev` — `apps/facade-acme` only (JSON-lines control CLI); not required for bind/face/facaded
+## First-run split: setup.sh · facade-wiz · groucho
 
-## Quick Setup
-
-```bash
-tools/setup.sh         # first-time: create dirs, config, DB, systemd service
-tools/update.sh        # build + install everything + restart
-```
-
-That's it. `update.sh` handles the full cycle: stop running processes, rebuild
-all binaries, install libs to `~/.facade/lib/`, install binaries to `~/bin/`,
-clean stale logs, and restart facaded.
-
-`setup.sh` also bootstraps the groucho admin app:
-- Seeds face binaries found in `~/bin` into the DB **face registry** (see below)
-- Registers groucho blueprint with veneer as default face
-- Creates `~/.facade/apps/groucho` symlink to the identity directory
-
-See `tools/about.md` for all available scripts.
-
-### First-run split: setup.sh · facade-wiz · groucho
-
-New users do **not** need the wizard to get a working home — `setup.sh` is
-enough (batch, no display). The wizard is an **optional** interactive pass for
-picking defaults before facaded is enabled.
+Batch setup is enough for a working home; the wizard is optional.
+Commands: [`INSTALL`](../../../INSTALL) §5–6.
 
 | Layer | When | What |
 |-------|------|------|
-| **`tools/setup.sh`** | Always (batch truth) | Dirs, create-if-missing config, empty DB schema, seed `font_types` + faces from `~/bin`, libs, systemd unit. Idempotent. |
-| **`apps/facade-wiz/`** (under **squiz**) | Optional, new users | Walks default face, font size, optional style file, optional i18n import. **No facaded, no systemd, no `[prefs] admin`.** Ensures setup ran, writes the same config/DB, exits. |
+| **`tools/setup.sh`** | Always (batch truth) | Dirs, create-if-missing config, empty DB, seed `font_types` + faces from `~/bin`, libs, systemd unit. Idempotent. |
+| **`apps/facade-wiz/`** (under **squiz**) | Optional, new users | Walks default face, font size, optional style, optional i18n. **No facaded, no systemd, no `[prefs] admin`.** Writes same config/DB, exits. |
 | **groucho** / **fonzie** | After facaded is up | Ongoing admin (faces, prefs, `CMD_SET_STYLE`, font types). Never first-boot-only. |
 
-```bash
-tools/setup.sh    # or skip if facade-wiz will run it for you
-tools/update.sh   # builds facade-wiz + faces into ~/bin
+**CSS / styles:** `$FACADE_HOME/styles/{facade-kv,gtk3}/`. Wizard only *picks*
+a file name; binding path → (face, app) is `style_prefs` via groucho
+`CMD_SET_STYLE` once facaded runs. Global colors stay in config `[face]`.
 
-# optional GUI first-run (needs an installed face, e.g. veneer):
-squiz -f "$HOME/bin/veneer" \
-      -b "$HOME/.facade/apps/facade-wiz/facade-wiz.face" \
-      -l "$HOME/bin/facade-wiz"
+**Fonts:** setup seeds nine `font_types`. Wizard may set `font_size` only —
+full type assignment is fonzie/groucho (`todo/font_type.md`).
 
-systemctl --user enable --now facaded
-```
+**Apps ship `.face` + `.i18n`:** layout is
+[`facade/todo/blueprint_install.md`](../todo/blueprint_install.md). Wizard does
+not replace that path.
 
-**CSS / styles live under** `$FACADE_HOME/styles/{facade-kv,gtk3}/`. The wizard
-only *picks* an existing file name; binding path → (face, app) is `style_prefs`
-via groucho `CMD_SET_STYLE` once facaded runs. Global colors stay in config
-`[face]` (bundled as facade-kv on NEW_SURFACE).
-
-**Fonts:** setup seeds nine `font_types` via fontconfig. Wizard may set
-`font_size` only — full type assignment is fonzie/groucho (`todo/font_type.md`).
-
-**Apps ship `.face` + `.i18n`:** blueprint import layout is
-`facade/todo/blueprint_install.md` (`apps/{identity}/blueprints/` +
-`i18n/`). Wizard does not replace that install path.
+---
 
 ## Directory Layout
 
@@ -91,37 +45,20 @@ via groucho `CMD_SET_STYLE` once facaded runs. Global colors stay in config
   log/                    # log files — cleaned by update.sh
   sock/                   # IPC sockets (created at runtime)
   styles/                 # GTK3/CSS stylesheets for faces
-    facade-kv/            # generic key=value stylesheets
-    gtk3/                 # GTK CSS stylesheets
-  apps/                   # per-app directories
-    groucho/              # admin app (ongoing setup after facaded)
-      admin-v0.1.face   # blueprint files (by extension)
-    facade-wiz/           # optional first-run wizard (squiz; see split above)
-      facade-wiz.face
-    fonzie/               # font selector app
-      fonzie.face
-    countdown/            # timer app
-      countdown.face
+    facade-kv/
+    gtk3/
+  apps/                   # per-app directories (identity dirs + symlinks)
+    groucho/
+    facade-wiz/
+    fonzie/
+    countdown/
   i18n/                   # personal translation overrides (preserved)
 ```
 
-**What update.sh refreshes:** `~/bin/*`, `~/.facade/lib/*`
-**What update.sh preserves:** config, DB, blueprints, i18n
+**update.sh refreshes:** `~/bin/*`, `~/.facade/lib/*`
+**update.sh preserves:** config, DB, blueprints, i18n
 
-## Scripts
-
-| Script | Purpose |
-|--------|---------|
-| `tools/setup.sh` | First-time **batch** environment: dirs, config, DB schema, seeds, systemd |
-| `tools/update.sh` | Stop, rebuild, install, restart |
-| `tools/clean.sh` | Remove build artifacts and stale logs |
-| `tools/logs.sh` | View or clear log files |
-| `tools/i18n.sh` | Polyglot wrapper: index, list, import, zip |
-| `tools/test.sh` | Run test suites |
-| `tools/deploy.sh` | Deploy to remote machine via rsync/ssh |
-| `apps/facade-wiz` | Optional interactive first-run under squiz (not a `tools/` script) |
-
-Full docs: `tools/about.md`
+---
 
 ## FACADE_HOME
 
@@ -155,36 +92,43 @@ font = /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf
 font_size = 14
 ```
 
-Full reference: `facade/doc/config.md`
+Full reference: [`config.md`](config.md)
+
+---
 
 ## Peer / QUIC (multi-host, optional)
 
-Local UDS is the default. To accept or dial **broker↔broker** QUIC peers:
+Local UDS is the default. Broker↔broker QUIC:
 
 1. **Certs (demo self-signed only):**
    ```bash
    FACADE_HOME=~/.facade tools/quic_certs.sh
    # → ~/.facade/certs/{cert,key}.pem
    ```
-2. **Config** — add `[transport]` + `[peers]` (see [`config.md`](config.md) and the one-pager [`demo_peer.md`](demo_peer.md)).
-   - Non-loopback `quic_listen` **requires** `quic_psk` (facaded refuses to start otherwise).
+2. **Config** — `[transport]` + `[peers]` (see [`config.md`](config.md),
+   one-pager [`demo_peer.md`](demo_peer.md)).
+   - Non-loopback `quic_listen` **requires** `quic_psk`.
    - `share` empty = nothing crosses (deny-by-default).
-3. **Logs** — peer HELLO / share lines live in `~/.facade/log/facaded.log`; how to read them: [`debug_logs.md`](debug_logs.md).
+3. **Logs** — peer lines in `~/.facade/log/facaded.log`
+   ([`debug_logs.md`](debug_logs.md)).
 
-Scripted check on one machine: `./test/quic/test_net.sh` (LAN IP) or `./test/quic/test_peer.sh` (loopback).  
-Remote deploy: `tools/deploy.sh user@host` then apply peer config on **both** hosts (see deploy.sh header + `demo_peer.md`).
+Checks: `./test/quic/test_net.sh` (LAN) · `./test/quic/test_peer.sh` (loopback).
+Remote: `tools/deploy.sh user@host` then peer config on **both** hosts.
+
+QUIC **build** (picoquic sibling): [`INSTALL`](../../../INSTALL) §4.
+
+---
 
 ## Face registry
 
-Installed **renderers** (faces) live in the SQLite `faces` table — not on a
-filesystem scan. Admin tools and facaded spawn paths read this registry.
+Installed **renderers** live in the SQLite `faces` table — not a filesystem scan.
 
 | Column | Meaning |
 |--------|---------|
-| `id` | Short name used on the wire (`veneer`, `rapture`, …) |
+| `id` | Short name on the wire (`veneer`, `rapture`, …) |
 | `path` | Absolute path to the face binary |
 | `name` | Display name (often same as `id`) |
-| `is_default` | 0/1 — one default row for “default face” in the store |
+| `is_default` | 0/1 — one default row |
 
 ```bash
 sqlite3 ~/.facade/db/facade.db 'SELECT id, path, is_default FROM faces;'
@@ -192,30 +136,22 @@ sqlite3 ~/.facade/db/facade.db 'SELECT id, path, is_default FROM faces;'
 
 ### Add a face
 
-Ways a face **enters** the registry:
-
 1. **`tools/setup.sh`** — seeds `~/bin/{veneer,rapture,cockpit,dandy}` with
-   `INSERT OR IGNORE` when the binary exists. Default is set only on the
-   first seed (later runs keep the user’s choice).
-2. **Admin wire API** — `CMD_ADD_FACE` / `facade_bind_cmd_add_face(b, id, path, name)`
-   (admin session only).
-3. **Groucho → Faces → Scan** — probes a fixed list under `~/bin` and
-   registers each executable it finds, then refreshes the list.
-4. **Direct SQL** — not recommended; prefer the admin API so facaded and
-   tools stay consistent.
+   `INSERT OR IGNORE` when the binary exists. Default set only on first seed.
+2. **Admin wire** — `CMD_ADD_FACE` / `facade_bind_cmd_add_face` (admin only).
+3. **Groucho → Faces → Scan** — probes a fixed list under `~/bin`.
+4. **Direct SQL** — not recommended; prefer the admin API.
 
-After adding a **new** face binary via `tools/update.sh` (copy into
-`~/bin`), run setup again, Scan in groucho, or send `CMD_ADD_FACE` —
-`update.sh` alone does not insert registry rows.
+After copying a **new** face binary into `~/bin`, run setup again, Scan in
+groucho, or `CMD_ADD_FACE` — `update.sh` alone does not insert registry rows.
 
 ### Remove a face
 
-- **Admin wire API** — `CMD_REMOVE_FACE` / `facade_bind_cmd_remove_face(b, id)`
-- **Groucho → Faces → Remove** (select id first)
+- `CMD_REMOVE_FACE` / `facade_bind_cmd_remove_face(b, id)`
+- Groucho → Faces → Remove
 
-Removing a row does **not** delete the binary under `~/bin`. Surfaces still
-using that face type will fail on next spawn/swap until another face is
-registered or a path is supplied.
+Does **not** delete the binary. Live surfaces using that face fail on next
+spawn/swap until another face is registered.
 
 ### List faces (admin tools)
 
@@ -224,41 +160,37 @@ facade_bind_cmd_query_faces(b);   /* CMD_STATE_FACES */
 /* reply: u16 count; per row: str id, str path, str name, u8 is_default */
 ```
 
-Parse in `on_state` when `cmd == CMD_STATE_FACES` (same pattern as
-`CMD_STATE_SESSIONS`). This is **registered** faces, not “currently
-running” renderer processes.
+Registered faces, not “currently running” processes.
 
 ### How spawn resolves a name
 
 `facaded` → `spawn.c` `resolve_face_path()`:
 
-1. If `face_type` looks like a path (`/…`, `./…`, `../…`) and is executable,
-   use it directly.
-2. Else look up `id` in the `faces` table (`store_face_get`).
-3. Else log `SPAWN: face '…' not found` and fail the surface.
+1. Path-like (`/…`, `./…`, `../…`) and executable → use directly.
+2. Else `faces` table lookup (`store_face_get`).
+3. Else log and fail the surface.
 
-So the registry is the **name → binary** map facaded actually spawns.
-Config `[face] default` is only the **startup** default path/name — it is
-not a substitute for registering alternate faces.
+Config `[face] default` is the **startup** default only — not a substitute for
+registering alternate faces.
 
 ### Registry vs config vs running
 
 | Source | Answers | Not |
 |--------|---------|-----|
-| `faces` table / `CMD_STATE_FACES` | What is **installed** (id → path) | What is running now |
-| Config `[face] default` / `--face` | Which face facaded uses when no other choice | Full list of faces |
-| Live `m->faces[]` / session surfaces | Which face processes are **up** for sessions | Everything on disk |
+| `faces` / `CMD_STATE_FACES` | What is **installed** (id → path) | What is running now |
+| Config `[face] default` / `--face` | Face when no other choice | Full list |
+| Live `m->faces[]` / surfaces | Face processes **up** | Everything on disk |
 
-Blueprints (`.face` UI files) are a separate install path — see
-[`facade/todo/blueprint_install.md`](../todo/blueprint_install.md) and
-`LETS_GET_STARTED.md` §2b. Do not store renderer binaries in the
-blueprint dirs.
+Blueprints are separate — [`todo/blueprint_install.md`](../todo/blueprint_install.md),
+[`LETS_GET_STARTED.md`](../../../LETS_GET_STARTED.md) §2. Do not store renderer
+binaries in blueprint dirs.
+
+---
 
 ## Production Setup (Remote Machine)
 
 ```bash
-# From dev machine
-tools/update.sh                     # build locally first
+tools/update.sh                     # build locally first (INSTALL)
 tools/deploy.sh user@remote-host    # ship binaries + libs
 
 # Or manual
@@ -268,59 +200,62 @@ ssh user@remote tools/setup.sh
 ssh user@remote tools/update.sh
 ```
 
-**After deploy (peer demo):** configure `[transport]` + `[peers]` on each host (different IPs, shared `quic_psk`). One-pager: [`demo_peer.md`](demo_peer.md). A future `tools/demo_remote.sh` may wrap `test/quic/test_net.sh` against a `PEER=` target — not implemented yet; see header of `tools/deploy.sh`.
+**After deploy (peer):** `[transport]` + `[peers]` on each host —
+[`demo_peer.md`](demo_peer.md). Planned `tools/demo_remote.sh` not written yet;
+see header of `tools/deploy.sh`.
+
+---
 
 ## Systemd
 
 `setup.sh` installs a user service:
 
 ```bash
-systemctl --user enable --now facaded   # start + boot
-systemctl --user status facaded         # check
-systemctl --user restart facaded        # restart
-tools/logs.sh facaded                   # watch logs
+systemctl --user enable --now facaded
+systemctl --user status facaded
+systemctl --user restart facaded
+tools/logs.sh facaded
 ```
 
-systemd user services don't inherit DISPLAY from the graphical session.  When facaded spawns a face via posix_spawn, the child gets facaded's environment — no display → no window → silent death.
-Fixed with PassEnvironment=DISPLAY WAYLAND_DISPLAY XDG_RUNTIME_DIR in the service file.
+User services do not inherit `DISPLAY` from the graphical session. Faces spawned
+via posix_spawn get facaded’s environment — no display → silent death. Service
+file sets `PassEnvironment=DISPLAY WAYLAND_DISPLAY XDG_RUNTIME_DIR`.
 
-### Alternative: facaderade script
+### Alternative: facaderade
 
-For development or systems without systemd, `~/.facaderade` provides
-pid-file management:
+No systemd? `~/.facade/facaderade` (pid file):
 
 ```bash
-~/.facade/facaderade start    # start facaded, write ~/.facade/facaded.pid
-~/.facade/facaderade stop     # SIGTERM → wait 2s → SIGKILL
-~/.facade/facaderade restart  # stop + start
-~/.facade/facaderade status   # check if running
+~/.facade/facaderade start|stop|restart|status
 ```
+
+---
 
 ## Face Font Configuration
 
-The `[face]` section passes font config to faces via the NEW_SURFACE
-message as a facade-kv stylesheet. Faces receive font settings automatically
-— they don't read the config file directly.
+`[face]` is passed to faces on NEW_SURFACE as a facade-kv stylesheet — faces
+do not read the config file directly. Formats: `.ttf`, `.otf`.
 
-Supported formats: TrueType (.ttf), OpenType (.otf).
+---
 
 ## Logging
 
-All binaries with `FACADE_LOG_FILE` defined log to file only (no stderr).
-Without it, logs go to stderr (useful for test binaries).
+Binaries with `FACADE_LOG_FILE` log to file only (no stderr).
 
-| Component | Log Location |
-|-----------|-------------|
+| Component | Log |
+|-----------|-----|
 | facaded | `~/.facade/log/facaded.log` |
 | groucho | `~/.facade/log/groucho.log` |
 | veneer | `~/dev/tmp/veneer-*.log` (per-session) |
 | rapture | `~/dev/tmp/rapture-*.log` (per-session) |
 
 ```bash
-tools/logs.sh              # show all logs
+tools/logs.sh              # all logs
 tools/logs.sh facaded      # tail -f facaded
 tools/logs.sh --clear      # wipe all
 ```
+
+---
 
 ## Troubleshooting
 
@@ -334,23 +269,17 @@ rm -f $FACADE_HOME/sock/*.sock
 
 ### "database is locked"
 
-Another facaded instance may be running:
-
 ```bash
 pgrep -a facaded
 ```
 
 ### Face won't connect
 
-Check facaded log for spawn errors:
-
 ```bash
 tools/logs.sh facaded
 ```
 
 ### Groucho shows "connection failed"
-
-facaded may not be running. Restart it:
 
 ```bash
 tools/update.sh
