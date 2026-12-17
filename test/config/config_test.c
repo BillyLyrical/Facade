@@ -2,7 +2,7 @@
 /* Tests for config parser */
 
 #include "config.h"
-#include "../log.h"
+#include "log.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

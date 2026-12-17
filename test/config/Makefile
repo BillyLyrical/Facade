@@ -1,21 +1,23 @@
 CC      ?= gcc
 CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2 -DFACADE_LOG_FILE -DFACADE_LOG_TESTING
 SRC_DIR = ../../facade/src
+# config lives under admin/ since the src reorg (was src/config/)
+CFG_DIR = $(SRC_DIR)/admin/config
 
-CFLAGS  += -I$(SRC_DIR) -I$(SRC_DIR)/config
+CFLAGS  += -I$(SRC_DIR) -I$(CFG_DIR)
 
 include ../../config.mk
 .PHONY: all clean test
 
 all: config_test
 
-config_test: config_test.o $(SRC_DIR)/config/config.o ../../facade/src/com/log.o
+config_test: config_test.o $(CFG_DIR)/config.o ../../facade/src/com/log.o
 	$(CC) $(CFLAGS) -o $@ $^
 
-config_test.o: config_test.c $(SRC_DIR)/config/config.h $(SRC_DIR)/log.h
+config_test.o: config_test.c $(CFG_DIR)/config.h $(SRC_DIR)/log.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
-$(SRC_DIR)/config/config.o: $(SRC_DIR)/config/config.c $(SRC_DIR)/config/config.h
+$(CFG_DIR)/config.o: $(CFG_DIR)/config.c $(CFG_DIR)/config.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 ../../facade/src/com/log.o:

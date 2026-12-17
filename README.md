@@ -2,9 +2,71 @@
 
 Facade is a declarative GUI over IPC protocol where **Apps declare** their interface and **Faces render** it.
 
-Currently Facade is a demo proof of Concept, the Final Spec (what Widgets we use and Network protocols etc) need to be discussed by a community of devs.  Myplan is that Facade will version by YEAR.  This demo is verion v2025.
+Facade is a backend‑friendly, minimal‑overhead, protocol for building renderer‑agnostic GUIs.
 
-Read the documents in `facade/doc/` to understand.
+What if you could run the same app on a desktop, a phone, a terminal, a VR headset,
+and a smartwatch, without writing a single line of UI code for any of them?
+
+What if the user, not the developer, owned the look and feel of every interface?
+What if accessibility, theming, and layout were ecosystem features, not app-by-app battles?
+
+Facade is a declarative GUI protocol that makes this possible.
+
+## HOW IT WORKS
+
+You write your app in any language (currently C, Perl, Go, Python) and describe
+your interface in a simple .face file. No JavaScript, no CSS, no layout math,
+no pixel wrangling.
+
+Your program (the App) initiates a session with the Facade daemon (facaded), the users policies (the Broker) determine which GUI renderer (the Face) and which GUI layout (the Blueprint) to use.
+The Broker sets up the session and handoffs direct communication back to the App and the face.
+
+The App and Face exchange simple data tokens directly, with zero overhead.
+Silent motion (dragging, scrolling, resizing) never crosses the wire. Only final state changes are sent.
+
+The App handles data. The Face handles pixels.
+
+This separation means:
+- Your app never thinks about rendering. Ever.
+- The user chooses the Face. They own the aesthetic.
+- Accessibility is built in at the protocol level, not patched on.
+- Hot-swap renderers at runtime, the app doesn't even notice.
+- Multi-user collaboration comes free, just connect another Facade.
+- i18n is a string table swap, not a code rewrite.
+
+## WHY FACADE?
+
+Existing GUI frameworks are tangled messes of logic and pixels.
+GTK, Qt, Electron, SwiftUI — they all make you think about both.
+Facade breaks the tangle. It's the protocol the industry needs,
+not another widget toolkit.
+
+The wire format is simpler than HTTP. The grammar is simpler than CSS.
+The whole system fits in a few shared libraries with a C API.
+No garbage collection. No DOM. No Turing-complete layout language.
+Just clean, declarative, fast.
+
+currently Facade is a working protocol with:
+- A reference Broker (your UI control panel)
+- A grammar parser that parses a Blueprint and includes i18n
+- A network aware transport library
+- Facades for GTK, FLTK and HTML
+- A showcase that hot-swaps renderers mid-countdown
+
+## WHAT'S NEXT
+
+Because Facade is a Protocol...
+with a collection of defined Widgets, that the Faces implement...
+Facade will be versioned by YEAR.
+
+Each YEAR will have an expanded set of Official Facade Widgets.
+What actual widgets to include is a Community Negotiation.
+
+This version of Facade is v2025 (beta-demo proof of concept),
+i want to recruit gui devs to a committee to decide the spec for v2026.
+
+
+Read the documents in `facade/doc/` to learn more.
 
 ```
 app ──bind──▶ facaded ──face──▶ face (GTK3 / FLTK / WebSocket)
