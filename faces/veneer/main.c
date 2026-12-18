@@ -225,7 +225,17 @@ static void on_capture(uint16_t session_id, uint16_t sid, void *ud) {
 		return;
 	}
 
-	GdkPixbuf *pix = gdk_pixbuf_get_from_window(gdk_win, 0, 0, -1, -1);
+	/* GTK 3.24.49: -1 (full window) falls into gdk_pixbuf_get_from_surface's
+	 * width/height assertion — resolve the size explicitly. */
+	int gw = gdk_window_get_width(gdk_win);
+	int gh = gdk_window_get_height(gdk_win);
+	if (gw <= 0 || gh <= 0) {
+		log_warn("on_capture: surface %u has no drawable area (%dx%d)", sid, gw, gh);
+		facade_face_send_capture_image(face, session_id, sid, NULL, 0);
+		return;
+	}
+
+	GdkPixbuf *pix = gdk_pixbuf_get_from_window(gdk_win, 0, 0, gw, gh);
 	if (!pix) {
 		log_warn("on_capture: gdk_pixbuf_get_from_window failed for surface %u", sid);
 		facade_face_send_capture_image(face, session_id, sid, NULL, 0);

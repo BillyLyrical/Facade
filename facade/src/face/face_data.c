@@ -66,6 +66,10 @@ static void dispatch_app(facade_face_conn_t *f, int client_handle,
 		face_bind_dispatch_var(f, session_id, name, val_type, val, val_len);
 		break;
 	}
+	case CMD_CAPTURE_REQUEST:
+		/* App asks its face for pixels (acme screenshot / LLM look loop). */
+		face_handle_capture_request(f, session_id, surface_id);
+		break;
 	default:
 		log_debug("face: unknown cmd %d from client %d", cmd, client_handle);
 		break;

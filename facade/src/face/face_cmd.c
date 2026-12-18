@@ -596,14 +596,9 @@ static void dispatch_cmd(facade_face_conn_t *f, uint8_t cmd,
 		face_parse_attach_reply(f, cmd, payload, payload_len);
 		break;
 
-	case CMD_CAPTURE_REQUEST: {
-		log_info("face: CAPTURE_REQUEST for s%u/%u", session_id, surface_id);
-		if (f->on_capture)
-			f->on_capture(session_id, surface_id, f->capture_ud);
-		else
-			facade_face_send_capture_image(f, session_id, surface_id, NULL, 0);
+	case CMD_CAPTURE_REQUEST:
+		face_handle_capture_request(f, session_id, surface_id);
 		break;
-	}
 
 	default:
 		log_debug("face: unknown cmd %d", cmd);

@@ -53,7 +53,7 @@ static PyObject *marshal_value(uint8_t type, const void *val, uint16_t val_len) 
  PyObject *cb = PyDict_GetItem(self->signal_cbs, key);
  if (cb) {
   PyObject *pyval = marshal_value(type, val, val_len);
-  PyObject *args = Py_BuildValue("(HOsO)", surface_id, name, pyval);
+  PyObject *args = Py_BuildValue("(HsO)", surface_id, name, pyval);
   PyObject *result = PyObject_CallObject(cb, args);
   if (!result) {
    Py_XDECREF(self->exc_type);
@@ -79,7 +79,7 @@ static void var_trampoline(facade_bind_t *b, uint16_t surface_id,
  PyObject *cb = PyDict_GetItem(self->var_cbs, key);
  if (cb) {
   PyObject *pyval = marshal_value(type, val, val_len);
-  PyObject *args = Py_BuildValue("(HOsO)", surface_id, name, pyval);
+  PyObject *args = Py_BuildValue("(HsO)", surface_id, name, pyval);
   PyObject *result = PyObject_CallObject(cb, args);
   if (!result) {
    Py_XDECREF(self->exc_type);
@@ -95,7 +95,7 @@ static void var_trampoline(facade_bind_t *b, uint16_t surface_id,
  }
  if (self->var_all_cb && PyCallable_Check(self->var_all_cb)) {
   PyObject *pyval = marshal_value(type, val, val_len);
-  PyObject *args = Py_BuildValue("(HOsO)", surface_id, name, pyval);
+  PyObject *args = Py_BuildValue("(HsO)", surface_id, name, pyval);
   PyObject *result = PyObject_CallObject(self->var_all_cb, args);
   if (!result) {
    if (!self->exc_type) {
