@@ -1,0 +1,682 @@
+#!/usr/bin/env python3
+"""test_ctl.py — Automated 5-case facade-ctl attach suite + FACE_SWAP var replay.
+
+Cases (facade/doc/facade_ctl.md & PLAN.md Phase 4):
+  1. take -> set/signal -> release -> prev face, app never restarts (+ var replay)
+  2. take -> app QUIT mid-replace (REPLACING state before FACE_READY)
+  3. take -> ctl SIGKILL without release -> respawn current face_type, app survives
+  4. release -> user X on restored face (three-body close + CLOSE_ACK)
+  5. double TAKE -> busy (concurrent second ctl + same-process double take)
+
+Layout: test/ctl/tmp/ (isolated FACADE_HOME) and test/ctl/log/ (AGENTS.md).
+"""
+
+import json
+import os
+import select
+import shutil
+import signal
+import sqlite3
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent.parent
+TMP = HERE / "tmp"
+LOG = HERE / "log"
+
+FACADED = ROOT / "facade/src/broker/facaded"
+CTL = ROOT / "faces/facade-ctl/facade-ctl"
+ACME = ROOT / "apps/facade-acme/facade-acme"
+MOCK_FACE = ROOT / "test/lifecycle/mock_face"
+MID_TAKE = TMP / "mid_replace_take"
+
+BP = (
+    'Window[\n'
+    '  title("InitTitle")\n'
+    '  width(320)\n'
+    '  height(160)\n'
+    '  Box[\n'
+    '    Title[ text(Var[bind("title") default("InitTitle")]) ]\n'
+    '    Label[ text(Var[bind("msg") default("InitMsg")]) ]\n'
+    '    Button[ text("Go") onclick("go") ]\n'
+    '    Button[ text("Quit") onclick("quit") ]\n'
+    '  ]\n'
+    ']\n'
+)
+
+g_pass = 0
+g_fail = 0
+
+
+def ok(msg: str) -> None:
+    global g_pass
+    g_pass += 1
+    print(f"PASS: {msg}", flush=True)
+
+
+def bad(msg: str) -> None:
+    global g_fail
+    g_fail += 1
+    print(f"FAIL: {msg}", flush=True)
+
+
+def check(cond: bool, msg: str) -> bool:
+    if cond:
+        ok(msg)
+    else:
+        bad(msg)
+    return cond
+
+
+def build_env() -> dict:
+    env = os.environ.copy()
+    nng_dir = env.get("NNG_DIR", str(ROOT.parent / "nng"))
+    ld_parts = [
+        str(ROOT / "facade/lib"),
+        str(Path(nng_dir) / "build"),
+    ]
+    if env.get("LD_LIBRARY_PATH"):
+        ld_parts.append(env["LD_LIBRARY_PATH"])
+    env["LD_LIBRARY_PATH"] = ":".join(ld_parts)
+    env["FACADE_HOME"] = str(TMP)
+    env["MOCK_ENV"] = str(TMP / "mock.env")
+    env["MOCK_LOG"] = str(LOG / "mock_face.log")
+    return env
+
+
+def write_mock_env(user_close_ms: int = 0, prompt: str = "ok") -> None:
+    (TMP / "mock.env").write_text(
+        f"MOCK_USER_CLOSE_MS={user_close_ms}\n"
+        f"MOCK_PROMPT={prompt}\n"
+        f"MOCK_PID={TMP / 'mock_face.pid'}\n"
+        f"MOCK_LOG={LOG / 'mock_face.log'}\n"
+    )
+
+
+def read_mock_pid(timeout: float = 5.0) -> int:
+    deadline = time.monotonic() + timeout
+    pid_file = TMP / "mock_face.pid"
+    while time.monotonic() < deadline:
+        if pid_file.exists():
+            txt = pid_file.read_text().strip()
+            if txt.isdigit() and int(txt) > 0:
+                return int(txt)
+        time.sleep(0.05)
+    return -1
+
+
+def wait_for_file(path: Path, timeout: float = 5.0) -> bool:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if path.exists():
+            return True
+        time.sleep(0.05)
+    return False
+
+
+def wait_for_log(path: Path, needle: str, offset: int = 0, timeout: float = 5.0) -> bool:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if path.exists():
+            data = path.read_text(errors="replace")
+            if needle in data[offset:]:
+                return True
+        time.sleep(0.05)
+    return False
+
+
+def log_size(path: Path) -> int:
+    return path.stat().st_size if path.exists() else 0
+
+
+class JsonLineProc:
+    """Interactive JSON-lines subprocess driver (facade-acme / facade-ctl)."""
+
+    def __init__(self, argv: list, env: dict, stderr_path: Path):
+        self.stderr_f = open(stderr_path, "wb")
+        self.proc = subprocess.Popen(
+            argv,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=self.stderr_f,
+            env=env,
+            text=True,
+            bufsize=1,
+        )
+        self.banner = self.recv(timeout=5.0)
+
+    def send(self, obj: dict) -> None:
+        assert self.proc.stdin is not None
+        self.proc.stdin.write(json.dumps(obj) + "\n")
+        self.proc.stdin.flush()
+
+    def recv(self, timeout: float = 8.0) -> dict:
+        assert self.proc.stdout is not None
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            rem = max(0.01, deadline - time.monotonic())
+            r, _, _ = select.select([self.proc.stdout], [], [], rem)
+            if not r:
+                break
+            line = self.proc.stdout.readline()
+            if not line:
+                break
+            line = line.strip()
+            if not line:
+                continue
+            return json.loads(line)
+        return {"ok": False, "err": "timeout_or_eof"}
+
+    def cmd(self, obj: dict, timeout: float = 8.0) -> dict:
+        self.send(obj)
+        return self.recv(timeout=timeout)
+
+    def close(self, quit_cmd: bool = True, timeout: float = 3.0) -> int:
+        if self.proc.poll() is None:
+            if quit_cmd:
+                try:
+                    self.send({"cmd": "quit"})
+                    self.recv(timeout=1.5)
+                except Exception:
+                    pass
+            else:
+                try:
+                    if self.proc.stdin:
+                        self.proc.stdin.close()
+                except Exception:
+                    pass
+            try:
+                return self.proc.wait(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                self.proc.kill()
+                return self.proc.wait(timeout=2.0)
+        return self.proc.wait()
+
+    def __del__(self):
+        try:
+            if self.proc.poll() is None:
+                self.proc.kill()
+                self.proc.wait(timeout=1.0)
+        except Exception:
+            pass
+        try:
+            self.stderr_f.close()
+        except Exception:
+            pass
+
+
+def ctl_sessions(env: dict) -> dict:
+    res = subprocess.run(
+        [str(CTL), "--facaded-socket", f"unix://{TMP / 'face.sock'}", "sessions"],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=8.0,
+    )
+    for line in res.stdout.splitlines():
+        line = line.strip()
+        if line.startswith("{"):
+            return json.loads(line)
+    return {"ok": False, "err": f"no json (rc={res.returncode} out={res.stdout!r})"}
+
+
+def wait_for_session(env: dict, pred, timeout: float = 8.0) -> dict:
+    deadline = time.monotonic() + timeout
+    last = {}
+    while time.monotonic() < deadline:
+        last = ctl_sessions(env)
+        if last.get("ok") and pred(last):
+            return last
+        time.sleep(0.1)
+    return last
+
+
+def start_acme(env: dict, name: str, log_tag: str) -> JsonLineProc:
+    acme = JsonLineProc(
+        [str(ACME), "--facaded-socket", f"unix://{TMP / 'bind.sock'}", "--name", name],
+        env,
+        LOG / f"acme_{log_tag}.err",
+    )
+    check(acme.banner.get("ok") is True, f"acme[{name}] ready banner")
+    r = acme.cmd({"cmd": "load", "bp": BP})
+    check(r.get("ok") is True, f"acme[{name}] load blueprint")
+    r = acme.cmd({"cmd": "wait", "ms": 8000, "until": "surface"}, timeout=10.0)
+    check(r.get("ok") is True and r.get("surfaces", 0) >= 1, f"acme[{name}] surface ready")
+    return acme
+
+
+def setup_home() -> None:
+    for d in (TMP, LOG):
+        d.mkdir(parents=True, exist_ok=True)
+        for child in d.iterdir():
+            if child == MID_TAKE:
+                continue
+            if child.is_dir():
+                shutil.rmtree(child)
+            else:
+                child.unlink()
+    (TMP / "apps").mkdir(parents=True, exist_ok=True)
+
+    # Seed SQLite faces table so facaded can resolve both mock_face and facade-ctl.
+    db_path = TMP / "ctl.db"
+    con = sqlite3.connect(str(db_path))
+    con.execute(
+        "CREATE TABLE faces ("
+        "  id TEXT PRIMARY KEY,"
+        "  path TEXT NOT NULL,"
+        "  name TEXT,"
+        "  capabilities_widget BLOB,"
+        "  capabilities_props BLOB,"
+        "  is_default INTEGER DEFAULT 0,"
+        "  created_at TEXT DEFAULT (datetime('now'))"
+        ")"
+    )
+    con.execute(
+        "INSERT INTO faces (id, path, name, is_default) VALUES (?, ?, ?, ?)",
+        ("mock_face", str(MOCK_FACE), "mock_face", 1),
+    )
+    con.execute(
+        "INSERT INTO faces (id, path, name, is_default) VALUES (?, ?, ?, ?)",
+        ("facade-ctl", str(CTL), "facade-ctl", 0),
+    )
+    con.commit()
+    con.close()
+
+    cfg = (
+        "[broker]\n"
+        f"listen = unix://{TMP / 'bind.sock'}\n"
+        f"face_listen = unix://{TMP / 'face.sock'}\n"
+        f"db_path = {db_path}\n"
+        f"blueprint_dir = {TMP / 'apps'}\n"
+        "close_grace_ms = 1000\n"
+        "prompt_grace_ms = 3000\n"
+        "face_kill_ms = 1500\n"
+        "[face]\n"
+        "default = mock_face\n"
+    )
+    (TMP / "config").write_text(cfg)
+    write_mock_env(user_close_ms=0)
+
+
+def case1_take_drive_release_and_var_replay(env: dict) -> None:
+    print("--- Case 1: take -> set/signal -> release -> prev face + var replay ---", flush=True)
+    write_mock_env(user_close_ms=0)
+    mock_log = LOG / "mock_face.log"
+    mock_off = log_size(mock_log)
+
+    acme = start_acme(env, "ctlcase1", "case1")
+    try:
+        acme_pid = acme.proc.pid
+        sinfo = wait_for_session(
+            env,
+            lambda d: d.get("count") == 1
+            and d["sessions"][0]["surfaces"][0]["state"] == "RUNNING"
+            and d["sessions"][0]["surfaces"][0]["face"] == "mock_face",
+        )
+        if not check(sinfo.get("count") == 1, "case1: session RUNNING on mock_face"):
+            return
+        sid = sinfo["sessions"][0]["id"]
+        mock_pid_1 = read_mock_pid()
+
+        # Push bound vars before TAKE so we can verify replay across FACE_SWAP.
+        check(acme.cmd({"cmd": "set", "var": "title", "value": "before-take"}).get("ok") is True,
+              "case1: acme set title=before-take")
+        check(acme.cmd({"cmd": "set", "var": "msg", "value": "hello-var"}).get("ok") is True,
+              "case1: acme set msg=hello-var")
+        check(wait_for_log(mock_log, "val='before-take'", offset=mock_off),
+              "case1: initial mock_face received title=before-take")
+        check(wait_for_log(mock_log, "val='hello-var'", offset=mock_off),
+              "case1: initial mock_face received msg=hello-var")
+
+        ctl = JsonLineProc([str(CTL), "--facaded-socket", f"unix://{TMP / 'face.sock'}"], env, LOG / "ctl_case1.err")
+        try:
+            r = ctl.cmd({"cmd": "take", "session": sid})
+            check(r.get("ok") is True and r.get("nodes", 0) > 0,
+                  f"case1: ctl take ok (nodes={r.get('nodes')})")
+
+            r = ctl.cmd({"cmd": "tree"})
+            widgets = r.get("widgets", [])
+            has_win = any(w.get("widget") == "Window" for w in widgets)
+            has_bind = any(w.get("bind") == "title" for w in widgets)
+            check(r.get("ok") is True and has_win and has_bind,
+                  "case1: ctl tree has Window + bound title")
+
+            # FACE_SWAP var replay (take direction): bind replayed cached vars to ctl.
+            r = ctl.cmd({"cmd": "vars"})
+            vmap = r.get("vars", {})
+            check(vmap.get("title") == "before-take" and vmap.get("msg") == "hello-var",
+                  f"case1: FACE_SWAP var replay on take (vars={vmap})")
+
+            r = ctl.cmd({"cmd": "set", "var": "title", "value": "from-ctl"})
+            check(r.get("ok") is True, "case1: ctl set title=from-ctl")
+
+            r = ctl.cmd({"cmd": "signal", "name": "go"})
+            check(r.get("ok") is True, "case1: ctl signal go")
+
+            ctl.cmd({"cmd": "wait", "ms": 300})
+
+            mock_off2 = log_size(mock_log)
+            (TMP / "mock_face.pid").unlink(missing_ok=True)
+            r = ctl.cmd({"cmd": "release"})
+            check(r.get("ok") is True, "case1: ctl release ok")
+        finally:
+            ctl.close(quit_cmd=True)
+
+        # App never restarted and received the signal.
+        check(acme.proc.poll() is None and acme.proc.pid == acme_pid,
+              "case1: app never restarted (same pid)")
+        sigs = acme.cmd({"cmd": "signals", "clear": True}).get("events", [])
+        check(any(e.get("name") == "go" for e in sigs),
+              f"case1: acme received signal 'go' (events={sigs})")
+
+        # Previous face restored and RUNNING.
+        sinfo2 = wait_for_session(
+            env,
+            lambda d: d.get("count") == 1
+            and d["sessions"][0]["surfaces"][0]["state"] == "RUNNING"
+            and d["sessions"][0]["surfaces"][0]["face"] == "mock_face",
+        )
+        check(sinfo2.get("count") == 1
+              and sinfo2["sessions"][0]["surfaces"][0]["face"] == "mock_face",
+              "case1: prev face (mock_face) restored and RUNNING")
+
+        mock_pid_2 = read_mock_pid()
+        check(mock_pid_2 > 0 and mock_pid_2 != mock_pid_1,
+              f"case1: restored mock_face respawned (pid {mock_pid_1} -> {mock_pid_2})")
+
+        # FACE_SWAP var replay (release direction): restored mock_face got updated vars.
+        check(wait_for_log(mock_log, "val='from-ctl'", offset=mock_off2),
+              "case1: FACE_SWAP var replay on release (title=from-ctl)")
+        check(wait_for_log(mock_log, "val='hello-var'", offset=mock_off2),
+              "case1: FACE_SWAP var replay on release (msg=hello-var)")
+    finally:
+        acme.close(quit_cmd=True)
+        wait_for_session(env, lambda d: d.get("count") == 0, timeout=5.0)
+
+
+def case2_app_quit_mid_replace(env: dict, facaded_proc: subprocess.Popen) -> None:
+    print("--- Case 2: take -> app QUIT mid-replace ---", flush=True)
+    write_mock_env(user_close_ms=0)
+    acme = start_acme(env, "ctlcase2", "case2")
+    mid = None
+    try:
+        sinfo = wait_for_session(
+            env,
+            lambda d: d.get("count") == 1
+            and d["sessions"][0]["surfaces"][0]["state"] == "RUNNING",
+        )
+        if not check(sinfo.get("count") == 1, "case2: session RUNNING"):
+            return
+        sid = sinfo["sessions"][0]["id"]
+
+        mid = subprocess.Popen(
+            [str(MID_TAKE), "--facaded-socket", f"unix://{TMP / 'face.sock'}",
+             "--session-id", str(sid)],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            env=env,
+            text=True,
+            bufsize=1,
+        )
+        armed_line = mid.stdout.readline().strip() if mid.stdout else ""
+        check("ARMED status=0" in armed_line, f"case2: TAKE armed ({armed_line})")
+
+        # Confirm surface is genuinely mid-replace (REPLACING) before app quits.
+        srep = wait_for_session(
+            env,
+            lambda d: d.get("count") == 1
+            and d["sessions"][0]["surfaces"][0]["state"] == "REPLACING",
+        )
+        check(srep.get("count") == 1
+              and srep["sessions"][0]["surfaces"][0]["state"] == "REPLACING",
+              "case2: surface in REPLACING state")
+
+        # App sends QUIT mid-replace.
+        acme_rc = acme.close(quit_cmd=True)
+        check(acme_rc == 0, f"case2: app quit cleanly mid-replace (rc={acme_rc})")
+
+        # Now let the pending external seat send late FACE_HELLO / FACE_RELEASE.
+        assert mid.stdin is not None and mid.stdout is not None
+        mid.stdin.write("go\n")
+        mid.stdin.flush()
+        after_line = mid.stdout.readline().strip()
+        mid.wait(timeout=5.0)
+        check(mid.returncode == 0, f"case2: late hello/release handled cleanly ({after_line})")
+
+        # Session must be gone and facaded still healthy.
+        s0 = wait_for_session(env, lambda d: d.get("count") == 0, timeout=5.0)
+        check(s0.get("ok") is True and s0.get("count") == 0,
+              "case2: session torn down after mid-replace QUIT")
+        check(facaded_proc.poll() is None, "case2: facaded survived mid-replace QUIT")
+
+        # Sanity: a fresh app can still register cleanly afterwards.
+        acme2 = start_acme(env, "ctlcase2b", "case2b")
+        try:
+            s2 = wait_for_session(
+                env,
+                lambda d: d.get("count") == 1
+                and d["sessions"][0]["surfaces"][0]["state"] == "RUNNING",
+            )
+            check(s2.get("count") == 1, "case2: fresh session works after mid-replace QUIT")
+        finally:
+            acme2.close(quit_cmd=True)
+            wait_for_session(env, lambda d: d.get("count") == 0, timeout=5.0)
+    finally:
+        if mid and mid.poll() is None:
+            mid.kill()
+            mid.wait(timeout=2.0)
+        acme.close(quit_cmd=True)
+
+
+def case3_ctl_sigkill_respawns_current_face(env: dict) -> None:
+    print("--- Case 3: take -> ctl SIGKILL without release -> respawn current face_type ---", flush=True)
+    write_mock_env(user_close_ms=0)
+    facaded_log = TMP / "log/facaded.log"
+    log_off = log_size(facaded_log)
+
+    acme = start_acme(env, "ctlcase3", "case3")
+    try:
+        acme_pid = acme.proc.pid
+        sinfo = wait_for_session(
+            env,
+            lambda d: d.get("count") == 1
+            and d["sessions"][0]["surfaces"][0]["state"] == "RUNNING",
+        )
+        if not check(sinfo.get("count") == 1, "case3: session RUNNING"):
+            return
+        sid = sinfo["sessions"][0]["id"]
+
+        ctl = JsonLineProc([str(CTL), "--facaded-socket", f"unix://{TMP / 'face.sock'}"], env, LOG / "ctl_case3.err")
+        r = ctl.cmd({"cmd": "take", "session": sid})
+        check(r.get("ok") is True, "case3: ctl take ok")
+
+        # SIGKILL facade-ctl without release.
+        os.kill(ctl.proc.pid, signal.SIGKILL)
+        ctl.proc.wait(timeout=3.0)
+        ctl.close(quit_cmd=False)
+
+        # Broker must respawn current face_type ('facade-ctl'), NOT prev ('mock_face').
+        got_crash = wait_for_log(facaded_log, "type='facade-ctl'", offset=log_off, timeout=5.0)
+        got_spawn = wait_for_log(facaded_log, f"launching FACE '{CTL}'", offset=log_off, timeout=5.0)
+        check(got_crash, "case3: facaded logged crash recovery for type='facade-ctl'")
+        check(got_spawn, "case3: facaded respawned current face_type (facade-ctl)")
+
+        # App must survive and session must still report face='facade-ctl'.
+        check(acme.proc.poll() is None and acme.proc.pid == acme_pid,
+              "case3: app survived ctl SIGKILL")
+        sinfo2 = wait_for_session(
+            env,
+            lambda d: d.get("count") == 1
+            and d["sessions"][0]["surfaces"][0]["face"] == "facade-ctl",
+            timeout=5.0,
+        )
+        check(sinfo2.get("count") == 1
+              and sinfo2["sessions"][0]["surfaces"][0]["face"] == "facade-ctl",
+              "case3: session face_type stayed 'facade-ctl' (not reverted to mock_face)")
+    finally:
+        acme.close(quit_cmd=True)
+        wait_for_session(env, lambda d: d.get("count") == 0, timeout=5.0)
+
+
+def case4_release_then_user_x(env: dict) -> None:
+    print("--- Case 4: release -> user X on restored face ---", flush=True)
+    write_mock_env(user_close_ms=0)
+    mock_log = LOG / "mock_face.log"
+
+    acme = start_acme(env, "ctlcase4", "case4")
+    try:
+        sinfo = wait_for_session(
+            env,
+            lambda d: d.get("count") == 1
+            and d["sessions"][0]["surfaces"][0]["state"] == "RUNNING",
+        )
+        if not check(sinfo.get("count") == 1, "case4: session RUNNING"):
+            return
+        sid = sinfo["sessions"][0]["id"]
+
+        ctl = JsonLineProc([str(CTL), "--facaded-socket", f"unix://{TMP / 'face.sock'}"], env, LOG / "ctl_case4.err")
+        try:
+            check(ctl.cmd({"cmd": "take", "session": sid}).get("ok") is True,
+                  "case4: ctl take ok")
+            # Arm restored mock_face to simulate user clicking X 300ms after FACE_READY.
+            write_mock_env(user_close_ms=300)
+            mock_off = log_size(mock_log)
+            check(ctl.cmd({"cmd": "release"}).get("ok") is True,
+                  "case4: ctl release ok")
+        finally:
+            ctl.close(quit_cmd=True)
+
+        # App must receive _surface_closed (reason=1 USER_CLOSED, remaining=0).
+        deadline = time.monotonic() + 6.0
+        closed_ev = None
+        while time.monotonic() < deadline:
+            evs = acme.cmd({"cmd": "signals", "clear": True}).get("events", [])
+            for e in evs:
+                if e.get("name") == "_surface_closed":
+                    closed_ev = e
+                    break
+            if closed_ev:
+                break
+            time.sleep(0.1)
+        check(closed_ev is not None and "reason=1" in closed_ev.get("payload", "")
+              and "remaining=0" in closed_ev.get("payload", ""),
+              f"case4: app received _surface_closed USER_CLOSED ({closed_ev})")
+
+        # Broker close_grace_ms=1000 expires -> DEAD -> CMD_CLOSE_ACK -> mock_face exits.
+        check(wait_for_log(mock_log, "CLOSE_ACK", offset=mock_off, timeout=5.0),
+              "case4: restored mock_face received CLOSE_ACK")
+        check(wait_for_log(mock_log, "mock_face: exit", offset=mock_off, timeout=5.0),
+              "case4: restored mock_face exited cleanly")
+    finally:
+        write_mock_env(user_close_ms=0)
+        acme.close(quit_cmd=True)
+        # Session can only fully tear down after the app disconnects.
+        s0 = wait_for_session(env, lambda d: d.get("count") == 0, timeout=5.0)
+        check(s0.get("ok") is True and s0.get("count") == 0,
+              "case4: session cleanly torn down after user X on restored face")
+
+
+def case5_double_take_busy(env: dict) -> None:
+    print("--- Case 5: double TAKE -> busy ---", flush=True)
+    write_mock_env(user_close_ms=0)
+    acme = start_acme(env, "ctlcase5", "case5")
+    ctl1 = None
+    ctl2 = None
+    try:
+        sinfo = wait_for_session(
+            env,
+            lambda d: d.get("count") == 1
+            and d["sessions"][0]["surfaces"][0]["state"] == "RUNNING",
+        )
+        if not check(sinfo.get("count") == 1, "case5: session RUNNING"):
+            return
+        sid = sinfo["sessions"][0]["id"]
+
+        ctl1 = JsonLineProc([str(CTL), "--facaded-socket", f"unix://{TMP / 'face.sock'}"], env, LOG / "ctl_case5_1.err")
+        r1 = ctl1.cmd({"cmd": "take", "session": sid})
+        check(r1.get("ok") is True, "case5: first ctl take ok")
+
+        # Same-process double take -> already seated.
+        r1_dup = ctl1.cmd({"cmd": "take", "session": sid})
+        check(r1_dup.get("ok") is False and "already seated" in r1_dup.get("err", ""),
+              f"case5: same-process double take refused ({r1_dup})")
+
+        # Concurrent second ctl -> busy.
+        ctl2 = JsonLineProc([str(CTL), "--facaded-socket", f"unix://{TMP / 'face.sock'}"], env, LOG / "ctl_case5_2.err")
+        r2 = ctl2.cmd({"cmd": "take", "session": sid})
+        check(r2.get("ok") is False and r2.get("err") == "busy",
+              f"case5: concurrent second ctl take -> busy ({r2})")
+
+        # First ctl still owns the seat and can release cleanly.
+        st1 = ctl1.cmd({"cmd": "state"})
+        check(st1.get("ok") is True and st1.get("seated") is True,
+              "case5: first ctl still seated after busy rejection")
+        check(ctl1.cmd({"cmd": "release"}).get("ok") is True,
+              "case5: first ctl release ok")
+
+        sinfo2 = wait_for_session(
+            env,
+            lambda d: d.get("count") == 1
+            and d["sessions"][0]["surfaces"][0]["state"] == "RUNNING"
+            and d["sessions"][0]["surfaces"][0]["face"] == "mock_face",
+        )
+        check(sinfo2.get("count") == 1
+              and sinfo2["sessions"][0]["surfaces"][0]["face"] == "mock_face",
+              "case5: session restored to mock_face after release")
+    finally:
+        if ctl2:
+            ctl2.close(quit_cmd=True)
+        if ctl1:
+            ctl1.close(quit_cmd=True)
+        acme.close(quit_cmd=True)
+        wait_for_session(env, lambda d: d.get("count") == 0, timeout=5.0)
+
+
+def main() -> int:
+    for p in (FACADED, CTL, ACME, MOCK_FACE, MID_TAKE):
+        if not p.exists():
+            print(f"FAIL: missing binary {p}", flush=True)
+            return 1
+
+    setup_home()
+    env = build_env()
+
+    facaded_out = open(LOG / "facaded.out", "wb")
+    facaded = subprocess.Popen(
+        [str(FACADED), "--config", str(TMP / "config")],
+        stdin=subprocess.DEVNULL,
+        stdout=facaded_out,
+        stderr=subprocess.STDOUT,
+        env=env,
+    )
+    try:
+        if not (wait_for_file(TMP / "bind.sock", 5.0) and wait_for_file(TMP / "face.sock", 5.0)):
+            bad("facaded sockets did not appear")
+            return 1
+        ok("facaded started (isolated test/ctl/tmp)")
+
+        case1_take_drive_release_and_var_replay(env)
+        case2_app_quit_mid_replace(env, facaded)
+        case3_ctl_sigkill_respawns_current_face(env)
+        case4_release_then_user_x(env)
+        case5_double_take_busy(env)
+    finally:
+        if facaded.poll() is None:
+            facaded.terminate()
+            try:
+                facaded.wait(timeout=3.0)
+            except subprocess.TimeoutExpired:
+                facaded.kill()
+                facaded.wait(timeout=2.0)
+        facaded_out.close()
+
+    print(f"RESULT: {g_pass} passed, {g_fail} failed", flush=True)
+    return 0 if g_fail == 0 else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

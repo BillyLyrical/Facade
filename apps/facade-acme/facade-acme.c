@@ -832,25 +832,22 @@ int main(int argc, char **argv) {
 
 	char line[LINE_MAX];
 	while (g_running) {
-		struct pollfd fds[2];
+		struct pollfd fds[1];
 		fds[0].fd = STDIN_FILENO;
 		fds[0].events = POLLIN;
-		fds[1].fd = facade_bind_fd(g_bind);
-		fds[1].events = POLLIN;
-		int nfds = (fds[1].fd >= 0) ? 2 : 1;
 
-		int pr = poll(fds, nfds, 200);
+		int pr = poll(fds, 1, 50);
 		if (pr < 0) {
 			if (errno == EINTR) continue;
 			break;
 		}
 
-		if (nfds == 2 && (fds[1].revents & (POLLIN | POLLHUP | POLLERR))) {
-			int brc = facade_bind_poll(g_bind, 0);
-			if (brc < 0) {
-				log_error("bind poll: %s", facade_bind_error_string(brc));
-				break;
-			}
+		/* Always drain bind events — facade_bind_fd returns only one fd
+		 * (face_conn or b->conn), so events on the other are missed. */
+		int brc = facade_bind_drain(g_bind);
+		if (brc < 0) {
+			log_error("bind drain: %s", facade_bind_error_string(brc));
+			break;
 		}
 
 		if (fds[0].revents & (POLLIN | POLLHUP)) {
