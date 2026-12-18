@@ -97,6 +97,14 @@ int resolve_and_send_surface(facaded_t *m, facade_surface_t *surf,
 	if (m->ops.apply_i18n)
 		m->ops.apply_i18n(m->ops.ud, app_identity, f->face_type, tree);
 
+	/* Topology: one window = one surface. Multi-window REGISTER fans out
+	 * N surfaces; each emits only its top-level Window/Dialog. */
+	if (surf->window_index != UINT32_MAX) {
+		facade_tree_isolate_window(tree, surf->window_index);
+		log_debug("BLUEPRINT: surface %u isolated window %u",
+		          surf->id, surf->window_index);
+	}
+
 	FacadeStream stream = facade_emit(tree);
 	facade_tree_free(tree);
 

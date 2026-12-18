@@ -110,6 +110,15 @@ int facade_spawn_face(facaded_t *m, facade_session_t *session,
 			return -1;
 		}
 		f->face_type = strdup(face_type);
+	} else if (f->face_pid > 0) {
+		/* Already launching or up (multi-surface REGISTER siblings).
+		 * Attach this surface to the same face entry and wait for
+		 * FACE_HELLO / FACE_REUSE — never spawn a second process. */
+		surf->face_idx = (uint32_t)(f - m->faces);
+		log_info("SPAWN: face '%s' pid=%d already live — surface %u attaches",
+		         face_type, f->face_pid, surf->id);
+		free_argv(argv);
+		return 0;
 	}
 
 	log_info("SPAWN: launching FACE '%s' for session %u surface %u", argv[0], session->id, surf->id);

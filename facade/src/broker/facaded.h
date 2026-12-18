@@ -73,6 +73,12 @@ struct facade_surface {
 	char           *bp_text;
 	char           *bp_path;
 
+	/* Topology: one window = one surface. When a REGISTER carries N
+	 * top-level Window/Dialog children, broker fans out N surfaces and
+	 * each keeps only its window for NEW_SURFACE. UINT32_MAX = emit the
+	 * whole tree (single-window / no split). */
+	uint32_t        window_index;
+
 	/* Stylesheet hot-reload watch (Phase 7): file path + last mtime.
 	 * style_path NULL = nothing to watch (global config text or none). */
 	char           *style_path;

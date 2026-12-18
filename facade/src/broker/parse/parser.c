@@ -277,3 +277,66 @@ void facade_tree_free(FacadeTree *tree) {
 	facade_tree_clear(tree);
 	free(tree);
 }
+
+/* --- Topology helpers: one top-level Window/Dialog = one surface --- */
+
+static int node_is_window(int32_t opcode)
+{
+	return opcode == WIDGET_WINDOW || opcode == WIDGET_DIALOG;
+}
+
+/* Count Window/Dialog children of the App root. 0 if no App or none. */
+static uint32_t tree_count_windows(const FacadeTree *tree)
+{
+	if (!tree || tree->root_idx == UINT32_MAX) return 0;
+	const FacadeNode *app = &tree->nodes[tree->root_idx];
+	uint32_t n = 0;
+	for (uint32_t i = 0; i < app->child_count; i++) {
+		uint32_t ci = app->child_start + i;
+		if (ci >= tree->child_count) break;
+		uint32_t ni = tree->children[ci];
+		if (ni >= tree->node_count) continue;
+		if (node_is_window(tree->nodes[ni].opcode))
+			n++;
+	}
+	return n;
+}
+
+uint32_t facade_blueprint_window_count(const char *source, const char *app_name)
+{
+	if (!source) return 1;
+	const char *err = NULL;
+	int line = 0, col = 0;
+	/* Parse only — do not expand macros here. This runs at REGISTER to
+	 * size the surface fan-out; macro-generated top-level Windows are
+	 * not a thing we support. (squiz links parser.o without macro_expand.) */
+	FacadeTree *tree = facade_parse(source, app_name, &err, &line, &col);
+	if (!tree) return 1;
+	uint32_t n = tree_count_windows(tree);
+	facade_tree_free(tree);
+	return n ? n : 1;
+}
+
+/* Point App's child list at top-level Window/Dialog #window_index only.
+ * Sibling windows / Translate / Var become unreachable from root — emit
+ * then ships one window. No-op if that index does not exist. */
+void facade_tree_isolate_window(FacadeTree *tree, uint32_t window_index)
+{
+	if (!tree || tree->root_idx == UINT32_MAX) return;
+	FacadeNode *app = &tree->nodes[tree->root_idx];
+	uint32_t seen = 0;
+	for (uint32_t i = 0; i < app->child_count; i++) {
+		uint32_t ci = app->child_start + i;
+		if (ci >= tree->child_count) break;
+		uint32_t ni = tree->children[ci];
+		if (ni >= tree->node_count) continue;
+		if (!node_is_window(tree->nodes[ni].opcode))
+			continue;
+		if (seen == window_index) {
+			tree->children[app->child_start] = ni;
+			app->child_count = 1;
+			return;
+		}
+		seen++;
+	}
+}
