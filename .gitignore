@@ -67,3 +67,5 @@ test/quic/certs/
 test/quic/admin_probe
 # Face-swap gate admin driver (built in-tree, not a source artifact)
 test/face_swap/switch_face
+# Window-surfaces gate FACE-side closer (built in-tree, not a source artifact)
+test/window_surfaces/face_close

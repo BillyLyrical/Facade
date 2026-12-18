@@ -145,6 +145,25 @@ void lifecycle_effects_die(facade_surface_t *surf, teardown_cause_t cause)
 	surface_free(surf);
 }
 
+/* Siblings that will still be open after this surface closes. CLOSING /
+ * REOPEN_PROMPT / DEAD are already going away — counting them makes the
+ * last [X] report remaining>0 and the app never takes the last-window
+ * exit (3-party close: app decides, and it needs an honest remaining). */
+static uint32_t count_remaining_open(facade_surface_t *surf)
+{
+	uint32_t remaining = 0;
+	for (uint32_t i = 0; i < surf->session->surface_count; i++) {
+		facade_surface_t *o = &surf->session->surfaces[i];
+		if (o == surf) continue;
+		uint8_t st = sm_state(&o->sm);
+		if (st == SURFACE_DEAD || st == SURFACE_CLOSING ||
+		    st == SURFACE_REOPEN_PROMPT)
+			continue;
+		remaining++;
+	}
+	return remaining > 255 ? 255 : remaining;
+}
+
 void lifecycle_effects_begin_close(facade_surface_t *surf)
 {
 	facaded_t *m = surf_m(surf);
@@ -153,15 +172,7 @@ void lifecycle_effects_begin_close(facade_surface_t *surf)
 	/* Configurable app-response grace (default 5s). */
 	surf->close_deadline = time(NULL) + close_grace_secs(m);
 
-	/* remaining_count = siblings still live after this surface is closing */
-	uint32_t remaining = 0;
-	for (uint32_t i = 0; i < surf->session->surface_count; i++) {
-		facade_surface_t *o = &surf->session->surfaces[i];
-		if (o == surf) continue;
-		uint8_t st = sm_state(&o->sm);
-		if (st != SURFACE_DEAD) remaining++;
-	}
-	if (remaining > 255) remaining = 255;
+	uint32_t remaining = count_remaining_open(surf);
 
 	uint8_t reason = surf->close_reason;
 	if (reason == REASON_NONE)
@@ -189,13 +200,7 @@ void lifecycle_effects_prompt_reopen(facade_surface_t *surf)
 	/* User is deciding — prompt grace (default 30s). */
 	surf->close_deadline = time(NULL) + prompt_grace_secs(m);
 
-	uint32_t remaining = 0;
-	for (uint32_t i = 0; i < surf->session->surface_count; i++) {
-		facade_surface_t *o = &surf->session->surfaces[i];
-		if (o == surf) continue;
-		if (sm_state(&o->sm) != SURFACE_DEAD) remaining++;
-	}
-	if (remaining > 255) remaining = 255;
+	uint32_t remaining = count_remaining_open(surf);
 
 	uint8_t reason = surf->close_reason;
 	if (reason == REASON_NONE) reason = REASON_USER_CLOSED;

@@ -255,7 +255,28 @@ int facaded_handle_face_hello(facaded_t *m, int handle,
 
 	free((char *)uri);
 
-	return resolve_and_send_surface(m, surf, f);
+	int rc = resolve_and_send_surface(m, surf, f);
+
+	/* Topology: one window = one surface. Multi-window REGISTER parks
+	 * siblings in WAITING_FACE on this same face entry — ship each tree
+	 * now that FACE_HELLO has the handle. */
+	for (uint32_t i = 0; i < s->surface_count; i++) {
+		facade_surface_t *o = &s->surfaces[i];
+		if (o == surf) continue;
+		uint8_t st = sm_state(&o->sm);
+		if (st != SURFACE_WAITING_FACE && st != SURFACE_REPLACING)
+			continue;
+		if (o->face_handle >= 0 && o->face_handle != handle)
+			continue;
+		o->face_handle = handle;
+		o->face_idx = (uint32_t)(f - m->faces);
+		f->ref_count++;
+		sm_run(&o->sm, SURFACE_EV_FACE_HELLO);
+		int r2 = resolve_and_send_surface(m, o, f);
+		if (r2 != 0) rc = r2;
+		log_info("FACE_HELLO: sibling surface %u tree sent rc=%d", o->id, r2);
+	}
+	return rc;
 }
 
 /* --- FACE_READY handler --- */

@@ -88,3 +88,30 @@ session → lifecycle SM, surface (blueprint pipeline)
 - Do not edit `facade/spec/**`.
 - Peer identity product = committee; demo = PSK scaffold + deny-by-default.
 - No client `quic://` multi-host path for app/face/ctl.
+
+## Topology: one top-level Window = one surface (2026-12-19)
+
+Settled model (`actual_command_flow.md` Topology A, user 2026-12-19):
+**one window = one surface, one surface = one window.** Multi-window is
+multi-surface in one session. [X] closes that surface only; the app owns
+"close the rest and exit" policy via `SURFACE_CLOSED(remaining)`.
+
+Implementation:
+- `REGISTER` counts top-level `Window`/`Dialog` under `App`
+  (`facade_blueprint_window_count`), fans out N surfaces, each with
+  `window_index` 0..N-1.
+- `resolve_and_send_surface` isolates that window
+  (`facade_tree_isolate_window`) before emit — one tree, one window.
+- `FACE_HELLO` ships sibling trees still in `WAITING_FACE`.
+- `facade_spawn_face` attaches siblings to the same face entry (no second
+  spawn). `face_alloc` sets `face_handle = -1` (0 is a valid ipc handle —
+  FACE_REUSE must not fire before HELLO).
+- `count_remaining_open` ignores CLOSING/REOPEN_PROMPT/DEAD siblings so
+  the last [X] reports `remaining=0` and the app can take last-window exit.
+
+Gate: `test/window_surfaces/` (fan-out + close-one + last-close).
+`test/face_vars/` Phase 3 now expects 2 surfaces on countdown2.
+
+Open: FACE_SWAP var replay/`push_display` incomplete for the second
+surface (flint only logs on_var for the timer window). Separate from
+topology.

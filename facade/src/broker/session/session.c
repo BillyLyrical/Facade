@@ -10,6 +10,7 @@
 #include "../spawn.h"
 #include "../peer.h"
 #include "../blueprint/blueprint.h"
+#include "../parse/parser.h"
 #include "../../log.h"
 #include <stdlib.h>
 #include <string.h>
@@ -31,6 +32,7 @@ facade_surface_t *surface_alloc(facade_session_t *s) {
 			surf->face_handle = -1;
 			surf->external_handle = -1;
 			surf->id = 0; /* caller assigns */
+			surf->window_index = UINT32_MAX; /* whole tree until REGISTER splits */
 			sm_init_at(&surf->sm, &surface_sm_table[0][0], 8, SURFACE_EV_COUNT, surf, SURFACE_INIT);
 			sm_set_names(&surf->sm, surface_state_names, surface_event_names);
 			return surf;
@@ -51,6 +53,7 @@ facade_surface_t *surface_alloc(facade_session_t *s) {
 	surf->face_idx = UINT32_MAX;
 	surf->face_handle = -1;
 	surf->external_handle = -1;
+	surf->window_index = UINT32_MAX; /* whole tree until REGISTER splits */
 	sm_init_at(&surf->sm, &surface_sm_table[0][0], 8, SURFACE_EV_COUNT, surf, SURFACE_INIT);
 	sm_set_names(&surf->sm, surface_state_names, surface_event_names);
 	return surf;
@@ -276,6 +279,9 @@ facade_face_t *face_alloc(facaded_t *m) {
 	}
 	facade_face_t *f = &m->faces[m->face_count++];
 	memset(f, 0, sizeof(*f));
+	/* 0 is a valid ipc handle — unset must be negative or FACE_REUSE
+	 * will fire before FACE_HELLO and ship a tree at nobody. */
+	f->face_handle = -1;
 	return f;
 }
 
@@ -418,6 +424,7 @@ int facaded_handle_register(facaded_t *m, int handle,
 	if (peer_share_allowed(m, s->app_name) && peer_any_outbound(m) >= 0) {
 		s->peer_role = 1;
 		s->peer_idx = peer_any_outbound(m);
+		surf->window_index = UINT32_MAX; /* one remote tree, no split */
 		facade_face_t *stub = face_alloc(m);
 		if (stub) {
 			free(stub->face_type);
@@ -431,20 +438,73 @@ int facaded_handle_register(facaded_t *m, int handle,
 		log_info("REGISTER: session %u share→peer idx=%d", s->id, s->peer_idx);
 	}
 
-	/* Event selection (not effects): reuse vs spawn are two SM events. */
-	if (s->peer_role == 1) {
-		/* No local spawn — tree goes to peer; wait for peer FACE_READY. */
-		log_info("REGISTER: session %u surface %u remote face via peer",
-		         s->id, surf->id);
-		sm_run(&surf->sm, SURFACE_EV_REGISTER);
-		return 0;
+	/* Topology: one top-level Window/Dialog = one surface. Fan out N
+	 * surfaces when the blueprint carries N windows; each gets its own
+	 * window_index for emit isolate. Named blueprints resolve via host. */
+	surf->window_index = UINT32_MAX;
+	uint32_t nwin = 1;
+	{
+		char *bp_for_count = NULL;
+		if (surf->bp_text && surf->bp_text[0])
+			bp_for_count = strdup(surf->bp_text);
+		else if (surf->bp_name && m->ops.resolve_blueprint)
+			m->ops.resolve_blueprint(m->ops.ud, s->app_identity,
+			                         surf->bp_name, &bp_for_count);
+		if (bp_for_count) {
+			nwin = facade_blueprint_window_count(bp_for_count, s->app_name);
+			free(bp_for_count);
+		}
 	}
-	if (face_find(m, surf->face_type)) {
-		log_info("REGISTER: session %u surface %u reusing FACE '%s'",
-		         s->id, surf->id, surf->face_type);
-		sm_run(&surf->sm, SURFACE_EV_FACE_REUSE);
-	} else {
-		sm_run(&surf->sm, SURFACE_EV_REGISTER);
+	if (nwin < 1) nwin = 1;
+	if (nwin > 1) {
+		surf->window_index = 0;
+		log_info("REGISTER: session %u blueprint has %u windows → %u surfaces",
+		         s->id, nwin, nwin);
+	}
+
+	/* Clone sibling surfaces for windows 1..N-1 (same face + blueprint). */
+	facade_surface_t *extra[64];
+	uint32_t extra_n = 0;
+	for (uint32_t wi = 1; wi < nwin && extra_n < 64; wi++) {
+		facade_surface_t *s2 = surface_alloc(s);
+		if (!s2) {
+			log_error("REGISTER: failed to allocate surface %u of %u", wi + 1, nwin);
+			break;
+		}
+		s->next_surface_id = (uint8_t)(s->next_surface_id ? s->next_surface_id : 1);
+		s2->id = s->next_surface_id++;
+		if (s->next_surface_id == 0)
+			s->next_surface_id = 1;
+		if (surf->bp_text) s2->bp_text = strdup(surf->bp_text);
+		if (surf->bp_name) s2->bp_name = strdup(surf->bp_name);
+		s2->face_type = strdup(s->face_type ? s->face_type : "default");
+		s2->window_index = wi;
+		extra[extra_n++] = s2;
+	}
+
+	/* Event selection (not effects): reuse vs spawn are two SM events. */
+	int peer_path = (s->peer_role == 1);
+	for (uint32_t i = 0; i <= extra_n; i++) {
+		facade_surface_t *sp = (i == 0) ? surf : extra[i - 1];
+		if (peer_path) {
+			/* No local spawn — tree goes to peer; wait for peer FACE_READY. */
+			log_info("REGISTER: session %u surface %u remote face via peer",
+			         s->id, sp->id);
+			sm_run(&sp->sm, SURFACE_EV_REGISTER);
+			continue;
+		}
+		facade_face_t *live = face_find(m, sp->face_type);
+		if (live && live->face_handle >= 0) {
+			log_info("REGISTER: session %u surface %u reusing FACE '%s'",
+			         s->id, sp->id, sp->face_type);
+			sm_run(&sp->sm, SURFACE_EV_FACE_REUSE);
+		} else {
+			/* First spawns; siblings attach to the same face entry and
+			 * wait for FACE_HELLO (see facade_spawn_face no-op attach). */
+			log_info("REGISTER: session %u surface %u spawn/attach FACE '%s'",
+			         s->id, sp->id, sp->face_type);
+			sm_run(&sp->sm, SURFACE_EV_REGISTER);
+		}
 	}
 	return 0;
 }
