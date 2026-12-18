@@ -172,6 +172,26 @@
         return html;
     }
 
+    /* ── URL sanitisation ── */
+
+    function safe_href(url) {
+        if (!url) return "#";
+        if (url.charAt(0) === "#") return url;
+        try {
+            var u = new URL(url, window.location.href);
+            return (u.protocol === "http:" || u.protocol === "https:") ? u.href : "#";
+        } catch (e) { return "#"; }
+    }
+
+    function safe_src(url) {
+        if (!url) return "";
+        if (url.indexOf("data:image/") === 0) return url;
+        try {
+            var u = new URL(url, window.location.href);
+            return (u.protocol === "http:" || u.protocol === "https:") ? u.href : "";
+        } catch (e) { return ""; }
+    }
+
     /* ── widget creation ── */
 
     var creators = {
@@ -279,14 +299,17 @@
             var el = document.createElement("a");
             el.className = "mw-link";
             if (props.text) el.textContent = props.text;
-            el.href = props.target_url || "#";
+            el.href = safe_href(props.target_url);
             el.target = "_blank";
             return el;
         },
         Image: function(props) {
             var el = document.createElement("img");
             el.className = "mw-image";
-            if (props.uri) el.src = props.uri;
+            if (props.uri) {
+                var src = safe_src(props.uri);
+                if (src) el.src = src;
+            }
             if (props.alt_text) el.alt = props.alt_text;
             return el;
         },
@@ -514,8 +537,8 @@
     };
 
     function create_widget(type, props) {
-        var fn = creators[type];
-        if (fn) return fn(props || {});
+        if (Object.prototype.hasOwnProperty.call(creators, type))
+            return creators[type](props || {});
         var el = document.createElement("div");
         el.className = "mw-" + type;
         return el;

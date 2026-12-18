@@ -21,6 +21,7 @@
 #include <sys/wait.h>
 #include <sys/stat.h>
 #include <errno.h>
+#include <limits.h>
 #include <poll.h>
 
 #define TMP_DIR    "tmp"
@@ -46,7 +47,7 @@ static pid_t g_facaded = -1;
 /* --- harness --- */
 
 static void write_config(void) {
-	char face_abs[256];
+	char face_abs[PATH_MAX];
 	if (!realpath(FACE_BIN, face_abs))
 		snprintf(face_abs, sizeof(face_abs), "%s", FACE_BIN);
 	FILE *cf = fopen(CFG_PATH, "w");
