@@ -1,0 +1,217 @@
+/* 1940s Bakelite Planetary Romance Control Panel Theme for GTK3 (~4KB) */
+
+@define-color bakelite_dark #1f140f;
+@define-color bakelite_mid #3b261c;
+@define-color bakelite_warm #543728;
+@define-color brass_hi #f0cf85;
+@define-color brass_mid #b88a3b;
+@define-color brass_lo #694918;
+@define-color copper_accent #c26536;
+@define-color radium_glow #d8f2b6;
+@define-color phosphor_dial #f7e6bd;
+@define-color ivory_text #f4e6c8;
+@define-color aged_text #bba683;
+@define-color crimson_lamp #d93829;
+@define-color amber_lamp #e6951d;
+@define-color verdigris #4e8c78;
+
+* {
+    font-family: "Futura", "Century Gothic", "DejaVu Sans", sans-serif;
+    outline-color: @brass_hi;
+    outline-style: dashed;
+    outline-width: 1px;
+    outline-offset: -2px;
+    -gtk-icon-shadow: none;
+}
+
+window, .background {
+    background-color: @bakelite_dark;
+    color: @ivory_text;
+    background-image:
+        repeating-linear-gradient(
+            to bottom,
+            rgba(255, 224, 178, 0.025) 0px,
+            rgba(255, 224, 178, 0.025) 1px,
+            transparent 1px,
+            transparent 4px
+        ),
+        radial-gradient(ellipse at top, #362218 0%, #1c120d 75%);
+}
+
+headerbar, .titlebar {
+    color: @brass_hi;
+    background-image: linear-gradient(
+        to bottom,
+        #5e3d2b 0%,
+        #3a251a 52%,
+        #22150f 100%
+    );
+    border-top: 1px solid #8a5f45;
+    border-bottom: 2px solid @brass_mid;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 232, 185, 0.35),
+        inset 0 -1px 0 @brass_lo,
+        0 3px 6px rgba(0, 0, 0, 0.65);
+    padding: 5px 10px;
+}
+
+headerbar .title {
+    font-weight: bold;
+    letter-spacing: 1.5px;
+    color: @phosphor_dial;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+}
+
+button {
+    border-radius: 6px;
+    border: 2px solid @brass_lo;
+    padding: 4px 12px;
+    color: @ivory_text;
+    font-weight: bold;
+    text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.8);
+    background-image: linear-gradient(
+        to bottom,
+        #6b4733 0%,
+        #472d20 48%,
+        #2e1c14 52%,
+        #3f271c 100%
+    );
+    box-shadow:
+        inset 0 1px 0 rgba(240, 207, 133, 0.45),
+        inset 0 -1px 2px rgba(0, 0, 0, 0.5),
+        0 2px 3px rgba(0, 0, 0, 0.75);
+}
+
+button:hover {
+    color: @brass_hi;
+    border-color: @brass_mid;
+    background-image: linear-gradient(
+        to bottom,
+        #7f553e 0%,
+        #543627 48%,
+        #3a2319 52%,
+        #4d3123 100%
+    );
+}
+
+button:active, button:checked {
+    color: #1a100b;
+    border-color: @brass_hi;
+    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
+    background-image: linear-gradient(
+        to bottom,
+        #f2d590 0%,
+        #c79942 48%,
+        #966c24 52%,
+        #d4a852 100%
+    );
+    box-shadow:
+        inset 0 2px 4px rgba(0, 0, 0, 0.55),
+        0 0 6px rgba(230, 149, 29, 0.45);
+}
+
+button.suggested-action {
+    color: #fff6e6;
+    border-color: #f0a875;
+    background-image: linear-gradient(
+        to bottom,
+        #e05a47 0%,
+        #b02b1c 48%,
+        #781910 52%,
+        #9e2518 100%
+    );
+    box-shadow:
+        inset 0 1px 0 rgba(255, 220, 190, 0.5),
+        0 0 6px rgba(217, 56, 41, 0.5);
+}
+
+entry, textview, textview text {
+    background-color: #120c09;
+    color: @radium_glow;
+    caret-color: @amber_lamp;
+    border: 2px solid @brass_lo;
+    border-radius: 4px;
+    padding: 4px 7px;
+    box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.9);
+}
+
+entry:focus {
+    border-color: @brass_hi;
+    box-shadow:
+        0 0 6px rgba(230, 149, 29, 0.5),
+        inset 0 2px 4px rgba(0, 0, 0, 0.85);
+}
+
+menubar, menu {
+    background-color: #291b14;
+    color: @ivory_text;
+    border: 2px solid @brass_mid;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.85);
+}
+
+menuitem:hover {
+    background-image: linear-gradient(to bottom, #d4a64a, #9c7225);
+    color: #1a110c;
+}
+
+notebook > header {
+    background-color: #1a110c;
+    border-bottom: 2px solid @brass_mid;
+}
+
+notebook tab {
+    background-image: linear-gradient(to bottom, #422b20, #241711);
+    color: @aged_text;
+    border: 1px solid @brass_lo;
+    border-radius: 6px 6px 0 0;
+    padding: 4px 12px;
+}
+
+notebook tab:checked {
+    background-image: linear-gradient(to bottom, #63412e, #362218);
+    color: @brass_hi;
+    border-color: @brass_mid;
+}
+
+scrollbar trough {
+    background-color: #140d0a;
+    border: 1px solid @brass_lo;
+    border-radius: 4px;
+}
+
+scrollbar slider {
+    min-width: 12px;
+    min-height: 12px;
+    border-radius: 5px;
+    border: 1px solid @brass_hi;
+    background-image: linear-gradient(
+        to right,
+        #8a6120 0%,
+        #e8c474 45%,
+        #a87b2d 55%,
+        #694713 100%
+    );
+}
+
+progressbar trough {
+    background-color: #120c09;
+    border: 2px solid @brass_mid;
+    border-radius: 6px;
+    box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.9);
+}
+
+progressbar progress {
+    border-radius: 4px;
+    background-image: linear-gradient(
+        to bottom,
+        #f2be5c 0%,
+        #cc7a19 50%,
+        #9c5310 100%
+    );
+    box-shadow: 0 0 6px rgba(230, 149, 29, 0.6);
+}
+
+*:selected, selection {
+    background-color: @copper_accent;
+    color: #fff8eb;
+}
