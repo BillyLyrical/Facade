@@ -13,8 +13,17 @@ void veneer_stylesheet_apply(GtkWidget *window, uint8_t dialect,
 	if (!window || !content || len == 0) return;
 
 	if (dialect == STYLE_DIALECT_CSS) {
+		GdkScreen *screen = gdk_screen_get_default();
+
+		/* Detach the previous provider from the screen before dropping our
+		 * ref. add_provider_for_screen holds its own ref — unref alone leaves
+		 * the old skin stacked under the new one (mtime hot-reload / skin
+		 * flick would smear). */
 		if (*out_provider) {
+			gtk_style_context_remove_provider_for_screen(
+				screen, GTK_STYLE_PROVIDER(*out_provider));
 			g_object_unref(*out_provider);
+			*out_provider = NULL;
 		}
 
 		*out_provider = gtk_css_provider_new();
@@ -27,7 +36,6 @@ void veneer_stylesheet_apply(GtkWidget *window, uint8_t dialect,
 			return;
 		}
 
-		GdkScreen *screen = gdk_screen_get_default();
 		gtk_style_context_add_provider_for_screen(screen,
 		                   GTK_STYLE_PROVIDER(*out_provider),
 		                   GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
