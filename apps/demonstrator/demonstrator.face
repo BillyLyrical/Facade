@@ -6,18 +6,27 @@ App[
         Box[
             orientation("vertical")
             margin(24)
-            Label[ text(Var[bind("scene") default("Welcome")]) ]
-            Label[ text(Var[bind("narration") default("Click Next to start the tour.")]) ]
+            Label[ text(Var[bind("scene") default("Welcome")]) wrap(true) bold(true) ]
+            TextArea[
+                text(Var[bind("narration") default("Click Next to start the tour.")])
+                wrap(true)
+                hint("readonly")
+            ]
+            Label[ text(Var[bind("we_have") default("")]) wrap(true) ]
             VSpacer[]
             Separator[]
             Box[
                 orientation("horizontal")
                 margin(8)
                 HSpacer[]
-                Button[ text("Next") onclick("next") ]
-                Button[ text("Quit") onclick("quit") ]
+                Button[ text(@next) onclick("next") ]
+                Button[ text(@quit) onclick("quit") ]
                 HSpacer[]
             ]
         ]
+    ]
+    Translate[
+        @next("Next")
+        @quit("Quit")
     ]
 ]

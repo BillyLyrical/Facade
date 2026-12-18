@@ -2,14 +2,15 @@
 """Facade demonstrator — a tour guide that demonstrates Facade.
 
 The narrator window is a real bind session. Clicking Next advances a
-beat: the window carries the pitch, the terminal carries the wire show
-and page detail. The demonstrator never drives an app's UI — it only
-starts processes and narrates. The human clicks.
+beat: the window demonstrates, the terminal logs the underneath. The
+guide starts processes and narrates — it never drives an app's UI.
 
-Phase A (this slice): dual squiz, no daemon. The guide is the logic of
-squiz #1 (narrator). Countdown is an independent squiz #2 the guide
-may start/stop. There is no path from the guide to countdown's seat —
-design rule #1 is structural.
+Script of record: apps/demonstrator/script.md. When they disagree,
+the script wins and this file follows.
+
+Stage A (squiz): A1–A9.
+Stage B (facaded): B1–B4, then C stubs. A9 re-execs this file with
+DEMO_STAGE=B after starting sandbox facaded.
 
 Run via apps/demonstrator/run.sh.
 """
@@ -18,6 +19,7 @@ import json
 import os
 import shutil
 import signal
+import sqlite3
 import subprocess
 import sys
 import time
@@ -27,8 +29,6 @@ sys.path.insert(0, os.path.join(REPO, "bindings", "python"))
 from facade import Bind  # noqa: E402
 
 
-# ── environment ─────────────────────────────────────────────────
-
 def env(name, default):
     return os.environ.get(name, default)
 
@@ -36,51 +36,19 @@ def env(name, default):
 FACADE_HOME = env("FACADE_HOME", os.path.join(REPO, "test", "demonstrator", "tmp"))
 FACE_BIN = env("DEMO_FACE", os.path.join(REPO, "faces", "veneer", "veneer"))
 SQUIZ = env("DEMO_SQUIZ", os.path.join(REPO, "facade", "src", "squiz", "squiz"))
+FACADED = env("DEMO_FACADED", os.path.join(REPO, "facade", "src", "broker", "facaded"))
 COUNTDOWN = env("DEMO_COUNTDOWN", os.path.join(REPO, "apps", "countdown", "countdown"))
 COUNTDOWN_BP = env(
     "DEMO_COUNTDOWN_BP", os.path.join(REPO, "apps", "countdown", "countdown.face")
 )
+VISAGE = env("DEMO_VISAGE", os.path.join(REPO, "apps", "visage", "visage"))
 TOUR_FACE = os.path.join(os.path.dirname(__file__), "demonstrator.face")
+I18N_DIR = os.path.join(os.path.dirname(__file__), "i18n")
+HOME_I18N = os.path.join(env("HOME", "/tmp"), ".facade", "i18n")
+LIVE_CSS = os.path.join(FACADE_HOME, "live.css")
+STAGE = env("DEMO_STAGE", "A")
 
-
-# ── terminal narration (the wire show) ──────────────────────────
-
-def term(line=""):
-    print(line, flush=True)
-
-
-def show_json(prefix, obj):
-    term(f"  {prefix} {json.dumps(obj, separators=(',', ':'))}")
-
-
-# ── pure: blueprint walk ─────────────────────────────────────────
-
-def walk_blueprint(text):
-    """Split a .face body into the four things a reader should notice.
-
-    Returns (tree, var, onclick, key) lists of stripped lines.
-    """
-    tree, var, onclick, key = [], [], [], []
-    for raw in text.splitlines():
-        s = raw.strip()
-        if not s:
-            continue
-        if s.endswith("[") or s in ("]", "][]"):
-            tree.append(s)
-        elif s.startswith("Var[") or "Var[" in s:
-            var.append(s)
-        elif s.startswith("onclick(") or "onclick(" in s:
-            onclick.append(s)
-        elif s.startswith("@"):
-            key.append(s)
-        else:
-            tree.append(s)
-    return tree, var, onclick, key
-
-
-# ── skins: mtime hot-reload (no seat, no daemon) ─────────────────
-
-DEFAULT_SKINS = [
+SKINS = [
     os.path.join(REPO, "faces", "veneer", n)
     for n in (
         "gtk-aqua.css",
@@ -91,12 +59,46 @@ DEFAULT_SKINS = [
 ]
 
 
+def term(line=""):
+    print(line, flush=True)
+
+
+def show_json(prefix, obj):
+    term(f"  {prefix} {json.dumps(obj, separators=(',', ':'))}")
+
+
+def capture_surface_to(bind, sid, path):
+    """Toolkit surface grab (never X11 root). Saves the PNG the face sends."""
+    got = {}
+
+    def on_cap(surface_id, png):
+        got["png"] = png
+        term(f"  capture: surface {surface_id} {len(png) if png else 0} bytes")
+
+    bind.on_capture(on_cap)
+    bind.capture_surface(sid)
+    for _ in range(30):
+        bind.poll(50)
+        if "png" in got:
+            break
+    png = got.get("png")
+    if not png:
+        term("  capture: no image")
+        return None
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "wb") as f:
+        f.write(png)
+    term(f"  capture: wrote {path}")
+    return path
+
+
+# ── skins: mtime hot-reload on this window ───────────────────────
+
 def write_skin(live_css, src, stamp):
     """Copy skin bytes and force a strictly increasing mtime.
 
     surface_style_watch compares st_mtime in whole seconds and skips
-    unless strictly newer — a same-second rewrite is invisible. Stamp
-    with an explicit increasing integer so the beat never drops a skin.
+    unless strictly newer. Stamp with an explicit increasing integer.
     """
     os.makedirs(os.path.dirname(live_css), exist_ok=True)
     shutil.copyfile(src, live_css)
@@ -104,17 +106,11 @@ def write_skin(live_css, src, stamp):
 
 
 class SkinFlicker:
-    """Cycle CSS skins on a live stylesheet file.
-
-    start() begins the loop; tick() advances on the interval; stop()
-    freezes whatever skin is currently on disk — the window keeps it.
-    This never touches an app seat: it only rewrites a file the broker
-    is already watching.
-    """
+    """Cycle CSS skins. stop() freezes the last one — no revert."""
 
     def __init__(self, live_css, skins=None, interval=2.0):
         self.live_css = live_css
-        self.skins = list(skins) if skins else list(DEFAULT_SKINS)
+        self.skins = list(skins) if skins else list(SKINS)
         self.interval = interval
         self.active = False
         self.i = 0
@@ -157,45 +153,92 @@ class SkinFlicker:
         self.next_at = now + self.interval
 
 
-# ── process adapter: countdown lives in its own squiz ────────────
+# ── i18n packs ───────────────────────────────────────────────────
+
+LANGS = [
+    ("en", "English", "Next"),
+    ("fr", "French", "Suivant"),
+    ("ru", "Russian", "Вперёд"),
+    ("arr", "Pirate", "Dead Ahead"),
+]
+
+
+def install_packs():
+    """Place demo packs in ~/.facade/i18n/ (A8b: they are easy to edit)."""
+    os.makedirs(HOME_I18N, exist_ok=True)
+    for code, _name, _btn in LANGS:
+        src = os.path.join(I18N_DIR, f"{code}.i18n")
+        dst = os.path.join(HOME_I18N, f"{code}.i18n")
+        if os.path.isfile(src):
+            shutil.copyfile(src, dst)
+    # Live pack squiz loads via -i tour
+    shutil.copyfile(os.path.join(I18N_DIR, "en.i18n"),
+                    os.path.join(HOME_I18N, "tour.i18n"))
+
+
+def apply_lang(tour, code):
+    """Flip language.
+
+    Stage B (facaded): broker DB — import pack + CMD_SET_LANGUAGE + reload.
+    Stage A has no store; we no longer demo i18n under squiz (script.md).
+    """
+    src = os.path.join(I18N_DIR, f"{code}.i18n")
+    if not os.path.isfile(src):
+        term(f"  ERROR: missing pack {src}")
+        return
+    shutil.copyfile(src, os.path.join(HOME_I18N, f"{code}.i18n"))
+    if STAGE != "B":
+        term("  (i18n is a facaded/broker-DB beat — skipped in stage A)")
+        return
+    # Facaded lookup is broker DB. Packs live under blueprint_dir:
+    #   {FACADE_HOME}/apps/demonstrator/i18n/{lang}.i18n
+    app_i18n = os.path.join(FACADE_HOME, "apps", "demonstrator", "i18n")
+    os.makedirs(app_i18n, exist_ok=True)
+    shutil.copyfile(src, os.path.join(app_i18n, f"{code}.i18n"))
+    try:
+        tour.bind.cmd_import_i18n("demonstrator")
+        # pref key is app identity (bp_pref_get checks identity then face)
+        tour.bind.cmd_set_language("demonstrator", code)
+        tour.bind.reload(open(TOUR_FACE).read())
+        term(f"  CMD_IMPORT_I18N + CMD_SET_LANGUAGE(demonstrator, {code!r}) + reload")
+    except Exception as e:
+        term(f"  WARN: i18n flip failed: {e}")
+
+
+# ── process adapter: countdown (stage B) ─────────────────────────
 
 class Countdown:
-    """Star app under a second squiz. Start/stop only — never its UI."""
+    """Star app. Start/stop only — never its UI."""
 
-    def __init__(self, live_css):
+    def __init__(self):
         self.p = None
-        self.live_css = live_css
         self.log_path = os.path.join(FACADE_HOME, "log", "squiz-countdown.log")
 
     def ensure(self):
         if self.p is not None and self.p.poll() is None:
             return
         os.makedirs(os.path.dirname(self.log_path), exist_ok=True)
-        # Seed a stylesheet so -s is live from the first surface emit
-        # (mtime watch is armed even before the skin beat starts).
-        if not os.path.isfile(self.live_css):
-            write_skin(self.live_css, DEFAULT_SKINS[0], int(time.time()))
-        argv = [
-            SQUIZ,
-            "-f", FACE_BIN,
-            "-b", COUNTDOWN_BP,
-            "-l", COUNTDOWN,
-            "-s", self.live_css,
-            "--", "--blueprint", COUNTDOWN_BP,
-        ]
+        os.makedirs(os.path.join(FACADE_HOME, "apps", "countdown"), exist_ok=True)
+        shutil.copyfile(COUNTDOWN_BP,
+                        os.path.join(FACADE_HOME, "apps", "countdown",
+                                     os.path.basename(COUNTDOWN_BP)))
+        uri = os.environ.get("FACADE_BROKER_URI", "")
+        if STAGE == "B":
+            argv = [COUNTDOWN, "--blueprint", COUNTDOWN_BP]
+            envp = {**os.environ, "FACADE_HOME": FACADE_HOME}
+        else:
+            argv = [SQUIZ, "-f", FACE_BIN, "-b", COUNTDOWN_BP, "-l", COUNTDOWN,
+                    "--", "--blueprint", COUNTDOWN_BP]
+            envp = {**os.environ, "FACADE_HOME": FACADE_HOME}
         term(f"$ {' '.join(argv)}")
+        if uri:
+            term(f"  FACADE_BROKER_URI={uri}")
         log = open(self.log_path, "ab")
-        # Own session: XFCE force-quit on a hung demo window cannot eat
-        # the launcher (or whatever else is in our process group).
         self.p = subprocess.Popen(
-            argv,
-            stdout=log,
-            stderr=subprocess.STDOUT,
-            env={**os.environ, "FACADE_HOME": FACADE_HOME},
-            start_new_session=True,
+            argv, stdout=log, stderr=subprocess.STDOUT,
+            env=envp, start_new_session=True,
         )
-        term(f"  countdown is up (its own squiz, wire in {self.log_path})")
-        term("  Start / Stop / Reset / Toggle View are yours — this guide will not click.")
+        term("  countdown is up. Start / Stop / Reset / Toggle are yours.")
 
     def stop(self):
         if self.p is None or self.p.poll() is not None:
@@ -215,115 +258,341 @@ class Countdown:
         term("  countdown stopped")
 
 
-# ── beats (Phase A: 1–5) ─────────────────────────────────────────
-# Each beat: (title, window narration, terminal detail).
-# Detail may spawn processes and print; it never touches another seat.
+class Visage:
+    def __init__(self):
+        self.p = None
+
+    def ensure(self):
+        if self.p is not None and self.p.poll() is None:
+            return
+        term(f"$ {VISAGE}")
+        log = open(os.path.join(FACADE_HOME, "log", "visage.log"), "ab")
+        self.p = subprocess.Popen(
+            [VISAGE],
+            stdout=log, stderr=subprocess.STDOUT,
+            env={**os.environ, "FACADE_HOME": FACADE_HOME},
+            start_new_session=True,
+        )
+        term("  visage is up. Pick an app + a face → Try.")
+
+    def stop(self):
+        if self.p is None or self.p.poll() is not None:
+            return
+        try:
+            os.killpg(self.p.pid, signal.SIGTERM)
+        except (ProcessLookupError, PermissionError):
+            self.p.terminate()
+        try:
+            self.p.wait(timeout=3)
+        except subprocess.TimeoutExpired:
+            self.p.kill()
+            self.p.wait(timeout=3)
+
+
+# ── facaded sandbox (A9) ─────────────────────────────────────────
+
+def facaded_paths():
+    work = FACADE_HOME
+    return {
+        "work": work,
+        "bind": f"unix://{work}/bind.sock",
+        "face": f"unix://{work}/face.sock",
+        "db": os.path.join(work, "faces.db"),
+        "config": os.path.join(work, "config"),
+        "log": os.path.join(work, "log", "facaded.log"),
+    }
+
+
+def write_facaded_sandbox():
+    p = facaded_paths()
+    os.makedirs(os.path.join(p["work"], "log"), exist_ok=True)
+    os.makedirs(os.path.join(p["work"], "apps", "countdown"), exist_ok=True)
+    shutil.copyfile(COUNTDOWN_BP,
+                    os.path.join(p["work"], "apps", "countdown",
+                                 os.path.basename(COUNTDOWN_BP)))
+    app_i18n = os.path.join(p["work"], "apps", "demonstrator", "i18n")
+    os.makedirs(app_i18n, exist_ok=True)
+    for code, _n, _b in LANGS:
+        srcp = os.path.join(I18N_DIR, f"{code}.i18n")
+        if os.path.isfile(srcp):
+            shutil.copyfile(srcp, os.path.join(app_i18n, f"{code}.i18n"))
+
+    faces = {
+        "veneer": os.path.join(REPO, "faces", "veneer", "veneer"),
+        "flint": os.path.join(REPO, "faces", "flint", "flint"),
+        "dandy": os.path.join(REPO, "faces", "dandy", "dandy"),
+    }
+    db = sqlite3.connect(p["db"])
+    db.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS faces (
+          id TEXT PRIMARY KEY, path TEXT NOT NULL, name TEXT,
+          capabilities_widget BLOB, capabilities_props BLOB,
+          is_default INTEGER DEFAULT 0,
+          created_at TEXT DEFAULT (datetime('now'))
+        );
+        """
+    )
+    db.execute("DELETE FROM faces")
+    for i, (fid, path) in enumerate(faces.items()):
+        db.execute(
+            "INSERT INTO faces (id, path, name, is_default) VALUES (?,?,?,?)",
+            (fid, path, fid, 1 if fid == "veneer" else 0),
+        )
+    db.commit()
+    db.close()
+
+    with open(p["config"], "w") as f:
+        f.write(
+            f"""[broker]
+listen = {p['bind']}
+face_listen = {p['face']}
+db_path = {p['db']}
+close_grace_ms = 1000
+prompt_grace_ms = 3000
+face_kill_ms = 1500
+[face]
+default = veneer
+[prefs]
+admin = visage,demonstrator
+"""
+        )
+    return p
+
+
+def start_facaded():
+    p = write_facaded_sandbox()
+    log = open(p["log"], "ab")
+    argv = [FACADED, "--config", p["config"]]
+    term(f"$ {' '.join(argv)}")
+    proc = subprocess.Popen(
+        argv, stdout=log, stderr=subprocess.STDOUT,
+        env={**os.environ, "FACADE_HOME": p["work"], "LD_LIBRARY_PATH":
+             os.path.join(REPO, "facade", "lib") + ":"
+             + os.environ.get("LD_LIBRARY_PATH", "")},
+        start_new_session=True,
+    )
+    # Wait for the bind socket
+    bind_path = os.path.join(p["work"], "bind.sock")
+    for _ in range(50):
+        if os.path.exists(bind_path):
+            break
+        time.sleep(0.1)
+    term(f"  facaded pid={proc.pid}  bind={p['bind']}")
+    return p, proc
+
+
+# ── context ──────────────────────────────────────────────────────
 
 class Ctx:
     def __init__(self):
-        self.live_css = os.path.join(FACADE_HOME, "live.css")
-        self.skins = SkinFlicker(self.live_css)
-        self.countdown = Countdown(self.live_css)
+        self.skins = SkinFlicker(LIVE_CSS)
+        self.countdown = Countdown()
+        self.visage = Visage()
+        self.we_have = ""
+        self.lang_step = 0
+        self.cool_shown = False
+        self.exit_after = False
+        self.facaded_uri = None
+        self.facaded_proc = None
+
+    def say_we_have(self, tour):
+        parts = [f'"{name}"' for _c, name, _b in LANGS[: self.lang_step + 1]]
+        if len(parts) == 1:
+            self.we_have = f'we have {parts[0]}'
+        elif len(parts) == 2:
+            self.we_have = f'we have {parts[0]}, {parts[1]}'
+        else:
+            self.we_have = f'we have {", ".join(parts[:-1])}, and {parts[-1]}'
+        tour.bind.send_var_string("we_have", self.we_have)
 
 
-def beat_intro(ctx):
-    term("X11 and VNC ship pixels. Facade ships structure.")
-    term("")
-    term("  structure is a file → agents author it → it outlives the skin")
-    term("  → it crosses machines → agents drive seats, not pixels.")
-    term("")
-    term("This window is that idea eating its own cooking.")
+# ── Phase A beats ────────────────────────────────────────────────
+
+def beat_welcome(ctx, tour):
+    term("Hi, welcome to the Facade demo.")
+    term("The window demonstrates. This terminal logs the underneath.")
+    tour.bind.send_var_string("we_have", "")
 
 
-def beat_read_blueprint(ctx):
-    with open(COUNTDOWN_BP) as f:
+def beat_who(ctx, tour):
+    term("This window is the demonstrator app.")
+    term(f"  blueprint  {TOUR_FACE}")
+    term("You can read it. You can edit it.")
+    with open(TOUR_FACE) as f:
         src = f.read()
-    term("The countdown UI is this text file:")
     term("")
     for line in src.rstrip().splitlines():
         term(f"    {line}")
-    term("")
-    tree, var, onclick, key = walk_blueprint(src)
-    term("Four things in there:")
-    term("")
-    term(f"  tree     {tree[0] if tree else '(none)'}")
-    term(f"  var      {var[0] if var else '(none)'}")
-    term(f"  onclick  {onclick[0] if onclick else '(none)'}")
-    term(f"  @keys    {key[0] if key else '(none)'}")
-    term("")
-    term("No GUI builder. No layout code. A parser and a renderer.")
 
 
-def beat_drive(ctx):
-    ctx.countdown.ensure()
-    term("")
-    term("That window is the same file you just read.")
-    term("Click Start, Stop, Reset — we are not touching it.")
+def beat_squiz(ctx, tour):
+    term(f"$ squiz -f veneer -b demonstrator.face -l demonstrator.py")
+    term("one-shot harness — one blueprint, one face, one logic, private socket")
+    term("not the product; the thing you use to poke Facade before you commit")
+    term("to a session. (facaded is the session later.)")
 
 
-def beat_toggle(ctx):
-    ctx.countdown.ensure()
-    term("")
-    term("Click Toggle View: one window becomes two.")
-    term("The count never stops. The app declared a new shape — it did not rebuild a UI.")
+def beat_veneer(ctx, tour):
+    term("faces/veneer/veneer")
+    term("A Face is a Facade renderer. veneer is the GTK3 Face.")
 
 
-def beat_strings(ctx):
-    term("That Translate[@key] block you just read is the i18n preview.")
-    term("Labels are data. The tree stays. A language pack is another file.")
-    term("")
-    term("  @start(\"Start\")  →  @start(\"Iniciar\")  —  no code change.")
+def beat_css(ctx, tour):
+    term("faces/veneer/gtk-*.css")
+    term("aqua / bakelite / blacklight / neuromance")
+    term("Facade doesn't style like HTML — but some Faces accept CSS.")
 
 
-def beat_skin(ctx):
-    ctx.countdown.ensure()
-    term("")
-    term("Same tree, four skins. Structure is the contract; colour is the face.")
-    term("The broker watches the stylesheet mtime and pushes CMD_CONFIG.")
-    term("veneer swaps its GtkCssProvider live. flint would ignore this file —")
-    term("skin is face policy, not structure.")
-    term("")
+def beat_skin_flick(ctx, tour):
     ctx.skins.start()
 
 
-def beat_close(ctx):
-    term("")
-    term("    X11/VNC ship pixels. Facade ships structure.")
-    term("    Phase A proved it with no daemon: two one-shot squiz processes.")
-    term("")
-    term("    You already did the hands-on part:")
-    term("      Start / Stop / Reset / Toggle View — same file, no rebuild.")
-    term("      Skin flick — same tree, live recolor, last skin stays.")
-    term("")
-    term("    Quit when ready. Countdown stays until then.")
+def beat_skin_hold(ctx, tour):
+    ctx.skins.stop()
 
 
-BEATS = [
-    ("Pixels vs structure",
-     "X11 ships pixels. Facade ships structure. Next walks the claim.",
-     beat_intro),
-    ("The UI is a file",
-     "countdown.face is the whole UI. The terminal has the text.",
-     beat_read_blueprint),
-    ("Drive it — your hands",
-     "Start / Stop / Reset are yours. We only started the process.",
-     beat_drive),
-    ("One file, two windows",
-     "Toggle View swaps 1↔2 while it counts. The app declared a new shape.",
-     beat_toggle),
-    ("Strings are data",
-     "The @keys you just read are translation slots. Labels change; code doesn't.",
-     beat_strings),
-    ("Skin is face policy",
-     "Four skins, one tree. Next stops the flick — the window keeps the last one.",
-     beat_skin),
-    ("Phase A: no daemon",
-     "Structure in, structure out. Quit when you have seen enough.",
-     beat_close),
+def beat_i18n(ctx, tour):
+    install_packs()
+    ctx.lang_step = 0
+    ctx.cool_shown = False
+    ctx.say_we_have(tour)
+    code, name, btn = LANGS[0]
+    term(f"i18n pack  {os.path.join(HOME_I18N, code)}.i18n")
+    term(f'  @next("{btn}")')
+    tour.i18n_active = True
+
+
+def beat_i18n_files(ctx, tour):
+    tour.bind.send_var_string("we_have", "")
+    arr = os.path.join(HOME_I18N, "arr.i18n")
+    term(f"{arr}")
+    if os.path.isfile(arr):
+        with open(arr) as f:
+            for line in f.read().splitlines():
+                term(f"  {line}")
+    term("")
+    term("i18n files are text. easy to edit. send us one.")
+
+
+def beat_to_facaded(ctx, tour):
+    term("^C squiz (narrator will rebirth on facaded)")
+    term(f"$ facaded --config {FACADE_HOME}/config")
+    try:
+        p, proc = start_facaded()
+    except Exception as e:
+        term(f"  ERROR starting facaded: {e}")
+        return
+    ctx.facaded_uri = p["bind"]
+    ctx.facaded_proc = proc
+    # Rebirth this guide as stage B against facaded, then exit stage A.
+    envp = {
+        **os.environ,
+        "DEMO_STAGE": "B",
+        "FACADE_BROKER_URI": p["bind"],
+        "FACADE_HOME": FACADE_HOME,
+        "LD_LIBRARY_PATH": os.path.join(REPO, "facade", "lib") + ":"
+                            + os.environ.get("LD_LIBRARY_PATH", ""),
+    }
+    term("  rebinding guide onto facaded (stage B)…")
+    subprocess.Popen(
+        [sys.executable, os.path.abspath(__file__)],
+        env=envp, start_new_session=True,
+    )
+    ctx.exit_after = True
+
+
+# ── Phase B beats ────────────────────────────────────────────────
+
+def beat_b_facaded(ctx, tour):
+    term("This is the same demonstrator app.")
+    term("It is running in facaded now — a session, not a one-shot squiz.")
+    term(f"  bind  {os.environ.get('FACADE_BROKER_URI', '?')}")
+
+
+def beat_b_countdown(ctx, tour):
+    ctx.countdown.ensure()
+    term("")
+    term("Here is Countdown. Start, Stop, Reset, Toggle.")
+    term("Toggle turns one window into two. The count never stops.")
+
+
+def beat_b_visage(ctx, tour):
+    ctx.visage.ensure()
+    term("")
+    term("Same app. Three Faces.")
+    term("Run Countdown in a different Face — the count keeps running.")
+    term("veneer (GTK3) · flint (FLTK) · dandy (browser)")
+
+
+def beat_b_network(ctx, tour):
+    term("Facade can cross a machine.")
+    term("QUIC + PSK — not a tunnel for pixels. Structure moves.")
+    term("Next: two brokers, one app, real wire.")
+
+
+def beat_c_stub(ctx, tour):
+    term("(stage C — network — not scripted in this build)")
+    term("tools/deploy.sh user@host")
+    term("Claim ladder. Your turn. Quit when ready.")
+
+
+# ── beat tables ───────────────────────────────────────────────────
+
+BEATS_A = [
+    ("Welcome", "Hi, welcome to the Facade demo. Click [Next].", beat_welcome),
+    ("This window is an app",
+     "This window is the demonstrator app. You can edit its blueprint.",
+     beat_who),
+    ("squiz",
+     'This demo runs in "squiz", Facade\'s simple test harness. One blueprint. One face. No daemon.',
+     beat_squiz),
+    ("veneer / Face",
+     'This app is rendered in "veneer", a GTK Face. A Face is a Facade renderer.',
+     beat_veneer),
+    ("CSS",
+     "Facade doesn't style like HTML, but some Faces accept CSS. The next screen hot-reloads CSS.",
+     beat_css),
+    ("Skin flick", "Cool, huh?", beat_skin_flick),
+    ("Skin holds", "That was CSS. Same tree, new skin.", beat_skin_hold),
+    ("facaded",
+     "That was squiz — a harness, not the OS. Next closes it and starts facaded, a real session.",
+     beat_to_facaded),
 ]
 
+BEATS_B = [
+    ("now in facaded",
+     "This is the same demonstrator app. It is running in facaded now.",
+     beat_b_facaded),
+    ("countdown",
+     "Here is Countdown. Start, Stop, Reset, Toggle.",
+     beat_b_countdown),
+    ("visage / Faces",
+     "Same app. Three Faces. Run Countdown in a different Face.",
+     beat_b_visage),
+    ("i18n",
+     'Languages are stored in .i18n files we have "English"',
+     beat_i18n),
+    ("i18n files are text",
+     "i18n files are text. they are stored in ~/.facade/i18n/. they are easy to edit",
+     beat_i18n_files),
+    ("networked Facade",
+     "Facade can cross a machine. Next: two brokers, one app, real wire.",
+     beat_b_network),
+    ("network", "(stage C)", beat_c_stub),
+]
 
-# ── narrator app ────────────────────────────────────────────────
+BEATS = BEATS_A if STAGE == "A" else BEATS_B
+
+# Walk auto-advance hold (seconds) after entering a beat. Skin flick needs
+# several 2s skin intervals so the cycle is actually visible in the capture.
+WALK_HOLD_DEFAULT_S = 0.6
+WALK_HOLD_S = {
+    "Skin flick": 10.0,
+}
+
+
+# ── narrator ─────────────────────────────────────────────────────
 
 class Tour:
     def __init__(self):
@@ -337,22 +606,29 @@ class Tour:
         self.scene = 0
         self.busy = False
         self.running = True
+        self.i18n_active = False
         self.bind.on_signal("next", self.on_next)
         self.bind.on_signal("quit", self.on_quit)
+        self._want_cap = False
+        signal.signal(signal.SIGUSR1, lambda *a: setattr(self, "_want_cap", True))
+        self.walk = os.environ.get("DEMO_WALK") == "1"
+        self.walk_n = 0
 
     def say(self, scene_no, narration):
+        term(f"  [say] scene={scene_no!r} narration={narration[:60]!r}")
         self.bind.send_var_string("scene", scene_no)
         self.bind.send_var_string("narration", narration)
+        if os.environ.get("DEMO_CAPTURE"):
+            capture_surface_to(self.bind, self.bind.surface_id,
+                               os.path.join(FACADE_HOME, "log", "surface.png"))
 
     def run_scene(self, i):
-        # Entering a new beat ends the previous one. For the skin beat
-        # that means: stop cycling, leave the last CSS on the window.
         self.ctx.skins.stop()
         title, narration, detail = BEATS[i]
         self.say(f"Scene {i + 1}/{len(BEATS)} · {title}", narration)
         term("")
         term(f"── Scene {i + 1}/{len(BEATS)} · {title} ──")
-        detail(self.ctx)
+        detail(self.ctx, self)
         term("")
 
     def on_next(self, surface_id, name, val):
@@ -360,24 +636,55 @@ class Tour:
             return
         self.busy = True
         try:
+            if self.i18n_active:
+                if self.advance_lang():
+                    return
+                self.i18n_active = False
             if self.scene < len(BEATS):
                 self.run_scene(self.scene)
                 self.scene += 1
+            if self.ctx.exit_after:
+                self.running = False
+                return
+            # Do NOT overwrite the beat copy with a "next scene" teaser —
+            # the window keeps this beat's text until the human clicks Next.
             if self.scene >= len(BEATS):
                 self.say("The End", "That is the whole story. Quit when ready.")
-            else:
-                self.say(f"Scene {self.scene + 1}/{len(BEATS)} next",
-                         "Click Next for the next scene.")
         finally:
             self.busy = False
 
+    def advance_lang(self):
+        """One language per click. Returns True while still stepping.
+
+        Enter beat already painted English. Clicks go French → Russian
+        → Pirate → Cool. → False (tour advances).
+        """
+        ctx = self.ctx
+        if not ctx.cool_shown:
+            if ctx.lang_step < len(LANGS) - 1:
+                ctx.lang_step += 1
+                code, name, btn = LANGS[ctx.lang_step]
+                apply_lang(self, code)
+                ctx.say_we_have(self)
+                term(f"i18n pack  {os.path.join(HOME_I18N, code)}.i18n")
+                term(f'  @next("{btn}")')
+                return True
+            ctx.cool_shown = True
+            apply_lang(self, "en")
+            ctx.we_have = ""
+            self.bind.send_var_string("we_have", "")
+            self.bind.send_var_string("narration", "Cool.")
+            term("Cool.")
+            return True
+        return False
+
     def on_quit(self, surface_id, name, val):
-        # Flag only: exceptions inside the C-extension callback get
-        # swallowed by the trampoline. The main loop sees the flag.
         self.running = False
 
     def main(self):
-        self.bind.hello("demonstrator")
+        install_packs()
+        # Stage B needs admin for CMD_SET_LANGUAGE / IMPORT_I18N.
+        self.bind.hello("demonstrator", is_admin=(STAGE == "B"))
         self.bind.register(open(TOUR_FACE).read())
         for _ in range(50):
             self.bind.poll(200)
@@ -387,17 +694,54 @@ class Tour:
             term("ERROR: no surface — see apps/demonstrator/run.sh")
             return 1
         self.say("Welcome", "Click Next to start the tour.")
-        term(f"Facade tour — bound to {self.uri}")
+        term(f"Facade tour stage {STAGE} — bound to {self.uri}")
         term("Click Next in the tour window.")
+        capdir = os.path.join(REPO, "tmp", "tour_walk")
         try:
             while self.running:
                 self.ctx.skins.tick()
+                if self._want_cap:
+                    self._want_cap = False
+                    capture_surface_to(
+                        self.bind, self.bind.surface_id,
+                        os.path.join(REPO, "tmp", "tour_surface.png"))
+                elif self.walk:
+                    os.makedirs(capdir, exist_ok=True)
+                    # advance first so the capture is the beat just entered
+                    # Stop before A9 unless DEMO_WALK_ALL=1 (run facaded → B).
+                    walk_all = os.environ.get("DEMO_WALK_ALL") == "1"
+                    if (not walk_all
+                            and self.scene >= len(BEATS) - 1
+                            and not self.i18n_active):
+                        self.running = False
+                        break
+                    self.on_next(self.bind.surface_id, "next", "")
+                    if self.ctx.exit_after:
+                        self.running = False
+                        break
+                    label = (BEATS[min(self.scene - 1, len(BEATS) - 1)][0]
+                             if self.scene else "start")
+                    # Hold on the beat before capturing/advancing. Must keep
+                    # ticking skins — a bare sleep freezes the flick cycle.
+                    hold = WALK_HOLD_S.get(label, WALK_HOLD_DEFAULT_S)
+                    deadline = time.time() + hold
+                    while time.time() < deadline:
+                        self.ctx.skins.tick()
+                        self.bind.poll(50)
+                    safe = "".join(c if c.isalnum() else "-" for c in label.lower())
+                    path = os.path.join(
+                        capdir, f"{self.walk_n:02d}-{safe}.png")
+                    capture_surface_to(self.bind, self.bind.surface_id, path)
+                    self.walk_n += 1
+                    if self.scene >= len(BEATS) and not self.i18n_active:
+                        self.running = False
                 self.bind.poll(200)
         except KeyboardInterrupt:
             pass
         finally:
             self.ctx.skins.stop()
             self.ctx.countdown.stop()
+            self.ctx.visage.stop()
             self.bind.disconnect()
         return 0
 

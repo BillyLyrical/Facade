@@ -101,62 +101,14 @@ logs the underneath.
 | **Human** | Next. |
 | **Guide** | Stop writing. Do not revert the file. Window keeps the last skin. |
 
-### A8 · i18n
-
-Languages are stored in .i18n files. The line grows through the
-language names; the [Next] button *is* the demo — it changes to that
-language, ending on Pirate's **Dead Ahead**.
-
-| | |
-|---|---|
-| **Window** | see step-through |
-| **Terminal** | pack loads + `@next` string swaps |
-| **Human** | Click Next through English → French → Russian → Pirate. |
-| **Guide** | Each click: advance the line, load the next pack, reload surface. Last click: "Cool." and advance. |
-
-```
-Languages are stored in .i18n files we have "English"                                     [Next]
-Languages are stored in .i18n files we have "English", "French"                           [Suivant]
-Languages are stored in .i18n files we have "English", "French", "Russian"                [Вперёд]
-Languages are stored in .i18n files we have "English", "French", "Russian", and "Pirate"  [Dead Ahead]
-Cool.                                                                                     [Next]
-```
-
-Terminal:
-
-```
-i18n pack  ~/.facade/i18n/en.i18n
-  @next("Next")
-i18n pack  ~/.facade/i18n/fr.i18n
-  @next("Next") → @next("Suivant")
-i18n pack  ~/.facade/i18n/ru.i18n
-  @next("Suivant") → @next("Вперёд")
-i18n pack  ~/.facade/i18n/arr.i18n
-  @next("Вперёд") → @next("Dead Ahead")
-```
-
-### A8b · i18n files are text
-
-| | |
-|---|---|
-| **Window** | i18n files are text. |
-| | they are stored in `~/.facade/i18n/` |
-| | they are easy to edit |
-| **Terminal** | `~/.facade/i18n/arr.i18n` |
-| | `  [translations]` |
-| | `  next = Dead Ahead` |
-| | `  quit = Abandon Ship` |
-| **Human** | Next. |
-| **Guide** | Nothing. Soft invite to contribute a pack. |
-
-### A9 · facaded
+### A8 · facaded
 
 | | |
 |---|---|
 | **Window** | That was squiz — a harness, not the OS. |
 | | Next closes it and starts facaded, a real session. |
-| **Terminal** | `^C squiz (narrator)` |
-| | `$ facaded --home test/demonstrator/tmp` |
+| **Terminal** | `^C squiz (narrator will rebirth on facaded)` |
+| | `$ facaded --config …/config` |
 | | guide rebinds |
 | **Human** | Next. |
 | **Guide** | Stop both squiz, start sandbox facaded, reconnect guide, restart countdown. **User does not start facaded.** |
@@ -204,7 +156,39 @@ window, new substrate. Guide owns processes; human drives apps.
 | **Human** | Pick veneer / flint / dandy. Count keeps running. |
 | **Guide** | Bring up visage. Human chooses the face. Never the countdown seat. |
 
-### B4 · networked Facade
+### B4 · i18n
+
+Languages live in the **broker DB** (not squiz files). Line grows;
+the [Next] button is the demo — it changes with the language, ending
+on Pirate's **Dead Ahead**.
+
+| | |
+|---|---|
+| **Window** | see step-through |
+| **Terminal** | `CMD_IMPORT_I18N` + `CMD_SET_LANGUAGE` + reload |
+| **Human** | Click Next through English → French → Russian → Pirate. |
+| **Guide** | Each click: import pack, set language, reload surface. Last: "Cool." |
+
+```
+Languages are stored in .i18n files we have "English"                                     [Next]
+Languages are stored in .i18n files we have "English", "French"                           [Suivant]
+Languages are stored in .i18n files we have "English", "French", "Russian"                [Вперёд]
+Languages are stored in .i18n files we have "English", "French", "Russian", and "Pirate"  [Dead Ahead]
+Cool.                                                                                     [Next]
+```
+
+### B5 · i18n files are text
+
+| | |
+|---|---|
+| **Window** | i18n files are text. |
+| | they are stored in `~/.facade/i18n/` |
+| | they are easy to edit |
+| **Terminal** | show `arr.i18n` |
+| **Human** | Next. |
+| **Guide** | Soft invite. Files are the write path; lookup is the broker DB. |
+
+### B6 · networked Facade
 
 | | |
 |---|---|
@@ -256,10 +240,10 @@ networks fast. Put back only if we miss them.
 | # | Decision |
 |---|----------|
 | 1 | No live-edit blueprint beat. A2 states "you can edit it" and stops. |
-| 2 | i18n beat is A8: Next flicks language names + button label; Pirate ends on "Dead Ahead". |
-| 3 | A8b is the soft invite (text / `~/.facade/i18n/` / easy to edit). |
-| 4 | After A8b, explain facaded (A9). User does not start facaded. |
-| 5 | Phase B: facaded-self → countdown (+toggle) → visage face swap → networked Facade → **C**. |
+| 2 | i18n is **B4** (facaded/broker DB), not squiz: Next flicks language names + button label; Pirate ends on "Dead Ahead". |
+| 3 | B5 is the soft invite (text / `~/.facade/i18n/` / easy to edit). Lookup is broker DB. |
+| 4 | After A7 (skin holds), explain facaded (A8). User does not start facaded. |
+| 5 | Phase B: facaded-self → countdown → visage → i18n → networked Facade → **C**. |
 | 6 | Skin flick: 2s per skin, loops until Next, **last skin stays**. |
 | 7 | Script is source of truth; `demonstrator.py` follows. |
 | 8 | B3–B8 / sales pages cut from this run (see extras). |
