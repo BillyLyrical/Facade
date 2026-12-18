@@ -22,7 +22,7 @@ One JSON object per stdin line; one reply object on stdout.
 | `state` | — | surfaces, vars, bp bytes, last error |
 | `signals` | optional `clear` | drain event ring `{t,type,name,surface,payload}` |
 | `wait` | `ms` | pump bind poll |
-| `screenshot` | `path`, optional `surface` | `capture_surface` → PNG file |
+| `screenshot` | optional `path`, `surface`, `all`, `timeout_ms` | face-toolkit capture → `png_b64` (+ file if `path`) |
 | `surfaces` | — | surface id list |
 | `quit` | — | disconnect, exit 0 |
 

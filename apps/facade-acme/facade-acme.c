@@ -601,19 +601,86 @@ static void cmd_wait(json_t *obj) {
 	fflush(stdout);
 }
 
-static void cmd_screenshot(json_t *obj) {
-	json_t *jpath = json_object_get(obj, "path");
-	if (!json_is_string(jpath) || !json_string_value(jpath)[0]) {
-		reply_err("screenshot", "need path");
+/* PNG IHDR: sig(8) + len(4) + "IHDR"(4) + width(4) + height(4) */
+static void png_size(const uint8_t *png, uint32_t len, int *w, int *h) {
+	*w = *h = 0;
+	if (!png || len < 24) return;
+	if (png[12] != 'I' || png[13] != 'H' || png[14] != 'D' || png[15] != 'R')
 		return;
+	*w = (png[16] << 24) | (png[17] << 16) | (png[18] << 8) | png[19];
+	*h = (png[20] << 24) | (png[21] << 16) | (png[22] << 8) | png[23];
+}
+
+/* Capture one surface via the face toolkit (never X11 root).
+ * Writes PNG to `path`. Fills out_w/out_h. Returns 0 or -1.
+ */
+static int capture_one(uint16_t sid, const char *path,
+                       int timeout_ms, int *out_w, int *out_h) {
+	g_cap_done = 0;
+	g_cap_ok = 0;
+	g_cap_len = 0;
+
+	int rc = facade_bind_capture_surface(g_bind, sid);
+	if (rc != 0) return -1;
+	int polls = timeout_ms / 50;
+	if (polls < 1) polls = 1;
+	for (int i = 0; i < polls && !g_cap_done && g_running; i++)
+		facade_bind_poll(g_bind, 50);
+	if (!g_cap_done || !g_cap_ok || !g_cap_png) return -1;
+
+	if (path && path[0]) {
+		FILE *f = fopen(path, "wb");
+		if (!f) return -1;
+		size_t w = fwrite(g_cap_png, 1, g_cap_len, f);
+		fclose(f);
+		if (w != g_cap_len) return -1;
 	}
-	const char *path = json_string_value(jpath);
+	png_size(g_cap_png, g_cap_len, out_w, out_h);
+	return 0;
+}
+
+/* base64 (RFC 4648) — used when screenshot has no `path` */
+static char *b64_encode(const uint8_t *in, size_t n) {
+	static const char tab[] =
+		"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+	size_t out_n = 4 * ((n + 2) / 3);
+	char *out = malloc(out_n + 1);
+	if (!out) return NULL;
+	size_t o = 0;
+	for (size_t i = 0; i < n; i += 3) {
+		uint32_t v = (uint32_t)in[i] << 16;
+		if (i + 1 < n) v |= (uint32_t)in[i + 1] << 8;
+		if (i + 2 < n) v |= in[i + 2];
+		out[o++] = tab[(v >> 18) & 63];
+		out[o++] = tab[(v >> 12) & 63];
+		out[o++] = (i + 1 < n) ? tab[(v >> 6) & 63] : '=';
+		out[o++] = (i + 2 < n) ? tab[v & 63] : '=';
+	}
+	out[o] = '\0';
+	return out;
+}
+
+static void cmd_screenshot(json_t *obj) {
+	/* path is optional — omit it and the PNG comes back as png_b64. */
+	json_t *jpath = json_object_get(obj, "path");
+	const char *path = (json_is_string(jpath) && json_string_value(jpath)[0])
+	                   ? json_string_value(jpath) : NULL;
+
+	int timeout_ms = 3000;
+	json_t *jto = json_object_get(obj, "timeout_ms");
+	if (json_is_integer(jto)) {
+		long v = (long)json_integer_value(jto);
+		if (v > 0 && v < 60000) timeout_ms = (int)v;
+	}
+
+	int capture_all = json_is_true(json_object_get(obj, "all"));
 
 	uint16_t sid = 0;
 	json_t *jsid = json_object_get(obj, "surface");
 	if (json_is_integer(jsid)) {
 		sid = (uint16_t)json_integer_value(jsid);
-	} else {
+		capture_all = 0;
+	} else if (!capture_all) {
 		if (facade_bind_surface_count(g_bind) == 0) {
 			reply_err("screenshot", "no surfaces");
 			return;
@@ -621,42 +688,90 @@ static void cmd_screenshot(json_t *obj) {
 		sid = facade_bind_surface_at(g_bind, 0);
 	}
 
-	g_cap_done = 0;
-	g_cap_ok = 0;
-	g_cap_len = 0;
+	if (capture_all) {
+		uint32_t n = facade_bind_surface_count(g_bind);
+		if (n == 0) {
+			reply_err("screenshot", "no surfaces");
+			return;
+		}
+		json_t *arr = json_array();
+		uint32_t ok = 0;
+		for (uint32_t i = 0; i < n; i++) {
+			uint16_t s = facade_bind_surface_at(g_bind, (int)i);
+			char p[2048];
+			p[0] = '\0';
+			const char *dot = path ? strrchr(path, '.') : NULL;
+			if (path) {
+				if (dot && dot != path) {
+					size_t stem = (size_t)(dot - path);
+					if (stem >= sizeof(p) - 32) stem = sizeof(p) - 32;
+					snprintf(p, sizeof(p), "%.*s-%u%s", (int)stem, path, s, dot);
+				} else {
+					snprintf(p, sizeof(p), "%s-%u", path, s);
+				}
+			}
+			int w = 0, h = 0;
+			const char *use_p = path ? p : NULL;
+			if (capture_one(s, use_p, timeout_ms, &w, &h) != 0) continue;
+			json_t *e = json_object();
+			json_object_set_new(e, "surface", json_integer(s));
+			if (use_p)
+				json_object_set_new(e, "path", json_string(p));
+			json_object_set_new(e, "width", json_integer(w));
+			json_object_set_new(e, "height", json_integer(h));
+			if (g_cap_png) {
+				char *b64 = b64_encode(g_cap_png, g_cap_len);
+				if (b64) {
+					json_object_set_new(e, "png_b64", json_string(b64));
+					free(b64);
+				}
+			}
+			json_array_append_new(arr, e);
+			ok++;
+		}
+		if (ok == 0) {
+			json_decref(arr);
+			reply_err("screenshot", "capture failed or unsupported");
+			return;
+		}
+		json_t *o = json_object();
+		json_object_set_new(o, "ok", json_true());
+		json_object_set_new(o, "cmd", json_string("screenshot"));
+		json_object_set_new(o, "all", json_true());
+		json_object_set_new(o, "shots", arr);
+		char *s = json_dumps(o, JSON_COMPACT);
+		printf("%s\n", s ? s : "{\"ok\":false}");
+		free(s);
+		json_decref(o);
+		fflush(stdout);
+		return;
+	}
 
-	int rc = facade_bind_capture_surface(g_bind, sid);
-	if (rc != 0) {
-		reply_err("screenshot", facade_bind_error_string(rc));
-		return;
-	}
-	for (int i = 0; i < 60 && !g_cap_done && g_running; i++)
-		facade_bind_poll(g_bind, 50);
-	if (!g_cap_done) {
-		reply_err("screenshot", "timeout");
-		return;
-	}
-	if (!g_cap_ok || !g_cap_png) {
-		reply_err("screenshot", "capture failed or unsupported");
-		return;
-	}
-	FILE *f = fopen(path, "wb");
-	if (!f) {
-		reply_err("screenshot", "cannot open path");
-		return;
-	}
-	size_t w = fwrite(g_cap_png, 1, g_cap_len, f);
-	fclose(f);
-	if (w != g_cap_len) {
-		reply_err("screenshot", "short write");
+	int w = 0, h = 0;
+	if (capture_one(sid, path, timeout_ms, &w, &h) != 0) {
+		if (!g_cap_done)
+			reply_err("screenshot", "timeout");
+		else
+			reply_err("screenshot", "capture failed or unsupported");
 		return;
 	}
 	json_t *o = json_object();
 	json_object_set_new(o, "ok", json_true());
 	json_object_set_new(o, "cmd", json_string("screenshot"));
-	json_object_set_new(o, "path", json_string(path));
-	json_object_set_new(o, "bytes", json_integer(g_cap_len));
+	if (path)
+		json_object_set_new(o, "path", json_string(path));
+	json_object_set_new(o, "bytes", json_integer((json_int_t)g_cap_len));
 	json_object_set_new(o, "surface", json_integer(g_cap_sid));
+	json_object_set_new(o, "width", json_integer(w));
+	json_object_set_new(o, "height", json_integer(h));
+	/* Inline is the agent path — always include png_b64. */
+	{
+		char *b64 = b64_encode(g_cap_png, g_cap_len);
+		if (b64) {
+			json_object_set_new(o, "png_b64", json_string(b64));
+			free(b64);
+		}
+	}
 	char *s = json_dumps(o, JSON_COMPACT);
 	printf("%s\n", s ? s : "{\"ok\":false}");
 	free(s);
