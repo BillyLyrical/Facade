@@ -1,74 +1,155 @@
-/* Classic Mac OS X Aqua Theme for GTK3 (~2KB) */
-@define-color bg_color #ededed;
-@define-color fg_color #1d1d1d;
-@define-color selected_bg #3875d7;
+/* Aqua — classic Mac OS X pinstripes, pushed aquatic.
+   Bisect: original was invisible gray-on-white; the loud ocean drowned
+   the widgets. This is the middle: pinstripes you can see, water colour,
+   gel buttons, still a readable UI. */
 
+@define-color sea       #2a9bb8;
+@define-color sea_deep  #0d5c74;
+@define-color sea_dark  #073a4c;
+@define-color lagoon    #5ec8d8;
+@define-color foam      #eef9fb;
+@define-color mist      #c5e8ee;
+@define-color pearl     #f7feff;
+@define-color ink       #0a2a36;
+@define-color coral     #e85d4c;
+
+* {
+    -gtk-icon-shadow: none;
+    text-shadow: none;
+    outline-color: @sea;
+}
+
+/* ── window: horizontal pinstripes over a sea wash ── */
 window, .background {
-    background-color: @bg_color;
-    color: @fg_color;
-    background-image: repeating-linear-gradient(to bottom, #f5f5f5 0px, #f5f5f5 2px, #ececec 2px, #ececec 4px);
+    color: @ink;
+    background-color: @mist;
+    background-image:
+        repeating-linear-gradient(
+            to bottom,
+            rgba(255, 255, 255, 0.62) 0px,
+            rgba(255, 255, 255, 0.62) 2px,
+            rgba(42, 155, 184, 0.22) 2px,
+            rgba(42, 155, 184, 0.22) 4px
+        ),
+        linear-gradient(to bottom, @foam 0%, @mist 55%, #b7dde6 100%);
 }
 
+/* ── titlebar: waterline ── */
 headerbar, .titlebar {
-    background-image: linear-gradient(to bottom, #e6e6e6, #c8c8c8);
-    border-bottom: 1px solid #888888;
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
-    padding: 4px 6px;
+    color: @pearl;
+    background-image:
+        repeating-linear-gradient(
+            to bottom,
+            rgba(255, 255, 255, 0.14) 0px,
+            rgba(255, 255, 255, 0.14) 1px,
+            rgba(0, 0, 0, 0.10) 1px,
+            rgba(0, 0, 0, 0.10) 2px
+        ),
+        linear-gradient(to bottom, @lagoon 0%, @sea 46%, @sea_deep 100%);
+    border-bottom: 2px solid @sea_dark;
+    box-shadow: 0 2px 6px rgba(7, 58, 76, 0.3);
+    padding: 5px 8px;
 }
 
+headerbar .title, .titlebar .title {
+    color: @pearl;
+    font-weight: bold;
+    text-shadow: 0 1px 1px rgba(0, 0, 0, 0.4);
+}
+
+/* ── gel / water-drop buttons ── */
 button {
-    border-radius: 12px;
-    border: 1px solid #7a7a7a;
-    padding: 3px 12px;
-    color: #111111;
-    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.8);
-    background-image: linear-gradient(to bottom, #ffffff 0%, #e4e4e4 48%, #d6d6d6 52%, #f2f2f2 100%);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 1px 1px rgba(0, 0, 0, 0.12);
+    border-radius: 14px;
+    border: 1px solid @sea_deep;
+    padding: 4px 16px;
+    color: @ink;
+    font-weight: bold;
+    background-image: linear-gradient(
+        to bottom,
+        @pearl 0%,
+        @lagoon 36%,
+        @sea 52%,
+        @lagoon 100%);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.8),
+        inset 0 -2px 3px rgba(7, 58, 76, 0.22),
+        0 1px 2px rgba(7, 58, 76, 0.25);
+    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.55);
 }
 
 button:hover {
-    background-image: linear-gradient(to bottom, #ffffff 0%, #eef5fc 48%, #dce9f9 52%, #f7fbff 100%);
+    background-image: linear-gradient(
+        to bottom,
+        @pearl 0%,
+        #8fe0ec 36%,
+        @lagoon 52%,
+        #9ae6f0 100%);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.9),
+        0 2px 5px rgba(7, 58, 76, 0.3);
 }
 
 button:active, button:checked, button.suggested-action {
-    color: #ffffff;
-    border-color: #1d579b;
-    text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.4);
-    background-image: linear-gradient(to bottom, #8fc5f8 0%, #3a84df 48%, #2268c8 52%, #5ba3f5 100%);
+    color: @pearl;
+    border-color: @sea_dark;
+    background-image: linear-gradient(
+        to bottom,
+        @sea_deep 0%,
+        @sea 48%,
+        @lagoon 100%);
+    box-shadow:
+        inset 0 2px 4px rgba(0, 0, 0, 0.3),
+        0 1px 0 rgba(255, 255, 255, 0.25);
+    text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.3);
 }
 
+/* ── labels: sit on the pinstripes ── */
+label {
+    color: @ink;
+    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+/* ── entries: river stones ── */
 entry {
-    background-color: #ffffff;
-    border: 1px solid #9a9a9a;
-    border-radius: 4px;
-    padding: 4px 6px;
-    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.18);
+    background-color: @pearl;
+    border: 1px solid @sea;
+    border-radius: 10px;
+    padding: 4px 7px;
+    color: @ink;
+    box-shadow: inset 0 1px 3px rgba(7, 58, 76, 0.15);
 }
 
 entry:focus {
-    border-color: #4a90d9;
-    box-shadow: 0 0 0 2px rgba(74, 144, 217, 0.45);
+    border-color: @lagoon;
+    box-shadow: 0 0 0 2px rgba(94, 200, 216, 0.5);
 }
 
-menubar, menu {
-    background-color: rgba(248, 248, 248, 0.95);
-    border: 1px solid #b0b0b0;
+/* ── foam separator ── */
+separator {
+    background-image: linear-gradient(to right, transparent, @sea, transparent);
+    min-height: 2px;
 }
 
-menuitem:hover, *:selected {
-    background-image: linear-gradient(to bottom, #5193ea, #2669c9);
-    background-color: @selected_bg;
-    color: #ffffff;
-}
-
+/* ── gel tubes ── */
 scrollbar slider, progressbar progress {
     border-radius: 8px;
-    border: 1px solid #2b66b1;
-    background-image: linear-gradient(to bottom, #96cbff 0%, #3b86e0 50%, #66acf7 100%);
+    border: 1px solid @sea_deep;
+    background-image: linear-gradient(to bottom, @lagoon, @sea 50%, @sea_deep);
 }
 
 progressbar trough {
-    background-color: #dcdcdc;
+    background-color: @mist;
     border-radius: 8px;
-    border: 1px solid #999999;
+    border: 1px solid @sea;
+}
+
+menu, menubar {
+    background-color: @foam;
+    border: 1px solid @sea;
+    border-radius: 6px;
+}
+
+menuitem:hover, *:selected {
+    background-image: linear-gradient(to bottom, @lagoon, @sea);
+    color: @pearl;
 }
