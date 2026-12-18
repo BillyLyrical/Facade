@@ -60,7 +60,7 @@
 - [x] `test/lifecycle` **20/20** last reconfirmed after broker/bind changes — **re-run at every gate**.
 - [x] facade-acme core success (`load` / `reload` / `set` / `state` / `signals`) — `facade/doc/facade_acme.md`.
 - [ ] acme `screenshot` PNG (if shown on stage); multi-window bp only if used.
-- [x] **Var replay / blank text after FACE_SWAP** — **proven on golden path:** `test/face_vars/` **65/65** (`countdown` frozen non-default count across `take`/`release`, 1w + 2w `toggle` reload, `veneer`↔`flint` swaps, and live advancing countdown through swaps; zero blank `on_var` texts; same session + pid throughout).
+- [x] **Var replay / blank text after FACE_SWAP** — **stopped-path proven; running take/release gap:** `test/face_vars/` was **65/65** at T5; re-run this cycle is **62/65**. Phases 1–3 still green (frozen non-default count across `take`/`release`, 1w + 2w `toggle` reload, `veneer`↔`flint` swaps; zero blank `on_var` texts). **Phase 4** (running countdown through live swaps) fails 3 asserts: after `take`+`start`+`release`, faces get **zero** `on_var` (broker logs `OK_SURFACE` to app; app never logs `bind: OK_SURFACE`). Same for the following flint/veneer running swaps. Not a blank-text bug — a **delivery** gap on the running take/release path.
 - [x] Niggles documented (multi-veneer `kill_deadline +20s`, USER_CLOSED → DEAD, TAKE window-down / batch-drive under one seat) — in `facade_ctl.md`.
 - [ ] **App journal (bind, opt-in)** — **not implemented** — full design (goals, app/face/broker placement, playback, advisor, community questions): **`facade/doc/todo/journal.md`**. Distinct from existing **debug logs** (documented in **`facade/doc/debug_logs.md`**). Demo subset:
   - **Default off**; turn on via env (e.g. `FACADE_JOURNAL=…`) and acme `{"cmd":"record","on":true}` (same flag under the hood).
@@ -77,10 +77,10 @@
 | Logging + `~/.facade` | **Partial → doc pass:** layout in use (`log/`, `sock/`, `lib/`, `db/`, config). **Current regime documented:** `facade/doc/debug_logs.md` (compile-time levels, paths, no runtime switch, vs journal). **Not done:** release/debug build profile; runtime log level; bind `.so` log isolation footgun still open. Journal stays separate: `facade/doc/todo/journal.md`. |
 | Identity | **Done:** `tools/facade-identity` C CLI; same hash as in-code (`identity_hash.h`); SHA-256 → 8 hex (`c67cb60`). |
 | i18n | **Done (exercise):** translate path end-to-end through Phase 7 stylesheet hot-reload + Layer 4 DB overrides (`056ce9d`…`5d494f9`); packs/docs in `doc/i18n.md`. |
-| Install | **Partial → SoT landed:** **`INSTALL`** is the single source of truth (packages, sibling clones, `make nng`, setup/update, verify). `README` / `LETS_GET_STARTED` / `facade/doc/install.md` / `tools/about.md` point at it (runtime config + face registry stay in `install.md`). clay/raylib/raygui **dropped** from `INSTALL` (not used by main). First-run split setup · facade-wiz · groucho documented. **Still open:** re-verify from a **clean** machine this cycle. |
+| Install | **Done (clean-machine re-verify):** **`INSTALL`** is the SoT. Isolated fresh `git clone` + clean `$HOME` under `~/dev/Facade/tmp/`: `make nng`, `tools/setup.sh`, `tools/update.sh` build/install 18 targets; `faces` seeded `veneer`(default)+`flint`; pkg-config/link with **year SONAMEs** (`libfacade-*.so.2025`, no unversioned dev `.so` in `$FACADE_HOME/lib/`); `test/c` SDK smoke green. Scenarios: **A** full install, **A2** isolated facaded + `test/c` + `facade-ctl sessions`, **B** core-only (skip `facade-ctl`/`fonzie`/`facade-acme` cleanly), **C** `INSTALL` §5 manual path, **D** `tools/test.sh` **12/12**. Blockers fixed: `make nng` `mkdir -p facade/lib`; regen `opcodes.h`/`lookups.c` from `facade/spec/*.master` on fresh clone; `setup.sh`→`update.sh` ordering (faces table + default face before spawn); libs+C SDK **before** faces/apps; `blueprints` DDL matches `store/blueprint.c`; face seed `veneer flint dandy`; hardcoded `/home/clam` paths out of `squiz`/`test_lifecycle`; `config_test` `mkdir tmp` (was segfault on clean clone). |
 | Docs | **Partial → this cycle banked:** `INSTALL` SoT; `facade/todo/` → **`facade/doc/todo/`** (links fixed); rapture/raylib removed from current-state docs (faces = veneer, flint, dandy, facade-ctl); **human `README.md` + LLM `plan.md`** for each app, face, and binding; root README pitch; `window_positioning.md` discussion; `config` test paths fixed after `admin/config` move (`b230443`). **Still open:** `actual_command_flow` still says `CMD_COUNT = 0x72` (code is **0x73**) and still mentions `on_last_surface` in places; `serendipities/masqued.md` not renamed → `facaded.md`; `writing_states.md` not merged/refreshed; `capture.md` status; general stale-link tidy. `ai_intro` / `writing_apps` `facaded/`→`broker/` path pass still wanted. |
 
-**Done when:** each row has a pass/fail note in the demo checklist. — **identity + i18n + bind ready API + INSTALL/docs pass; clean-machine re-verify open**
+**Done when:** each row has a pass/fail note in the demo checklist. — **identity + i18n + bind ready API + INSTALL clean-machine re-verify done; docs stale-link tidy open**
 
 ## Phase 6 — Security pass — **partial** (scaffold green; product identity = committee)
 
@@ -108,7 +108,7 @@ Checklist (write findings; fix what blocks demo, file the rest):
 2. Phase 4 ctl suite + FACE_SWAP var proof + bind journal (local)  
 3. Phase 2 leftover **only when a two-host target exists** (`PEER=` / `N4_REMOTE=1`); LAN spine + deny-by-default already green  
 4. Phase 3 local veneer↔fltk gated swap, then QUIC swap  
-5. Phase 5 leftover platform rows (**clean-machine install** re-verify; docs stale-link tidy) — thread-safety decision **C done** (`concurrency.md` + W0–W4); **INSTALL SoT + docs split done**  
+5. Phase 5 leftover platform rows (docs stale-link tidy) — thread-safety decision **C done**; **INSTALL SoT + clean-machine re-verify done**; docs stale-link tidy still open  
 6. Phase 7 `demo_remote.sh` (or extend `demo.sh`) + short LLM pitch + final gate  
 
 Phases 5–6 can interleave; do not block remote on identity/bindings (identity + bind ready API already landed). Peer identity / SSH remain **committee** (`network.md` N5).
@@ -116,7 +116,7 @@ Phases 5–6 can interleave; do not block remote on identity/bindings (identity 
 ## Risks / tricky bits
 
 - **Remote trust:** local TAKE policy must not leak onto QUIC without auth.
-- **Var cache across swap/reload:** app `push_display` / bind replay must cover new face; blank text is a demo-killer.
+- **Var cache across swap/reload:** app `push_display` / bind replay must cover new face; blank text is a demo-killer. **Open:** running `take`+`start`+`release` does not deliver `on_var` to the restored face (broker `OK_SURFACE` sent, app never logs it) — Phase 4 `test_face_vars` 3 fails; stopped path unaffected.
 - **Identity alg change:** done with `facade-identity` + `identity_hash.h`; migration path was `setup.sh` — re-verify on clean home if demo uses a fresh `~/.facade`.
 - **Thread-safety half-done:** worse than documenting single-threaded if we only fix some paths. **Resolved this cycle (option C):** contracts frozen (`facade/doc/concurrency.md`); nested-drain guards; instance-safety holes closed; `test/contracts` green. External HTML (`Go_Flavored_Concurrency_in_C.html`) removed — prior art only, not a Facade design.
 - **Moving rapture/cockpit:** **done** (out of tree; `FACES_EXT` in tools). Main docs + `INSTALL` no longer present them as current faces.
@@ -131,8 +131,8 @@ Phases 5–6 can interleave; do not block remote on identity/bindings (identity 
 - [ ] Written demo plan (Phase 1) matches what is actually run  
 - [ ] App on A, face on B; ctl + acme work over QUIC — **LAN peer path green** (`test_net.sh`); ctl on **face host** only (no ctl-over-QUIC); acme **N/A** to peer demo; two-host deferred  
 - [ ] veneer ↔ fltk swap (dandy smoke OK) — **local gated run + over QUIC**  
-- [ ] ctl suite + lifecycle 20/20 green — **lifecycle 20/20 + `test.sh` 11/11 green; ctl suite still manual / not automated**  
-- [x] No blank vars after FACE_SWAP on the golden path — **gated 65/65** (`test/face_vars/` — `countdown` take/release, 1w/2w `toggle` reload, `veneer`↔`flint` swaps, stopped + running)  
+- [ ] ctl suite + lifecycle 20/20 green — **lifecycle 20/20 + `test.sh` 12/12 green (incl. ctl via `test_ctl.py`); face_swap 16/16**  
+- [x] No blank vars after FACE_SWAP on the golden path — **stopped path gated clean** (`test/face_vars/` 62/65 this cycle: Phases 1–3 zero-blank + frozen replay green; **Phase 4 running take/release delivery gap** — see Phase 4 checklist)  
 - [ ] Journal: `record` off by default; on → JSONL for acme session — **not implemented** (design `facade/doc/todo/journal.md`; current debug logs in `doc/debug_logs.md`)  
 - [x] Bindings / i18n / install / logging / identity decisions recorded (even if “document only”) — **identity + i18n + OnSurfaceReady done; logging regime documented (`debug_logs.md`); thread-safety decision **C** done (`concurrency.md`, W0–W4, `test/contracts`); **INSTALL SoT + docs split landed**; runtime log level / release profile open**  
 - [ ] Security notes reviewed; demo blockers fixed  
