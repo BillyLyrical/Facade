@@ -6,23 +6,28 @@
 
 PREFIX ?= $(HOME)/.facade
 FACADE_ROOT := $(patsubst %/,%,$(dir $(abspath $(lastword $(MAKEFILE_LIST)))))/../..
-SDK_YEAR ?= 2025
+include $(FACADE_ROOT)/config.mk
+SDK_YEAR ?= $(FACADE_SDK_YEAR)
 SDK_TREE := $(FACADE_ROOT)/facade/sdk/$(SDK_YEAR)/include/facade
+OPCODES_HDR := $(FACADE_ROOT)/facade/src/broker/parse/opcodes.h
 
 .PHONY: install uninstall example
 
-install:
+install: $(OPCODES_HDR)
 	@test -d $(SDK_TREE) || { echo "missing SDK tree: $(SDK_TREE)" >&2; exit 1; }
 	mkdir -p $(PREFIX)/include/facade
 	mkdir -p $(PREFIX)/lib/pkgconfig
 	# cp -L: dereference symlinks → frozen snapshot for this year
 	cp -L $(SDK_TREE)/*.h $(PREFIX)/include/facade/
-	sed 's|@PREFIX@|$(PREFIX)|g' facade-face.pc > $(PREFIX)/lib/pkgconfig/facade-face.pc
-	sed 's|@PREFIX@|$(PREFIX)|g' facade-bind.pc > $(PREFIX)/lib/pkgconfig/facade-bind.pc
+	sed -e 's|@PREFIX@|$(PREFIX)|g' -e 's|@SDK_YEAR@|$(SDK_YEAR)|g' facade-face.pc > $(PREFIX)/lib/pkgconfig/facade-face.pc
+	sed -e 's|@PREFIX@|$(PREFIX)|g' -e 's|@SDK_YEAR@|$(SDK_YEAR)|g' facade-bind.pc > $(PREFIX)/lib/pkgconfig/facade-bind.pc
 	cp $(FACADE_ROOT)/facade/src/com/libipc.a $(PREFIX)/lib/ 2>/dev/null || true
 	@echo "Installed SDK $(SDK_YEAR) to $(PREFIX)"
 	@echo "  export PKG_CONFIG_PATH=$(PREFIX)/lib/pkgconfig"
 	@echo "  pkg-config --cflags --libs facade-face"
+
+$(OPCODES_HDR):
+	$(MAKE) -C $(FACADE_ROOT)/facade/src/broker/parse opcodes.h
 
 uninstall:
 	rm -rf $(PREFIX)/include/facade

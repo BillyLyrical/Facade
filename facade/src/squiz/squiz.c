@@ -522,12 +522,18 @@ int main(int argc, char **argv) {
 		return 1;
 	}
 
-	/* Children inherit our env — stage nng + facade libs like facaded does. */
+	/* Children inherit our env — stage facade + nng libs under FACADE_HOME/lib. */
 	const char *existing_ld = getenv("LD_LIBRARY_PATH");
+	const char *fhome = getenv("FACADE_HOME");
+	char default_home[512];
+	if (!fhome || !*fhome) {
+		const char *h = getenv("HOME");
+		snprintf(default_home, sizeof(default_home), "%s/.facade", h ? h : "");
+		fhome = default_home;
+	}
 	char ld_path[2048];
-	snprintf(ld_path, sizeof(ld_path),
-	         "/home/clam/dev/Facade/nng/build:/home/clam/dev/Facade/facade/lib:%s",
-	         existing_ld ? existing_ld : "");
+	snprintf(ld_path, sizeof(ld_path), "%s/lib:%s",
+	         fhome, existing_ld ? existing_ld : "");
 	setenv("LD_LIBRARY_PATH", ld_path, 1);
 
 	facade_broker_config_t bcfg;

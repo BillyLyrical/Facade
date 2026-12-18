@@ -21,8 +21,8 @@ gen:
 	@echo "cd facade && perl tools/make_master_spec.pl && perl tools/compile_spec.pl"
 	@echo "Checked-in opcodes.h / lookups.c are used as-is unless you run the above."
 
-opcodes.h lookups.c:
-	@test -f $@ || { echo "missing $@"; exit 1; }
+opcodes.h lookups.c: ../../../spec/widgets.master ../../../spec/properties.master
+	cd ../../.. && perl tools/compile_spec.pl
 
 # --- Compilation ---
 
@@ -54,4 +54,4 @@ macro_expand_pass.o: macro_expand_pass.c parser.h opcodes.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 clean:
-	rm -f *.o opcodes.h lookups.c
+	rm -f *.o

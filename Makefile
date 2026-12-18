@@ -40,4 +40,5 @@ nng:
 	cd $(NNG_DIR) && mkdir -p build && cd build && cmake .. -DCMAKE_BUILD_TYPE=Release && make -j$$(nproc)
 # Vendor the runtime libs into facade/lib — the single path everything
 # (docs, demo, tests) puts on LD_LIBRARY_PATH.
+	mkdir -p facade/lib
 	cp -a $(NNG_LIB)/libnng.so* facade/lib/

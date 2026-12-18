@@ -9,8 +9,8 @@ CFLAGS  += -I.. -I$(NNG_DIR)/include -DFACADE_LOG_IPC=1 -DFACADE_LOG_FILE -D_POS
 # NEVER remove FACADE_API from a public func or the linker will strip it.
 
 LIB_DIR  = ../../lib
-LIB     = $(LIB_DIR)/libfacade-bind.so.2025
-SONAME  = libfacade-bind.so.2025
+LIB     = $(LIB_DIR)/libfacade-bind.so.$(FACADE_SDK_YEAR)
+SONAME  = libfacade-bind.so.$(FACADE_SDK_YEAR)
 
 include ../../../config.mk
 CFLAGS += -I$(FACADE_SDK_INC)
@@ -22,9 +22,12 @@ all: $(LIB) $(LIB_DIR)/libfacade-bind.so
 $(LIB_DIR)/libfacade-bind.so: $(LIB)
 	ln -sf $(SONAME) $@
 
-$(LIB): bind.o bind_recv.o bind_admin.o bind_crossapp.o | $(LIB_DIR)
+$(LIB): ../broker/parse/opcodes.h bind.o bind_recv.o bind_admin.o bind_crossapp.o | $(LIB_DIR)
 	$(CC) -shared -o $@ $^ -L../com -lipc -L$(NNG_DIR)/build -lnng -lpthread \
 	    -Wl,-soname,$(SONAME) -Wl,-rpath,'$$ORIGIN' -Wl,--exclude-libs,libipc.a
+
+../broker/parse/opcodes.h:
+	$(MAKE) -C ../broker/parse opcodes.h
 
 $(LIB_DIR):
 	mkdir -p $(LIB_DIR)

@@ -32,8 +32,8 @@ RAYLIB_DIR ?= $(firstword \
 # `include config.mk` before `CFLAGS ?= … -fPIC`, and an early
 # `CFLAGS +=` would materialize CFLAGS and skip their defaults.
 # Consumers add `-I$(FACADE_SDK_INC)` after their own CFLAGS setup.
-# Year epoch matches widget spec / SONAMEs — see facade/spec/plan.md.
-FACADE_SDK_YEAR ?= 2025
+# Year epoch matches widget spec / SONAMEs — see VERSION and facade/spec/plan.md.
+FACADE_SDK_YEAR ?= $(shell cat $(FACADE_ROOT)/VERSION 2>/dev/null || echo 2025)
 FACADE_SDK_INC := $(FACADE_ROOT)/facade/sdk/$(FACADE_SDK_YEAR)/include
 
 export NNG_DIR NNG_INC NNG_LIB PICOQUIC_DIR CLAY_DIR RAYLIB_DIR

@@ -79,6 +79,8 @@ static void test_config_get(void) {
 	log_debug("test_config_get...");
 	const char *path = "tmp/facade_test_config2.ini";
 	FILE *f = fopen(path, "w");
+	ASSERT(f != NULL, "create temp config file");
+	if (!f) return;
 	fprintf(f, "[broker]\nlisten = unix:///tmp/x.sock\n");
 	fclose(f);
 
@@ -101,6 +103,8 @@ static void test_admin_allowed(void) {
 	log_debug("test_admin_allowed...");
 	const char *path = "tmp/facade_test_config3.ini";
 	FILE *f = fopen(path, "w");
+	ASSERT(f != NULL, "create temp config file");
+	if (!f) return;
 	fprintf(f, "[prefs]\nadmin = chieftan,groucho\n");
 	fclose(f);
 
@@ -130,6 +134,7 @@ static void test_admin_empty(void) {
 }
 
 int main(void) {
+	mkdir("tmp", 0755);
 	log_init(NULL);
 	log_info("=== config_test ===");
 	test_defaults();
