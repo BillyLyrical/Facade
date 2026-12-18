@@ -38,7 +38,7 @@
 | Face→broker lifecycle cmds | FACE_HELLO / FACE_READY / FACE_CLOSE (reason only) |
 | Prefs / config tables | `user_prefs`, `broker_config` (SQLite under `~/.facade/db/`) |
 | Screen size knowledge | **Face only** (GDK); broker has no display |
-| Multi-window model (proposal) | `window_sizing.md` — App has many Windows; surface = window set |
+| Multi-window model (settled 2026-12-19) | **one window = one surface, one surface = one window** (user). `App[Window … Window …]` = N surfaces in one session. [X] closes that surface only; the app decides whether to close siblings. `window_sizing.md`'s old "surface = window set" pitch is superseded — do not implement it. |
 
 **Answer already leaning:** write to the **DB**, not `~/.facade/app/` files.
 Apps dir = shipped blueprints + pins; geometry is broker-owned runtime state,
@@ -141,25 +141,32 @@ REGISTER carries either a blueprint **name** (`bp_name`) or **inline text**
 
 ---
 
-### Axis 3 — Multi-window roles (surface = window *set*)
+### Axis 3 — Multi-window roles (surface = window)
 
-`window_sizing.md`: one surface may own several OS windows
-(`Window[]` / `Dialog[]` under `App[]`). One `surface_key` per surface
-under-qualifies that world: move the Export dialog, next open might apply
-that rect to the main window.
+**Settled (2026-12-19): one window = one surface, one surface = one window.**
+Multi-window is multi-surface in one session (`actual_command_flow.md`
+Topology A). [X] closes that surface only; `remaining` counts sibling
+surfaces (other windows); the **app** decides whether to close the rest
+and exit. No "prime surface" flag. No surface-as-window-set.
+
+So a moving Export dialog is its **own** surface and its own geometry
+row — it cannot steal the main window's rect. What is left of roles is
+only the **durable key** (what to store under), not a container concept.
 
 #### A. Defer roles (v1 non-goal)
 
 - Ship single-window honesty: one rect per `(identity, bp_name)` (or
   policy-gated synthetic key).
-- Document: *multi-window + remember_geometry unsupported until roles.*
+- Document: *multi-window + remember_geometry unsupported until a stable
+  per-window key exists.*
 - **Pros:** no spec now; migration later is easy (few rows, rewrite key).
 - **Cons:** risk someone hardcodes title/index as a fake role — forbid
   that in this note; i18n/reorder make derived keys wrong.
 
 #### B. Design role property now (design only until Committee approves spec)
 
-Open questions to settle **before** any `facade/spec/**` append:
+Open questions to settle **before** any `facade/spec/**` append (per
+window = per surface):
 
 1. Where does the role live — `Window` only, or `Dialog` too?
 2. Syntax — `role("editor")` vs `id("editor")` vs existing `name` if any?
@@ -181,7 +188,7 @@ todo when multi-window work starts.
 | Child index | Reorder / show-hide breaks it |
 | Ephemeral `surface_id` | Dies with session — explicitly wrong |
 | Declared `role` / `id` on Window | Durable, app-authored — **intended** |
-| `bp_name` alone | Fine only while one OS window per surface |
+| `bp_name` alone | OK only for single-window apps; multi-window is multi-surface and needs a per-window key |
 
 ---
 
