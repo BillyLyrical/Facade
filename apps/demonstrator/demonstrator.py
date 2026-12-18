@@ -16,8 +16,11 @@ Run via apps/demonstrator/run.sh.
 
 import json
 import os
+import shutil
+import signal
 import subprocess
 import sys
+import time
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.insert(0, os.path.join(REPO, "bindings", "python"))
@@ -75,33 +78,121 @@ def walk_blueprint(text):
     return tree, var, onclick, key
 
 
+# ── skins: mtime hot-reload (no seat, no daemon) ─────────────────
+
+DEFAULT_SKINS = [
+    os.path.join(REPO, "faces", "veneer", n)
+    for n in (
+        "gtk-aqua.css",
+        "gtk-bakelite.css",
+        "gtk-blacklight.css",
+        "gtk-neuromance.css",
+    )
+]
+
+
+def write_skin(live_css, src, stamp):
+    """Copy skin bytes and force a strictly increasing mtime.
+
+    surface_style_watch compares st_mtime in whole seconds and skips
+    unless strictly newer — a same-second rewrite is invisible. Stamp
+    with an explicit increasing integer so the beat never drops a skin.
+    """
+    os.makedirs(os.path.dirname(live_css), exist_ok=True)
+    shutil.copyfile(src, live_css)
+    os.utime(live_css, (stamp, stamp))
+
+
+class SkinFlicker:
+    """Cycle CSS skins on a live stylesheet file.
+
+    start() begins the loop; tick() advances on the interval; stop()
+    freezes whatever skin is currently on disk — the window keeps it.
+    This never touches an app seat: it only rewrites a file the broker
+    is already watching.
+    """
+
+    def __init__(self, live_css, skins=None, interval=2.0):
+        self.live_css = live_css
+        self.skins = list(skins) if skins else list(DEFAULT_SKINS)
+        self.interval = interval
+        self.active = False
+        self.i = 0
+        self.next_at = 0.0
+        self.t0 = 0
+
+    def start(self):
+        for path in self.skins:
+            if not os.path.isfile(path):
+                term(f"  ERROR: missing skin {path}")
+                return
+        self.t0 = int(time.time())
+        self.i = 1
+        write_skin(self.live_css, self.skins[0], self.t0)
+        self.next_at = time.time() + self.interval
+        self.active = True
+        term(f"  skin flick: {self.interval:g}s each, loops until Next")
+        for path in self.skins:
+            term(f"    {os.path.basename(path)}")
+        term(f"  live stylesheet: {self.live_css}")
+
+    def stop(self):
+        if not self.active:
+            return
+        self.active = False
+        last = self.skins[(self.i - 1) % len(self.skins)]
+        term(f"  skin flick: stopped — window stays on {os.path.basename(last)}")
+
+    def tick(self, now=None):
+        if not self.active:
+            return
+        if now is None:
+            now = time.time()
+        if now < self.next_at:
+            return
+        skin = self.skins[self.i % len(self.skins)]
+        write_skin(self.live_css, skin, self.t0 + 1 + self.i)
+        term(f"  [{time.strftime('%H:%M:%S')}] {os.path.basename(skin)}")
+        self.i += 1
+        self.next_at = now + self.interval
+
+
 # ── process adapter: countdown lives in its own squiz ────────────
 
 class Countdown:
     """Star app under a second squiz. Start/stop only — never its UI."""
 
-    def __init__(self):
+    def __init__(self, live_css):
         self.p = None
+        self.live_css = live_css
         self.log_path = os.path.join(FACADE_HOME, "log", "squiz-countdown.log")
 
     def ensure(self):
         if self.p is not None and self.p.poll() is None:
             return
         os.makedirs(os.path.dirname(self.log_path), exist_ok=True)
+        # Seed a stylesheet so -s is live from the first surface emit
+        # (mtime watch is armed even before the skin beat starts).
+        if not os.path.isfile(self.live_css):
+            write_skin(self.live_css, DEFAULT_SKINS[0], int(time.time()))
         argv = [
             SQUIZ,
             "-f", FACE_BIN,
             "-b", COUNTDOWN_BP,
             "-l", COUNTDOWN,
+            "-s", self.live_css,
             "--", "--blueprint", COUNTDOWN_BP,
         ]
         term(f"$ {' '.join(argv)}")
         log = open(self.log_path, "ab")
+        # Own session: XFCE force-quit on a hung demo window cannot eat
+        # the launcher (or whatever else is in our process group).
         self.p = subprocess.Popen(
             argv,
             stdout=log,
             stderr=subprocess.STDOUT,
             env={**os.environ, "FACADE_HOME": FACADE_HOME},
+            start_new_session=True,
         )
         term(f"  countdown is up (its own squiz, wire in {self.log_path})")
         term("  Start / Stop / Reset / Toggle View are yours — this guide will not click.")
@@ -109,11 +200,17 @@ class Countdown:
     def stop(self):
         if self.p is None or self.p.poll() is not None:
             return
-        self.p.terminate()
+        try:
+            os.killpg(self.p.pid, signal.SIGTERM)
+        except (ProcessLookupError, PermissionError):
+            self.p.terminate()
         try:
             self.p.wait(timeout=3)
         except subprocess.TimeoutExpired:
-            self.p.kill()
+            try:
+                os.killpg(self.p.pid, signal.SIGKILL)
+            except (ProcessLookupError, PermissionError):
+                self.p.kill()
             self.p.wait(timeout=3)
         term("  countdown stopped")
 
@@ -124,7 +221,9 @@ class Countdown:
 
 class Ctx:
     def __init__(self):
-        self.countdown = Countdown()
+        self.live_css = os.path.join(FACADE_HOME, "live.css")
+        self.skins = SkinFlicker(self.live_css)
+        self.countdown = Countdown(self.live_css)
 
 
 def beat_intro(ctx):
@@ -176,6 +275,17 @@ def beat_strings(ctx):
     term("  @start(\"Start\")  →  @start(\"Iniciar\")  —  no code change.")
 
 
+def beat_skin(ctx):
+    ctx.countdown.ensure()
+    term("")
+    term("Same tree, four skins. Structure is the contract; colour is the face.")
+    term("The broker watches the stylesheet mtime and pushes CMD_CONFIG.")
+    term("veneer swaps its GtkCssProvider live. flint would ignore this file —")
+    term("skin is face policy, not structure.")
+    term("")
+    ctx.skins.start()
+
+
 def beat_close(ctx):
     term("")
     term("    X11/VNC ship pixels. Facade ships structure.")
@@ -183,6 +293,7 @@ def beat_close(ctx):
     term("")
     term("    You already did the hands-on part:")
     term("      Start / Stop / Reset / Toggle View — same file, no rebuild.")
+    term("      Skin flick — same tree, live recolor, last skin stays.")
     term("")
     term("    Quit when ready. Countdown stays until then.")
 
@@ -203,6 +314,9 @@ BEATS = [
     ("Strings are data",
      "The @keys you just read are translation slots. Labels change; code doesn't.",
      beat_strings),
+    ("Skin is face policy",
+     "Four skins, one tree. Next stops the flick — the window keeps the last one.",
+     beat_skin),
     ("Phase A: no daemon",
      "Structure in, structure out. Quit when you have seen enough.",
      beat_close),
@@ -231,6 +345,9 @@ class Tour:
         self.bind.send_var_string("narration", narration)
 
     def run_scene(self, i):
+        # Entering a new beat ends the previous one. For the skin beat
+        # that means: stop cycling, leave the last CSS on the window.
+        self.ctx.skins.stop()
         title, narration, detail = BEATS[i]
         self.say(f"Scene {i + 1}/{len(BEATS)} · {title}", narration)
         term("")
@@ -274,10 +391,12 @@ class Tour:
         term("Click Next in the tour window.")
         try:
             while self.running:
+                self.ctx.skins.tick()
                 self.bind.poll(200)
         except KeyboardInterrupt:
             pass
         finally:
+            self.ctx.skins.stop()
             self.ctx.countdown.stop()
             self.bind.disconnect()
         return 0
