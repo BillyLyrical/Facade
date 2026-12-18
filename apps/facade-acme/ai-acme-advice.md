@@ -29,7 +29,7 @@ First line out: `{"ok":true,"cmd":"ready","registered":true|false}`.
 | `signals` | optional `clear` | drain ring `{t,type,name,surface,payload}` |
 | `wait` | optional `ms` (def 100) | pumps bind; **use this after load** |
 | `wait` + `until":"surface"` | — | blocks until face `OK_SURFACE` (or ms) |
-| `screenshot` | `path` | optional `surface` — **see Broken** |
+| `screenshot` | — | optional `path`, `surface`, `all`, `timeout_ms` — returns `png_b64` (toolkit surface) |
 | `surfaces` | — | live surface ids |
 | `quit` | — | graceful; also on stdin EOF |
 

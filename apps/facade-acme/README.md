@@ -17,7 +17,7 @@ make -C apps/facade-acme install
 | `load` / `reload` | register or reload blueprint (`bp` or `path`) |
 | `set` / `get` | push / read vars |
 | `state`, `signals`, `surfaces` | inspect |
-| `wait`, `screenshot`, `quit` | pump, PNG, exit |
+| `wait`, `screenshot`, `quit` | pump, inline PNG (`png_b64`), exit |
 
 Product scope: [`facade/doc/facade_acme.md`](../../facade/doc/facade_acme.md)
 Agent advice: [`ai-acme-advice.md`](ai-acme-advice.md)
