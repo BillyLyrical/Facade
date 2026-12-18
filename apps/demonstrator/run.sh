@@ -1,9 +1,11 @@
 #!/bin/sh
-# run.sh — Demonstrator sandbox: facaded + faces + the tour guide
+# run.sh — Demonstrator Phase A: dual squiz, no daemon
 #
-# The tour window appears on your DISPLAY. Click Next to advance scenes;
-# the JSON traffic is echoed to this terminal. Everything runs from the
-# code tree — no install, sandbox FACADE_HOME under test/demonstrator/tmp.
+# Two windows on your DISPLAY:
+#   1. narrator (demonstrator.face + demonstrator.py as squiz logic)
+#   2. countdown (started by the guide on the hands-on beats)
+# Click Next to advance; JSON wire show prints to this terminal.
+# Everything runs from the code tree — no install, no facaded, no DB.
 #
 # Usage:
 #   apps/demonstrator/run.sh                # veneer face (default)
@@ -12,14 +14,14 @@
 # Requires: system deps + sibling nng (see INSTALL).
 
 set -e
-REPO="$(cd "$(dirname "$0")/.." && pwd)"
+REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$REPO"
 
 FACE_TYPE=veneer
 while [ $# -gt 0 ]; do
 	case "$1" in
 		--face)     FACE_TYPE="${2:-veneer}"; shift 2 ;;
-		-h|--help)  sed -n '2,15p' "$0"; exit 0 ;;
+		-h|--help)  sed -n '2,14p' "$0"; exit 0 ;;
 		*) echo "unknown option: $1" >&2; exit 1 ;;
 	esac
 done
@@ -27,61 +29,51 @@ done
 [ -n "$DISPLAY" ] || { echo "ERROR: DISPLAY is not set — the tour shows real windows" >&2; exit 1; }
 
 export LD_LIBRARY_PATH="$REPO/facade/lib:${LD_LIBRARY_PATH:-}"
-FACED="$REPO/facade/src/broker/facaded"
+export FACADE_HOME="$REPO/test/demonstrator/tmp"
+LOGD="$REPO/test/demonstrator/log"
+
 case "$FACE_TYPE" in
 	veneer) FACE_BIN="$REPO/faces/veneer/veneer" ;;
 	flint)  FACE_BIN="$REPO/faces/flint/flint" ;;
 	*) echo "unknown face: $FACE_TYPE (use veneer|flint)" >&2; exit 1 ;;
 esac
-CTL="$REPO/faces/facade-ctl/facade-ctl"
 
-for b in "$FACED" "$FACE_BIN" "$CTL"; do
-	[ -x "$b" ] || { echo "ERROR: missing binary: $b (run make first)" >&2; exit 1; }
+# Stale binaries die at runtime; make is incremental and cheap.
+need() { make -C "$REPO/$1" >/dev/null; }
+need facade/src/com
+need facade/src/bind
+need facade/src/face
+need facade/src/squiz
+need faces/veneer
+need apps/countdown
+[ "$FACE_TYPE" = flint ] && need faces/flint
+need bindings/python
+
+SQUIZ="$REPO/facade/src/squiz/squiz"
+GUIDE="$REPO/apps/demonstrator/demonstrator.py"
+COUNTDOWN="$REPO/apps/countdown/countdown"
+for b in "$SQUIZ" "$FACE_BIN" "$COUNTDOWN"; do
+	[ -x "$b" ] || { echo "ERROR: missing binary: $b" >&2; exit 1; }
 done
+[ -x "$GUIDE" ] || { echo "ERROR: $GUIDE is not executable (chmod +x)" >&2; exit 1; }
 ls "$REPO"/bindings/python/_facade_bind*.so >/dev/null 2>&1 || \
 	{ echo "ERROR: python binding not built (make -C bindings/python)" >&2; exit 1; }
 
-WORK="$REPO/test/demonstrator/tmp"
-LOGD="$REPO/test/demonstrator/log"
-rm -rf "$WORK" "$LOGD"
-mkdir -p "$WORK" "$LOGD"
+rm -rf "$FACADE_HOME" "$LOGD"
+mkdir -p "$FACADE_HOME/apps/countdown" "$FACADE_HOME/log" "$LOGD"
+# countdown reads blueprints from $FACADE_HOME/apps/countdown/
+cp "$REPO/apps/countdown/countdown.face" "$REPO/apps/countdown/countdown2.face" \
+	"$FACADE_HOME/apps/countdown/"
 
-DB="$WORK/faces.db"
-sqlite3 "$DB" <<SQL
-CREATE TABLE faces (
-  id TEXT PRIMARY KEY, path TEXT NOT NULL, name TEXT,
-  capabilities_widget BLOB, capabilities_props BLOB,
-  is_default INTEGER DEFAULT 0,
-  created_at TEXT DEFAULT (datetime('now'))
-);
-INSERT INTO faces (id, path, name, is_default)
-  VALUES ('$FACE_TYPE', '$FACE_BIN', '$FACE_TYPE', 1);
-INSERT INTO faces (id, path, name, is_default)
-  VALUES ('facade-ctl', '$CTL', 'facade-ctl', 0);
-SQL
-
-cat > "$WORK/config" <<EOF
-[broker]
-listen = unix://$WORK/bind.sock
-face_listen = unix://$WORK/face.sock
-db_path = $DB
-close_grace_ms = 1000
-prompt_grace_ms = 3000
-face_kill_ms = 1500
-[face]
-default = $FACE_TYPE
-EOF
-
-echo "=== Facade tour ==="
-echo "  face:    $FACE_TYPE"
-echo "  workdir: $WORK"
+echo "=== Facade tour (Phase A: dual squiz) ==="
+echo "  face:     $FACE_TYPE"
+echo "  home:     $FACADE_HOME"
+echo "  narrator: $GUIDE"
 echo ""
 
-FACADE_HOME="$WORK" "$FACED" --config "$WORK/config" \
-	>"$LOGD/facaded.log" 2>&1 &
-FACED_PID=$!
-trap 'kill $FACED_PID 2>/dev/null || true; wait $FACED_PID 2>/dev/null || true' EXIT
-sleep 0.5
-kill -0 "$FACED_PID" 2>/dev/null || { echo "ERROR: facaded failed (see $LOGD/facaded.log)" >&2; exit 1; }
-
-FACADE_HOME="$WORK" python3 "$REPO/apps/demonstrator/demonstrator.py"
+# squiz #1 — narrator. It sets FACADE_BROKER_URI for the guide and
+# renders demonstrator.face. The guide may spawn squiz #2 (countdown).
+exec "$SQUIZ" \
+	-f "$FACE_BIN" \
+	-b "$REPO/apps/demonstrator/demonstrator.face" \
+	-l "$GUIDE"

@@ -2,16 +2,16 @@
 """Facade demonstrator — a tour guide that demonstrates Facade.
 
 The narrator window is a real bind session. Clicking Next advances a
-scene: the window narrates the pitch while the user drives the apps
-on screen. The demonstrator never drives an app's UI itself — it only
-starts processes and narrates. JSON traffic is echoed to the terminal.
+beat: the window carries the pitch, the terminal carries the wire show
+and page detail. The demonstrator never drives an app's UI — it only
+starts processes and narrates. The human clicks.
 
-Run via apps/demonstrator/run.sh (sandbox facaded + faces DB), or
-directly against a live facaded with FACADE_HOME set.
+Phase A (this slice): dual squiz, no daemon. The guide is the logic of
+squiz #1 (narrator). Countdown is an independent squiz #2 the guide
+may start/stop. There is no path from the guide to countdown's seat —
+design rule #1 is structural.
 
-NOTE: the scene list below is first-draft scaffolding (acme/ctl
-agent scenes) — to be rewritten to the countdown + visage + CSS
-run-of-show in plan.md.
+Run via apps/demonstrator/run.sh.
 """
 
 import json
@@ -30,11 +30,13 @@ def env(name, default):
     return os.environ.get(name, default)
 
 
-HOME = env("FACADE_HOME", os.path.join(REPO, "test", "tour", "tmp"))
-BIND_URI = env("FACADE_BIND_URI", f"unix://{HOME}/bind.sock")
-FACE_URI = env("FACADE_FACE_URI", f"unix://{HOME}/face.sock")
-ACME = env("FACADE_ACME", os.path.join(REPO, "apps", "facade-acme", "facade-acme"))
-CTL = env("FACADE_CTL", os.path.join(REPO, "faces", "facade-ctl", "facade-ctl"))
+FACADE_HOME = env("FACADE_HOME", os.path.join(REPO, "test", "demonstrator", "tmp"))
+FACE_BIN = env("DEMO_FACE", os.path.join(REPO, "faces", "veneer", "veneer"))
+SQUIZ = env("DEMO_SQUIZ", os.path.join(REPO, "facade", "src", "squiz", "squiz"))
+COUNTDOWN = env("DEMO_COUNTDOWN", os.path.join(REPO, "apps", "countdown", "countdown"))
+COUNTDOWN_BP = env(
+    "DEMO_COUNTDOWN_BP", os.path.join(REPO, "apps", "countdown", "countdown.face")
+)
 TOUR_FACE = os.path.join(os.path.dirname(__file__), "demonstrator.face")
 
 
@@ -48,164 +50,162 @@ def show_json(prefix, obj):
     term(f"  {prefix} {json.dumps(obj, separators=(',', ':'))}")
 
 
-# ── tool adapters: one JSON object per line, one reply per line ──
+# ── pure: blueprint walk ─────────────────────────────────────────
 
-def ctl_lines(lines, timeout=20):
-    """One-shot facade-ctl: send JSON lines, echo every reply, return them."""
-    argv = [CTL, "--facaded-socket", FACE_URI]
-    term(f"$ {' '.join(os.path.basename(a) for a in argv)}")
-    for ln in lines:
-        show_json("→", ln)
-    p = subprocess.run(argv, input="".join(json.dumps(ln) + "\n" for ln in lines),
-                       capture_output=True, text=True, timeout=timeout,
-                       env={**os.environ, "FACADE_HOME": HOME})
-    replies = []
-    for out in p.stdout.splitlines():
-        try:
-            replies.append(json.loads(out))
-        except ValueError:
-            term(f"  | {out}")
-    for rep in replies:
-        show_json("←", rep)
-    return replies
+def walk_blueprint(text):
+    """Split a .face body into the four things a reader should notice.
+
+    Returns (tree, var, onclick, key) lists of stripped lines.
+    """
+    tree, var, onclick, key = [], [], [], []
+    for raw in text.splitlines():
+        s = raw.strip()
+        if not s:
+            continue
+        if s.endswith("[") or s in ("]", "][]"):
+            tree.append(s)
+        elif s.startswith("Var[") or "Var[" in s:
+            var.append(s)
+        elif s.startswith("onclick(") or "onclick(" in s:
+            onclick.append(s)
+        elif s.startswith("@"):
+            key.append(s)
+        else:
+            tree.append(s)
+    return tree, var, onclick, key
 
 
-class Acme:
-    """Long-lived facade-acme child: the app seat for the demo UI."""
+# ── process adapter: countdown lives in its own squiz ────────────
 
-    def __init__(self, name="tour-demo"):
-        argv = [ACME, "--facaded-socket", BIND_URI, "--name", name]
-        term(f"$ {' '.join(os.path.basename(a) for a in argv)}")
+class Countdown:
+    """Star app under a second squiz. Start/stop only — never its UI."""
+
+    def __init__(self):
+        self.p = None
+        self.log_path = os.path.join(FACADE_HOME, "log", "squiz-countdown.log")
+
+    def ensure(self):
+        if self.p is not None and self.p.poll() is None:
+            return
+        os.makedirs(os.path.dirname(self.log_path), exist_ok=True)
+        argv = [
+            SQUIZ,
+            "-f", FACE_BIN,
+            "-b", COUNTDOWN_BP,
+            "-l", COUNTDOWN,
+            "--", "--blueprint", COUNTDOWN_BP,
+        ]
+        term(f"$ {' '.join(argv)}")
+        log = open(self.log_path, "ab")
         self.p = subprocess.Popen(
-            argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-            text=True, bufsize=1, env={**os.environ, "FACADE_HOME": HOME})
-        self.ready = self._read()
+            argv,
+            stdout=log,
+            stderr=subprocess.STDOUT,
+            env={**os.environ, "FACADE_HOME": FACADE_HOME},
+        )
+        term(f"  countdown is up (its own squiz, wire in {self.log_path})")
+        term("  Start / Stop / Reset / Toggle View are yours — this guide will not click.")
 
-    def _read(self):
-        line = self.p.stdout.readline()
+    def stop(self):
+        if self.p is None or self.p.poll() is not None:
+            return
+        self.p.terminate()
         try:
-            rep = json.loads(line)
-        except ValueError:
-            rep = {"ok": False, "err": line.strip()}
-        show_json("←", rep)
-        return rep
-
-    def send(self, cmd):
-        show_json("→", cmd)
-        self.p.stdin.write(json.dumps(cmd) + "\n")
-        self.p.stdin.flush()
-        return self._read()
-
-    def close(self):
-        if self.p.poll() is None:
-            try:
-                self.send({"cmd": "quit"})
-            except OSError:
-                pass
-            self.p.wait(timeout=5)
+            self.p.wait(timeout=3)
+        except subprocess.TimeoutExpired:
+            self.p.kill()
+            self.p.wait(timeout=3)
+        term("  countdown stopped")
 
 
-# ── scenes ──────────────────────────────────────────────────────
-# Each scene: (title, narration shown in window, detail fn).
-# detail fn prints the wire show and runs the scene's actions.
+# ── beats (Phase A: 1–5) ─────────────────────────────────────────
+# Each beat: (title, window narration, terminal detail).
+# Detail may spawn processes and print; it never touches another seat.
 
 class Ctx:
-    def __init__(self, bind):
-        self.bind = bind
-        self.acme = None
-        self.session_ids_before = set()
+    def __init__(self):
+        self.countdown = Countdown()
 
 
-def scene_structure(ctx):
-    src = open(TOUR_FACE).read()
-    term("This window is this text file:")
+def beat_intro(ctx):
+    term("X11 and VNC ship pixels. Facade ships structure.")
+    term("")
+    term("  structure is a file → agents author it → it outlives the skin")
+    term("  → it crosses machines → agents drive seats, not pixels.")
+    term("")
+    term("This window is that idea eating its own cooking.")
+
+
+def beat_read_blueprint(ctx):
+    with open(COUNTDOWN_BP) as f:
+        src = f.read()
+    term("The countdown UI is this text file:")
     term("")
     for line in src.rstrip().splitlines():
         term(f"    {line}")
     term("")
+    tree, var, onclick, key = walk_blueprint(src)
+    term("Four things in there:")
+    term("")
+    term(f"  tree     {tree[0] if tree else '(none)'}")
+    term(f"  var      {var[0] if var else '(none)'}")
+    term(f"  onclick  {onclick[0] if onclick else '(none)'}")
+    term(f"  @keys    {key[0] if key else '(none)'}")
+    term("")
     term("No GUI builder. No layout code. A parser and a renderer.")
 
 
-def scene_session(ctx):
-    reps = ctl_lines([{"cmd": "sessions"}])
-    for rep in reps:
-        for s in rep.get("sessions", []):
-            ctx.session_ids_before.add(s.get("id"))
-    term("The broker turned that file into a live session — seat, state, face.")
+def beat_drive(ctx):
+    ctx.countdown.ensure()
+    term("")
+    term("That window is the same file you just read.")
+    term("Click Start, Stop, Reset — we are not touching it.")
 
 
-def scene_author(ctx):
-    term("An agent is about to author a window over stdin JSON.")
-    ctx.acme = Acme()
-    bp = os.path.join(os.path.dirname(__file__), "demo_a.face")
-    ctx.acme.send({"cmd": "load", "path": bp})
-    ctx.acme.send({"cmd": "wait", "ms": 8000, "until": "surface"})
-    ctx.acme.send({"cmd": "set", "var": "msg", "value": "hello from an agent"})
-    term("The agent set a var; the label updated. No rebuild, no GUI code.")
+def beat_toggle(ctx):
+    ctx.countdown.ensure()
+    term("")
+    term("Click Toggle View: one window becomes two.")
+    term("The count never stops. The app declared a new shape — it did not rebuild a UI.")
 
 
-def scene_swap(ctx):
-    term("Same session — different blueprint.")
-    bp = os.path.join(os.path.dirname(__file__), "demo_b.face")
-    ctx.acme.send({"cmd": "reload", "path": bp})
-    ctx.acme.send({"cmd": "wait", "ms": 8000, "until": "surface"})
-    ctx.acme.send({"cmd": "set", "var": "msg", "value": "the UI changed"})
-    term("The app logic kept running. Only the declared UI changed.")
+def beat_strings(ctx):
+    term("That Translate[@key] block you just read is the i18n preview.")
+    term("Labels are data. The tree stays. A language pack is another file.")
+    term("")
+    term("  @start(\"Start\")  →  @start(\"Iniciar\")  —  no code change.")
 
 
-def scene_drive(ctx):
-    term("Finding the agent's session, then taking its seat...")
-    reps = ctl_lines([{"cmd": "sessions"}])
-    sid = None
-    for rep in reps:
-        for s in rep.get("sessions", []):
-            if s.get("id") not in ctx.session_ids_before:
-                sid = s.get("id")
-    if sid is None:
-        term("  (no new session found — skipping the drive)")
-        return
-    term(f"Taking session {sid} — the demo window hides while the agent holds the seat.")
-    ctl_lines([
-        {"cmd": "take", "session": sid},
-        {"cmd": "tree"},
-        {"cmd": "set", "var": "msg", "value": "driven by facade-ctl"},
-        {"cmd": "signal", "name": "poke"},
-        {"cmd": "wait", "ms": 300},
-        {"cmd": "release"},
-    ])
-    term("Released: the previous face came back with the state the agent left behind.")
-
-
-def scene_close(ctx):
+def beat_close(ctx):
     term("")
     term("    X11/VNC ship pixels. Facade ships structure.")
-    term("    acme authors apps; ctl drives them — by name, not by coordinates.")
+    term("    Phase A proved it with no daemon: two one-shot squiz processes.")
     term("")
-    term("    Your turn (same sandbox is still running):")
-    term(f"      {ACME} --facaded-socket {BIND_URI}")
-    term(f"      {CTL} --facaded-socket {FACE_URI} sessions")
+    term("    You already did the hands-on part:")
+    term("      Start / Stop / Reset / Toggle View — same file, no rebuild.")
     term("")
+    term("    Quit when ready. Countdown stays until then.")
 
 
-SCENES = [
-    ("Structure is data",
-     "This window is a text file. No GUI builder, no layout code.",
-     scene_structure),
-    ("That file became a session",
-     "The broker gave it a seat, a state machine, and a face.",
-     scene_session),
-    ("An agent authored that window",
-     "facade-acme loaded a blueprint over JSON lines. Click Next.",
-     scene_author),
-    ("Same session, new UI",
-     "The agent reloaded a different blueprint. Nothing rebuilt.",
-     scene_swap),
-    ("An agent drove the UI",
-     "facade-ctl took the seat, set vars, fired a signal, released.",
-     scene_drive),
-    ("Structure in, structure out",
-     "Agents welcome. Quit when you have seen enough.",
-     scene_close),
+BEATS = [
+    ("Pixels vs structure",
+     "X11 ships pixels. Facade ships structure. Next walks the claim.",
+     beat_intro),
+    ("The UI is a file",
+     "countdown.face is the whole UI. The terminal has the text.",
+     beat_read_blueprint),
+    ("Drive it — your hands",
+     "Start / Stop / Reset are yours. We only started the process.",
+     beat_drive),
+    ("One file, two windows",
+     "Toggle View swaps 1↔2 while it counts. The app declared a new shape.",
+     beat_toggle),
+    ("Strings are data",
+     "The @keys you just read are translation slots. Labels change; code doesn't.",
+     beat_strings),
+    ("Phase A: no daemon",
+     "Structure in, structure out. Quit when you have seen enough.",
+     beat_close),
 ]
 
 
@@ -213,8 +213,13 @@ SCENES = [
 
 class Tour:
     def __init__(self):
-        self.bind = Bind(BIND_URI)
-        self.ctx = Ctx(self.bind)
+        uri = os.environ.get("FACADE_BROKER_URI") or os.environ.get("FACADE_BIND_URI")
+        if not uri:
+            term("ERROR: FACADE_BROKER_URI is not set (run via apps/demonstrator/run.sh)")
+            raise SystemExit(1)
+        self.uri = uri
+        self.bind = Bind(uri)
+        self.ctx = Ctx()
         self.scene = 0
         self.busy = False
         self.running = True
@@ -226,10 +231,10 @@ class Tour:
         self.bind.send_var_string("narration", narration)
 
     def run_scene(self, i):
-        title, narration, detail = SCENES[i]
-        self.say(f"Scene {i + 1}/{len(SCENES)} · {title}", narration)
+        title, narration, detail = BEATS[i]
+        self.say(f"Scene {i + 1}/{len(BEATS)} · {title}", narration)
         term("")
-        term(f"── Scene {i + 1}/{len(SCENES)} · {title} ──")
+        term(f"── Scene {i + 1}/{len(BEATS)} · {title} ──")
         detail(self.ctx)
         term("")
 
@@ -238,42 +243,42 @@ class Tour:
             return
         self.busy = True
         try:
-            if self.scene < len(SCENES):
+            if self.scene < len(BEATS):
                 self.run_scene(self.scene)
                 self.scene += 1
-            if self.scene >= len(SCENES):
+            if self.scene >= len(BEATS):
                 self.say("The End", "That is the whole story. Quit when ready.")
             else:
-                self.say(f"Scene {self.scene + 1}/{len(SCENES)} next",
+                self.say(f"Scene {self.scene + 1}/{len(BEATS)} next",
                          "Click Next for the next scene.")
         finally:
             self.busy = False
 
     def on_quit(self, surface_id, name, val):
-        # Flag only: exceptions raised inside the C-extension callback
-        # get swallowed by the trampoline. The main loop sees the flag.
+        # Flag only: exceptions inside the C-extension callback get
+        # swallowed by the trampoline. The main loop sees the flag.
         self.running = False
 
     def main(self):
-        self.bind.hello("tour")
+        self.bind.hello("demonstrator")
         self.bind.register(open(TOUR_FACE).read())
         for _ in range(50):
             self.bind.poll(200)
             if self.bind.surface_id:
                 break
         if not self.bind.surface_id:
-            term("ERROR: no surface — is facaded running? (see apps/demonstrator/run.sh)")
+            term("ERROR: no surface — see apps/demonstrator/run.sh")
             return 1
         self.say("Welcome", "Click Next to start the tour.")
-        term("Facade tour — click Next in the tour window.")
+        term(f"Facade tour — bound to {self.uri}")
+        term("Click Next in the tour window.")
         try:
             while self.running:
                 self.bind.poll(200)
         except KeyboardInterrupt:
             pass
         finally:
-            if self.ctx.acme:
-                self.ctx.acme.close()
+            self.ctx.countdown.stop()
             self.bind.disconnect()
         return 0
 

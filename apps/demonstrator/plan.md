@@ -79,15 +79,24 @@ on screen is either us showing structure or their own hands proving it.
 
 ## Current state
 
-- Guide framework works and is smoke-tested end-to-end (narrator +
-  Next/Quit, scene runner, acme/ctl process adapters, wire show).
-- Its scenes are from the first draft (acme authoring / ctl seat-taking)
-  — killed by design rule #1. Scenes will be rewritten to the
-  run-of-show above; adapters for squiz/visage/countdown replace the
-  acme/ctl ones as needed.
-- Sandbox harness (`run.sh`) currently wires veneer + facade-ctl and
-  launches the guide; needs the facaded faces DB + admin + dandy assets
-  upgrades listed under Open items.
+- **Phase A vertical landed** (this slice): `run.sh` starts one squiz
+  (narrator = `demonstrator.py` as logic); the guide spawns a second
+  squiz for countdown on the hands-on beats. Scenes 1–5 + close. No
+  facaded, no DB, no acme/ctl (those adapters are gone — design rule #1).
+- Phase B/C scenes, CSS skins, i18n packs, faces DB + admin + dandy
+  assets still open (below).
+- Harness will grow a facaded mode for Phase B: stop both squiz, start
+  sandbox facaded, reconnect the guide, restart countdown — "same file,
+  now a session".
+
+## Decided (this slice)
+
+| # | Decision |
+|---|----------|
+| Phase A narrator | **Dual squiz** — narrator and countdown are each their own one-shot squiz (private `mkdtemp` UDS). No facaded anywhere in Phase A. |
+| First slice | **Phase A vertical** — beats 1–5 + close, clickable end-to-end. |
+| Read-a-blueprint | **countdown only** (undecided #11). |
+| Design rule #1 | Structural: the guide owns its own bind seat and the countdown *process* only. No path to countdown's seat/wire. |
 
 ## Undecided extras (pick before/during build)
 
