@@ -508,6 +508,45 @@ static PyObject *FacadeBind_reopen_surface(FacadeBind *self, PyObject *args) {
  Py_RETURN_NONE;
 }
 
+static PyObject *FacadeBind_reload(FacadeBind *self, PyObject *args) {
+ const char *bp = NULL;
+ if (!PyArg_ParseTuple(args, "|s", &bp))
+  return NULL;
+ int rc = facade_bind_reload(self->bind, bp);
+ if (rc != 0) {
+  PyErr_Format(PyExc_RuntimeError, "reload failed: %s", facade_bind_error_string(rc));
+  return NULL;
+ }
+ Py_RETURN_NONE;
+}
+
+static PyObject *FacadeBind_cmd_set_language(FacadeBind *self, PyObject *args) {
+ const char *face = "";
+ const char *lang = "";
+ if (!PyArg_ParseTuple(args, "ss", &face, &lang))
+  return NULL;
+ int rc = facade_bind_cmd_set_language(self->bind, face, lang);
+ if (rc != 0) {
+  PyErr_Format(PyExc_RuntimeError, "cmd_set_language failed: %s",
+               facade_bind_error_string(rc));
+  return NULL;
+ }
+ Py_RETURN_NONE;
+}
+
+static PyObject *FacadeBind_cmd_import_i18n(FacadeBind *self, PyObject *args) {
+ const char *identity = "";
+ if (!PyArg_ParseTuple(args, "|s", &identity))
+  return NULL;
+ int rc = facade_bind_cmd_import_i18n(self->bind, identity);
+ if (rc != 0) {
+  PyErr_Format(PyExc_RuntimeError, "cmd_import_i18n failed: %s",
+               facade_bind_error_string(rc));
+  return NULL;
+ }
+ Py_RETURN_NONE;
+}
+
 static PyObject *FacadeBind_close_surface(FacadeBind *self, PyObject *args) {
  uint16_t surface_id;
  if (!PyArg_ParseTuple(args, "H", &surface_id))
@@ -736,6 +775,9 @@ static PyMethodDef FacadeBind_methods[] = {
  {"on_surface_closed", (PyCFunction)FacadeBind_on_surface_closed, METH_VARARGS, "Register surface-closed callback (reason, remaining, text)"},
  {"on_surface_ready", (PyCFunction)FacadeBind_on_surface_ready, METH_VARARGS, "Register surface-ready callback (surface_id, reason)"},
  {"reopen_surface", (PyCFunction)FacadeBind_reopen_surface, METH_VARARGS, "Countermand close with Because text"},
+ {"reload", (PyCFunction)FacadeBind_reload, METH_VARARGS, "Reload blueprint (admin)"},
+ {"cmd_set_language", (PyCFunction)FacadeBind_cmd_set_language, METH_VARARGS, "CMD_SET_LANGUAGE (admin)"},
+ {"cmd_import_i18n", (PyCFunction)FacadeBind_cmd_import_i18n, METH_VARARGS, "CMD_IMPORT_I18N (admin)"},
  {"close_surface", (PyCFunction)FacadeBind_close_surface, METH_VARARGS, "Close a surface"},
  {"quit", (PyCFunction)FacadeBind_quit, METH_NOARGS, "Send QUIT"},
  {"capture_surface", (PyCFunction)FacadeBind_capture_surface, METH_VARARGS, "Request surface capture"},
