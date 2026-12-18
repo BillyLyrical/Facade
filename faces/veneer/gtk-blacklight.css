@@ -1,0 +1,204 @@
+/* Blacklight Dark Mode Theme for GTK3 (~4KB) */
+
+@define-color uv_void #05020a;
+@define-color uv_surface #0c0517;
+@define-color uv_panel #140926;
+@define-color uv_border #3d1c70;
+@define-color uv_violet #9d4edd;
+@define-color uv_bright #c77dff;
+@define-color uv_magenta #ff00e5;
+@define-color uv_cyan #00f5d4;
+@define-color uv_lime #ccff00;
+@define-color uv_text #ece4ff;
+@define-color uv_dim #8b72b3;
+
+* {
+    font-family: "DejaVu Sans", "Liberation Sans", sans-serif;
+    outline-color: @uv_bright;
+    outline-style: solid;
+    outline-width: 1px;
+    outline-offset: -1px;
+    text-shadow: none;
+    -gtk-icon-shadow: none;
+}
+
+window, .background {
+    background-color: @uv_void;
+    color: @uv_text;
+    background-image:
+        radial-gradient(ellipse at top, rgba(157, 78, 221, 0.14) 0%, transparent 60%),
+        linear-gradient(to bottom, #0a0414 0%, #05020a 100%);
+}
+
+headerbar, .titlebar {
+    color: @uv_text;
+    background-image: linear-gradient(
+        to bottom,
+        #1f0d3b 0%,
+        #110621 65%,
+        #090312 100%
+    );
+    border-top: 1px solid #572a9e;
+    border-bottom: 2px solid @uv_violet;
+    box-shadow:
+        inset 0 1px 0 rgba(199, 125, 255, 0.25),
+        0 2px 10px rgba(157, 78, 221, 0.35);
+    padding: 4px 8px;
+}
+
+headerbar .title {
+    font-weight: bold;
+    letter-spacing: 0.8px;
+    color: @uv_bright;
+    text-shadow: 0 0 8px rgba(199, 125, 255, 0.65);
+}
+
+button {
+    border-radius: 4px;
+    border: 1px solid @uv_border;
+    padding: 4px 12px;
+    color: @uv_text;
+    font-weight: 600;
+    background-image: linear-gradient(
+        to bottom,
+        #261245 0%,
+        #170a2b 55%,
+        #120721 100%
+    );
+    box-shadow:
+        inset 0 1px 0 rgba(199, 125, 255, 0.2),
+        0 1px 3px rgba(0, 0, 0, 0.7);
+}
+
+button:hover {
+    color: #ffffff;
+    border-color: @uv_bright;
+    background-image: linear-gradient(
+        to bottom,
+        #3b1b6b 0%,
+        #220e40 100%
+    );
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.18),
+        0 0 8px rgba(199, 125, 255, 0.55);
+}
+
+button:active, button:checked {
+    color: #05020a;
+    border-color: @uv_cyan;
+    background-image: linear-gradient(
+        to bottom,
+        #00f5d4 0%,
+        #00bfa6 100%
+    );
+    box-shadow: 0 0 10px rgba(0, 245, 212, 0.65);
+}
+
+button.suggested-action {
+    color: #ffffff;
+    border-color: @uv_magenta;
+    background-image: linear-gradient(
+        to bottom,
+        #ff33ea 0%,
+        #b800a6 60%,
+        #7a006e 100%
+    );
+    box-shadow:
+        inset 0 1px 0 rgba(255, 200, 250, 0.45),
+        0 0 8px rgba(255, 0, 229, 0.55);
+}
+
+entry, textview, textview text {
+    background-color: #080310;
+    color: @uv_cyan;
+    caret-color: @uv_magenta;
+    border: 1px solid @uv_border;
+    border-radius: 3px;
+    padding: 4px 6px;
+    box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.85);
+}
+
+entry:focus {
+    border-color: @uv_cyan;
+    box-shadow:
+        0 0 7px rgba(0, 245, 212, 0.5),
+        inset 0 1px 3px rgba(0, 0, 0, 0.85);
+}
+
+menubar, menu {
+    background-color: @uv_surface;
+    color: @uv_text;
+    border: 1px solid @uv_violet;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.9);
+}
+
+menuitem:hover {
+    background-image: linear-gradient(to right, @uv_violet, #5a189a);
+    color: #ffffff;
+}
+
+notebook > header {
+    background-color: #090412;
+    border-bottom: 1px solid @uv_violet;
+}
+
+notebook tab {
+    background-color: #110621;
+    color: @uv_dim;
+    border: 1px solid #2b134f;
+    border-radius: 3px 3px 0 0;
+    padding: 4px 10px;
+}
+
+notebook tab:checked {
+    background-image: linear-gradient(to bottom, #2e1454, #140926);
+    color: @uv_bright;
+    border-color: @uv_bright;
+    box-shadow: 0 -2px 8px rgba(199, 125, 255, 0.35);
+}
+
+scrollbar trough {
+    background-color: #07020d;
+    border: 1px solid #241042;
+}
+
+scrollbar slider {
+    min-width: 10px;
+    min-height: 10px;
+    border-radius: 4px;
+    border: 1px solid @uv_bright;
+    background-image: linear-gradient(
+        to bottom,
+        #c77dff 0%,
+        #7b2cbf 100%
+    );
+    box-shadow: 0 0 6px rgba(199, 125, 255, 0.45);
+}
+
+progressbar trough {
+    background-color: #090312;
+    border: 1px solid @uv_border;
+    border-radius: 4px;
+}
+
+progressbar progress {
+    border-radius: 3px;
+    background-image: linear-gradient(
+        to right,
+        @uv_magenta 0%,
+        @uv_violet 50%,
+        @uv_cyan 100%
+    );
+    box-shadow: 0 0 8px rgba(0, 245, 212, 0.55);
+}
+
+checkbutton check:checked, radiobutton radio:checked {
+    background-color: @uv_lime;
+    border-color: @uv_lime;
+    color: #05020a;
+}
+
+*:selected, selection {
+    background-color: @uv_magenta;
+    color: #ffffff;
+}
