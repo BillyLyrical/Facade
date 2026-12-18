@@ -537,8 +537,14 @@
     };
 
     function create_widget(type, props) {
-        if (Object.prototype.hasOwnProperty.call(creators, type))
-            return creators[type](props || {});
+        /* CodeQL js/unvalidated-dynamic-method-call: `type` is wire data.
+           hasOwnProperty is not enough — the lookup must also be a function
+           before we call it. Fallback stays the generic "mw-" + type div. */
+        if (Object.prototype.hasOwnProperty.call(creators, type)) {
+            var fn = creators[type];
+            if (typeof fn === "function")
+                return fn(props || {});
+        }
         var el = document.createElement("div");
         el.className = "mw-" + type;
         return el;
