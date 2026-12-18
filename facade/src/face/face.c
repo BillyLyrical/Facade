@@ -429,7 +429,32 @@ int facade_face_on_capture(facade_face_conn_t *f, face_capture_fn fn, void *ud) 
 	return 0;
 }
 
+/* CAPTURE_REQUEST arrives on the direct app channel (dispatch_app) and may
+ * also come via the broker channel; both land here. No callback → empty
+ * PNG reply so the requester learns "unsupported" instead of timing out. */
+void face_handle_capture_request(facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id) {
+	log_info("face: CAPTURE_REQUEST for s%u/%u", session_id, surface_id);
+	if (f->on_capture)
+		f->on_capture(session_id, surface_id, f->capture_ud);
+	else
+		facade_face_send_capture_image(f, session_id, surface_id, NULL, 0);
+}
+
 /* --- Send --- */
+
+/* Fan out one wire message to every connected app (send_lock held inside). */
+static int send_raw_to_apps(facade_face_conn_t *f, const uint8_t *msg, uint32_t msg_len) {
+	if (!f || !f->app_srv || f->app_count == 0) return FACADE_FACE_ERR_CONN;
+	pthread_mutex_lock(&f->send_lock);
+	int last_rc = FACADE_FACE_ERR_CONN;
+	for (int i = 0; i < f->app_count; i++) {
+		int rc = ipc_server_send(f->app_srv, f->app_handles[i], msg, msg_len);
+		log_debug("send_raw_to_apps[%d] handle=%d rc=%d", i, f->app_handles[i], rc);
+		if (rc == 0) last_rc = 0;
+	}
+	pthread_mutex_unlock(&f->send_lock);
+	return last_rc;
+}
 
 static int send_to_apps(facade_face_conn_t *f, uint8_t cmd,
                          uint16_t session_id, uint16_t surface_id,
@@ -454,17 +479,9 @@ static int send_to_apps(facade_face_conn_t *f, uint8_t cmd,
 	free(extra);
 	if (!msg) return FACADE_FACE_ERR_NOMEM;
 
-	pthread_mutex_lock(&f->send_lock);
-	int last_rc = FACADE_FACE_ERR_CONN;
 	log_info("send_to_apps cmd=0x%02x sid=%u name='%s' apps=%d",
 	         cmd, surface_id, name ? name : "?", f->app_count);
-	for (int i = 0; i < f->app_count; i++) {
-		int rc = ipc_server_send(f->app_srv, f->app_handles[i], msg, msg_len);
-		log_info("send_to_apps[%d] handle=%d rc=%d",
-		         i, f->app_handles[i], rc);
-		if (rc == 0) last_rc = 0;
-	}
-	pthread_mutex_unlock(&f->send_lock);
+	int last_rc = send_raw_to_apps(f, msg, msg_len);
 	free(msg);
 	return last_rc;
 }
@@ -518,7 +535,7 @@ int facade_face_send_signal_none(facade_face_conn_t *f, uint16_t session_id, uin
 
 int facade_face_send_capture_image(facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id,
                                    const uint8_t *png, uint32_t png_len) {
-	if (!f || !f->conn) return FACADE_FACE_ERR_CONN;
+	if (!f) return FACADE_FACE_ERR_CONN;
 
 	uint32_t extra_len = 4 + png_len;
 	uint8_t *extra = malloc(extra_len);
@@ -533,9 +550,8 @@ int facade_face_send_capture_image(facade_face_conn_t *f, uint16_t session_id, u
 	free(extra);
 	if (!msg) return FACADE_FACE_ERR_NOMEM;
 
-	pthread_mutex_lock(&f->send_lock);
-	int rc = ipc_client_send(f->conn, msg, msg_len);
-	pthread_mutex_unlock(&f->send_lock);
+	/* Reply on the direct app channel — bind_recv expects it there. */
+	int rc = send_raw_to_apps(f, msg, msg_len);
 	free(msg);
 	return rc == 0 ? 0 : FACADE_FACE_ERR_SEND;
 }

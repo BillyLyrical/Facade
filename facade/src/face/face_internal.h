@@ -165,6 +165,9 @@ void                face_bind_dispatch_var(facade_face_conn_t *f, uint32_t sessi
                                            const char *name, uint8_t val_type,
                                            const void *val, uint16_t val_len);
 
+/* Capture request dispatch (face.c) — app channel and broker channel */
+void face_handle_capture_request(facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id);
+
 /* Tree parser (face_tree.c) */
 int face_parse_tree(facade_face_conn_t *f, uint32_t session_id, uint32_t surface_id,
                     const uint8_t *data, uint32_t len);
