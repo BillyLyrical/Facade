@@ -43,7 +43,7 @@
 - [x] **FLTK face** `faces/flint` (veneer parity; system FLTK 1.4 / `../fltk` discovery).
 - [x] **dandy** smoked further (late-join tree, FACE_READY, app-channel poll, per-session tabs — `04c47e8`); **veneer** remains default.
 - [x] **rapture** and **cockpit** removed from main docs/build (were moved to `/home/clam/dev/Facade/faces/`; standalone git `4160ea5`). Main tree faces: veneer, flint, dandy, facade-ctl.
-- [ ] Swap veneer ↔ fltk **local** proven end-to-end (and dandy if green) — build/parity exist; not recorded as a gated run.
+- [x] Swap veneer ↔ fltk **local** proven end-to-end (and dandy if green) — **gated run recorded:** `test/face_swap/` 16/16 (veneer→flint→veneer→dandy→veneer via `CMD_SWITCH_FACE`; app session untouched; dandy HTTP 200 smoke).
 - [ ] Swap **over QUIC** (DoD).
 - [ ] Avoid multi-window demo UIs unless fltk supports them. — **in force**
 - **Done when:** swap veneer ↔ fltk (and dandy if green) on local and over QUIC. — **not yet**

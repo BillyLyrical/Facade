@@ -65,3 +65,5 @@ test/quic/certs/
 
 # Local QUIC test binary (built in-tree, not a source artifact)
 test/quic/admin_probe
+# Face-swap gate admin driver (built in-tree, not a source artifact)
+test/face_swap/switch_face
