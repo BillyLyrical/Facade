@@ -396,6 +396,13 @@ static GtkWidget *w_label(VeneerWidget *w, VeneerCtx *ctx) {
 	const char *text = veneer_get_str(w, PROP_TEXT, "");
 	GtkWidget *label = gtk_label_new(text);
 	gtk_label_set_xalign(GTK_LABEL(label), 0.0f);
+	/* wrap(true): word-boundary breaks. GTK only wraps when the label
+	 * is given a width — max_width_chars bounds it inside a Box. */
+	if (veneer_get_bool(w, PROP_WRAP, 0)) {
+		gtk_label_set_line_wrap(GTK_LABEL(label), TRUE);
+		gtk_label_set_line_wrap_mode(GTK_LABEL(label), PANGO_WRAP_WORD_CHAR);
+		gtk_label_set_max_width_chars(GTK_LABEL(label), 64);
+	}
 	apply_properties(w, label);
 	return label;
 }
@@ -517,23 +524,31 @@ static GtkWidget *w_textarea(VeneerWidget *w, VeneerCtx *ctx) {
 	GtkWidget *tv = gtk_text_view_new();
 	const char *text = veneer_get_str(w, PROP_TEXT, NULL);
 	const char *wrap = veneer_get_str(w, PROP_WRAP, NULL);
+	const char *hint = veneer_get_str(w, PROP_HINT, NULL);
 
 	if (text) {
 		GtkTextBuffer *buf = gtk_text_view_get_buffer(GTK_TEXT_VIEW(tv));
 		gtk_text_buffer_set_text(buf, text, -1);
 	}
 
-	if (wrap) {
-		if (strcmp(wrap, "word") == 0)
-			gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(tv), GTK_WRAP_WORD);
-		else if (strcmp(wrap, "char") == 0)
-			gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(tv), GTK_WRAP_CHAR);
-		else
-			gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(tv), GTK_WRAP_NONE);
+	/* Spec: wrap default true (word-boundary). Accept bool-ish too. */
+	if (!wrap || strcmp(wrap, "word") == 0 || strcmp(wrap, "true") == 0)
+		gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(tv), GTK_WRAP_WORD_CHAR);
+	else if (strcmp(wrap, "char") == 0)
+		gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(tv), GTK_WRAP_CHAR);
+	else
+		gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(tv), GTK_WRAP_NONE);
+
+	/* hint("readonly") — display-only chat / log pane. */
+	if (hint && strstr(hint, "readonly")) {
+		gtk_text_view_set_editable(GTK_TEXT_VIEW(tv), FALSE);
+		gtk_text_view_set_cursor_visible(GTK_TEXT_VIEW(tv), FALSE);
 	}
 
 	gtk_text_view_set_left_margin(GTK_TEXT_VIEW(tv), 4);
 	gtk_text_view_set_top_margin(GTK_TEXT_VIEW(tv), 4);
+	/* Give the scroller a chat-sized box so it doesn't collapse to 0. */
+	gtk_widget_set_size_request(sw, -1, 120);
 	gtk_container_add(GTK_CONTAINER(sw), tv);
 	apply_properties(w, sw);
 	return sw;
