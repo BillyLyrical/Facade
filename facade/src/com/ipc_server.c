@@ -274,8 +274,11 @@ int ipc_server_send(ipc_server_t *srv, int client_handle,
 	nng_pipe pipe = handle_map_find_pipe(srv, client_handle);
 	nng_mtx_unlock(srv->map_lock);
 
-	if (pipe.id == 0)
+	if (pipe.id == 0) {
+		log_warn("ipc_server_send: no pipe for handle=%d (len=%zu)",
+		         client_handle, len);
 		return -EINVAL;
+	}
 
 	return send_via_pipe(srv, pipe, data, len);
 }

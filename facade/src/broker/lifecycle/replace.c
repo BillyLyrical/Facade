@@ -153,9 +153,10 @@ void lifecycle_effects_finish_replace(facade_surface_t *surf)
 		                           (uint8_t)surf->id);
 		msg_append_str(&msg, f->face_uri);
 		msg_append_u8(&msg, reason);
-		msg_send(m->bind_srv, surf->session->app_handle, &msg);
-		log_info("REPLACE: OK_SURFACE surface %u uri='%s' reason=%s",
-		         surf->id, f->face_uri, reason_name(reason));
+		int rc = msg_send(m->bind_srv, surf->session->app_handle, &msg);
+		log_info("REPLACE: OK_SURFACE surface %u uri='%s' reason=%s app_handle=%d rc=%d",
+		         surf->id, f->face_uri, reason_name(reason),
+		         surf->session->app_handle, rc);
 	}
 
 	surf->replace_reason = REASON_NONE;
