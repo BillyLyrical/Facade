@@ -293,6 +293,17 @@ static void on_var(uint16_t session_id, uint16_t sid, uint32_t nid, int32_t pkey
 			gtk_window_set_title(GTK_WINDOW(w->gtk), str);
 		else if (GTK_IS_ENTRY(w->gtk))
 			gtk_entry_set_text(GTK_ENTRY(w->gtk), str);
+		else if (GTK_IS_SCROLLED_WINDOW(w->gtk)) {
+			/* TextArea: w->gtk is the scroller; text lives in the child. */
+			GtkWidget *child = gtk_bin_get_child(GTK_BIN(w->gtk));
+			if (child && GTK_IS_TEXT_VIEW(child)) {
+				GtkTextBuffer *buf =
+					gtk_text_view_get_buffer(GTK_TEXT_VIEW(child));
+				gtk_text_buffer_set_text(buf, str, -1);
+				log_debug("on_var: surface=%u node=%u textarea text='%s'",
+				          sid, nid, str);
+			}
+		}
 		else if (GTK_IS_STATUSBAR(w->gtk)) {
 			gtk_statusbar_pop(GTK_STATUSBAR(w->gtk),
 			                  gtk_statusbar_get_context_id(GTK_STATUSBAR(w->gtk), "default"));
