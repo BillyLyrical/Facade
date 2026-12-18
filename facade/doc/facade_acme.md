@@ -102,6 +102,47 @@ agent does not race the poll loop.
 (Exact widget/property names must match `spec/` — examples are
 illustrative.)
 
+## Look loop: acme + squiz + CSS (no admin)
+
+Use this when iterating a skin / stylesheet against a live window.
+acme is a **normal bind app** — never give it admin. CSS is **not**
+`CMD_SET_STYLE`; it arrives from the broker’s stylesheet resolve, and
+squiz feeds that from `-s <file>` with **mtime hot-reload**.
+
+```
+# 1. squiz hosts face + CSS. Dummy logic keeps the session up.
+squiz -f faces/veneer/veneer \
+      -b apps/hello/hello.face \
+      -s /path/to/live.css \
+      -l /bin/sleep -- 3600 &
+
+# 2. acme binds to squiz’s private socket (same wire as facaded).
+export FACADE_BROKER_URI=unix:///tmp/squiz-XXXXXX/bind.sock
+printf '%s\n' \
+  '{"cmd":"load","path":"apps/hello/hello.face"}' \
+  '{"cmd":"wait","ms":6000,"until":"surface"}' \
+  '{"cmd":"screenshot","path":"look.png","timeout_ms":5000}' \
+  | facade-acme --facaded-socket "$FACADE_BROKER_URI" --name look
+
+# 3. Tweak CSS, then push it. Copy + strictly increasing mtime
+#    (surface_style_watch compares whole-second st_mtime).
+cp faces/veneer/gtk-aqua.css /path/to/live.css
+python3 -c "import os,time; t=time.time()+1; os.utime('/path/to/live.css',(t,t))"
+# veneer log: "CSS stylesheet applied globally (N bytes)"
+```
+
+| Piece | How it works |
+|-------|----------------|
+| Broker | squiz’s `bind.sock` — same protocol facaded speaks |
+| Admin | **None.** HELLO stays non-admin. `CMD_SET_STYLE` is a different tool (groucho) |
+| CSS | `squiz -s file.css` → `op_resolve_stylesheet` (dialect from `.css`) → bundled on NEW_SURFACE |
+| Hot-reload | rewrite the file + bump mtime → `surface_style_watch` → `CMD_CONFIG` → veneer `on_config` |
+| Screenshot | Reliable on **facaded** (`test/screenshot/`). On **squiz** capture may `timeout` (PNG never returns) — treat as optional; the human sees the window regardless |
+
+Look-loop workspaces: `test/NAME/tmp/` for the live.css copy + shots.
+File of record for a skin stays under `faces/veneer/`; copy out to
+`live.css` to iterate.
+
 ## What acme is NOT
 
 - Not a replacement for studying **foreign** apps → `facade_ctl.md`
@@ -143,8 +184,10 @@ do not fork a private widget dialect.
 - [x] `load` a blueprint string → human sees windows on chosen Face
 - [x] `reload` a different bp → hot reload, same session
 - [x] `set` / `state` round-trip; `signals` records a human click
-- [ ] `screenshot` writes a PNG via existing capture  
-  (headless / capture path may still be incomplete — verify before closing)
+- [x] `screenshot` writes a PNG via existing capture  
+  (**facaded** path green — `test/screenshot/test_capture.sh` 4/4.
+   **squiz** path may reply `timeout` (see Look loop above); do not
+   hard-fail an agent loop on capture under squiz.)
 - [ ] Multi-window bp (two `Window[]`) works on flint and veneer  
   (flint multi-window still open elsewhere)
 - [x] No admin, no face auto-switch, no HTML path
