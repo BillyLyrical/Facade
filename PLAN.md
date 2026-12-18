@@ -22,7 +22,7 @@
 ## Phase 1 — Plan the demo — **partial**
 
 - [x] PLAN.md itself is the track outline; local golden path exists (`tools/demo.sh`, squiz + veneer + hello/countdown).
-- [ ] Audience / machines / network beat sheet as a one-page script (feeds Phase 7). — **partial:** peer topology + config + run steps in [`facade/doc/demo_peer.md`](facade/doc/demo_peer.md); full audience/machines sheet still open.
+- [ ] Audience / machines / network beat sheet as a one-page script (feeds Phase 7). — **open:** root `demo-plan.md` (presenter run-of-show) **deleted as stale**. Remaining scripts: peer one-pager [`facade/doc/demo_peer.md`](facade/doc/demo_peer.md); local self-guided tour [`apps/demonstrator/script.md`](apps/demonstrator/script.md). Rebuild the audience/beat sheet from those when Phase 7 needs it.
 - [ ] Golden path beats written for **remote**: install → facaded A → face on B → ctl `take`/`set`/`signal`/`release` → acme `load`/`reload` → swap face → hand back. — **partial:** LAN beats + non-claims in `demo_peer.md` (`test_net.sh`); acme not on peer path; two-host still deferred; swap-over-QUIC open (Phase 3).
 - [ ] “Better than X11/VNC” numbers (var/signal RTT, resize) — measure once in Phase 2.
 - [x] Demo UIs: **flint** (FLTK) + veneer + dandy smoke; single-window unless fltk multi-window lands.
@@ -59,7 +59,7 @@
   5. double TAKE → busy  
 - [x] `test/lifecycle` **20/20** last reconfirmed after broker/bind changes — **re-run at every gate**.
 - [x] facade-acme core success (`load` / `reload` / `set` / `state` / `signals`) — `facade/doc/facade_acme.md`.
-- [ ] acme `screenshot` PNG (if shown on stage); multi-window bp only if used.
+- [x] acme `screenshot` PNG — **facaded path green** (`test/screenshot/test_capture.sh` 4/4; inline `png_b64` + `all` + toolkit `on_capture`). **squiz path can reply `timeout`** (PNG never returns) — do not hard-fail an agent loop on capture under squiz; look loop doc covers this.
 - [x] **Var replay / blank text after FACE_SWAP** — **stopped-path proven; running take/release gap:** `test/face_vars/` was **65/65** at T5; re-run this cycle is **62/65**. Phases 1–3 still green (frozen non-default count across `take`/`release`, 1w + 2w `toggle` reload, `veneer`↔`flint` swaps; zero blank `on_var` texts). **Phase 4** (running countdown through live swaps) fails 3 asserts: after `take`+`start`+`release`, faces get **zero** `on_var` (broker logs `OK_SURFACE` to app; app never logs `bind: OK_SURFACE`). Same for the following flint/veneer running swaps. Not a blank-text bug — a **delivery** gap on the running take/release path.
 - [x] Niggles documented (multi-veneer `kill_deadline +20s`, USER_CLOSED → DEAD, TAKE window-down / batch-drive under one seat) — in `facade_ctl.md`.
 - [ ] **App journal (bind, opt-in)** — **not implemented** — full design (goals, app/face/broker placement, playback, advisor, community questions): **`facade/doc/todo/journal.md`**. Distinct from existing **debug logs** (documented in **`facade/doc/debug_logs.md`**). Demo subset:
@@ -92,13 +92,13 @@ Checklist (write findings; fix what blocks demo, file the rest):
 - [x] Short security notes + blockers fixed or explicitly accepted for demo. — **scaffold documented** in `network.md` (non-claims, deny-by-default table) + `demo_peer.md`; remaining product identity **accepted as committee-owned** (not demo blocker).
 - **Reference:** `facade/doc/network.md` (topology + auth scaffold + build plan N0–N7) · `facade/doc/demo_peer.md` (one-pager non-claims).
 
-## Phase 7 — Demo packaging — **open** (one-pager banked; script + pitch open)
+## Phase 7 — Demo packaging — **partial** (local tour + peer one-pager banked; remote script + pitch open)
 
-- [ ] One golden path script: install → facaded A → face B → ctl drive → acme load → swap → release. — **partial:** `test/quic/test_net.sh` is the LAN peer golden path (no install/acme/swap); full pipeline still open.
+- [ ] One golden path script: install → facaded A → face B → ctl drive → acme load → swap → release. — **partial:** `test/quic/test_net.sh` is the LAN peer golden path (no install/acme/swap); full pipeline still open. **Local sales tour** is `apps/demonstrator/run.sh` (script `apps/demonstrator/script.md`).
 - [ ] Extend `tools/demo.sh` **or** land planned `tools/demo_remote.sh` (not written). — **partial:** [`facade/doc/demo_peer.md`](facade/doc/demo_peer.md) is the peer one-pager; `demo.sh` still **local squiz only**; `deploy.sh` / `about.md` note the planned wrapper.
-- [ ] Agent-facing pitch (ctl + acme): one screen, commands, “why not xdotool.” (Building blocks: `faces/facade-ctl/ai-ctl-advice.md`, `apps/facade-acme/ai-acme-advice.md`.)
+- [ ] Agent-facing pitch (ctl + acme): one screen, commands, “why not xdotool.” (Building blocks: `faces/facade-ctl/ai-ctl-advice.md`, `apps/facade-acme/ai-acme-advice.md`, look-loop section in `facade/doc/facade_acme.md`.)
 - [ ] Final gate: lifecycle 20/20 + ctl suite + remote path on demo branch.
-- **Done when:** stranger can follow the doc on two machines. — **not yet** (one host green; two-host needs deploy target)
+- **Done when:** stranger can follow the doc on two machines. — **not yet** (one host green; local tour green; two-host needs deploy target)
 
 ---
 
@@ -136,17 +136,24 @@ Phases 5–6 can interleave; do not block remote on identity/bindings (identity 
 - [ ] Journal: `record` off by default; on → JSONL for acme session — **not implemented** (design `facade/doc/todo/journal.md`; current debug logs in `doc/debug_logs.md`)  
 - [x] Bindings / i18n / install / logging / identity decisions recorded (even if “document only”) — **identity + i18n + OnSurfaceReady done; logging regime documented (`debug_logs.md`); thread-safety decision **C** done (`concurrency.md`, W0–W4, `test/contracts`); **INSTALL SoT + docs split landed**; runtime log level / release profile open**  
 - [ ] Security notes reviewed; demo blockers fixed  
-- [ ] One-script golden path + short LLM pitch  
+- [ ] One-script golden path + short LLM pitch — **local tour (`apps/demonstrator/run.sh`) + peer one-pager banked; remote one-script + pitch open**  
 
 ### Already true (not demo-done, but banked)
 
+- **Local self-guided tour (`apps/demonstrator/`)** — script of record
+  `script.md`; human clicks Next (guide never drives the app); stage A squiz →
+  stage B facaded; skin flick 2 s/skin; i18n packs (`en/fr/ru/arr`, Pirate
+  “Dead Ahead”). Walk/debug: `DEMO_WALK=1` + toolkit captures. This is the
+  *sales* demo of Facade itself; the remote peer path above is the *wire* demo.
 - FLTK face **flint** in tree; rapture/cockpit out of main docs; dandy late-join/FACE_READY improvements.
 - facade-ctl + facade-acme + face attach API in tree; advice docs present.
-- lifecycle **20/20** (re-run at gate); **`tools/test.sh` 11/11** green after config-path fix (`b230443`).
-- i18n end-to-end + stylesheet hot-reload + Layer 4; `facade-identity` C CLI.
+- lifecycle **20/20** (re-run at gate); **`tools/test.sh` 12/12** green (incl. ctl via `test_ctl.py`).
+- i18n end-to-end + stylesheet hot-reload + Layer 4; `facade-identity` C CLI; python bind `reload` / `cmd_set_language` / `cmd_import_i18n`.
+- veneer Label `wrap` + TextArea wrap/`hint("readonly")` (spec widgets actually wired).
 - QUIC transport code **in facaded** (`HAVE_QUIC`); multi-host **spec + build plan + demo one-pager** in `facade/doc/network.md` + `facade/doc/demo_peer.md` (broker↔broker topology; auth scaffold + committee open questions). **N0–N7 plan gates green 2026-12-17** (LAN peer path; two-host deferred; SSH deferred to committee). Future transports / embedded HMI = **discussion only** in `network.md` (not scheduled).
 - Logging documented: **`facade/doc/debug_logs.md`**; journal design: **`facade/doc/todo/journal.md`** (neither replaces the other).
 - **Install/docs split:** `INSTALL` SoT · `facade/doc/todo/` move · app/face/binding README+plan pairs · root README pitch · `facade/doc/todo/window_positioning.md` (geometry policy for committee).
+- **acme look-loop workflow** documented (`facade/doc/facade_acme.md`); aqua skin mid-bisect in tree.
 
 ## Non-goals (this plan)
 
@@ -157,12 +164,25 @@ Phases 5–6 can interleave; do not block remote on identity/bindings (identity 
 - Future transports as built features (`bt://` / `usb://` / `ws://` / `vsock://` / `tcp://`) and in-car HMI — brainstorm in `network.md` only  
 - SSH as a shipped peer transport (committee N5; QUIC LAN is the proof)  
 
-## Possible future — LLM look loop (sketch, not scheduled)
+## LLM look loop — **partial** (workflow banked; bisect still a human+agent craft)
 
-Where the face's toolkit can capture its own window (veneer can today), an agent
-could **screenshot a live surface, judge the pixels, edit the look** — stylesheet
-file (broker already hot-reloads on mtime) or blueprint props via acme `reload` —
-then screenshot again. **Goal: LLMs check their own designs and iterate visually
-against a running app** instead of shipping blind. ctl stays out of it (headless
-seat); the loop is acme + a visible face. Worth one day: screenshot reliability
-gate, per-face capture capability bit, flint/dandy capture.
+Where the face’s toolkit can capture its own window (veneer can), an agent
+can **screenshot a surface, judge the pixels, edit the look**, then screenshot
+again. **This cycle made the loop real and documented it** in
+[`facade/doc/facade_acme.md`](facade/doc/facade_acme.md) (“Look loop: acme + squiz + CSS (no admin)”):
+
+- **acme ↔ squiz works with no admin** — acme is a normal bind app on squiz’s
+  private `bind.sock` (same wire as facaded). Never grant acme admin for skins.
+- **CSS is not `CMD_SET_STYLE`** in this loop. squiz `-s live.css` +
+  `op_resolve_stylesheet` (dialect from `.css`) + **mtime hot-reload**
+  (`surface_style_watch` → `CMD_CONFIG` → veneer `on_config`). Tweak file →
+  bump mtime → veneer log `CSS stylesheet applied globally (N bytes)`.
+- **Screenshot:** reliable on facaded; optional on squiz. Judge by the live
+  window + veneer log bytes when capture times out.
+- **Skin work landed:** `faces/veneer/gtk-aqua.css` bisected (invisible
+  gray-on-white ↔ drowned ocean → **mid aquatic pinstripes**). Walk capture
+  holds the skin-flick beat ~10 s and **keeps ticking** so skins cycle.
+
+Still open (worth a day, not demo-blocking): reliable capture on squiz,
+per-face capture capability bit, flint/dandy capture, automated skin regression
+(compare PNG to a golden). ctl stays out of the loop (headless seat).
