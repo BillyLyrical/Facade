@@ -65,6 +65,11 @@ static void dispatch_var(facade_bind_t *b, uint16_t surface_id,
 	const void *val = &payload[off];
 	uint16_t val_len = payload_len - off;
 
+	/* Keep the var cache current so FACE_SWAP replay includes
+	 * values the face pushed (e.g. facade-ctl set). */
+	bind_surface_t *vs = bind_surface_find(b, surface_id);
+	if (vs) bind_var_cache_update(vs, name, type, val);
+
 	for (int i = 0; i < b->var_count; i++) {
 		if (!b->vars[i].is_catchall && strcmp(b->vars[i].name, name) == 0) {
 			b->vars[i].fn(b, surface_id, name, type, val, val_len,

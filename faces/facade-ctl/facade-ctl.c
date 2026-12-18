@@ -1071,26 +1071,22 @@ int main(int argc, char **argv) {
 
 	char line[LINE_MAX];
 	while (g_running) {
-		struct pollfd fds[2];
+		struct pollfd fds[1];
 		fds[0].fd = STDIN_FILENO;
 		fds[0].events = POLLIN;
-		int nfds = 1;
-		if (g_face) {
-			fds[1].fd = facade_face_fd(g_face);
-			fds[1].events = POLLIN;
-			if (fds[1].fd >= 0) nfds = 2;
-		}
 
-		int pr = poll(fds, nfds, 200);
+		int pr = poll(fds, 1, 50);
 		if (pr < 0) {
 			if (errno == EINTR) continue;
 			break;
 		}
 
-		if (nfds == 2 && (fds[1].revents & (POLLIN | POLLHUP | POLLERR))) {
-			int frc = facade_face_poll(g_face, 0);
+		/* Always drain face events — facade_face_fd only returns f->conn,
+		 * so app_srv connects would never wake the poll above. */
+		if (g_face) {
+			int frc = facade_face_drain(g_face);
 			if (frc < 0) {
-				log_warn("face poll: disconnect");
+				log_warn("face drain: disconnect");
 				/* Keep seat flag — user must release or quit; broker
 				 * recovers via FACE_DISCONNECT if the socket drops. */
 				g_connected = 0;

@@ -4,6 +4,7 @@
 #   test.sh parse       parser tests only
 #   test.sh i18n        i18n tests only
 #   test.sh lifecycle   demo gate (20/20 V4 scenarios)
+#   test.sh ctl         facade-ctl 5-case attach suite + var replay
 #   test.sh c           installed-SDK pkg-config smoke test
 #   test.sh python      python bindings
 #   test.sh go          go bindings
@@ -69,6 +70,7 @@ case "${1:-all}" in
 		build_and_run "cache" test/cache
 		build_and_run "config" test/config
 		build_and_run "lifecycle" test/lifecycle
+		build_and_run "ctl" test/ctl
 		build_and_run "contracts" test/contracts
 		build_and_run "c" test/c
 		# python and go need specific runners
@@ -120,6 +122,9 @@ case "${1:-all}" in
 	lifecycle)
 		build_and_run "lifecycle" test/lifecycle
 		;;
+	ctl)
+		build_and_run "ctl" test/ctl
+		;;
 	contracts)
 		build_and_run "contracts" test/contracts
 		;;
@@ -157,7 +162,7 @@ case "${1:-all}" in
 		fi
 		;;
 	*)
-		echo "usage: test.sh [all|parse|i18n|store|blueprint|cache|config|lifecycle|c|python|go]"
+		echo "usage: test.sh [all|parse|i18n|store|blueprint|cache|config|lifecycle|ctl|contracts|c|python|go]"
 		exit 1
 		;;
 esac
