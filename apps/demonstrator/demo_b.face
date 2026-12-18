@@ -1,0 +1,22 @@
+App[
+    Window[
+        title("acme demo (v2)")
+        width(480)
+        height(220)
+        Box[
+            orientation("horizontal")
+            margin(24)
+            Box[
+                orientation("vertical")
+                Label[ text("same session") ]
+                Label[ text(Var[bind("msg") default("reloaded")]) ]
+            ]
+            VSpacer[]
+            Box[
+                orientation("vertical")
+                Button[ text("Poke") onclick("poke") ]
+                Button[ text("More") onclick("more") ]
+            ]
+        ]
+    ]
+]
