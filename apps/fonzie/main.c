@@ -314,9 +314,16 @@ static char *xdg_config_home(void) {
 }
 
 static void ensure_dir(const char *path) {
-	char cmd[600];
-	snprintf(cmd, sizeof(cmd), "mkdir -p '%s'", path);
-	system(cmd);
+	char tmp[600];
+	snprintf(tmp, sizeof(tmp), "%s", path);
+	for (char *p = tmp + 1; *p; p++) {
+		if (*p == '/') {
+			*p = '\0';
+			mkdir(tmp, 0755);
+			*p = '/';
+		}
+	}
+	mkdir(tmp, 0755);
 }
 
 #define CACHE_MAX_FONTS 1024
@@ -519,9 +526,19 @@ static void preview_parse_and_render(const char *label) {
 
 static void preview_clear_cache(void) {
 	char *dir = get_preview_dir();
-	char cmd[700];
-	snprintf(cmd, sizeof(cmd), "rm -f '%s'/*.png", dir);
-	system(cmd);
+	DIR *d = opendir(dir);
+	if (d) {
+		struct dirent *ent;
+		while ((ent = readdir(d)) != NULL) {
+			size_t n = strlen(ent->d_name);
+			if (n > 4 && strcmp(ent->d_name + n - 4, ".png") == 0) {
+				char f[700];
+				snprintf(f, sizeof(f), "%s/%s", dir, ent->d_name);
+				unlink(f);
+			}
+		}
+		closedir(d);
+	}
 	free(dir);
 }
 
