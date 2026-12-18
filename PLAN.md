@@ -156,3 +156,13 @@ Phases 5–6 can interleave; do not block remote on identity/bindings (identity 
 - Spec season / widget ID work (`facade/spec/` chair-owned)  
 - Future transports as built features (`bt://` / `usb://` / `ws://` / `vsock://` / `tcp://`) and in-car HMI — brainstorm in `network.md` only  
 - SSH as a shipped peer transport (committee N5; QUIC LAN is the proof)  
+
+## Possible future — LLM look loop (sketch, not scheduled)
+
+Where the face's toolkit can capture its own window (veneer can today), an agent
+could **screenshot a live surface, judge the pixels, edit the look** — stylesheet
+file (broker already hot-reloads on mtime) or blueprint props via acme `reload` —
+then screenshot again. **Goal: LLMs check their own designs and iterate visually
+against a running app** instead of shipping blind. ctl stays out of it (headless
+seat); the loop is acme + a visible face. Worth one day: screenshot reliability
+gate, per-face capture capability bit, flint/dandy capture.
