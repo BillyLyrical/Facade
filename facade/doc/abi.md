@@ -62,8 +62,9 @@ ABI for every binary ever built against it.
    loads `.so.2032` forever; the linker never substitutes a newer year.
    Multiple years coexist in one directory (this is how
    `~/.facade/lib` carries `2025` and `2026` side by side).
-4. **Dev symlink**: `libfacade-broker.so → libfacade-broker.so.YYYY` is for
-   `-l` at build time only; it is not a runtime contract.
+4. **Dev symlink**: `libfacade-broker.so → libfacade-broker.so.YYYY` lives in
+   the build tree (`facade/lib/`) for `-l` at build time only; it is not a
+   runtime contract and is not installed into `$FACADE_HOME/lib/`.
 5. **Within a spec year, the ABI is frozen.** Callback signatures, function
    signatures, struct layouts — nothing changes until the next spec year.
 6. **Emergency mid-year break**: if an ABI break is unavoidable within a

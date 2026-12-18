@@ -75,7 +75,10 @@ case "${1:-all}" in
 		build_and_run "c" test/c
 		# python and go need specific runners
 		printf "%-20s " "python"
-		if [ -f test/python/test_bind.py ]; then
+		if ! command -v python3 >/dev/null 2>&1; then
+			echo "SKIP (python3 not installed)"
+			SKIP=$((SKIP + 1))
+		elif [ -f test/python/test_bind.py ]; then
 			if ! timeout 60 make -C bindings/python >/dev/null 2>&1; then
 				echo "FAIL (build)"
 				FAIL=$((FAIL + 1))
@@ -91,7 +94,10 @@ case "${1:-all}" in
 			echo "SKIP (not built)"; SKIP=$((SKIP + 1))
 		fi
 		printf "%-20s " "go"
-		if [ -f test/go/facade_test.go ]; then
+		if ! command -v go >/dev/null 2>&1; then
+			echo "SKIP (go not installed)"
+			SKIP=$((SKIP + 1))
+		elif [ -f test/go/facade_test.go ]; then
 			OUTPUT=$(cd test/go && \
 				LD_LIBRARY_PATH=../../facade/lib \
 				go test -v -count=1 . 2>&1)

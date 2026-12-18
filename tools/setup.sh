@@ -4,6 +4,7 @@
 set -e
 
 FACADE_HOME="${FACADE_HOME:-$HOME/.facade}"
+BIN_DIR="${BIN_DIR:-$HOME/bin}"
 
 echo "setting up $FACADE_HOME"
 
@@ -58,9 +59,11 @@ DB="$FACADE_HOME/db/facade.db"
 if [ ! -s "$DB" ]; then
 	sqlite3 "$DB" <<'SQL'
 CREATE TABLE IF NOT EXISTS blueprints (
-  logic_name TEXT NOT NULL, name TEXT NOT NULL, path TEXT NOT NULL,
-  source_lang TEXT DEFAULT 'en', created_at TEXT DEFAULT (datetime('now')),
-  PRIMARY KEY (logic_name, name)
+  app_identity TEXT NOT NULL, bp_name TEXT NOT NULL, file_path TEXT NOT NULL,
+  checksum TEXT, face TEXT,
+  created_at TEXT DEFAULT (datetime('now')),
+  updated_at TEXT DEFAULT (datetime('now')),
+  PRIMARY KEY (app_identity, bp_name)
 );
 CREATE TABLE IF NOT EXISTS faces (
   id TEXT PRIMARY KEY, path TEXT NOT NULL, name TEXT,
@@ -123,8 +126,7 @@ if [ "$EXISTING_FONTS" = "0" ]; then
 	PIXEL=$(fc-match 'Px ATI 8x8' --format='%{file}' 2>/dev/null || echo "$MONO")
 
 	seed_font() {
-		local type="$1" path="$2" name="$3"
-		[ -n "$path" ] && sqlite3 "$DB" "INSERT OR IGNORE INTO font_types (face, theme, app, type, font_path, font_name) VALUES (NULL, NULL, NULL, '$type', '$path', '$name');"
+		[ -n "$2" ] && sqlite3 "$DB" "INSERT OR IGNORE INTO font_types (face, theme, app, type, font_path, font_name) VALUES (NULL, NULL, NULL, '$1', '$2', '$3');"
 	}
 	seed_font "sans"    "$SANS"    "Sans"
 	seed_font "serif"   "$SERIF"   "Serif"
@@ -138,13 +140,12 @@ if [ "$EXISTING_FONTS" = "0" ]; then
 	echo "seeded 9 default font types"
 fi
 
-# Seed faces from ~/bin. INSERT OR IGNORE so a re-run — or a face that was
-# only installed after the first run (dandy lands in update.sh) — adds the
-# missing row without touching the user's existing default choice.
-BIN_DIR="$HOME/bin"
+# Seed faces from $BIN_DIR. INSERT OR IGNORE so a re-run — or a face that was
+# only installed after the first run — adds missing rows without touching
+# the user's existing default choice.
 if [ -d "$BIN_DIR" ]; then
 	EXISTING=$(sqlite3 "$DB" "SELECT COUNT(*) FROM faces;" 2>/dev/null || echo "0")
-	for fac in veneer rapture cockpit dandy; do
+	for fac in veneer flint dandy; do
 		if [ -x "$BIN_DIR/$fac" ]; then
 			sqlite3 "$DB" "INSERT OR IGNORE INTO faces (id, path, name, is_default) VALUES ('$fac', '$BIN_DIR/$fac', '$fac', 0);"
 		fi
@@ -152,7 +153,7 @@ if [ -d "$BIN_DIR" ]; then
 	# Pick a default only on the first seed, so later runs keep the user's pick.
 	if [ "$EXISTING" = "0" ]; then
 		DEFAULT_FAC=""
-		for fac in veneer rapture cockpit dandy; do
+		for fac in veneer flint dandy; do
 			if [ -x "$BIN_DIR/$fac" ]; then
 				DEFAULT_FAC="$BIN_DIR/$fac"
 				break
@@ -201,7 +202,7 @@ fi
 REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 NNG_SRC="$REPO_DIR/facade/lib"
 if ! ls "$NNG_SRC"/libnng.so* >/dev/null 2>&1; then
-	NNG_SRC="${NNG_BUILD:-$HOME/dev/nng/build}"
+	NNG_SRC="${NNG_BUILD:-$REPO_DIR/../nng/build}"
 fi
 if ls "$NNG_SRC"/libnng.so* >/dev/null 2>&1; then
 	for f in "$NNG_SRC"/libnng.so*; do
@@ -213,11 +214,16 @@ else
 fi
 
 SRC_LIB="${SRC_LIB:-$REPO_DIR/facade/lib}"
-if [ -d "$SRC_LIB" ]; then
-	for f in "$SRC_LIB"/libfacade-*.so*; do
+if ls "$SRC_LIB"/libfacade-*.so.[0-9]* >/dev/null 2>&1; then
+	for f in "$SRC_LIB"/libfacade-*.so.[0-9]*; do
 		[ -f "$f" ] && cp -u "$f" "$FACADE_HOME/lib/"
 	done
+	rm -f "$FACADE_HOME/lib/libfacade-bind.so" \
+	      "$FACADE_HOME/lib/libfacade-face.so" \
+	      "$FACADE_HOME/lib/libfacade-broker.so"
 	echo "installed facade libs"
+else
+	echo "note: facade libs not built yet (run tools/update.sh to build and install)"
 fi
 
 # Install C SDK headers + pkg-config so third-party faces/apps can build
@@ -231,7 +237,7 @@ if [ -f "$REPO_DIR/bindings/c/Makefile" ]; then
 fi
 
 # Install systemd user service
-if [ "$FACADE_HOME" = "$HOME/.facade" ] || [ "$FACADE_HOME" = "${HOME}/.facade" ]; then
+if [ "${FACADE_NO_SYSTEMD:-0}" != "1" ] && { [ "$FACADE_HOME" = "$HOME/.facade" ] || [ "$FACADE_HOME" = "${HOME}/.facade" ]; }; then
 	SVC_DIR="$HOME/.config/systemd/user"
 	mkdir -p "$SVC_DIR"
 	REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"

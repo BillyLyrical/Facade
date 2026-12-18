@@ -5,8 +5,9 @@ includedir=${prefix}/include
 
 Name: facade-bind
 Description: App-facing IPC library for the Facade framework
-Version: 2025
+Version: @SDK_YEAR@
 Cflags: -I${includedir}
-# -lipc: public log.h symbols live in libipc.a (not re-exported by the .so)
-Libs: -L${libdir} -Wl,-rpath,${libdir} -lfacade-bind -lipc -lnng -lpthread
+# -lipc: public log.h symbols live in libipc.a (not re-exported by the .so).
+# Link exact SONAME so $FACADE_HOME/lib needs no unversioned dev symlinks.
+Libs: -L${libdir} -Wl,-rpath,${libdir} -l:libfacade-bind.so.@SDK_YEAR@ -lipc -lnng -lpthread
 Libs.private: -lipc -lnng -lpthread

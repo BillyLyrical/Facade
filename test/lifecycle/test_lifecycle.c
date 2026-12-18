@@ -85,7 +85,7 @@ static pid_t start_facaded(void) {
 		const char *nng = getenv("NNG_LIB");
 		char ld[512];
 		snprintf(ld, sizeof(ld), "%s:%s",
-		         nng ? nng : "/home/clam/FACADE/nng/build",
+		         nng ? nng : "../../facade/lib",
 		         "../../facade/lib");
 		setenv("LD_LIBRARY_PATH", ld, 1);
 		setenv("FACADE_HOME", TMP_DIR, 1);

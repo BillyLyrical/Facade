@@ -39,8 +39,8 @@ CFLAGS += -DHAVE_QUIC=1
 endif
 
 LIB_DIR = ../../lib
-LIB     = $(LIB_DIR)/libfacade-broker.so.2025
-SONAME  = libfacade-broker.so.2025
+LIB     = $(LIB_DIR)/libfacade-broker.so.$(FACADE_SDK_YEAR)
+SONAME  = libfacade-broker.so.$(FACADE_SDK_YEAR)
 
 # Mechanism → the .so
 MECH_OBJS = broker.o facaded.o spawn.o peer.o \
@@ -92,8 +92,9 @@ SO_LDFLAGS += -Wl,-soname,$(SONAME) -Wl,-rpath,'$$ORIGIN'
 SO_LDFLAGS += -Wl,--exclude-libs,libipc.a
 
 # The exe: mechanism .so + sqlite. IPC symbols come from the .so.
+FACADE_HOME ?= $(HOME)/.facade
 BIN_LDFLAGS  = -L$(LIB_DIR) -lfacade-broker -lsqlite3
-BIN_LDFLAGS += -Wl,-rpath,$(HOME)/.facade/lib -Wl,-rpath,$(abspath $(LIB_DIR))
+BIN_LDFLAGS += -Wl,-rpath,$(FACADE_HOME)/lib -Wl,-rpath,$(abspath $(LIB_DIR))
 BIN_LDFLAGS += $(QUIC_LDLIBS)
 
 .PHONY: all clean

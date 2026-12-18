@@ -5,10 +5,19 @@ FACADE_HOME ?= $(HOME)/.facade
 export PKG_CONFIG_PATH := $(FACADE_HOME)/lib/pkgconfig:$(PKG_CONFIG_PATH)
 
 include ../../config.mk
-CFLAGS  += -I$(FACADE_SDK_INC) $(shell pkg-config --cflags facade-face) \
+ifneq ($(shell pkg-config --exists facade-face 2>/dev/null && echo yes),yes)
+  FACADE_CFLAGS :=
+  FACADE_LIBS   := -L$(FACADE_ROOT)/facade/lib -lfacade-face \
+                   -L$(FACADE_ROOT)/facade/src/com -lipc \
+                   -Wl,-rpath,$(FACADE_ROOT)/facade/lib
+else
+  FACADE_CFLAGS := $(shell pkg-config --cflags facade-face)
+  FACADE_LIBS   := $(shell pkg-config --libs facade-face)
+endif
+CFLAGS  += -I$(FACADE_SDK_INC) $(FACADE_CFLAGS) \
            $(shell pkg-config --cflags gtk+-3.0 libcmark) \
            -D_POSIX_C_SOURCE=200809L -D_GNU_SOURCE
-LDFLAGS += $(shell pkg-config --libs facade-face) \
+LDFLAGS += $(FACADE_LIBS) \
            $(shell pkg-config --libs gtk+-3.0 libcmark)
 
 .PHONY: all clean
