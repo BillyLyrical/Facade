@@ -226,6 +226,7 @@ static void on_var(uint16_t session_id, uint16_t sid, uint32_t nid, int32_t pkey
 	auto *fl = reinterpret_cast<Fl_Widget *>(w->fl);
 
 	if (pkey == PROP_TEXT || pkey == PROP_TITLE) {
+		log_debug("on_var: surface=%u node=%u label text='%s'", sid, nid, str);
 		/* Title on window vs label text */
 		if (auto *win = dynamic_cast<Fl_Window *>(fl)) {
 			if (pkey == PROP_TITLE) win->copy_label(str);

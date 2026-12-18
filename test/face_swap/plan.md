@@ -55,6 +55,6 @@ recorded run.
 ## Out of scope (deliberately)
 
 - Swap over QUIC — separate PLAN line, not demo-blocking.
-- No-blank-vars / countdown keeps counting — T5's proof, layers on top
-  of this run.
+- No-blank-vars / countdown keeps counting — proven separately in
+  `test/face_vars/` (T5, 65/65).
 - The human clicking *Try* in visage — rehearsal eyes, not gate work.
