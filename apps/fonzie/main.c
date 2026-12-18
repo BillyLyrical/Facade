@@ -7,6 +7,7 @@
 #include <string.h>
 #include <signal.h>
 #include <unistd.h>
+#include <fcntl.h>
 #include <poll.h>
 #include <dirent.h>
 #include <strings.h>
@@ -362,12 +363,14 @@ static int font_list_save_cache(const font_list_t *list) {
 
 static int font_list_load_cache(font_list_t *list) {
 	const char *path = get_cache_path();
+	int fd = open(path, O_RDONLY);
+	if (fd < 0) return -1;
 	struct stat st;
-	if (stat(path, &st) != 0) return -1;
-	if (time(NULL) - st.st_mtime > 86400) return -1;
+	if (fstat(fd, &st) != 0) { close(fd); return -1; }
+	if (time(NULL) - st.st_mtime > 86400) { close(fd); return -1; }
 
-	FILE *f = fopen(path, "r");
-	if (!f) return -1;
+	FILE *f = fdopen(fd, "r");
+	if (!f) { close(fd); return -1; }
 	int count = 0;
 	if (fscanf(f, "%d\n", &count) != 1 || count <= 0) { fclose(f); return -1; }
 	if (count > CACHE_MAX_FONTS) count = CACHE_MAX_FONTS;

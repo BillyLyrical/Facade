@@ -109,6 +109,29 @@ static size_t b64_encode(const uint8_t *in, size_t len, char *out, size_t cap) {
 
 /* ── JSON helpers ─────────────────────────────────────────────── */
 
+static void json_appendf(char **dst, size_t *len, size_t *cap,
+                         const char *fmt, ...)
+    __attribute__((format(printf, 4, 5)));
+
+static void json_appendf(char **dst, size_t *len, size_t *cap,
+                         const char *fmt, ...) {
+    va_list ap;
+    for (;;) {
+        size_t avail = *cap - *len;
+        va_start(ap, fmt);
+        int n = vsnprintf(*dst + *len, avail, fmt, ap);
+        va_end(ap);
+        if (n < 0) return;
+        if ((size_t)n < avail) { *len += (size_t)n; return; }
+        size_t need = *len + (size_t)n + 1;
+        if (need < *cap * 2) need = *cap * 2;
+        char *nb = realloc(*dst, need);
+        if (!nb) return;
+        *dst = nb;
+        *cap = need;
+    }
+}
+
 static void json_escape_append(char **dst, size_t *len, size_t *cap,
                                 const char *src) {
     for (const char *p = src; *p; p++) {
@@ -122,7 +145,7 @@ static void json_escape_append(char **dst, size_t *len, size_t *cap,
             default:
                 if ((unsigned char)*p < 0x20) {
                     if (*len + 7 >= *cap) { *cap *= 2; *dst = realloc(*dst, *cap); }
-                    *len += snprintf(*dst + *len, *cap - *len, "\\u%04x", (unsigned char)*p);
+                    json_appendf(dst, len, cap, "\\u%04x", (unsigned char)*p);
                     continue;
                 }
                 if (*len + 1 >= *cap) { *cap *= 2; *dst = realloc(*dst, *cap); }
@@ -206,12 +229,7 @@ static void build_tree_json(HtmlTree *t, char **out, size_t *out_len) {
     size_t len = 0;
     char *buf = malloc(cap);
 
-    #define EMIT(...) do { \
-        int _n = snprintf(buf + len, cap - len, __VA_ARGS__); \
-        if (len + (size_t)_n >= cap) { cap = (cap + (size_t)_n) * 2; buf = realloc(buf, cap); \
-        _n = snprintf(buf + len, cap - len, __VA_ARGS__); } \
-        len += (size_t)_n; \
-    } while(0)
+    #define EMIT(...) json_appendf(&buf, &len, &cap, __VA_ARGS__)
 
     EMIT("{\"type\":\"tree\",\"widgets\":[");
 
@@ -497,15 +515,24 @@ static void http_serve_file(int fd, const char *path) {
     char full[PATH_MAX + 256];
     snprintf(full, sizeof(full), "%s/%s", g_docroot, path);
 
-    struct stat st;
-    if (stat(full, &st) < 0 || !S_ISREG(st.st_mode)) {
+    int ffd = open(full, O_RDONLY);
+    if (ffd < 0) {
         const char *resp = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
         send(fd, resp, strlen(resp), MSG_NOSIGNAL);
         return;
     }
 
-    FILE *f = fopen(full, "rb");
+    struct stat st;
+    if (fstat(ffd, &st) < 0 || !S_ISREG(st.st_mode)) {
+        close(ffd);
+        const char *resp = "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+        send(fd, resp, strlen(resp), MSG_NOSIGNAL);
+        return;
+    }
+
+    FILE *f = fdopen(ffd, "rb");
     if (!f) {
+        close(ffd);
         const char *resp = "HTTP/1.1 500 Error\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
         send(fd, resp, strlen(resp), MSG_NOSIGNAL);
         return;
@@ -698,12 +725,7 @@ static void on_var(uint16_t session_id, uint16_t sid, uint32_t node_id, int32_t 
     size_t len = 0;
     char *json = malloc(cap);
 
-    #define VAR_EMIT(...) do { \
-        int _n = snprintf(json + len, cap - len, __VA_ARGS__); \
-        if (len + (size_t)_n >= cap) { cap = (cap + (size_t)_n) * 2; json = realloc(json, cap); \
-        _n = snprintf(json + len, cap - len, __VA_ARGS__); } \
-        len += (size_t)_n; \
-    } while(0)
+    #define VAR_EMIT(...) json_appendf(&json, &len, &cap, __VA_ARGS__)
 
     switch (type) {
         case TAG_STRING:
@@ -768,11 +790,11 @@ static void on_config(uint16_t session_id, uint16_t sid, uint8_t dialect, const 
     /* Forward CSS to browser via WebSocket */
     size_t cap = len + 128;
     char *json = malloc(cap);
-    int n = snprintf(json, cap, "{\"type\":\"css\",\"value\":\"");
-    size_t jlen = (size_t)n;
+    size_t jlen = 0;
+    json_appendf(&json, &jlen, &cap, "{\"type\":\"css\",\"value\":\"");
     json_escape_append(&json, &jlen, &cap, content);
-    snprintf(json + jlen, cap - jlen, "\"}");
-    ws_broadcast(json, jlen + strlen(json + jlen));
+    json_appendf(&json, &jlen, &cap, "\"}");
+    ws_broadcast(json, jlen);
     free(json);
 }
 
