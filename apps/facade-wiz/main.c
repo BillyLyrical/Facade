@@ -17,6 +17,7 @@
 #include <signal.h>
 #include <unistd.h>
 #include <dirent.h>
+#include <sys/wait.h>
 
 #include <facade/bind.h>
 #include <facade/wire.h>
@@ -53,6 +54,22 @@ static char *read_file(const char *path) {
 	buf[n] = '\0';
 	fclose(f);
 	return buf;
+}
+
+/* fork+execvp — no shell, no injection surface. */
+static int run_exec(char *const argv[], const char *env_key,
+                    const char *env_val) {
+	pid_t pid = fork();
+	if (pid < 0) return -1;
+	if (pid == 0) {
+		if (env_key && env_val)
+			setenv(env_key, env_val, 1);
+		execvp(argv[0], argv);
+		_exit(127);
+	}
+	int status;
+	if (waitpid(pid, &status, 0) < 0) return -1;
+	return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
 }
 
 static const char *facade_home(void) {
@@ -122,10 +139,9 @@ static int ensure_setup(void) {
 		set_status("Home incomplete and tools/setup.sh not found.");
 		return -1;
 	}
-	char cmd[640];
-	snprintf(cmd, sizeof(cmd), "FACADE_HOME='%s' '%s'", mh, setup);
 	set_status("Running tools/setup.sh …");
-	int rc = system(cmd);
+	char *args[] = { setup, NULL };
+	int rc = run_exec(args, "FACADE_HOME", mh);
 	if (rc != 0) {
 		set_status("tools/setup.sh failed — check output.");
 		return -1;
@@ -190,10 +206,11 @@ static int seed_faces_sqlite(void) {
 		snprintf(bin, sizeof(bin), "%s/bin/%s", home, KNOWN_FACES[i]);
 		if (access(bin, X_OK) != 0) continue;
 		snprintf(sql, sizeof(sql),
-		         "sqlite3 '%s' \"INSERT OR IGNORE INTO faces (id, path, name, is_default) "
-		         "VALUES ('%s', '%s', '%s', 0);\"",
-		         db, KNOWN_FACES[i], bin, KNOWN_FACES[i]);
-		if (system(sql) == 0) seeded++;
+		         "INSERT OR IGNORE INTO faces (id, path, name, is_default) "
+		         "VALUES ('%s', '%s', '%s', 0);",
+		         KNOWN_FACES[i], bin, KNOWN_FACES[i]);
+		char *args[] = { "sqlite3", db, sql, NULL };
+		if (run_exec(args, NULL, NULL) == 0) seeded++;
 	}
 	return seeded > 0 ? 0 : -1;
 }
@@ -208,10 +225,10 @@ static int apply_config(void) {
 	}
 
 	if (g_face_pick[0]) {
-		char cmd[1024];
-		snprintf(cmd, sizeof(cmd),
-		         "sed -i 's|^default =.*|default = %s|' '%s'", g_face_pick, cfg);
-		if (system(cmd) != 0) {
+		char expr[512];
+		snprintf(expr, sizeof(expr), "s|^default =.*|default = %s|", g_face_pick);
+		char *args[] = { "sed", "-i", expr, cfg, NULL };
+		if (run_exec(args, NULL, NULL) != 0) {
 			set_status("Failed to write [face] default.");
 			return -1;
 		}
@@ -223,11 +240,11 @@ static int apply_config(void) {
 			if (*p < '0' || *p > '9') { ok = 0; break; }
 		}
 		if (ok && atoi(g_font_size) > 0 && atoi(g_font_size) < 400) {
-			char cmd[1024];
-			snprintf(cmd, sizeof(cmd),
-			         "sed -i 's|^font_size =.*|font_size = %s|' '%s'",
-			         g_font_size, cfg);
-			if (system(cmd) != 0)
+			char expr[512];
+			snprintf(expr, sizeof(expr),
+			         "s|^font_size =.*|font_size = %s|", g_font_size);
+			char *args[] = { "sed", "-i", expr, cfg, NULL };
+			if (run_exec(args, NULL, NULL) != 0)
 				set_status("default face saved; font_size failed.");
 		}
 	}
@@ -247,9 +264,8 @@ static int import_i18n(void) {
 		return -1;
 	}
 	set_status("Importing language packs …");
-	char cmd[640];
-	snprintf(cmd, sizeof(cmd), "'%s' import-all", script);
-	int rc = system(cmd);
+	char *args[] = { script, "import-all", NULL };
+	int rc = run_exec(args, NULL, NULL);
 	set_status(rc == 0 ? "Language packs imported." : "i18n import failed.");
 	return rc == 0 ? 0 : -1;
 }
