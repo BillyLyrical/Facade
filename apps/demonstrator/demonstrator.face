@@ -1,0 +1,23 @@
+App[
+    Window[
+        title("Facade Tour")
+        width(640)
+        height(360)
+        Box[
+            orientation("vertical")
+            margin(24)
+            Label[ text(Var[bind("scene") default("Welcome")]) ]
+            Label[ text(Var[bind("narration") default("Click Next to start the tour.")]) ]
+            VSpacer[]
+            Separator[]
+            Box[
+                orientation("horizontal")
+                margin(8)
+                HSpacer[]
+                Button[ text("Next") onclick("next") ]
+                Button[ text("Quit") onclick("quit") ]
+                HSpacer[]
+            ]
+        ]
+    ]
+]

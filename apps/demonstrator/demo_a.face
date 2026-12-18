@@ -1,0 +1,17 @@
+App[
+    Window[
+        title("acme demo")
+        width(360)
+        height(180)
+        Box[
+            orientation("vertical")
+            margin(16)
+            Label[ text(Var[bind("msg") default("waiting for the agent...")]) ]
+            Separator[]
+            Box[
+                orientation("horizontal")
+                Button[ text("Poke") onclick("poke") ]
+            ]
+        ]
+    ]
+]
