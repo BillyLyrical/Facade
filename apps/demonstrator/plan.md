@@ -79,15 +79,19 @@ on screen is either us showing structure or their own hands proving it.
 
 ## Current state
 
-- **Phase A vertical landed** (this slice): `run.sh` starts one squiz
-  (narrator = `demonstrator.py` as logic); the guide spawns a second
-  squiz for countdown on the hands-on beats. Scenes 1–5 + close. No
-  facaded, no DB, no acme/ctl (those adapters are gone — design rule #1).
-- Phase B/C scenes, CSS skins, i18n packs, faces DB + admin + dandy
-  assets still open (below).
-- Harness will grow a facaded mode for Phase B: stop both squiz, start
-  sandbox facaded, reconnect the guide, restart countdown — "same file,
-  now a session".
+- **Script of record:** `script.md` — A1–A9 / B1–B4 voiced. This file is plan/history.
+- **`demonstrator.py`** implements stages:
+  - **A (squiz)** A1–A9. Skin flick recolors the *narrator* window
+    (`squiz -s live.css`). A8 flips `@next` via `~/.facade/i18n/tour.i18n`
+    + SIGHUP (packs in `i18n/{en,fr,ru,arr}.i18n`). A8b is the invite.
+  - **A9** starts sandbox facaded (`faces.db` + config under
+    `test/demonstrator/tmp/`) and re-execs this file with `DEMO_STAGE=B`.
+  - **B (facaded)** B1 countdown, B2 toggle (human), B3 visage, B4 network
+    door, then C stub.
+- **countdown / visage stay in `apps/*`** — the guide starts them; they
+  are product, not demo toys.
+- No live-edit beat. No screenshots.
+- Phase C copy still a stub in code (`beat_c_stub`).
 
 ## Decided (this slice)
 

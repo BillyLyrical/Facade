@@ -1,11 +1,12 @@
 #!/bin/sh
-# run.sh — Demonstrator Phase A: dual squiz, no daemon
+# run.sh — Demonstrator: stage A (squiz) then stage B (facaded)
 #
-# Two windows on your DISPLAY:
-#   1. narrator (demonstrator.face + demonstrator.py as squiz logic)
-#   2. countdown (started by the guide on the hands-on beats)
-# Click Next to advance; JSON wire show prints to this terminal.
-# Everything runs from the code tree — no install, no facaded, no DB.
+# Windows on your DISPLAY:
+#   stage A  narrator (demonstrator.face + demonstrator.py)
+#   stage B  narrator on facaded + countdown + visage
+# Click Next to advance; wire-show prints to this terminal.
+# Everything runs from the code tree — no install required.
+# See apps/demonstrator/script.md (script of record).
 #
 # Usage:
 #   apps/demonstrator/run.sh                # veneer face (default)
@@ -44,8 +45,12 @@ need facade/src/com
 need facade/src/bind
 need facade/src/face
 need facade/src/squiz
+need facade/src/broker
 need faces/veneer
+need faces/flint
+need faces/dandy
 need apps/countdown
+need apps/visage
 [ "$FACE_TYPE" = flint ] && need faces/flint
 need bindings/python
 
@@ -65,15 +70,27 @@ mkdir -p "$FACADE_HOME/apps/countdown" "$FACADE_HOME/log" "$LOGD"
 cp "$REPO/apps/countdown/countdown.face" "$REPO/apps/countdown/countdown2.face" \
 	"$FACADE_HOME/apps/countdown/"
 
-echo "=== Facade tour (Phase A: dual squiz) ==="
+# Skin flick (A6) hot-reloads this stylesheet on the narrator window.
+cp "$REPO/faces/veneer/gtk-aqua.css" "$FACADE_HOME/live.css"
+
+# A8 language packs — squiz -i tour loads ~/.facade/i18n/tour.i18n
+mkdir -p "$HOME/.facade/i18n"
+cp "$REPO"/apps/demonstrator/i18n/*.i18n "$HOME/.facade/i18n/"
+cp "$REPO/apps/demonstrator/i18n/en.i18n" "$HOME/.facade/i18n/tour.i18n"
+
+echo "=== Facade tour (A: squiz → B: facaded) ==="
 echo "  face:     $FACE_TYPE"
 echo "  home:     $FACADE_HOME"
 echo "  narrator: $GUIDE"
+echo "  script:   $REPO/apps/demonstrator/script.md"
 echo ""
 
-# squiz #1 — narrator. It sets FACADE_BROKER_URI for the guide and
-# renders demonstrator.face. The guide may spawn squiz #2 (countdown).
+# squiz #1 — narrator. Sets FACADE_BROKER_URI for the guide.
+# -s live.css  → A6 skin flick (mtime hot-reload)
+# -i tour      → A8 language packs (~/.facade/i18n/tour.i18n)
 exec "$SQUIZ" \
 	-f "$FACE_BIN" \
 	-b "$REPO/apps/demonstrator/demonstrator.face" \
-	-l "$GUIDE"
+	-l "$GUIDE" \
+	-s "$FACADE_HOME/live.css" \
+	-i tour
