@@ -60,7 +60,7 @@
 - [x] `test/lifecycle` **20/20** last reconfirmed after broker/bind changes — **re-run at every gate**.
 - [x] facade-acme core success (`load` / `reload` / `set` / `state` / `signals`) — `facade/doc/facade_acme.md`.
 - [ ] acme `screenshot` PNG (if shown on stage); multi-window bp only if used.
-- [ ] **Var replay / blank text after FACE_SWAP** — fix or prove fixed (empty Title after release was observed; face missing count was open earlier — unproven on golden path).
+- [x] **Var replay / blank text after FACE_SWAP** — **proven on golden path:** `test/face_vars/` **65/65** (`countdown` frozen non-default count across `take`/`release`, 1w + 2w `toggle` reload, `veneer`↔`flint` swaps, and live advancing countdown through swaps; zero blank `on_var` texts; same session + pid throughout).
 - [x] Niggles documented (multi-veneer `kill_deadline +20s`, USER_CLOSED → DEAD, TAKE window-down / batch-drive under one seat) — in `facade_ctl.md`.
 - [ ] **App journal (bind, opt-in)** — **not implemented** — full design (goals, app/face/broker placement, playback, advisor, community questions): **`facade/doc/todo/journal.md`**. Distinct from existing **debug logs** (documented in **`facade/doc/debug_logs.md`**). Demo subset:
   - **Default off**; turn on via env (e.g. `FACADE_JOURNAL=…`) and acme `{"cmd":"record","on":true}` (same flag under the hood).
@@ -132,7 +132,7 @@ Phases 5–6 can interleave; do not block remote on identity/bindings (identity 
 - [ ] App on A, face on B; ctl + acme work over QUIC — **LAN peer path green** (`test_net.sh`); ctl on **face host** only (no ctl-over-QUIC); acme **N/A** to peer demo; two-host deferred  
 - [ ] veneer ↔ fltk swap (dandy smoke OK) — **local gated run + over QUIC**  
 - [ ] ctl suite + lifecycle 20/20 green — **lifecycle 20/20 + `test.sh` 11/11 green; ctl suite still manual / not automated**  
-- [ ] No blank vars after FACE_SWAP on the golden path — **unproven this cycle**  
+- [x] No blank vars after FACE_SWAP on the golden path — **gated 65/65** (`test/face_vars/` — `countdown` take/release, 1w/2w `toggle` reload, `veneer`↔`flint` swaps, stopped + running)  
 - [ ] Journal: `record` off by default; on → JSONL for acme session — **not implemented** (design `facade/doc/todo/journal.md`; current debug logs in `doc/debug_logs.md`)  
 - [x] Bindings / i18n / install / logging / identity decisions recorded (even if “document only”) — **identity + i18n + OnSurfaceReady done; logging regime documented (`debug_logs.md`); thread-safety decision **C** done (`concurrency.md`, W0–W4, `test/contracts`); **INSTALL SoT + docs split landed**; runtime log level / release profile open**  
 - [ ] Security notes reviewed; demo blockers fixed  
