@@ -48,6 +48,15 @@ Still unresolved from the original plan:
   be stripped from the tree before emit. Currently the emitter skips them but
   they still occupy memory in the props array.
 
+## Traffic throttle policy (groucho-configurable)
+
+facaded should rate-limit var updates and message sizes per-app.
+Policy table in DB: max_var_updates/sec, max_payload_bytes, burst_limit.
+Groucho admin UI to configure per-app. Prevents any single app from
+flooding the IPC pipe (especially over ssh -X where X11 compounds it).
+Fonzie's 128/type cap is the first instance of this pattern.
+
+
 ### Groucho / admin gaps
 
 - [ ] Groucho App Config tab: per-app font/language/fallback face
