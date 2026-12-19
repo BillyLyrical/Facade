@@ -2,20 +2,20 @@
 
 ## Overview
 
-Facade apps (groucho, fonzie, countdown) run as systemd user services.
-This gives clean start/stop/restart, automatic respawn on crash, and
-boot-time startup.
+`tools/setup.sh` installs a user service for **facaded** only. Other apps
+(groucho, fonzie, countdown) can be run as systemd user services if you
+create the unit files yourself — this doc describes how, not what ships.
 
 ## Service Files
 
 Located at `~/.config/systemd/user/`:
 
-| Service | Binary | Purpose |
-|---------|--------|---------|
-| facaded.service | ~/bin/facaded | UI broker daemon |
-| groucho.service | ~/bin/groucho | Admin UI |
-| fonzie.service | ~/bin/fonzie | Font manager |
-| countdown.service | ~/bin/countdown | Timer app |
+| Service | Shipped by setup.sh? | Binary | Purpose |
+|---------|---------------------|--------|---------|
+| facaded.service | **Yes** | ~/bin/facaded | UI broker daemon |
+| groucho.service | No (user-created) | ~/bin/groucho | Admin UI |
+| fonzie.service | No (user-created) | ~/bin/fonzie | Font manager |
+| countdown.service | No (user-created) | ~/bin/countdown | Timer app |
 
 All services:
 - Start after `graphical-session.target` and `facaded.service`

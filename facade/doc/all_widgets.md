@@ -59,7 +59,7 @@ is restricted to its specific meta widget. They're stripped during emission.
 | 3 | Label | 6 | ✅ | Read-only text |
 | 4 | Button | 18 | ✅ | Clickable trigger |
 | 5 | Entry | 14 | ✅ | Single-line text input |
-| 6 | CheckBox | 19 | ✅ | Binary toggle |
+| 6 | Checkbox | 19 | ✅ | Binary toggle |
 | 7 | ComboBox | 21 | ✅ | Drop-down selection |
 | 8 | Slider | 17 | ✅ | Continuous value |
 | 9 | Separator | 12 | ✅ | Visual divider |

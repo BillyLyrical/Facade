@@ -246,8 +246,7 @@ Binaries with `FACADE_LOG_FILE` log to file only (no stderr).
 |-----------|-----|
 | facaded | `~/.facade/log/facaded.log` |
 | groucho | `~/.facade/log/groucho.log` |
-| veneer | `~/dev/tmp/veneer-*.log` (per-session) |
-| veneer | `~/dev/tmp/veneer-*.log` (per-session) |
+| veneer | **Hardcoded** developer path in source (see [`logging.md`](logging.md) migration) |
 
 ```bash
 tools/logs.sh              # all logs

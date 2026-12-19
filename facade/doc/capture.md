@@ -3,24 +3,24 @@
 ## Overview
 
 Apps can request a PNG image of any rendered surface. The capture flows
-through facaded: app asks, facaded relays, face captures natively,
-image returns through facaded to the app.
+**directly app↔face** over the data channel — no facaded relay, same path
+as signals and vars.
 
 ```
-App ──CAPTURE_REQUEST──▶ facaded ──CAPTURE_REQUEST──▶ face
-App ◀──CAPTURE_IMAGE──── facaded ◀──CAPTURE_IMAGE──── face
+App ──CAPTURE_REQUEST──▶ face
+App ◀──CAPTURE_IMAGE──── face
 ```
 
 Use cases: thumbnails, previews, accessibility snapshots, debugging.
 
 ## Wire Protocol
 
-Two new commands in the Face set (0x20–0x25):
+Two commands in the Face set (0x26–0x27):
 
 | Constant | Value | Direction | Payload |
 |----------|-------|-----------|---------|
-| `CMD_CAPTURE_REQUEST` | 0x26 | facaded → face | (none) |
-| `CMD_CAPTURE_IMAGE` | 0x27 | face → facaded | `[u32 png_len][u8 png_data...]` |
+| `CMD_CAPTURE_REQUEST` | 0x26 | app → face | (none) |
+| `CMD_CAPTURE_IMAGE` | 0x27 | face → app | `[u32 png_len][u8 png_data...]` |
 
 Session and surface are in the 4-byte header. No extra request fields needed.
 
@@ -29,42 +29,45 @@ failed. No separate error command — zero-length is the error.
 
 ### Sequence
 
-1. App calls `facade_bind_capture_surface(surface_id, cb, ud)`
-2. Bind library sends `CMD_CAPTURE_REQUEST` to facaded via BIND socket
-3. facaded looks up the face for that surface, forwards `CMD_CAPTURE_REQUEST` on the FACE socket
+1. App registers callback via `facade_bind_on_capture(b, fn, ud)`
+2. App calls `facade_bind_capture_surface(b, surface_id)`
+3. Bind library sends `CMD_CAPTURE_REQUEST` directly to the face's app server
 4. Face captures its window into PNG
-5. Face sends `CMD_CAPTURE_IMAGE` with PNG payload back to facaded
-6. facaded relays the image to the app's BIND connection
-7. Bind library invokes the app's callback with the PNG buffer
+5. Face sends `CMD_CAPTURE_IMAGE` with PNG payload back to the app
+6. Bind library invokes the app's callback with the PNG buffer
 
 ## App API
 
 ```c
-typedef void (*facade_capture_fn)(const uint8_t *png, size_t len, void *ud);
+typedef void (*facade_capture_fn)(facade_bind_t *b, uint16_t surface_id,
+                                  const uint8_t *png, size_t len, void *ud);
 
-int facade_bind_capture_surface(uint16_t surface_id,
-                                facade_capture_fn cb,
-                                void *ud);
+/* Register callback (once, before any capture requests) */
+int facade_bind_on_capture(facade_bind_t *b, facade_capture_fn fn, void *ud);
+
+/* Fire a capture request on a specific surface */
+int facade_bind_capture_surface(facade_bind_t *b, uint16_t surface_id);
 ```
 
-- Returns 0 on success (request sent), -1 on error (no surface, not connected)
+- `facade_bind_capture_surface` returns 0 on success (request sent), negative on error
 - Callback fires once when the image arrives
 - `png` is valid for the duration of the callback; caller must copy if needed
 - `len = 0` in callback means capture failed or unsupported
 - Multiple concurrent captures on different surfaces are safe
-- Multiple captures on the same surface: undefined (don't do it)
 
 ### Example
 
 ```c
-static void on_capture(const uint8_t *png, size_t len, void *ud) {
+static void on_capture(facade_bind_t *b, uint16_t sid,
+                       const uint8_t *png, size_t len, void *ud) {
     if (len == 0) { fprintf(stderr, "capture failed\n"); return; }
     FILE *f = fopen("screenshot.png", "wb");
     fwrite(png, 1, len, f);
     fclose(f);
 }
 
-facade_bind_capture_surface(surface_id, on_capture, NULL);
+facade_bind_on_capture(b, on_capture, NULL);
+facade_bind_capture_surface(b, surface_id);
 ```
 
 ## Face Implementation
@@ -93,15 +96,15 @@ g_free(buf); g_object_unref(pix);
 5. Send `CMD_CAPTURE_IMAGE` with `[u32 len][bytes]` payload
 6. On failure or unsupported: send `CMD_CAPTURE_IMAGE` with `len = 0`
 
-## facaded Relay
+## No Facaded Relay
 
-facaded routes `CMD_CAPTURE_REQUEST` identically to `CMD_VAR_SET` — it
-looks up the face entry for the surface and forwards on the FACE socket.
-The `CMD_CAPTURE_IMAGE` return is routed back to the requesting app's
-BIND connection, same as `CMD_FACE_VAR` and `CMD_FACE_SIGNAL`.
+Capture is direct app↔face over the data channel. `facade_bind_capture_surface()`
+sends on `s->face_conn` (the per-surface face connection established at handoff).
+The response arrives via `bind_recv.c`'s CMD_CAPTURE_IMAGE case, same dispatch
+path as vars and signals.
 
-No new state machines. No new lifecycle. Two commands slotted into
-existing relay infrastructure.
+No facaded involvement. No new state machines. Two commands slotted into the
+existing direct-channel infrastructure.
 
 ## Implementation Order
 

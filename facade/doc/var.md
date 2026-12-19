@@ -44,7 +44,7 @@ var_name string. The face library parses this and registers the binding.
 The face library (`face_tree.c`) handles binding registration internally:
 1. Receives `TAG_BIND_STRING` during tree parse
 2. Registers `(var_name, node_id, prop_key)` in a hash table
-3. When `MSG_FACE_VAR_SET` arrives, looks up the binding by var_name
+3. When `CMD_FACE_VAR` (app channel) or `CMD_VAR_SET` (facaded channel) arrives, looks up the binding by var_name
 4. Fires `on_var(sid, node_id, prop_key, type, val, len)` on the face
 
 The face's `on_var` callback updates the GTK widget:

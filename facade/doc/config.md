@@ -21,6 +21,10 @@ facaded accepts these flags (CLI overrides config file):
 | `--bind <uri>` | BIND socket URI (overrides `[broker] listen`) |
 | `--blueprint <path>` | Default blueprint file (for testing) |
 | `--home <path>` | Facade home directory (overrides `FACADE_HOME` env) |
+| `--quic-listen <uri>` | QUIC listener URI (overrides `[transport] quic_listen`) |
+| `--quic-cert <path>` | TLS certificate for QUIC |
+| `--quic-key <path>` | TLS private key for QUIC |
+| `--quic-psk <key>` | Pre-shared key for QUIC auth |
 
 **Example:**
 ```sh
@@ -130,7 +134,7 @@ If no font is configured or the path is invalid, faces fall back to the system d
 
 The `[face]` config settings are bundled into the NEW_SURFACE message as a facade-kv stylesheet. This means faces receive the font configuration automatically — they don't need to read the config file directly.
 
-The stylesheet arrives before the widget tree, so faces can apply styles during initial parsing. For faces that support hot-reload (like GTK), facaded can also send MSG_CONFIG at runtime to change stylesheets on the fly.
+The stylesheet arrives before the widget tree, so faces can apply styles during initial parsing. For faces that support hot-reload (like GTK), facaded can also send CMD_CONFIG at runtime to change stylesheets on the fly.
 
 ### `[transport]` (QUIC peer link)
 

@@ -70,7 +70,7 @@ Window[
 | Element | Convention | Examples |
 |---------|------------|----------|
 | Widget names | PascalCase | `Window`, `Box`, `Label`, `Button` |
-| Property keys | lowercase, hyphens allowed | `text`, `orientation`, `max-length` |
+| Property keys | lowercase, underscores | `text`, `orientation`, `send_mode` |
 | Symbol values | lowercase | `"vertical"`, `"password"` |
 
 ## Common Widgets
@@ -102,7 +102,7 @@ Window[
 | `onclick`, `onchange` | string | Event slot name |
 | `placeholder` | string | Ghost text for empty inputs |
 | `hint` | string | Face-specific styling tokens |
-| `send-mode` | string | Entry send trigger: `"change"` (every keystroke, default), `"enter"` (on Enter key), `"submit"` (Enter or focus loss) |
+| `send_mode` | string | Entry send trigger: `"change"` (every keystroke, default), `"enter"` (on Enter key), `"submit"` (Enter or focus loss) |
 
 ## Data Binding — Var Widget
 
