@@ -1,6 +1,7 @@
 # Inter-App Communication
 
 > Status: HYPOTHETICAL — parked, do not implement from this doc as-is.
+> This is a proposal for the committee to discuss, not a work plan.
 > A first implementation existed (broker relay + bind API) and was excised
 > 2026-12-19 (commit 9ab1d48): zero consumers, allowlist was a no-op stub
 > (any app could read/write any other app's vars), and the doc's wire sketch
