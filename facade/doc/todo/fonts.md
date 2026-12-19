@@ -1,7 +1,7 @@
-# Font Types
+# Fonts — Types, Resolution, Selection
 
 > Status: Proposal — resolution semantics settled; assignment path = fonzie
-> Date: 2026-07-12 (revised)
+> Date: 2026-07-12 (revised; merged from font_type.md + font_selection.md)
 
 ## Principle
 
@@ -249,3 +249,98 @@ No new scan command: discovery is fonzie-local via libfacade_font.
 - Different systems resolve different actual fonts for the same type
 - Visual appearance varies, but semantic meaning is preserved
 - Custom types are possible but won't port — use standard types in shared blueprints
+
+## fonzie UI — Fonts tab
+
+fonzie is the assignment app. Its Fonts tab lets the user browse, preview,
+and assign fonts to the 9 types.
+
+### Scanning sources
+
+1. **fontconfig** — system-wide scan (aggregates all configured directories)
+2. **User font directories** — `$XDG_CONFIG_HOME/fonzie/font_dirs`, one path
+   per line. Scanned for `.ttf`/`.otf` files and added alongside fontconfig
+   results. Covers fonts the admin dropped outside standard paths.
+
+### Preview rendering
+
+libfacade_font rasterizes via freetype (no ImageMagick dependency):
+
+```
+Font Family Name (Style)
+AaBbCcDdEeFfGg 0123456789
+```
+
+Cached at `$XDG_CACHE_HOME/fonzie/font_previews/{md5}.png`. Invalidated when
+font file mtime changes.
+
+### UI layout (blueprint sketch)
+
+```
+Box[ text("Fonts") orientation("vertical")
+  Label[ text("Font Types — assign a font to each type") ]
+
+  # Font directory management
+  Label[ text("Font Directories") ]
+  ComboBox[ name("font_dir_list") Var[ bind("font_dir_list") ] ]
+  Box[ orientation("horizontal")
+    Entry[ name("font_dir_add") placeholder("/path/to/fonts") ]
+    Button[ text("Add") onclick("font_dir_add") ]
+    Button[ text("Remove") onclick("font_dir_remove") ]
+    Button[ text("Rescan") onclick("font_rescan") ]
+  ]
+  Separator[]
+
+  # One row per type (9 rows in scrolled viewport)
+  ScrolledViewport[
+    Box[ orientation("vertical")
+      Box[ orientation("horizontal")
+        Label[ text("sans") width(60) ]
+        Label[ text("Clean, modern") width(200) ]
+        ComboBox[ name("font_sans") Var[ bind("font_sans") ] ]
+        Image[ uri("") width(300) height(60) Var[ bind("preview_sans") ] ]
+      ]
+      # ... repeat for each type ...
+    ]
+  ]
+
+  Separator[]
+  Box[ orientation("horizontal")
+    Button[ text("Apply") onclick("font_apply") ]
+    Button[ text("Reset") onclick("font_reset") ]
+  ]
+]
+```
+
+### Signals
+
+| Signal | Action |
+|--------|--------|
+| `font_dir_add` | Add path to font_dirs file, rescan |
+| `font_dir_remove` | Remove selected dir, rescan |
+| `font_rescan` | Re-scan all sources (fontconfig + user dirs) |
+| `font_apply` | Save all type→font mappings via CMD_SET_FONT |
+| `font_reset` | Reload current mappings from DB (CMD_STATE_FONTS) |
+
+### Variables
+
+One ComboBox options var per type (`font_sans`, `font_mono`, ...) populated
+after scan. One preview URI var per type (`preview_sans`, ...) pointing to
+cached PNG.
+
+## Implementation order
+
+1. **libfacade_font** — scan (fontconfig + user dirs), fallback, load/cache, preview
+2. **NULL-PK fix** — normalize `store_font_set` before first reader
+3. **CMD_SET_FONT scope fields** — add face/theme/app to wire payload
+4. **Read path** — wire `store_font_get` into stylesheet build (resolution)
+5. **fonzie Fonts tab** — blueprint + signal handlers
+6. **Preview cache** — mtime-keyed PNG cache in `$XDG_CACHE_HOME`
+7. **Testing** — scan, preview, DB round-trip, resolution ranking
+
+## Future
+
+- Per-face / per-theme / per-app override rows (schema ready, UI deferred)
+- Font weight/style selection (separate from file pick)
+- Real-time preview as user scrolls ComboBox
+- Import custom fonts to `~/.local/share/fonts/`
