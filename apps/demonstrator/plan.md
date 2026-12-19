@@ -62,12 +62,83 @@ on screen is either us showing structure or their own hands proving it.
 | 15 | Do it for real | page | `tools/deploy.sh user@host` + `demo_peer.md` — "you already did the hard part on this machine". |
 | 16 | Close | page | Claim ladder + "your turn" commands to run the pieces themselves. |
 
+## Two-host network demo — audience deployment (discussion)
+
+Beats 14–16 promise "do it for real" on a second machine. Decided
+framing: **we never orchestrate their box** — no ssh from our tools,
+no remote control. Design rule #1 extends across the LAN: everything
+on the second host is started by their hands (or their own agent).
+
+Assumed audience tiers, in ascending order of effort required:
+
+| Tier | Who | What they do |
+|------|-----|--------------|
+| 1. Copy files | fairly large chunk of devs who can find two machines close enough together (same arch + OS version) | copy a small payload to fixed locations on both hosts |
+| 2. Clone + make | some others, if beguiled into it | full `git clone` + build on the second machine; no version assumptions at all |
+| 3. Agent harness | anyone with an AI coding agent | point their agent at `ai-setup-network-demo.md`; the agent does tier 1 or 2 for them |
+
+**Single-host variant (two users):** if they have (or create) a second
+user on their box (`/home/otheruser/`), they can copy known-good
+binaries into that user's `~/bin/` + `~/.facade/lib/`, run setup.sh,
+and test the full peer path with two facaded instances under separate
+`FACADE_HOME`s. Same QUIC handshake, same wire, same deny-by-default —
+just no physical LAN hop. No arch/OS assumptions, no scp, no firewall
+debugging. Counts as a valid network demo for "does the peer code work
+end-to-end"; doesn't prove physical separation. Good tier-1 fallback
+when a second machine isn't available.
+
+"Close enough" = same architecture and OS version, so dynamically
+linked binaries just work when copied. (Network-wise both hosts still
+need to reach each other on the LAN — brokers talk broker↔broker over
+QUIC, no discovery, no NAT traversal; see `demo_peer.md`.) The
+demonstrator's job is only to beguile (beat 14 already proved the wire
+on one machine: "you did the hard part here") and then hand over
+easy-to-follow instructions: exact commands, expected output line,
+visible success criterion — window appears on the other screen, count
+still running. Tier 3 needs no paste-prompt: devs have AI harnesses,
+so we ship `ai-setup-network-demo.md` in this directory and they point
+their agent at it. One instruction text serves humans and agents alike.
+
+### What each host actually needs (payload analysis)
+
+QUIC terminates at the broker, so **facaded is non-negotiable on both
+hosts**; the halves differ:
+
+| Host | Payload |
+|------|---------|
+| A — app side | facaded + `libfacade-bind.so` + app. Or script app: python3 + `_facade_bind.so` + one `.py` file (the demonstrator itself is exactly this shape) |
+| B — face side | facaded + `libfacade-face.so` + face binary; GUI toolkit comes from the OS |
+
+Copy-path notes:
+
+- Under same arch + same OS version, dynamically linked binaries just
+  work. The one sharp edge: `_facade_bind.so` is pinned to a CPython
+  minor version — tier 1 assumes their python matches; tier 2 doesn't
+  care.
+- Script app on A means the app logic is text: copyable, diffable,
+  live-editable on stage. The face side must ship a binary anyway (it's
+  the renderer), so nothing is saved by scripting B.
+- Certs + peer config are tiny files; `demo_peer.md` already carries
+  the exact INI for both sides.
+
+### Open questions
+
+- Exact tier-1 payload list and fixed install locations — sandbox
+  `FACADE_HOME` or real `~/.facade/`? (Sandbox keeps their machine
+  clean; real home makes a later tier-2 install reusable.)
+- A cheap "same OS version" smoke check for tier 1 (e.g., `ldd` on the
+  copied binaries) so failure is instant and self-explanatory.
+- Beat 15 currently names `tools/deploy.sh user@host` (ssh). That stays
+  as *our* internal tool; audience-facing text must not require it —
+  `ai-setup-network-demo.md` is the audience path.
+
 ## Files
 
 | Path | Role |
 |------|------|
 | `run.sh` | Entry point: sandbox harness (was `tools/demo_tour.sh`) |
 | `demonstrator.py` | The guide: narrator app (bind seat) + scene runner + process adapters (was `apps/tour/tour.py`) |
+| `ai-setup-network-demo.md` | Audience path for the two-host beat: an AI agent reads this and sets up both hosts (no ssh from our side) |
 | `demonstrator.face` | Narrator window (scene text + Next/Quit) |
 | `demo_a.face`, `demo_b.face` | First-draft scaffolding (superseded by countdown; may feed the layout-trio extra) |
 | `css/` | (to create) Skins for veneer (GTK CSS) + dandy (browser CSS) |

@@ -45,6 +45,9 @@ The local tour must never fail. Every beat, every time, on a clean machine.
 | `DEMO_WALK=1` debug mode verified | open | |
 | Clean-machine test: fresh clone + `tools/update.sh` → tour works | open | |
 | Stage C network beat: brochure via peer B | partial | LAN green; needs re-verify after doc changes |
+| **groucho working** | open | Admin face (faces, prefs, style); needed for the admin/ctl beats and clean-machine setup path |
+
++ brochure needs to display markdown better
 
 **Done when:** three consecutive clean runs of A/B/C with zero manual intervention.
 
