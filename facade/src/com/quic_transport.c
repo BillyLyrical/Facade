@@ -300,6 +300,7 @@ static int quic_server_init(facade_transport_t *t, const char *uri, int flags)
 	/* Create self-pipe */
 	if (event_pipe_init(&ctx->event_pipe) != 0) {
 		free(ctx);
+		t->ctx = NULL;
 		return -1;
 	}
 
@@ -588,12 +589,14 @@ static int quic_client_connect(facade_transport_t *t, const char *uri)
 	if (parse_quic_uri(uri, host, sizeof(host), &port) < 0) {
 		log_error("quic client: invalid URI %s", uri);
 		free(ctx);
+		t->ctx = NULL; /* never leave a dangling ctx for redial */
 		return -1;
 	}
 
 	/* Create self-pipe */
 	if (event_pipe_init(&ctx->event_pipe) != 0) {
 		free(ctx);
+		t->ctx = NULL;
 		return -1;
 	}
 
@@ -619,6 +622,7 @@ static int quic_client_connect(facade_transport_t *t, const char *uri)
 		log_error("quic client: picoquic_create failed");
 		event_pipe_close(&ctx->event_pipe);
 		free(ctx);
+		t->ctx = NULL;
 		return -1;
 	}
 
@@ -650,6 +654,7 @@ static int quic_client_connect(facade_transport_t *t, const char *uri)
 		picoquic_free(ctx->quic);
 		event_pipe_close(&ctx->event_pipe);
 		free(ctx);
+		t->ctx = NULL;
 		return -1;
 	}
 
@@ -661,6 +666,7 @@ static int quic_client_connect(facade_transport_t *t, const char *uri)
 		picoquic_free(ctx->quic);
 		event_pipe_close(&ctx->event_pipe);
 		free(ctx);
+		t->ctx = NULL;
 		return -1;
 	}
 	ctx->param->local_port = 0;
@@ -675,6 +681,7 @@ static int quic_client_connect(facade_transport_t *t, const char *uri)
 		picoquic_free(ctx->quic);
 		event_pipe_close(&ctx->event_pipe);
 		free(ctx);
+		t->ctx = NULL;
 		return -1;
 	}
 
