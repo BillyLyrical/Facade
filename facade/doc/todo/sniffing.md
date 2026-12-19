@@ -1,7 +1,8 @@
 # Sniffing — Session Recording & Replay
 
-> Status: Proposal
-> Date: 2026-07-14
+> Status: PARKED — Committee discussion. No named consumer, depends on relay mode (parked).
+> Do not implement from this doc. Ideas preserved for when recording/replay becomes real.
+> Date: 2026-07-14 (parked)
 > Builds on: `../doc/network.md`
 
 ## The ugly truth

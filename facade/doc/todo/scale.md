@@ -1,7 +1,8 @@
 # Scale — Millions of Sessions
 
-> Status: Proposal
-> Date: 2026-07-13
+> Status: PARKED — Committee discussion. No named consumer, no timeline.
+> Do not implement from this doc. Ideas preserved for when scale becomes real.
+> Date: 2026-07-13 (parked)
 > Related: `session_model.md`, `browsing.md`, `../doc/network.md`
 
 ## The problem
