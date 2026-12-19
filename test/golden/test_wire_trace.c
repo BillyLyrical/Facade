@@ -1,5 +1,5 @@
 /* test_wire_trace.c — golden wire-trace: HELLO → REGISTER → NEW_SURFACE
- * → VAR_SET → CLOSE. Bytes must match the catalog in new_wire_plan.md
+ * → VAR_SET → CLOSE. Bytes must match the catalog in doc/wire.md
  * (and wire.h). The command byte is unsigned everywhere — 0xFF is
  * CMD_EXPANDED (reserved), never a signed selector.
  *
@@ -41,7 +41,7 @@ static void expect_bytes(const uint8_t *got, uint32_t got_len,
 	failures++;
 }
 
-/* --- Catalog constants (new_wire_plan.md Command Map) --- */
+/* --- Catalog constants (doc/wire.md Command Map) --- */
 
 static void test_catalog(void) {
 	printf("catalog:\n");

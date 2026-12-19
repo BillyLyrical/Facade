@@ -72,12 +72,12 @@ Implications:
 | Range | Set | First | Last | Count |
 |-------|-----|-------|------|-------|
 | 0x00–0x02 | System | HELLO | SHUTDOWN | 3 |
-| 0x03–0x06 | Cross-app | CROSSAPP_CONNECT | CROSSAPP_SIGNAL | 4 |
+| 0x03–0x06 | — | unassigned | (were CROSSAPP_*) | 0 |
 | 0x10–0x1A | OK/Ack | OK | ERROR_SPAWN | 11 |
 | 0x20–0x2A | Face | FACE_HELLO | FACE_RELEASE | 11 |
 | 0x30–0x3B | Surface | NEW_SURFACE | HIDE_SURFACE | 12 |
 | 0x40–0x43 | Var | VAR_SET | VAR_LIST | 4 |
-| 0x44–0x58 | Admin | ADD_BLUEPRINT | SET_I18N | 21 |
+| 0x44–0x58 | Admin | ADD_BLUEPRINT | SET_I18N | 19 |
 | 0x59–0x5A | Signal | SIGNAL_SEND | SIGNAL | 2 |
 | 0x60 | Config | CONFIG | | 1 |
 | 0x61–0x6B | State | STATE_ACK | STATE_VARS | 11 |
@@ -222,7 +222,7 @@ typedef int (*cmd_handler_t)(facaded_t *m, int handle,
 **bind_handlers[CMD_COUNT]** — BIND socket (facaded.c:144–156):
 ```
 CMD_HELLO, CMD_QUIT, CMD_SHUTDOWN, CMD_SEND_BLUEPRINT, CMD_USE_BLUEPRINT,
-CMD_REGISTER, CMD_CLOSE, CMD_CROSSAPP_CONNECT/VAR_GET/VAR_SET/SIGNAL
+CMD_REGISTER, CMD_CLOSE
 ```
 
 **face_handlers[CMD_COUNT]** — FACE socket (facaded.c:184–188):
@@ -232,7 +232,7 @@ CMD_FACE_HELLO, CMD_FACE_READY, CMD_CLOSE
 
 **admin_handlers[CMD_COUNT]** — Admin commands (admin_cmd.c:621–661):
 ```
-CMD_ADD_BLUEPRINT through CMD_DECLARE_ACCEPTED (0x44–0x56)
+CMD_ADD_BLUEPRINT through CMD_SET_I18N (0x44–0x58; 0x55–0x56 unassigned)
 ```
 
 **state_handlers[CMD_COUNT]** — State queries (admin_state.c:335):
@@ -261,7 +261,6 @@ Face dispatch (facaded.c:455–462): same pattern with `face_handlers[]`.
 - CMD_LAST_SURFACE → deprecated alias; same handler as CMD_SURFACE_CLOSED
 - CMD_SURFACE_CLOSED → call on_surface_closed callback
 - CMD_STATE_* → call on_state callback
-- CMD_CROSSAPP_* → call on_crossapp callback
 
 **From FACE** (`src != b->conn`): switch on cmd (bind_recv.c:319–338):
 - CMD_FACE_SIGNAL → dispatch_signal()
@@ -458,26 +457,7 @@ APP                                                 FACE
 
 No facaded relay. Same channel as signals and vars.
 
-### Cross-app communication (facaded relay)
-
-```
-APP_A                      FACADED                     APP_B
- │                            │                          │
- │── DECLARE_EXPOSED(vars) ──→│                          │
- │── DECLARE_ACCEPTED(vars) ─→│                          │
- │                            │                          │
- │── CROSSAPP_CONNECT(target_session) ──→│               │
- │                            │── CROSSAPP_CONNECT ─────→│
- │                            │                          │
- │── CROSSAPP_VAR_SET(var, val) ────────→│               │
- │                            │── CROSSAPP_VAR_SET ─────→│
- │                            │                          │
- │←── CROSSAPP_SIGNAL(name, val) ────────│               │
- │                            │←── CROSSAPP_SIGNAL ──────│
-```
-
-All cross-app messages route through facaded. Source session identified by IPC handle,
-target by session_id in the wire header.
+0x03–0x06 stay unassigned (were CROSSAPP_*, removed).
 
 ### Admin commands (groucho → facaded)
 

@@ -20,9 +20,8 @@ bind/
 ├── bind.h             # Public API (FACADE_API visibility)
 ├── bind_internal.h    # Struct internals, bind_surface_t, shared functions
 ├── bind.c             # Core: connect, session, multi-surface, callbacks, send, event loop
-├── bind_recv.c        # Recv dispatch: OK_SURFACE reconnect, CROSSAPP, per-surface routing
+├── bind_recv.c        # Recv dispatch: OK_SURFACE reconnect, per-surface routing
 ├── bind_admin.c       # Admin commands: all CMD_* and CMD_STATE_* wrappers
-├── bind_crossapp.c    # Cross-app: declare vars, query targets, send/recv cross-app messages
 └── plan.md
 ```
 
@@ -149,38 +148,6 @@ Bind clears `reloading` when the first new surface is added and fires
 `on_surface_ready(sid, reason)`. Apps must not keep their own reload flag
 for close/crash suppression — only optional UI “switch in progress” until ready.
 
-## Cross-App Communication (Phase 3)
-
-Facaded-relayed. Apps talk to each other through facaded.
-
-### Declare vars
-
-```c
-facade_bind_declare_exposed(b, "status");
-facade_bind_declare_accepted(b, "target");
-```
-
-### Query targets
-
-```c
-facade_bind_query_targets(b);  /* triggers STATE_SESSIONS response */
-```
-
-### Send to another app
-
-```c
-facade_bind_crossapp_connect(b, target_session);
-facade_bind_crossapp_var_get(b, target_session, "status");
-facade_bind_crossapp_var_set(b, target_session, "target", TAG_STRING, "value");
-facade_bind_crossapp_signal(b, target_session, "play", 0, NULL);
-```
-
-### Receive cross-app messages
-
-```c
-facade_bind_on_crossapp(b, on_crossapp, NULL);
-```
-
 ## Public API
 
 ```c
@@ -210,20 +177,10 @@ int facade_bind_on_face_crashed(facade_bind_t *b, facade_face_crashed_fn fn, voi
 int facade_bind_on_disconnected(facade_bind_t *b, facade_disconnected_fn fn, void *ud);
 int facade_bind_on_ack(facade_bind_t *b, facade_ack_fn fn, void *ud);
 int facade_bind_on_state(facade_bind_t *b, facade_state_fn fn, void *ud);
-int facade_bind_on_crossapp(facade_bind_t *b, facade_signal_fn fn, void *ud);
 
 /* Send — all require explicit surface_id */
 int facade_bind_send_var_to(facade_bind_t *b, uint16_t surface_id, const char *name, uint8_t type, const void *val);
 int facade_bind_send_signal_to(facade_bind_t *b, uint16_t surface_id, const char *name, uint8_t type, const void *val);
-
-/* Cross-app */
-int facade_bind_declare_exposed(facade_bind_t *b, const char *var_name);
-int facade_bind_declare_accepted(facade_bind_t *b, const char *var_name);
-int facade_bind_query_targets(facade_bind_t *b);
-int facade_bind_crossapp_connect(facade_bind_t *b, uint32_t target_session);
-int facade_bind_crossapp_var_get(facade_bind_t *b, uint32_t target, const char *name);
-int facade_bind_crossapp_var_set(facade_bind_t *b, uint32_t target, const char *name, uint8_t type, const void *val);
-int facade_bind_crossapp_signal(facade_bind_t *b, uint32_t target, const char *name, uint8_t type, const void *val);
 
 /* Event loop */
 int facade_bind_poll(facade_bind_t *b, int timeout_ms);
@@ -233,6 +190,5 @@ int facade_bind_drain(facade_bind_t *b);
 ## Gotchas
 
 - OK_SURFACE serves both first-connect and reconnect.
-- Admin commands use flat CMD_* bytes (0x44–0x56). State queries use flat CMD_STATE_* (0x61–0x6B).
-- Cross-app messages go through facaded relay, not direct.
+- Admin commands use flat CMD_* bytes (0x44–0x58). State queries use flat CMD_STATE_* (0x61–0x6B).
 - Var cache is per-surface. On reconnect, only that surface's cache replays.

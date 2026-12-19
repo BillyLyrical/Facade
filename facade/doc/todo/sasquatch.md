@@ -1,7 +1,7 @@
 # sasquatch — Remote Facade Server
 
 > Status: Proposal (updated for new wire protocol)
-> Builds on: `new_wire_plan.md`, `../doc/network.md`
+> Builds on: `../doc/wire.md`, `../doc/network.md`
 
 ## What it is
 
@@ -48,7 +48,7 @@ Workers are **external processes** (any language, any binary). Communication via
 ## Wire protocol
 
 The Facade 4-byte small header. Flat command bytes.
-See `new_wire_plan.md` — that catalog is the contract.
+See `../doc/wire.md` — that catalog is the contract.
 
 ```
 [cmd:u8][session:u16][surface:u8] [payload...]
@@ -84,7 +84,7 @@ Only the front end and its workers speak them.
 
 ## Three-body protocol (worker lifecycle)
 
-Same pattern as local facaded (see `new_wire_plan.md`), but with workers instead of faces:
+Same pattern as local facaded (see `../doc/wire.md`), but with workers instead of faces:
 
 ```
 CLIENT                  FRONT_END                WORKER

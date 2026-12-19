@@ -2,9 +2,9 @@
 #define FACADE_STATE_H
 
 /* Shared declarations for the state-machine modules (face_sm, bind_sm,
- * facaded_sm). See facade/doc/todo/state_change.md.
+ * facaded_sm). See facade/doc/writing_states.md for the guide.
  *
- * Contract (state_change.md "Key Design Decisions"):
+ * Contract:
  *
  *   1. The SM IS the logic. Handlers do the real work — parse payload,
  *      allocate, fire callbacks, send. Dispatch only routes a message to

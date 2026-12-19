@@ -127,7 +127,7 @@ header).
 ## Two Channels Per Connection
 
 - **Bind socket** (app↔facaded): HELLO→OK_HELLO, REGISTER→OK_SURFACE,
-  SURFACE_CLOSED, CROSSAPP_*. For peer sessions the broker also accepts
+  SURFACE_CLOSED. For peer sessions the broker also accepts
   CMD_FACE_VAR / CMD_FACE_SIGNAL here and forwards them across QUIC.
 - **App channel** (app↔face, after handoff): CMD_FACE_VAR (0x23),
   CMD_FACE_SIGNAL (0x22) flow directly — facaded is out of the path.
