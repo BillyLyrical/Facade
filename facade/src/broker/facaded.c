@@ -496,7 +496,11 @@ int facaded_poll(facaded_t *m, int timeout_ms) {
 				uint16_t payload_len = plen - WIRE_HEADER_SIZE;
 
 				if (cmd == CMD_EXPANDED) {
-					log_warn("BIND: reserved, no expanded header");
+					log_warn("BIND: expanded frame (sasquatch), not mine");
+					break;
+				}
+				if (cmd == CMD_RELAY) {
+					log_warn("BIND: relay frame (dexterity), not mine");
 					break;
 				}
 				if (cmd >= 0xE0) {
@@ -552,7 +556,11 @@ int facaded_poll(facaded_t *m, int timeout_ms) {
 				uint16_t payload_len = plen - WIRE_HEADER_SIZE;
 
 				if (cmd == CMD_EXPANDED) {
-					log_warn("FACE: reserved, no expanded header");
+					log_warn("FACE: expanded frame (sasquatch), not mine");
+					break;
+				}
+				if (cmd == CMD_RELAY) {
+					log_warn("FACE: relay frame (dexterity), not mine");
 					break;
 				}
 				if (cmd >= 0xE0) {
@@ -604,7 +612,11 @@ int facaded_poll(facaded_t *m, int timeout_ms) {
 				uint8_t cmd = p[0];
 
 				if (cmd == CMD_EXPANDED) {
-					log_warn("QUIC: reserved, no expanded header");
+					log_warn("QUIC: expanded frame (sasquatch), not mine");
+					break;
+				}
+				if (cmd == CMD_RELAY) {
+					log_warn("QUIC: relay frame (dexterity), not mine");
 					break;
 				}
 				if (cmd >= 0xE0) {

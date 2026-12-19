@@ -419,7 +419,12 @@ int drain_cmd(facade_face_conn_t *f) {
 			const uint8_t *p = (const uint8_t *)evt->data;
 			uint8_t cmd = p[0];
 			if (cmd == CMD_EXPANDED) {
-				log_warn("face: reserved, no expanded header");
+				log_warn("face: expanded frame (sasquatch), not mine");
+				ipc_event_free(evt);
+				continue;
+			}
+			if (cmd == CMD_RELAY) {
+				log_warn("face: relay frame (dexterity), not mine");
 				ipc_event_free(evt);
 				continue;
 			}

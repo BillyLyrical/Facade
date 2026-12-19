@@ -126,7 +126,12 @@ int bind_recv_one(facade_bind_t *b, ipc_client_t *src) {
 	const uint8_t *p = (const uint8_t *)evt->data;
 	uint8_t cmd = p[0];
 	if (cmd == CMD_EXPANDED) {
-		log_warn("bind_recv: reserved, no expanded header");
+		log_warn("bind_recv: expanded frame (sasquatch), not mine");
+		ipc_event_free(evt);
+		return 0;
+	}
+	if (cmd == CMD_RELAY) {
+		log_warn("bind_recv: relay frame (dexterity), not mine");
 		ipc_event_free(evt);
 		return 0;
 	}

@@ -526,7 +526,11 @@ void peer_handle_frame(facaded_t *m, int inbound_handle, const uint8_t *data, ui
 	if (!m || !data || len < WIRE_HEADER_SIZE) return;
 	uint8_t cmd = data[0];
 	if (cmd == CMD_EXPANDED) {
-		log_warn("PEER: reserved, no expanded header");
+		log_warn("PEER: expanded frame (sasquatch), not mine");
+		return;
+	}
+	if (cmd == CMD_RELAY) {
+		log_warn("PEER: relay frame (dexterity), not mine");
 		return;
 	}
 	if (cmd >= 0xE0) {
@@ -695,7 +699,9 @@ void peer_proxy_poll(facaded_t *m) {
 				const uint8_t *p = (const uint8_t *)evt->data;
 				uint8_t cmd = p[0];
 				if (cmd == CMD_EXPANDED) {
-					log_warn("PEER: proxy reserved, no expanded header");
+					log_warn("PEER: proxy expanded frame (sasquatch), not mine");
+				} else if (cmd == CMD_RELAY) {
+					log_warn("PEER: proxy relay frame (dexterity), not mine");
 				} else if (cmd >= 0xE0) {
 					/* Same rule as dispatch sites: stock broker never
 					 * forwards private-range cmds. Loud so a non-connect
