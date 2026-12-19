@@ -82,6 +82,24 @@ Preferred demo beat: **A** = app + facaded (QUIC listen + peer B); **B** = face 
 
 Face-dial remains a **transport-level** capability (used by brokers and tests). It is **not** the multi-host product topology.
 
+### Future option: direct App ↔ Face handoff
+
+At the transport layer, a direct App ↔ Face connection over `quic://` (or NNG `tcp://`) is possible without wire-protocol changes: `facade_transport_t` abstracts all transports behind the same `server_init` / `client_connect` ops, and faces already accept a `listen_uri` in `FACE_HELLO` and hand it back to the app in `OK_SURFACE`.
+
+**Latency reality:** In the broker ↔ broker path (`src/broker/peer.c`), frames still cross the network only **once** (`app → facaded A → single QUIC stream → facaded B → local UDS face`). Direct handoff eliminates only the two local UDS bounces and userspace frame copies on each broker (tens of microseconds on LAN), not a network round-trip.
+
+**Tradeoffs vs broker ↔ broker:**
+
+| Concern | Broker ↔ broker (current) | Direct App ↔ Face handoff (possible, not built) |
+|---------|---------------------------|-------------------------------------------------|
+| Network RTTs per frame | 1 (A → B over peer QUIC) | 1 (App → Face over QUIC/NNG) |
+| Local UDS hops | 2 (one per host) | 0 |
+| Policy & auth edge | **One edge** per host (`facaded B`: `quic_psk`, `share`, deny-by-default) | Every exposed face needs its own network listener & auth boundary |
+| Firewall / SSH tunnel | Single configured peer port or `ssh -L` at `facaded` | Requires per-face ports / firewall rules |
+| Session lifecycle & `ctl` | Centralized in both brokers (`facade-ctl`, takeover, redial) | Broker loses inline visibility on data-channel traffic |
+
+**When it would make sense (opt-in only):** If profiling ever shows the local UDS broker hops mattering (e.g. high-frequency var streams) or if the committee revisits peer topology in [`todo/scale.md`](todo/scale.md), an opt-in handoff could let `facaded B` mint a one-time, session-scoped token in `OK_SURFACE` alongside a face endpoint URI while keeping policy, `share` checks, and admin control at the brokers. Not built today; broker ↔ broker remains the shipped topology.
+
 ---
 
 ## Layers (do not complect)
