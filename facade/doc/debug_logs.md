@@ -136,6 +136,13 @@ tools/logs.sh --clear      # delete $FACADE_HOME/log/*.log and common face logs
 
 `update.sh` / `clean.sh` may clear logs depending on flags — see `tools/about.md`.
 
+### Never unlink open log files
+
+A process holding a log fd follows the inode, not the path. Deleting the file
+while it's open sends the inode to Trash (or orphans it) — the process keeps
+writing to an invisible file and new logs never appear. Truncate instead:
+`> file`. Always clear logs *before* test runs, never during.
+
 ### Caveat: bind library often missing from app logs
 
 `libfacade-bind` links `log.o` from `libipc.a` with `--exclude-libs,libipc.a`, so `facade_log_fp` can be **library-private**. The app’s `log_init()` opens the **executable’s** log, not necessarily the .so’s.
