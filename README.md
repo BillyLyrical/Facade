@@ -12,11 +12,16 @@ Facade is a declarative GUI protocol that makes this possible.
 
 ## HOW IT WORKS
 
+A **Face** is a Facade Renderer, which means it is a wrapper around a GUI Framework,
+**any** Gui Framework (currently GTK3, FKLTK, HTML), and linked to libfacade-face.so
+
 You write your app in any language (currently C, Perl, Go, Python) and describe
-your interface in a simple .face file. No JavaScript, no CSS, no layout math,
+your interface with a simple Blueprint (.face). No JavaScript, no CSS, no layout math,
 no pixel wrangling.
 
-Your program (the App) initiates a session with the Facade daemon (facaded), the users policies (the Broker) determine which GUI renderer (the Face) and which GUI layout (the Blueprint) to use.
+Your program (the **App**) initiates a session with the Facade daemon (**facaded**),
+the users policies (the **Broker**) determine which GUI renderer (the **Face**)
+and which GUI layout (the **Blueprint**) to use.
 The Broker sets up the session and handoffs direct communication back to the App and the face.
 
 The App and Face exchange simple data tokens directly, with zero overhead.
