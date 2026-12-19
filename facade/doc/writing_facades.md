@@ -386,6 +386,14 @@ static gboolean on_delete_event(GtkWidget *w, GdkEvent *e, gpointer ud) {
 **The SM prevents double-close.** A second close while CLOSING is
 rejected. No manual `closing` flag.
 
+### GTK signal ordering: delete-event before destroy
+
+`delete-event` fires *before* `destroy`. By the time `destroy` runs, GTK has
+already started tearing down the widget tree. For protocol messages that need
+the widget alive (e.g., waiting for CLOSE_ACK), use `delete-event` and return
+TRUE to block destruction. For simple cleanup with no round-trip, `destroy`
+is fine. Getting this backwards means your ACK handler touches freed widgets.
+
 ### Re-Entrant Tree Build (REPLACING)
 
 Hot reload / swap: `on_hide` → `NEW_SURFACE` → `on_done` (show).

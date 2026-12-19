@@ -259,6 +259,32 @@ wrong events, or the table has wrong entries.
 
 ---
 
+## Pitfalls (hard-won)
+
+### Declare state BEFORE the attempt, roll back on failure
+
+Not after. If you mark DEAD *after* sending CLOSE_ACK, the facaded disconnect
+handler sees RUNNING and respawns the face. The SM must already be in CLOSING
+when the outbound message goes out — that's what makes the transition atomic
+from the broker's perspective.
+
+### Facaded must never block
+
+A blocking timeout (sleep, waitpid without WNOHANG) freezes the entire broker
+— every session stalls. Use deadline timestamps checked on each poll()
+iteration. Same pattern as kill_deadline and SURFACE_CLOSING timeouts already
+in the codebase. The SM advances on events; it never waits.
+
+### Send-then-kill is a race
+
+Don't kill a process in the same call as sending it a message. The message is
+buffered in the pipe but the process is dead before drain(). Either let the
+process exit naturally after receiving the message, or use a non-blocking
+deadline (check each loop iteration). This is why CLOSE_ACK exists: the face
+confirms receipt *before* facaded reaps it.
+
+---
+
 ## File Reference
 
 | File | Contains |
