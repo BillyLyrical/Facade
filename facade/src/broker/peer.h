@@ -18,6 +18,10 @@ typedef struct {
 	/* Inbound: quic server handle after peer HELLO+PSK. -1 = none. */
 	int  server_handle;
 	int  is_outbound;
+	/* Earliest time to redial after a miss/drop. A starts before B in the
+	 * demo (human starts broker B later) — without this the share path
+	 * never arms. */
+	long next_dial;
 } facade_peer_t;
 
 /* Dial every [peers] peer= URI. No-op if none / no HAVE_QUIC. */

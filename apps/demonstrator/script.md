@@ -202,6 +202,60 @@ Cool.                                                                           
 
 ## Phase C — network
 
+One box, two brokers, real QUIC + PSK. The guide prints commands and
+narrates. **The human starts broker B and brochure — or skips.** The
+guide never starts, stops, or drives either one.
+
+Honest non-claim: co-located, same desktop. Prove topology via
+`facade-ctl sessions` on A vs B and the `peer://` URI — not “window on
+another machine.”
+
+### C1 · Network, simulated
+
+| | |
+|---|---|
+| **Window** | Two brokers, one box. Real QUIC + PSK. |
+| | App on A. Window via B. |
+| | Run the commands below — or Next to skip. |
+| **Terminal** | `QUIC + PSK  —  not a tunnel for pixels` |
+| | `$ test/demonstrator/tmp/start_peer.sh` |
+| | *(or the two commands the script prints: facaded B, then brochure)* |
+| | `  peer = quic://<lan-ip>:4433   share = brochure` |
+| | `  share→peer  →  B spawns veneer  →  brochure window` |
+| **Human** | Run the commands in another terminal (or skip). Browse the docs. Next when done. |
+| **Guide** | Write B sandbox + certs + `start_peer.sh`. Print the commands. Never start them. Never take brochure's seat. |
+
+If there is no non-loopback IP: say so honestly and skip to C2. Loopback
+is a test, not the LAN proof.
+
+### C2 · Do it for real
+
+| | |
+|---|---|
+| **Window** | You already did the hard part on this machine. |
+| | `tools/deploy.sh user@host` |
+| | then `facade/doc/demo_peer.md` |
+| **Terminal** | `$ tools/deploy.sh user@host` |
+| | `  same configs, each host's own IP` |
+| | `  PEER=quic://other:4433 N4_REMOTE=1` |
+| **Human** | Read. Next. |
+| **Guide** | Nothing. |
+
+### C3 · Close
+
+| | |
+|---|---|
+| **Window** | X11 ships pixels. Facade ships structure. |
+| | Your turn — the tour is yours now. |
+| **Terminal** | `apps/demonstrator/run.sh`  — this tour |
+| | `apps/brochure/brochure`      — the doc display |
+| | `./test/quic/test_net.sh`     — the peer spine |
+| | `facade-ctl sessions`         — agent handle |
+| **Human** | Quit when ready. |
+| **Guide** | Nothing. |
+
+---
+
 ## Cut / later extras (not this run)
 
 These were in earlier drafts. Out of the main spine so B gets us to
@@ -250,6 +304,9 @@ networks fast. Put back only if we miss them.
 
 ## Open script questions
 
-1. C1 hands-on "you start broker B" vs fully scripted by the guide.
-2. Network beat flavor: printed commands vs more demo copy.
-3. Bring any extras back after C, or let them stay cut?
+1. ~~C1 hands-on vs scripted~~ — **decided:** hands-on. Guide prints
+   commands; human starts broker B + brochure, or skips. Guide never
+   controls brochure (the companion app).
+2. ~~Network beat flavor~~ — **decided:** printed commands + short copy.
+   Companion = `apps/brochure` (Go markdown, doc tree + landing).
+3. ~~Extras after C~~ — **stay cut** (decision 8).

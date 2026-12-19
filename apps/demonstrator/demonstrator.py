@@ -48,6 +48,10 @@ HOME_I18N = os.path.join(env("HOME", "/tmp"), ".facade", "i18n")
 LIVE_CSS = os.path.join(FACADE_HOME, "live.css")
 STAGE = env("DEMO_STAGE", "A")
 
+# Peer demo (Phase C). One box, two brokers. Human starts B — never the guide.
+PEER_PSK = "demo-tour-psk"
+PEER_PORT = 4433
+
 SKINS = [
     os.path.join(REPO, "faces", "veneer", n)
     for n in (
@@ -291,6 +295,28 @@ class Visage:
 
 # ── facaded sandbox (A9) ─────────────────────────────────────────
 
+def detect_lan_ip():
+    """Non-loopback IPv4 for QUIC. Empty if this host has none."""
+    try:
+        out = subprocess.check_output(
+            ["ip", "-4", "-o", "addr", "show", "scope", "global"],
+            text=True, stderr=subprocess.DEVNULL,
+        )
+    except (OSError, subprocess.CalledProcessError):
+        return ""
+    for line in out.splitlines():
+        parts = line.split()
+        if len(parts) < 4:
+            continue
+        name = parts[1]
+        if name.startswith(("lxcbr", "virbr", "docker", "br-", "cni", "flannel")):
+            continue
+        addr = parts[3].split("/")[0]
+        if addr and not addr.startswith("127."):
+            return addr
+    return ""
+
+
 def facaded_paths():
     work = FACADE_HOME
     return {
@@ -300,6 +326,7 @@ def facaded_paths():
         "db": os.path.join(work, "faces.db"),
         "config": os.path.join(work, "config"),
         "log": os.path.join(work, "log", "facaded.log"),
+        "peer_home": os.path.join(work, "peer"),
     }
 
 
@@ -343,6 +370,10 @@ def write_facaded_sandbox():
     db.close()
 
     with open(p["config"], "w") as f:
+        # [peers] is armed from A9 so A can redial once the human starts B
+        # in Phase C (peer_poll_out redial; see facade/src/broker/peer.c).
+        lan = detect_lan_ip()
+        peer_uri = f"quic://{lan or '127.0.0.1'}:{PEER_PORT}"
         f.write(
             f"""[broker]
 listen = {p['bind']}
@@ -355,9 +386,133 @@ face_kill_ms = 1500
 default = veneer
 [prefs]
 admin = visage,demonstrator
+[transport]
+quic_psk = {PEER_PSK}
+[peers]
+peer = {peer_uri}
+share = brochure
 """
         )
     return p
+
+
+def write_peer_sandbox():
+    """Broker B (face host). Written here, started by the human in C1.
+
+    The guide never starts or stops B or brochure — design rule #1.
+    """
+    p = facaded_paths()
+    b = p["peer_home"]
+    lan = detect_lan_ip()
+    ip = lan or "127.0.0.1"
+    peer_uri = f"quic://{ip}:{PEER_PORT}"
+    for sub in ("log", "sock", "db", "certs"):
+        os.makedirs(os.path.join(b, sub), exist_ok=True)
+
+    cert = os.path.join(b, "certs", "cert.pem")
+    key = os.path.join(b, "certs", "key.pem")
+    if not (os.path.isfile(cert) and os.path.isfile(key)):
+        envp = {**os.environ, "FACADE_HOME": b}
+        try:
+            subprocess.run(
+                [os.path.join(REPO, "tools", "quic_certs.sh")],
+                env=envp, check=True, capture_output=True,
+            )
+        except (OSError, subprocess.CalledProcessError) as e:
+            term(f"  WARN: quic certs failed: {e}")
+
+    faces_db = os.path.join(b, "db", "faces.db")
+    db = sqlite3.connect(faces_db)
+    db.executescript(
+        """
+        CREATE TABLE IF NOT EXISTS faces (
+          id TEXT PRIMARY KEY, path TEXT NOT NULL, name TEXT,
+          capabilities_widget BLOB, capabilities_props BLOB,
+          is_default INTEGER DEFAULT 0,
+          created_at TEXT DEFAULT (datetime('now'))
+        );
+        """
+    )
+    db.execute("DELETE FROM faces")
+    veneer = os.path.join(REPO, "faces", "veneer", "veneer")
+    db.execute(
+        "INSERT INTO faces (id, path, name, is_default) VALUES (?,?,?,?)",
+        ("veneer", veneer, "veneer", 1),
+    )
+    db.commit()
+    db.close()
+
+    cfg = os.path.join(b, "config")
+    with open(cfg, "w") as f:
+        f.write(
+            f"""[broker]
+listen = unix://{b}/sock/facaded.sock
+face_listen = unix://{b}/sock/face.sock
+db_path = {faces_db}
+blueprint_dir = {b}/apps
+close_grace_ms = 2000
+prompt_grace_ms = 3000
+face_kill_ms = 2000
+[face]
+default = veneer
+[transport]
+quic_listen = {peer_uri}
+quic_cert = {cert}
+quic_key = {key}
+quic_psk = {PEER_PSK}
+[peers]
+share = *
+"""
+        )
+
+    # One copyable launcher — human runs it, guide never does.
+    start = os.path.join(b, "start_peer.sh")
+    lib = os.path.join(REPO, "facade", "lib")
+    with open(start, "w") as f:
+        f.write(
+            f"""#!/bin/sh
+# Start broker B (face host) and print the brochure command.
+# You run this. The tour guide never does.
+set -e
+REPO="{REPO}"
+export LD_LIBRARY_PATH="$REPO/facade/lib:${{LD_LIBRARY_PATH:-}}"
+export FACADE_HOME="{b}"
+BROKER="$REPO/facade/src/broker/facaded"
+[ -x "$BROKER" ] || {{ echo "missing $BROKER — make -C facade/src/broker"; exit 1; }}
+
+echo "starting broker B (QUIC listen {peer_uri}, share=*)"
+echo "  config {cfg}"
+"$BROKER" --config "{cfg}" >> "{b}/log/facaded.out" 2>&1 &
+echo $! > "{b}/facaded.pid"
+sleep 0.4
+
+cat <<EOF
+
+broker B is up (pid $(cat "{b}/facaded.pid")).
+
+Now start the companion app (app on A, window via B):
+
+  FACADE_HOME="{p['work']}" \\
+  FACADE_BROKER_URI="{p['bind']}" \\
+  LD_LIBRARY_PATH="{lib}:\\$LD_LIBRARY_PATH" \\
+  "$REPO/apps/brochure/brochure" --docs "$REPO/facade/doc"
+
+Honest non-claim: both brokers are on this machine. The window is on
+this desktop. What is real: two facadeds, QUIC + PSK, share=brochure.
+Prove it:  facade-ctl --facaded-socket {p['face']} sessions
+           facade-ctl --facaded-socket {b}/sock/face.sock sessions
+
+EOF
+"""
+        )
+    os.chmod(start, 0o755)
+
+    term(f"  peer sandbox  {b}")
+    term(f"  quic_listen   {peer_uri}")
+    term(f"  psk           {PEER_PSK}")
+    if not lan:
+        term("  WARN: no non-loopback IP — loopback is a test, not the LAN proof")
+    return {"b": b, "uri": peer_uri, "start": start, "config": cfg}
 
 
 def start_facaded():
@@ -395,6 +550,7 @@ class Ctx:
         self.exit_after = False
         self.facaded_uri = None
         self.facaded_proc = None
+        self.peer_info = None
 
     def say_we_have(self, tour):
         parts = [f'"{name}"' for _c, name, _b in LANGS[: self.lang_step + 1]]
@@ -531,10 +687,63 @@ def beat_b_network(ctx, tour):
     term("Next: two brokers, one app, real wire.")
 
 
-def beat_c_stub(ctx, tour):
-    term("(stage C — network — not scripted in this build)")
-    term("tools/deploy.sh user@host")
-    term("Claim ladder. Your turn. Quit when ready.")
+def beat_c_network(ctx, tour):
+    term("Two brokers, one box. Real QUIC + PSK.")
+    term("App on A. Window via B. Not a tunnel for pixels.")
+    term("")
+    try:
+        info = write_peer_sandbox()
+    except Exception as e:
+        term(f"  ERROR preparing peer sandbox: {e}")
+        info = None
+    ctx.peer_info = info
+    if not info:
+        term("  (skip to Next — no peer sandbox)")
+        return
+    term("")
+    term("You start these. I never do. (Or just click Next to skip.)")
+    term("")
+    term(f"$ {info['start']}")
+    term("")
+    term("# or by hand:")
+    term(f"$ FACADE_HOME={info['b']} \\")
+    term(f"    {FACADED} --config {info['config']}")
+    term(f"$ FACADE_HOME={FACADE_HOME} \\")
+    term(f"    FACADE_BROKER_URI={facaded_paths()['bind']} \\")
+    term(f"    {os.path.join(REPO, 'apps', 'brochure', 'brochure')} --docs {os.path.join(REPO, 'facade', 'doc')}")
+    term("")
+    term(f"  peer = {info['uri']}   psk = {PEER_PSK}")
+    term("  share = brochure   →  B spawns veneer  →  window via B")
+    term("")
+    term("Honest non-claim: both brokers are on this machine.")
+    term("Prove the topology, not a second screen:")
+    term(f"  facade-ctl --facaded-socket {facaded_paths()['face']} sessions")
+    term(f"  facade-ctl --facaded-socket {os.path.join(info['b'], 'sock', 'face.sock')} sessions")
+
+
+def beat_c_real(ctx, tour):
+    term("You already did the hard part on this machine.")
+    term("Two machines is the same recipe with IPs instead of one box.")
+    term("")
+    term("$ tools/deploy.sh user@host")
+    term("  # same [transport] / [peers] on both hosts, each its own IP")
+    term("  # then: facade/doc/demo_peer.md")
+    term("  # A-side: PEER=quic://other:4433 N4_REMOTE=1")
+    term("")
+    term("Non-claims stay honest: no multi-user identity, no mesh,")
+    term("no NAT traversal. PSK + deny-by-default is demo scaffold.")
+
+
+def beat_c_close(ctx, tour):
+    term("X11 ships pixels. Facade ships structure.")
+    term("That is the whole story. Your turn:")
+    term("")
+    term(f"$ {os.path.join(REPO, 'apps', 'demonstrator', 'run.sh')}")
+    term(f"$ {os.path.join(REPO, 'apps', 'brochure', 'brochure')}")
+    term(f"$ {os.path.join(REPO, 'test', 'quic', 'test_net.sh')}")
+    term("$ facade-ctl sessions")
+    term("")
+    term("Quit when ready.")
 
 
 # ── beat tables ───────────────────────────────────────────────────
@@ -579,7 +788,15 @@ BEATS_B = [
     ("networked Facade",
      "Facade can cross a machine. Next: two brokers, one app, real wire.",
      beat_b_network),
-    ("network", "(stage C)", beat_c_stub),
+    ("Network, simulated",
+     "Two brokers, one box. Real QUIC + PSK. Run the commands — or Next to skip.",
+     beat_c_network),
+    ("Do it for real",
+     "You already did the hard part on this machine.",
+     beat_c_real),
+    ("Close",
+     "X11 ships pixels. Facade ships structure. Your turn.",
+     beat_c_close),
 ]
 
 BEATS = BEATS_A if STAGE == "A" else BEATS_B

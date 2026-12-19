@@ -24,6 +24,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include <ctype.h>
+#include <time.h>
+
+/* Redial cadence for outbound peers (seconds). A may start long before B. */
+#define PEER_REDIAL_S 2
 
 /* Proxy app-channel clients (face ↔ peer) — slots align with peer_proxy_fds. */
 ipc_client_t *facade_peer_proxy_cli[8];
@@ -237,6 +241,23 @@ int peer_handle_hello(facaded_t *m, int handle, const uint8_t *payload, uint16_t
 
 /* --- dial --- */
 
+/* Dial (or redial) one outbound peer. Leaves slot in place on failure so
+ * peer_poll_out can try again — demo topology is "A up, B starts later". */
+static void peer_dial_slot(facade_peer_t *p) {
+	if (!p || !p->uri || !p->t || !p->t->client_ops) return;
+	const facade_client_ops_t *ops = p->t->client_ops;
+	if (p->t->ctx && ops->client_destroy)
+		ops->client_destroy(p->t);
+	p->connected = 0;
+	p->hello_sent = 0;
+	p->authed = 0;
+	p->next_dial = (long)time(NULL) + PEER_REDIAL_S;
+	if (ops->client_connect(p->t, p->uri) != 0)
+		log_debug("PEER: dial %s failed — retry in %ds", p->uri, PEER_REDIAL_S);
+	else
+		log_info("PEER: dialing %s", p->uri);
+}
+
 int peer_connect_all(facaded_t *m) {
 	if (!m || !m->config || !m->config->peers || !m->config->peers[0])
 		return 0;
@@ -277,12 +298,7 @@ int peer_connect_all(facaded_t *m) {
 		ps[idx].t = calloc(1, sizeof(*ps[idx].t));
 		if (!ps[idx].t) { idx++; continue; }
 		ps[idx].t->client_ops = ops;
-		if (ops->client_connect(ps[idx].t, ps[idx].uri) != 0) {
-			log_error("PEER: dial %s failed", ps[idx].uri);
-			/* keep slot — poll will see disconnect; retry next start */
-		} else {
-			log_info("PEER: dialing %s", ps[idx].uri);
-		}
+		peer_dial_slot(&ps[idx]);
 		idx++;
 	}
 	m->peer_count = idx;
@@ -569,8 +585,14 @@ void peer_handle_frame(facaded_t *m, int inbound_handle, const uint8_t *data, ui
 void peer_poll_out(facaded_t *m) {
 	if (!m || !m->peers) return;
 	facade_peer_t *ps = peers(m);
+	long now = (long)time(NULL);
 	for (int i = 0; i < m->peer_count; i++) {
 		if (!ps[i].is_outbound || !ps[i].t || !ps[i].t->client_ops) continue;
+		/* Redial: A can outlive a down peer (human starts B mid-tour). */
+		if (!ps[i].connected && !ps[i].authed && now >= ps[i].next_dial) {
+			peer_dial_slot(&ps[i]);
+			continue;
+		}
 		const facade_client_ops_t *ops = ps[i].t->client_ops;
 		int fd = ops->client_get_event_fd(ps[i].t);
 		if (fd < 0) continue;
@@ -592,6 +614,7 @@ void peer_poll_out(facaded_t *m) {
 				ps[i].connected = 0;
 				ps[i].hello_sent = 0;
 				ps[i].authed = 0;
+				ps[i].next_dial = now + PEER_REDIAL_S;
 				break;
 			}
 			ipc_event_free(evt);

@@ -79,19 +79,27 @@ on screen is either us showing structure or their own hands proving it.
 
 ## Current state
 
-- **Script of record:** `script.md` — A1–A9 / B1–B4 voiced. This file is plan/history.
+- **Script of record:** `script.md` — A1–A9 / B1–B6 / **C1–C3** voiced.
+  This file is plan/history.
 - **`demonstrator.py`** implements stages:
   - **A (squiz)** A1–A9. Skin flick recolors the *narrator* window
     (`squiz -s live.css`). A8 flips `@next` via `~/.facade/i18n/tour.i18n`
     + SIGHUP (packs in `i18n/{en,fr,ru,arr}.i18n`). A8b is the invite.
   - **A9** starts sandbox facaded (`faces.db` + config under
     `test/demonstrator/tmp/`) and re-execs this file with `DEMO_STAGE=B`.
-  - **B (facaded)** B1 countdown, B2 toggle (human), B3 visage, B4 network
-    door, then C stub.
-- **countdown / visage stay in `apps/*`** — the guide starts them; they
+  - **B (facaded)** B1 countdown, B2 toggle (human), B3 visage, B4 i18n,
+    B5 i18n files, B6 network door.
+  - **C (network)** C1 hands-on: guide writes B sandbox + certs +
+    `start_peer.sh` and **prints** the commands. Human starts broker B +
+    `apps/brochure` (or skips). Guide never starts/stops/drives either.
+    C2 deploy two-host. C3 close + your-turn.
+- **countdown / visage / brochure stay in `apps/*`** — the guide starts
+  countdown/visage; brochure is **human-started** (network beat). They
   are product, not demo toys.
 - No live-edit beat. No screenshots.
-- Phase C copy still a stub in code (`beat_c_stub`).
+- **Peer redial** (`facade/src/broker/peer.c`): A arms `[peers]` at A9
+  and redials every 2s so B can start mid-tour. LAN IP detected;
+  honest skip if loopback-only.
 
 ## Decided (this slice)
 
