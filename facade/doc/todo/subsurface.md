@@ -12,9 +12,9 @@ window. Like an `<iframe>` for Facade — one app embeds another's surface.
 Each embedded app has its own session, logic process, and signal scope.
 The parent app and embedded app communicate through facaded's normal IPC.
 
-SubSurface is one consumer of inter-app comms (see `inter_app_comms.md`).
-Other consumers include service apps, admin monitoring, and general app-to-app
-data sharing.
+SubSurface is one consumer of app-to-app communication (see `service_app.md`
+for the managed capability-sharing model). Other consumers include service
+apps, admin monitoring, and general app-to-app data sharing.
 
 ## Design Decisions
 

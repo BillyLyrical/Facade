@@ -3,7 +3,7 @@
 > Status: Proposal
 > Date: 2026-07-15
 > Builds on: `../doc/network.md`, `sasquatch.md`, `../doc/serendipities/transport.md`
-> Related: `inter_app_comms.md`, `subsurface.md`
+> Related: `service_app.md`, `subsurface.md`
 
 ## What it is
 
