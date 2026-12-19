@@ -15,18 +15,26 @@ the same IPC layer. The libraries are different views of the same system.
 
 ## The API surface is small
 
-~20 public functions per library. That's the entire API surface.
+~70 public functions in bind.h, ~60 in face.h. Flat C functions —
+no object hierarchies, no framework classes, no inheritance. That's
+the entire API surface.
 
 ```
-bind: connect, disconnect, fd, hello, register,
+bind: connect, disconnect, fd, hello, register, quit, reload,
+      close_surface, reopen_surface, set_surface, surface_count/at,
       on_signal, on_var, on_var_all, on_face_crashed, on_disconnected,
-      on_ack, on_state,
-      send_signal, send_var, send_signal_*, send_var_*,
+      on_ack, on_state, on_surface_closed, on_surface_ready, on_capture,
+      capture_surface,
+      send_signal_to, send_var_to, send_signal_*, send_var_*,
+      crossapp_connect, crossapp_var_get/set, crossapp_signal, on_crossapp,
+      declare_exposed, declare_accepted, query_targets,
+      cmd_* (admin commands), send_shutdown,
       poll, drain, error_string
 
 face: connect, disconnect, fd, hello, ready, close,
       set_capabilities, set_style_dialects,
       on_widget, on_prop, on_bind, on_done, on_var, on_signal, on_config,
+      on_close, on_prompt_reopen, on_hide, on_close_ack, on_capture,
       send_var, send_signal, send_var_*, send_signal_*,
       accept_app, app_fd, poll, drain,
       binding_count, binding_at, binding_*,
@@ -126,12 +134,12 @@ This means:
 ## The var cache is transparent
 
 The bind library caches every `send_var()` call. The app doesn't know.
-On MSG_RECONNECT, the library replays the cache. The app doesn't know.
+On OK_SURFACE reconnect, the library replays the cache. The app doesn't know.
 
 ```c
 facade_bind_send_var_int_to(b, surface_id, "count", 42);  // cached internally
 facade_bind_send_var_string_to(b, surface_id, "name", "Alice");  // cached internally
-// ... face crash, MSG_RECONNECT ...
+// ... face crash, OK_SURFACE(new_uri, FACE_RESTARTED) ...
 // library replays both vars to new face automatically
 ```
 
@@ -297,11 +305,12 @@ them. No manual mapping needed.
 ## Error codes are negative integers
 
 ```c
-#define FACADE_BIND_ERR_CONN   -1
-#define FACADE_BIND_ERR_SEND   -2
-#define FACADE_BIND_ERR_RECV   -3
-#define FACADE_BIND_ERR_PROTO  -4
-#define FACADE_BIND_ERR_NOMEM  -5
+#define FACADE_BIND_ERR_CONN      -1
+#define FACADE_BIND_ERR_SEND      -2
+#define FACADE_BIND_ERR_RECV      -3
+#define FACADE_BIND_ERR_PROTO     -4
+#define FACADE_BIND_ERR_NOMEM     -5
+#define FACADE_BIND_ERR_REENTRANT -6   /* poll/drain re-entered from a callback */
 ```
 
 Positive return values are success (or count). Negative values are

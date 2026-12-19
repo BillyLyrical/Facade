@@ -1,46 +1,24 @@
 # Widget System Serendipities
 
-The widget system is purely declarative. Blueprints describe what
-exists, not how to render it. This minimal design gives us things
-we didn't design for.
+The widget system is a fixed catalog of typed nodes with integer
+opcodes. Blueprints describe instances; the widget system defines
+what can exist. This minimal design gives us things we didn't
+design for.
 
-## Blueprints are pure data
+## The catalog is small and closed
 
-No code. No logic. No Turing-complete expressions. No file access.
-No network calls. No side effects. A blueprint is a tree of widgets
-with properties. That's it.
+36 widgets, ids -5…35. Runtime widgets are 1…35 (Error through
+Markdown); negative ids are meta-widgets (Blueprint, Macro,
+Translate) and the END sentinel. That's the entire vocabulary.
 
 This means:
-- **Safe** — the worst a malicious blueprint can do is be big and ugly
-- **Diffable** — `diff old.face new.face` shows exactly what changed
-- **Mergeable** — `git merge` works on blueprints like any text file
-- **Versionable** — blueprints live in Git, history is meaningful
-- **Queryable** — tools can parse and analyze blueprints without executing them
-- **Transformable** — write a script to rename a widget, change a property, add a child
-
-No other UI framework has this. HTML has JavaScript. XAML has code-behind.
-Qt has QML with expressions. Facade blueprints are inert. They describe.
-They don't do.
-
-## The syntax is self-describing
-
-LL(1) — one character of lookahead decides what comes next.
-
-```
-Uppercase → widget name, expect [
-Lowercase → property name, expect (
-#         → comment, skip line
-]         → end of widget
-```
-
-A human can read a blueprint without knowing the grammar. A machine
-can parse it without ambiguity. The syntax is the documentation.
-
-This also means:
-- **No escaping** — no backslash sequences, no entity references
-- **No string interpolation** — values are literals or @keys
-- **No expressions** — `width(400)` not `width(parent.width * 0.8)`
-- **No variables in blueprints** — variables are in the app, not the UI
+- **Every face can render everything** — no "my toolkit lacks X"
+  negotiation at the catalog level; faces degrade per-property, not
+  per-widget
+- **The catalog is reviewable** — one spec file per widget, all in
+  `spec/Widgets.d/`
+- **Additions are deliberate** — a new widget is a spec change that
+  propagates everywhere (see below)
 
 ## Opcodes are jump table indices
 
@@ -82,8 +60,9 @@ return (allowed_bits[widget_opcode][word] >> shift) & 1;
 ```
 
 O(1). No schema files. No runtime parsing. The bitmap is generated
-from the spec files at build time. Adding a property to a widget:
-edit the spec, run the pipeline, bitmap updates automatically.
+from the spec files at build time (`allowed_props.h`, marked DO NOT
+EDIT). Adding a property to a widget: edit the spec, run the
+pipeline, bitmap updates automatically.
 
 ## Adding a widget is 5 steps
 
@@ -94,8 +73,8 @@ edit the spec, run the pipeline, bitmap updates automatically.
 5. Update docs
 
 No parser changes. No validator changes. No emitter changes. No wire
-protocol changes. The pipeline handles everything. The face does
-the real work.
+protocol changes. The pipeline handles everything. The face does the
+real work.
 
 Adding a property is the same: create spec, run pipeline, add handler
 to face. One function, one table entry.
@@ -118,18 +97,18 @@ Window
 
 Trees are the natural structure for UIs. HTML is a tree. The DOM is
 a tree. Qt's widget hierarchy is a tree. Facade makes this explicit
-in the blueprint format.
+in the wire format.
 
 ## The callback model decouples parsing from rendering
 
 The face library delivers the tree as callbacks:
 
 ```
-on_widget(WIDGET_WINDOW, node=1, children=[2,7])
+on_widget(session, surface, WIDGET_WINDOW, node=1, children=[2,7])
 on_prop(node=1, PROP_TITLE, "Counter")
-on_widget(WIDGET_BOX, node=2, children=[3,4])
+on_widget(session, surface, WIDGET_BOX, node=2, children=[3,4])
 on_prop(node=2, PROP_ORIENTATION, "vertical")
-on_widget(WIDGET_LABEL, node=3, children=[])
+on_widget(session, surface, WIDGET_LABEL, node=3, children=[])
 on_prop(node=3, PROP_TEXT, "Hello")
 on_done()
 ```
@@ -156,12 +135,12 @@ This means:
 - **Three layers, three concerns, no coupling**
 
 The binding is a name. The app provides values. The face displays
-them. The blueprint connects them.
+them. The widget system connects them.
 
 ## Signals are strings, not code
 
 `onclick("increment")` sends the string "increment" to the app. The
-app decides what to do. The blueprint doesn't contain logic.
+app decides what to do. The widget doesn't contain logic.
 
 This means:
 - **The blueprint is safe** — no code injection, no script execution
@@ -169,13 +148,14 @@ This means:
 - **Signals are testable** — send "increment", check if count increased
 - **Signals are loggable** — record the signal stream, replay it later
 
-The signal is a name. The app interprets it. The blueprint just
+The signal is a name. The app interprets it. The widget just
 declares the connection.
 
-## Meta widgets are compile-time only
+## Meta widgets never reach the wire
 
 Blueprint, Macro, Translate — these are negative opcodes. The parser
-handles them. The emitter strips them. The face never sees them.
+handles them. The emitter strips them (all non-positive opcodes are
+skipped; children emitted for safety). The face never sees them.
 
 ```
 Blueprint[         ← stripped
@@ -183,8 +163,10 @@ Blueprint[         ← stripped
   Translate[       ← stripped
     @cancel("Annuler")  ← stripped
   ]
+]
+App[               ← emitted (passthrough root)
   Window[          ← emitted
-    Button[ text(@cancel) ]  ← @cancel replaced with "Annuler"
+    Button[ text(@cancel) ]  ← @cancel replaced with "Cancel" upstream
   ]
 ]
 ```
@@ -192,51 +174,6 @@ Blueprint[         ← stripped
 The wire protocol only carries runtime widgets. Meta information
 stays in the blueprint file. This keeps the wire format small and
 the face simple.
-
-## Macros are AST-to-AST expansion
-
-Macro expansion doesn't re-parse text. The parser parses a macro's
-Layout body once, serializes the AST fragment to the DB, and on
-expansion clones the fragment and substitutes `$param` references
-directly in the AST.
-
-This means:
-- **No re-parsing** — the cached AST is cloned, not re-tokenized
-- **Flat output** — the expanded tree contains only standard primitives
-- **Index remapping** — splice adjusts node/prop/child indices
-- **Cycle detection** — expansion stack prevents infinite loops
-
-The macro name vanishes after expansion. The face receives the
-same widget tree it would if the user had written the primitives
-by hand. Zero runtime overhead.
-
-## The bracket syntax maps to everything
-
-```
-Blueprint:    Window[ Box[ Label[ text("Hello") ] ] ]
-JSON:         {"Window": {"Box": {"Label": {"text": "Hello"}}}}
-XML:          <Window><Box><Label text="Hello"/></Box></Window>
-S-expr:       (Window (Box (Label (text "Hello"))))
-```
-
-The tree structure is universal. The bracket syntax is one
-representation. Tools can convert between formats trivially.
-
-## The flat-array AST is cache-friendly
-
-No pointer chasing. Parallel arrays indexed by uint32:
-
-```
-nodes[0] = {opcode=WINDOW, prop_start=0, prop_count=2, child_start=0, child_count=1}
-nodes[1] = {opcode=BOX,    prop_start=2, prop_count=1, child_start=1, child_count=2}
-props[0] = {opcode=TITLE,  val="Counter", node_idx=0}
-props[1] = {opcode=WIDTH,  val=400,       node_idx=0}
-children[0] = 1  (BOX is child of WINDOW)
-```
-
-Sequential memory access. No heap allocation per node. The entire
-tree is a few contiguous arrays. Parsing, validation, emission —
-all iterate linearly.
 
 ## Wire format uses sign for widget vs property
 
@@ -250,6 +187,10 @@ is the terminator.
 One bit distinguishes widget from property. No type field, no length
 prefix, no framing. The sign IS the framing.
 
+Value tags: 1=string (length-prefixed), 2=int (i64 LE), 3=float
+(f64 LE), 4=bool (u8). Scalars only — no arrays, no objects. Large
+data travels as file paths, not blobs.
+
 ## The spec pipeline is the source of truth
 
 Spec files → master files → opcodes.h → lookups.c → allowed_props.h
@@ -261,32 +202,15 @@ documentation.
 The pipeline is deterministic. Same specs → same opcodes → same
 lookups → same bitmap. Run it twice, get the same result.
 
-## Blueprints compose
-
-A blueprint is a tree. Trees compose by nesting:
-
-```
-Window[
-  Box[
-    Header[]      ← a reusable component
-    Content[]     ← another reusable component
-    Footer[]      ← another reusable component
-  ]
-]
-```
-
-Components are just widget subtrees. They can be defined in separate
-files and included. The tree structure makes composition natural.
-
 ## The widget system is the contract
 
-Everything above the widget system (app logic, var updates, signals)
-is application code. Everything below (transport, IPC, wire protocol)
-is infrastructure.
+Everything above the widget system (blueprint authoring, app logic,
+var updates, signals) is user code. Everything below (transport,
+IPC, wire protocol) is infrastructure.
 
-The widget system is the single point of agreement. Apps describe UIs
-with blueprints. Faces render them. The blueprint format, the
-opcode table, the validation bitmap — that's the contract.
+The widget catalog is the single point of agreement. Apps describe
+UIs from it. Faces render it. The opcode table, the validation
+bitmap, the property schema — that's the contract.
 
 If a widget is in the spec, it's supported. If it's not, it doesn't
 exist. No hidden widgets, no undocumented properties, no

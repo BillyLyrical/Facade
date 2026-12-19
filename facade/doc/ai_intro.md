@@ -22,7 +22,7 @@ app → bind library → facaded → face library → face (GTK3/FLTK/WebSocket)
 | `facade/doc/ipc_flow.md` | IPC protocol, wire format, message types, handoff sequence |
 | `facade/doc/network.md` | Network/multi-host: topology (broker↔broker), transports (QUIC/SSH), auth scaffold, build plan |
 | `facade/doc/demo_peer.md` | Peer demo one-pager: ports, PSK, A/B config, non-claims |
-| `facade/doc/hot_reload.md` | Hot reload: var cache, MSG_RECONNECT, face swapping |
+| `facade/doc/hot_reload.md` | Hot reload: var cache, OK_SURFACE reconnect, face swapping |
 | `facade/doc/todo/browsing.md` | face:// URI scheme: remote services, caching, overrides |
 | `facade/doc/todo/scale.md` | Scale: millions of sessions, protocol decisions, app engines |
 | `facade/src/com/plan.md` | IPC transport layer: NNG, QUIC, server/client API, thread safety |

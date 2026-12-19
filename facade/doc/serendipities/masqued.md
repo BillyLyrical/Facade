@@ -1,6 +1,6 @@
 # facaded Daemon Serendipities
 
-> Extracted from `src/facaded/plan.md`, `doc/facaded.md`
+> Extracted from `src/broker/plan.md`, `doc/facaded.md`
 
 facaded is the broker. It owns the database, the config, and the
 session lifecycle. It spawns faces, parses blueprints, and routes
@@ -70,7 +70,9 @@ file directly. The store module is the only thing that touches SQLite.
 ## The session state machine
 
 ```
-INIT → WAITING_FACE → WAITING_READY → RUNNING → DEAD
+INIT → WAITING_FACE → WAITING_READY → RUNNING → CLOSING → DEAD
+                                      ↕
+                                  REPLACING
 ```
 
 Each state is driven by IPC events. No polling, no timers (except
@@ -81,7 +83,9 @@ timeout guards). The state machine advances when messages arrive.
 | INIT | App connects | WAITING_FACE (after HELLO+REGISTER) |
 | WAITING_FACE | FACE sends FACE_HELLO | WAITING_READY |
 | WAITING_READY | FACE sends FACE_READY | RUNNING |
-| RUNNING | App disconnects or FACE crashes | DEAD |
+| RUNNING | Face swap / hot reload | REPLACING |
+| RUNNING | App disconnects or FACE crashes | CLOSING or DEAD |
+| CLOSING | Close handshake done | DEAD |
 | Any | Timeout | DEAD |
 
 This means:
@@ -156,16 +160,16 @@ When a FACE process crashes:
 
 1. facaded detects disconnect on FACE socket
 2. For each RUNNING session using that FACE:
-   a. Set `switch_face_type` (reuses swap mechanism)
+   a. Mark surface REPLACING with reason FACE_RESTARTED
    b. Spawn new FACE process
 3. New FACE connects → FACE_HELLO → NEW_SURFACE → FACE_READY
-4. FACE_READY detects `switch_face_type` → sends MSG_RECONNECT
-5. App's bind library reconnects, replays var cache
+4. FACE_READY sends OK_SURFACE(new_uri, FACE_RESTARTED) to the app
+5. App's bind library reconnects to the new URI, replays var cache
 
 The app never knows the FACE crashed. The vars are cached. The replay
 is automatic. The user sees a brief flicker at most.
 
-If respawn fails, the session gets MSG_FACE_CRASHED (old behavior).
+If respawn fails, the session gets CMD_FACE_CRASHED (old behavior).
 No silent failure — the app knows.
 
 ## Hot reload is per-surface
@@ -174,18 +178,20 @@ No silent failure — the app knows.
 1. Iterates all RUNNING sessions
 2. For each: sets `switch_face_type`, spawns new FACE
 3. New FACE connects → resolves blueprint → sends NEW_SURFACE
-4. FACE_READY detects switch → sends MSG_RECONNECT
+4. FACE_READY sends OK_SURFACE(new_uri, FACE_SWAP) to the app
 5. Old FACE ref_count decremented, killed if zero
 
 The app never stops. The vars are cached. The replay is automatic.
 
 ## Timeouts are safety nets
 
-| Timeout | Duration | Trigger |
-|---------|----------|---------|
-| FACE_HELLO | 5s | FACE spawned but didn't send FACE_HELLO |
-| FACE_READY | 5s | NEW_SURFACE sent but FACE didn't send FACE_READY |
-| FACE_SHUTDOWN | 2s | CLOSE_SURFACE sent but FACE didn't acknowledge |
+Grace periods live in config (`[broker]` section, milliseconds):
+
+| Timeout | Default | Trigger |
+|---------|---------|---------|
+| close_grace_ms | 5000 | Surface close handshake — app/face decision window |
+| prompt_grace_ms | 30000 | Reopen prompt — user thinking time on "close anyway?" |
+| face_kill_ms | 20000 | Idle face after ref_count hits 0 — SIGTERM then reap |
 
 Timeouts are not the normal path. They protect against hung FACE
 processes. On timeout: send ERROR to app, kill FACE, session DEAD.
@@ -198,19 +204,19 @@ This means:
 ## Shutdown is orderly
 
 ```
-SIGTERM received
-  → stop accepting new connections
-  → notify all apps (ERROR "shutting down")
-  → close all FACE surfaces
+SIGTERM received (or CMD_SHUTDOWN from admin)
+  → g_running = 0, stop accepting new connections
+  → peer_shutdown() — drain/close peer links
   → SIGTERM all FACE processes
-  → waitpid() with timeout
-  → SIGKILL if needed
-  → close DB, free config, remove sockets
+  → free sessions
+  → close BIND/FACE/QUIC sockets
   → exit(0)
 ```
 
-Every resource is cleaned up. No zombies. No stale sockets. No
-corrupted DB. Orderly shutdown.
+Every resource is cleaned up. No stale sockets. No corrupted DB.
+Orderly shutdown. Faces get SIGTERM and are reaped by the system;
+a straggler face that ignores SIGTERM dies with its parent's socket
+teardown anyway.
 
 ## facaded is the system's root of trust
 
