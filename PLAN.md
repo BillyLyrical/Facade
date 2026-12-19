@@ -22,7 +22,6 @@
 ## Phase 1 — Plan the demo — **partial**
 
 - [x] PLAN.md itself is the track outline; local golden path exists (`tools/demo.sh`, squiz + veneer + hello/countdown).
-- [ ] Audience / machines / network beat sheet as a one-page script (feeds Phase 7). — **open:** root `demo-plan.md` (presenter run-of-show) **deleted as stale**. Remaining scripts: peer one-pager [`facade/doc/demo_peer.md`](facade/doc/demo_peer.md); local self-guided tour [`apps/demonstrator/script.md`](apps/demonstrator/script.md). Rebuild the audience/beat sheet from those when Phase 7 needs it.
 - [ ] Golden path beats written for **remote**: install → facaded A → face on B → ctl `take`/`set`/`signal`/`release` → acme `load`/`reload` → swap face → hand back. — **partial:** LAN beats + non-claims in `demo_peer.md` (`test_net.sh`); acme not on peer path; two-host still deferred; swap-over-QUIC open (Phase 3).
 - [ ] “Better than X11/VNC” numbers (var/signal RTT, resize) — measure once in Phase 2.
 - [x] Demo UIs: **flint** (FLTK) + veneer + dandy smoke; single-window unless fltk multi-window lands.
