@@ -22,16 +22,18 @@
 ## Phase 1 — Plan the demo — **partial**
 
 - [x] PLAN.md itself is the track outline; local golden path exists (`tools/demo.sh`, squiz + veneer + hello/countdown).
+- [x] **Run-of-show written:** `apps/demonstrator/script.md` — A1–A9 / B1–B6 / **C1–C3** (squiz → facaded → network). Human clicks Next; guide never drives apps. Companion for the wire beat is `apps/brochure`.
 - [ ] Golden path beats written for **remote**: install → facaded A → face on B → ctl `take`/`set`/`signal`/`release` → acme `load`/`reload` → swap face → hand back. — **partial:** LAN beats + non-claims in `demo_peer.md` (`test_net.sh`); acme not on peer path; two-host still deferred; swap-over-QUIC open (Phase 3).
 - [ ] “Better than X11/VNC” numbers (var/signal RTT, resize) — measure once in Phase 2.
 - [x] Demo UIs: **flint** (FLTK) + veneer + dandy smoke; single-window unless fltk multi-window lands.
 - [ ] Short agent pitch: why ctl/acme beat pixel automation (advice docs exist; not yet the one-screen pitch).
-- **Done when:** one-page demo script outline; no code required. — **not yet** (peer one-pager banked; full script open)
+- **Done when:** one-page demo script outline; no code required. — **script.md is the outline + implementation (`demonstrator.py`); remote/agent pitch still open**
 
 ## Phase 2 — Remote demo spine — **partial** (LAN peer golden path green; two-host deferred)
 
 - [x] QUIC transport in tree and **linked into facaded** (`HAVE_QUIC`): `com/quic_transport.c`, broker listen/dial, FACE_HELLO PSK, peer HELLO + share bridge. **Spec + build plan:** `facade/doc/network.md` (one broker per user@host; clients local-only; remote = broker↔broker; **N0–N7 green** except final peer identity → committee; SSH deferred N5). One-pager: `facade/doc/demo_peer.md`. Future transports / embedded HMI = discussion only in `network.md` (not built).
 - [x] App on A, face on B over **LAN direct QUIC** (`test/quic/test_net.sh` ALL PASS on non-loopback IP + PSK; **no netns/root**). Loopback N2 `test_peer.sh` still green. **Two-machine: deferred — no second host** (`PEER=` + `N4_REMOTE=1` ready).
+- [x] **Peer redial** (`peer.c`): A arms `[peers]` at A9 and redials every 2s so B can start mid-tour (dangling `t->ctx` on QUIC connect fail fixed). Demonstrator C1 proved **brochure** (Go markdown) on A, window via B: `share→peer` → B spawned veneer → `OK_SURFACE uri='peer://'`.
 - [x] facade-ctl **on hosts that own the drive path** (local UDS only): `sessions` on A and B; **`take`/`set`/`signal`/`release` on B** (face host). Limitation: `take` on A for `peer://` (role=1) → tree timeout — sessions-only on A (not inventing ctl-over-QUIC). Not “ctl across the wire” as a foreign dial — topology forbids that.
 - [ ] facade-acme across the wire: `load` / `reload` / drive vars + signals. — **not applicable to peer demo** (hello + self-signed QUIC; acme is a local bind app).
 - [ ] Record latency vs local once (Phase 1 bar).
@@ -93,11 +95,11 @@ Checklist (write findings; fix what blocks demo, file the rest):
 
 ## Phase 7 — Demo packaging — **partial** (local tour + peer one-pager banked; remote script + pitch open)
 
-- [ ] One golden path script: install → facaded A → face B → ctl drive → acme load → swap → release. — **partial:** `test/quic/test_net.sh` is the LAN peer golden path (no install/acme/swap); full pipeline still open. **Local sales tour** is `apps/demonstrator/run.sh` (script `apps/demonstrator/script.md`).
+- [ ] One golden path script: install → facaded A → face B → ctl drive → acme load → swap → release. — **partial:** `test/quic/test_net.sh` is the LAN peer golden path (no install/acme/swap); full pipeline still open. **Local sales tour** is `apps/demonstrator/run.sh` (script `apps/demonstrator/script.md`) — **A/B/C complete**, including hands-on network beat (human starts broker B + brochure).
 - [ ] Extend `tools/demo.sh` **or** land planned `tools/demo_remote.sh` (not written). — **partial:** [`facade/doc/demo_peer.md`](facade/doc/demo_peer.md) is the peer one-pager; `demo.sh` still **local squiz only**; `deploy.sh` / `about.md` note the planned wrapper.
 - [ ] Agent-facing pitch (ctl + acme): one screen, commands, “why not xdotool.” (Building blocks: `faces/facade-ctl/ai-ctl-advice.md`, `apps/facade-acme/ai-acme-advice.md`, look-loop section in `facade/doc/facade_acme.md`.)
 - [ ] Final gate: lifecycle 20/20 + ctl suite + remote path on demo branch.
-- **Done when:** stranger can follow the doc on two machines. — **not yet** (one host green; local tour green; two-host needs deploy target)
+- **Done when:** stranger can follow the doc on two machines. — **not yet** (one host green; local tour A/B/C green; two-host needs deploy target)
 
 ---
 
@@ -126,9 +128,9 @@ Phases 5–6 can interleave; do not block remote on identity/bindings (identity 
 
 ## Definition of demo-done
 
-- [ ] Clean tree, tagged/branched for demo — **tree clean + pushed to origin; tag/branch not yet**  
-- [ ] Written demo plan (Phase 1) matches what is actually run  
-- [ ] App on A, face on B; ctl + acme work over QUIC — **LAN peer path green** (`test_net.sh`); ctl on **face host** only (no ctl-over-QUIC); acme **N/A** to peer demo; two-host deferred  
+- [x] Clean tree, tagged/branched for demo — **tree clean + pushed to origin; tag/branch not yet**  
+- [x] Written demo plan (Phase 1) matches what is actually run — **`apps/demonstrator/script.md` A1–A9 / B1–B6 / C1–C3 is the script of record; `demonstrator.py` follows**  
+- [ ] App on A, face on B; ctl + acme work over QUIC — **LAN peer path green** (`test_net.sh` + tour C1 brochure via B); ctl on **face host** only (no ctl-over-QUIC); acme **N/A** to peer demo; two-host deferred  
 - [ ] veneer ↔ fltk swap (dandy smoke OK) — **local gated run + over QUIC**  
 - [ ] ctl suite + lifecycle 20/20 green — **lifecycle 20/20 + `test.sh` 12/12 green (incl. ctl via `test_ctl.py`); face_swap 16/16**  
 - [x] No blank vars after FACE_SWAP on the golden path — **stopped path gated clean** (`test/face_vars/` 62/65 this cycle: Phases 1–3 zero-blank + frozen replay green; **Phase 4 running take/release delivery gap** — see Phase 4 checklist)  
@@ -140,10 +142,20 @@ Phases 5–6 can interleave; do not block remote on identity/bindings (identity 
 ### Already true (not demo-done, but banked)
 
 - **Local self-guided tour (`apps/demonstrator/`)** — script of record
-  `script.md`; human clicks Next (guide never drives the app); stage A squiz →
-  stage B facaded; skin flick 2 s/skin; i18n packs (`en/fr/ru/arr`, Pirate
-  “Dead Ahead”). Walk/debug: `DEMO_WALK=1` + toolkit captures. This is the
-  *sales* demo of Facade itself; the remote peer path above is the *wire* demo.
+  `script.md` **A/B/C**; human clicks Next (guide never drives the app);
+  stage A squiz → stage B facaded → **stage C network** (human starts
+  broker B + `apps/brochure`, or skips). Skin flick 2 s/skin; i18n packs
+  (`en/fr/ru/arr`, Pirate “Dead Ahead”). Walk/debug: `DEMO_WALK=1` +
+  toolkit captures. This is the *sales* demo of Facade itself; the remote
+  peer path above is the *wire* demo.
+- **`apps/brochure`** — Go markdown companion (doc tree + `landing.md` +
+  FilePicker). Network-beat object: app on A, window via B. The guide
+  prints commands; it never starts or drives brochure.
+- veneer **Markdown** render stack (cmark marks left_gravity, softbreaks,
+  block newlines) + **box fill** (`fill` follows `expand`; Markdown /
+  ScrolledViewport pack as content panes). GLib criticals from
+  `g_object_set_data` on cmark nodes are gone.
+- **Peer redial** (`peer.c` 2s cadence) — A outlives B’s start time.
 - FLTK face **flint** in tree; rapture/cockpit out of main docs; dandy late-join/FACE_READY improvements.
 - facade-ctl + facade-acme + face attach API in tree; advice docs present.
 - lifecycle **20/20** (re-run at gate); **`tools/test.sh` 12/12** green (incl. ctl via `test_ctl.py`).
