@@ -12,7 +12,7 @@ LIB_DIR  = ../../lib
 LIB     = $(LIB_DIR)/libfacade-face.so.$(FACADE_SDK_YEAR)
 SONAME  = libfacade-face.so.$(FACADE_SDK_YEAR)
 
-OBJS = face.o face_cmd.o face_data.o face_tree.o stylesheet.o
+OBJS = face.o face_cmd.o face_data.o face_tree.o stylesheet.o ../state/face_sm.o
 
 include ../../../config.mk
 .PHONY: all clean
@@ -48,5 +48,9 @@ face_tree.o: face_tree.c face.h face_internal.h ../com/wire.h ../log.h
 stylesheet.o: stylesheet.c face.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
+../state/face_sm.o: ../state/face_sm.c face_internal.h ../state/state.h ../com/wire.h ../log.h
+	$(CC) $(CFLAGS) -c $< -o $@
+
 clean:
 	rm -f *.o $(LIB) $(LIB_DIR)/libfacade-face.so
+	rm -f ../state/face_sm.o

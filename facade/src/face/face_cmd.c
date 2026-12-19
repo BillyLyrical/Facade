@@ -27,25 +27,6 @@ face_surface_t *face_surface_lookup(facade_face_conn_t *f, uint32_t session_id,
 	return NULL;
 }
 
-static face_surface_t *surface_alloc(facade_face_conn_t *f, uint32_t session_id,
-                                    uint32_t surface_id) {
-	if (f->surface_count >= FACE_MAX_SURFACES) return NULL;
-	if (face_surface_lookup(f, session_id, surface_id)) return NULL;
-
-	face_surface_t *s = &f->surfaces[f->surface_count++];
-	memset(s, 0, sizeof(*s));
-	s->session_id = session_id;
-	s->surface_id = surface_id;
-	s->active = 1;
-
-	uint32_t h = surface_hash_fn(session_id, surface_id);
-	s->hash_next = f->surface_hash[h];
-	f->surface_hash[h] = s;
-
-	log_debug("face: surface s%u/%u created", session_id, surface_id);
-	return s;
-}
-
 /* --- Session-scoped var bindings ---
  * One var name can bind many nodes (countdown2 binds "count" on two
  * Titles). Lookup is by session; dispatch fans out to every match. */
@@ -147,232 +128,60 @@ void face_bind_dispatch_var(facade_face_conn_t *f, uint32_t session_id,
 }
 
 /* --- Dispatch --- */
+/* SM handlers live in ../state/face_sm.c — the SM IS the logic.
+ * dispatch_cmd only stashes current_msg and calls sm_run(); data-channel
+ * commands bypass the SM (see ../state/state.h). */
 
-/* SM handler: CMD_NEW_SURFACE */
-static int face_sm_on_new_surface(void *ctx, uint8_t event) {
-	(void)ctx; (void)event;
-	/* Work done in dispatch_surface before sm_run */
-	return 0;
-}
-
-/* SM handler: CMD_CLOSE */
-static int face_sm_on_close(void *ctx, uint8_t event) {
-	(void)ctx; (void)event;
-	/* Work done in dispatch_surface before sm_run */
-	return 0;
-}
-
-/* SM handler: CMD_CLOSE_ACK */
-static int face_sm_on_close_ack(void *ctx, uint8_t event) {
-	(void)ctx; (void)event;
-	/* Work done in dispatch_surface before sm_run */
-	return 0;
-}
-
-/* SM handler: CMD_CONFIG (stylesheet hot-reload) */
-static int face_sm_on_config(void *ctx, uint8_t event) {
-	(void)ctx; (void)event;
-	/* Work done in dispatch_cmd before sm_run */
-	return 0;
-}
-
-/* SM handler: disconnect */
-static int face_sm_on_disconnect(void *ctx, uint8_t event) {
-	(void)event;
-	facade_face_conn_t *f = ctx;
-	if (f->on_close) {
-		/* Notify for all active surfaces */
-		for (uint32_t i = 0; i < f->surface_count; i++) {
-			if (f->surfaces[i].active)
-				f->on_close(f->surfaces[i].session_id, f->surfaces[i].surface_id, f->close_ud);
+/* Surface-pair events the SM does not track (presentation side-effects
+ * of the close/reopen protocol; no connection-state change). */
+static void handle_prompt_reopen(facade_face_conn_t *f,
+                                 uint32_t session_id, uint32_t surface_id,
+                                 const uint8_t *payload, uint16_t payload_len) {
+	uint8_t reason = 0, remaining = 0;
+	char text[256];
+	text[0] = '\0';
+	uint16_t off = 0;
+	if (payload_len >= 1) reason = payload[off++];
+	if (payload_len >= 2) remaining = payload[off++];
+	if (off + 2 <= payload_len) {
+		uint16_t tlen = unpack_u16(payload + off);
+		off += 2;
+		if (off + tlen <= payload_len) {
+			size_t n = tlen < sizeof(text) - 1 ? tlen : sizeof(text) - 1;
+			memcpy(text, payload + off, n);
+			text[n] = '\0';
 		}
 	}
-	return 0;
+	log_info("face: PROMPT_REOPEN surface %u reason=%u remaining=%u text='%s'",
+	         surface_id, reason, remaining, text);
+	if (f->on_prompt_reopen)
+		f->on_prompt_reopen(session_id, surface_id, reason, remaining, text,
+		                    f->prompt_reopen_ud);
 }
 
-/* SM handler: INIT (internal) */
-static int face_sm_on_init(void *ctx, uint8_t event) {
-	(void)ctx; (void)event;
-	return 0;
+static void handle_hide_surface(facade_face_conn_t *f,
+                                uint32_t session_id, uint32_t surface_id,
+                                const uint8_t *payload, uint16_t payload_len) {
+	uint8_t reason = payload_len >= 1 ? payload[0] : 0;
+	log_info("face: HIDE_SURFACE s%u/%u reason=%u", session_id, surface_id, reason);
+	if (f->on_hide)
+		f->on_hide(session_id, surface_id, reason, f->hide_ud);
 }
 
-/* SM handler: READY (internal) */
-static int face_sm_on_ready(void *ctx, uint8_t event) {
-	(void)event;
-	facade_face_conn_t *f = ctx;
-	f->tree_received = 1;
-	return 0;
-}
-
-/* --- State machine table --- */
-
-const char *face_state_names[FACE_SM_STATE_COUNT] = {
-	[FACE_SM_DEAD]      = "DEAD",
-	[FACE_SM_WAITING]   = "WAITING",
-	[FACE_SM_READY]     = "READY",
-	[FACE_SM_RENDERING] = "RENDERING",
-	[FACE_SM_CLOSING]   = "CLOSING",
-};
-
-const char *face_event_names[FACE_SM_EV_COUNT] = {
-	[FACE_SM_EV_INIT]        = "INIT",
-	[FACE_SM_EV_NEW_SURFACE] = "NEW_SURFACE",
-	[FACE_SM_EV_READY]       = "READY",
-	[FACE_SM_EV_CLOSE]       = "CLOSE",
-	[FACE_SM_EV_CLOSE_ACK]   = "CLOSE_ACK",
-	[FACE_SM_EV_CONFIG]      = "CONFIG",
-	[FACE_SM_EV_DISCONNECT]  = "DISCONNECT",
-};
-
-const sm_transition_t face_sm_table[FACE_SM_STATE_COUNT][FACE_SM_EV_COUNT] = {
-	[FACE_SM_DEAD] = {
-		[FACE_SM_EV_INIT]     = { face_sm_on_init,     FACE_SM_WAITING },
-	},
-	[FACE_SM_WAITING] = {
-		[FACE_SM_EV_READY]       = { face_sm_on_ready,       FACE_SM_READY },
-		[FACE_SM_EV_NEW_SURFACE] = { face_sm_on_new_surface, FACE_SM_RENDERING },
-		[FACE_SM_EV_CLOSE]       = { face_sm_on_close,       FACE_SM_CLOSING },
-		[FACE_SM_EV_DISCONNECT]  = { face_sm_on_disconnect,  FACE_SM_DEAD },
-	},
-	[FACE_SM_READY] = {
-		[FACE_SM_EV_NEW_SURFACE] = { face_sm_on_new_surface, FACE_SM_RENDERING },
-	},
-	[FACE_SM_RENDERING] = {
-		[FACE_SM_EV_CLOSE]    = { face_sm_on_close,    FACE_SM_CLOSING },
-		[FACE_SM_EV_CONFIG]   = { face_sm_on_config,   FACE_SM_RENDERING },
-		[FACE_SM_EV_DISCONNECT] = { face_sm_on_disconnect, FACE_SM_DEAD },
-	},
-	[FACE_SM_CLOSING] = {
-		[FACE_SM_EV_CLOSE_ACK]   = { face_sm_on_close_ack, FACE_SM_DEAD },
-		[FACE_SM_EV_NEW_SURFACE] = { face_sm_on_new_surface, FACE_SM_RENDERING },
-		[FACE_SM_EV_DISCONNECT]  = { face_sm_on_disconnect, FACE_SM_DEAD },
-	},
-};
-
-static void dispatch_surface(facade_face_conn_t *f, uint8_t cmd,
-                             uint32_t session_id, uint32_t surface_id,
-                             const uint8_t *payload, uint16_t payload_len) {
-	switch (cmd) {
-	case CMD_NEW_SURFACE: {
-		log_info("face: NEW_SURFACE s%u/%u payload_len=%u", session_id, surface_id, payload_len);
-		if (payload_len < 5) { log_warn("face: NEW_SURFACE payload too short %u", payload_len); break; }
-		uint8_t has_style = payload[0];
-		uint16_t off = 1;
-
-		uint8_t dialect = STYLE_DIALECT_NONE;
-		const char *style_content = NULL;
-		uint32_t style_len = 0;
-
-		if (has_style) {
-			if (off + 1 + 4 > payload_len) { log_warn("face: NEW_SURFACE style header overflow"); break; }
-			dialect = payload[off++];
-			style_len = unpack_u32(payload + off);
-			off += 4;
-			if (off + style_len > payload_len) { log_warn("face: NEW_SURFACE style overflow style_len=%u off=%u", style_len, off); break; }
-			style_content = (const char *)(payload + off);
-			off += style_len;
-		}
-
-		if (off + 4 > payload_len) { log_warn("face: NEW_SURFACE tree header overflow off=%u payload_len=%u", off, payload_len); break; }
-		uint32_t tree_len = unpack_u32(payload + off);
-		off += 4;
-		log_info("face: NEW_SURFACE has_style=%u style_len=%u tree_len=%u off=%u payload_len=%u",
-		         has_style, style_len, tree_len, off, payload_len);
-		if (off + tree_len > payload_len) { log_warn("face: NEW_SURFACE tree overflow tree_len=%u off=%u payload_len=%u", tree_len, off, payload_len); break; }
-		const uint8_t *tree = payload + off;
-
-		face_surface_t *s = surface_alloc(f, session_id, surface_id);
-		if (!s) {
-			log_error("face: NEW_SURFACE failed for s%u/%u", session_id, surface_id);
-			break;
-		}
-
-		face_parse_tree(f, session_id, surface_id, tree, tree_len);
-
-		if (has_style && f->on_config) {
-			f->on_config(session_id, surface_id, dialect, style_content,
-			             style_len, f->config_ud);
-		}
-
-		if (f->on_done)
-			f->on_done(session_id, surface_id, f->done_ud);
-
-		f->tree_received = 1;
-
-		log_debug("face: surface %u ready (%u bytes tree, style=%s)",
-		          surface_id, tree_len,
-		          has_style ? "yes" : "no");
-		break;
-	}
-	case CMD_CLOSE: {
-		face_surface_t *s = face_surface_lookup(f, session_id, surface_id);
-		if (s) {
-			log_debug("face: surface s%u/%u closed", session_id, surface_id);
-
-			if (f->on_close)
-				f->on_close(session_id, surface_id, f->close_ud);
-
-			s->active = 0;
-			/* Drop only this surface's bindings — other windows in the
-			 * same session keep theirs. */
-			face_bind_clear_surface(f, session_id, surface_id);
-		}
-		break;
-	}
-	case CMD_CLOSE_ACK: {
-		log_info("face: close ACK for s%u/%u", session_id, surface_id);
-		if (f->on_close_ack)
-			f->on_close_ack(session_id, surface_id, f->close_ack_ud);
-		break;
-	}
-	case CMD_PROMPT_REOPEN: {
-		uint8_t reason = 0, remaining = 0;
-		char text[256];
-		text[0] = '\0';
-		uint16_t off = 0;
-		if (payload_len >= 1) reason = payload[off++];
-		if (payload_len >= 2) remaining = payload[off++];
-		if (off + 2 <= payload_len) {
-			uint16_t tlen = unpack_u16(payload + off);
-			off += 2;
-			if (off + tlen <= payload_len) {
-				size_t n = tlen < sizeof(text) - 1 ? tlen : sizeof(text) - 1;
-				memcpy(text, payload + off, n);
-				text[n] = '\0';
-			}
-		}
-		log_info("face: PROMPT_REOPEN surface %u reason=%u remaining=%u text='%s'",
-		         surface_id, reason, remaining, text);
-		if (f->on_prompt_reopen)
-			f->on_prompt_reopen(session_id, surface_id, reason, remaining, text,
-			                    f->prompt_reopen_ud);
-		break;
-	}
-	case CMD_HIDE_SURFACE: {
-		uint8_t reason = payload_len >= 1 ? payload[0] : 0;
-		log_info("face: HIDE_SURFACE s%u/%u reason=%u", session_id, surface_id, reason);
-		if (f->on_hide)
-			f->on_hide(session_id, surface_id, reason, f->hide_ud);
-		break;
-	}
-	case CMD_SURFACE_GONE: {
-		uint8_t reason = payload_len >= 1 ? payload[0] : 0;
-		log_info("face: SURFACE_GONE s%u/%u reason=%u — destroy", session_id, surface_id, reason);
-		if (f->on_close)
-			f->on_close(session_id, surface_id, f->close_ud);
-		/* Same as CLOSE: free the pair slot so a later swap can re-alloc.
-		 * Without this, face-swap back to a live face process fails
-		 * surface_alloc and the broker sits in REPLACING forever. */
-		face_surface_t *s = face_surface_lookup(f, session_id, surface_id);
-		if (s) {
-			s->active = 0;
-			face_bind_clear_surface(f, session_id, surface_id);
-		}
-		break;
-	}
-	default:
-		log_debug("face: unknown surface cmd %d", cmd);
-		break;
+static void handle_surface_gone(facade_face_conn_t *f,
+                                uint32_t session_id, uint32_t surface_id,
+                                const uint8_t *payload, uint16_t payload_len) {
+	uint8_t reason = payload_len >= 1 ? payload[0] : 0;
+	log_info("face: SURFACE_GONE s%u/%u reason=%u — destroy", session_id, surface_id, reason);
+	if (f->on_close)
+		f->on_close(session_id, surface_id, f->close_ud);
+	/* Same as CLOSE: free the pair slot so a later swap can re-alloc.
+	 * Without this, face-swap back to a live face process fails
+	 * surface_alloc and the broker sits in REPLACING forever. */
+	face_surface_t *s = face_surface_lookup(f, session_id, surface_id);
+	if (s) {
+		s->active = 0;
+		face_bind_clear_surface(f, session_id, surface_id);
 	}
 }
 
@@ -536,44 +345,28 @@ static void dispatch_cmd(facade_face_conn_t *f, uint8_t cmd,
                          uint32_t session_id, uint32_t surface_id,
                          const uint8_t *payload,
                          uint16_t payload_len) {
+	/* Lifecycle: stash the in-flight message, the SM IS the logic. */
+	f->current_msg.cmd = cmd;
+	f->current_msg.session_id = session_id;
+	f->current_msg.surface_id = surface_id;
+	f->current_msg.payload = payload;
+	f->current_msg.payload_len = payload_len;
+
 	switch (cmd) {
-	case CMD_INIT:
-		sm_run(&f->sm, FACE_SM_EV_INIT);
-		break;
-
-	case CMD_NEW_SURFACE:
-		/* Do work first, then transition SM */
-		dispatch_surface(f, cmd, session_id, surface_id, payload, payload_len);
-		sm_run(&f->sm, FACE_SM_EV_NEW_SURFACE);
-		break;
-
-	case CMD_CLOSE:
-		dispatch_surface(f, cmd, session_id, surface_id, payload, payload_len);
-		sm_run(&f->sm, FACE_SM_EV_CLOSE);
-		break;
-
-	case CMD_CLOSE_ACK:
-		dispatch_surface(f, cmd, session_id, surface_id, payload, payload_len);
-		sm_run(&f->sm, FACE_SM_EV_CLOSE_ACK);
-		break;
+	case CMD_INIT:        sm_run(&f->sm, FACE_SM_EV_INIT);        break;
+	case CMD_NEW_SURFACE: sm_run(&f->sm, FACE_SM_EV_NEW_SURFACE); break;
+	case CMD_CLOSE:       sm_run(&f->sm, FACE_SM_EV_CLOSE);       break;
+	case CMD_CLOSE_ACK:   sm_run(&f->sm, FACE_SM_EV_CLOSE_ACK);   break;
+	case CMD_CONFIG:      sm_run(&f->sm, FACE_SM_EV_CONFIG);      break;
 
 	case CMD_PROMPT_REOPEN:
-	case CMD_HIDE_SURFACE:
-	case CMD_SURFACE_GONE:
-		dispatch_surface(f, cmd, session_id, surface_id, payload, payload_len);
+		handle_prompt_reopen(f, session_id, surface_id, payload, payload_len);
 		break;
-
-	case CMD_CONFIG:
-		/* Stylesheet hot-reload — no state change, just fire callback */
-		if (payload_len >= 5 && f->on_config) {
-			uint8_t dialect = payload[0];
-			uint32_t content_len = unpack_u32(payload + 1);
-			if (5 + content_len <= payload_len) {
-				const char *content = (const char *)(payload + 5);
-				f->on_config(session_id, surface_id, dialect, content, content_len, f->config_ud);
-			}
-		}
-		sm_run(&f->sm, FACE_SM_EV_CONFIG);
+	case CMD_HIDE_SURFACE:
+		handle_hide_surface(f, session_id, surface_id, payload, payload_len);
+		break;
+	case CMD_SURFACE_GONE:
+		handle_surface_gone(f, session_id, surface_id, payload, payload_len);
 		break;
 
 	case CMD_VAR_SET:

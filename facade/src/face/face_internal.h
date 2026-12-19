@@ -77,6 +77,17 @@ typedef struct face_surface {
 	struct face_surface *hash_next;
 } face_surface_t;
 
+/* In-flight inbound message — set just before sm_run() so SM handlers
+ * can read cmd/payload without changing sm_handler_t's signature.
+ * Valid only for the duration of the handler call. */
+struct face_msg {
+	uint8_t         cmd;
+	uint32_t        session_id;
+	uint32_t        surface_id;
+	const uint8_t  *payload;
+	uint16_t        payload_len;
+};
+
 struct facade_face_client {
 	ipc_client_t *conn;
 	ipc_server_t *app_srv;
@@ -85,6 +96,7 @@ struct facade_face_client {
 
 	/* State machine */
 	sm_t          sm;
+	struct face_msg current_msg;
 
 	/* Thread safety */
 	pthread_mutex_t send_lock;
@@ -172,7 +184,7 @@ void face_handle_capture_request(facade_face_conn_t *f, uint16_t session_id, uin
 int face_parse_tree(facade_face_conn_t *f, uint32_t session_id, uint32_t surface_id,
                     const uint8_t *data, uint32_t len);
 
-/* State machine handlers (face_cmd.c) */
+/* State machine (state/face_sm.c — handlers ARE the logic) */
 extern const sm_transition_t face_sm_table[FACE_SM_STATE_COUNT][FACE_SM_EV_COUNT];
 extern const char *face_state_names[FACE_SM_STATE_COUNT];
 extern const char *face_event_names[FACE_SM_EV_COUNT];
