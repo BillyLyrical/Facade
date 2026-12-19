@@ -7,7 +7,7 @@ What the code actually does. Derived from source, not from plans.
 ## Wire Protocol
 
 4-byte small header: `[cmd:u8][session:u16][surface:u8]`. Negative cmd byte = expanded
-16-byte header (stubbed — logs warning and drops). CMD_COUNT = 0x72 (114 commands).
+16-byte header (stubbed — logs warning and drops). CMD_COUNT = 0x73.
 
 ### Surface identity (Topology A) — session-scoped, never global
 
@@ -74,10 +74,10 @@ Implications:
 | 0x00–0x02 | System | HELLO | SHUTDOWN | 3 |
 | 0x03–0x06 | Cross-app | CROSSAPP_CONNECT | CROSSAPP_SIGNAL | 4 |
 | 0x10–0x1A | OK/Ack | OK | ERROR_SPAWN | 11 |
-| 0x20–0x27 | Face | FACE_HELLO | CAPTURE_IMAGE | 8 |
-| 0x30–0x36 | Surface | NEW_SURFACE | INIT | 7 |
+| 0x20–0x2A | Face | FACE_HELLO | FACE_RELEASE | 11 |
+| 0x30–0x3B | Surface | NEW_SURFACE | HIDE_SURFACE | 12 |
 | 0x40–0x43 | Var | VAR_SET | VAR_LIST | 4 |
-| 0x44–0x56 | Admin | ADD_BLUEPRINT | DECLARE_ACCEPTED | 19 |
+| 0x44–0x58 | Admin | ADD_BLUEPRINT | SET_I18N | 21 |
 | 0x59–0x5A | Signal | SIGNAL_SEND | SIGNAL | 2 |
 | 0x60 | Config | CONFIG | | 1 |
 | 0x61–0x6B | State | STATE_ACK | STATE_VARS | 11 |
@@ -87,17 +87,19 @@ Implications:
 
 ## State Machines
 
-### facaded surface_state_t (facaded.h:15–22)
+### facaded surface_state_t (facaded.h:18–26)
 
-Six states. One per surface (window). The central lifecycle tracker.
+Eight states. One per surface (window). The central lifecycle tracker.
 
 ```
-SURFACE_INIT            Allocated, no face assigned yet
-SURFACE_WAITING_FACE    Face process not yet connected (spawned or spawning)
-SURFACE_WAITING_READY   Face connected, waiting for FACE_READY after tree render
-SURFACE_RUNNING         Face rendered tree, app connected — normal operation
-SURFACE_CLOSING         Face sent CMD_CLOSE, waiting for app decision (5s deadline)
-SURFACE_DEAD            Terminal — slot reusable
+SURFACE_INIT             Allocated, no face assigned yet
+SURFACE_WAITING_FACE     Face process not yet connected (spawned or spawning)
+SURFACE_WAITING_READY    Face connected, waiting for FACE_READY after tree render
+SURFACE_RUNNING          Face rendered tree, app connected — normal operation
+SURFACE_CLOSING          Face sent CMD_CLOSE, waiting for app decision (5s deadline)
+SURFACE_REOPEN_PROMPT    App countermanded close; viewer shows Because prompt
+SURFACE_REPLACING        Hot-reload / face-swap cutover in flight
+SURFACE_DEAD             Terminal — slot reusable
 ```
 
 #### Transitions (imperative, not table-driven)
@@ -256,7 +258,8 @@ Face dispatch (facaded.c:455–462): same pattern with `face_handlers[]`.
 - CMD_ERROR → log, return ERR_PROTO
 - CMD_FACE_SIGNAL → dispatch_signal()
 - CMD_FACE_VAR → dispatch_var()
-- CMD_LAST_SURFACE → call on_last_surface callback
+- CMD_LAST_SURFACE → deprecated alias; same handler as CMD_SURFACE_CLOSED
+- CMD_SURFACE_CLOSED → call on_surface_closed callback
 - CMD_STATE_* → call on_state callback
 - CMD_CROSSAPP_* → call on_crossapp callback
 
@@ -354,9 +357,9 @@ FACE                      FACADED                     APP
  │                            │ → CLOSING                │
  │                            │   close_deadline = +5s   │
  │                            │                          │
- │                            │── LAST_SURFACE(count) ──→│
- │                            │                          │ on_last_surface callback
- │                            │                          │ App decides: quit or new?
+ │                            │── SURFACE_CLOSED(reason, remaining, text) ──→│
+ │                            │                          │ on_surface_closed callback
+ │                            │                          │ App decides: quit or reopen?
  │                            │                          │
  │  ┌─── App sends QUIT ──────│←─────────────────────────│
  │  │                         │                          │
@@ -583,6 +586,6 @@ no state corruption. See `doc/states.md` for full tables.
 - **State-before-attempt**: mark intended state BEFORE operation. Roll back on failure.
 - **Face cleanup before respawn**: dead face entry is zeroed BEFORE spawning replacement
   to prevent `face_find()` from reusing stale entry (infinite respawn loop).
-- **Reload guard**: `b->reloading` flag suppresses FACE_CRASHED and LAST_SURFACE during
+- **Reload guard**: `b->reloading` flag suppresses FACE_CRASHED and SURFACE_CLOSED (incl. deprecated LAST_SURFACE) during
   `facade_bind_reload()`. Cleared on next CMD_OK_SURFACE.
 - **Var cache replay**: on face reconnect, app replays cached var values to restore state.

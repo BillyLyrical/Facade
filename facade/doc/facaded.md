@@ -90,7 +90,7 @@ Config file: `~/.facade/config` (INI format, defaults if missing).
 
 2. App starts
    App → facaded : HELLO(App name, flags)
-   facaded → App : OK_GET_READY(Session id)
+   facaded → App : OK_HELLO(Session id)
    App → facaded : REGISTER(Blueprint name/text)
 
 3. FACE spawned (or reused)
@@ -130,7 +130,7 @@ Strings on the wire: `[uint16 len][bytes]`.
 | 0x18–0x1A | ERROR_* | Broker → App | DENIED / PARSE / SPAWN |
 | 0x25 | FACE_CRASHED | Broker → App | Face process died |
 | 0x03–0x06 | CROSSAPP_* | App ↔ broker | Inter-app connect / var / signal |
-| 0x44–0x56 | CMD_* | Admin → broker | DB management + surface control |
+| 0x44–0x58 | CMD_* | Admin → broker | DB management + surface control |
 | 0x61–0x6B | STATE_* | Broker → Admin | DB / session state responses |
 
 There is no separate “RECONNECT” opcode: after a face swap the app gets
@@ -176,7 +176,13 @@ not an arbitrary join of a `RUNNING` surface.
 
 ```
 SURFACE_INIT → SURFACE_WAITING_FACE → SURFACE_WAITING_READY → SURFACE_RUNNING → SURFACE_DEAD
+                                                                      ↓
+                                                              SURFACE_CLOSING / REPLACING / REOPEN_PROMPT
+                                                                      ↓
+                                                                   SURFACE_DEAD
 ```
+
+Eight states total (see `states.md` for full transition table). The linear path above is the happy path; CLOSING, REPLACING, and REOPEN_PROMPT are intermediate states during teardown, hot-reload/face-swap, and reopen prompts respectively.
 
 ## Three-body coordination (bind · broker · face)
 

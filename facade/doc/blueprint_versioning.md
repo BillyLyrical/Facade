@@ -18,10 +18,10 @@ self-reported name. This prevents name collisions and spoofing between
 different apps.
 
 ```
-identity = app_name + "=" + sha256(exe_path)[0:4] as 8 hex
+identity = app_name + "=" + sha256(exe_path)[0:4] as 8 hex chars
 ```
 
-Example: `/home/facade/bin/groucho` → `groucho=a3f2b`
+Example: `/home/facade/bin/groucho` → `groucho=a3f2b1c8`
 
 **Facaded computes this automatically from the connection's peer PID.**
 The app never sets its own identity — facaded trusts `/proc/{pid}/exe`,
@@ -31,7 +31,7 @@ not the name the app claims.
 
 - Full path in directory name is unwieldy: `home/MrFred/apps/new/testing/version4/Clever-Clogs.py/`
 - No hash at all allows collisions: two apps named "test" collide
-- 5 hex chars (20 bits) gives ~1 million collision-free slots
+- 8 hex chars (32 bits, first 4 bytes of SHA-256) gives ~4 billion collision-free slots
 
 ### Why `=` delimiter?
 
@@ -196,7 +196,7 @@ under the app's identity. The app never controls where files are written.
 
 ### Phase 1: Identity and Storage ✅
 
-1. `bp_compute_identity()` — reads `/proc/{pid}/exe`, hashes with FNV-1a
+1. `bp_compute_identity()` — reads `/proc/{pid}/exe`, hashes with SHA-256 (first 4 bytes → 8 hex)
 2. Identity stored on session as `app_identity` field
 3. Filesystem scan uses `{identity}/` directories
 
@@ -226,4 +226,4 @@ under the app's identity. The app never controls where files are written.
 
 ### Phase 6: Future
 
-16. Migrate to SHA256 if FNV-1a collisions become a concern
+(nothing planned — SHA-256 is current and sufficient)

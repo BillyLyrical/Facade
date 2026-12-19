@@ -210,10 +210,10 @@ Widget and property opcodes are generated from spec files:
 facade/spec/Widgets.d/W*.spec     → facade/spec/widgets.master
 facade/spec/properties.d/P*.spec  → facade/spec/properties.master
                                       ↓
-                              tools/compile_spec.pl
+                              facade/tools/compile_spec.pl
                                       ↓
-                            src/facaded/parse/opcodes.h    (WIDGET_*, PROP_*)
-                            src/facaded/parse/lookups.c    (name → opcode)
+                            src/broker/parse/opcodes.h    (WIDGET_*, PROP_*)
+                            src/broker/parse/lookups.c    (name → opcode)
 ```
 
 ### Current Widget Opcodes
@@ -249,6 +249,11 @@ facade/spec/properties.d/P*.spec  → facade/spec/properties.master
 | 28 | StatusBar |
 | 29 | Grid |
 | 30 | FilePicker |
+| 31 | Dialog |
+| 32 | Emoji |
+| 33 | Title |
+| 34 | Expander |
+| 35 | Markdown |
 
 To regenerate after editing `.spec` files:
 

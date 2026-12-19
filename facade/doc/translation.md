@@ -169,23 +169,27 @@ Both win over the app developer's translations (level 0).
 
 ### App source translations
 
-Apps ship their translations in `apps/{identity}/i18n/app.i18n`. This file
-is imported at override level 0 (lowest priority). Users can override any
-entry via `my_very_own.i18n`.
+Apps ship their translations as `{lang}.i18n` files under
+`apps/{identity}/i18n/`. These are imported at override level 0 (lowest
+priority). The directory importer explicitly skips `app.i18n` and
+`my_very_own.i18n` — those have special handling (`my_very_own` is
+imported separately under the active target language at levels 1–2).
+Users can override any entry via `my_very_own.i18n`.
 
 ### Import pipeline
 
-Facade automatically imports translations when an app registers:
+Facade automatically imports translations when an app registers or via
+`CMD_IMPORT_I18N`:
 
-1. `apps/{identity}/i18n/app.i18n` — app source (level 0)
-2. `apps/{identity}/i18n/my_very_own.i18n` — app personal (level 2)
-3. `~/.facade/i18n/my_very_own.i18n` — global personal (level 1)
+1. `apps/{identity}/i18n/{lang}.i18n` — app source packs (level 0; skips app.i18n + my_very_own)
+2. `apps/{identity}/i18n/my_very_own.i18n` — app personal (level 2, under active target language)
+3. `~/.facade/my_very_own.i18n` — global personal (level 1, under active target language)
 
 All entries land in the `i18n` database table with `app_identity` scoping.
 The `i18n_resolved` VIEW picks the winner per (symbol, language, scope).
 
-To trigger a manual reimport, use the admin command or wait for the next
-app registration.
+To trigger a manual reimport, use Groucho → Translations → Reimport, or
+send `CMD_IMPORT_I18N` on the admin wire.
 
 ### .i18nz zip archives
 

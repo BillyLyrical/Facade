@@ -24,9 +24,8 @@ app → bind library → facaded → face library → face (GTK3/FLTK/WebSocket)
 | `facade/doc/demo_peer.md` | Peer demo one-pager: ports, PSK, A/B config, non-claims |
 | `facade/doc/hot_reload.md` | Hot reload: var cache, MSG_RECONNECT, face swapping |
 | `facade/doc/todo/browsing.md` | face:// URI scheme: remote services, caching, overrides |
-| `facade/doc/todo/session_model.md` | Session/surface split: multi-window, service modes, scaling |
 | `facade/doc/todo/scale.md` | Scale: millions of sessions, protocol decisions, app engines |
-| `facade/doc/todo/threadsafe.md` | Thread safety: concurrent bind library design |
+| `facade/src/com/plan.md` | IPC transport layer: NNG, QUIC, server/client API, thread safety |
 | `facade/doc/todo/next.md` | Dev plan: phased implementation order |
 | `facade/src/broker/plan.md` | facaded architecture, session lifecycle, config |
 | `facade/src/broker/blueprint/plan.md` | Blueprint resolution: identity computation, DB/filesystem pipeline |
@@ -104,12 +103,16 @@ header).
 
 ## Two Channels Per Connection
 
-- **Facaded channel** (facaded↔face): NEW_SURFACE, CLOSE_SURFACE, FACE_HELLO,
-  FACE_READY, MSG_FACE_VAR_SET (33), MSG_FACE_SIGNAL_SEND (34)
-- **App channel** (app↔face, after handoff): MSG_FACE_VAR (23), MSG_FACE_SIGNAL (22)
+- **Bind socket** (app↔facaded): HELLO→OK_HELLO, REGISTER→OK_SURFACE,
+  SURFACE_CLOSED, CROSSAPP_*. For peer sessions the broker also accepts
+  CMD_FACE_VAR / CMD_FACE_SIGNAL here and forwards them across QUIC.
+- **App channel** (app↔face, after handoff): CMD_FACE_VAR (0x23),
+  CMD_FACE_SIGNAL (0x22) flow directly — facaded is out of the path.
+  Also CMD_CAPTURE_IMAGE from face to app.
 
-**CRITICAL: Apps use opcodes 22/23 on the app channel, NOT 33/34.**
-Using 33/34 sends to the facaded channel which the face doesn't dispatch.
+Same opcodes on both channels; `bind_recv.c` dispatches them identically
+regardless of source. The old MSG_FACE_VAR_SET / MSG_FACE_SIGNAL_SEND
+split (decimal 33/34) was eliminated in the flat-command restructure.
 
 ## Public API Visibility
 
@@ -212,18 +215,17 @@ test/observe/test_observe.sh
 
 # Calculator with squiz (simplest demo)
 cd facade/
-LD_LIBRARY_PATH=facade/lib:facade/lib \
+LD_LIBRARY_PATH=facade/lib \
   ./facade/src/squiz/squiz \
     -f faces/veneer/veneer \
-    -b tests/calculator/calculator.face \
-    -l tests/calculator/calculator \
-    -t 10000 -- tests/calculator/calculator.face
+    -b ../apps/hello/hello.face \
+    -l ../apps/hello/hello
 ```
 
 ## Common Gotchas
 
 - **`FACADE_HOME`** defaults to `~/.facade`. Dev mode: `export FACADE_HOME=~/dev/Facade/tmp/.face`
-- **`LD_LIBRARY_PATH`** must include `facade/lib` and `~/dev/nng/build`
+- **`LD_LIBRARY_PATH`** must include `facade/lib` (nng is staged there by `make nng`)
 - **SDK includes** — third-party code uses `#include <facade/…>` + pkg-config;
   in-tree uses `-I$(FACADE_SDK_INC)` after your own `CFLAGS ?=`
 - **posix_spawn needs absolute paths** — squiz and facaded spawn faces via posix_spawn
@@ -264,11 +266,11 @@ Optional (facade-ctl / agent drive):
 
 ## Spec Pipeline (Adding Properties/Widgets)
 
-1. Create `.spec` file in `spec/properties.d/` or `spec/Widgets.d/`
-2. `perl tools/make_master_spec.pl` → master + gperf files
-3. `perl tools/compile_spec.pl` → `src/facaded/parse/opcodes.h` + `lookups.c`
-4. Update `validate.c` schema
+1. Create `.spec` file in `facade/spec/properties.d/` or `facade/spec/Widgets.d/`
+2. `perl facade/tools/make_master_spec.pl` → master + gperf files
+3. `perl facade/tools/compile_spec.pl` → `facade/src/broker/parse/opcodes.h` + `lookups.c`
+4. Update `validate.c` schema (`facade/src/broker/parse/validate.c`)
 5. Implement in faces
-6. Update `doc/blueprint.md`
+6. Update `facade/doc/blueprint.md`
 
 **Opcodes are sequential positive integers, never renumbered.**

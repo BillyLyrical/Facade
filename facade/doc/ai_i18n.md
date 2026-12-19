@@ -316,16 +316,16 @@ Higher override level wins. The `i18n_resolved` VIEW picks the winner per
 
 ### Admin command
 
-`MSG_CMD_IMPORT_I18N` (opcode 62) triggers reimport for a specific app:
+`CMD_IMPORT_I18N` (opcode 0x50) triggers reimport for a specific app:
 
 ```
-Wire format:
-[uint8 msg_type=62]
-[uint16 surface_id=0]
-[string app_identity]     # NULL = import for all apps (future)
+Wire format (payload after 4-byte header):
+[string app_identity]     # NULL/empty = import for all apps
 ```
 
-Groucho sends this when the user clicks "Reimport → DB".
+Groucho sends this when the user clicks "Reimport → DB". The handler
+derives the global i18n dir from `blueprint_dir`, reads the app's active
+language from prefs, and calls `i18n_import_app_sources()`.
 
 ### Schema
 

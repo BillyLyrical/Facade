@@ -3,7 +3,7 @@
 > Status: **Spec + build plan** (demo spine). Auth *product* identity = **dev committee later**.  
 > Date: 2026-12-16 (consolidated)  
 > Supersedes (deleted, in git history): `doc/quic.md` · `todo/multihost.md` · `todo/network.md` · `todo/proxy.md` · `todo/ssh.md` · `todo/transports.md`  
-> Related: [`demo_peer.md`](demo_peer.md) (one-pager) · [`dexterity.md`](todo/dexterity.md) (NAT relay — **out of scope**) · [`scale.md`](todo/scale.md) (future broker mesh) · [`browsing.md`](todo/browsing.md) (`face://`) · [`session_model.md`](todo/session_model.md) · [`../PLAN.md`](../PLAN.md) Phase 2 / 6 / 7 · [`ipc_flow.md`](ipc_flow.md) · [`config.md`](config.md) · [`../src/com/plan.md`](../src/com/plan.md)
+> Related: [`demo_peer.md`](demo_peer.md) (one-pager) · [`dexterity.md`](todo/dexterity.md) (NAT relay — **out of scope**) · [`scale.md`](todo/scale.md) (future broker mesh) · [`browsing.md`](todo/browsing.md) (`face://`) · [`../PLAN.md`](../PLAN.md) Phase 2 / 6 / 7 · [`ipc_flow.md`](ipc_flow.md) · [`config.md`](config.md) · [`../src/com/plan.md`](../src/com/plan.md)
 
 ---
 
@@ -102,7 +102,7 @@ Relay       dexterity — later, only if NAT forces it (dexterity.md)
 ### Stack
 
 ```
-Wire protocol    MSG_NEW_SURFACE, FACE_HELLO, vars, signals, …
+Wire protocol    CMD_NEW_SURFACE, FACE_HELLO, vars, signals, …
                  Opaque bytes. Transport-agnostic. wire.h.
 Transport ops    server_init / client_connect / get_event_fd / read_event / …
                  transport.h — same interface every transport implements.
@@ -313,9 +313,11 @@ Why Facade cares: encryption without a second product, reliability for trees/var
 Config (already named in tree; wiring = build plan):
 
 ```ini
-[transport]
+[broker]
 listen = unix://$FACADE_HOME/sock/facaded.sock
 face_listen = unix://$FACADE_HOME/sock/face.sock
+
+[transport]
 quic_listen = quic://0.0.0.0:4433    ; opt-in; refuse non-loopback without peer auth
 quic_cert = …
 quic_key = …

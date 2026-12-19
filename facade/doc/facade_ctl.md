@@ -289,7 +289,7 @@ second lifecycle.
 
 v0.9 is **local only** (`unix://` to facaded). Same wire protocol as
 any peer — later `--connect quic://…` is a URI change, not a rewrite.
-faceded remains the routing/auth daemon for peers; ctl is a normal peer,
+facaded remains the routing/auth daemon for peers; ctl is a normal peer,
 not a special daemon. Peer QUIC is specified in `network.md` (broker↔broker; not yet built).
 
 ## v0.9 scope (C, libfacade-face + control channel)

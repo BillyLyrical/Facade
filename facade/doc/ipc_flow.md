@@ -58,12 +58,14 @@ index), never a global id. Face messages must use both `session` and
 
 | Cmd | Name | Dir | Payload |
 |-----|------|-----|---------|
-| 0x59 | SIGNAL_SEND | App→FACE | name, type, value |
-| 0x5A | SIGNAL | FACE→App | name, type, value |
-| 0x40 | VAR_SET | App→FACE | name, type, value |
-| 0x40 | VAR_SET | FACE→App | name, type, value |
+| 0x22 | FACE_SIGNAL | App→FACE | name, type, value |
+| 0x23 | FACE_VAR | App→FACE | name, type, value |
+| 0x23 | FACE_VAR | FACE→App | name, type, value |
+| 0x22 | FACE_SIGNAL | FACE→App | name, type, value |
 | 0x26 | CAPTURE_REQUEST | App→FACE | — |
 | 0x27 | CAPTURE_IMAGE | FACE→App | png_len, png_data |
+
+Same opcodes as the facaded channel (CMD_FACE_VAR/CMD_FACE_SIGNAL); `bind_recv.c` dispatches identically regardless of source. The old SIGNAL_SEND(0x59)/VAR_SET(0x40) split is used only for facaded→face forwarding (peer sessions).
 
 ### Cross-app (0x03–0x06)
 
@@ -74,7 +76,7 @@ index), never a global id. Face messages must use both `session` and
 | 0x05 | CROSSAPP_VAR_SET | App→App | name, type, value |
 | 0x06 | CROSSAPP_SIGNAL | App→App | name, type, value |
 
-### Admin commands (0x44–0x56, admin-only)
+### Admin commands (0x44–0x58, admin-only)
 
 | Cmd | Name |
 |-----|------|
@@ -97,6 +99,8 @@ index), never a global id. Face messages must use both `session` and
 | 0x54 | ADMIN_CLOSE_SURFACE |
 | 0x55 | DECLARE_EXPOSED |
 | 0x56 | DECLARE_ACCEPTED |
+| 0x57 | SET_STYLE |
+| 0x58 | SET_I18N |
 
 ### State queries (0x61–0x6B)
 
