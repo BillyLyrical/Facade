@@ -206,3 +206,117 @@ SubSurface shows fallback. Same pattern as face crash today. No new machinery.
 5. **Service conventions** — named signal pairs, optional registry
 
 Steps 1–2 are implementable with a named consumer. Steps 3–5 are Committee design.
+
+---
+
+## Appendix: Embedded Surface widget (from new_widgets.md)
+
+A widget that renders another app's UI inside the parent app's window.
+Like an `<iframe>` for facade — one app embeds another's surface.
+
+### Blueprint syntax
+
+```
+App[ Window[ Box[ orientation("vertical")
+  Label[ text("Font Manager") ]
+  Surface[ app("fonzie") expandable(true) ]
+  Button[ text("Close") onclick("closeEmbedded") ]
+] ] ]
+```
+
+### Architecture
+
+```
+Parent App (groucho)              Embedded App (fonzie)
+       │                                │
+       ├──BIND──▶ facaded              ├──BIND──▶ facaded
+       │          │                     │          │
+       │          ├── spawn veneer──────┤          │
+       │          │   (parent face)   │          │
+       │          │                     │          │
+       │          ├── receives parent   │          │
+       │          │   tree + embedded   │          │
+       │          │   surface ref       │          │
+       │          │                     │          │
+       │          ├── sends embedded    │          │
+       │          │   tree into GTK     │          │
+       │          │   container of      │          │
+       │          │   parent widget     │          │
+```
+
+### Two rendering models
+
+**Model A: Same face process (recommended)**
+- Parent's veneer renders both trees
+- Embedded app's tree arrives via facaded, veneer creates GTK widgets inside parent's container
+- Signals from embedded widgets routed back through parent's face connection
+- Pros: Low overhead, single process, no extra windows
+- Cons: Embedded app's tree must fit parent's widget model
+
+**Model B: Separate face process**
+- Embedded app gets its own veneer process
+- Veneer creates an offscreen window, parent embeds it via GtkSocket/GtkPlug (X11) or GtkFixed (Wayland)
+- Pros: Full isolation, each app can use different face
+- Cons: Extra process, platform-specific embedding, more complex
+
+### Wire protocol additions (stale proposals — opcodes 80–83 unassigned)
+
+```
+MSG_EMBED_SURFACE  (opcode 80)  parent → facaded
+  - app_name: string (target app to embed)
+
+MSG_EMBED_TREE     (opcode 81)  facaded → parent face
+  - parent_surface_id: u16
+  - embedded_surface_id: u16
+  - tree data: bytes (embedded app's widget tree)
+
+MSG_EMBED_VAR      (opcode 82)  bidirectional
+  - embedded_surface_id: u16
+  - var updates routed between parent and embedded app
+
+MSG_EMBED_SIGNAL   (opcode 83)  embedded → parent
+  - embedded_surface_id: u16
+  - signal_name: string
+  - prefixed as "embedded_<app>_<signal>"
+```
+
+### Parent app API (bind library)
+
+```c
+// Register an embedded surface handler
+facade_bind_on_embed(b, "fonzie", on_embed, userdata);
+
+// Push vars to embedded app
+facade_bind_send_embed_var_string(b, "fonzie", "status", "hello");
+
+// Close embedded surface
+facade_bind_close_embed(b, "fonzie");
+```
+
+### Veneer implementation
+
+In widget.c, new `w_surface()`:
+1. Read `app("fonzie")` property
+2. Create a GtkBox as placeholder container
+3. When MSG_EMBED_TREE arrives, parse embedded tree and build GTK widgets inside the container
+4. Wire signals from embedded widgets to parent's face connection (prefixed)
+
+### Use cases
+
+- **Groucho + Fonzie**: Embed font picker inside groucho's Language tab
+- **Groucho + any app**: Preview an app's UI before launching it
+- **Dashboard**: Multiple app surfaces in a single window
+- **Wizard**: Step-by-step flow where each step is a separate app
+
+### Complexity: High
+
+Requires changes to: spec (new widget), wire protocol (3 new messages),
+facaded (embed routing), veneer (widget creation + signal routing),
+bind library (embed API), parent app (embed handling).
+
+### Migration path
+
+Start with Model A (same face). The face receives the parent tree
+with a Surface widget, then receives the embedded tree separately.
+The face builds both into the same GTK hierarchy. No extra processes.
+Later, Model B can be added for cross-face embedding.
