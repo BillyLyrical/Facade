@@ -62,13 +62,13 @@
  * Face         0x20    0x2A     11
  * Surface      0x30    0x3B     12
  * Var          0x40    0x43      4
- * Admin        0x44    0x58     19
+ * Admin        0x44    0x58     21
  * Signal       0x59    0x5A      2
  * Config       0x60    0x60      1
  * State        0x61    0x6B     11
  * Blueprint    0x70    0x71      2
  * ─────────────────────────────────
- * Total                     76
+ * Total                     78
  *
  * Unassigned history (do not reuse without cause):
  *   0x03–0x06  were CROSSAPP_*, removed
