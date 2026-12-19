@@ -3,7 +3,7 @@
 One file per machine: the transition table, the entry-action handlers
 that do the real work, and the name arrays for logs. Dispatch elsewhere
 only routes messages into `sm_run()`. See `state.h` for the contract and
-`facade/doc/todo/state_change.md` for the plan this directory serves.
+`facade/doc/writing_states.md` for the guide.
 
 ## Files
 
@@ -20,7 +20,7 @@ only routes messages into `sm_run()`. See `state.h` for the contract and
   connect face sockets, fire bind callbacks. `bind_state_t` and its
   raw assignments are gone — this table is the only state truth.
 
-## Planned here (state_change.md Stage 3+)
+## Planned here
 
 - `facaded_sm.c` — facaded's surface SM already lives in
   `broker/lifecycle/surface_sm.c` with handlers-as-logic; a move here is

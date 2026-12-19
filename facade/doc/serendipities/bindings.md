@@ -26,8 +26,6 @@ bind: connect, disconnect, fd, hello, register, quit, reload,
       on_ack, on_state, on_surface_closed, on_surface_ready, on_capture,
       capture_surface,
       send_signal_to, send_var_to, send_signal_*, send_var_*,
-      crossapp_connect, crossapp_var_get/set, crossapp_signal, on_crossapp,
-      declare_exposed, declare_accepted, query_targets,
       cmd_* (admin commands), send_shutdown,
       poll, drain, error_string
 

@@ -129,7 +129,7 @@ Strings on the wire: `[uint16 len][bytes]`.
 | 0x11 | ERROR | Broker → App | Error message |
 | 0x18–0x1A | ERROR_* | Broker → App | DENIED / PARSE / SPAWN |
 | 0x25 | FACE_CRASHED | Broker → App | Face process died |
-| 0x03–0x06 | CROSSAPP_* | App ↔ broker | Inter-app connect / var / signal |
+| 0x03–0x06 | — | unassigned | (were CROSSAPP_*; removed) |
 | 0x44–0x58 | CMD_* | Admin → broker | DB management + surface control |
 | 0x61–0x6B | STATE_* | Broker → Admin | DB / session state responses |
 
@@ -322,7 +322,7 @@ Opcodes from `wire.h` (hex). Admin only after BIND `HELLO` with
 | 0x52 | CMD_SWITCH_FACE | Swap surfaces to new face (`[face_type][app_filter]`) |
 | 0x53 | CMD_RELOAD_BLUEPRINT | Re-parse and re-send trees |
 | 0x54 | CMD_ADMIN_CLOSE_SURFACE | Forcibly close any surface |
-| 0x55–0x56 | CMD_DECLARE_* | Cross-app exposed / accepted vars |
+| 0x55–0x56 | — | unassigned (were CMD_DECLARE_*) |
 | 0x57 | CMD_SET_STYLE | Bind stylesheet (`[face_id][app_identity][path]`); writes style_prefs + pushes CMD_CONFIG to live matching surfaces |
 | 0x58 | CMD_SET_I18N | Personal i18n override level 3 (`[app_identity][lang][key][value]`); empty identity = global, empty value = clear; re-emits matching surfaces |
 

@@ -2,7 +2,7 @@
 
 > Status: **Design draft for community discussion** (not implemented)  
 > Date: 2026-12-15  
-> Related: `../PLAN.md` Phase 4 (app journal, opt-in), `facade/doc/facade_acme.md`, `facade/doc/facade_ctl.md`, `sniffing.md`, `state_change.md`  
+> Related: `../PLAN.md` Phase 4 (app journal, opt-in), `facade/doc/facade_acme.md`, `facade/doc/facade_ctl.md`, `sniffing.md`, `../doc/writing_states.md`  
 > Sibling pattern: `../doc/network.md` (spec → build plan → open questions)
 
 ## Why this exists
@@ -323,7 +323,7 @@ Open: advisor as `polyglot` subcommand, acme `{"cmd":"advise"}`, or separate `fa
 | `facade_log` / `~/.facade/log/` | Ops text logs; journal is structured session JSONL |
 | acme `signals` ring | In-memory drain for assertions; journal is durable file; `record` ≠ `signals clear` |
 | `sniffing.md` | Wire-level observation; journal is seat-level semantics |
-| `state_change.md` | State machine docs; journal logs occurrences, does not redefine SM |
+| `../doc/writing_states.md` | State machine docs; journal logs occurrences, does not redefine SM |
 | systemd journal | Captures stdout of services; not a substitute (no `seq`/bp schema) |
 | `../PLAN.md` Phase 4 | Thin demo subset of this design |
 

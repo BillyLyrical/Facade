@@ -17,7 +17,6 @@ session/
 │                      #   FACE_SESSIONS / FACE_ATTACH / FACE_RELEASE (option B)
 │                      #   OBSERVE multi-viewer (read-only fan-out)
 ├── face_swap.c        # Hot reload: face swapping at runtime
-├── crossapp.c         # Cross-app: var declarations, target query, relay routing
 └── plan.md
 ```
 
@@ -34,10 +33,9 @@ session/
 ## Dependency graph
 
 ```
-session.c       ──→  surface.c, crossapp.c  (resolve_and_send_surface)
+session.c       ──→  surface.c  (resolve_and_send_surface)
 face_handlers.c ──→  surface.c
 face_swap.c     ──→  surface.c, session.h
-crossapp.c      ──→  session.h
 ```
 
 All include `session.h` for shared types.
@@ -59,8 +57,6 @@ Commands handled by this module:
 - CMD_FACE_SESSIONS (0x28), CMD_FACE_ATTACH (0x29), CMD_FACE_RELEASE (0x2A)
 - CMD_NEW_SURFACE (0x30), CMD_CLOSE (0x31), CMD_CLOSE_ACK (0x32), CMD_LAST_SURFACE (0x33), CMD_SURFACE_GONE (0x34), CMD_REGISTER (0x35), CMD_INIT (0x36)
 - CMD_SEND_BLUEPRINT (0x70), CMD_USE_BLUEPRINT (0x71)
-- CMD_CROSSAPP_CONNECT (0x03), CMD_CROSSAPP_VAR_GET (0x04), CMD_CROSSAPP_VAR_SET (0x05), CMD_CROSSAPP_SIGNAL (0x06)
-- CMD_DECLARE_EXPOSED (0x55), CMD_DECLARE_ACCEPTED (0x56)
 
 ## Responsibilities
 
@@ -128,13 +124,6 @@ observers never steal the seat (TAKE removes self from observer list).
 
 - `session_switch_face(m, new_face_type)` — iterate all sessions/surfaces, spawn new face, mark swap
 
-### crossapp.c — Cross-app communication (facaded relay)
-
-- `facaded_handle_declare_vars` — store exposed/accepted vars per session
-- `facaded_handle_query_targets` — return sessions with cross-app vars
-- `facaded_handle_crossapp` — relay CMD_CROSSAPP_* messages between sessions
-- Security: routing only, no data inspection (relay model)
-
 ## Key structures (facaded.h)
 
 ```c
@@ -166,11 +155,6 @@ struct facade_session {
     int             is_admin;
     facade_surface_t *surfaces;
     uint32_t        surface_count, surface_cap;
-    /* Cross-app */
-    crossapp_var_t  exposed[32];
-    uint32_t        exposed_count;
-    crossapp_var_t  accepted[32];
-    uint32_t        accepted_count;
 };
 ```
 

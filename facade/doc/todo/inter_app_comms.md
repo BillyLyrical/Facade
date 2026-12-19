@@ -60,7 +60,7 @@ App A addresses App B by:
 
 Negative surface IDs in cross-app context: App B can have multiple
 concurrent contexts (workers, threads). Negative surface = specific
-context to address. App-defined semantics (see `new_wire_plan.md`).
+context to address. App-defined semantics (see `../doc/wire.md`).
 
 ## Lifecycle
 

@@ -4,7 +4,7 @@
  * each handler does its real work — parse current_msg, allocate, fire
  * callbacks — then returns 0. Dispatch in face_cmd.c only stashes
  * current_msg and calls sm_run(). See facade/src/state/state.h for the
- * full contract and facade/doc/todo/state_change.md for the plan.
+ * full contract and facade/doc/writing_states.md for the guide.
  *
  * Tricky: this SM tracks the connection, but NEW_SURFACE / CLOSE /
  * CLOSE_ACK are per-surface events on a multi-window connection. The

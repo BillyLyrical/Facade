@@ -4,7 +4,7 @@
  * each handler does its real work — parse current_msg, connect the face
  * socket, fire callbacks — then returns 0. Dispatch in bind_recv.c only
  * stashes current_msg and calls sm_run(). See facade/src/state/state.h
- * for the full contract and facade/doc/todo/state_change.md for the plan.
+ * for the full contract and facade/doc/writing_states.md for the guide.
  *
  * Tricky: OK_SURFACE covers two shapes — first connect (auto_connect_face)
  * and reconnect of an existing surface (hot reload / face swap). Both land
