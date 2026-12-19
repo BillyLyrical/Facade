@@ -35,9 +35,6 @@ int facaded_handle_send_blueprint(facaded_t *m, int handle,
                                    const uint8_t *payload, uint16_t len);
 int facaded_handle_use_blueprint(facaded_t *m, int handle,
                                   const uint8_t *payload, uint16_t len);
-int facaded_handle_crossapp(facaded_t *m, int handle, uint8_t sub,
-                             int32_t session_id, int16_t surface_id,
-                             const uint8_t *payload, uint16_t len);
 /* (admin dispatch goes to ops.on_admin — see below) */
 
 /* --- Forward declaration for g_running --- */
@@ -111,34 +108,6 @@ static int handle_reopen_request(facaded_t *m, int handle,
 	                                     payload, payload_len);
 }
 
-static int handle_crossapp_connect(facaded_t *m, int handle,
-                                   uint16_t session_id, uint8_t surface_id,
-                                   const uint8_t *payload, uint16_t payload_len) {
-	return facaded_handle_crossapp(m, handle, 0,
-	                               session_id, surface_id, payload, payload_len);
-}
-
-static int handle_crossapp_var_get(facaded_t *m, int handle,
-                                   uint16_t session_id, uint8_t surface_id,
-                                   const uint8_t *payload, uint16_t payload_len) {
-	return facaded_handle_crossapp(m, handle, 1,
-	                               session_id, surface_id, payload, payload_len);
-}
-
-static int handle_crossapp_var_set(facaded_t *m, int handle,
-                                   uint16_t session_id, uint8_t surface_id,
-                                   const uint8_t *payload, uint16_t payload_len) {
-	return facaded_handle_crossapp(m, handle, 2,
-	                               session_id, surface_id, payload, payload_len);
-}
-
-static int handle_crossapp_signal(facaded_t *m, int handle,
-                                  uint16_t session_id, uint8_t surface_id,
-                                  const uint8_t *payload, uint16_t payload_len) {
-	return facaded_handle_crossapp(m, handle, 3,
-	                               session_id, surface_id, payload, payload_len);
-}
-
 /* App → peer: FACE_VAR / FACE_SIGNAL on bind (remote face, face_conn NULL). */
 static int handle_bind_face_var(facaded_t *m, int handle,
                                 uint16_t session_id, uint8_t surface_id,
@@ -209,10 +178,6 @@ static cmd_handler_t bind_handlers[CMD_COUNT] = {
 	[CMD_REGISTER]      = handle_register,
 	[CMD_CLOSE]         = handle_close,
 	[CMD_REOPEN_REQUEST] = handle_reopen_request,
-	[CMD_CROSSAPP_CONNECT] = handle_crossapp_connect,
-	[CMD_CROSSAPP_VAR_GET] = handle_crossapp_var_get,
-	[CMD_CROSSAPP_VAR_SET] = handle_crossapp_var_set,
-	[CMD_CROSSAPP_SIGNAL]  = handle_crossapp_signal,
 	/* Remote face: app sends these on bind when face_conn is NULL */
 	[CMD_FACE_VAR]      = handle_bind_face_var,
 	[CMD_FACE_SIGNAL]   = handle_bind_face_signal,

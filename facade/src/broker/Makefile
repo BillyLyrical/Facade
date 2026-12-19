@@ -45,7 +45,7 @@ SONAME  = libfacade-broker.so.$(FACADE_SDK_YEAR)
 # Mechanism → the .so
 MECH_OBJS = broker.o facaded.o spawn.o peer.o \
             session/session.o session/surface.o session/face_handlers.o \
-            session/face_swap.o session/crossapp.o \
+            session/face_swap.o \
             lifecycle/teardown.o lifecycle/surface_sm.o lifecycle/replace.o lifecycle/crash.o \
             parse/parser.o parse/validate.o parse/emitter.o parse/translate.o parse/lookups.o \
             parse/macro_serialize.o parse/macro_registry.o parse/macro_expand.o parse/macro_expand_pass.o \
@@ -148,9 +148,6 @@ lifecycle/replace.o: lifecycle/replace.c lifecycle/replace.h lifecycle/teardown.
 	$(CC) $(CFLAGS) -c $< -o $@
 
 lifecycle/crash.o: lifecycle/crash.c lifecycle/crash.h lifecycle/replace.h session/session.h facaded.h internal.h ../log.h
-	$(CC) $(CFLAGS) -c $< -o $@
-
-session/crossapp.o: session/crossapp.c session/session.h facaded.h internal.h ../log.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 admin/admin_cmd.o: admin/admin_cmd.c admin/admin.h facaded.h internal.h ../log.h

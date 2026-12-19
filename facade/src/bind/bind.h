@@ -58,19 +58,6 @@ FACADE_API int facade_bind_reopen_surface(facade_bind_t *b, uint16_t surface_id,
 FACADE_API int facade_bind_quit(facade_bind_t *b);
 FACADE_API int facade_bind_reload(facade_bind_t *b, const char *bp_text);
 
-/* --- Cross-app communication --- */
-FACADE_API int facade_bind_declare_exposed(facade_bind_t *b, const char *var_name);
-FACADE_API int facade_bind_declare_accepted(facade_bind_t *b, const char *var_name);
-FACADE_API int facade_bind_query_targets(facade_bind_t *b);
-FACADE_API int facade_bind_crossapp_connect(facade_bind_t *b, uint32_t target_session);
-FACADE_API int facade_bind_crossapp_var_get(facade_bind_t *b, uint32_t target_session,
-                                            const char *var_name);
-FACADE_API int facade_bind_crossapp_var_set(facade_bind_t *b, uint32_t target_session,
-                                            const char *var_name, uint8_t type, const void *val);
-FACADE_API int facade_bind_crossapp_signal(facade_bind_t *b, uint32_t target_session,
-                                           const char *name, uint8_t type, const void *val);
-FACADE_API int facade_bind_on_crossapp(facade_bind_t *b, facade_signal_fn fn, void *ud);
-
 /* --- Surface management --- */
 FACADE_API uint16_t       facade_bind_surface_id(const facade_bind_t *b);
 FACADE_API int            facade_bind_set_surface(facade_bind_t *b, uint16_t surface_id);

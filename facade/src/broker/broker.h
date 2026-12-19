@@ -204,7 +204,7 @@ FACADE_API int facade_broker_client_is_admin(const facade_broker_t *b,
                                              int handle);
 
 /* Mechanism actions (CMD_SWITCH_FACE / CMD_RELOAD_BLUEPRINT /
- * CMD_ADMIN_CLOSE_SURFACE / CMD_DECLARE_* live here for hosts). */
+ * CMD_ADMIN_CLOSE_SURFACE live here for hosts). */
 /* app_filter: NULL/"" = all surfaces; else app_name or app_identity. */
 FACADE_API int facade_broker_switch_face(facade_broker_t *b,
                                          const char *face_type,
@@ -216,9 +216,6 @@ FACADE_API int facade_broker_close_surface(facade_broker_t *b,
                                            uint32_t session_id,
                                            uint32_t surface_id,
                                            uint8_t reason);
-FACADE_API int facade_broker_declare_vars(facade_broker_t *b, int handle,
-                                          const uint8_t *payload,
-                                          uint16_t len, int is_exposed);
 
 /* CMD_SET_STYLE hot-reload: re-resolve style for live surfaces matching
  * face_id (+ optional app_identity) and push CMD_CONFIG. Call after the

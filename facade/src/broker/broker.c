@@ -127,13 +127,6 @@ int facade_broker_close_surface(facade_broker_t *b, uint32_t session_id,
 	return 0;
 }
 
-int facade_broker_declare_vars(facade_broker_t *b, int handle,
-                               const uint8_t *payload, uint16_t len,
-                               int is_exposed) {
-	return facaded_handle_declare_vars((facaded_t *)b, handle,
-	                                   payload, len, is_exposed);
-}
-
 void facade_broker_style_push(facade_broker_t *b, const char *face_id,
                               const char *app_identity) {
 	surface_style_push_matching((facaded_t *)b, face_id, app_identity);

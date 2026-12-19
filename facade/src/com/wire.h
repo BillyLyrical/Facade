@@ -50,30 +50,23 @@
  * Set          First   Last    Count
  * ─────────────────────────────────
  * System       0x00    0x02      3
- * Cross-app    0x03    0x06      4
  * OK           0x10    0x1A     11
  * Face         0x20    0x2A     11
  * Surface      0x30    0x36      7
  * Var          0x40    0x43      4
- * Admin        0x44    0x56     19
+ * Admin        0x44    0x58     19
  * Signal       0x59    0x5A      2
  * Config       0x60    0x60      1
  * State        0x61    0x6B     11
  * Blueprint    0x70    0x71      2
  * ─────────────────────────────────
- * Total                     75
+ * Total                     71
  */
 
 /* System: handshake, lifecycle */
 #define CMD_HELLO              0x00
 #define CMD_QUIT               0x01
 #define CMD_SHUTDOWN           0x02
-
-/* Cross-app: inter-app communication */
-#define CMD_CROSSAPP_CONNECT   0x03
-#define CMD_CROSSAPP_VAR_GET   0x04
-#define CMD_CROSSAPP_VAR_SET   0x05
-#define CMD_CROSSAPP_SIGNAL    0x06
 
 /* OK: acknowledgements and errors */
 #define CMD_OK                 0x10
@@ -153,8 +146,7 @@
 #define CMD_SWITCH_FACE      0x52
 #define CMD_RELOAD_BLUEPRINT   0x53
 #define CMD_ADMIN_CLOSE_SURFACE 0x54
-#define CMD_DECLARE_EXPOSED    0x55
-#define CMD_DECLARE_ACCEPTED   0x56
+/* 0x55-0x56: unassigned (were cross-app DECLARE_*, removed) */
 #define CMD_SET_STYLE          0x57
 #define CMD_SET_I18N           0x58   /* Layer 4: personal i18n override (level 3) */
 
