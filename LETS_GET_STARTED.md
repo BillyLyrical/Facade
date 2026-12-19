@@ -1,7 +1,9 @@
 # Let's Get Started
 
 Run walkthrough: first **hello** window under **squiz**, then identity /
-blueprints / i18n under `~/.facade`.
+blueprints / i18n under `~/.facade`. When you want the whole story on
+screen, the self-guided tour is [`apps/demonstrator/`](apps/demonstrator/)
+(`run.sh` — you click Next; it never drives the apps).
 
 **Install and build first — [INSTALL](INSTALL)** (packages, siblings, `make nng`,
 `tools/setup.sh` / `tools/update.sh`). That file is the single source of truth
@@ -163,6 +165,7 @@ Full write-up: [`facade/doc/install.md`](facade/doc/install.md) → **Face regis
 
 | Goal | Where |
 |------|--------|
+| **See it all (self-guided tour)** | **[`apps/demonstrator/run.sh`](apps/demonstrator/)** · script [`apps/demonstrator/script.md`](apps/demonstrator/script.md) |
 | Install / build / rebuild | **[INSTALL](INSTALL)** · daily driver `tools/update.sh` |
 | Full broker + multi-app | `tools/update.sh`, then `hello` (no squiz) |
 | First-run wizard (optional) | [INSTALL](INSTALL) §6 · [`apps/facade-wiz/plan.md`](apps/facade-wiz/plan.md) · split in [`tools/about.md`](tools/about.md) |

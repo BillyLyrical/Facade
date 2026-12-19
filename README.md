@@ -115,7 +115,7 @@ app ──bind──▶ facaded ──face──▶ face (GTK3 / FLTK / WebSocke
 | `faces/veneer` | GTK3 face |
 | `faces/flint` | FLTK face |
 | `faces/dandy` | WebSocket/browser face |
-| `apps/` | hello, countdown, groucho, polyglot — example apps |
+| `apps/` | hello, countdown, demonstrator (self-guided tour), brochure — example apps |
 | `facade/spec/` | source of truth for widgets and properties |
 
 ## Quick start
@@ -124,12 +124,22 @@ Install deps, clone siblings, build, and run — **[INSTALL](INSTALL)** is the s
 
 Then walk through the first window (squiz + hello, flags explained): **[LETS_GET_STARTED.md](LETS_GET_STARTED.md)**.
 
+Want the whole story on screen instead? The self-guided tour is
+**[`apps/demonstrator/`](apps/demonstrator/)** — one command, real windows,
+you click Next. It runs squiz → facaded → faces → i18n → two brokers over
+QUIC. Script of record: [`apps/demonstrator/script.md`](apps/demonstrator/script.md).
+
+```bash
+apps/demonstrator/run.sh
+```
+
 ## Documentation
 
 | Doc | Contents |
 |-----|----------|
 | [INSTALL](INSTALL) | **install and build** (packages, siblings, setup/update, verify) |
 | [LETS_GET_STARTED.md](LETS_GET_STARTED.md) | first window walkthrough, identity / blueprints / i18n |
+| [apps/demonstrator/script.md](apps/demonstrator/script.md) | **self-guided tour** run-of-show (squiz → facaded → network) |
 | [facade/doc/ai_intro.md](facade/doc/ai_intro.md) | architecture, IPC flow, where to read what |
 | [facade/doc/hot_reload.md](facade/doc/hot_reload.md) | hot reload and face swapping |
 | [facade/doc/blueprint.md](facade/doc/blueprint.md) | blueprint format, widget catalog, i18n |
