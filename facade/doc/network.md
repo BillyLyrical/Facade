@@ -145,6 +145,21 @@ ssh://   → (future) client-only tunnel → then unix/tcp underneath
 tcp://   → (future) NNG TCP — enables ssh -L without a second protocol
 ```
 
+### Current use cases (today)
+
+Even with remote sessions mediated broker ↔ broker, both shipped URI schemes have concrete roles today:
+
+- **`unix://` (local addressing & isolation):**
+  - **Multi-broker / multi-home isolation on one host:** Separate `facaded` instances for dev, tests, `squiz`, or two-home demos (`test/quic/test_net.sh`) avoid socket collisions by setting distinct `unix://` URIs on `[broker] listen`, `face_listen`, `--bind`, and `--facaded-socket`.
+  - **Self-describing data-channel handoff:** `FACE_HELLO` and `OK_SURFACE` carry `listen_uri` (`unix:///tmp/<face>-<sid>.sock`), keeping the wire field transport-qualified rather than a bare path.
+- **`quic://` (operator-configured broker peering):**
+  - **Headless app / container / remote VM → local desktop UI:** Run `facaded` + app on a headless host with `peer = quic://<desktop-ip>:4433` so the native window renders on a workstation with zero app/face changes.
+  - **Multi-desktop fan-out from one host:** `[peers] peer` is repeatable (comma-joined), so one app host can dial multiple users' `quic://` desktops while each desktop's `[peers] share` allowlist decides what appears.
+  - **QUIC behind an SSH tunnel when UDP is blocked:** Pointing `peer = quic://127.0.0.1:14433` through `ssh -L 127.0.0.1:14433:127.0.0.1:4433 <host>` works today with no code changes (PSK still required for `PEER HELLO`).
+  - **Two-host verification & CI/demo scripting:** `test/quic/test_net.sh` (`PEER=quic://… N4_REMOTE=1`) and `tools/deploy.sh` exercise this path directly.
+
+**Not wired to these schemes yet:** `[broker] listen`, `[broker] face_listen`, and client flags (`--facaded-socket` on `facade-ctl`/`facade-acme`/`dandy`) still connect directly over NNG UDS (`unix://` only, not `quic://`); `transport_scheme()` (`src/com/transport.c`) currently recognizes only `unix://` and `quic://` (`tcp://` and `ssh://` are future); and there is no interactive/GUI peer or remote-face picker yet (peers are configured in `~/.facade/config`).
+
 ### Transport comparison (demo-relevant)
 
 | | `unix://` | `quic://` | SSH tunnel |
