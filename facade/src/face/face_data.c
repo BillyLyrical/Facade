@@ -15,7 +15,11 @@ static void dispatch_app(facade_face_conn_t *f, int client_handle,
 	const uint8_t *p = (const uint8_t *)data;
 	uint8_t cmd = p[0];
 	if (cmd == CMD_EXPANDED) {
-		log_warn("face: reserved, no expanded header");
+		log_warn("face: expanded frame (sasquatch), not mine");
+		return;
+	}
+	if (cmd == CMD_RELAY) {
+		log_warn("face: relay frame (dexterity), not mine");
 		return;
 	}
 	if (cmd >= 0xE0) {
