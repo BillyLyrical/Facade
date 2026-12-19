@@ -43,6 +43,12 @@ Optional:
     # sudo apt install python3 golang-go  # Python / Go binding tests (tools/test.sh)
     # sudo apt install orca             # a11y demo; not required to build
 
+Note:
+Some of these packages are only used to get Facade up to a proof-of-concept demo.
+A mature Facade would not include any Faces or Apps (except a couple of admin apps),
+and so would only require... nng, picoquic, libsqlite, libssl, libjansson
+and maybe fontconfig
+
 
 2. Clone
 --------
