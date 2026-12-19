@@ -1,250 +1,135 @@
-# Face Capabilities — Engine Negotiation
+# Face Capabilities — Registration, Year + Bitmap
 
-> Status: Proposal
-> Date: 2026-07-14
-> Needed by: Mnemonics, future widget-specific transformations
+> Status: Post-demo work. Mechanism sketched; policy undecided.
+> Date: 2026-07-19 (consolidated from capabilities.md + capability_checking.md)
+> Related: `../doc/wire.md` (FACE_HELLO carries dialects — pattern to follow),
+> `facade/src/face/face.c` (`facade_face_set_capabilities()` exists, never sent),
+> `facade/src/broker/store/face.c` (DB columns exist, unused)
 
 ## The idea
 
-Faces declare their engine (gtk3, gtk4, qt, wx, FLTK) during registration.
-The face library loads a capability table for that engine and transforms
-widget tree data accordingly. Blueprints stay portable, faces stay simple,
-transformations are centralized.
+When a face registers with the broker, it sends a capability map. The broker
+stores it in the DB. From then on, the broker knows what that face can do —
+which widget opcodes, which property opcodes, and what era of the catalog it
+was built for. Once we track that info, we figure out how to use it.
 
-## The problem
+This is NOT per-HELLO negotiation. It happens once at registration (or when
+the face binary changes). The DB is the source of truth; sessions consult it.
 
-Toolkit-specific syntax leaks into blueprints:
+## What a face declares
 
-```
-# GTK uses _ for mnemonics
-Button[ text("_Send") ]     # works in GTK, breaks in Qt
+Two dimensions:
 
-# Qt/wx use & for mnemonics
-Button[ text("&Send") ]     # works in Qt, breaks in GTK
+### 1. YEAR — the catalog era
 
-# Raw text — no mnemonics
-Button[ text("Send") ]      # works everywhere, no keyboard shortcut
-```
+A coarse integer: the version year the face was built against. Widgets and
+properties carry an "introduced in" year from the spec pipeline, so
+compatibility becomes one comparison: `widget.year <= face.year`.
 
-Blueprint authors shouldn't choose toolkit syntax. The framework should
-adapt. Same problem exists for other toolkit differences: placeholder
-text encoding, popup sizing, keyboard navigation patterns.
+YEAR is the cheap coarse filter — "does this face's era predate this widget
+at all?" It answers the question without consulting a bitmap.
 
-## The solution
+### 2. Bitmap — precise opcode support
 
-### Engine registration
+A per-face bitmap of which catalog widget ids and property opcodes it
+supports. O(1) check, same generation machinery as `allowed_props.h`.
 
-Face calls `facade_face_set_engine()` after connect, before hello:
+The bitmap is the precise answer: "exactly which ids does this face handle?"
 
-```c
-facade_face_conn_t *face = facade_face_connect(uri, session_id);
-facade_face_set_engine(face, "gtk3");  // declare engine
-facade_face_hello(face, listen_uri);
-```
+They compose: YEAR filters by era, bitmap confirms by id. A face built for
+2025 might still lack a 2024 widget if the toolkit doesn't support it — the
+bitmap catches that; YEAR alone wouldn't.
 
-### Capability table
-
-Face library contains a static table of engine capabilities:
-
-```c
-typedef struct {
-    const char *engine;
-    const char *mnemonic_char;   // "_" for gtk, "&" for qt/wx, NULL for none
-    int         has_placeholder; // 1 = supports placeholder text
-    int         has_mnemonics;   // 1 = supports keyboard accelerators
-    int         popup_sizing;    // 1 = can set dropdown height
-    // ... more capabilities as needed
-} engine_caps_t;
-
-static const engine_caps_t engine_table[] = {
-    { "gtk3",   "_", 1, 1, 1 },
-    { "gtk4",   "_", 1, 1, 1 },
-    { "qt",     "&", 1, 1, 1 },
-    { "wx",     "&", 1, 1, 1 },
-    { "FLTK", NULL, 0, 0, 0 },
-    { NULL, NULL, 0, 0, 0 }
-};
-```
-
-### Text transformations
-
-When the face library processes text properties, it transforms based
-on engine capabilities:
-
-**Mnemonics (`{X}` syntax):**
-- Input: `"{S}end"` from blueprint
-- GTK engine: output `"_Send"` to face
-- Qt/wx engine: output `"&Send"` to face
-- FLTK engine: output `"Send"` (no mnemonic support)
-
-**Transformation happens in the face library, not the face.**
-Face receives pre-processed text, calls toolkit API directly.
-
-## API
-
-```c
-/* Engine registration — call after connect, before hello */
-FACADE_API int facade_face_set_engine(facade_face_conn_t *f, const char *engine);
-
-/* Capability query — for faces that want to check */
-FACADE_API const char *facade_face_engine(const facade_face_conn_t *f);
-FACADE_API int facade_face_has_capability(const facade_face_conn_t *f, const char *cap);
-```
-
-## Use case: Keyboard mnemonics
-
-### Blueprint syntax
+## Registration flow
 
 ```
-Button[ text("{S}end") ]       # mnemonic on S
-MenuItem[ text("{O}pen") ]     # mnemonic on O
-Label[ text("{N}ame") ]        # mnemonic on N (focuses next Entry)
+Face binary starts
+  → connects to facaded (UDS)
+  → sends registration: year + widget bitmap + prop bitmap
+  → broker stores in faces table (capabilities_widget, capabilities_props BLOBs)
+  → face proceeds with normal FACE_HELLO / INIT lifecycle
 ```
 
-`{X}` = mnemonic character. Any single char A-Z, a-z, 0-9.
+The registration is a one-time act per face binary. If the face is rebuilt
+against a newer catalog year, it re-registers with updated caps. The broker
+overwrites the stored map.
 
-### Flow
+## What exists today (verified inventory)
 
-```
-1. Blueprint: text("{S}end")
-2. facaded sends widget tree to face library
-3. Face library sees engine="gtk3", transforms → "_Send"
-4. Face receives on_prop(PROP_TEXT, "_Send")
-5. Face calls gtk_button_new_with_label("_Send")
-6. GTK shows "Send" with S underlined, Alt+S activates
-```
+| Piece | State |
+|-------|-------|
+| `facade_face_set_capabilities()` | Exists in libfacade-face; stores widget/prop lists locally; **never sent on wire** |
+| FACE_HELLO payload | Carries style dialects only — no caps field |
+| DB `capabilities_widget` / `capabilities_props` | BLOB columns exist in faces table; nothing writes or reads them |
+| Broker capability consumption | None — broker ignores what a face can/can't do |
+| Style dialect negotiation | Working (the pattern to follow for wire format) |
+| Spec pipeline "introduced in" year | Not yet propagated to widget/prop metadata |
 
-### Affected widgets
+## What needs building
 
-| Widget | GTK3/4 | Qt | wxWidgets | Notes |
-|--------|--------|-----|-----------|-------|
-| Button | `gtk_button_new_with_mnemonic()` | `QPushButton("&Send")` | `wxButton("&Send")` | Alt+key activates |
-| MenuItem | `gtk_menu_item_new_with_mnemonic()` | `QAction("&Open")` | `wxMenuItem("&Open")` | Alt+key activates |
-| Checkbox | `gtk_check_button_new_with_mnemonic()` | `QCheckBox("&Accept")` | `wxCheckBox("&Accept")` | Alt+key toggles |
-| Radio | `gtk_radio_button_new_with_mnemonic()` | `QRadioButton("&Yes")` | `wxRadioButton("&Yes")` | Alt+key selects |
-| Label | `gtk_label_new_with_mnemonic()` | `QLabel("&Name")` | `wxStaticText("&Name")` | Focus target for Entry |
+1. **Wire format** — extend the registration handshake (or add a CMD_CAPS
+   sibling) to carry: year (u16), widget bitmap, prop bitmap. Follow the
+   dialect pattern: variable-length payload after fixed fields.
 
-### Label → Entry pattern
+2. **Face side** — `facade_face_set_capabilities()` already stores locally;
+   add a send step at registration time. The face binary knows its own year
+   (compile-time constant from VERSION or spec pipeline).
 
-Label with mnemonic focuses the next Entry:
+3. **Broker side** — on receipt, write to `capabilities_widget` /
+   `capabilities_props` BLOBs in the faces table. Read path: any session
+   setup can query "what does this face support?" before emitting a tree.
 
-```
-Box[ orientation("horizontal")
-  Label[ text("{N}ame") ]
-  Entry[ placeholder("John") ]
-]
-```
+4. **Spec pipeline** — propagate "introduced in" year into widget/prop
+   metadata so YEAR comparison is possible without manual annotation.
 
-GTK: `gtk_label_set_mnemonic_widget(label, entry)` — Alt+N focuses the Entry.
-Qt: Set buddy with `QLabel::setBuddy(entry)`.
-wx: Use `wxStaticText::SetAccel()` or manual focus.
+## What we do NOT decide yet (policy, post-tracking)
 
-## Implementation
+Once the broker *knows* what faces support, the next questions are:
 
-### Face library changes
+- **Fallback strategy**: reject the blueprint? Degrade with a substitute
+  widget? Skip unsupported subtrees? Per-widget policy (critical vs decorative)?
+- **Where the check lives**: broker at emit time (has tree + face caps), or
+  face lib at receive time as a backstop?
+- **Private opcodes (>1,000,000)**: direction settled — faces receiving an
+  unsupported private opcode complain loudly. Public catalog opcodes are the
+  broker's responsibility to filter.
 
-```c
-// face_internal.h
-struct facade_face_client {
-    // ... existing fields ...
-    char engine[32];           // "gtk3", "qt", etc.
-    const engine_caps_t *caps; // pointer into engine_table
-};
+These are policy decisions for later. The mechanism (track caps) comes first;
+the consumption (filter/degrade/skip) follows when there's a named consumer.
 
-// face.c
-int facade_face_set_engine(facade_face_conn_t *f, const char *engine) {
-    if (!f) return FACADE_FACE_ERR_CONN;
-    strncpy(f->engine, engine, sizeof(f->engine) - 1);
-    f->caps = engine_lookup(engine);
-    return 0;
-}
+## Engine negotiation (downstream consumer)
 
-// Text transformation (called during tree parsing)
-static void transform_text(facade_face_conn_t *f, char *text, size_t len) {
-    if (!f->caps || !f->caps->has_mnemonics) return;
-    if (!f->caps->mnemonic_char) return;
+Once YEAR + bitmap are tracked, engine-specific transformations become
+possible: the broker knows a face is gtk3-era-2025 with mnemonics support,
+so it can transform `{X}` → `_X` before emitting text properties. This is a
+*consumer* of the capability map, not the registration itself.
 
-    // Find {X} pattern, replace with mnemonic_char + X
-    char *p = text;
-    while ((p = strstr(p, "{")) != NULL) {
-        if (p[1] && p[2] == '}') {
-            char mnemonic = p[1];
-            *p = f->caps->mnemonic_char[0];
-            p[1] = mnemonic;
-            memmove(p + 2, p + 3, strlen(p + 3) + 1);
-        }
-        p++;
-    }
-}
-```
+Engine table sketch (for when policy is decided):
 
-### Face changes
+| Engine | Mnemonic char | Placeholder | Notes |
+|--------|--------------|-------------|-------|
+| gtk3/gtk4 | `_` | yes | `gtk_button_new_with_mnemonic()` |
+| qt/wx | `&` | yes | `QPushButton("&Send")` |
+| FLTK | none | no | Strip mnemonics entirely |
 
-**veneer (GTK3):**
-```c
-// In on_prop callback, text is already transformed
-static void on_prop(...) {
-    if (pkey == PROP_TEXT && type == TAG_STRING) {
-        // Text already has _X format from face library
-        if (GTK_IS_BUTTON(w->gtk))
-            gtk_button_set_label(GTK_BUTTON(w->gtk), str);
-    }
-}
-```
+Blueprint syntax: `{X}` = mnemonic character. Face library transforms based
+on the registered engine + year. Faces receive pre-processed text and call
+toolkit APIs directly — no per-face transformation logic needed.
 
-No changes needed in face — the face library transforms text before
-the face sees it. Face calls normal widget creation APIs.
+This is future work. The foundation (registration + storage) must exist first.
 
-### Files touched
+## Relationship to style dialects
 
-| File | Change |
-|------|--------|
-| `facade/src/face/face.h` | Add `facade_face_set_engine()`, `facade_face_engine()`, `facade_face_has_capability()` |
-| `facade/src/face/face.c` | Implement engine registration, capability table, text transformation |
-| `facade/src/face/face_internal.h` | Add `engine[]` and `caps` fields to struct |
-| `facade/src/face/face_tree.c` | Call `transform_text()` during tree parsing |
-| `faces/veneer/main.c` | Add `facade_face_set_engine(face, "gtk3")` after connect |
-| `faces/flint/main.c` | Add `facade_face_set_engine(face, "FLTK")` after connect |
+Style dialects already negotiate at FACE_HELLO time (up to 4 dialect bytes,
+broker filters stylesheets by them). Capabilities follow the same pattern but
+at a different lifecycle point:
 
-## Future capabilities
+| | Style dialects | Capabilities |
+|--|--|--|
+| When | Per-HELLO (every connection) | Registration (once per binary) |
+| What | "I can render CSS/QSS/facade-kv" | "I support these opcodes, built for this year" |
+| Stored | Not persisted (transient) | DB BLOBs (persistent) |
+| Consumer | Stylesheet resolution | Future: tree filtering / fallback |
 
-The engine table can be extended for other toolkit differences:
-
-| Capability | Description |
-|------------|-------------|
-| `mnemonic_char` | Character prefix for keyboard accelerators |
-| `has_placeholder` | Supports placeholder text on Entry/ComboBox |
-| `has_mnemonics` | Supports keyboard accelerators |
-| `popup_sizing` | Can set dropdown/popup height |
-| `has_tooltips` | Supports hover tooltips |
-| `has_accelerators` | Supports global keyboard shortcuts |
-| `text_encoding` | UTF-8, ASCII, etc. |
-
-## Migration
-
-1. Add engine registration API to face library
-2. Add `facade_face_set_engine()` call to veneer, flint, waxeye
-3. Add text transformation in face_tree.c
-4. Update blueprint syntax to use `{X}` for mnemonics
-5. No face changes needed — transformations are transparent
-
-## Alternative: Face-side processing
-
-If the face library approach is too complex, faces can parse `{X}`
-themselves. Each face implements its own mnemonic extraction:
-
-```c
-// Face helper (duplicated in each face)
-char extract_mnemonic(const char *text, char *out) {
-    const char *p = strchr(text, '{');
-    if (p && p[1] && p[2] == '}') {
-        *out = p[1];
-        return 1;
-    }
-    *out = 0;
-    return 0;
-}
-```
-
-This duplicates logic across faces but requires no API changes.
-The capability approach is cleaner for the long term.
+Capabilities are more stable than dialects — a face binary doesn't change its
+widget support between connections. Hence registration-time, not per-HELLO.
