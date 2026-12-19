@@ -52,6 +52,30 @@ currently Facade is a working protocol with:
 - Facades for GTK, FLTK and HTML
 - A showcase that hot-swaps renderers mid-countdown
 
+### The problem with GUI Frameworks, from an App Devs perspective
+
+Your code base is deeply connected to the GUI Framework you choose,
+so you need to choose a GUI Framework that is multi-platform
+and will still be updated into the Future.
+
+Using Facade allows your App to display on any and all Facade Faces...
+desktop GUI, HTML, terminal TUI, Windows, Linux, BSD, Apple, Android, iOS,
+and any new ones, into the far future.  The same way you can still display
+HTML written in 1994 on any browser anywhere, forever.
+
+### The problem with GUI Frameworks, from a GUI Devs perspective
+
+Planning a GUI Framwork is fun, but building it is a Big task,
+and getting App Devs to choose your Framework is a bigger task.
+
+Realistically. very few App Devs are going to bet on your new,
+unproven and unpopular experiment.
+
+With LLM help, creating a Facade Face is an afternoons work.
+And then anyone using Facade can use your Face to display their apps.
+And now you can compete with all the other GUI Framworks on an even playing field.
+
+
 ## WHAT'S NEXT
 
 Because Facade is a Protocol...
