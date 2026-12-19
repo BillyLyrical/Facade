@@ -104,19 +104,60 @@ possible: the broker knows a face is gtk3-era-2025 with mnemonics support,
 so it can transform `{X}` → `_X` before emitting text properties. This is a
 *consumer* of the capability map, not the registration itself.
 
-Engine table sketch (for when policy is decided):
+## Optional complex capabilities (beyond year + bitmap)
 
-| Engine | Mnemonic char | Placeholder | Notes |
-|--------|--------------|-------------|-------|
-| gtk3/gtk4 | `_` | yes | `gtk_button_new_with_mnemonic()` |
-| qt/wx | `&` | yes | `QPushButton("&Send")` |
-| FLTK | none | no | Strip mnemonics entirely |
+The registration payload also carries optional structured declarations —
+things more complex than a flat opcode list that the broker needs to know
+to emit correct trees. These are opt-in: a face that doesn't send them gets
+default behavior (no transformation, no special handling).
 
-Blueprint syntax: `{X}` = mnemonic character. Face library transforms based
-on the registered engine + year. Faces receive pre-processed text and call
-toolkit APIs directly — no per-face transformation logic needed.
+### Button hot keys / mnemonics
 
-This is future work. The foundation (registration + storage) must exist first.
+The `{X}` blueprint syntax declares a mnemonic character on a button label.
+How that renders depends on the toolkit:
+
+| Engine | Mnemonic char | Mechanism |
+|--------|--------------|-----------|
+| gtk3/gtk4 | `_` | `gtk_button_new_with_mnemonic()` |
+| qt/wx | `&` | `QPushButton("&Send")` |
+| FLTK | none | Strip mnemonics entirely |
+
+The face declares its mnemonic support at registration:
+
+```c
+/* Optional: declare mnemonic capability */
+typedef struct {
+    char     mnemonic_char;   /* '_' for gtk, '&' for qt/wx, 0 = none */
+    uint8_t  label_buddy;     /* 1 = Label→Entry focus pattern works */
+} facade_mnemonic_caps_t;
+
+int facade_face_set_mnemonics(facade_face_conn_t *f,
+                              const facade_mnemonic_caps_t *caps);
+```
+
+Broker stores this alongside the bitmap. At tree-emit time, if the face
+declares mnemonics, broker transforms `{X}` → `<char>X` in text properties
+before sending NEW_SURFACE. If the face declares none, broker strips `{X}`
+to plain text. The face never sees blueprint syntax — it receives toolkit-native
+strings and calls its API directly.
+
+### Other optional declarations (future examples)
+
+| Capability | What face declares | Why broker needs it |
+|------------|-------------------|---------------------|
+| Mnemonics/hot keys | char + buddy support | Text transformation at emit time |
+| Placeholder text | yes/no | Strip or keep placeholder props |
+| Popup sizing | max dropdown height | Clamp/compute size hints |
+| Tooltips | yes/no | Skip tooltip props if unsupported |
+| Accelerators | global shortcut support | Emit or suppress accel bindings |
+
+Each is optional. The registration payload is extensible: fixed core (year +
+bitmaps) followed by optional TLV sections. A face sends only what it supports;
+the broker applies defaults for anything absent.
+
+This is future work. The foundation (registration + storage of year + bitmap)
+must exist first. Optional declarations layer on top once the wire format and
+DB schema are proven.
 
 ## Relationship to style dialects
 
