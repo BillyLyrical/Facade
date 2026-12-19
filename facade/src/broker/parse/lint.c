@@ -176,9 +176,12 @@ FacadeErrorList facade_lint(const FacadeTree *tree, const char *source) {
 	if (source) {
 		int line_num = 1;
 		int col = 0;
+		int in_string = 0;   /* inside "..." — '=' there is data, not syntax */
 		for (const char *p = source; *p; p++) {
 			col++;
 			if (*p == '\n') { line_num++; col = 0; continue; }
+			if (*p == '"') { in_string = !in_string; continue; }
+			if (in_string) continue;
 			if (*p == '=' && *(p+1) != '=' && *(p-1) != '!' && *(p-1) != '<' && *(p-1) != '>') {
 				/* Skip if inside a Var[...] default("x=y") — those are legitimate */
 				/* Simple heuristic: look back for "default(" or "Var[" */

@@ -74,6 +74,16 @@ case "${1:-all}" in
 		build_and_run "ctl" test/ctl
 		build_and_run "contracts" test/contracts
 		build_and_run "c" test/c
+		# lint: dedicated binary in facaded_parse dir (build_and_run picks first test_* only)
+		printf "%-20s " "lint"
+		if ! timeout 60 make -C test/facaded_parse test_lint >/dev/null 2>&1; then
+			echo "FAIL (build)"
+			FAIL=$((FAIL + 1))
+		else
+			OUTPUT=$(cd test/facaded_parse && ./test_lint 2>&1)
+			if [ $? -eq 0 ]; then echo "PASS"; PASS=$((PASS + 1))
+			else echo "FAIL"; echo "$OUTPUT" | tail -5; FAIL=$((FAIL + 1)); fi
+		fi
 		# python and go need specific runners
 		printf "%-20s " "python"
 		if ! command -v python3 >/dev/null 2>&1; then
@@ -138,6 +148,17 @@ case "${1:-all}" in
 	contracts)
 		build_and_run "contracts" test/contracts
 		;;
+	lint)
+		printf "%-20s " "lint"
+		if ! timeout 60 make -C test/facaded_parse test_lint >/dev/null 2>&1; then
+			echo "FAIL (build)"
+			FAIL=$((FAIL + 1))
+		else
+			OUTPUT=$(cd test/facaded_parse && ./test_lint 2>&1)
+			if [ $? -eq 0 ]; then echo "PASS"; PASS=$((PASS + 1))
+			else echo "FAIL"; echo "$OUTPUT" | tail -5; FAIL=$((FAIL + 1)); fi
+		fi
+		;;
 	c)
 		build_and_run "c" test/c
 		;;
@@ -172,7 +193,7 @@ case "${1:-all}" in
 		fi
 		;;
 	*)
-		echo "usage: test.sh [all|parse|i18n|store|blueprint|cache|config|golden|lifecycle|ctl|contracts|c|python|go]"
+		echo "usage: test.sh [all|parse|i18n|store|blueprint|cache|config|golden|lifecycle|ctl|contracts|lint|c|python|go]"
 		exit 1
 		;;
 esac

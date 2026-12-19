@@ -9,7 +9,7 @@ PARSE_OBJS = $(PARSE_DIR)/parser.o $(PARSE_DIR)/validate.o $(PARSE_DIR)/emitter.
 include ../../config.mk
 .PHONY: all clean test
 
-TESTS = test_parse_basic test_parse_errors test_parse_binding test_parse_emit test_parse_translate test_macro test_macro_parse
+TESTS = test_parse_basic test_parse_errors test_parse_binding test_parse_emit test_parse_translate test_macro test_macro_parse test_lint
 
 all: $(TESTS)
 
@@ -32,6 +32,9 @@ test_macro: test_macro.o $(PARSE_DIR)/parser.o $(PARSE_DIR)/lookups.o $(MACRO_OB
 	$(CC) $(CFLAGS) -o $@ $^
 
 test_macro_parse: test_macro_parse.o $(PARSE_DIR)/parser.o $(PARSE_DIR)/lookups.o $(MACRO_OBJS) $(LOG_OBJ)
+	$(CC) $(CFLAGS) -o $@ $^
+
+test_lint: test_lint.o $(PARSE_DIR)/parser.o $(PARSE_DIR)/validate.o $(PARSE_DIR)/lint.o $(PARSE_DIR)/lookups.o $(MACRO_OBJS) $(LOG_OBJ)
 	$(CC) $(CFLAGS) -o $@ $^
 
 %.o: %.c $(PARSE_DIR)/parser.h

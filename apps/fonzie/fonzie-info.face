@@ -4,27 +4,27 @@ App[ Window[ title("Font Info") width(350) height(400) Box[ orientation("vertica
   Separator[]
 
   Box[ orientation("horizontal") margin(4)
-    Label[ text("Family:") width(80) ]
-    Label[ text(Var[ bind("info_family") default("--") ]) expandable(true) ]
+    Label[ text("Family:") ]
+    Label[ text(Var[ bind("info_family") default("--") ]) ]
   ]
   Box[ orientation("horizontal") margin(4)
-    Label[ text("Style:") width(80) ]
-    Label[ text(Var[ bind("info_style") default("--") ]) expandable(true) ]
+    Label[ text("Style:") ]
+    Label[ text(Var[ bind("info_style") default("--") ]) ]
   ]
   Box[ orientation("horizontal") margin(4)
-    Label[ text("Type:") width(80) ]
-    Label[ text(Var[ bind("info_type") default("--") ]) expandable(true) ]
+    Label[ text("Type:") ]
+    Label[ text(Var[ bind("info_type") default("--") ]) ]
   ]
   Box[ orientation("horizontal") margin(4)
-    Label[ text("Path:") width(80) ]
-    Label[ text(Var[ bind("info_path") default("--") ]) expandable(true) ]
+    Label[ text("Path:") ]
+    Label[ text(Var[ bind("info_path") default("--") ]) ]
   ]
 
   Separator[]
 
   Label[ text("Preview") bold(true) ]
   Label[ text(Var[ bind("info_preview_name") default("") ]) ]
-  Image[ uri("") Var[ bind("info_preview_img") ] ]
+  Image[ uri("") alt_text("font preview") Var[ bind("info_preview_img") ] ]
 
   Separator[]
 
