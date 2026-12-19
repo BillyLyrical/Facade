@@ -1,7 +1,9 @@
 # Texturize — Texture Rendering Engine
 
-> Status: Proposal
-> Date: 2026-07-12
+> Status: Proposal (post-demo; committee territory)
+> Date: 2026-07-12, updated 2026-07-19
+> Related: `style_storage.md` (three-layer composition: semantic styles →
+> kv role bundles → texturize materials)
 
 ## What it is
 
@@ -10,9 +12,14 @@ facaded sends colour, gradient, and filter definitions. The face
 renders bitmaps locally. A texture is just an image to blit onto a
 surface.
 
+**One source of truth:** recipe semantics are fixed by this library, so
+"corroded brass" means the same computation on every face. Raw material
+files may still differ per person (stock 64×64 tiles vs high-grade
+2000×2000 scans) — that's input variation, not semantic variation.
+
 ```
 facaded (broker)
-  Sends theme data via MSG_CONFIG (type 35)
+  Sends theme data via CMD_CONFIG (0x60) as facade-kv text
         │
         ▼
 libfacade-face.so
@@ -23,9 +30,15 @@ libfacade-texture.so  ← this library
   Renders named bitmaps, caches them
         │
         ▼
-Face (flint, veneer, waxeye, etc.)
+Face (veneer, flint, dandy, etc.)
   Blits bitmaps via: draw_texture(x, y, texture_id)
 ```
+
+**Scope note (2026-07-19):** materials yes — backgrounds, panels,
+decorative surfaces. Complex widget drawing/skinning rules (whole-widget
+bitmap skins like `texture button = ...`) are OUT of this discussion;
+they drift toward Law B territory (a skinned button loses native focus
+rings, a11y, keyboard nav). Ideas for that exist but are parked.
 
 ## Why render on the face side
 
@@ -244,9 +257,9 @@ assets/
 ## How textures get into the GUI
 
 Textures are called from stylesheets. The existing stylesheet system
-sends font and theme data via MSG_CONFIG. Textures would be additional
-keys in the stylesheet — or a new stylesheet section, or a separate
-stylesheet format. This is an ongoing design question.
+sends font and theme data via CMD_CONFIG (0x60). Texture recipes ride
+as facade-kv sections — kv is the carrier (see `style_storage.md`'s
+three-layer composition); no new wire format, no new message type.
 
 What's clear:
 - Textures are stylesheet-driven, not Blueprint-driven
@@ -255,14 +268,13 @@ What's clear:
 - Textures are optional — face renders normally without them
 
 What's open:
-- Do textures go in the existing facade-kv stylesheet, or a new format?
 - Can apps override texture recipes per-blueprint (like Translate blocks)?
 - Is there a separate `.texture` file, or everything in `[face]` config?
 - How does the texture explorer (groucho tab) browse and edit textures?
 
 ## Integration with facade architecture
 
-- Theme data arrives via MSG_CONFIG (type 35) as facade-kv text
+- Theme data arrives via CMD_CONFIG (0x60) as facade-kv text
 - Same format as existing stylesheet — no new wire format, no new message
 - Texture parser reads colour/texture/primitive/filter definitions
 - Font Types (from font_type.md) feed into texture font rendering
