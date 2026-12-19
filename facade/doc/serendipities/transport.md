@@ -119,7 +119,7 @@ uses whatever the transport gives it.
 
 ## Uniform message format across all transports
 
-The same 5-byte header `[type][surface_id]` goes over UDS, QUIC,
+The same 4-byte header `[cmd][session][surface]` goes over UDS, QUIC,
 SSH, WebSocket, Bluetooth, VSOCK. The message format never changes.
 
 This means:

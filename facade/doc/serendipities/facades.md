@@ -15,7 +15,7 @@ rendering.
 ```
 App → facaded → veneer (GTK3)     same blueprint
 App → facaded → flint (FLTK)    different rendering
-App → facaded → waxeye (terminal) different rendering
+App → facaded → dandy (browser) different rendering
 ```
 
 The app doesn't know which face it's talking to. The face
@@ -54,11 +54,12 @@ face receives structured callbacks, not raw bytes.
 
 ```c
 // Face code — no wire protocol knowledge
-void on_widget(uint16_t sid, int32_t type, uint32_t node,
-               uint8_t nchildren, const uint32_t *children, void *ud) {
-    // type is WIDGET_LABEL, not a raw byte
-    // node is an index, not a wire offset
-    // children is an array, not a length-prefixed blob
+void on_widget(uint16_t session_id, uint16_t surface_id, int32_t widget_type,
+               uint32_t node_id, uint8_t child_count,
+               const uint32_t *child_ids, void *ud) {
+    // widget_type is WIDGET_LABEL, not a raw byte
+    // node_id is an index, not a wire offset
+    // child_ids is an array, not a length-prefixed blob
 }
 ```
 
@@ -77,9 +78,8 @@ The same blueprint renders differently on every platform:
 Blueprint: Box[ orientation("vertical") Label[ text("Hello") ] Button[ text("OK") ] ]
 
 GTK3:      GtkBox (vertical) + GtkLabel + GtkButton
-Clay:      Clay box + text element + button element
-Terminal:  ANSI box + text + button outline
-Web:       <div> + <span> + <button>
+FLTK:      Fl_Box + Fl_Label + Fl_Button
+Browser:   <div> + <span> + <button>
 ```
 
 The blueprint says what. The face says how. The how depends on the
@@ -109,12 +109,13 @@ The server doesn't need to know.
 ## Faces crash independently
 
 If a face crashes, the app keeps running. facaded detects the
-disconnect, spawns a new face, sends MSG_RECONNECT. The app's
-var cache replays. The user sees a brief flicker.
+disconnect, spawns a new face, sends OK_SURFACE with the new
+face URI and reason FACE_RESTARTED. The app's var cache replays.
+The user sees a brief flicker.
 
 ```
 App running → face crashes → facaded spawns new face
-  → MSG_RECONNECT → var cache replay → UI restored
+  → OK_SURFACE(uri, FACE_RESTARTED) → var cache replay → UI restored
   → app never stopped, never knew
 ```
 

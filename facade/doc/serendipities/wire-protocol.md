@@ -1,32 +1,39 @@
 # Wire Protocol Serendipities
 
-The wire protocol is 16 bytes of header and an opaque payload.
+The wire protocol is a 4-byte header and an opaque payload.
 
 ```
-[type:u8][session:i32][surface:i16][sub:u8][flags:u8][seq:i32][corr_id:i16]
+[cmd:u8][session:u16][surface:u8]
 ```
 
-16 bytes. Every field is there for a reason. This design gives us
+4 bytes. Every field is there for a reason. This design gives us
 things we didn't design for.
 
 ## The header is fixed-size
 
-No variable-length fields in the header. Always exactly 16 bytes.
+No variable-length fields in the header. Always exactly 4 bytes.
 The parser always knows where the payload starts.
 
 ```
-byte  0:      type      (command family)
-byte  1-4:    session   (signed, +routable, -local-only)
-byte  5-6:    surface   (signed, +forward, -backward)
-byte  7:      sub       (sub-command, 256 per family)
-byte  8:      flags     (per-message boolean options)
-byte  9-12:   seq       (signed, per-source counter)
-byte  13-14:  corr_id   (signed, ties request to response)
-byte  15:     (padding to 16)
+byte  0:     cmd      (flat command byte — one unique value per command)
+byte  1-2:   session  (u16 LE, facaded session id; 0 = redundant on app socket)
+byte  3:     surface  (u8, window index local to the session, 1..255)
 ```
 
+Commands are flat: each gets a unique byte value (CMD_COUNT jump
+table), no family/sub split. Surface is session-local — there is
+no global surface id; a window is named by the pair (session,
+surface). Strings in payloads are `[uint16 len][char[] data]`,
+integers little-endian.
+
+A 16-byte expanded header (`[cmd:i8][session:i32][surface:i16]
+[flags:u8][seq:i32][corr_id:i16]`) is stubbed for future use, keyed
+off a negative cmd byte. The sections below that describe signed
+routing, flags, seq and corr_id document that expanded design —
+they are not on the wire today.
+
 No "read the header length, then read the header, then read the
-payload." Just: read 16 bytes, then read the rest.
+payload." Just: read 4 bytes, then read the rest.
 
 ## Signed IDs give routing semantics for free
 

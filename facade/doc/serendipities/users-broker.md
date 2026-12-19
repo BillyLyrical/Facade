@@ -1,7 +1,7 @@
 # User/Broker Control Serendipities
 
-> Extracted from `apps/groucho/plan.md`, `facade/src/facaded/admin/plan.md`,
-> `facade/src/facaded/store/plan.md`, `doc/ai_i18n.md`
+> Extracted from `apps/groucho/plan.md`, `facade/src/broker/admin/plan.md`,
+> `facade/src/broker/store/plan.md`, `doc/ai_i18n.md`
 
 The admin interface is the wire protocol. groucho is just one admin app.
 Third parties can write their own. The broker doesn't care who's talking —
@@ -14,15 +14,15 @@ admin library. The admin API IS the wire protocol — CMD_* and STATE_*
 message types on the BIND socket.
 
 ```
-Admin app → MSG_CMD_ADD_BLUEPRINT(logic, name, path) → facaded
-facaded → MSG_CMD_ACK(ok=1, "ok") → Admin app
+Admin app → CMD_ADD_BLUEPRINT(logic, name, path) → facaded
+facaded → CMD_STATE_ACK(ok=1, "ok") → Admin app
 
-Admin app → MSG_STATE_FACES() → facaded
-facaded → MSG_STATE_FACES(count, [{id, path, name, is_default}...]) → Admin app
+Admin app → CMD_STATE_FACES() → facaded
+facaded → CMD_STATE_FACES(count, [{id, path, name, is_default}...]) → Admin app
 ```
 
 Same socket. Same wire format. Same message framing. The only difference
-is the message type range (50-64 for CMD_*, 70-78 for STATE_*).
+is the command range (0x44–0x58 for admin CMD_*, 0x61–0x6B for STATE_*).
 
 This means:
 - **Any app can be an admin** — connect as `is_admin=1`, send CMD_*
@@ -51,7 +51,7 @@ CMD_ADD_BLUEPRINT. ComboBox selection → STATE_FACES. That's it.
 This means:
 - **groucho can be replaced** — write your own admin app, same API
 - **groucho can be extended** — add tabs, add commands, add widgets
-- **groucho renders on any face** — veneer, flint, waxeye, whatever
+- **groucho renders on any face** — veneer, flint, dandy, whatever
 - **groucho is just 500 lines** — thin signal↔command bridge
 
 ## Third-party admin apps are expected
@@ -64,10 +64,13 @@ Third parties are expected to build:
 |-----------|---------|
 | groucho | General-purpose admin UI (tabs, combo boxes, buttons) |
 | fonzie | Font management (browse, preview, assign font types) |
-| polyglot | i18n management (import, export, translate, manage languages) |
+| visage | User-facing admin surface |
 | CLI tool | Scripted admin (command-line, CI/CD, automation) |
 | Web dashboard | Browser-based admin (via WebSocket face) |
 | Mobile admin | Phone-based admin (via QUIC) |
+
+(polyglot is i18n management too — but as a CLI that opens the DB
+directly, bypassing facaded entirely. It's the exception, not the pattern.)
 
 Each admin app is a facade app with its own blueprint, its own face,
 its own UI. The broker doesn't care. It just checks `is_admin` and
@@ -77,7 +80,7 @@ dispatches.
 
 ```ini
 [prefs]
-admin = groucho, fonzie, polyglot
+admin = groucho, fonzie, visage
 ```
 
 The admin allowlist is ONLY in `.facade/config`. Never in the DB. This
@@ -98,10 +101,10 @@ This means:
 Every write command gets a response:
 
 ```
-Admin → MSG_CMD_ADD_BLUEPRINT(...)
-facaded → MSG_CMD_ACK(ok=1, "ok")
+Admin → CMD_ADD_BLUEPRINT(...)
+facaded → CMD_STATE_ACK(ok=1, "ok")
   or
-facaded → MSG_CMD_ACK(ok=0, "failed to add blueprint")
+facaded → CMD_STATE_ACK(ok=0, "failed to add blueprint")
 ```
 
 The ACK tells the admin app if the command succeeded. No silent failures.
@@ -119,8 +122,8 @@ Every STATE_* response delivers a list. The admin app renders these as
 combo boxes:
 
 ```
-STATE_FACES response → ["veneer", "flint", "waxeye"]
-  → groucho sends var("fac_select", "veneer,flint,waxeye")
+STATE_FACES response → ["veneer", "flint", "dandy"]
+  → groucho sends var("fac_select", "veneer,flint,dandy")
   → face renders ComboBox with those options
 ```
 
@@ -132,7 +135,7 @@ This means:
 - **No custom widget protocol** — standard ComboBox widget
 - **Dynamic lists** — query DB, update ComboBox, no blueprint change
 - **Selection feedback** — face sends signal when user selects
-- **Works with any face** — veneer, flint, waxeye all have ComboBox
+- **Works with any face** — veneer, flint, dandy all have ComboBox
 
 ## The admin app doesn't know about the DB
 
@@ -274,7 +277,7 @@ forwards signals.
 
 This means:
 - **Admin UI is just a UI** — same widgets, same properties, same rendering
-- **Any face works** — veneer for GTK, flint for FLTK, waxeye for terminal
+- **Any face works** — veneer for GTK, flint for FLTK, dandy for browser
 - **No admin-specific rendering** — no special colors, no special widgets
 - **The user sees a normal app** — not a system tool, not a config file editor
 

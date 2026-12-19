@@ -1,6 +1,6 @@
 # Users' Home Serendipities (~/.facade)
 
-> Extracted from `doc/install.md`, `src/config/plan.md`, `src/facaded/store/plan.md`
+> Extracted from `doc/install.md`, `src/admin/config/plan.md`, `src/broker/store/plan.md`
 
 Everything lives under `~/.facade/`. One directory. One user. No root.
 No `/etc`. No `/var`. No system services. Just a directory with files.
@@ -9,7 +9,9 @@ No `/etc`. No `/var`. No system services. Just a directory with files.
 ~/.facade/
 ├── config                  # INI config
 ├── facaded.pid             # PID file (facaderade script)
+├── certs/                  # QUIC TLS material
 ├── db/facade.db            # SQLite database
+├── include/                # installed SDK headers
 ├── lib/                    # shared libraries
 ├── log/                    # log files
 ├── sock/                   # IPC sockets
@@ -49,7 +51,7 @@ Blueprints: `{home}/apps/`
 One environment variable. One root. Every path is relative to it.
 
 This means:
-- **Dev mode** — `export FACADE_HOME=tests/tmp/.face`
+- **Dev mode** — `export FACADE_HOME=test/tmp/.facade`
 - **Testing** — each test gets its own isolated home
 - **Multi-instance** — two terminals, two home dirs, two facadeds
 - **Containers** — mount the home directory, everything works
@@ -101,9 +103,9 @@ This means:
 Each app gets its own directory: `~/.facade/apps/{name}={hash}/`
 
 ```
-~/.facade/apps/groucho=4d77c/blueprints/admin=v0.1.face
-~/.facade/apps/groucho=4d77c/blueprints/main=v2.0.face
-~/.facade/apps/counter=dead1/blueprints/counter=v1.0.face
+~/.facade/apps/groucho=4f8bc8c4/blueprints/groucho-0.2.4.face
+~/.facade/apps/countdown=00d7c7ca/blueprints/countdown2.face
+~/.facade/apps/facade-acme=38cbdc45/blueprints/...
 ```
 
 The identity is computed from the executable path: `name=sha256(exe_path)[0:4] as 8 hex`.
@@ -121,7 +123,7 @@ Blueprints live on disk. The database points to them. The filesystem
 IS the cache — no separate cache layer.
 
 ```
-DB says: "groucho=admin, file=/home/user/.facade/apps/groucho=4d77c/blueprints/admin=v0.1.face"
+DB says: "groucho=admin, file=/home/user/.facade/apps/groucho=4f8bc8c4/blueprints/groucho-0.2.4.face"
 Filesystem: the file exists at that path
 ```
 
@@ -132,7 +134,7 @@ Cache invalidation:
 
 This means:
 - **No cache coherence problem** — the file IS the cache
-- **Human-readable** — `cat ~/.facade/apps/groucho=4d77c/blueprints/admin=v0.1.face`
+- **Human-readable** — `cat ~/.facade/apps/groucho=4f8bc8c4/blueprints/groucho-0.2.4.face`
 - **Editable** — user edits the file, facaded picks up changes
 - **Versionable** — blueprints live in Git alongside the app
 
@@ -182,7 +184,7 @@ This means:
 Every test gets its own isolated home:
 
 ```bash
-export FACADE_HOME=/home/clam/dev/Facade/tests/tmp/.face
+export FACADE_HOME=$REPO/test/tmp/.facade
 ```
 
 The test creates its own config, database, blueprints. No interference
@@ -253,14 +255,14 @@ facaded &  # that's it
 systemd user services are optional (for boot-time startup). The
 binary works without systemd.
 
-For development without systemd, `~/.facaderade` provides pid-file
-management:
+For development without systemd, `facaderade` (installed to `~/bin/`)
+provides pid-file management:
 
 ```bash
-~/.facade/facaderade start     # start facaded, write pid file
-~/.facade/facaderade stop      # SIGTERM → wait → SIGKILL
-~/.facade/facaderade restart   # stop + start
-~/.facade/facaderade status    # check if running
+facaderade start      # start facaded, write pid file
+facaderade stop       # SIGTERM → wait → SIGKILL
+facaderade restart    # stop + start
+facaderade status     # check if running
 ```
 
 PID file at `~/.facade/facaded.pid`. Logs append to `~/.facade/log/`.

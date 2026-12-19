@@ -5,8 +5,8 @@ Signals are events with string names, pushed from face to app.
 Two directions, two concerns, one protocol.
 
 ```
-App → face:  MSG_FACE_VAR(name, type, value)     state push
-Face → app:  MSG_FACE_SIGNAL(name, type, value)  event push
+App → face:  CMD_FACE_VAR(name, type, value)     state push
+Face → app:  CMD_FACE_SIGNAL(name, type, value)  event push
 ```
 
 No request/response. No polling. No shared state. The app pushes
@@ -72,9 +72,9 @@ The cache gives us things for free:
 
 | Event | What happens | Why it works |
 |-------|-------------|-------------|
-| Hot reload | MSG_RECONNECT → replay cache | New face gets current state |
+| Hot reload | OK_SURFACE(new_uri, reason) → replay cache | New face gets current state |
 | Crash recovery | Face dies → respawn → replay cache | New face gets current state |
-| Device migration | MSG_RECONNECT with QUIC URI → replay cache | New device gets current state |
+| Device migration | OK_SURFACE with QUIC URI → replay cache | New device gets current state |
 | Offline reconnect | Reconnect → replay cache | User sees last-known state |
 
 The cache is continuous — updated on every send. It's always current.
@@ -170,7 +170,7 @@ the current state. The var cache provides it.
 ```
 1. User disconnects from phone
 2. User connects from laptop
-3. MSG_RECONNECT sent to app's bind library
+3. OK_SURFACE(new_uri) sent to app's bind library
 4. Bind lib disconnects old face, connects to new face
 5. Bind lib replays var cache to new face
 6. New face renders with current state
@@ -182,14 +182,14 @@ The user picks up where they left off.
 ## The var cache enables crash recovery
 
 When a face crashes, facaded spawns a new one and sends
-MSG_RECONNECT. The bind lib replays the cache. The new face
-gets the current state.
+OK_SURFACE(new_uri, FACE_RESTARTED). The bind lib replays the
+cache. The new face gets the current state.
 
 ```
 1. Face crashes
 2. Facaded detects disconnect
 3. Facaded spawns new face
-4. MSG_RECONNECT sent to app
+4. OK_SURFACE(new_uri, FACE_RESTARTED) sent to app
 5. Bind lib replays var cache
 6. New face renders with current state
 ```
