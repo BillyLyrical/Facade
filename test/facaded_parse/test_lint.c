@@ -83,13 +83,27 @@ static void test_l1_deep_nesting(void) {
 static void test_l2_many_children(void) {
     log_debug("test_l2_many_children...");
     /* 17 Label children → many-children warning */
-    const char *src = "App[\n  Window[\n    Box[\n";
     char buf[512];
-    int off = snprintf(buf, sizeof(buf), "%s", src);
-    for (int i = 0; i < 17; i++)
-        off += snprintf(buf + off, sizeof(buf) - off, "      Label[ text(\"%d\") ]\n", i);
-    snprintf(buf + off, sizeof(buf) - off, "    ]\n  ]\n]");
-    ASSERT(lint_has(buf, "many children"), "L2 fires on >16 children");
+    const size_t cap = sizeof(buf);
+    size_t off = 0;
+    int n = snprintf(buf + off, cap - off, "App[\n  Window[\n    Box[\n");
+    int ok = (n >= 0 && (size_t)n < cap - off);
+    if (ok) off += (size_t)n;
+    for (int i = 0; ok && i < 17; i++) {
+        n = snprintf(buf + off, cap - off, "      Label[ text(\"%d\") ]\n", i);
+        if (n < 0 || (size_t)n >= cap - off) {
+            ok = 0;
+            break;
+        }
+        off += (size_t)n;
+    }
+    if (ok) {
+        n = snprintf(buf + off, cap - off, "    ]\n  ]\n]");
+        if (n < 0 || (size_t)n >= cap - off)
+            ok = 0;
+    }
+    ASSERT(ok, "L2 blueprint fits in buffer");
+    ASSERT(ok && lint_has(buf, "many children"), "L2 fires on >16 children");
 }
 
 static void test_l3_interactive_no_tooltip(void) {

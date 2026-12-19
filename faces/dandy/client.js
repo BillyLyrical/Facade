@@ -537,13 +537,43 @@
     };
 
     function create_widget(type, props) {
-        /* CodeQL js/unvalidated-dynamic-method-call: `type` is wire data.
-           hasOwnProperty is not enough — the lookup must also be a function
-           before we call it. Fallback stays the generic "mw-" + type div. */
-        if (Object.prototype.hasOwnProperty.call(creators, type)) {
-            var fn = creators[type];
-            if (typeof fn === "function")
-                return fn(props || {});
+        var p = props || {};
+        /* CodeQL js/unvalidated-dynamic-method-call: wire `type` is untrusted.
+           Explicit switch dispatches to static creators without dynamic lookup. */
+        switch (type) {
+            case "Window": return creators.Window(p);
+            case "App": return creators.App(p);
+            case "Box": return creators.Box(p);
+            case "Label": return creators.Label(p);
+            case "Button": return creators.Button(p);
+            case "Entry": return creators.Entry(p);
+            case "Separator": return creators.Separator(p);
+            case "Checkbox": return creators.Checkbox(p);
+            case "Slider": return creators.Slider(p);
+            case "Stepper": return creators.Stepper(p);
+            case "Link": return creators.Link(p);
+            case "Image": return creators.Image(p);
+            case "TextArea": return creators.TextArea(p);
+            case "ComboBox": return creators.ComboBox(p);
+            case "ProgressBar": return creators.ProgressBar(p);
+            case "ScrolledViewport": return creators.ScrolledViewport(p);
+            case "Notebook": return creators.Notebook(p);
+            case "Grid": return creators.Grid(p);
+            case "Radio": return creators.Radio(p);
+            case "HSpacer": return creators.HSpacer(p);
+            case "VSpacer": return creators.VSpacer(p);
+            case "MenuBar": return creators.MenuBar(p);
+            case "Menu": return creators.Menu(p);
+            case "MenuItem": return creators.MenuItem(p);
+            case "Toolbar": return creators.Toolbar(p);
+            case "ToolItem": return creators.ToolItem(p);
+            case "StatusBar": return creators.StatusBar(p);
+            case "FilePicker": return creators.FilePicker(p);
+            case "Dialog": return creators.Dialog(p);
+            case "Emoji": return creators.Emoji(p);
+            case "Title": return creators.Title(p);
+            case "Expander": return creators.Expander(p);
+            case "Markdown": return creators.Markdown(p);
         }
         var el = document.createElement("div");
         el.className = "mw-" + type;
