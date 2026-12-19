@@ -174,3 +174,34 @@ at a different lifecycle point:
 
 Capabilities are more stable than dialects — a face binary doesn't change its
 widget support between connections. Hence registration-time, not per-HELLO.
+
+## Reflection / capability request (pondered)
+
+Registration is push: the face tells the broker once at startup. But there's
+a complementary pull pattern worth pondering — a **capability request** command
+that asks a *running* face "what can you actually do right now?"
+
+```
+CMD_CAPS_REQUEST  →  face answers with its current capability map
+CMD_CAPS_RESPONSE ←  year + bitmap + optional TLV sections
+```
+
+Use cases that registration alone doesn't cover:
+
+- **Dynamic faces** — a face that loads plugins or extensions at runtime and
+  its opcode set changes after registration. A request re-reads the truth.
+- **Diagnostics / admin** — groucho or fonzie asks "what does veneer support?"
+  without consulting the DB (which might be stale if the face was rebuilt but
+  not re-registered).
+- **Version drift detection** — broker compares stored caps vs live answer;
+  mismatch logs a warning ("face binary changed since registration").
+- **Hot-reload awareness** — after a face swaps its widget table, it could
+  proactively send CMD_CAPS_RESPONSE to refresh the broker's view.
+
+This is speculative — no named consumer today. But the wire shape is trivial
+(one request cmd, one response cmd in the private or admin zone), and the
+payload is identical to what registration already carries. Pondering it now
+costs nothing; implementing it waits for a real need.
+
+Possible home: admin zone (groucho/fonzie query) or face lifecycle zone
+(broker re-reads after hot-reload). Committee decides if/when it ships.
