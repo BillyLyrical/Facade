@@ -197,7 +197,7 @@ private (0xE0–0xFE, never interpreted by standard components).
 
 ### Implementation plan (this is the work order)
 
-Status: Stage 1 ✅ Stage 2 ✅ Stage 3 parked Stage 4 this pass Stage 5 next.
+Status: Stage 1 ✅ Stage 2 ✅ Stage 3 parked Stage 4 ✅ Stage 5 ✅
 
 Stage 1 — Catalog truth in this file (no code). ✅
 - Command Map: delete the Cross-app block (0x03–0x06).
@@ -241,11 +241,12 @@ sasquatch.md and serendipities/wire-protocol.md as per Stage 1.
 Mark the historical sections of this file (Rethink inputs, old
 Expanded Header record) clearly as history.
 
-Stage 5 — Verification.
+Stage 5 — Verification. ✅
 Full suite, lifecycle gate, golden wire-trace test:
 HELLO → REGISTER → NEW_SURFACE → VAR_SET → CLOSE bytes match the
 catalog table exactly. Confirm no site still reinterprets the cmd
 byte as signed.
+Golden: `test/golden/test_wire_trace.c` (wired as `tools/test.sh golden`).
 
 ### Sequencing
 

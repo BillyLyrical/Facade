@@ -69,6 +69,7 @@ case "${1:-all}" in
 		build_and_run "blueprint" test/blueprint
 		build_and_run "cache" test/cache
 		build_and_run "config" test/config
+		build_and_run "golden" test/golden
 		build_and_run "lifecycle" test/lifecycle
 		build_and_run "ctl" test/ctl
 		build_and_run "contracts" test/contracts
@@ -125,6 +126,9 @@ case "${1:-all}" in
 	config)
 		build_and_run "config" test/config
 		;;
+	golden)
+		build_and_run "golden" test/golden
+		;;
 	lifecycle)
 		build_and_run "lifecycle" test/lifecycle
 		;;
@@ -168,7 +172,7 @@ case "${1:-all}" in
 		fi
 		;;
 	*)
-		echo "usage: test.sh [all|parse|i18n|store|blueprint|cache|config|lifecycle|ctl|contracts|c|python|go]"
+		echo "usage: test.sh [all|parse|i18n|store|blueprint|cache|config|golden|lifecycle|ctl|contracts|c|python|go]"
 		exit 1
 		;;
 esac

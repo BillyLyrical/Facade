@@ -19,7 +19,7 @@ suite with a Makefile is a gap, not a feature (see [Known gaps](#known-gaps)).
 
 ```bash
 tools/test.sh              # all wired permanent suites
-tools/test.sh parse        # one suite (parse|i18n|store|blueprint|cache|config|lifecycle|contracts|c|python|go)
+tools/test.sh parse        # one suite (parse|i18n|store|blueprint|cache|config|golden|lifecycle|contracts|c|python|go)
 make -C test/lifecycle test  # demo gate (20/20) — also wired as tools/test.sh lifecycle
 make test                  # root: only test/com
 ```
@@ -71,6 +71,7 @@ from `test.sh` (it `cd`s into the binary’s directory before executing).
 | `blueprint` | Blueprint load/apply |
 | `cache` | Cache layer |
 | `config` | Config parse/derive |
+| `golden` | Wire-trace: HELLO→REGISTER→NEW_SURFACE→VAR_SET→CLOSE bytes match the catalog |
 | **`lifecycle`** | **Demo gate: 20/20.** V4 scenarios (close, swap, app crash, face crash) |
 | **`c`** | **Installed-SDK smoke** — pkg-config only; no facade-tree includes |
 | `python` | Python bindings (`test_bind.py`) |
