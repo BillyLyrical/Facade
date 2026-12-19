@@ -1,8 +1,6 @@
 # Facade: Framework Agnostic Client Application Display Engine
 
-Facade is a declarative GUI over IPC protocol where **Apps declare** their interface and **Faces render** it.
-
-Facade is a backend‑friendly, minimal‑overhead, protocol for building renderer‑agnostic GUIs.
+Facade is a declarative GUI-over-IPC protocol where **Apps declare** their interface and **Faces render** it.
 
 What if you could run the same app on a desktop, a phone, a terminal, a VR headset,
 and a smartwatch, without writing a single line of UI code for any of them?
@@ -29,25 +27,27 @@ The App handles data. The Face handles pixels.
 This separation means:
 - Your app never thinks about rendering. Ever.
 - The user chooses the Face. They own the aesthetic.
-- Accessibility is built in at the protocol level, not patched on.
-- Hot-swap renderers at runtime, the app doesn't even notice.
-- Multi-user collaboration comes free, just connect another Facade.
 - i18n is a string table swap, not a code rewrite.
+- Accessibility is built in at the protocol level, not patched on.
+- Multi-user collaboration comes free, just connect another Facade.
+- Hot-swap renderers at runtime, the app doesn't even notice.
+- Blueprints are not turing complete and do not carry code
+- You can run any facade blueprint and the worst it can be is BIG
 
 ## WHY FACADE?
 
-Existing GUI frameworks are tangled messes of logic and pixels.
+Existing GUI Frameworks are tangled messes of logic and pixels.
 GTK, Qt, Electron, SwiftUI, they all make you think about both.
-Facade breaks the tangle. It's a protocol not another widget toolkit.
+Facade breaks the tangle. It's a **Protocol** not another widget toolkit.
 
-The wire format is simpler than HTTP. The grammar is simpler than CSS.
+The layout format is simpler than HTML.
 The whole system fits in a few shared libraries with a C API.
 No garbage collection. No DOM. No Turing-complete layout language.
 Just clean, declarative, fast.
 
 currently Facade is a working protocol with:
-- A reference Broker (your UI control panel)
-- A grammar parser that parses a Blueprint and includes i18n
+- A reference **Broker** (your UI control panel)
+- A grammar parser that parses a **Blueprint** and includes i18n
 - A network aware transport library
 - Facades for GTK, FLTK and HTML
 - A showcase that hot-swaps renderers mid-countdown
@@ -65,15 +65,15 @@ HTML written in 1994 on any browser anywhere, forever.
 
 ### The problem with GUI Frameworks, from a GUI Devs perspective
 
-Planning a GUI Framwork is fun, but building it is a Big task,
-and getting App Devs to choose your Framework is a bigger task.
+Planning a GUI Framwork is fun, but building it is a Big Job,
+and getting App Devs to choose your Framework is difficult.
 
-Realistically. very few App Devs are going to bet on your new,
-unproven and unpopular experiment.
+Realistically. very few App Devs are going to bet their project
+on your new, unproven and unpopular GUI.
 
 With LLM help, creating a Facade Face is an afternoons work.
-And then anyone using Facade can use your Face to display their apps.
-And now you can compete with all the other GUI Framworks on an even playing field.
+And then anyone using Facade can use your Face to display their Apps.
+And now you can compete with all the other GUI Frameworks.
 
 
 ## WHAT'S NEXT
