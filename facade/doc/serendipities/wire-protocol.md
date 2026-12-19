@@ -26,16 +26,21 @@ no global surface id; a window is named by the pair (session,
 surface). Strings in payloads are `[uint16 len][char[] data]`,
 integers little-endian.
 
-A 16-byte expanded header (`[cmd:i8][session:i32][surface:i16]
-[flags:u8][seq:i32][corr_id:i16]`) is stubbed for future use, keyed
-off a negative cmd byte. The sections below that describe signed
-routing, flags, seq and corr_id document that expanded design —
-they are not on the wire today.
+`CMD_EXPANDED = 255` is reserved forever. No layout exists behind
+it. The cmd byte is unsigned, always. The 4-byte header is the
+only header that exists.
+
+The sections below that describe signed routing, type/sub dispatch,
+flags, seq and corr_id are the withdrawn expanded design — kept as
+a record of ideas that never earned a wire. They are not protocol.
 
 No "read the header length, then read the header, then read the
 payload." Just: read 4 bytes, then read the rest.
 
 ## Signed IDs give routing semantics for free
+
+> Withdrawn. session is u16, surface is u8 — both unsigned.
+> Sign-encoded routing never shipped. Record only.
 
 session and surface are signed. The sign tells the broker what to do:
 
@@ -54,58 +59,57 @@ parse, and nothing to route. But they give us broadcast (-1),
 agent sessions (-100 to -199), worker contexts (-1 to -N),
 and app-defined semantics — all without adding fields.
 
-## Two-level dispatch is O(1)
+## Jump-table dispatch is O(1)
 
-type selects the command family. sub selects the variant.
-Both are uint8 = 256 values each. Total: 65,536 possible commands
-in a 512-byte dispatch table.
+Flat cmd byte indexes a handler array. One array slot, one call.
+No string comparison. No hash lookup. No if/else chain.
 
 ```c
-cmd_handler_t cmd_handlers[256] = {
-    [CMD_SYSTEM]  = handle_system,
-    [CMD_FACE]    = handle_face,
-    [CMD_SURFACE] = handle_surface,
-    [CMD_VAR]     = handle_var,
+cmd_handler_t handlers[CMD_COUNT] = {
+    [CMD_HELLO]      = handle_hello,
+    [CMD_NEW_SURFACE]= handle_new_surface,
+    [CMD_VAR_SET]    = handle_var_set,
     // ...
 };
 
-sub_handler_t sub_handlers[CMD_SURFACE_COUNT] = {
-    [SUB_NEW_SURFACE] = handle_new_surface,
-    [SUB_CLOSE]       = handle_close,
-    [SUB_CLOSE_ACK]   = handle_close_ack,
-    // ...
-};
-
-cmd_handlers[type](sub, session, surface, payload, len);
+uint8_t cmd = p[0];
+if (cmd == CMD_EXPANDED) { /* reserved, no header */ drop; }
+if (cmd >= CMD_COUNT || !handlers[cmd]) { log_warn(...); drop; }
+handlers[cmd](session, surface, payload, len);
 ```
 
-O(1) dispatch. No string comparison. No hash lookup. No if/else
-chain. Two array indices, two function calls.
+O(1) dispatch, 4-byte header, no family/sub split.
 
-## Opcodes are category-encoded
+> The old two-level scheme (type selects family, sub selects
+> variant) is withdrawn. 65,536 slots bought nothing the flat
+> byte catalog did not already give, and cost a second field.
 
-Type byte ranges encode the command's role:
+## Command bytes are zone-encoded
+
+Byte ranges encode ownership and role:
 
 ```
-0x00-0x0F  System        (handshake, lifecycle)
-0x10-0x1F  Ack/Response  (OK, ERROR)
-0x20-0x2F  Face          (face ↔ broker)
-0x30-0x3F  Surface       (surface lifecycle)
-0x40-0x4F  Cross-app     (inter-app communication)
-0x50-0x5F  Admin         (DB management)
-0x60-0x6F  State         (query responses)
-0x80-0xFF  App-specific  (private, opaque to broker)
+0x00–0xDF   Facade commands (flat catalog in wire.h)
+              0x00–0x0F  System / gap
+              0x10–0x1F  Ack / error
+              0x20–0x2F  Face
+              0x30–0x3F  Surface
+              0x40–0x4F  Var / Admin
+              0x50–0x5F  Admin / Signal
+              0x60–0x6F  Config / State
+              0x70–0x7F  Blueprint
+0xE0–0xFE   Private — unowned, not Facade's
+0xFF        CMD_EXPANDED — reserved forever, no layout
 ```
 
-You can tell what a message does from its type alone. A debugger
-or relay doesn't need to know the exact opcode — just the category.
+You can tell who owns a message from its byte alone.
+A debugger or relay needs the zone, not the exact opcode.
 
 ## Each message is self-contained
 
 Every message carries its own routing information (session, surface),
-its own command (type, sub), its own metadata (flags, seq, corr_id),
-and its own payload. No connection state is needed to interpret a
-message.
+its own command (flat cmd byte), and its own payload.
+No connection state is needed to interpret a message.
 
 This means:
 - **Stateless parsing** — no context needed between messages
@@ -121,15 +125,19 @@ sessions, multiple surfaces, one connection. No separate channels,
 no multiplexing layer, no stream IDs.
 
 ```
-App sends: CMD_VAR+SUB_VAR_SET, session=1, surface=1, "count", 42
-App sends: CMD_VAR+SUB_VAR_SET, session=1, surface=2, "temp", 22.5
-App sends: CMD_CROSSAPP+SUB_SIGNAL, session=2, surface=0, "play"
+App sends: CMD_VAR_SET, session=1, surface=1, "count", 42
+App sends: CMD_VAR_SET, session=1, surface=2, "temp", 22.5
+App sends: CMD_SIGNAL,  session=2, surface=0, "play"
 ```
 
 Three messages, two sessions, two surfaces, one connection. The
 broker routes by header fields. The app doesn't manage channels.
 
 ## The flags byte enables observability
+
+> Withdrawn. No flags byte exists on the wire.
+> flags-as-a-concept keeps the door open; the bit assignments do not.
+> Record of the idea that pre-committed semantics no consumer asked for.
 
 8 bits, each a boolean flag:
 
@@ -151,6 +159,10 @@ read the flags byte.
 
 ## Sequence numbers are cheap tracing
 
+> Withdrawn. NNG and QUIC already deliver ordered, length-framed
+> messages. seq-in-header only pays on an unordered transport —
+> Facade doesn't have one. Record only.
+
 Per-source, independent, no coordination. Positive seq = app→face.
 Negative seq = face→app. Each source increments from the highest
 seq it's seen. Collisions mean "both ends firing at once" — useful
@@ -169,6 +181,10 @@ No coordination between sender and receiver. Cheap, informative.
 
 ## Correlation IDs tie request to response
 
+> Withdrawn. The closed catalog already names each reply opcode
+> (VAR_GET→VAR_SET, admin→STATE_ACK). Generic corr_id is the
+> mechanism for anonymous requests; there are none. Record only.
+
 int16 per message. 0 = fire-and-forget. Non-zero = ties a query
 to its response. The response carries the same sign as the query.
 
@@ -184,38 +200,30 @@ Tools can trace complete transactions.
 ## The protocol is trivially parseable
 
 ```c
-uint8_t  type     = buf[0];
-int32_t  session  = unpack_i32(buf + 1);
-int16_t  surface  = unpack_i16(buf + 5);
-uint8_t  sub      = buf[7];
-uint8_t  flags    = buf[8];
-int32_t  seq      = unpack_i32(buf + 9);
-int16_t  corr_id  = unpack_i16(buf + 13);
+uint8_t  cmd      = buf[0];
+uint16_t session  = unpack_u16(buf + 1);
+uint8_t  surface  = buf[3];
 const uint8_t *payload = buf + WIRE_HEADER_SIZE;
 uint16_t payload_len = msg_len - WIRE_HEADER_SIZE;
 ```
 
-16 bytes. No library needed. No parsing framework. No schema
+4 bytes. No library needed. No parsing framework. No schema
 definition. Any language that can read bytes can implement this.
 
 ## Debugging is trivial
 
 ```
-Received: 32 01 00 00 00 01 00 00 00 03 00 00 00 00 00 00
-          06 63 6f 75 6e 74 02 2a 00 00 00 00 00 00 00
+Received: 40 01 00 01 06 63 6f 75 6e 74 02 2a 00 00 00 00 00 00 00
+```
 
-byte 0:     0x32 = CMD_VAR
-byte 1-4:   01 00 00 00 = session 1
-byte 5-6:   01 00 = surface 1
-byte 7:     00 = SUB_VAR_SET
-byte 8:     00 = no flags
-byte 9-12:  03 00 00 00 = seq 3 (app→face)
-byte 13-14: 00 00 = corr_id 0 (fire-and-forget)
-byte 15:    00
-byte 16:    06 = name length 6
-byte 17-22: 63 6f 75 6e 74 = "count"
-byte 23:    02 = TAG_INT
-byte 24-31: 2a 00 00 00 00 00 00 00 = 42
+```
+byte 0:     40 = CMD_VAR_SET
+byte 1-2:   01 00 = session 1 (LE)
+byte 3:     01 = surface 1
+byte 4:     06 = name length 6
+byte 5-10:  63 6f 75 6e 74 = "count"
+byte 11:    02 = TAG_INT
+byte 12-19: 2a 00 00 00 00 00 00 00 = 42
 ```
 
 Print the hex. Read the fields. No special tools needed.
@@ -223,25 +231,17 @@ Print the hex. Read the fields. No special tools needed.
 ## The protocol is language-agnostic
 
 ```python
-type    = buf[0]
-session = struct.unpack('<i', buf[1:5])[0]
-surface = struct.unpack('<h', buf[5:7])[0]
-sub     = buf[7]
-flags   = buf[8]
-seq     = struct.unpack('<i', buf[9:13])[0]
-corr_id = struct.unpack('<h', buf[13:15])[0]
-payload = buf[16:]
+cmd     = buf[0]
+session = struct.unpack('<H', buf[1:3])[0]
+surface = buf[3]
+payload = buf[4:]
 ```
 
 ```go
-type_    := buf[0]
-session  := int32(buf[1]) | int32(buf[2])<<8 | int32(buf[3])<<16 | int32(buf[4])<<24
-surface  := int16(buf[5]) | int16(buf[6])<<8
-sub      := buf[7]
-flags    := buf[8]
-seq      := int32(buf[9]) | int32(buf[10])<<8 | int32(buf[11])<<16 | int32(buf[12])<<24
-corr_id  := int16(buf[13]) | int16(buf[14])<<8
-payload  := buf[16:]
+cmd     := buf[0]
+session := uint16(buf[1]) | uint16(buf[2])<<8
+surface := buf[3]
+payload := buf[4:]
 ```
 
 Same parsing in every language. No code generation. No schema
@@ -261,20 +261,24 @@ This means:
 
 ## Private commands are free
 
-Type bytes 0xF8-0xFF are app-defined. 8 families × 256 sub-commands.
-The broker forwards them opaquely. No wire.h changes needed.
+Zone 0xE0–0xFE is private-unowned. 31 flat values.
+Not Facade's. Groups assign their own.
 
-```c
-#define CMD_PRIVATE_0 0xF8
-// App defines its own sub-commands:
-// SUB_MY_DATA = 0
-// SUB_MY_CONTROL = 1
-// ...
-```
+The rules (one rule, three layers — wire cmds, widget opcodes,
+property opcodes):
 
-Third-party apps can define their own commands without touching
-the protocol. The broker routes by session_id. It doesn't parse
-private messages. This is extensibility without complexity.
+- Facade guarantees nothing about uniqueness or portability here.
+- Standard components (broker, face lib) ERROR on unexpected
+  private commands. Never guess, never forward-and-hope.
+- A private message works end-to-end only when both endpoints
+  are private-aware — by definition, the same dev group.
+
+0xFF is CMD_EXPANDED: reserved forever, no layout behind it.
+Not part of the private zone. Not a real command.
+
+Third-party groups extend without touching the protocol.
+The broker routes by session_id. It doesn't parse private
+payloads. Extensibility without complexity.
 
 ## The three-body protocol is built on top
 
@@ -282,7 +286,9 @@ The RESPANW BUG happened because three bodies (app, broker, face)
 were not all in the conversation. The fix adds:
 
 - SURFACE_CLOSING state (between RUNNING and DEAD)
-- LAST_SURFACE notification (broker → app, asks quit or new surface)
+- SURFACE_CLOSED notification (broker → app: reason, remaining,
+  Because text — app decides quit or reopen; LAST_SURFACE is the
+  deprecated predecessor)
 - CLOSE_ACK timing (broker waits for app decision, 5s timeout)
 
 All implemented with existing message types. No new wire fields
@@ -292,13 +298,13 @@ provides the policy.
 ## The protocol is the contract
 
 Everything above the protocol (session management, surface lifecycle,
-var caching, hot reload, crash recovery, inter-app communication)
-is built on these 16 bytes. Everything below (transport, IPC,
+var caching, hot reload, crash recovery)
+is built on these 4 bytes. Everything below (transport, IPC,
 framing) carries the bytes.
 
 The protocol is the single point of agreement. Apps, faces,
 brokers, relays, proxies, tools — they all agree on the header
-and the message families. That's the entire contract.
+and the command catalog. That's the entire contract.
 
 If a message type exists, it's documented in `wire.h`. If it's not
 in `wire.h`, it doesn't exist. No hidden messages, no out-of-band

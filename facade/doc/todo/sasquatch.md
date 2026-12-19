@@ -1,7 +1,7 @@
 # sasquatch — Remote Facade Server
 
 > Status: Proposal (updated for new wire protocol)
-> Builds on: `new_wire_plan.md`, `new_wire_COMMANDS.md`, `../doc/network.md`
+> Builds on: `new_wire_plan.md`, `../doc/network.md`
 
 ## What it is
 
@@ -24,7 +24,7 @@ Workers are **external processes** (any language, any binary). Communication via
 │                                                         │
 │  QUIC/UDS listener                                      │
 │       │                                                 │
-│       ├── route_table[type]  (indexed dispatch)         │
+│       ├── route_table[cmd]   (jump-table dispatch)       │
 │       │                                                 │
 │       ├── session manager (per-client state)            │
 │       │                                                 │
@@ -47,34 +47,44 @@ Workers are **external processes** (any language, any binary). Communication via
 
 ## Wire protocol
 
-Same 16-byte header as facaded. See `new_wire_plan.md` and `new_wire_COMMANDS.md`.
+The Facade 4-byte small header. Flat command bytes.
+See `new_wire_plan.md` — that catalog is the contract.
 
 ```
-[type:u8][session:u32][surface:u16][sub:u8][flags:u8][seq:u32][corr_id:i16]
+[cmd:u8][session:u16][surface:u8] [payload...]
 ```
 
-sasquatch adds private command families for worker lifecycle:
+Same bytes as local facaded.
+No type/sub split. No 16-byte header. No signed routing.
+cmd is unsigned. 255 is CMD_EXPANDED — reserved, no layout.
 
-### CMD_PRIVATE_0 (0xF8) — Worker lifecycle
+sasquatch adds no header fields.
+Worker lifecycle rides the private zone as flat commands.
 
-| SUB | Name | Dir | Ack | Purpose |
+### Worker lifecycle (private, 0xE0–0xEB)
+
+Private space — sasquatch's claim, not Facade's.
+Standard Facade components never interpret these.
+Only the front end and its workers speak them.
+
+| Cmd | Name | Dir | Ack | Purpose |
 |-----|------|-----|-----|---------|
-| 0x00 | WORKER_HELLO | Worker→FrontEnd | OK(sub=WORKER) | Worker identifies, provides listen URI |
-| 0x01 | WORKER_READY | Worker→FrontEnd | — | Tree rendered, ready for messages |
-| 0x02 | WORKER_HEARTBEAT | Worker→FrontEnd | — | Liveness check (periodic) |
-| 0x03 | WORKER_DIED | FrontEnd→Client | — | Worker crashed notification |
-| 0x04 | WORKER_RESTART | FrontEnd→Worker | WORKER_READY | Restart worker |
-| 0x05 | WORKER_HOT_RELOAD | FrontEnd→Worker | WORKER_READY | Swap worker binary |
-| 0x10 | CLIENT_CONNECT | Client→FrontEnd | OK(sub=CLIENT) | Client joins session |
-| 0x11 | CLIENT_DISCONNECT | Client→FrontEnd | OK(sub=DISCONNECT) | Client leaves session |
-| 0x12 | CLIENT_MIGRATE | FrontEnd→Client | OK(sub=MIGRATE) | Move session to new worker |
-| 0x20 | CHAIN_FORWARD | Worker→Worker | — | Pass message downstream |
-| 0x21 | CHAIN_BACKWARD | Worker→Worker | — | Pass message upstream |
-| 0x22 | CHAIN_ERROR | Worker→FrontEnd | — | Chain broken notification |
+| 0xE0 | WORKER_HELLO | Worker→FrontEnd | WORKER_READY | Worker identifies, listen URI |
+| 0xE1 | WORKER_READY | Worker→FrontEnd | — | Tree rendered, ready for messages |
+| 0xE2 | WORKER_HEARTBEAT | Worker→FrontEnd | — | Liveness check (periodic) |
+| 0xE3 | WORKER_DIED | FrontEnd→Client | — | Worker crashed notification |
+| 0xE4 | WORKER_RESTART | FrontEnd→Worker | WORKER_READY | Restart worker |
+| 0xE5 | WORKER_HOT_RELOAD | FrontEnd→Worker | WORKER_READY | Swap worker binary |
+| 0xE6 | CLIENT_CONNECT | Client→FrontEnd | OK | Client joins session |
+| 0xE7 | CLIENT_DISCONNECT | Client→FrontEnd | OK | Client leaves session |
+| 0xE8 | CLIENT_MIGRATE | FrontEnd→Client | OK | Move session to new worker |
+| 0xE9 | CHAIN_FORWARD | Worker→Worker | — | Pass message downstream |
+| 0xEA | CHAIN_BACKWARD | Worker→Worker | — | Pass message upstream |
+| 0xEB | CHAIN_ERROR | Worker→FrontEnd | — | Chain broken notification |
 
 ## Three-body protocol (worker lifecycle)
 
-Same pattern as local facaded (see `new_wire_COMMANDS.md`), but with workers instead of faces:
+Same pattern as local facaded (see `new_wire_plan.md`), but with workers instead of faces:
 
 ```
 CLIENT                  FRONT_END                WORKER
@@ -169,7 +179,7 @@ Directory-based: scan `~sasquatch/services/` on startup. Each subdirectory is a 
 | Erlang | sasquatch |
 |--------|-----------|
 | Process | External worker binary (posix_spawn) |
-| Message | Wire protocol (16-byte header) |
+| Message | Wire protocol (4-byte header) |
 | Mailbox | Worker's IPC socket |
 | Supervisor | Front end (waitpid + respawn) |
 | ETS | Redis/PostgreSQL (external store) |
