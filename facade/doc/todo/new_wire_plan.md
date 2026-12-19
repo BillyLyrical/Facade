@@ -94,6 +94,11 @@ safely) — meshes with sasquatch.md, dexterity.md, scale.md reworks. The only
 pre-committed pieces of any successor are the header-selector value (255) and
 the private-space policy above.
 
+When the rethink lands, take state_change.md Stage 2 with it (bind SM):
+bind_recv.c dispatch is exactly what the rethink reshapes, and `bind_state_t`
+dies with that pass. The face half is already done — handlers live in
+facade/src/state/face_sm.c.
+
 ### Doc drift to fix when the rethink starts
 
 - `sasquatch.md` still specifies the OLD type/sub 16-byte header
