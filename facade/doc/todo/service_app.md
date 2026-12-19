@@ -1,5 +1,14 @@
 # Service App Proposal
 
+> Status: PARKED — Committee to thrash out semantics before implementation.
+> Supersedes `inter_app_comms.md` (deleted) for the capability-sharing case.
+> That doc proposed arbitrary app-to-app comms with a new wire surface; it was
+> excised from code (zero consumers, stale addressing, namespace chaos risk).
+> Service apps are the manageable alternative: named services, signal-pair
+> contracts, no new opcodes, existing routing. The Narrow and Medium tiers
+> need no Committee — they're just apps responding to signals. The Expanded
+> tier (discovery, chaining, ACL) is where semantics must be settled first.
+
 ## What is a Service App?
 
 A service app is a long-running facade app that provides capabilities to other
