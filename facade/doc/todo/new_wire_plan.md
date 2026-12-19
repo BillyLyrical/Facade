@@ -2,8 +2,10 @@
 
 Flat command bytes. 4-byte small header. Jump table dispatch.
 
-A negative command byte selects the expanded 16-byte header (stubbed
-for future/sasquatch use). Positive = small, negative = expanded.
+`CMD_EXPANDED = 255` (unsigned) is reserved forever.
+No layout exists behind it. Every other byte is a flat command value.
+See "Rethink plan" below for the live plan; the sections under
+"Small Header" are the current protocol reference.
 
 ---
 
@@ -58,10 +60,10 @@ expanded-header sections below are kept as a historical record, not a spec.
 All unsigned. Three zones, each with a clear owner:
 
 ```
-0x00–0xDF   Facade commands (flat scheme; 83 defined today, highest 0x71;
-            ~157 free values inside this range — growth room is ample)
+0x00–0xDF   Facade commands (flat scheme; 76 defined today, highest 0x71;
+            148 free values inside this range — growth room is ample)
 0xE0–0xFE   Private — unowned space (see below); 31 values
-0xFF        CMD_EXPANDED — reserved forever, selects expanded header
+0xFF        CMD_EXPANDED — reserved forever, no layout behind it
 ```
 
 **The 0x00–0xDF / 0xE0–0xFE boundary is FIXED from day one.** Facade must not
@@ -111,7 +113,134 @@ facade/src/state/face_sm.c.
 
 ---
 
-## Small Header (current, 4 bytes)
+## Rethink plan (2026-12-19)
+
+The working plan for this rethink.
+Below it: the flat protocol reference, kept current in Stage 1.
+Above it: why the old design died, kept as a warning.
+
+### Standing constraints (decided — not reopened)
+
+The command byte is unsigned, always.
+`CMD_EXPANDED = 255` is reserved forever and is never a real command.
+It is a value reservation only — no layout exists behind it.
+Any future expanded header is a Committee negotiation.
+The zone line is fixed from day one:
+`0x00–0xDF` Facade commands, `0xE0–0xFE` private-unowned, `0xFF` reserved.
+The private-space policy above is one rule over three layers and is
+not negotiable here.
+The 4-byte small header is the only header that exists.
+The old 16-byte layout is dead; only the selector value survives it.
+Scope is wire framing, command catalog, and handshake.
+Not transports. Not widget opcodes. Not blueprint syntax.
+
+### Topology the wire must serve
+
+Three peers, one broker, two introduced pairs:
+
+```
+   app  ←── bind socket ──→  facaded  ←── face socket ──→  face
+   app  ←─────────────── direct data path ──────────────→  face
+```
+
+The broker is a matchmaker, then out of the data path.
+Vars and signals travel the direct path; the broker never relays them.
+State ownership the wire must respect:
+the broker owns sessions, surfaces, blueprints, and vars of record;
+the app owns its logic and its bind cache;
+the face owns render state per (session, surface) pair.
+Surface ids are session-local. Nothing is global. Topology A holds.
+Peer/remote (N2) is a transport-level bridge;
+it must not fork the command catalog into a second dialect.
+
+Message classes — what each input is allowed to mean:
+handshake (identity, capabilities, ready);
+lifecycle (surface open/close/reopen, session quit);
+data (var get/set/list, signals — the hot path);
+admin (store mutations, prefs, fonts, i18n, face switch);
+state (the STATE_* replies to admin queries);
+private (0xE0–0xFE, never interpreted by standard components).
+
+### Answers (settled 2026-12-19)
+
+1. Capability checking: widget-opcode level, gated by the Broker.
+   A face never sees an unsupported public opcode — the broker filters
+   before dispatch. (The "& app implied" extension is tentative, the
+   question mark stays with it. See `capability_checking.md`.)
+2. HELLO payload: current is sufficient for the demo.
+   An expanded HELLO is a Committee decision, not ours.
+3. Catalog audit (our call): gaps 0x03–0x06 stay unassigned as
+   history. No renumbering — 157 free values remain in the Facade
+   zone. LAST_SURFACE stays in the catalog, deprecated-but-present;
+   SURFACE_CLOSED + REOPEN_* are its shipping replacement.
+4. Expanded header: **reserve the value 255 only.** No layout exists.
+   The expanded header, if ever born, is negotiated by the Committee.
+5. Peer/remote wire commands: unknown, parked. No answer invented.
+   Unscheduled until a named consumer appears.
+6. Error vocabulary: unknown, parked. Same rule.
+   A capability refusal is the first likely driver; not yet real.
+
+### Implementation plan (this is the work order)
+
+Stage 1 — Catalog truth in this file (no code).
+- Command Map: delete the Cross-app block (0x03–0x06).
+  Note 0x03–0x06 and 0x55–0x56 as unassigned history.
+- Delete the "Expanded Header (stubbed, 16 bytes)" section.
+  Replace with: 255 = CMD_EXPANDED, reserved forever, no layout,
+  Committee negotiates if ever.
+- Small Header section: drop the "negative cmd byte" paragraph;
+  cmd is unsigned, 255 selects a reserved non-header.
+- Implementation Phases: delete the cross-app row.
+- Files Modified / Verification: strike cross-app entries.
+- Fix doc drift listed above (sasquatch.md wire section rewritten
+  from scratch; serendipities/wire-protocol.md reserve-only pass).
+
+Stage 2 — Framing cleanup in code (the commit boundary).
+- `facade/src/com/wire.h`: delete WIRE_HEADER_EXPANDED (16) and
+  the expanded-layout block from the header comment. Add
+  `CMD_EXPANDED 0xFF` — reserved forever, never a real command.
+  Document zones: 0x00–0xDF Facade / 0xE0–0xFE private / 0xFF reserved.
+- Every parse site: kill the signed selector (`int8_t cmd_raw`,
+  `cmd_raw < 0`). cmd is unsigned u8 everywhere. Explicit
+  `cmd == CMD_EXPANDED` check: log "reserved, no expanded header"
+  and drop. Sites: facaded.c BIND/FACE/QUIC paths (~L492/546/598),
+  peer.c:527, bind_recv.c:296, face_cmd.c drain_cmd, face_data.c:16.
+- Unassigned command values: drop with the existing unknown-cmd
+  log. Zone asserts at dispatch (Facade < 0xE0, private errors
+  loudly per the policy above).
+- Bind dispatch reshaped in the same pass — state_change.md
+  Stage 2 rides along (facade/src/state/bind_sm.c; `bind_state_t`
+  and its raw assignments die).
+- Cross-app: already excised (9ab1d48). Nothing purely related to
+  it remains in code; if a residue is found, delete it.
+
+Stage 3 — Handshake/capabilities: **deferred.**
+Capability mechanism exists only as the settled direction in
+`capability_checking.md`. No wire command until the Committee or a
+named consumer. Do not invent.
+
+Stage 4 — Doc close-out (after Stage 2 lands).
+sasquatch.md and serendipities/wire-protocol.md as per Stage 1.
+Mark the historical sections of this file (Rethink inputs, old
+Expanded Header record) clearly as history.
+
+Stage 5 — Verification.
+Full suite, lifecycle gate, golden wire-trace test:
+HELLO → REGISTER → NEW_SURFACE → VAR_SET → CLOSE bytes match the
+catalog table exactly. Confirm no site still reinterprets the cmd
+byte as signed.
+
+### Sequencing
+
+Stage 1 (docs) then Stage 2 (code) is the work order.
+Stage 2 is the commit boundary.
+Stages 3 and 5 follow; nothing in them gates 1 and 2.
+No field ships without a named consumer.
+No layout ships without the Committee.
+
+---
+
+## Small Header (the only header, 4 bytes)
 
 ```
 [cmd:u8][session:u16][surface:u8] [payload...]
@@ -119,73 +248,70 @@ facade/src/state/face_sm.c.
 
 | Field | Size | Purpose |
 |-------|------|---------|
-| cmd | 1 byte | Command (0–126 for small header) |
+| cmd | 1 byte | Command (unsigned u8; 255 = CMD_EXPANDED, reserved) |
 | session | 2 bytes | Session ID (uint16) |
 | surface | 1 byte | Surface ID (uint8) |
 | payload | variable | Command-specific data |
 
-**Negative cmd byte** (127–255 as int8_t: −128 to −1) selects
-expanded 16-byte header. Stubbed — logs warning and drops message.
+The cmd byte is unsigned, always.
+255 selects a reserved non-header — CMD_EXPANDED.
+It is never a real command.
 
 ---
 
-## Expanded Header (stubbed, 16 bytes)
+## CMD_EXPANDED (0xFF) — reserved forever
 
-```
-[cmd:i8][session:i32][surface:i16][flags:u8][seq:i32][corr_id:i16] [payload...]
-```
+A value reservation only. No layout exists behind it.
+Any future expanded header is a Committee negotiation.
+Receivers log "reserved, no expanded header" and drop.
 
-| Field | Size | Purpose |
-|-------|------|---------|
-| cmd | 1 byte | Negative = expanded header |
-| session | 4 bytes | Signed. +routable, −local-only |
-| surface | 2 bytes | Signed. +forward, −backward |
-| flags | 1 byte | Per-message boolean flags |
-| seq | 4 bytes | Per-source sequence number |
-| corr_id | 2 bytes | Request/response correlation |
+The old 16-byte layout is dead history (see "Rethink inputs").
+Only the selector value 255 survived it.
 
 ---
 
 ## Command Map
 
-Flat byte values, 0–126. No family+sub hierarchy. Each command is
+Flat unsigned byte values. No family+sub hierarchy. Each command is
 one unique byte. Contiguous ranges for easy bounds checking.
+Zones: `0x00–0xDF` Facade / `0xE0–0xFE` private / `0xFF` reserved.
 
 ```
 Set          First   Last    Count
 ──────────────────────────────────
 System       0x00    0x02      3
-Cross-app    0x03    0x06      4
 OK           0x10    0x1A     11
-Face         0x20    0x27      8
-Surface      0x30    0x36      7
+Face         0x20    0x2A     11
+Surface      0x30    0x3B     12
 Var          0x40    0x43      4
-Admin        0x44    0x56     19
+Admin        0x44    0x58     19
 Signal       0x59    0x5A      2
 Config       0x60    0x60      1
 State        0x61    0x6B     11
 Blueprint    0x70    0x71      2
 ──────────────────────────────────
-Total                     72
+Total                     76
 CMD_COUNT = 0x73 (115)
 ```
+
+Admin spans 0x44–0x58 with 0x55–0x56 unassigned (19 defined).
+
+### Unassigned history
+
+Values left open on purpose. No renumbering.
+
+| Range | Was | Status |
+|-------|-----|--------|
+| 0x03–0x06 | CROSSAPP_* | Removed. Stay unassigned. |
+| 0x55–0x56 | DECLARE_* | Removed. Stay unassigned. |
 
 ### System (0x00–0x02)
 
 | Cmd | Name | Dir | Ack |
 |-----|------|-----|-----|
 | 0x00 | HELLO | App→Broker | OK_HELLO |
-| 0x01 | QUIT | App→Broker | OK_QUIT or LAST_SURFACE |
+| 0x01 | QUIT | App→Broker | OK_QUIT |
 | 0x02 | SHUTDOWN | App→Broker | OK_SHUTDOWN |
-
-### Cross-app (0x03–0x06)
-
-| Cmd | Name | Dir | Ack |
-|-----|------|-----|-----|
-| 0x03 | CROSSAPP_CONNECT | App→App | — |
-| 0x04 | CROSSAPP_VAR_GET | App→App | CROSSAPP_VAR_SET |
-| 0x05 | CROSSAPP_VAR_SET | App→App | — |
-| 0x06 | CROSSAPP_SIGNAL | App→App | — |
 
 ### OK (0x10–0x1A)
 
@@ -203,7 +329,7 @@ CMD_COUNT = 0x73 (115)
 | 0x19 | ERROR_PARSE | Broker→App | Blueprint parse error |
 | 0x1A | ERROR_SPAWN | Broker→App | Face spawn failed |
 
-### Face (0x20–0x27)
+### Face (0x20–0x2A)
 
 | Cmd | Name | Dir | Ack |
 |-----|------|-----|-----|
@@ -215,18 +341,29 @@ CMD_COUNT = 0x73 (115)
 | 0x25 | FACE_CRASHED | Face→Broker | — |
 | 0x26 | CAPTURE_REQUEST | App→Face | CAPTURE_IMAGE |
 | 0x27 | CAPTURE_IMAGE | Face→App | — |
+| 0x28 | FACE_SESSIONS | Face→Broker | FACE_SESSIONS |
+| 0x29 | FACE_ATTACH | Face→Broker | FACE_ATTACH |
+| 0x2A | FACE_RELEASE | Face→Broker | FACE_RELEASE |
 
-### Surface (0x30–0x36)
+### Surface (0x30–0x3B)
 
 | Cmd | Name | Dir | Ack |
 |-----|------|-----|-----|
 | 0x30 | NEW_SURFACE | Broker→Face | FACE_READY |
 | 0x31 | CLOSE | Bidirectional | CLOSE_ACK |
 | 0x32 | CLOSE_ACK | Bidirectional | — |
-| 0x33 | LAST_SURFACE | Broker→App | QUIT or REGISTER |
+| 0x33 | LAST_SURFACE | Broker→App | QUIT or REGISTER (deprecated) |
 | 0x34 | SURFACE_GONE | Broker→Face | — |
 | 0x35 | REGISTER | App→Broker | OK_SURFACE |
 | 0x36 | INIT | Broker→Face | FACE_READY |
+| 0x37 | SURFACE_CLOSED | Broker→App | — |
+| 0x38 | REOPEN_REQUEST | App→Broker | PROMPT_REOPEN |
+| 0x39 | PROMPT_REOPEN | Broker→Face | REOPEN_RESULT |
+| 0x3A | REOPEN_RESULT | Face→Broker | — |
+| 0x3B | HIDE_SURFACE | Broker→Face | — |
+
+LAST_SURFACE is deprecated-but-present.
+SURFACE_CLOSED + REOPEN_* are its shipping replacement.
 
 ### Var (0x40–0x43)
 
@@ -237,7 +374,7 @@ CMD_COUNT = 0x73 (115)
 | 0x42 | VAR_DELETE | Broker→Face | — |
 | 0x43 | VAR_LIST | App→Broker | STATE_VARS |
 
-### Admin (0x44–0x56)
+### Admin (0x44–0x58)
 
 | Cmd | Name | Dir | Ack |
 |-----|------|-----|-----|
@@ -258,8 +395,10 @@ CMD_COUNT = 0x73 (115)
 | 0x52 | SWITCH_FACE | App→Broker | STATE_ACK |
 | 0x53 | RELOAD_BLUEPRINT | App→Broker | STATE_ACK |
 | 0x54 | ADMIN_CLOSE_SURFACE | App→Broker | STATE_ACK |
-| 0x55 | DECLARE_EXPOSED | App→Broker | STATE_ACK |
-| 0x56 | DECLARE_ACCEPTED | App→Broker | STATE_ACK |
+| 0x55 | — | unassigned (was DECLARE_EXPOSED) | — |
+| 0x56 | — | unassigned (was DECLARE_ACCEPTED) | — |
+| 0x57 | SET_STYLE | App→Broker | STATE_ACK |
+| 0x58 | SET_I18N | App→Broker | STATE_ACK |
 
 ### Signal (0x59–0x5A)
 
@@ -313,9 +452,12 @@ static cmd_handler_t handlers[CMD_COUNT] = {
 };
 
 // Dispatch
-int8_t cmd_raw = (int8_t)p[0];
-if (cmd_raw < 0) { /* expanded header stub */ break; }
-uint8_t cmd = (uint8_t)cmd_raw;
+uint8_t cmd = p[0];
+if (cmd == CMD_EXPANDED) {
+    /* reserved forever — no expanded header exists */
+    log_warn("CMD_EXPANDED reserved, no expanded header");
+    break;
+}
 if (cmd >= CMD_COUNT || !handlers[cmd]) { log_warn(...); break; }
 handlers[cmd](m, handle, session_id, surface_id, payload, payload_len);
 ```
@@ -328,11 +470,13 @@ handlers[cmd](m, handle, session_id, surface_id, payload, payload_len);
 |-------|------|--------|
 | 1 | Wire protocol: 4-byte header, flat commands | ✅ DONE |
 | 2 | Surface close lifecycle (three-body) | ✅ DONE |
-| 3 | Inter-app communication (facaded relay) | 🔄 IN PROGRESS |
 | 4 | Remote transport (QUIC, Dexterity) | future |
 | 5 | SubSurface widget (embedded sessions) | future |
 | 6 | Sasquatch integration (multi-user) | future |
 | 7 | Meta-tools and protocol observability | future |
+
+Phase 3 (inter-app) is gone — cross-app excised (9ab1d48).
+0x03–0x06 stay unassigned.
 
 ---
 
@@ -350,7 +494,6 @@ handlers[cmd](m, handle, session_id, surface_id, payload, payload_len);
 - `facade/src/facaded/session/session.c` — msg_begin calls
 - `facade/src/facaded/session/face_handlers.c` — msg_begin calls
 - `facade/src/facaded/session/surface.c` — msg_begin calls
-- `facade/src/facaded/session/crossapp.c` — Flat CMD_CROSSAPP_* dispatch
 - `facade/src/facaded/admin/admin_cmd.c` — admin_handlers jump table, flat CMD_*
 - `facade/src/facaded/admin/admin_state.c` — state_handlers jump table, flat CMD_STATE_*
 
@@ -360,7 +503,6 @@ handlers[cmd](m, handle, session_id, surface_id, payload, payload_len);
 - `facade/src/bind/bind.c` — 4-byte header in bind_build_msg, flat CMD_FACE_*
 - `facade/src/bind/bind_recv.c` — 4-byte header parsing, flat CMD_* dispatch
 - `facade/src/bind/bind_admin.c` — send_admin_cmd(cmd, ...), flat CMD_*
-- `facade/src/bind/bind_crossapp.c` — Flat CMD_CROSSAPP_*, CMD_DECLARE_*
 
 ### face library
 - `facade/src/face/face_cmd.c` — 4-byte header parsing, flat CMD_NEW_SURFACE/CLOSE/CLOSE_ACK/VAR_SET/SIGNAL_SEND/CONFIG
@@ -431,6 +573,9 @@ FACE                      FACADED                    APP
   │                          │   (session ends)        │
 ```
 
+The diagram shows the deprecated LAST_SURFACE path.
+Shipping replacement: SURFACE_CLOSED (app decides) + REOPEN_*.
+
 ---
 
 ## Verification
@@ -447,9 +592,5 @@ FACE                      FACADED                    APP
 - [x] Face receives SURFACE_GONE → exits cleanly
 - [x] No zombie processes
 
-### Phase 3
-- [ ] Two apps establish cross-app connection
-- [ ] App A reads App B's exposed vars
-- [ ] App A writes to App B's accepted vars
-- [ ] App A sends signal to App B
-- [ ] Crash recovery: App B crashes → App A gets CLOSE notification
+### Phase 3 — struck (cross-app removed)
+No inter-app verification. 0x03–0x06 stay unassigned.
