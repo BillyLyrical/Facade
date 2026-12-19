@@ -7,6 +7,105 @@ for future/sasquatch use). Positive = small, negative = expanded.
 
 ---
 
+## Rethink inputs (2026-07-19 discussion)
+
+The expanded-header design (signed session/surface routing, flags byte,
+seq numbers, corr_id) was the product of heavy revision and planning —
+designed against real *conceived* requirements: sasquatch worker chains,
+dexterity relay mesh, replay-without-timelogs, stateless request/response.
+Verdict: **over-engineered premature optimisation.** It never reached the
+wire, and the flat restructure (f83d5e9) correctly retired it. This file's
+expanded-header sections below are kept as a historical record, not a spec.
+
+### Why each field failed to earn its place
+
+- **seq** — ordered itself away. NNG pair sockets and QUIC both deliver
+  ordered, reliable, length-framed messages; seq-in-header only pays on an
+  unordered transport, which Facade doesn't have. Replay-without-timelogs
+  was also solved *better* by a different mechanism: the bind-lib var cache
+  + OK_SURFACE replay covers state recovery without any per-message
+  sequencing. Seq would only help event-history (signal streams), which
+  nothing consumes.
+- **signed session/surface routing** — designed for sasquatch/dexterity,
+  both still proposals, and dexterity's later control-plane/data-plane split
+  (E2E encryption + trust levels) doesn't need signed ID-space semantics at
+  all. Routing policy encoded in ID signs, for relays whose requirements
+  were imagined before the relay devs were canvassed.
+- **corr_id** — dissolved by flat-command design: every request already knows
+  its reply opcode (VAR_GET→reply, CROSSAPP_VAR_GET→reply, admin→STATE_ACK).
+  Generic correlation is the mechanism for anonymous requests; the closed
+  catalog says there are none.
+- **flags bits** — the specific bits (priority/ack-required/recorded/
+  injected/compressed/batch/trace) pre-committed observability semantics no
+  consumer asked for. Observability today is logging, not protocol.
+
+### What to keep from the old design
+
+1. **The two-header escape hatch — but unsigned.** DROP the signed-cmd-byte
+   selector (int8 reinterpretation at dispatch). Instead: cmd stays u8
+   everywhere, and an explicit reserved value selects the expanded header —
+   `CMD_EXPANDED = 255`, reserved forever, never a real command. Same cost
+   (one jump-table slot + one comparison), but uniform unsigned typing, no
+   "is this byte a selector?" question, and 254 values left for everything
+   else instead of burning all of 0x80–0xFF on the hatch.
+2. **flags-as-a-concept** — the door stays open for observability metadata
+   to ride in-header later; the pre-committed bit assignments do not.
+3. **The revision discipline.** The lesson of f83d5e9 is not "don't plan" —
+   it's "plan against consumers, not imagined ones."
+
+### Command byte zones (proposed)
+
+All unsigned. Three zones, each with a clear owner:
+
+```
+0x00–0xDF   Facade commands (flat scheme; 83 defined today, highest 0x71;
+            ~157 free values inside this range — growth room is ample)
+0xE0–0xFE   Private — unowned space (see below); 31 values
+0xFF        CMD_EXPANDED — reserved forever, selects expanded header
+```
+
+**The 0x00–0xDF / 0xE0–0xFE boundary is FIXED from day one.** Facade must not
+grow into 0xE0+ later — the private reservation is only honest if the line
+holds. (Going unsigned bought the headroom to draw this line generously;
+hoarding it next to the escape hatch would waste that.)
+
+### Private space policy (0xE0–0xFE commands; opcodes >1,000,000)
+
+"Private" means **not Facade's** — unowned space for private users/groups
+(dev teams, corporate server rooms), NOT app-scoped routing. The rules:
+
+- Facade guarantees nothing about uniqueness or portability in this space.
+  Groups coordinate their own private opcodes internally; keeping them out of
+  public spaces is the group's job.
+- **Standard Facade components (broker, face lib) ERROR on unexpected private
+  opcode/command encounters.** They never guess, never forward-and-hope. A
+  private message only works end-to-end when both endpoints are private-aware
+  — which by definition means the same dev group. Cross-group collisions
+  become loud errors, not silent misinterpretation.
+- This is ONE rule covering three layers: widget opcodes >1,000,000, property
+  opcodes >1,000,000 (see `../vision.md`), and wire commands 0xE0–0xFE. State
+  it once, reference it everywhere.
+
+### Sequencing rule for the rethink
+
+Requirements-from-imagination is what killed v1. The rethink should be
+driven by post-demo dev canvassing (what remote/multi-user actually needs,
+safely) — meshes with sasquatch.md, dexterity.md, scale.md reworks. The only
+pre-committed pieces of any successor are the header-selector value (255) and
+the private-space policy above.
+
+### Doc drift to fix when the rethink starts
+
+- `sasquatch.md` still specifies the OLD type/sub 16-byte header
+  (`[type][session][sub][flags]...`) — it was never updated for the flat
+  restructure. Rewrite its wire section from scratch; don't reconcile.
+- `serendipities/wire-protocol.md` documents the expanded stub as if current
+  (signed routing, two-level dispatch, flags/seq/corr sections, 16-byte parse
+  examples, phantom 0xF8 private range). Needs a rewrite pass — pending this
+  rethink's outcome.
+
+---
+
 ## Small Header (current, 4 bytes)
 
 ```

@@ -18,6 +18,7 @@ app → bind library → facaded → face library → face (GTK3/FLTK/WebSocket)
 
 | File | Tags |
 |------|------|
+| `facade/doc/vision.md` | Settled system vision + open frontiers — judge plans against this |
 | `tools/about.md` | Tools directory: setup, update, clean, logs, i18n, test, deploy scripts |
 | `facade/doc/ipc_flow.md` | IPC protocol, wire format, message types, handoff sequence |
 | `facade/doc/network.md` | Network/multi-host: topology (broker↔broker), transports (QUIC/SSH), auth scaffold, build plan |
