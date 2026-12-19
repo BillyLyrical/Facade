@@ -63,22 +63,26 @@ typedef struct {
 	int var_cache_count;
 } bind_surface_t;
 
-typedef enum {
-	BIND_CONNECTING,
-	BIND_WAITING_FACE,
-	BIND_WAITING_READY,
-	BIND_RUNNING,
-	BIND_DEAD
-} bind_state_t;
+/* In-flight inbound message — set just before sm_run() so SM handlers
+ * can read cmd/payload without changing sm_handler_t's signature.
+ * Valid only for the duration of the handler call.
+ * Session id is the wire header value (mis-route probe in on_ok_surface). */
+struct bind_msg {
+	uint8_t         cmd;
+	uint16_t        session_id;
+	uint16_t        surface_id;
+	const uint8_t  *payload;
+	uint16_t        payload_len;
+};
 
 struct facade_bind {
 	ipc_client_t *conn;
 
 	uint32_t session_id;
-	bind_state_t state;
 
 	/* State machine */
 	sm_t          sm;
+	struct bind_msg current_msg;
 
 	/* Thread safety — separate send/recv locks (recv_lock → send_lock order) */
 	pthread_mutex_t send_lock;
@@ -165,7 +169,7 @@ void            bind_surface_remove(facade_bind_t *b, uint16_t surface_id);
 /* --- Recv dispatch (bind_recv.c) --- */
 int      bind_recv_one(facade_bind_t *b, ipc_client_t *src);
 
-/* State machine table (bind_recv.c) */
+/* State machine table (state/bind_sm.c) */
 extern const sm_transition_t bind_sm_table[BIND_SM_STATE_COUNT][BIND_SM_EV_COUNT];
 extern const char *bind_state_names[BIND_SM_STATE_COUNT];
 extern const char *bind_event_names[BIND_SM_EV_COUNT];

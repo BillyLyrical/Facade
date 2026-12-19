@@ -524,9 +524,16 @@ static void on_peer_data(facaded_t *m, uint8_t cmd, uint16_t sid, uint8_t surfid
 
 void peer_handle_frame(facaded_t *m, int inbound_handle, const uint8_t *data, uint16_t len) {
 	if (!m || !data || len < WIRE_HEADER_SIZE) return;
-	int8_t cmd_raw = (int8_t)data[0];
-	if (cmd_raw < 0) return;
-	uint8_t cmd = (uint8_t)cmd_raw;
+	uint8_t cmd = data[0];
+	if (cmd == CMD_EXPANDED) {
+		log_warn("PEER: reserved, no expanded header");
+		return;
+	}
+	if (cmd >= 0xE0) {
+		log_error("PEER: private/unassigned cmd 0x%02X "
+		          "(zone 0xE0-0xFE is unowned)", cmd);
+		return;
+	}
 	uint16_t sid = unpack_u16(data + 1);
 	uint8_t surfid = data[3];
 	const uint8_t *payload = data + WIRE_HEADER_SIZE;

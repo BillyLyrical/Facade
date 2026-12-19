@@ -22,7 +22,7 @@ all: $(LIB) $(LIB_DIR)/libfacade-bind.so
 $(LIB_DIR)/libfacade-bind.so: $(LIB)
 	ln -sf $(SONAME) $@
 
-$(LIB): ../broker/parse/opcodes.h bind.o bind_recv.o bind_admin.o | $(LIB_DIR)
+$(LIB): ../broker/parse/opcodes.h bind.o bind_recv.o bind_admin.o ../state/bind_sm.o | $(LIB_DIR)
 	$(CC) -shared -o $@ $^ -L../com -lipc -L$(NNG_DIR)/build -lnng -lpthread \
 	    -Wl,-soname,$(SONAME) -Wl,-rpath,'$$ORIGIN' -Wl,--exclude-libs,libipc.a
 
@@ -41,5 +41,9 @@ bind_recv.o: bind_recv.c bind_internal.h bind.h ../com/ipc_client.h
 bind_admin.o: bind_admin.c bind_internal.h bind.h ../com/ipc_client.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
+../state/bind_sm.o: ../state/bind_sm.c bind_internal.h ../state/state.h ../com/wire.h ../log.h
+	$(CC) $(CFLAGS) -c $< -o $@
+
 clean:
 	rm -f *.o $(LIB) $(LIB_DIR)/libfacade-bind.so
+	rm -f ../state/bind_sm.o
