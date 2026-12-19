@@ -694,7 +694,15 @@ void peer_proxy_poll(facaded_t *m) {
 			if (evt->type == IPC_EVENT_MSG && evt->len >= WIRE_HEADER_SIZE) {
 				const uint8_t *p = (const uint8_t *)evt->data;
 				uint8_t cmd = p[0];
-				if (cmd == CMD_FACE_VAR || cmd == CMD_FACE_SIGNAL) {
+				if (cmd == CMD_EXPANDED) {
+					log_warn("PEER: proxy reserved, no expanded header");
+				} else if (cmd >= 0xE0) {
+					/* Same rule as dispatch sites: stock broker never
+					 * forwards private-range cmds. Loud so a non-connect
+					 * on a complex network has a reason in the logs. */
+					log_error("PEER: proxy private/unassigned cmd 0x%02X "
+					          "(zone 0xE0-0xFE is unowned)", cmd);
+				} else if (cmd == CMD_FACE_VAR || cmd == CMD_FACE_SIGNAL) {
 					/* Rewrite session id to peer's remote id */
 					facade_session_t *s = NULL;
 					for (uint32_t j = 0; j < m->session_count; j++)
