@@ -6,18 +6,33 @@ Flat command bytes. 4-byte small header. Jump table dispatch.
 No layout exists behind it. Every other byte is a flat command value.
 See "Rethink plan" below for the live plan; the sections under
 "Small Header" are the current protocol reference.
+"HISTORY — Rethink inputs" is the post-mortem, not the spec.
 
 ---
 
-## Rethink inputs (2026-07-19 discussion)
+## HISTORY — Rethink inputs (2026-07-19 discussion)
+
+> Not a spec. Why the expanded-header design died, and which
+> pieces were kept. Live protocol: "Small Header" onward.
+> Live plan: "Rethink plan". Zones and the private-space policy
+> below were promoted to Standing constraints — those are the
+> live rule; this section is only their origin.
 
 The expanded-header design (signed session/surface routing, flags byte,
 seq numbers, corr_id) was the product of heavy revision and planning —
 designed against real *conceived* requirements: sasquatch worker chains,
 dexterity relay mesh, replay-without-timelogs, stateless request/response.
 Verdict: **over-engineered premature optimisation.** It never reached the
-wire, and the flat restructure (f83d5e9) correctly retired it. This file's
-expanded-header sections below are kept as a historical record, not a spec.
+wire, and the flat restructure (f83d5e9) correctly retired it.
+
+### Old Expanded Header record (DEAD)
+
+```
+[cmd:i8][session:i32][surface:i16][flags:u8][seq:i32][corr_id:i16] → 16 bytes
+```
+
+Never shipped. Only `CMD_EXPANDED = 255` survived it.
+No layout exists behind that value. Committee owns any successor.
 
 ### Why each field failed to earn its place
 
@@ -55,7 +70,7 @@ expanded-header sections below are kept as a historical record, not a spec.
 3. **The revision discipline.** The lesson of f83d5e9 is not "don't plan" —
    it's "plan against consumers, not imagined ones."
 
-### Command byte zones (proposed)
+### Command byte zones (origin of the Standing constraint)
 
 All unsigned. Three zones, each with a clear owner:
 
@@ -101,7 +116,7 @@ bind_recv.c dispatch is exactly what the rethink reshapes, and `bind_state_t`
 dies with that pass. The face half is already done — handlers live in
 facade/src/state/face_sm.c.
 
-### Doc drift to fix when the rethink starts
+### Doc drift to fix when the rethink starts — DONE (Stage 1)
 
 - `sasquatch.md` still specifies the OLD type/sub 16-byte header
   (`[type][session][sub][flags]...`) — it was never updated for the flat
@@ -182,7 +197,9 @@ private (0xE0–0xFE, never interpreted by standard components).
 
 ### Implementation plan (this is the work order)
 
-Stage 1 — Catalog truth in this file (no code).
+Status: Stage 1 ✅ Stage 2 ✅ Stage 3 parked Stage 4 this pass Stage 5 next.
+
+Stage 1 — Catalog truth in this file (no code). ✅
 - Command Map: delete the Cross-app block (0x03–0x06).
   Note 0x03–0x06 and 0x55–0x56 as unassigned history.
 - Delete the "Expanded Header (stubbed, 16 bytes)" section.
@@ -195,7 +212,7 @@ Stage 1 — Catalog truth in this file (no code).
 - Fix doc drift listed above (sasquatch.md wire section rewritten
   from scratch; serendipities/wire-protocol.md reserve-only pass).
 
-Stage 2 — Framing cleanup in code (the commit boundary).
+Stage 2 — Framing cleanup in code (the commit boundary). ✅
 - `facade/src/com/wire.h`: delete WIRE_HEADER_EXPANDED (16) and
   the expanded-layout block from the header comment. Add
   `CMD_EXPANDED 0xFF` — reserved forever, never a real command.
@@ -219,7 +236,7 @@ Capability mechanism exists only as the settled direction in
 `capability_checking.md`. No wire command until the Committee or a
 named consumer. Do not invent.
 
-Stage 4 — Doc close-out (after Stage 2 lands).
+Stage 4 — Doc close-out (after Stage 2 lands). ✅
 sasquatch.md and serendipities/wire-protocol.md as per Stage 1.
 Mark the historical sections of this file (Rethink inputs, old
 Expanded Header record) clearly as history.
@@ -265,7 +282,7 @@ A value reservation only. No layout exists behind it.
 Any future expanded header is a Committee negotiation.
 Receivers log "reserved, no expanded header" and drop.
 
-The old 16-byte layout is dead history (see "Rethink inputs").
+The old 16-byte layout is dead history (see "HISTORY — Rethink inputs").
 Only the selector value 255 survived it.
 
 ---
