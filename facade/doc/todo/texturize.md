@@ -277,7 +277,7 @@ What's open:
 - Theme data arrives via CMD_CONFIG (0x60) as facade-kv text
 - Same format as existing stylesheet — no new wire format, no new message
 - Texture parser reads colour/texture/primitive/filter definitions
-- Font Types (from font_type.md) feed into texture font rendering
+- Font Types (from fonts.md) feed into texture font rendering
 - Hot reload: face reconnects, replays cached textures from theme rules
 - libfacade-face calls and caches libfacade-texture
 

@@ -27,7 +27,7 @@ a file name; binding path → (face, app) is `style_prefs` via groucho
 `CMD_SET_STYLE` once facaded runs. Global colors stay in config `[face]`.
 
 **Fonts:** setup seeds nine `font_types`. Wizard may set `font_size` only —
-full type assignment is fonzie/groucho (`todo/font_type.md`).
+full type assignment is fonzie/groucho (`todo/fonts.md`).
 
 **Apps ship `.face` + `.i18n`:** layout is
 [`facade/doc/todo/blueprint_install.md`](todo/blueprint_install.md). Wizard does
