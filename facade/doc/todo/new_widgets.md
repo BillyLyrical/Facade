@@ -6,7 +6,7 @@ Periodically we'll come through and sort/reprioritize this file.
 
 ## Embedded Surface widget
 
-see also `service_app.md`
+see also `subsurface.md`
 
 A widget that renders another app's UI inside the parent app's window.
 Like an `<iframe>` for facade — one app embeds another's surface.
