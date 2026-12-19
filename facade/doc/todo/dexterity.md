@@ -1,6 +1,12 @@
 # Dexterity — The Cunning Relay
 
-> Status: Proposal
+> Status: PARKED — ace up the sleeve. Reserved wire command (CMD_RELAY, 0xFE)
+> exists; actual capabilities are Committee-level decisions left for the future.
+> This doc captures the vision and design space, not a work plan.
+> QUIC already solves E2E encryption, connection migration, multiplexing, 0-RTT.
+> Dexterity's niche: NAT traversal without public IP, UDP-blocked fallback,
+> multi-hop relay chains, adaptive rerouting — none of which QUIC alone provides.
+> No named consumer today. Do not implement from this doc.
 > Date: 2026-07-15
 > Builds on: `../doc/network.md`, `sasquatch.md`, `../doc/serendipities/transport.md`
 > Related: `service_app.md`, `subsurface.md`
