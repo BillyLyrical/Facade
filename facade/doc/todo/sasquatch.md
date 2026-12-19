@@ -2,6 +2,9 @@
 
 > Status: Proposal (updated for new wire protocol)
 > Builds on: `../doc/wire.md`, `../doc/network.md`
+> Framing: CMD_EXPANDED (0xFF) — sasquatch's expanded header type.
+> Layout is Committee-owned. Stock components drop at 0xFF.
+> See `../doc/wire.md` §CMD_EXPANDED and CMD_RELAY for the two-value scheme.
 
 ## What it is
 
@@ -47,19 +50,18 @@ Workers are **external processes** (any language, any binary). Communication via
 
 ## Wire protocol
 
-The Facade 4-byte small header. Flat command bytes.
-See `../doc/wire.md` — that catalog is the contract.
+The Facade 4-byte small header for local-compatible commands. Remote framing
+uses CMD_EXPANDED (0xFF) to select sasquatch's specialized header type —
+layout is Committee-owned, not yet designed. See `../doc/wire.md`.
 
 ```
-[cmd:u8][session:u16][surface:u8] [payload...]
+[cmd:u8][session:u16][surface:u8] [payload...]   ← small header (local compat)
+[0xFF][...sasquatch expanded header...]           ← remote framing
 ```
 
-Same bytes as local facaded.
+Same bytes as local facaded for shared commands.
 No type/sub split. No 16-byte header. No signed routing.
-cmd is unsigned. 255 is CMD_EXPANDED — reserved, no layout.
-
-sasquatch adds no header fields.
-Worker lifecycle rides the private zone as flat commands.
+cmd is unsigned. 255 selects the sasquatch expanded header.
 
 ### Worker lifecycle (private, 0xE0–0xEB)
 

@@ -10,14 +10,17 @@
  * Small header (the only header that exists):
  *   [cmd:u8][session:u16][surface:u8] → 4 bytes
  *
- * cmd is unsigned, always. CMD_EXPANDED (255) is reserved forever —
- * a value reservation only, no layout behind it. Receivers log
- * "reserved, no expanded header" and drop.
+ * cmd is unsigned, always. Two reserved dispatch values select
+ * specialized framing (Committee-owned layouts):
+ *   0xFF CMD_EXPANDED — sasquatch remote worker/session header
+ *   0xFE CMD_RELAY    — dexterity relay/hop header
+ * Stock components log and drop on both. Neither is a real command.
  *
  * Command zones (fixed from day one):
  *   0x00–0xDF  Facade commands (flat catalog below)
  *   0xE0–0xFE  Private — unowned; standard components ERROR on these
- *   0xFF       CMD_EXPANDED — reserved forever, never a real command
+ *   0xFF       CMD_EXPANDED — sasquatch expanded header (Committee layout)
+ *   0xFE       CMD_RELAY    — dexterity expanded header (Committee layout)
  *
  * Payload: [bytes...]
  * Strings: [uint16 len] [char[] data]
@@ -186,9 +189,11 @@
 /* CMD_COUNT: jump table size (must cover all commands) */
 #define CMD_COUNT              0x73
 
-/* Reserved forever. No layout behind this value. Never a real command.
- * Receivers: log "reserved, no expanded header" and drop. */
-#define CMD_EXPANDED           0xFF
+/* Specialized framing dispatch values — not real commands.
+ * Each selects a Committee-owned expanded header layout.
+ * Stock components: log "expanded/relay frame" and drop. */
+#define CMD_EXPANDED           0xFF   /* sasquatch remote framing */
+#define CMD_RELAY              0xFE   /* dexterity relay framing */
 
 /* --- Stylesheet dialects --- */
 #define STYLE_DIALECT_NONE      0
