@@ -41,14 +41,18 @@ var (
 )
 
 type handlerSet struct {
-	signal       func(surfaceID uint16, name string, val any)
+	// signals is per-name; OnSignal used to overwrite one slot so a second
+	// handler (e.g. FilePicker + ComboBox) silently stole the first. C side
+	// already stores one entry per name — match that here.
+	signals      map[string]func(surfaceID uint16, name string, val any)
+	signal       func(surfaceID uint16, name string, val any) // catch-all fallback
 	varCb        func(surfaceID uint16, name string, val any)
 	varAll       func(surfaceID uint16, name string, val any)
 	faceCrashed  func()
 	disconnected func()
 	ack          func(ok bool, msg string)
 	state        func(msgType uint8, payload []byte)
-	capture       func(png []byte)
+	capture      func(png []byte)
 	surfaceClosed func(surfaceID uint16, reason uint8, remaining uint32, text string)
 	surfaceReady  func(surfaceID uint16, reason uint8)
 }
@@ -60,10 +64,21 @@ func goSignalCB(ud unsafe.Pointer, surfaceID C.uint16_t, name *C.char, cType C.u
 	mu.Lock()
 	h, ok := handlers[id]
 	mu.Unlock()
-	if !ok || h.signal == nil {
+	if !ok {
 		return
 	}
-	h.signal(uint16(surfaceID), C.GoString(name), unmarshalValue(uint8(cType), val, uint16(valLen)))
+	n := C.GoString(name)
+	v := unmarshalValue(uint8(cType), val, uint16(valLen))
+	sid := uint16(surfaceID)
+	if h.signals != nil {
+		if fn, found := h.signals[n]; found && fn != nil {
+			fn(sid, n, v)
+			return
+		}
+	}
+	if h.signal != nil {
+		h.signal(sid, n, v)
+	}
 }
 
 //export goVarCB
@@ -270,7 +285,10 @@ func (b *Bind) Register(blueprint string) error {
 func (b *Bind) OnSignal(name string, fn func(surfaceID uint16, name string, val any)) {
 	cName := C.CString(name)
 	defer C.free(unsafe.Pointer(cName))
-	b.hset.signal = fn
+	if b.hset.signals == nil {
+		b.hset.signals = make(map[string]func(surfaceID uint16, name string, val any))
+	}
+	b.hset.signals[name] = fn
 	C.facade_bind_on_signal(b.ptr, cName,
 		(C.facade_signal_fn)(unsafe.Pointer(C.c_signal_trampoline)), unsafe.Pointer(b.id))
 }

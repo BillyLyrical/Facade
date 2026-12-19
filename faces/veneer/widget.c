@@ -18,16 +18,23 @@ static void on_filepicker_clicked(GtkButton *button, gpointer user_data);
 
 static void pack_child(GtkWidget *container, GtkWidget *child,
                        VeneerWidget *cw) {
-	int32_t expand = veneer_get_bool(cw, PROP_EXPANDABLE, 0);
+	/* ScrolledViewport and Markdown are content panes: pack them to fill
+	 * leftover box space by default. expandable() is only spec'd on
+	 * H/VSpacer, so these cannot opt in — without this, Markdown/TextArea
+	 * panes shrink to natural size (a few rows) inside a Window. */
+	int32_t expand_default =
+		(cw->type == WIDGET_SCROLLEDVIEWPORT || cw->type == WIDGET_MARKDOWN) ? 1 : 0;
+	int32_t expand = veneer_get_bool(cw, PROP_EXPANDABLE, expand_default);
 	int32_t margin = veneer_get_int(cw, PROP_MARGIN, 0);
 
 	if (GTK_IS_BOX(container)) {
-		GtkPackType pack = GTK_PACK_START;
+		/* fill must follow expand. Tying fill to margin>0 (old heuristic)
+		 * left expanded panes natural-size and centred in a tall
+		 * allocation — the "tiny Markdown" symptom. */
+		gboolean expand_b = expand ? TRUE : FALSE;
+		gboolean fill_b = (expand || margin > 0) ? TRUE : FALSE;
 		gtk_box_pack_start(GTK_BOX(container), child,
-		                   expand ? TRUE : FALSE,
-		                   margin > 0 ? TRUE : FALSE,
-		                   (guint)margin);
-		(void)pack;
+		                   expand_b, fill_b, (guint)margin);
 	} else if (GTK_IS_GRID(container)) {
 		int row = (int)veneer_get_int(cw, PROP_ROW, -1);
 		int col = (int)veneer_get_int(cw, PROP_COL, -1);
@@ -1021,6 +1028,14 @@ void md_render(GtkTextBuffer *buf, const char *source) {
 	cmark_parser_free(parser);
 	if (!doc) return;
 
+	/* cmark nodes are NOT GObjects — do not g_object_set_data on them.
+	 * (That was the flood of G_IS_OBJECT criticals and the reason tags
+	 * never stuck.) Nesting is well-named; keep a stack of marks. */
+	enum { MD_MAX_MARKS = 64 };
+	GtkTextMark *marks[MD_MAX_MARKS];
+	const char *tags[MD_MAX_MARKS];
+	int sp = 0;
+
 	cmark_iter *iter = cmark_iter_new(doc);
 	cmark_event_type ev;
 	cmark_node *node;
@@ -1030,6 +1045,7 @@ void md_render(GtkTextBuffer *buf, const char *source) {
 		cmark_node_type ntype = cmark_node_get_type(node);
 
 		if (ev == CMARK_EVENT_ENTER) {
+			const char *tag = NULL;
 			switch (ntype) {
 			case CMARK_NODE_TEXT: {
 				GtkTextIter end;
@@ -1038,117 +1054,124 @@ void md_render(GtkTextBuffer *buf, const char *source) {
 				if (lit) gtk_text_buffer_insert(buf, &end, lit, -1);
 				break;
 			}
-			case CMARK_NODE_STRONG:
-			case CMARK_NODE_EMPH:
-			case CMARK_NODE_CODE:
-			case CMARK_NODE_LINK:
-			case CMARK_NODE_HEADING: {
+			case CMARK_NODE_SOFTBREAK: {
 				GtkTextIter end;
 				gtk_text_buffer_get_end_iter(buf, &end);
-				GtkTextMark *mark = gtk_text_buffer_create_mark(buf, NULL, &end, FALSE);
-				g_object_set_data(G_OBJECT(node), "md-mark", mark);
+				gtk_text_buffer_insert(buf, &end, " ", 1);
 				break;
 			}
-			case CMARK_NODE_CODE_BLOCK: {
-				GtkTextIter end;
-				gtk_text_buffer_get_end_iter(buf, &end);
-				GtkTextMark *mark = gtk_text_buffer_create_mark(buf, NULL, &end, FALSE);
-				g_object_set_data(G_OBJECT(node), "md-mark", mark);
-				const char *lit = cmark_node_get_literal(node);
-				if (lit) gtk_text_buffer_insert(buf, &end, lit, -1);
-				break;
-			}
-			case CMARK_NODE_BLOCK_QUOTE:
-			case CMARK_NODE_PARAGRAPH: {
-				GtkTextIter end;
-				gtk_text_buffer_get_end_iter(buf, &end);
-				GtkTextMark *mark = gtk_text_buffer_create_mark(buf, NULL, &end, FALSE);
-				g_object_set_data(G_OBJECT(node), "md-mark", mark);
-				break;
-			}
-			default:
-				break;
-			}
-		} else {
-			GtkTextMark *mark = g_object_get_data(G_OBJECT(node), "md-mark");
-
-			switch (ntype) {
-			case CMARK_NODE_STRONG:
-				if (mark) {
-					GtkTextIter start, end;
-					gtk_text_buffer_get_iter_at_mark(buf, &start, mark);
-					gtk_text_buffer_get_end_iter(buf, &end);
-					gtk_text_buffer_apply_tag_by_name(buf, "bold", &start, &end);
-					gtk_text_buffer_delete_mark(buf, mark);
-				}
-				break;
-			case CMARK_NODE_EMPH:
-				if (mark) {
-					GtkTextIter start, end;
-					gtk_text_buffer_get_iter_at_mark(buf, &start, mark);
-					gtk_text_buffer_get_end_iter(buf, &end);
-					gtk_text_buffer_apply_tag_by_name(buf, "italic", &start, &end);
-					gtk_text_buffer_delete_mark(buf, mark);
-				}
-				break;
-			case CMARK_NODE_CODE:
-				if (mark) {
-					GtkTextIter start, end;
-					gtk_text_buffer_get_iter_at_mark(buf, &start, mark);
-					gtk_text_buffer_get_end_iter(buf, &end);
-					gtk_text_buffer_apply_tag_by_name(buf, "code", &start, &end);
-					gtk_text_buffer_delete_mark(buf, mark);
-				}
-				break;
-			case CMARK_NODE_LINK:
-				if (mark) {
-					GtkTextIter start, end;
-					gtk_text_buffer_get_iter_at_mark(buf, &start, mark);
-					gtk_text_buffer_get_end_iter(buf, &end);
-					gtk_text_buffer_apply_tag_by_name(buf, "link", &start, &end);
-					gtk_text_buffer_delete_mark(buf, mark);
-				}
-				break;
-			case CMARK_NODE_HEADING: {
-				int level = cmark_node_get_heading_level(node);
-				if (mark && level >= 1 && level <= 6) {
-					char tagname[16];
-					snprintf(tagname, sizeof(tagname), "heading%d", level);
-					GtkTextIter start, end;
-					gtk_text_buffer_get_iter_at_mark(buf, &start, mark);
-					gtk_text_buffer_get_end_iter(buf, &end);
-					gtk_text_buffer_apply_tag_by_name(buf, tagname, &start, &end);
-					gtk_text_buffer_delete_mark(buf, mark);
-				}
-				break;
-			}
-			case CMARK_NODE_CODE_BLOCK:
-				if (mark) {
-					GtkTextIter start, end;
-					gtk_text_buffer_get_iter_at_mark(buf, &start, mark);
-					gtk_text_buffer_get_end_iter(buf, &end);
-					gtk_text_buffer_apply_tag_by_name(buf, "codeblock", &start, &end);
-					gtk_text_buffer_delete_mark(buf, mark);
-				}
-				break;
-			case CMARK_NODE_PARAGRAPH: {
+			case CMARK_NODE_LINEBREAK: {
 				GtkTextIter end;
 				gtk_text_buffer_get_end_iter(buf, &end);
 				gtk_text_buffer_insert(buf, &end, "\n", 1);
 				break;
 			}
-			case CMARK_NODE_BLOCK_QUOTE:
-				if (mark) {
-					GtkTextIter start, end;
-					gtk_text_buffer_get_iter_at_mark(buf, &start, mark);
+			case CMARK_NODE_CODE:
+				tag = "code";
+				break;
+			case CMARK_NODE_STRONG:
+				tag = "bold";
+				break;
+			case CMARK_NODE_EMPH:
+				tag = "italic";
+				break;
+			case CMARK_NODE_LINK:
+			case CMARK_NODE_IMAGE:
+				tag = "link";
+				break;
+			case CMARK_NODE_HEADING: {
+				int level = cmark_node_get_heading_level(node);
+				static const char *htags[7] = {
+					NULL, "heading1", "heading2", "heading3",
+					"heading4", "heading5", "heading6"
+				};
+				tag = (level >= 1 && level <= 6) ? htags[level] : NULL;
+				break;
+			}
+			case CMARK_NODE_CODE_BLOCK: {
+				/* Mark first — tag range is mark→end after the literal. */
+				tag = "codeblock";
+				if (tag && sp < MD_MAX_MARKS) {
+					GtkTextIter end;
 					gtk_text_buffer_get_end_iter(buf, &end);
-					gtk_text_buffer_apply_tag_by_name(buf, "blockquote", &start, &end);
-					gtk_text_buffer_delete_mark(buf, mark);
+					/* left_gravity: mark stays at the START as text is
+					 * inserted after it (right gravity slid to the end →
+					 * empty tag range → headings looked like body). */
+					marks[sp] = gtk_text_buffer_create_mark(buf, NULL, &end, TRUE);
+					tags[sp] = tag;
+					sp++;
+					tag = NULL;
 				}
+				GtkTextIter end;
+				gtk_text_buffer_get_end_iter(buf, &end);
+				const char *lit = cmark_node_get_literal(node);
+				if (lit) gtk_text_buffer_insert(buf, &end, lit, -1);
+				break;
+			}
+			case CMARK_NODE_BLOCK_QUOTE:
+				tag = "blockquote";
 				break;
 			default:
 				break;
 			}
+			if (tag && sp < MD_MAX_MARKS) {
+				GtkTextIter end;
+				gtk_text_buffer_get_end_iter(buf, &end);
+				/* left_gravity — see CODE_BLOCK case. */
+				marks[sp] = gtk_text_buffer_create_mark(buf, NULL, &end, TRUE);
+				tags[sp] = tag;
+				sp++;
+			}
+			continue;
+		}
+
+		/* Pop and apply BEFORE block newlines so trailing \n are not bold. */
+		if (sp > 0) {
+			int is_tagged = 0;
+			switch (ntype) {
+			case CMARK_NODE_CODE:
+			case CMARK_NODE_STRONG:
+			case CMARK_NODE_EMPH:
+			case CMARK_NODE_LINK:
+			case CMARK_NODE_IMAGE:
+			case CMARK_NODE_HEADING:
+			case CMARK_NODE_CODE_BLOCK:
+			case CMARK_NODE_BLOCK_QUOTE:
+				is_tagged = 1;
+				break;
+			default:
+				break;
+			}
+			if (is_tagged) {
+				sp--;
+				GtkTextIter start, end;
+				gtk_text_buffer_get_iter_at_mark(buf, &start, marks[sp]);
+				gtk_text_buffer_get_end_iter(buf, &end);
+				if (tags[sp] && gtk_text_iter_compare(&start, &end) < 0)
+					gtk_text_buffer_apply_tag_by_name(buf, tags[sp], &start, &end);
+				gtk_text_buffer_delete_mark(buf, marks[sp]);
+			}
+		}
+
+		/* EXIT block spacing */
+		switch (ntype) {
+		case CMARK_NODE_HEADING: {
+			GtkTextIter end;
+			gtk_text_buffer_get_end_iter(buf, &end);
+			gtk_text_buffer_insert(buf, &end, "\n\n", 2);
+			break;
+		}
+		case CMARK_NODE_PARAGRAPH:
+		case CMARK_NODE_CODE_BLOCK:
+		case CMARK_NODE_ITEM:
+		case CMARK_NODE_THEMATIC_BREAK: {
+			GtkTextIter end;
+			gtk_text_buffer_get_end_iter(buf, &end);
+			gtk_text_buffer_insert(buf, &end, "\n", 1);
+			break;
+		}
+		default:
+			break;
 		}
 	}
 

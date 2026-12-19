@@ -1,0 +1,34 @@
+App[
+    Window[
+        title("Facade docs")
+        width(880)
+        height(640)
+        Box[
+            orientation("vertical")
+            Box[
+                orientation("horizontal")
+                margin(8)
+                Label[ text("Doc:") bold(true) ]
+                ComboBox[
+                    options(Var[bind("docs") default("")])
+                    onchange("pick")
+                    rows(16)
+                ]
+                FilePicker[
+                    text("Open…")
+                    filter(".md")
+                    onchange("open")
+                ]
+                HSpacer[]
+                Label[
+                    text(Var[bind("title") default("")])
+                    bold(true)
+                ]
+            ]
+            Separator[]
+            Markdown[
+                text(Var[bind("body") default("Loading…")])
+            ]
+        ]
+    ]
+]
