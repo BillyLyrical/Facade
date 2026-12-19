@@ -100,13 +100,4 @@ void facaded_attach_timeouts(facaded_t *m, time_t now);
 int session_switch_face(facaded_t *m, const char *new_face_type,
                         const char *app_filter);
 
-/* Cross-app communication (crossapp.c) */
-int facaded_handle_crossapp(facaded_t *m, int handle, uint8_t sub,
-                            int32_t target_session, int16_t target_surface,
-                            const uint8_t *payload, uint16_t len);
-int facaded_handle_declare_vars(facaded_t *m, int handle,
-                                 const uint8_t *payload, uint16_t len,
-                                 uint8_t is_exposed);
-int facaded_handle_query_targets(facaded_t *m, int handle);
-
 #endif /* FACADE_SESSION_H */

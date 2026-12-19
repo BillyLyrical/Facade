@@ -114,13 +114,6 @@ struct facade_surface {
 	uint32_t        peer_tree_len;
 };
 
-#define CROSSAPP_MAX_VARS 32
-
-/* --- Cross-app var declarations --- */
-typedef struct {
-	char name[64];
-} crossapp_var_t;
-
 /* --- Session --- */
 typedef struct facade_session facade_session_t;
 struct facade_session {
@@ -144,14 +137,6 @@ struct facade_session {
 	 * Seeded on first REGISTER from resolve_app_face/default; updated by
 	 * session_switch_face. Without this, toggle reverts to the registry face. */
 	char           *face_type;
-
-	/* Cross-app: vars this session exposes to other apps */
-	crossapp_var_t  exposed[CROSSAPP_MAX_VARS];
-	uint32_t        exposed_count;
-
-	/* Cross-app: vars this session accepts from other apps */
-	crossapp_var_t  accepted[CROSSAPP_MAX_VARS];
-	uint32_t        accepted_count;
 
 	/* N2 peer bridge (see peer.h / network.md) */
 	int             peer_role;      /* 0=local, 1=app-local+face-remote, 2=app-remote+face-local */

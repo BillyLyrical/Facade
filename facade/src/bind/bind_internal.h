@@ -112,9 +112,6 @@ struct facade_bind {
 	facade_surface_ready_fn on_surface_ready;
 	void *surface_ready_ud;
 
-	facade_signal_fn on_crossapp;
-	void *crossapp_ud;
-
 	facade_capture_fn on_capture;
 	void *capture_ud;
 

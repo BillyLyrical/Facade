@@ -683,19 +683,6 @@ int admin_state_handle(facaded_t *m, int handle, uint8_t cmd,
 typedef int (*admin_handler_t)(facaded_t *m, int handle,
                                const uint8_t *payload, uint16_t len);
 
-/* Declare exposed vars (wrapper for different flag values) */
-static int handle_declare_exposed(facaded_t *m, int handle,
-                                  const uint8_t *payload, uint16_t len) {
-	return facade_broker_declare_vars((facade_broker_t *)m, handle,
-	                                  payload, len, 1);
-}
-
-static int handle_declare_accepted(facaded_t *m, int handle,
-                                   const uint8_t *payload, uint16_t len) {
-	return facade_broker_declare_vars((facade_broker_t *)m, handle,
-	                                  payload, len, 0);
-}
-
 /* Admin command jump table */
 static admin_handler_t admin_handlers[CMD_COUNT] = {
 	[CMD_ADD_BLUEPRINT]      = handle_add_blueprint,
@@ -717,8 +704,6 @@ static admin_handler_t admin_handlers[CMD_COUNT] = {
 	[CMD_SWITCH_FACE]      = handle_switch_face,
 	[CMD_RELOAD_BLUEPRINT]   = handle_reload_blueprint,
 	[CMD_ADMIN_CLOSE_SURFACE] = handle_close_surface,
-	[CMD_DECLARE_EXPOSED]    = handle_declare_exposed,
-	[CMD_DECLARE_ACCEPTED]   = handle_declare_accepted,
 };
 
 int admin_handle(facaded_t *m, int handle, uint8_t cmd,
