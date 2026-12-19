@@ -261,8 +261,6 @@ facade_bind_t *facade_bind_connect(const char *facaded_uri) {
 		return NULL;
 	}
 
-	b->state = BIND_CONNECTING;
-
 	/* Initialize state machine — start at WAITING_HELLO since we send HELLO immediately */
 	sm_init_at(&b->sm, &bind_sm_table[0][0],
 	           BIND_SM_STATE_COUNT, BIND_SM_EV_COUNT, b, BIND_SM_WAITING_HELLO);
@@ -334,9 +332,6 @@ int facade_bind_hello(facade_bind_t *b, const char *app_name, int is_admin) {
 	free(msg);
 
 	if (rc == 0) {
-		pthread_mutex_lock(&b->recv_lock);
-		b->state = BIND_WAITING_FACE;
-		pthread_mutex_unlock(&b->recv_lock);
 		log_debug("bind: HELLO sent, app='%s' admin=%d", app_name, is_admin);
 	}
 	return rc == 0 ? 0 : FACADE_BIND_ERR_SEND;

@@ -7,11 +7,17 @@
  * Wire format types shared across all Facade components.
  * This is the single source of truth for protocol constants.
  *
- * Small header (positive cmd byte):
+ * Small header (the only header that exists):
  *   [cmd:u8][session:u16][surface:u8] → 4 bytes
  *
- * Expanded header (negative cmd byte, stubbed for future):
- *   [cmd:i8][session:i32][surface:i16][flags:u8][seq:i32][corr_id:i16] → 16 bytes
+ * cmd is unsigned, always. CMD_EXPANDED (255) is reserved forever —
+ * a value reservation only, no layout behind it. Receivers log
+ * "reserved, no expanded header" and drop.
+ *
+ * Command zones (fixed from day one):
+ *   0x00–0xDF  Facade commands (flat catalog below)
+ *   0xE0–0xFE  Private — unowned; standard components ERROR on these
+ *   0xFF       CMD_EXPANDED — reserved forever, never a real command
  *
  * Payload: [bytes...]
  * Strings: [uint16 len] [char[] data]
@@ -40,19 +46,18 @@
 
 /* --- Header sizes --- */
 #define WIRE_HEADER_SMALL    4
-#define WIRE_HEADER_EXPANDED 16
 #define WIRE_HEADER_SIZE     WIRE_HEADER_SMALL
 
 /*
- * Commands: flat byte values, 0-126 for small header.
- * Each set occupies a contiguous range for easy bounds checking.
+ * Commands: flat unsigned byte values. Each set occupies a contiguous
+ * range for easy bounds checking. Zones: see header comment.
  *
  * Set          First   Last    Count
  * ─────────────────────────────────
  * System       0x00    0x02      3
  * OK           0x10    0x1A     11
  * Face         0x20    0x2A     11
- * Surface      0x30    0x36      7
+ * Surface      0x30    0x3B     12
  * Var          0x40    0x43      4
  * Admin        0x44    0x58     19
  * Signal       0x59    0x5A      2
@@ -60,7 +65,11 @@
  * State        0x61    0x6B     11
  * Blueprint    0x70    0x71      2
  * ─────────────────────────────────
- * Total                     71
+ * Total                     76
+ *
+ * Unassigned history (do not reuse without cause):
+ *   0x03–0x06  were CROSSAPP_*, removed
+ *   0x55–0x56  were DECLARE_*, removed
  */
 
 /* System: handshake, lifecycle */
@@ -176,6 +185,10 @@
 
 /* CMD_COUNT: jump table size (must cover all commands) */
 #define CMD_COUNT              0x73
+
+/* Reserved forever. No layout behind this value. Never a real command.
+ * Receivers: log "reserved, no expanded header" and drop. */
+#define CMD_EXPANDED           0xFF
 
 /* --- Stylesheet dialects --- */
 #define STYLE_DIALECT_NONE      0

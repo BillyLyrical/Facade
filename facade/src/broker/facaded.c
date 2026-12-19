@@ -489,19 +489,21 @@ int facaded_poll(facaded_t *m, int timeout_ms) {
 				const uint8_t *p = (const uint8_t *)evt->data;
 				uint16_t plen = (uint16_t)evt->len;
 				if (plen < WIRE_HEADER_SIZE) break;
-				int8_t cmd_raw = (int8_t)p[0];
+				uint8_t cmd = p[0];
 				uint16_t session_id = unpack_u16(p + 1);
 				uint8_t surface_id = p[3];
 				const uint8_t *payload = p + WIRE_HEADER_SIZE;
 				uint16_t payload_len = plen - WIRE_HEADER_SIZE;
 
-				/* Negative cmd = expanded header (stubbed) */
-				if (cmd_raw < 0) {
-					log_warn("BIND: expanded header not yet implemented (cmd=%d)", cmd_raw);
+				if (cmd == CMD_EXPANDED) {
+					log_warn("BIND: reserved, no expanded header");
 					break;
 				}
-
-				uint8_t cmd = (uint8_t)cmd_raw;
+				if (cmd >= 0xE0) {
+					log_error("BIND: private/unassigned cmd 0x%02X "
+					          "(zone 0xE0-0xFE is unowned)", cmd);
+					break;
+				}
 
 				if (is_admin_cmd(cmd) || is_state_cmd(cmd)) {
 					if (m->ops.on_admin)
@@ -514,7 +516,7 @@ int facaded_poll(facaded_t *m, int timeout_ms) {
 				}
 
 				if (cmd >= CMD_COUNT || !bind_handlers[cmd]) {
-					log_warn("BIND: unknown cmd %d", cmd_raw);
+					log_warn("BIND: unknown cmd %d", cmd);
 					break;
 				}
 
@@ -543,20 +545,24 @@ int facaded_poll(facaded_t *m, int timeout_ms) {
 				const uint8_t *p = (const uint8_t *)evt->data;
 				uint16_t plen = (uint16_t)evt->len;
 				if (plen < WIRE_HEADER_SIZE) break;
-				int8_t cmd_raw = (int8_t)p[0];
+				uint8_t cmd = p[0];
 				uint16_t session_id = unpack_u16(p + 1);
 				uint8_t surface_id = p[3];
 				const uint8_t *payload = p + WIRE_HEADER_SIZE;
 				uint16_t payload_len = plen - WIRE_HEADER_SIZE;
 
-				if (cmd_raw < 0) {
-					log_warn("FACE: expanded header not yet implemented (cmd=%d)", cmd_raw);
+				if (cmd == CMD_EXPANDED) {
+					log_warn("FACE: reserved, no expanded header");
+					break;
+				}
+				if (cmd >= 0xE0) {
+					log_error("FACE: private/unassigned cmd 0x%02X "
+					          "(zone 0xE0-0xFE is unowned)", cmd);
 					break;
 				}
 
-				uint8_t cmd = (uint8_t)cmd_raw;
 				if (cmd >= CMD_COUNT || !face_handlers[cmd]) {
-					log_warn("FACE: unknown cmd %d", cmd_raw);
+					log_warn("FACE: unknown cmd %d", cmd);
 					break;
 				}
 
@@ -595,14 +601,17 @@ int facaded_poll(facaded_t *m, int timeout_ms) {
 				const uint8_t *p = (const uint8_t *)evt->data;
 				uint16_t plen = (uint16_t)evt->len;
 				if (plen < WIRE_HEADER_SIZE) break;
-				int8_t cmd_raw = (int8_t)p[0];
+				uint8_t cmd = p[0];
 
-				if (cmd_raw < 0) {
-					log_warn("QUIC: expanded header not yet implemented (cmd=%d)", cmd_raw);
+				if (cmd == CMD_EXPANDED) {
+					log_warn("QUIC: reserved, no expanded header");
 					break;
 				}
-
-				uint8_t cmd = (uint8_t)cmd_raw;
+				if (cmd >= 0xE0) {
+					log_error("QUIC: private/unassigned cmd 0x%02X "
+					          "(zone 0xE0-0xFE is unowned)", cmd);
+					break;
+				}
 
 				/* N3: QUIC is broker↔broker only. Clients (app/face/ctl)
 				 * stay on UDS — no face_handlers fallthrough. Wrong PSK

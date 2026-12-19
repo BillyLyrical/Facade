@@ -417,13 +417,18 @@ int drain_cmd(facade_face_conn_t *f) {
 
 		if (evt->type == IPC_EVENT_MSG && evt->len >= WIRE_HEADER_SIZE) {
 			const uint8_t *p = (const uint8_t *)evt->data;
-			int8_t cmd_raw = (int8_t)p[0];
-			if (cmd_raw < 0) {
-				log_warn("face: expanded header not yet implemented (cmd=%d)", cmd_raw);
+			uint8_t cmd = p[0];
+			if (cmd == CMD_EXPANDED) {
+				log_warn("face: reserved, no expanded header");
 				ipc_event_free(evt);
 				continue;
 			}
-			uint8_t cmd = (uint8_t)cmd_raw;
+			if (cmd >= 0xE0) {
+				log_error("face: private/unassigned cmd 0x%02X "
+				          "(zone 0xE0-0xFE is unowned)", cmd);
+				ipc_event_free(evt);
+				continue;
+			}
 			uint16_t session_id = (uint16_t)p[1] | ((uint16_t)p[2] << 8);
 			uint8_t surface_id = p[3];
 			const uint8_t *payload = p + WIRE_HEADER_SIZE;

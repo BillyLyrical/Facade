@@ -15,12 +15,13 @@ only routes messages into `sm_run()`. See `state.h` for the contract and
   surfaces, fire face callbacks. Table is total over per-surface events
   so multi-window traffic is never dropped; handlers refine state via
   the surface table (`refine_alive`).
+- `bind_sm.c` — bind library connection SM (DEAD/WAITING_HELLO/
+  WAITING_READY/RUNNING/CRASHED). Handlers parse `b->current_msg`,
+  connect face sockets, fire bind callbacks. `bind_state_t` and its
+  raw assignments are gone — this table is the only state truth.
 
-## Planned here (state_change.md Stage 2+)
+## Planned here (state_change.md Stage 3+)
 
-- `bind_sm.c` — bind library SM; deletes `bind_state_t` and its raw
-  assignments. Queued to ride along with the wire rethink (see
-  todo/new_wire_plan.md).
 - `facaded_sm.c` — facaded's surface SM already lives in
   `broker/lifecycle/surface_sm.c` with handlers-as-logic; a move here is
   cosmetic and not scheduled.
