@@ -10,8 +10,8 @@ crash your app, or steal your data. This is the foundation of everything we buil
 
 ## The Three Laws
 
-They gate every new widget, property, and feature must pass. Governance
-adjudicates disputes against these (see Ecosystem & Governance).
+The gate every new widget, property, and feature must pass.
+Governance adjudicates disputes against these (see Ecosystem & Governance).
 
 ### A. Is it Non-Turing Complete?
 
