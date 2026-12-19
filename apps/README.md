@@ -7,6 +7,8 @@ face with signals and vars. They never draw.
 |-----|------------|
 | [hello](hello/) | Smallest example — start here |
 | [countdown](countdown/) | Timer demo; multi-window toggle |
+| [demonstrator](demonstrator/) | Self-guided Facade tour (squiz → facaded → network) |
+| [brochure](brochure/) | Go markdown reader/display (tour network companion) |
 | [groucho](groucho/) | Admin (faces, apps, prefs, i18n) |
 | [fonzie](fonzie/) | Font types browser/assigner |
 | [visage](visage/) | Try faces live; commit to registry |
