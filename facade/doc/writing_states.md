@@ -9,18 +9,23 @@ Facade. The SM is the single source of truth for component behavior.
 
 ```
 facade/src/com/sm.h, sm.c       ← generic SM types + implementation
-facade/src/face/face_internal.h ← face SM enum, table, handlers, names
+facade/src/state/state.h        ← handler contract (shared)
+facade/src/state/face_sm.c      ← face SM: table + handlers + names
+facade/src/state/bind_sm.c      ← bind SM: table + handlers + names
 facade/src/broker/lifecycle/
-  surface_sm.c / surface_sm.h   ← V4 surface lifecycle SM
+  surface_sm.c / surface_sm.h   ← V4 surface lifecycle SM (facaded)
 
+facade/src/face/face_internal.h ← face enums + struct face_msg
+facade/src/bind/bind_internal.h ← bind enums + struct bind_msg
 facade/src/face/face_cmd.c      ← thin dispatch: parse wire → sm_run()
 facade/src/bind/bind_recv.c     ← thin dispatch: parse wire → sm_run()
 facade/src/broker/session/      ← thin dispatch: parse wire → sm_run()
 ```
 
-The dispatch files parse wire headers and route to `sm_run()`. The SM
-tables/handlers live next to their component. Reading one SM file tells
-you everything that component does.
+The dispatch files parse wire headers and route to `sm_run()`.
+Face and bind SM tables/handlers live in `state/` — one file per
+machine. Reading one SM file tells you everything that component does.
+`state/plan.md` is that directory's map.
 
 ---
 
@@ -131,10 +136,11 @@ still transitions — the component doesn't get stuck.
 ## Current Message Context
 
 Handlers need access to the message payload. Store it on the struct
-before calling `sm_run()`.
+before calling `sm_run()`. Face uses `struct face_msg`, bind uses
+`struct bind_msg` — same pattern, different fields.
 
 ```c
-// In the internal header:
+// face_internal.h:
 struct face_msg {
     uint8_t cmd;
     uint32_t surface_id;
@@ -147,6 +153,15 @@ struct facade_face_client {
     struct face_msg current_msg;
     sm_t sm;
     ...
+};
+
+// bind_internal.h:
+struct bind_msg {
+    uint8_t cmd;
+    uint16_t session_id;
+    uint16_t surface_id;
+    const uint8_t *payload;
+    uint16_t payload_len;
 };
 ```
 
@@ -182,7 +197,7 @@ Not all commands go through the SM. Only lifecycle commands do.
 - VAR_SET, VAR_GET, VAR_DELETE, VAR_LIST
 - SIGNAL_SEND
 - CAPTURE_REQUEST, CAPTURE_IMAGE
-- ERROR, STATE_*, CROSSAPP_*
+- ERROR, STATE_*
 
 Data channel commands happen in any state. They don't drive lifecycle
 transitions. They stay in the dispatch function as a simple switch.
@@ -250,6 +265,11 @@ wrong events, or the table has wrong entries.
 |------|----------|
 | `facade/src/com/sm.h` | Generic SM types and API |
 | `facade/src/com/sm.c` | Generic SM implementation |
-| `facade/src/face/face_internal.h` | Face SM: enum, table, handlers, names |
+| `facade/src/state/state.h` | Handler contract (shared) |
+| `facade/src/state/face_sm.c` | Face SM: table + handlers + names |
+| `facade/src/state/bind_sm.c` | Bind SM: table + handlers + names |
+| `facade/src/state/plan.md` | Map of `state/` and known gotchas |
+| `facade/src/face/face_internal.h` | Face enums + `struct face_msg` |
+| `facade/src/bind/bind_internal.h` | Bind enums + `struct bind_msg` |
 | `facade/src/broker/lifecycle/surface_sm.c` | Surface lifecycle SM (V4) |
 | `facade/doc/states.md` | SM specifications (states, events, transitions) |
