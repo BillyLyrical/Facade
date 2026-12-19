@@ -2,8 +2,28 @@
 
 > Status: **Design (proposal)** — not implemented  
 > Date: 2026-12-13  
-> Related: `doc/blueprint_versioning.md` (partially implemented, partially stale),  
+> Related: `doc/blueprint_versioning.md` (old resolution pipeline — shipped),  
 > `src/broker/blueprint/plan.md`, `src/broker/store/blueprint.c`, `facade/src/identity_hash.h`
+
+## Current state (implementation status)
+
+| Piece | State |
+|-------|-------|
+| `identity_hash.h` + `bp_compute_identity()` | **Shipped** — broker computes identity from `/proc/{pid}/exe` on REGISTER |
+| `tools/facade-identity` CLI | **Shipped** — same header, one algorithm |
+| DB `(app_identity, bp_name)` resolution | **Shipped** — old pipeline (see `blueprint_versioning.md`) |
+| Filesystem fallback scan | **Shipped** — glob `{identity}/{name}=*.face`, last lex wins |
+| `store_blueprint_save()` import primitive | **Shipped** — writes under identity tree + DB row |
+| Mode-tagged REGISTER (`register_name/path/text`) | **Not shipped** — still one heuristic `facade_bind_register(b, s)` |
+| `source` column (cache/pin/external) | **Not shipped** |
+| `blueprint_import` config policy | **Not shipped** |
+| Import pipeline with policy | **Not shipped** |
+| Install UX (setup.sh seeding, CLI tool) | **Not shipped** |
+| Consent UI (`ask`) | **Deferred past v1** |
+
+Phases 1–2 of this doc are the next implementation work. Phase 0 decisions
+are locked (checkboxes below). The old resolution pipeline works but lacks
+mode tagging, import policy, and `source` tracking — those are what this doc adds.
 
 ## Problem
 

@@ -1,7 +1,10 @@
 # Blueprint Versioning and Resolution
 
-> Status: Implemented
-> Date: 2026-07-12
+> Status: **Shipped** (old resolution pipeline) — superseded in part by
+> `todo/blueprint_install.md` which adds mode-tagged REGISTER, import policy,
+> and `source` tracking. This doc describes what exists today; the install
+> doc describes what comes next.
+> Date: 2026-07-12 (updated status)
 
 ## Principle
 
@@ -174,11 +177,12 @@ The app can also generate blueprints programmatically (for testing,
 dynamic UIs, etc.) — in which case it sends inline text. This is the
 exception, not the norm.
 
-### Security: facaded does NOT read arbitrary file paths
+### Security: facaded reads only within its home
 
-If the app sends a path, facaded does NOT open that path. The path is
-only used as a hint for DB/filesystem lookup. The actual file reading
-happens within `~/.facade/apps/{identity}/blueprints/` — a directory facaded owns.
+If the app sends a path, facaded may read it **only for import/copy** into
+`~/.facade/apps/{identity}/blueprints/` (see `todo/blueprint_install.md`).
+It never executes the path, never symlinks external trees into the home.
+After import, all resolution reads from the identity directory only.
 
 If the app sends inline text, facaded stores it in the cache directory
 under the app's identity. The app never controls where files are written.
@@ -226,4 +230,6 @@ under the app's identity. The app never controls where files are written.
 
 ### Phase 6: Future
 
-(nothing planned — SHA-256 is current and sufficient)
+See `todo/blueprint_install.md` for the next phase of work: mode-tagged
+REGISTER, import policy (`always`/`never`), `source` column, and install UX.
+This doc's pipeline is shipped; the install doc extends it.
