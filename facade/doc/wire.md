@@ -6,7 +6,8 @@ Source of truth for constants: `facade/src/com/wire.h`.
 ```
 0x00–0xDF   Facade commands (flat catalog below)
 0xE0–0xFE   Private — unowned; standard components ERROR on these
-0xFF        CMD_EXPANDED — reserved forever, no layout behind it
+0xFF        CMD_EXPANDED — sasquatch expanded header (Committee-owned layout)
+0xFE        CMD_RELAY    — dexterity expanded header (Committee-owned layout)
 ```
 
 The zone line is fixed. Facade must not grow into 0xE0+.
@@ -28,14 +29,15 @@ One rule, three layers: widget opcodes >1,000,000, property opcodes
 
 | Field | Size | Purpose |
 |-------|------|---------|
-| cmd | 1 byte | Command (unsigned u8; 255 = CMD_EXPANDED, reserved) |
+| cmd | 1 byte | Command (unsigned u8; 255 = CMD_EXPANDED, 254 = CMD_RELAY) |
 | session | 2 bytes | Session ID (uint16 LE) |
 | surface | 1 byte | Surface ID (uint8, session-local) |
 | payload | variable | Command-specific data |
 
 The cmd byte is unsigned, always.
-255 selects a reserved non-header — CMD_EXPANDED.
-It is never a real command.
+255 selects the sasquatch expanded header — CMD_EXPANDED.
+254 selects the dexterity expanded header — CMD_RELAY.
+Neither is a real command; both select a specialized framing.
 
 Payload strings are `[uint16 len][char[] data]`.
 Integers are little-endian.
@@ -47,11 +49,29 @@ the pair, never surface alone.
 
 ---
 
-## CMD_EXPANDED (0xFF) — reserved forever
+## CMD_EXPANDED (0xFF) and CMD_RELAY (0xFE) — specialized framing
 
-A value reservation only. No layout exists behind it.
-Any future expanded header is a Committee negotiation.
-Receivers log "reserved, no expanded header" and drop.
+Two reserved dispatch values, two named consumers:
+
+| Value | Name | Consumer | Purpose |
+|-------|------|----------|---------|
+| 0xFF | CMD_EXPANDED | sasquatch | Remote worker/session framing (multi-client, cross-machine) |
+| 0xFE | CMD_RELAY | dexterity | Relay/hop framing (NAT traversal, multi-hop, link healing) |
+
+Both are **not commands** — they select a specialized header type whose
+layout is Committee-owned. Stock components log "expanded/relay frame"
+and drop; they never interpret the payload.
+
+Why two values instead of one shared 255: sasquatch and dexterity operate
+on isolated specialized networks. If they ever need to interoperate (dexterity
+relaying a sasquatch session, sasquatch-to-sasquatch federation), the shared
+dispatch byte is the handshake — no translation layer needed. The distinction
+*is* the namespace. Adjacent values (254/255), neither claims precedence.
+
+A future third specialized network would propose its own value to Committee.
+Two consumers is the right threshold: not speculative infrastructure, but two
+named needs with real constraints that genuinely don't fit the 4-byte small
+header.
 
 ---
 

@@ -4,6 +4,9 @@
 > Date: 2026-07-15
 > Builds on: `../doc/network.md`, `sasquatch.md`, `../doc/serendipities/transport.md`
 > Related: `service_app.md`, `subsurface.md`
+> Framing: CMD_RELAY (0xFE) — dexterity's expanded header type.
+> Layout is Committee-owned. Stock components drop at 0xFE.
+> See `../doc/wire.md` §CMD_EXPANDED and CMD_RELAY for the two-value scheme.
 
 ## What it is
 
