@@ -4,6 +4,89 @@
 > Previous phases 1–4 (session/surface split, multi-surface, thread safety)
 > are shipped. Remote/scaling phases removed to parked-future section below.
 
+## Open question — debug logging in released binaries
+
+*Captured 2026-12-20. Not decided; worth settling before a dist/release path.*
+
+**Question.** Should debug logging be a dev switch, compiled out of released
+binaries?
+
+**Current state.** `facade/src/log.h` already has the machinery:
+`FACADE_LOG_LEVEL` 0–5 (default 4=debug) is compile-time, and the chatty
+channels (`FACADE_LOG_IPC`, `FACADE_LOG_OPS`) are compiled out by default.
+So "compiled out" is available — the open question is what a *release*
+should ship.
+
+**Recommendation.** Not fully compiled out — just turned down. Ship release
+at `FACADE_LOG_LEVEL=3` (error/warn/info), not level 0. Spawn, HELLO,
+TAKE/RELEASE, reload are the `debug_logs.md` story ("what is this process
+doing right now"); a broker you cannot diagnose in the field is worse than
+a few extra bytes. Debug/trace can stay compiled-in but off at ship, or go
+away in a truly size-constrained build.
+
+**Tradeoff.** A little deniability about internals in a hostile log file
+vs. never being able to debug a customer's box without shipping a special
+binary. Keep the former.
+
+**If we pick this up:** add `-DFACADE_LOG_LEVEL=3` to the release/dist path
+(`tools/update.sh`, `tools/deploy.sh`) — and decide whether operators get a
+runtime override (env var) so they can flip it without a rebuild.
+
+## Open question — Blueprint editing (lint → editors → LSP)
+
+*Captured 2026-12-20. Not decided. Audience question at the bottom.*
+
+**Question.** How should Blueprint (`.face`) authoring get diagnostics and
+editor support — a CLI every editor can already eat, or an LSP?
+
+**Current state.** `squiz --lint` runs the blueprint linter in-process and
+prints `PARSE ERROR|VALIDATE ERROR|WARN line:col: msg`, exiting non-zero if
+anything remains. The linter is the existing L0–L6 set
+(`facade/src/broker/parse/lint.c`):
+
+| Rule | What it catches |
+|------|-----------------|
+| L0 | `=` signs in source (JSON/key=value thinking) |
+| L1 | Deep nesting (depth > 8) |
+| L2 | Many children (> 16) |
+| L3 | Interactive widget without tooltip |
+| L4 | Image without alt_text |
+| L5 | `@key` reference with no matching `Translate[]` |
+| L6 | `Translate[]` keys never referenced |
+
+**Three tracks, cheapest first.**
+
+1. **Syntax files** (Vim/Emacs/VS Code) for `.face` — highlighting for
+   widgets, properties, `@key`, `Translate[]`. Near-zero maintenance,
+   pays for itself the first time someone opens a blueprint.
+2. **CLI contract + `facade-lint` wrapper** — stable one-line
+   `path:line:col: message` output. Neovim (efm/nvim-lint), Emacs
+   (errorformat), VS Code (task + problem matcher) all consume this
+   today. Also the parser front-end any LSP needs anyway; makes
+   CI/pre-commit work before anyone writes a plugin.
+3. **LSP** — live squiggles while typing, completion of widget/property
+   names from the spec catalog, go-to-def / find-references on
+   `@key` ↔ `Translate[]` (L5/L6 is exactly that problem).
+
+**Recommendation.** Ship (1) and (2) first. An LSP is the right endgame
+for a DSL people edit daily, but only after the CLI output contract is
+stable — otherwise the server and the CI tool disagree.
+
+**Tradeoff.** CLI gets every editor half-decent on save in a day; LSP is
+real authoring UX at the cost of owning a long-lived process and a
+protocol. Syntax files are free.
+
+**Open question.** Who is this for — a team that lives in `.face` files,
+or occasional edits? That decides whether the LSP is worth building at all.
+
+**If we pick this up:**
+- Freeze a `facade-lint` diagnostic contract (one message per line,
+  `line:col`, severity prefix) and note it in `doc/squiz.md`.
+- Syntax files live under `tools/editors/` (or `bindings/editors/`);
+  one source of truth for widget/property names = the spec catalog.
+- LSP only after a named consumer; reuse the existing parse/validate/lint
+  entry points — no second grammar.
+
 ## Shipped (do not re-plan)
 
 - Session/surface data model split (`facade_surface_t`, `surfaces[]`, `surface_find`)
