@@ -13,6 +13,7 @@ Cases (facade/doc/facade_ctl.md & PLAN.md Phase 4):
   9. WHEEL holder disconnects without release -> wheel auto-returns to seat
  10. Multi-surface observe on one conn: release A leaves B attached (no clobber)
  11. Observer var fan-out: snapshot on observe + live VAR_SET (gated-mirror)
+ 12. A7 auth plug: FACE_AUTH consulted at observe + wheel (identity captured)
 
 Layout: test/ctl/tmp/ (isolated FACADE_HOME) and test/ctl/log/ (AGENTS.md).
 """
@@ -126,11 +127,15 @@ def wait_for_file(path: Path, timeout: float = 5.0) -> bool:
 
 
 def wait_for_log(path: Path, needle: str, offset: int = 0, timeout: float = 5.0) -> bool:
+    """Byte-offset search — `offset` is log_size() (st_size), so compare bytes.
+    (Slicing a decoded str by byte offset silently skips lines when the log
+    contains UTF-8, e.g. FACE_AUTH's '→'.)"""
     deadline = time.monotonic() + timeout
+    needle_b = needle.encode()
     while time.monotonic() < deadline:
         if path.exists():
-            data = path.read_text(errors="replace")
-            if needle in data[offset:]:
+            data = path.read_bytes()
+            if needle_b in data[offset:]:
                 return True
         time.sleep(0.05)
     return False
@@ -684,8 +689,8 @@ def case6_take_prehello_disconnect_restores_prev_face(env: dict) -> None:
               f"case6: prev face (mock_face) restored after pre-hello cancel (face={face2})")
 
         # facade-ctl must never have been launched as the respawn target.
-        data = facaded_log.read_text(errors="replace") if facaded_log.exists() else ""
-        check(f"launching FACE '{CTL}'" not in data[log_off:],
+        data = facaded_log.read_bytes() if facaded_log.exists() else b""
+        check(f"launching FACE '{CTL}'".encode() not in data[log_off:],
               "case6: facade-ctl not spawned after pre-hello cancel")
         check(acme.proc.poll() is None, "case6: app survived pre-hello cancel")
     finally:
@@ -1021,6 +1026,51 @@ def case11_observer_var_fanout(env: dict) -> None:
         wait_for_session(env, lambda d: d.get("count") == 0, timeout=5.0)
 
 
+def case12_auth_plug_consulted(env: dict) -> None:
+    print("--- Case 12: A7 FACE_AUTH plug at observe + wheel ---", flush=True)
+    write_mock_env(user_close_ms=0)
+    acme = start_acme(env, "ctlcase12", "case12")
+    ctl = None
+    try:
+        sinfo = wait_for_session(
+            env,
+            lambda d: d.get("count") == 1
+            and d["sessions"][0]["surfaces"][0]["state"] == "RUNNING",
+        )
+        if not check(sinfo.get("count") == 1, "case12: session RUNNING"):
+            return
+        sid = sinfo["sessions"][0]["id"]
+
+        facaded_log = TMP / "log/facaded.log"
+        log_off = log_size(facaded_log)
+
+        ctl = JsonLineProc([str(CTL), "--facaded-socket", f"unix://{TMP / 'face.sock'}"], env, LOG / "ctl_case12.err")
+        check(ctl.cmd({"cmd": "observe", "session": sid}).get("ok") is True,
+              "case12: observe ok (local trust)")
+        check(ctl.cmd({"cmd": "wheel"}).get("ok") is True,
+              "case12: wheel ok (local trust)")
+
+        # Plug must run at both entries and log real peer identity.
+        got_obs = wait_for_log(facaded_log, "FACE_AUTH: observe",
+                               offset=log_off, timeout=5.0)
+        got_wheel = wait_for_log(facaded_log, "FACE_AUTH: wheel",
+                                 offset=log_off, timeout=5.0)
+        check(got_obs, "case12: FACE_AUTH consulted at FACE_ATTACH/observe")
+        check(got_wheel, "case12: FACE_AUTH consulted at WHEEL_TAKE")
+
+        data = facaded_log.read_bytes() if facaded_log.exists() else b""
+        tail = data[log_off:].decode(errors="replace")
+        line = next((ln for ln in tail.splitlines()
+                     if "FACE_AUTH: observe" in ln), "")
+        check("pid=" in line and "uid=" in line and "→ allow" in line,
+              f"case12: observe auth logged identity + allow ({line!r})")
+    finally:
+        if ctl:
+            ctl.close(quit_cmd=True)
+        acme.close(quit_cmd=True)
+        wait_for_session(env, lambda d: d.get("count") == 0, timeout=5.0)
+
+
 def main() -> int:
     for p in (FACADED, CTL, ACME, MOCK_FACE, MID_TAKE, OBSERVE_CLOSE):
         if not p.exists():
@@ -1055,6 +1105,7 @@ def main() -> int:
         case9_wheel_auto_return_on_disconnect(env)
         case10_multi_surface_attach_state(env)
         case11_observer_var_fanout(env)
+        case12_auth_plug_consulted(env)
     finally:
         if facaded.poll() is None:
             facaded.terminate()

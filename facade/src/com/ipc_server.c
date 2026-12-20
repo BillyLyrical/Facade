@@ -320,7 +320,13 @@ ipc_event_t *ipc_server_read_event(const ipc_server_t *srv)
 
 int ipc_server_get_peer_pid(ipc_server_t *srv, int client_handle, int *pid_out)
 {
-	if (!srv || !pid_out)
+	return ipc_server_get_peer_cred(srv, client_handle, pid_out, NULL, NULL);
+}
+
+int ipc_server_get_peer_cred(ipc_server_t *srv, int client_handle,
+    int *pid_out, int *uid_out, int *gid_out)
+{
+	if (!srv || (!pid_out && !uid_out && !gid_out))
 		return -1;
 
 	nng_mtx_lock(srv->map_lock);
@@ -330,12 +336,16 @@ int ipc_server_get_peer_pid(ipc_server_t *srv, int client_handle, int *pid_out)
 	if (pipe.id == 0)
 		return -1;
 
-	int pid = 0;
-	int rv = nng_pipe_get_int(pipe, NNG_OPT_PEER_PID, &pid);
-	if (rv != 0)
+	int pid = 0, uid = 0, gid = 0;
+	if (nng_pipe_get_int(pipe, NNG_OPT_PEER_PID, &pid) != 0)
 		return -1;
+	/* uid/gid: best-effort — some transports only expose pid. */
+	nng_pipe_get_int(pipe, NNG_OPT_PEER_UID, &uid);
+	nng_pipe_get_int(pipe, NNG_OPT_PEER_GID, &gid);
 
-	*pid_out = pid;
+	if (pid_out) *pid_out = pid;
+	if (uid_out) *uid_out = uid;
+	if (gid_out) *gid_out = gid;
 	return 0;
 }
 

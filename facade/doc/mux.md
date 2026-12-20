@@ -106,9 +106,12 @@ case6/case7). Items 5–6 remain open.
    targets the header's `(session, surface)` and checks `wheel_handle` on
    *that* surface (one handle may hold wheels on several). Test: `test/ctl`
    case10 (two sessions, one conn, release A leaves B attached).
-6. **No peer-cred / auth on `FACE_ATTACH` (OPEN):**
-   `facaded_handle_face_attach()` currently trusts any local UDS `FACE` peer
-   (`facade_ctl.md:48-52`).
+6. **[A7 SHIPPED] Peer-cred / auth plug on `FACE_ATTACH` and `WHEEL_TAKE`:**
+   Identity (pid/uid/gid) is captured and a single `face_auth_action()`
+   consults `ops.face_action_allowed` (or local-trust allow if unset).
+   Case12 proves both entries run. The *policy* (who may observe / wheel)
+   is **B1/B2 UNRATIFIED** — do not treat local trust as a community
+   decision.
 
 ---
 
@@ -413,8 +416,8 @@ must not depend on which way they go.
 
 | # | Question | Notes |
 |---|---|---|
-| B1 | **Who may `OBSERVE`** — peer-cred, allowlist, cross-user? | mux.md gap item 6. Open. |
-| B2 | **Who may `WHEEL_TAKE`** — same-user only? roles? human approval? | Wheel plumbing exists; the *right* is undecided. |
+| B1 | **Who may `OBSERVE`** — peer-cred, allowlist, cross-user? | **UNRATIFIED.** Plug is `ops.face_action_allowed` (`action="observe"`); default local trust. |
+| B2 | **Who may `WHEEL_TAKE`** — same-user only? roles? human approval? | **UNRATIFIED.** Same plug (`action="wheel"`). Wheel plumbing exists; the *right* is undecided. |
 | B3 | **Co-pilot vs exclusive wheel.** We built exclusive wheel and called co-pilot a non-goal. That is a **product call**, not a physics fact. | Community may want concurrent drive, priority, or time-share. Do not encode "co-pilot is impossible" in the core. |
 | B4 | **Multi-human driving** — take turns on the wheel, or something richer? | Related to B3. |
 | B5 | **Default data path beyond local same-user** — direct vs broker-proxy. | "Direct default" is fine for the demo topology; as a *global* default it is policy (`network.md` already has a different shipped default on QUIC). |
@@ -442,7 +445,12 @@ text claim B3–B9 are community-settled.
 **Implemented (this cut).** A1–A6 observer var fan-out: gated-mirror (broker
 tells bind when observers go 0↔N), late-join snapshot via `CMD_BIND_SNAPSHOT` +
 n×`FACE_VAR` to one dest only, live `VAR_SET`/`SIGNAL_SEND` fan-out. Regression:
-`test/ctl` case11. A7 plug points remain policy (B1/B2).
+`test/ctl` case11. **A7 plug points shipped:** `face_auth_action()` consulted
+only at `FACE_ATTACH` and `WHEEL_TAKE` entry; peer cred (pid/uid/gid) captured
+via `ipc_server_get_peer_cred`; default is local trust (missing
+`ops.face_action_allowed` = allow — UDS file mode is the trust boundary).
+Regression: `test/ctl` case12. **B1/B2 still unratified** — ratify policy in
+the hook body, not by scattering checks.
 
 ---
 
@@ -484,7 +492,8 @@ working technical answer, not that the community has ratified it.
    attach API. **Status:** the four broker-side bugs (observer write-guard,
    TAKE pre-hello restore, GIVEN seat record, SWITCH_FACE external skip) and
    the multi-surface attach-state scalars are **fixed** (see "Concrete gaps"
-   above). Still open: `FACE_ATTACH` peer-cred/auth (**B1**, A7 plug point).
+   above). Still open: the actual `FACE_ATTACH` / `WHEEL_TAKE *policy* (**B1**/**B2**).
+   A7 plug points are shipped (case12); default is local trust.
 
 6. **Observer var fan-out:** **A1–A6 shipped.** Gated-mirror +
    `CMD_BIND_OBSERVERS` / `CMD_BIND_SNAPSHOT`; late-join snapshot to one dest;

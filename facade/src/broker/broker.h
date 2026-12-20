@@ -118,6 +118,20 @@ typedef struct {
 	int (*admin_allowed)(void *ud, const char *app_name);
 
 	/*
+	 * A7 auth plug — consulted ONLY at FACE_ATTACH (any mode) and
+	 * WHEEL_TAKE entry. `action` is "take" | "given" | "observe" | "wheel".
+	 * Return 1 to allow, 0 to deny. Missing hook = allow (local trust).
+	 *
+	 * Unlike admin_allowed (missing = deny), attach was always
+	 * local-trust: the FACE UDS file mode is the trust boundary. This
+	 * hook is the single place to decide otherwise. Policy is B1/B2
+	 * UNRATIFIED — the default is not a community decision.
+	 */
+	int (*face_action_allowed)(void *ud, const char *action,
+	                            int peer_pid, int peer_uid, int peer_gid,
+	                            uint32_t session_id, uint8_t surface_id);
+
+	/*
 	 * An admin/state command arrived (CMD_ADD_BLUEPRINT … CMD_STATE_*).
 	 * NULL = reject (log + ignore) — a minimal broker need not implement
 	 * admin. Return 0 on handled, -1 on error. Use facade_broker_send()

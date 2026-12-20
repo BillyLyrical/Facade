@@ -9,6 +9,7 @@
 #include "../internal.h"
 #include "../spawn.h"
 #include "../peer.h"
+#include "../../com/ipc_server.h"
 #include "../../log.h"
 #include <stdlib.h>
 #include <string.h>
@@ -19,6 +20,37 @@
 /* Pending TAKE: client must FACE_HELLO within this window or the arm
  * falls back to normal REPLACE spawn of the current face_type. */
 #define FACE_ATTACH_HELLO_TIMEOUT_SEC 10
+
+/* --- A7 auth plug (mux.md) ---
+ *
+ * Consulted ONLY at FACE_ATTACH and WHEEL_TAKE entry — never inside the
+ * grant/REPLACE paths. Identity is real (SO_PEERCRED); the *policy* is
+ * B1/B2 UNRATIFIED. Default is local trust: anyone who could open the
+ * FACE UDS is allowed. Hosts tighten this via ops.face_action_allowed.
+ *
+ * Keep the call sites at the two entries. When B1/B2 is ratified, replace
+ * the hook body (or the default here) — do not scatter checks into the
+ * surface state machine. */
+static int face_auth_action(facaded_t *m, int handle, const char *action,
+                            uint32_t session_id, uint8_t surface_id)
+{
+	int pid = 0, uid = 0, gid = 0;
+	ipc_server_get_peer_cred(m->face_srv, handle, &pid, &uid, &gid);
+
+	/* Missing hook = allow (local trust). Unlike admin_allowed (deny):
+	 * attach was never gated and a silent default-deny would lock out
+	 * every existing face. */
+	int allow = 1;
+	if (m->ops.face_action_allowed)
+		allow = m->ops.face_action_allowed(m->ops.ud, action,
+		                                   pid, uid, gid,
+		                                   session_id, surface_id);
+
+	log_info("FACE_AUTH: %s handle=%d pid=%d uid=%d gid=%d s%u/%u → %s",
+	         action, handle, pid, uid, gid, session_id, surface_id,
+	         allow ? "allow" : "deny");
+	return allow;
+}
 
 /* --- helpers --- */
 
@@ -436,6 +468,17 @@ int facaded_handle_face_attach(facaded_t *m, int handle,
 	if (surface_id == 0 && header_surface != 0)
 		surface_id = header_surface;
 
+	/* A7: auth before session lookup — a denied peer must not learn
+	 * whether the session exists. */
+	const char *action = (mode == FACE_ATTACH_TAKE) ? "take" :
+	                     (mode == FACE_ATTACH_GIVEN) ? "given" : "observe";
+	if (!face_auth_action(m, handle, action, session_id, surface_id)) {
+		face_attach_reply(m, handle, CMD_FACE_ATTACH,
+		                  FACE_ATTACH_DENIED, 0, session_id);
+		free((char *)face_type);
+		return 0;
+	}
+
 	facade_session_t *s = session_find(m, session_id);
 	if (!s) {
 		log_warn("FACE_ATTACH: no session %u", session_id);
@@ -737,6 +780,14 @@ int facaded_handle_wheel_take(facaded_t *m, int handle,
 	if (payload && len >= 5) {
 		session_id = unpack_u32(payload);
 		surface_id = payload[4];
+	}
+
+	/* A7: same plug as FACE_ATTACH — deny before we confirm the surface
+	 * exists. WHEEL_TAKE still requires an OBSERVE attach (below). */
+	if (!face_auth_action(m, handle, "wheel", session_id, surface_id)) {
+		face_attach_reply(m, handle, CMD_WHEEL_TAKE,
+		                  FACE_ATTACH_DENIED, surface_id, session_id);
+		return 0;
 	}
 
 	facade_session_t *s = session_find(m, session_id);

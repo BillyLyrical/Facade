@@ -134,6 +134,11 @@ Commands handled by this module:
   the holder auto-clears `wheel_handle` (`wheel_drop_handle`); `FACE_RELEASE`
   of the observe implicitly drops a held wheel first. Semantics pinned in
   `facade/doc/mux.md`.
+- **A7 auth plug** — `face_auth_action()` is consulted ONLY at `FACE_ATTACH`
+  and `WHEEL_TAKE` entry (before session lookup, so a denied peer cannot
+  probe session existence). Peer cred via `ipc_server_get_peer_cred`.
+  Default = local trust (`ops.face_action_allowed` unset = allow). Policy
+  is B1/B2 **UNRATIFIED** — ratify in the hook body, never scatter checks.
 - **Gated-mirror observer vars (mux.md A1–A6)** — observers get live vars
   without a second App `face_conn`:
   - `surface_observer_add` / `remove` send `CMD_BIND_OBSERVERS` to the app

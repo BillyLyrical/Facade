@@ -15,6 +15,10 @@ ipc_event_t  *ipc_server_read_event(const ipc_server_t *srv);
 /* Get peer PID for a connected client (via SO_PEERCRED). Returns 0 on success. */
 int           ipc_server_get_peer_pid(ipc_server_t *srv, int client_handle,
     int *pid_out);
+/* Full peer cred (pid/uid/gid) via nng IPC SO_PEERCRED. Any out pointer may
+ * be NULL. Returns 0 on success. */
+int           ipc_server_get_peer_cred(ipc_server_t *srv, int client_handle,
+    int *pid_out, int *uid_out, int *gid_out);
 void          ipc_server_destroy(ipc_server_t *srv);
 
 #endif
