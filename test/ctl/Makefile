@@ -10,9 +10,13 @@ LDFLAGS += -L../../facade/lib -lfacade-face \
 
 .PHONY: all test clean
 
-all: tmp/mid_replace_take
+all: tmp/mid_replace_take tmp/observe_close
 
 tmp/mid_replace_take: mid_replace_take.c
+	@mkdir -p tmp log
+	$(CC) $(CFLAGS) -o $@ $< $(LDFLAGS)
+
+tmp/observe_close: observe_close.c
 	@mkdir -p tmp log
 	$(CC) $(CFLAGS) -o $@ $< $(LDFLAGS)
 
@@ -20,5 +24,5 @@ test: all
 	./test_ctl.py
 
 clean:
-	rm -f tmp/mid_replace_take
+	rm -f tmp/mid_replace_take tmp/observe_close
 	rm -rf tmp/* log/*

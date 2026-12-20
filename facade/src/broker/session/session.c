@@ -104,6 +104,15 @@ void surface_free(facade_surface_t *surf) {
 	surf->observer_count = 0;
 }
 
+/* --- Seat authority (option B external seat + normal face path) --- */
+
+int surface_handle_is_seat(const facade_surface_t *surf, int handle)
+{
+	if (!surf || handle < 0) return 0;
+	return (surf->face_handle == handle) ||
+	       (surf->external_pending && surf->external_handle == handle);
+}
+
 /* --- Multi-viewer OBSERVE (mode 3) ---
  * Read-only second seats: fan-out only, never external_handle / REPLACE. */
 
@@ -592,12 +601,19 @@ int facaded_handle_reopen_request(facaded_t *m, int handle,
 int facaded_handle_reopen_result(facaded_t *m, int handle,
                                   uint32_t session_id, uint16_t surface_id,
                                   const uint8_t *payload, uint16_t len) {
-	(void)handle;
 	if (!m || !payload || len < 1) return -1;
 
 	facade_surface_t *surf = surface_find(m, session_id, surface_id);
 	if (!surf) {
 		log_warn("REOPEN_RESULT: no surface s%u/%u", session_id, surface_id);
+		return 0;
+	}
+
+	/* Same seat rule as FACE_READY: OBSERVE is read-only, including
+	 * the Reopen Prompt outcome. */
+	if (!surface_handle_is_seat(surf, handle)) {
+		log_debug("REOPEN_RESULT: ignore non-seat handle=%d s%u/%u",
+		          handle, session_id, surface_id);
 		return 0;
 	}
 

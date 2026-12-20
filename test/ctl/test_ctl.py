@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""test_ctl.py — Automated 5-case facade-ctl attach suite + FACE_SWAP var replay.
+"""test_ctl.py — Automated facade-ctl attach suite + FACE_SWAP var replay.
 
 Cases (facade/doc/facade_ctl.md & PLAN.md Phase 4):
   1. take -> set/signal -> release -> prev face, app never restarts (+ var replay)
@@ -7,6 +7,8 @@ Cases (facade/doc/facade_ctl.md & PLAN.md Phase 4):
   3. take -> ctl SIGKILL without release -> respawn current face_type, app survives
   4. release -> user X on restored face (three-body close + CLOSE_ACK)
   5. double TAKE -> busy (concurrent second ctl + same-process double take)
+  6. TAKE pre-hello disconnect -> prev face restored (never spawn facade-ctl)
+  7. OBSERVE CMD_CLOSE ignored (read-only seat guard)
 
 Layout: test/ctl/tmp/ (isolated FACADE_HOME) and test/ctl/log/ (AGENTS.md).
 """
@@ -32,6 +34,8 @@ CTL = ROOT / "faces/facade-ctl/facade-ctl"
 ACME = ROOT / "apps/facade-acme/facade-acme"
 MOCK_FACE = ROOT / "test/lifecycle/mock_face"
 MID_TAKE = TMP / "mid_replace_take"
+OBSERVE_CLOSE = TMP / "observe_close"
+HELPERS = (MID_TAKE, OBSERVE_CLOSE)
 
 BP = (
     'Window[\n'
@@ -252,7 +256,7 @@ def setup_home() -> None:
     for d in (TMP, LOG):
         d.mkdir(parents=True, exist_ok=True)
         for child in d.iterdir():
-            if child == MID_TAKE:
+            if child in HELPERS:
                 continue
             if child.is_dir():
                 shutil.rmtree(child)
@@ -636,8 +640,103 @@ def case5_double_take_busy(env: dict) -> None:
         wait_for_session(env, lambda d: d.get("count") == 0, timeout=5.0)
 
 
+def case6_take_prehello_disconnect_restores_prev_face(env: dict) -> None:
+    print("--- Case 6: TAKE pre-hello disconnect restores prev face ---", flush=True)
+    write_mock_env(user_close_ms=0)
+    facaded_log = TMP / "log/facaded.log"
+    log_off = log_size(facaded_log)
+
+    acme = start_acme(env, "ctlcase6", "case6")
+    try:
+        sinfo = wait_for_session(
+            env,
+            lambda d: d.get("count") == 1
+            and d["sessions"][0]["surfaces"][0]["state"] == "RUNNING"
+            and d["sessions"][0]["surfaces"][0]["face"] == "mock_face",
+        )
+        if not check(sinfo.get("count") == 1, "case6: session RUNNING on mock_face"):
+            return
+        sid = sinfo["sessions"][0]["id"]
+
+        # Arm TAKE then drop the socket without FACE_HELLO.
+        mid = subprocess.run(
+            [str(MID_TAKE), "--facaded-socket", f"unix://{TMP / 'face.sock'}",
+             "--session-id", str(sid), "--mode", "arm-disconnect"],
+            capture_output=True, text=True, timeout=8.0, env=env,
+        )
+        check(mid.returncode == 0 and "ARMED status=0" in mid.stdout,
+              f"case6: TAKE armed then disconnected ({mid.stdout.strip()})")
+
+        # Broker must restore the pre-TAKE face and keep it the seat.
+        sinfo2 = wait_for_session(
+            env,
+            lambda d: d.get("count") == 1
+            and d["sessions"][0]["surfaces"][0]["state"] == "RUNNING",
+            timeout=6.0,
+        )
+        face2 = (sinfo2["sessions"][0]["surfaces"][0]["face"]
+                 if sinfo2.get("count") == 1 else "?")
+        check(face2 == "mock_face",
+              f"case6: prev face (mock_face) restored after pre-hello cancel (face={face2})")
+
+        # facade-ctl must never have been launched as the respawn target.
+        data = facaded_log.read_text(errors="replace") if facaded_log.exists() else ""
+        check(f"launching FACE '{CTL}'" not in data[log_off:],
+              "case6: facade-ctl not spawned after pre-hello cancel")
+        check(acme.proc.poll() is None, "case6: app survived pre-hello cancel")
+    finally:
+        acme.close(quit_cmd=True)
+        wait_for_session(env, lambda d: d.get("count") == 0, timeout=5.0)
+
+
+def case7_observe_close_ignored(env: dict) -> None:
+    print("--- Case 7: OBSERVE CMD_CLOSE ignored (read-only seat guard) ---", flush=True)
+    write_mock_env(user_close_ms=0)
+    mock_log = LOG / "mock_face.log"
+    mock_off = log_size(mock_log)
+
+    acme = start_acme(env, "ctlcase7", "case7")
+    try:
+        sinfo = wait_for_session(
+            env,
+            lambda d: d.get("count") == 1
+            and d["sessions"][0]["surfaces"][0]["state"] == "RUNNING"
+            and d["sessions"][0]["surfaces"][0]["face"] == "mock_face",
+        )
+        if not check(sinfo.get("count") == 1, "case7: session RUNNING on mock_face"):
+            return
+        sid = sinfo["sessions"][0]["id"]
+
+        # Observer attaches read-only and tries to close the window.
+        probe = subprocess.run(
+            [str(OBSERVE_CLOSE), "--facaded-socket", f"unix://{TMP / 'face.sock'}",
+             "--session-id", str(sid)],
+            capture_output=True, text=True, timeout=8.0, env=env,
+        )
+        check(probe.returncode == 0 and "OBSERVED status=0" in probe.stdout
+              and "CLOSE_SENT" in probe.stdout,
+              f"case7: observer sent CMD_CLOSE ({probe.stdout.strip()})")
+
+        # Seat untouched: still RUNNING, still mock_face, no close cascade.
+        sinfo2 = wait_for_session(
+            env,
+            lambda d: d.get("count") == 1
+            and d["sessions"][0]["surfaces"][0]["state"] == "RUNNING",
+            timeout=3.0,
+        )
+        check(sinfo2.get("count") == 1
+              and sinfo2["sessions"][0]["surfaces"][0]["face"] == "mock_face",
+              "case7: seat survived observer CMD_CLOSE")
+        check(not wait_for_log(mock_log, "CLOSE_ACK", offset=mock_off, timeout=1.0),
+              "case7: mock_face did not get CLOSE_ACK from observer close")
+        check(acme.proc.poll() is None, "case7: app still running after observer close")
+    finally:
+        acme.close(quit_cmd=True)
+        wait_for_session(env, lambda d: d.get("count") == 0, timeout=5.0)
+
+
 def main() -> int:
-    for p in (FACADED, CTL, ACME, MOCK_FACE, MID_TAKE):
+    for p in (FACADED, CTL, ACME, MOCK_FACE, MID_TAKE, OBSERVE_CLOSE):
         if not p.exists():
             print(f"FAIL: missing binary {p}", flush=True)
             return 1
@@ -664,6 +763,8 @@ def main() -> int:
         case3_ctl_sigkill_respawns_current_face(env)
         case4_release_then_user_x(env)
         case5_double_take_busy(env)
+        case6_take_prehello_disconnect_restores_prev_face(env)
+        case7_observe_close_ignored(env)
     finally:
         if facaded.poll() is None:
             facaded.terminate()

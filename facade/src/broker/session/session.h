@@ -41,6 +41,11 @@ void surface_style_watch(facaded_t *m, time_t now);
 void surface_style_push_matching(facaded_t *m, const char *face_id,
                                  const char *app_identity);
 
+/* Seat check (session.c): true if handle is the live face seat or the
+ * pending external TAKE seat. Lifecycle writers (FACE_READY, FACE_CLOSE,
+ * REOPEN_RESULT) must be the seat — observers get trees, never authority. */
+int  surface_handle_is_seat(const facade_surface_t *surf, int handle);
+
 /* Multi-viewer OBSERVE helpers (session.c) */
 int  surface_observer_add(facade_surface_t *surf, int handle);
 int  surface_observer_remove(facade_surface_t *surf, int handle);

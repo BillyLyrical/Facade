@@ -54,6 +54,13 @@ int session_switch_face(facaded_t *m, const char *new_face_type,
 			if (sm_state(&surf->sm) != SURFACE_RUNNING) continue;
 			if (!surf->face_type) continue;
 			if (same_face(surf->face_type, new_face_type)) continue;
+			/* External seat (TAKE/GIVEN) owns this surface — a global
+			 * switch must not hijack it or leave stale external state. */
+			if (surf->external_handle >= 0) {
+				log_info("SWITCH: skip s%u/%u — external seat handle=%d",
+				         s->id, surf->id, surf->external_handle);
+				continue;
+			}
 
 			log_info("SWITCH: session %u surface %u app='%s' id='%s' from '%s' to '%s'",
 			         s->id, surf->id,

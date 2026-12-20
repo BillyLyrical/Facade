@@ -54,10 +54,30 @@ static facade_surface_t *attach_resolve_surface(facade_session_t *s,
 	return fallback;
 }
 
-/* External seat died without FACE_RELEASE: drop attach state. If TAKE was
- * still pending (no FACE_HELLO), re-fire REPLACE so begin_replace takes
- * the spawn path (current face_type). Disconnect ≠ release — never restore
- * prev_face_type here (crash respawns current face_type, not prev). */
+/* Cancel a still-pending FACE_ATTACH(TAKE): the seat never transferred
+ * (no FACE_HELLO). Restore the face that was live before TAKE and clear
+ * all external-attach state so the caller can re-fire REPLACE to spawn it. */
+static void attach_cancel_pending(facade_surface_t *surf)
+{
+	/* face_type still names the cancelled caller (FACE_ATTACH overwrote it)
+	 * and switch_face_type is the cancelled swap target. Restore both so the
+	 * REPLACE respawn target is the previous live face, not facade-ctl.
+	 * Tricky: the post-hello crash path must NOT do this (crash respawns
+	 * current face_type); only this still-pending cancel restores prev. */
+	free(surf->switch_face_type);
+	surf->switch_face_type = NULL;
+	if (surf->prev_face_type && surf->prev_face_type[0]) {
+		free(surf->face_type);
+		surf->face_type = strdup(surf->prev_face_type);
+	}
+	free(surf->prev_face_type);
+	surf->prev_face_type = NULL;
+
+	surf->external_handle = -1;
+	surf->external_pending = 0;
+	surf->attach_deadline = 0;
+}
+
 static void attach_drop_external(facade_surface_t *surf, int handle)
 {
 	if (surf->external_handle != handle) return;
@@ -69,15 +89,22 @@ static void attach_drop_external(facade_surface_t *surf, int handle)
 	         surf->session ? surf->session->id : 0, surf->id,
 	         was_pending, st);
 
+	if (was_pending) {
+		/* Arm never completed — restore prev face and spawn it. */
+		attach_cancel_pending(surf);
+		if (st == SURFACE_REPLACING) {
+			surf->replace_reason = REASON_FACE_RESTARTED;
+			sm_run(&surf->sm, SURFACE_EV_REPLACE);
+		}
+		return;
+	}
+
+	/* Seat was taken: crash recovery respawns current face_type (after TAKE
+	 * that is facade-ctl), never prev_face_type. prev survives so a later
+	 * FACE_RELEASE from the respawned seat can still restore it. */
 	surf->external_handle = -1;
 	surf->external_pending = 0;
 	surf->attach_deadline = 0;
-
-	if (was_pending && st == SURFACE_REPLACING) {
-		/* Arm never completed — try spawn of current face_type. */
-		surf->replace_reason = REASON_FACE_RESTARTED;
-		sm_run(&surf->sm, SURFACE_EV_REPLACE);
-	}
 }
 
 /* --- FACE disconnect handler (FACE crash + recovery) --- */
@@ -293,9 +320,7 @@ int facaded_handle_face_ready(facaded_t *m, int handle,
 
 	/* Only the seat (live face or pending external TAKE) may complete
 	 * READY. Observers receive trees but never own the cutover. */
-	int is_seat = (surf->face_handle == handle) ||
-	              (surf->external_pending && surf->external_handle == handle);
-	if (!is_seat) {
+	if (!surface_handle_is_seat(surf, handle)) {
 		log_debug("FACE_READY: ignore non-seat handle=%d s%u/%u ext=%d",
 		          handle, session_id, surface_id, surf->external_handle);
 		return 0;
@@ -317,10 +342,17 @@ int facaded_handle_face_ready(facaded_t *m, int handle,
 int facaded_handle_face_close(facaded_t *m, int handle,
                                uint32_t session_id, uint16_t surface_id,
                                uint8_t reason) {
-	(void)handle;
 	facade_surface_t *surf = surface_find(m, session_id, surface_id);
 	if (!surf) {
 		log_warn("FACE_CLOSE: no surface s%u/%u", session_id, surface_id);
+		return 0;
+	}
+
+	/* Same seat rule as FACE_READY: observers see trees/lifecycle,
+	 * they never close the window. */
+	if (!surface_handle_is_seat(surf, handle)) {
+		log_debug("FACE_CLOSE: ignore non-seat handle=%d s%u/%u",
+		          handle, session_id, surface_id);
 		return 0;
 	}
 
@@ -490,14 +522,16 @@ int facaded_handle_face_attach(facaded_t *m, int handle,
 	}
 
 	if (mode == FACE_ATTACH_GIVEN) {
-		/* Pre-armed or already waiting for a face — hello only. */
+		/* Pre-armed or already waiting for a face — hello only (no SM
+		 * change, no REPLACE, no swap target). Record the seat owner so
+		 * FACE_HELLO reserves it for this handle and FACE_RELEASE
+		 * recognises it. face_type is already the caller's (the surface
+		 * was spawned / pre-armed for this client) — never overwrite it,
+		 * never save prev_face_type (nothing is being stolen/hidden). */
 		if (st == SURFACE_WAITING_FACE ||
 		    st == SURFACE_REPLACING ||
 		    surf->external_handle == handle) {
-			if (face_type[0]) {
-				free(surf->switch_face_type);
-				surf->switch_face_type = strdup(face_type);
-			}
+			surf->external_handle = handle;
 			face_attach_reply(m, handle, CMD_FACE_ATTACH,
 			                  FACE_ATTACH_OK, granted, session_id);
 		} else {
@@ -670,15 +704,13 @@ void facaded_attach_timeouts(facaded_t *m, time_t now) {
 				continue;
 			log_warn("ATTACH_TIMEOUT: s%u/%u handle=%d — no FACE_HELLO",
 			         s->id, surf->id, surf->external_handle);
-			/* Drop arm; re-fire REPLACE → spawn current face_type. */
-			int h = surf->external_handle;
-			surf->external_handle = -1;
-			surf->external_pending = 0;
-			surf->attach_deadline = 0;
-			surf->replace_reason = REASON_FACE_RESTARTED;
-			(void)h;
-			if (sm_state(&surf->sm) == SURFACE_REPLACING)
+			/* Pre-hello TAKE cancelled: restore prev face, then REPLACE
+			 * spawns it (same class as attach_drop_external pending). */
+			attach_cancel_pending(surf);
+			if (sm_state(&surf->sm) == SURFACE_REPLACING) {
+				surf->replace_reason = REASON_FACE_RESTARTED;
 				sm_run(&surf->sm, SURFACE_EV_REPLACE);
+			}
 		}
 	}
 }

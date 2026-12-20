@@ -80,8 +80,8 @@ seat-only after handoff). Tree/lifecycle multi-viewer is implemented.
 | Mode | Value | Meaning |
 |------|-------|---------|
 | `TAKE` | 1 | Replace current writer; arm REPLACE; **no spawn** — caller FACE_HELLOs |
-| `GIVEN` | 2 | Surface already `WAITING_FACE` for this client (spawned or pre-armed); hello only |
-| `OBSERVE` | 3 | Multi-viewer read-only: tree/lifecycle fan-out, never steals the seat |
+| `GIVEN` | 2 | Surface already `WAITING_FACE` for this client (spawned or pre-armed); hello only. Records `external_handle` so `FACE_RELEASE` later recognizes the caller; no SM change, no timeout. |
+| `OBSERVE` | 3 | Multi-viewer read-only: tree/lifecycle fan-out, never steals the seat. Write-shaped commands (`FACE_READY` ok-ack path aside, `CLOSE`, `REOPEN_RESULT`) are ignored for observer handles. |
 
 Policy for v1: FACE socket peer is local (UDS). `TAKE` allowed for any
 connected face client (same trust as being spawned). Remote/PSK later
@@ -89,7 +89,9 @@ gates the same mode byte. Bind `--admin` is **not** required.
 
 **OBSERVE (implemented):** per-surface observer list (max 8). On attach,
 broker may snapshot `NEW_SURFACE`; subsequent tree emits, HIDE, CLOSE fan
-out to observers. `FACE_READY` from non-seat handles is ignored. Release
+out to observers. `FACE_READY` from non-seat handles is ignored, and so are
+`FACE_CLOSE` / `CMD_REOPEN_RESULT` — only the seat may close or force-close
+a surface (`surface_handle_is_seat()` in `session.c`). Release
 detaches only (no REPLACE). App-direct var updates still go seat-only —
 live var fan-out is not in this cut.
 
@@ -154,11 +156,23 @@ actually needs. Parse helper can live in libfacade-face.
 
 Pending external hello times out after **10s** (`FACE_ATTACH_HELLO_TIMEOUT_SEC`)
 into REPLACE spawn of the current `face_type` (same class as crash recovery).
+If the caller disconnects or times out **before** `FACE_HELLO` (still-pending
+case), the broker instead **cancels** the attach: `attach_cancel_pending()`
+restores `face_type` from `prev_face_type` and spawns the previous face —
+not `facade-ctl`. After a successful `FACE_HELLO` the asymmetry flips back:
+a crash respawns the current `face_type` (i.e. `facade-ctl`); only
+`FACE_RELEASE` restores `prev_face_type` (see rules table below).
 
-**`GIVEN`:** no SM change if already `WAITING_FACE`; reply 0 and let hello proceed.
+**`GIVEN`:** no SM change if already `WAITING_FACE`; reply 0 and let hello
+proceed. The broker records `surf->external_handle = handle` so the later
+`FACE_HELLO` reserves the seat for this caller and `FACE_RELEASE` is
+recognized — but does **not** set `external_pending` (no 10s timeout), fire
+`REPLACE`, or save `prev_face_type`. The surface was already spawned/pre-armed
+for this client.
 
 **`OBSERVE`:** status 0 + observer bookkeeping; tree snapshot when one
-exists. Multi-viewer second-handle fan-out is live (v1.5).
+exists. Multi-viewer second-handle fan-out is live (v1.5). Observer handles
+are write-guarded: `FACE_CLOSE` and `CMD_REOPEN_RESULT` are ignored.
 
 **Face type matching:** after attach, `surf->face_type` is the caller’s
 `face_type` string so later `face_find` / stickiness / release target
@@ -183,7 +197,10 @@ App receives `OK_SURFACE` with the restored face URI.
 
 Disconnect without RELEASE: existing crash path — do **not** treat as
 clean release; broker respawns current face type as today (after TAKE
-that is `facade-ctl`).
+that is `facade-ctl`). Exception: if the caller drops **before** `FACE_HELLO`
+while the attach is still pending, the broker cancels the attach and
+restores `prev_face_type` instead (see `TAKE` above) — the take never
+completed, so there is nothing to crash-recover.
 
 ### Sequence (take → drive → release)
 
@@ -272,18 +289,20 @@ second lifecycle.
 | **App/bind never see new opcodes** | Bind still only gets `OK_SURFACE` / closed / vars — same as `CMD_SWITCH_FACE` today. |
 | **External seat = normal face path** | After arm: existing `FACE_HELLO` → `NEW_SURFACE` → `FACE_READY` → app `OK_SURFACE`. No parallel ready/close rules for ctl. |
 | **Disconnect ≠ release** | Clean hand-back is explicit `FACE_RELEASE`. Socket drop is `FACE_DISCONNECT` (crash recovery). Order: reply RELEASE → face gets HIDE/GONE → ctl disconnects. |
-| **Crash respawns current `face_type`** | After TAKE that is `facade-ctl`. Only RELEASE restores `prev_face`. Never use `switch_face_type` for crash (`lifecycle/About.md`). |
-| **One in-flight replace per surface** | Second ATTACH/RELEASE while pending → status busy. Pending external hello times out into existing `FACE_DISCONNECT` recovery (same class as `on_die` during spawn). |
+| **Crash respawns current `face_type`** | After a completed TAKE (post-hello) that is `facade-ctl`. Only RELEASE restores `prev_face`. Never use `switch_face_type` for crash (`lifecycle/About.md`). Pre-hello cancel is the exception — it restores `prev_face_type` because the take never completed. |
+| **One in-flight replace per surface** | Second ATTACH/RELEASE while pending → status busy. Pre-hello disconnect/timeout cancels the pending attach (restores `prev_face_type`); post-hello drop is `FACE_DISCONNECT` recovery (same class as `on_die` during spawn). |
 | **No bind-side attach state** | Teaching bind “attach” recreates three-body confusion. Forbidden. |
 | **External `face_pid`** | Prefer UDS peer pid on FACE connect; never `SIGTERM` pid 0. `ref_count` / one entry per face type unchanged. |
 
-**Tests to add with B (keep `test/lifecycle` 20/20):**
+**Tests (keep `test/lifecycle` 20/20; attach suite is `test/ctl/test_ctl.py`):**
 
 1. take → set/signal → release → previous face back, app never restarts  
 2. take → app QUIT mid-take (replace in progress)  
 3. take → ctl SIGKILL without release → respawn current face type, app survives  
 4. release → user X on restored veneer (three-body close still green)  
 5. double TAKE → second gets busy  
+6. take → disconnect before `FACE_HELLO` → `prev_face_type` restored, `facade-ctl` never spawned  
+7. observe → `CMD_CLOSE` ignored (read-only seat guard), seat and app survive
 
 ## Transport / remote
 
