@@ -32,18 +32,18 @@ void lifecycle_face_crash_recover(facaded_t *m, uint32_t crash_face_idx,
 			         s->id, surf->id, s->app_name, st);
 
 			if (st == SURFACE_RUNNING || st == SURFACE_REPLACING) {
-				/* Same face type; no switch_face_type (that is swap-only). */
+				/* Same face type; no switch_face_type (that is swap-only).
+				 * surf->face_type is authoritative — attach_drop_external
+				 * already restored prev_face_type for a dropped external
+				 * seat, and a real face crash keeps its own type. Do not
+				 * clobber it with crash_face_type (that re-targets a TAKE
+				 * restore back to facade-ctl and the surface sticks). */
 				free(surf->switch_face_type);
 				surf->switch_face_type = NULL;
 				surf->replace_reason = REASON_FACE_RESTARTED;
 				surf->replace_old_face_idx = UINT32_MAX; /* old face is gone */
 				surf->face_idx = UINT32_MAX;
 				surf->face_handle = -1;
-				if (crash_face_type && surf->face_type &&
-				    strcmp(surf->face_type, crash_face_type) != 0) {
-					free(surf->face_type);
-					surf->face_type = strdup(crash_face_type);
-				}
 				/* RUNNING → REPLACING via FACE_DISCONNECT; if already
 				 * REPLACING, re-fire REPLACE to respawn. */
 				if (st == SURFACE_RUNNING)

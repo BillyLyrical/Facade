@@ -95,9 +95,7 @@ static void attach_cancel_pending(facade_surface_t *surf)
 {
 	/* face_type still names the cancelled caller (FACE_ATTACH overwrote it)
 	 * and switch_face_type is the cancelled swap target. Restore both so the
-	 * REPLACE respawn target is the previous live face, not facade-ctl.
-	 * Tricky: the post-hello crash path must NOT do this (crash respawns
-	 * current face_type); only this still-pending cancel restores prev. */
+	 * REPLACE respawn target is the previous live face, not facade-ctl. */
 	free(surf->switch_face_type);
 	surf->switch_face_type = NULL;
 	if (surf->prev_face_type && surf->prev_face_type[0]) {
@@ -133,12 +131,15 @@ static void attach_drop_external(facade_surface_t *surf, int handle)
 		return;
 	}
 
-	/* Seat was taken: crash recovery respawns current face_type (after TAKE
-	 * that is facade-ctl), never prev_face_type. prev survives so a later
-	 * FACE_RELEASE from the respawned seat can still restore it. */
-	surf->external_handle = -1;
-	surf->external_pending = 0;
-	surf->attach_deadline = 0;
+	/* Post-hello TAKE drop: the taker is gone. A dead taker has no
+	 * session to resume — restore prev_face_type so the human gets
+	 * their face back (crash recovery then spawns that, not facade-ctl).
+	 * A new agent re-TAKEs, which REPLACEs again. Only FACE_RELEASE
+	 * is a clean hand-back; this is crash recovery of a stolen seat. */
+	log_info("ATTACH: seat drop s%u/%u — restoring '%s'",
+	         surf->session ? surf->session->id : 0, surf->id,
+	         surf->prev_face_type ? surf->prev_face_type : "?");
+	attach_cancel_pending(surf);
 }
 
 /* --- FACE disconnect handler (FACE crash + recovery) --- */

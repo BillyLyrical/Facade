@@ -4,7 +4,7 @@
 Cases (facade/doc/facade_ctl.md & PLAN.md Phase 4):
   1. take -> set/signal -> release -> prev face, app never restarts (+ var replay)
   2. take -> app QUIT mid-replace (REPLACING state before FACE_READY)
-  3. take -> ctl SIGKILL without release -> respawn current face_type, app survives
+  3. take -> ctl SIGKILL without release -> prev face restored, app survives
   4. release -> user X on restored face (three-body close + CLOSE_ACK)
   5. double TAKE -> busy (concurrent second ctl + same-process double take)
   6. TAKE pre-hello disconnect -> prev face restored (never spawn facade-ctl)
@@ -491,7 +491,7 @@ def case2_app_quit_mid_replace(env: dict, facaded_proc: subprocess.Popen) -> Non
 
 
 def case3_ctl_sigkill_respawns_current_face(env: dict) -> None:
-    print("--- Case 3: take -> ctl SIGKILL without release -> respawn current face_type ---", flush=True)
+    print("--- Case 3: take -> ctl SIGKILL without release -> prev face restored ---", flush=True)
     write_mock_env(user_close_ms=0)
     facaded_log = TMP / "log/facaded.log"
     log_off = log_size(facaded_log)
@@ -517,24 +517,28 @@ def case3_ctl_sigkill_respawns_current_face(env: dict) -> None:
         ctl.proc.wait(timeout=3.0)
         ctl.close(quit_cmd=False)
 
-        # Broker must respawn current face_type ('facade-ctl'), NOT prev ('mock_face').
-        got_crash = wait_for_log(facaded_log, "type='facade-ctl'", offset=log_off, timeout=5.0)
-        got_spawn = wait_for_log(facaded_log, f"launching FACE '{CTL}'", offset=log_off, timeout=5.0)
-        check(got_crash, "case3: facaded logged crash recovery for type='facade-ctl'")
-        check(got_spawn, "case3: facaded respawned current face_type (facade-ctl)")
+        # A dead taker has no session to resume: restore prev_face_type
+        # (mock_face) and spawn THAT, not facade-ctl. A new agent re-TAKEs.
+        got_drop = wait_for_log(facaded_log, "seat drop", offset=log_off, timeout=5.0)
+        got_spawn = wait_for_log(facaded_log, f"launching FACE '{MOCK_FACE}'",
+                                 offset=log_off, timeout=5.0)
+        check(got_drop, "case3: broker logged seat-drop restore")
+        check(got_spawn, "case3: broker respawned prev face (mock_face)")
 
-        # App must survive and session must still report face='facade-ctl'.
+        # App must survive; surface must be RUNNING again on mock_face.
         check(acme.proc.poll() is None and acme.proc.pid == acme_pid,
               "case3: app survived ctl SIGKILL")
         sinfo2 = wait_for_session(
             env,
             lambda d: d.get("count") == 1
-            and d["sessions"][0]["surfaces"][0]["face"] == "facade-ctl",
+            and d["sessions"][0]["surfaces"][0]["state"] == "RUNNING"
+            and d["sessions"][0]["surfaces"][0]["face"] == "mock_face",
             timeout=5.0,
         )
         check(sinfo2.get("count") == 1
-              and sinfo2["sessions"][0]["surfaces"][0]["face"] == "facade-ctl",
-              "case3: session face_type stayed 'facade-ctl' (not reverted to mock_face)")
+              and sinfo2["sessions"][0]["surfaces"][0]["state"] == "RUNNING"
+              and sinfo2["sessions"][0]["surfaces"][0]["face"] == "mock_face",
+              f"case3: surface RUNNING on restored mock_face ({sinfo2.get('sessions')})")
     finally:
         acme.close(quit_cmd=True)
         wait_for_session(env, lambda d: d.get("count") == 0, timeout=5.0)

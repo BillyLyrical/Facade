@@ -115,12 +115,13 @@ Commands handled by this module:
     tree snapshot via `surface_send_tree_to`, **never** REPLACE / external_handle
 - `facaded_handle_face_release` — (0x2A): observer → drop from list only;
   external seat → clear attach state, REPLACE with **normal spawn** of `prev_face_type`
-- `attach_cancel_pending` — pre-hello TAKE cancel: restore `face_type` from
-  `prev_face_type`, clear `switch_face_type` / `prev_face_type` / external
-  state. Used by `attach_drop_external` (pending case only) and
-  `facaded_attach_timeouts`. Post-hello crash deliberately does **not**
-  use this — crash respawns current `face_type` (`facade-ctl`); only
-  RELEASE restores `prev_face_type`.
+- `attach_cancel_pending` — restore `face_type` from `prev_face_type`, clear
+  `switch_face_type` / `prev_face_type` / external state. Used by
+  `attach_drop_external` (pre- and post-hello) and `facaded_attach_timeouts`.
+  A dead taker has no session to resume: drop restores `prev_face_type` and
+  crash recovery spawns it (human's face back); a new agent re-TAKEs.
+  `facade-ctl` is a control CLI, not a spawnable face — respawning it left
+  the surface stuck in `REPLACING`.
 - `facaded_attach_timeouts` — pending TAKE hello deadline (facaded_poll);
   cancels via `attach_cancel_pending` (restores prev face, does not spawn ctl)
 - **Write-wheel (split-seat, composed with OBSERVE)** —

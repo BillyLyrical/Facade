@@ -165,11 +165,12 @@ actually needs. Parse helper can live in libfacade-face.
 Pending external hello times out after **10s** (`FACE_ATTACH_HELLO_TIMEOUT_SEC`)
 into REPLACE spawn of the current `face_type` (same class as crash recovery).
 If the caller disconnects or times out **before** `FACE_HELLO` (still-pending
-case), the broker instead **cancels** the attach: `attach_cancel_pending()`
-restores `face_type` from `prev_face_type` and spawns the previous face —
-not `facade-ctl`. After a successful `FACE_HELLO` the asymmetry flips back:
-a crash respawns the current `face_type` (i.e. `facade-ctl`); only
-`FACE_RELEASE` restores `prev_face_type` (see rules table below).
+case), the broker **cancels** the attach: `attach_cancel_pending()`
+restores `face_type` from `prev_face_type` and spawns the previous face.
+The same restore applies after a successful `FACE_HELLO` — a dead taker
+has no session to resume, so a drop (quit or crash) gives the human their
+face back and a new agent re-`TAKE`s (see rules table below). Only a clean
+`FACE_RELEASE` is a hand-back without a respawn gap.
 
 **`GIVEN`:** no SM change if already `WAITING_FACE`; reply 0 and let hello
 proceed. The broker records `surf->external_handle = handle` so the later
@@ -203,12 +204,12 @@ Clear external-attach flag; set `switch_face_type = prev_face_type`
 (or registry default); `REPLACE` with **normal spawn** path. Client may disconnect after reply (or after HIDE/GONE).
 App receives `OK_SURFACE` with the restored face URI.
 
-Disconnect without RELEASE: existing crash path — do **not** treat as
-clean release; broker respawns current face type as today (after TAKE
-that is `facade-ctl`). Exception: if the caller drops **before** `FACE_HELLO`
-while the attach is still pending, the broker cancels the attach and
-restores `prev_face_type` instead (see `TAKE` above) — the take never
-completed, so there is nothing to crash-recover.
+Disconnect without RELEASE: crash path, not a clean hand-back. The broker
+restores `prev_face_type` and respawns it (the human's face comes back);
+a new agent re-`TAKE`s. This applies both before and after `FACE_HELLO` —
+a dead taker has no session to resume. (Older behavior respawned the
+taker's `face_type`, i.e. `facade-ctl`, which is a control CLI and never
+`FACE_HELLO`s — the surface stuck in `REPLACING`. Fixed.)
 
 #### `CMD_WHEEL_TAKE` / `CMD_WHEEL_RELEASE` (0x2B / 0x2C — implemented)
 
@@ -331,7 +332,7 @@ second lifecycle.
 | **App/bind never see new opcodes** | Bind still only gets `OK_SURFACE` / closed / vars — same as `CMD_SWITCH_FACE` today. |
 | **External seat = normal face path** | After arm: existing `FACE_HELLO` → `NEW_SURFACE` → `FACE_READY` → app `OK_SURFACE`. No parallel ready/close rules for ctl. |
 | **Disconnect ≠ release** | Clean hand-back is explicit `FACE_RELEASE`. Socket drop is `FACE_DISCONNECT` (crash recovery). Order: reply RELEASE → face gets HIDE/GONE → ctl disconnects. |
-| **Crash respawns current `face_type`** | After a completed TAKE (post-hello) that is `facade-ctl`. Only RELEASE restores `prev_face`. Never use `switch_face_type` for crash (`lifecycle/About.md`). Pre-hello cancel is the exception — it restores `prev_face_type` because the take never completed. |
+| **Crash restores `prev_face_type`** | A dead taker has no session to resume: drop (pre- or post-hello) restores `prev_face_type` and spawns it — the human's face comes back, a new agent re-`TAKE`s. Never use `switch_face_type` for crash (`lifecycle/About.md`). `facade-ctl` is a control CLI, not a spawnable face — respawning it leaves the surface in `REPLACING`. |
 | **One in-flight replace per surface** | Second ATTACH/RELEASE while pending → status busy. Pre-hello disconnect/timeout cancels the pending attach (restores `prev_face_type`); post-hello drop is `FACE_DISCONNECT` recovery (same class as `on_die` during spawn). |
 | **No bind-side attach state** | Teaching bind “attach” recreates three-body confusion. Forbidden. |
 | **External `face_pid`** | Prefer UDS peer pid on FACE connect; never `SIGTERM` pid 0. `ref_count` / one entry per face type unchanged. |
@@ -340,7 +341,7 @@ second lifecycle.
 
 1. take → set/signal → release → previous face back, app never restarts  
 2. take → app QUIT mid-take (replace in progress)  
-3. take → ctl SIGKILL without release → respawn current face type, app survives  
+3. take → ctl SIGKILL without release → prev face restored, app survives  
 4. release → user X on restored veneer (three-body close still green)  
 5. double TAKE → second gets busy  
 6. take → disconnect before `FACE_HELLO` → `prev_face_type` restored, `facade-ctl` never spawned  
