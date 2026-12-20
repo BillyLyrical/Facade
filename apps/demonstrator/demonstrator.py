@@ -608,6 +608,12 @@ def beat_skin_hold(ctx, tour):
     ctx.skins.stop()
 
 
+def beat_one_css(ctx, tour):
+    # Just-saying beat after CSS: no action, only the idea.
+    term("one Face + one CSS file → whole desktop")
+    term("a process could evolve it every minute, forever")
+
+
 def beat_i18n(ctx, tour):
     install_packs()
     ctx.lang_step = 0
@@ -764,6 +770,11 @@ BEATS_A = [
      beat_css),
     ("Skin flick", "Cool, huh?", beat_skin_flick),
     ("Skin holds", "That was CSS. Same tree, new skin.", beat_skin_hold),
+    ("One CSS, whole desktop",
+     "If every app used one Face (like veneer), one CSS file could "
+     "restyle your whole desktop. A process could evolve that file "
+     "every minute, forever. Just saying.",
+     beat_one_css),
     ("facaded",
      "That was squiz — a harness, not the OS. Next closes it and starts facaded, a real session.",
      beat_to_facaded),

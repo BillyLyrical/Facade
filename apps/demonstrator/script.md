@@ -101,6 +101,20 @@ logs the underneath.
 | **Human** | Next. |
 | **Guide** | Stop writing. Do not revert the file. Window keeps the last skin. |
 
+### A7b · One CSS, whole desktop
+
+| | |
+|---|---|
+| **Window** | If you configured your desktop to use one Face (like veneer) |
+| | for all your apps, then one CSS file change could restyle the |
+| | whole desktop. |
+| | Every minute, a process could slowly evolve that file and |
+| | update it every minute, forever. Just saying. |
+| **Terminal** | `one Face + one CSS file → whole desktop` |
+| | `a process could evolve it every minute, forever` |
+| **Human** | Next. |
+| **Guide** | Nothing. Let it hang in the air. |
+
 ### A8 · facaded
 
 | | |
