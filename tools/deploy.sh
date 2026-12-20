@@ -62,6 +62,27 @@ rsync -az ~/tmp/facade-deploy/ "$TARGET":~/bin/
 rm -rf ~/tmp/facade-deploy
 echo "  binaries -> $TARGET:~/bin/"
 
+# Verify every shipped binary resolves its libs on the target (rpath +
+# distro deps like GTK/sqlite3/libcrypto). Fails loudly on "not found" —
+# a silent missing .so only shows up as a mystery crash mid-demo.
+echo "checking remote library resolution (ldd)..."
+if ! ssh "$TARGET" 'command -v ldd >/dev/null 2>&1 || { echo "WARNING: no ldd on remote — skipping" >&2; exit 0; }
+rc=0
+for b in facaded squiz polyglot veneer rapture cockpit groucho; do
+	p="$HOME/bin/$b"
+	[ -x "$p" ] || continue
+	bad=$(ldd "$p" 2>/dev/null | grep "not found" || true)
+	[ -z "$bad" ] && continue
+	echo "MISSING DEPS: $b"
+	echo "$bad"
+	rc=1
+done
+exit $rc'; then
+	echo "DEPLOY FAILED: unresolved libraries on $TARGET (see above)" >&2
+	exit 1
+fi
+echo "  ldd: all clear"
+
 # sync tools
 echo "syncing tools..."
 rsync -az "$REPO"/tools/ "$TARGET":~/dev/Facade/tools/ 2>/dev/null || true

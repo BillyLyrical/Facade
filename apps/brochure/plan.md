@@ -12,7 +12,7 @@ anyone else's UI.
 | `main.go` | catalog scan (pure) → load (pure) → bind wire |
 | `brochure.face` | ComboBox of docs + FilePicker + Markdown pane + title |
 | `landing.md` | compelling preloaded doc (index 0) |
-| `Makefile` | `go build` + `install` → `~/bin/brochure` |
+| `Makefile` | `go build` + `install` → `~/bin/brochure`; rpath `~/.facade/lib` then in-tree (deploy-safe) |
 | `go.mod` | module + `replace` → `../../bindings/go` |
 
 ## Shape

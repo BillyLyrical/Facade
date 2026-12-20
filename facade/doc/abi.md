@@ -71,6 +71,30 @@ ABI for every binary ever built against it.
    year (it shouldn't happen), use a suffixed SONAME (`.so.2025.1`) and treat
    it as a release-manager event. Do not build machinery for this.
 
+### What ships in `$FACADE_HOME/lib`
+
+The runtime home carries **every library we build and version with the
+tree** — not only the three `libfacade-*.so.YYYY`:
+
+| Shipped here | Why |
+|---|---|
+| `libfacade-{broker,face,bind}.so.YYYY` | Our SONAME contract (above) |
+| `libnng.so*` | Vendored; no distro package matches what we link |
+| picoquic / picotls (when `HAVE_QUIC`) | Same — engine behind `quic://`, ships beside us |
+
+`tools/update.sh` copies this set from `facade/lib/` into `$FACADE_HOME/lib/`;
+`tools/deploy.sh` rsyncs the same set to a remote home and runs an `ldd`
+gate so a missing `.so` fails the deploy instead of surfacing as a mystery
+crash mid-demo. Binaries rpath `$FACADE_HOME/lib` first, in-tree `facade/lib`
+second (deploy target has no repo; dev runs before `update.sh`).
+
+**Do not haul OS-owned stacks into this directory** — GTK3/pango/cmark
+(veneer), `libsqlite3`, `libcrypto`. Their dependency closure does not
+terminate (glib → gio, pango → freetype/fontconfig/harfbuzz), and a stale
+vendored `libcrypto.so.3` would silently shadow the patched system one for
+facaded alone. A host that can draw a face window already has GTK; a host
+missing sqlite3/libcrypto has a packaging problem, not a bundling one.
+
 ### Pre-beta
 
 Until the Facade-Spec-2026 season publishes, the spec year is **`2025`**

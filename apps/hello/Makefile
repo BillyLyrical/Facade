@@ -9,6 +9,7 @@ ifneq ($(shell pkg-config --exists facade-bind 2>/dev/null && echo yes),yes)
   FACADE_CFLAGS :=
   FACADE_LIBS   := -L$(FACADE_ROOT)/facade/lib -lfacade-bind \
                    -L$(FACADE_ROOT)/facade/src/com -lipc \
+                   -Wl,-rpath,$(FACADE_HOME)/lib \
                    -Wl,-rpath,$(FACADE_ROOT)/facade/lib
 else
   FACADE_CFLAGS := $(shell pkg-config --cflags facade-bind)
