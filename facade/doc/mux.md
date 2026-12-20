@@ -85,10 +85,22 @@ case6/case7). Items 5–6 remain open.
    `session_switch_face()` (`src/broker/session/face_swap.c:52-69`) could swap
    a surface while an external seat held it, leaving stale external attach
    state. Fix: skip surfaces with `external_handle >= 0`.
-5. **Single-surface attach scalars (OPEN):** `libfacade-face` stores one scalar
-   `f->observing` flag (`src/face/face.c:190,662-667`), and `facade-ctl` stores
-   one global `(g_session, g_surface)` pair (`faces/facade-ctl/facade-ctl.c:64-67`),
-   even though a regular face connection serves many `(session, surface)` pairs.
+5. **[FIXED] Single-surface attach scalars:** `libfacade-face` stored one scalar
+   `f->observing` flag (`src/face/face.c:190`), and `facade-ctl` stored one
+   global `(g_session, g_surface)` pair, even though a regular face connection
+   serves many `(session, surface)` pairs. Observing surface A then surface B
+   clobbered A's state — release hit only B, A's observe was leaked.
+   Fix: `libfacade-face` keys attach state by `(session, surface, mode)` in
+   `attaches[]` (`face_internal.h`); `FACE_READY` is swallowed only when the
+   *message's* pair is an `OBSERVE` attach. `facade-ctl` keeps a
+   `g_targets[]` of `{session, surface, mode, wheel}`; `release`/`wheel`/
+   `set`/`signal`/`tree` take optional `session`/`surface` (default = most
+   recent target) and `state` lists all targets. `face_ensure_connected`
+   means a second observe no longer tears down an existing conn.
+   Also fixed while here: broker `FACE_VAR`/`FACE_SIGNAL` forwarding now
+   targets the header's `(session, surface)` and checks `wheel_handle` on
+   *that* surface (one handle may hold wheels on several). Test: `test/ctl`
+   case10 (two sessions, one conn, release A leaves B attached).
 6. **No peer-cred / auth on `FACE_ATTACH` (OPEN):**
    `facaded_handle_face_attach()` currently trusts any local UDS `FACE` peer
    (`facade_ctl.md:48-52`).
@@ -400,10 +412,7 @@ wheel mechanics.
 5. **Current attach API cleanup (prerequisite):**
    Regardless of the chosen mux site, the existing bugs/gaps in
    `face_handlers.c` / `session.c` apply immediately to today's single-seat
-   attach API. **Status:** the four broker-side bugs — observer
-   `CLOSE`/`REOPEN_RESULT` guard, `TAKE` pre-hello disconnect/timeout
-   restoring `prev_face_type`, `GIVEN` recording `external_handle`, and
-   `CMD_SWITCH_FACE` checking `external_handle` — are **fixed** (see
-   "Concrete gaps" above). Still open: multi-surface attach state
-   (`libfacade-face`'s single `f->observing` flag, `facade-ctl`'s single
-   `(g_session, g_surface)` pair) and `FACE_ATTACH` peer-cred/auth.
+   attach API. **Status:** the four broker-side bugs (observer write-guard,
+   TAKE pre-hello restore, GIVEN seat record, SWITCH_FACE external skip) and
+   the multi-surface attach-state scalars are **fixed** (see "Concrete gaps"
+   above). Still open: `FACE_ATTACH` peer-cred/auth.

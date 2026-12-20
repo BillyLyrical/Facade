@@ -11,6 +11,7 @@ Cases (facade/doc/facade_ctl.md & PLAN.md Phase 4):
   7. OBSERVE CMD_CLOSE ignored (read-only seat guard)
   8. WHEEL take -> set reaches app (broker forwards FACE_VAR) -> busy -> release
   9. WHEEL holder disconnects without release -> wheel auto-returns to seat
+ 10. Multi-surface observe on one conn: release A leaves B attached (no clobber)
 
 Layout: test/ctl/tmp/ (isolated FACADE_HOME) and test/ctl/log/ (AGENTS.md).
 """
@@ -877,6 +878,72 @@ def case9_wheel_auto_return_on_disconnect(env: dict) -> None:
         wait_for_session(env, lambda d: d.get("count") == 0, timeout=5.0)
 
 
+def case10_multi_surface_attach_state(env: dict) -> None:
+    print("--- Case 10: multi-surface observe on one conn (no clobber) ---", flush=True)
+    write_mock_env(user_close_ms=0)
+    acme1 = start_acme(env, "ctlcase10a", "case10a")
+    acme2 = start_acme(env, "ctlcase10b", "case10b")
+    ctl = None
+    try:
+        sinfo = wait_for_session(
+            env,
+            lambda d: d.get("count") == 2
+            and all(x["surfaces"][0]["state"] == "RUNNING" for x in d["sessions"]),
+        )
+        if not check(sinfo.get("count") == 2, "case10: two sessions RUNNING"):
+            return
+        sids = sorted(x["id"] for x in sinfo["sessions"])
+        sid_a, sid_b = sids[0], sids[1]
+
+        # One conn, two observes — the second must NOT tear down the first.
+        ctl = JsonLineProc([str(CTL), "--facaded-socket", f"unix://{TMP / 'face.sock'}"], env, LOG / "ctl_case10.err")
+        check(ctl.cmd({"cmd": "observe", "session": sid_a}).get("ok") is True,
+              "case10: observe session A ok")
+        check(ctl.cmd({"cmd": "observe", "session": sid_b}).get("ok") is True,
+              "case10: observe session B ok (one conn, no reconnect)")
+
+        st = ctl.cmd({"cmd": "state"})
+        tgts = st.get("targets", [])
+        check(len(tgts) == 2, f"case10: state shows 2 targets ({tgts})")
+
+        # Release A by explicit id — B's attach must survive (the clobber bug).
+        r = ctl.cmd({"cmd": "release", "session": sid_a, "surface": 1})
+        check(r.get("ok") is True, f"case10: release A ok ({r})")
+        st2 = ctl.cmd({"cmd": "state"})
+        tgts2 = st2.get("targets", [])
+        check(len(tgts2) == 1 and tgts2[0]["session"] == sid_b,
+              f"case10: B survived release of A ({tgts2})")
+
+        # B is still attached: wheel + set reach acme2 via the broker.
+        check(ctl.cmd({"cmd": "wheel", "session": sid_b, "surface": 1}).get("ok") is True,
+              "case10: wheel on B ok after A released")
+        check(ctl.cmd({"cmd": "set", "session": sid_b, "surface": 1,
+                      "var": "title", "value": "b-driven"}).get("ok") is True,
+              "case10: set on B ok")
+        got = False
+        for _ in range(40):
+            ev = acme2.cmd({"cmd": "signals", "clear": True})
+            if any(e.get("type") == "var" and e.get("name") == "title"
+                   and e.get("payload") == "b-driven"
+                   for e in ev.get("events", [])):
+                got = True
+                break
+            time.sleep(0.05)
+        check(got, "case10: acme B received set on B (per-surface wheel targeting)")
+
+        # A is gone — set on A must refuse, not silently hit B.
+        r_a = ctl.cmd({"cmd": "set", "session": sid_a, "surface": 1,
+                       "var": "title", "value": "a-ghost"})
+        check(r_a.get("ok") is False and "not attached" in r_a.get("err", ""),
+              f"case10: set on released A refused ({r_a})")
+    finally:
+        if ctl:
+            ctl.close(quit_cmd=True)
+        acme2.close(quit_cmd=True)
+        acme1.close(quit_cmd=True)
+        wait_for_session(env, lambda d: d.get("count") == 0, timeout=5.0)
+
+
 def main() -> int:
     for p in (FACADED, CTL, ACME, MOCK_FACE, MID_TAKE, OBSERVE_CLOSE):
         if not p.exists():
@@ -909,6 +976,7 @@ def main() -> int:
         case7_observe_close_ignored(env)
         case8_wheel_delegate_forward_and_exclusivity(env)
         case9_wheel_auto_return_on_disconnect(env)
+        case10_multi_surface_attach_state(env)
     finally:
         if facaded.poll() is None:
             facaded.terminate()

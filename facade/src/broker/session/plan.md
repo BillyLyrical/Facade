@@ -128,7 +128,9 @@ Commands handled by this module:
   (`wheel_handle`); seat never touched (no REPLACE/HIDE/spawn). The holder's
   `FACE_VAR` / `FACE_SIGNAL` are forwarded by `facaded_handle_face_var` /
   `facaded_handle_face_signal` to the surface's bind socket — `bind_recv.c`
-  already dispatches them (same path as remote-face delivery). Disconnect of
+  already dispatches them (same path as remote-face delivery). Write targeting
+  uses the message header's `(session, surface)` and checks `wheel_handle` on
+  **that** surface (one handle may hold wheels on several). Disconnect of
   the holder auto-clears `wheel_handle` (`wheel_drop_handle`); `FACE_RELEASE`
   of the observe implicitly drops a held wheel first. Semantics pinned in
   `facade/doc/mux.md`.

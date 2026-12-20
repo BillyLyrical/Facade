@@ -184,10 +184,63 @@ int facade_face_hello(facade_face_conn_t *f, const char *listen_uri) {
 	return rc == 0 ? 0 : FACADE_FACE_ERR_SEND;
 }
 
+/* --- Per-surface attach table (multi-surface) ---
+ * A single FACE connection serves many (session, surface) pairs. The old
+ * scalar `observing` flag was wrong whenever a conn observed one surface and
+ * seated another. Keyed by the pair; FACE_READY gate looks up the message. */
+
+static int face_attach_find(facade_face_conn_t *f, uint32_t session_id,
+                            uint8_t surface_id)
+{
+	if (!f) return -1;
+	for (uint8_t i = 0; i < f->attach_count; i++)
+		if (f->attaches[i].session_id == session_id &&
+		    f->attaches[i].surface_id == surface_id)
+			return (int)i;
+	return -1;
+}
+
+static void face_attach_set(facade_face_conn_t *f, uint32_t session_id,
+                            uint8_t surface_id, uint8_t mode)
+{
+	if (!f) return;
+	int i = face_attach_find(f, session_id, surface_id);
+	if (i < 0) {
+		if (f->attach_count >= FACE_MAX_ATTACHES) {
+			log_warn("face: attach table full (max %d) s%u/%u",
+			         FACE_MAX_ATTACHES, session_id, surface_id);
+			return;
+		}
+		i = (int)f->attach_count++;
+	}
+	f->attaches[i].session_id = session_id;
+	f->attaches[i].surface_id = surface_id;
+	f->attaches[i].mode = mode;
+}
+
+static void face_attach_clear(facade_face_conn_t *f, uint32_t session_id,
+                              uint8_t surface_id)
+{
+	int i = face_attach_find(f, session_id, surface_id);
+	if (i < 0) return;
+	for (uint8_t j = (uint8_t)i + 1; j < f->attach_count; j++)
+		f->attaches[j - 1] = f->attaches[j];
+	f->attach_count--;
+}
+
+static int face_attach_is_observer(facade_face_conn_t *f, uint32_t session_id,
+                                   uint8_t surface_id)
+{
+	int i = face_attach_find(f, session_id, surface_id);
+	return i >= 0 && f->attaches[i].mode == FACADE_FACE_ATTACH_OBSERVE;
+}
+
 int facade_face_ready(facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id) {
-	/* Observer never owns the seat — FACE_READY would complete REPLACE
-	 * or re-OK a RUNNING surface. Swallow while observing. */
-	if (f && f->observing) return 0;
+	/* Per-surface: only swallow FACE_READY when THIS pair is an OBSERVE
+	 * attach. Observers must not complete seat REPLACE / re-OK a RUNNING
+	 * surface — but a seat attach on another pair must proceed. */
+	if (f && face_attach_is_observer(f, session_id, (uint8_t)surface_id))
+		return 0;
 	if (!f || !f->conn) return FACADE_FACE_ERR_CONN;
 
 	uint32_t msg_len = 0;
@@ -677,11 +730,9 @@ int facade_face_attach(facade_face_conn_t *f, uint8_t mode,
 
 	/* Track multi-viewer vs seat so ready()/hello stay correct. */
 	if (f->attach_reply_status == FACADE_FACE_ATTACH_OK) {
-		if (mode == FACADE_FACE_ATTACH_OBSERVE)
-			f->observing = 1;
-		else if (mode == FACADE_FACE_ATTACH_TAKE ||
-		         mode == FACADE_FACE_ATTACH_GIVEN)
-			f->observing = 0;
+		/* Record by the *resolved* pair (surface_id 0 = first/only). */
+		face_attach_set(f, f->attach_reply_session, f->attach_reply_surface,
+		                mode);
 	}
 	return (int)f->attach_reply_status;
 }
@@ -714,13 +765,13 @@ int facade_face_release(facade_face_conn_t *f,
 	if (out_surface_id) *out_surface_id = f->attach_reply_surface;
 	if (out_session_id) *out_session_id = f->attach_reply_session;
 	if (f->attach_reply_status == FACADE_FACE_ATTACH_OK)
-		f->observing = 0;
+		face_attach_clear(f, f->attach_reply_session, f->attach_reply_surface);
 	return (int)f->attach_reply_status;
 }
 
 /* WHEEL_TAKE / WHEEL_RELEASE — same payload as RELEASE, same-cmd status
- * reply. Wheel is orthogonal to the attach: take does not clear f->observing
- * and release does not either (the holder stays observing). */
+ * reply. Wheel is orthogonal to the attach: it does not touch the attach
+ * table (the holder stays observing). */
 static int face_wheel_op(facade_face_conn_t *f, uint8_t cmd,
                          uint32_t session_id, uint8_t surface_id,
                          uint8_t *out_surface_id, uint32_t *out_session_id)

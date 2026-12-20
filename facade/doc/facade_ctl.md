@@ -286,6 +286,14 @@ Keep transport-agnostic: same functions over `unix://` or later `quic://`.
 | `wheel` | `WHEEL_TAKE` (requires `observe` first) — drive without taking the seat |
 | `wheel-release` | `WHEEL_RELEASE` — wheel returns to the seat, stay observing |
 | `release` | `FACE_RELEASE` (seat REPLACE or observer detach) |
+
+**Multi-surface targets:** one FACE connection serves many
+`(session, surface)` pairs. `take`/`observe` record a target;
+`release`/`wheel`/`wheel-release`/`set`/`signal`/`tree` accept optional
+`session`/`surface` and default to the **most recent** target.
+`state` lists all targets with their mode and wheel flag.
+`FACE_READY` is swallowed only when that pair's attach is `OBSERVE` — a
+seat attach on another pair proceeds normally.
 | `tree` / `set` / `signal` | existing face callbacks + `send_*` (set/signal seat only) |
 | `quit` | disconnect (clean if released; else broker recovery) |
 

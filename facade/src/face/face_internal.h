@@ -143,9 +143,18 @@ struct facade_face_client {
 	/* Startup helper — set by on_done during tree parse */
 	int tree_received;
 
-	/* OBSERVE attach in effect: read-only multi-viewer. Suppresses
-	 * facade_face_ready (observers must not complete seat REPLACE). */
-	int observing;
+	/* Per-surface attach state (multi-surface: one conn serves many
+	 * (session, surface) pairs). mode is FACADE_FACE_ATTACH_*.
+	 * FACE_READY is swallowed only when the *message's* pair is an
+	 * OBSERVE attach — a seat attach (TAKE/GIVEN) or an implicit spawned
+	 * seat on another pair proceeds normally. */
+#define FACE_MAX_ATTACHES 8
+	struct {
+		uint32_t session_id;
+		uint8_t  surface_id;
+		uint8_t  mode;
+	} attaches[FACE_MAX_ATTACHES];
+	uint8_t attach_count;
 
 	/* Attach API sync reply (query/attach/release wait helpers).
 	 * attach_expect_cmd is the cmd we are waiting for; 0 = idle.

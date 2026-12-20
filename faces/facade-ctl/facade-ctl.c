@@ -61,12 +61,21 @@ static volatile int g_running = 1;
 static char g_face_uri[640];
 static char g_listen_uri[256];
 static int  g_connected;
-static int  g_seated;          /* successful TAKE and not yet released */
-static int  g_observing;       /* OBSERVE multi-viewer, not seat */
-static int  g_wheel;           /* write-wheel held (split-seat; needs g_observing) */
-static uint32_t g_session;
-static uint8_t  g_surface;
 static char g_face_type[NAME_MAX] = "facade-ctl";
+
+/* Per-target attach state (multi-surface: one FACE conn serves many
+ * (session, surface) pairs). mode is FACADE_FACE_ATTACH_*; wheel is the
+ * split-seat write-wheel. Most recent target is the default for commands
+ * that omit session/surface. */
+#define MAX_TARGETS 8
+typedef struct {
+	uint32_t session;
+	uint8_t  surface;
+	uint8_t  mode;
+	int      wheel;
+} ctl_target_t;
+static ctl_target_t g_targets[MAX_TARGETS];
+static int g_ntargets;
 
 static ctl_node_t g_nodes[MAX_NODES];
 static int g_nnodes;
@@ -220,6 +229,85 @@ static void tree_reset(void) {
 	g_tree_done = 0;
 }
 
+/* --- attach targets (multi-surface) --- */
+
+static ctl_target_t *target_find(uint32_t session, uint8_t surface) {
+	for (int i = 0; i < g_ntargets; i++)
+		if (g_targets[i].session == session && g_targets[i].surface == surface)
+			return &g_targets[i];
+	return NULL;
+}
+
+static ctl_target_t *target_last(void) {
+	return g_ntargets > 0 ? &g_targets[g_ntargets - 1] : NULL;
+}
+
+static ctl_target_t *target_add(uint32_t session, uint8_t surface, uint8_t mode) {
+	ctl_target_t *t = target_find(session, surface);
+	if (!t) {
+		if (g_ntargets >= MAX_TARGETS) return NULL;
+		t = &g_targets[g_ntargets++];
+	}
+	t->session = session;
+	t->surface = surface;
+	t->mode = mode;
+	t->wheel = 0;
+	return t;
+}
+
+static void target_remove(uint32_t session, uint8_t surface) {
+	for (int i = 0; i < g_ntargets; i++) {
+		if (g_targets[i].session != session || g_targets[i].surface != surface)
+			continue;
+		for (int j = i + 1; j < g_ntargets; j++)
+			g_targets[j - 1] = g_targets[j];
+		g_ntargets--;
+		return;
+	}
+}
+
+/* Optional session/surface in the request; default = most recent target. */
+static ctl_target_t *resolve_target(json_t *obj, const char *cmd) {
+	int have = 0;
+	uint32_t sid = 0;
+	uint8_t surf = 0;
+	json_t *js = json_object_get(obj, "session");
+	if (js && json_is_integer(js)) {
+		sid = (uint32_t)json_integer_value(js);
+		have = 1;
+	}
+	json_t *jf = json_object_get(obj, "surface");
+	if (jf && json_is_integer(jf)) {
+		surf = (uint8_t)json_integer_value(jf);
+		have = 1;
+	}
+	ctl_target_t *t = have ? target_find(sid, surf) : target_last();
+	if (!t) {
+		reply_err(cmd, have ? "not attached to that surface"
+		                    : "no attach — take or observe first");
+		return NULL;
+	}
+	return t;
+}
+
+static int ensure_writeable(ctl_target_t *t, const char *cmd) {
+	if (!g_face) {
+		reply_err(cmd, "not connected");
+		return -1;
+	}
+	if (t->mode != FACADE_FACE_ATTACH_TAKE &&
+	    t->mode != FACADE_FACE_ATTACH_GIVEN && !t->wheel) {
+		reply_err(cmd, "not seated or wheel — take or wheel first");
+		return -1;
+	}
+	return 0;
+}
+
+static int target_is_seat(const ctl_target_t *t) {
+	return t && (t->mode == FACADE_FACE_ATTACH_TAKE ||
+	             t->mode == FACADE_FACE_ATTACH_GIVEN);
+}
+
 /* --- face callbacks --- */
 
 static void on_widget(uint16_t sid, uint16_t surf, int32_t wtype, uint32_t nid,
@@ -359,10 +447,7 @@ static void face_teardown(void) {
 		g_face = NULL;
 	}
 	g_connected = 0;
-	g_seated = 0;
-	g_observing = 0;
-	g_session = 0;
-	g_surface = 0;
+	g_ntargets = 0;
 	tree_reset();
 	g_nvars = 0;
 	if (g_listen_uri[0]) {
@@ -391,8 +476,15 @@ static int face_connect(uint32_t session_id) {
 	facade_face_set_log(g_face, on_log, NULL);
 
 	g_connected = 1;
-	g_session = session_id;
 	return 0;
+}
+
+/* Multi-surface: an observe of a second (session, surface) must NOT tear
+ * down an existing conn (it may hold other attaches). TAKE reconnects via
+ * face_connect because FACE_HELLO is session-bound. */
+static int face_ensure_connected(uint32_t session_id) {
+	if (g_connected && g_face) return 0;
+	return face_connect(session_id);
 }
 
 /* Pump face until tree ready or timeout.
@@ -480,12 +572,8 @@ static void cmd_take(json_t *obj) {
 	if (jf && json_is_integer(jf))
 		surface = (uint8_t)json_integer_value(jf);
 
-	if (g_seated) {
+	if (target_last() && target_is_seat(target_last())) {
 		reply_err("take", "already seated (release first)");
-		return;
-	}
-	if (g_observing) {
-		reply_err("take", "observing — release first");
 		return;
 	}
 
@@ -528,63 +616,39 @@ static void cmd_take(json_t *obj) {
 	/* Give the app a moment to reconnect to our listen URI. */
 	pump_apps(400);
 
-	g_seated = 1;
-	g_session = out_sid ? out_sid : sid;
-	g_surface = out_surf;
+	ctl_target_t *t = target_add(out_sid ? out_sid : sid, out_surf,
+	                             FACADE_FACE_ATTACH_TAKE);
+	if (!t) {
+		reply_err("take", "too many targets");
+		return;
+	}
 
 	json_t *o = json_object();
 	json_object_set_new(o, "ok", json_true());
 	json_object_set_new(o, "cmd", json_string("take"));
-	json_object_set_new(o, "session", json_integer(g_session));
-	json_object_set_new(o, "surface", json_integer(g_surface));
+	json_object_set_new(o, "session", json_integer(t->session));
+	json_object_set_new(o, "surface", json_integer(t->surface));
 	json_object_set_new(o, "face_type", json_string(g_face_type));
 	json_object_set_new(o, "nodes", json_integer(g_nnodes));
 	json_object_set_new(o, "listen", json_string(g_listen_uri));
 	reply_json(o);
 }
 
-static void cmd_release(void) {
+static void cmd_release(json_t *obj) {
 	if (!g_connected || !g_face) {
 		reply_err("release", "not connected");
 		return;
 	}
+	ctl_target_t *t = resolve_target(obj, "release");
+	if (!t) return;
 
-	/* Observer detach: same FACE_RELEASE, no seat REPLACE. */
-	if (g_observing && !g_seated) {
-		uint8_t out_surf = 0;
-		uint32_t out_sid = 0;
-		int st = facade_face_release(g_face, g_session, g_surface,
-		                             &out_surf, &out_sid);
-		if (st < 0) {
-			reply_err("release", facade_face_error_string(st));
-			return;
-		}
-		if (st != FACADE_FACE_ATTACH_OK) {
-			reply_err("release", attach_status_str(st));
-			return;
-		}
-		g_observing = 0;
-		g_wheel = 0; /* implicit wheel release */
-		face_teardown();
-		json_t *o = json_object();
-		json_object_set_new(o, "ok", json_true());
-		json_object_set_new(o, "cmd", json_string("release"));
-		json_object_set_new(o, "mode", json_string("observe"));
-		json_object_set_new(o, "session", json_integer(out_sid ? out_sid : 0));
-		json_object_set_new(o, "surface", json_integer(out_surf));
-		reply_json(o);
-		return;
-	}
-
-	if (!g_seated) {
-		reply_err("release", "not seated");
-		return;
-	}
+	int was_seat = target_is_seat(t);
+	uint32_t sid = t->session;
+	uint8_t surf = t->surface;
 
 	uint8_t out_surf = 0;
 	uint32_t out_sid = 0;
-	int st = facade_face_release(g_face, g_session, g_surface,
-	                             &out_surf, &out_sid);
+	int st = facade_face_release(g_face, sid, surf, &out_surf, &out_sid);
 	if (st < 0) {
 		reply_err("release", facade_face_error_string(st));
 		return;
@@ -594,16 +658,19 @@ static void cmd_release(void) {
 		return;
 	}
 
-	/* Reply first, then drop the seat connection (crash path is fine;
-	 * broker already armed REPLACE with spawn of prev face). */
-	g_seated = 0;
-	face_teardown();
+	/* Broker drops a held wheel on observe release; seat release REPLACEs
+	 * to prev face. Drop this target; teardown only when nothing remains
+	 * (a seat owns the listen URI, so its conn goes with it). */
+	target_remove(sid, surf);
+	if (was_seat || g_ntargets == 0)
+		face_teardown();
 
 	json_t *o = json_object();
 	json_object_set_new(o, "ok", json_true());
 	json_object_set_new(o, "cmd", json_string("release"));
-	json_object_set_new(o, "session", json_integer(out_sid ? out_sid : 0));
-	json_object_set_new(o, "surface", json_integer(out_surf));
+	json_object_set_new(o, "mode", json_string(was_seat ? "seat" : "observe"));
+	json_object_set_new(o, "session", json_integer(out_sid ? out_sid : sid));
+	json_object_set_new(o, "surface", json_integer(out_surf ? out_surf : surf));
 	reply_json(o);
 }
 
@@ -620,16 +687,14 @@ static void cmd_observe(json_t *obj) {
 	if (jf && json_is_integer(jf))
 		surface = (uint8_t)json_integer_value(jf);
 
-	if (g_seated) {
-		reply_err("observe", "seated — release first");
-		return;
-	}
-	if (g_observing) {
-		reply_err("observe", "already observing");
+	/* Multi-surface: observing another (session, surface) is fine even
+	 * while seated on one — the conn serves many pairs. */
+	if (target_find(sid, surface)) {
+		reply_err("observe", "already attached to that surface");
 		return;
 	}
 
-	if (face_connect(sid) != 0) {
+	if (face_ensure_connected(sid) != 0) {
 		reply_err("observe", "connect failed");
 		return;
 	}
@@ -656,15 +721,18 @@ static void cmd_observe(json_t *obj) {
 		return;
 	}
 
-	g_observing = 1;
-	g_session = out_sid ? out_sid : sid;
-	g_surface = out_surf;
+	ctl_target_t *t = target_add(out_sid ? out_sid : sid, out_surf,
+	                             FACADE_FACE_ATTACH_OBSERVE);
+	if (!t) {
+		reply_err("observe", "too many targets");
+		return;
+	}
 
 	json_t *o = json_object();
 	json_object_set_new(o, "ok", json_true());
 	json_object_set_new(o, "cmd", json_string("observe"));
-	json_object_set_new(o, "session", json_integer(g_session));
-	json_object_set_new(o, "surface", json_integer(g_surface));
+	json_object_set_new(o, "session", json_integer(t->session));
+	json_object_set_new(o, "surface", json_integer(t->surface));
 	json_object_set_new(o, "nodes", json_integer(g_nnodes));
 	reply_json(o);
 }
@@ -673,23 +741,24 @@ static void cmd_observe(json_t *obj) {
  * writer). The holder's set/signal reach the app via facaded while the
  * human's GUI stays the display seat. */
 static void cmd_wheel(json_t *obj) {
-	(void)obj;
 	if (!g_connected || !g_face) {
 		reply_err("wheel", "not connected");
 		return;
 	}
-	if (!g_observing) {
+	ctl_target_t *t = resolve_target(obj, "wheel");
+	if (!t) return;
+	if (t->mode != FACADE_FACE_ATTACH_OBSERVE) {
 		reply_err("wheel", "observe first");
 		return;
 	}
-	if (g_wheel) {
+	if (t->wheel) {
 		reply_err("wheel", "already hold wheel");
 		return;
 	}
 
 	uint8_t out_surf = 0;
 	uint32_t out_sid = 0;
-	int st = facade_face_wheel_take(g_face, g_session, g_surface,
+	int st = facade_face_wheel_take(g_face, t->session, t->surface,
 	                                &out_surf, &out_sid);
 	if (st < 0) {
 		reply_err("wheel", facade_face_error_string(st));
@@ -699,29 +768,31 @@ static void cmd_wheel(json_t *obj) {
 		reply_err("wheel", attach_status_str(st));
 		return;
 	}
-	g_wheel = 1;
+	t->wheel = 1;
 
 	json_t *o = json_object();
 	json_object_set_new(o, "ok", json_true());
 	json_object_set_new(o, "cmd", json_string("wheel"));
-	json_object_set_new(o, "session", json_integer(out_sid ? out_sid : g_session));
-	json_object_set_new(o, "surface", json_integer(out_surf ? out_surf : g_surface));
+	json_object_set_new(o, "session", json_integer(out_sid ? out_sid : t->session));
+	json_object_set_new(o, "surface", json_integer(out_surf ? out_surf : t->surface));
 	reply_json(o);
 }
 
-static void cmd_wheel_release(void) {
+static void cmd_wheel_release(json_t *obj) {
 	if (!g_connected || !g_face) {
 		reply_err("wheel-release", "not connected");
 		return;
 	}
-	if (!g_wheel) {
+	ctl_target_t *t = resolve_target(obj, "wheel-release");
+	if (!t) return;
+	if (!t->wheel) {
 		reply_err("wheel-release", "wheel not held");
 		return;
 	}
 
 	uint8_t out_surf = 0;
 	uint32_t out_sid = 0;
-	int st = facade_face_wheel_release(g_face, g_session, g_surface,
+	int st = facade_face_wheel_release(g_face, t->session, t->surface,
 	                                   &out_surf, &out_sid);
 	if (st < 0) {
 		reply_err("wheel-release", facade_face_error_string(st));
@@ -731,13 +802,13 @@ static void cmd_wheel_release(void) {
 		reply_err("wheel-release", attach_status_str(st));
 		return;
 	}
-	g_wheel = 0;
+	t->wheel = 0;
 
 	json_t *o = json_object();
 	json_object_set_new(o, "ok", json_true());
 	json_object_set_new(o, "cmd", json_string("wheel-release"));
-	json_object_set_new(o, "session", json_integer(out_sid ? out_sid : g_session));
-	json_object_set_new(o, "surface", json_integer(out_surf ? out_surf : g_surface));
+	json_object_set_new(o, "session", json_integer(out_sid ? out_sid : t->session));
+	json_object_set_new(o, "surface", json_integer(out_surf ? out_surf : t->surface));
 	reply_json(o);
 }
 
@@ -779,12 +850,17 @@ static void tree_flat(json_t *arr, int idx) {
 }
 
 static void cmd_tree(json_t *obj) {
-	(void)obj;
 	if (!g_tree_valid || g_nnodes == 0) {
-		const char *why = g_seated ? "no tree (yet)"
-		                : g_observing ? "no tree (yet)"
-		                              : "not seated — take or observe first";
-		reply_err("tree", why);
+		reply_err("tree", g_ntargets ? "no tree (yet)"
+		                             : "not attached — take or observe first");
+		return;
+	}
+	/* Single tree cache (last NEW_SURFACE). An explicit target that is not
+	 * the cached pair gets a clear mismatch — re-observe it to refresh. */
+	ctl_target_t *t = resolve_target(obj, "tree");
+	if (!t) return;
+	if (t->session != g_tree_sid || t->surface != g_tree_ssurf) {
+		reply_err("tree", "tree cache is for another surface — re-observe it");
 		return;
 	}
 	json_t *o = json_object();
@@ -831,15 +907,6 @@ static void cmd_var(json_t *obj) {
 	reply_err("var", "not found");
 }
 
-static int ensure_seated(const char *cmd) {
-	/* Split-seat: the wheel lets an observer drive without taking the seat. */
-	if ((!g_seated && !g_wheel) || !g_face) {
-		reply_err(cmd, "not seated — take or wheel first");
-		return -1;
-	}
-	return 0;
-}
-
 static void infer_value(const char *s, uint8_t *type, int32_t *ival,
                         double *fval, uint8_t *bval) {
 	char *end = NULL;
@@ -863,7 +930,8 @@ static void infer_value(const char *s, uint8_t *type, int32_t *ival,
 	*type = TAG_STRING;
 }
 
-static int send_var_with_retry(const char *name, const char *value) {
+static int send_var_with_retry(uint32_t sid, uint8_t surf,
+                               const char *name, const char *value) {
 	uint8_t type;
 	int32_t ival = 0;
 	double fval = 0;
@@ -873,13 +941,13 @@ static int send_var_with_retry(const char *name, const char *value) {
 	for (int attempt = 0; attempt < 20; attempt++) {
 		int rc;
 		if (type == TAG_INT)
-			rc = facade_face_send_var_int(g_face, g_session, g_surface, name, ival);
+			rc = facade_face_send_var_int(g_face, sid, surf, name, ival);
 		else if (type == TAG_FLOAT)
-			rc = facade_face_send_var_float(g_face, g_session, g_surface, name, fval);
+			rc = facade_face_send_var_float(g_face, sid, surf, name, fval);
 		else if (type == TAG_BOOL)
-			rc = facade_face_send_var_bool(g_face, g_session, g_surface, name, bval);
+			rc = facade_face_send_var_bool(g_face, sid, surf, name, bval);
 		else
-			rc = facade_face_send_var_string(g_face, g_session, g_surface, name, value);
+			rc = facade_face_send_var_string(g_face, sid, surf, name, value);
 		if (rc == 0) {
 			var_cache_set(name, value, type);
 			return 0;
@@ -890,7 +958,9 @@ static int send_var_with_retry(const char *name, const char *value) {
 }
 
 static void cmd_set(json_t *obj) {
-	if (ensure_seated("set") != 0) return;
+	ctl_target_t *t = resolve_target(obj, "set");
+	if (!t) return;
+	if (ensure_writeable(t, "set") != 0) return;
 
 	json_t *jv = json_object_get(obj, "var");
 	json_t *jval = json_object_get(obj, "value");
@@ -916,7 +986,7 @@ static void cmd_set(json_t *obj) {
 		return;
 	}
 
-	if (send_var_with_retry(name, buf) != 0) {
+	if (send_var_with_retry(t->session, t->surface, name, buf) != 0) {
 		reply_err("set", "send failed (app not connected?)");
 		return;
 	}
@@ -924,13 +994,17 @@ static void cmd_set(json_t *obj) {
 	json_t *o = json_object();
 	json_object_set_new(o, "ok", json_true());
 	json_object_set_new(o, "cmd", json_string("set"));
+	json_object_set_new(o, "session", json_integer(t->session));
+	json_object_set_new(o, "surface", json_integer(t->surface));
 	json_object_set_new(o, "var", json_string(name));
 	json_object_set_new(o, "value", json_string(buf));
 	reply_json(o);
 }
 
 static void cmd_signal(json_t *obj) {
-	if (ensure_seated("signal") != 0) return;
+	ctl_target_t *t = resolve_target(obj, "signal");
+	if (!t) return;
+	if (ensure_writeable(t, "signal") != 0) return;
 
 	json_t *jn = json_object_get(obj, "name");
 	if (!jn || !json_is_string(jn) || !json_string_value(jn)[0]) {
@@ -952,13 +1026,15 @@ static void cmd_signal(json_t *obj) {
 	for (int attempt = 0; attempt < 20; attempt++) {
 		int rc;
 		if (buf[0])
-			rc = facade_face_send_signal_string(g_face, g_session, g_surface, name, buf);
+			rc = facade_face_send_signal_string(g_face, t->session, t->surface, name, buf);
 		else
-			rc = facade_face_send_signal_none(g_face, g_session, g_surface, name);
+			rc = facade_face_send_signal_none(g_face, t->session, t->surface, name);
 		if (rc == 0) {
 			json_t *o = json_object();
 			json_object_set_new(o, "ok", json_true());
 			json_object_set_new(o, "cmd", json_string("signal"));
+			json_object_set_new(o, "session", json_integer(t->session));
+			json_object_set_new(o, "surface", json_integer(t->surface));
 			json_object_set_new(o, "name", json_string(name));
 			if (buf[0])
 				json_object_set_new(o, "payload", json_string(buf));
@@ -994,19 +1070,16 @@ static void cmd_wait(json_t *obj) {
 	json_object_set_new(o, "cmd", json_string("wait"));
 	json_object_set_new(o, "ms", json_integer(elapsed));
 	json_object_set_new(o, "nodes", json_integer(g_nnodes));
-	json_object_set_new(o, "seated", json_boolean(g_seated));
+	json_object_set_new(o, "targets", json_integer(g_ntargets));
 	reply_json(o);
 }
 
-static void cmd_state(void) {
+static void cmd_state(json_t *obj) {
+	(void)obj;
 	json_t *o = json_object();
 	json_object_set_new(o, "ok", json_true());
 	json_object_set_new(o, "cmd", json_string("state"));
 	json_object_set_new(o, "connected", json_boolean(g_connected));
-	json_object_set_new(o, "seated", json_boolean(g_seated));
-	json_object_set_new(o, "observing", json_boolean(g_observing));
-	json_object_set_new(o, "session", json_integer(g_session));
-	json_object_set_new(o, "surface", json_integer(g_surface));
 	json_object_set_new(o, "face_type", json_string(g_face_type));
 	json_object_set_new(o, "tree", json_boolean(g_tree_valid));
 	json_object_set_new(o, "nodes", json_integer(g_nnodes));
@@ -1014,6 +1087,29 @@ static void cmd_state(void) {
 	json_object_set_new(o, "face_uri", json_string(g_face_uri));
 	if (g_listen_uri[0])
 		json_object_set_new(o, "listen", json_string(g_listen_uri));
+	/* All attach targets — one FACE conn serves many (session, surface). */
+	int seated = 0, observing = 0, wheels = 0;
+	json_t *arr = json_array();
+	for (int i = 0; i < g_ntargets; i++) {
+		ctl_target_t *t = &g_targets[i];
+		if (target_is_seat(t)) seated++;
+		else observing++;
+		if (t->wheel) wheels++;
+		json_t *jt = json_object();
+		json_object_set_new(jt, "session", json_integer(t->session));
+		json_object_set_new(jt, "surface", json_integer(t->surface));
+		json_object_set_new(jt, "mode", json_string(target_is_seat(t) ? "seat" : "observe"));
+		json_object_set_new(jt, "wheel", json_boolean(t->wheel));
+		json_array_append_new(arr, jt);
+	}
+	json_object_set_new(o, "seated", json_boolean(seated > 0));
+	json_object_set_new(o, "observing", json_boolean(observing > 0));
+	json_object_set_new(o, "wheel", json_boolean(wheels > 0));
+	json_object_set_new(o, "targets", arr);
+	/* Most recent target (default for commands that omit ids). */
+	ctl_target_t *last = target_last();
+	json_object_set_new(o, "session", json_integer(last ? last->session : 0));
+	json_object_set_new(o, "surface", json_integer(last ? last->surface : 0));
 	reply_json(o);
 }
 
@@ -1037,8 +1133,8 @@ static void handle_line(const char *line) {
 	else if (strcmp(cmd, "take") == 0) cmd_take(obj);
 	else if (strcmp(cmd, "observe") == 0) cmd_observe(obj);
 	else if (strcmp(cmd, "wheel") == 0) cmd_wheel(obj);
-	else if (strcmp(cmd, "wheel-release") == 0) cmd_wheel_release();
-	else if (strcmp(cmd, "release") == 0) cmd_release();
+	else if (strcmp(cmd, "wheel-release") == 0) cmd_wheel_release(obj);
+	else if (strcmp(cmd, "release") == 0) cmd_release(obj);
 	else if (strcmp(cmd, "tree") == 0) cmd_tree(obj);
 	else if (strcmp(cmd, "vars") == 0) cmd_vars();
 	else if (strcmp(cmd, "var") == 0) cmd_var(obj);
@@ -1046,7 +1142,7 @@ static void handle_line(const char *line) {
 	else if (strcmp(cmd, "signal") == 0) cmd_signal(obj);
 	else if (strcmp(cmd, "screenshot") == 0) cmd_screenshot(obj);
 	else if (strcmp(cmd, "wait") == 0) cmd_wait(obj);
-	else if (strcmp(cmd, "state") == 0) cmd_state();
+	else if (strcmp(cmd, "state") == 0) cmd_state(obj);
 	else if (strcmp(cmd, "quit") == 0) {
 		reply_ok("quit");
 		g_running = 0;

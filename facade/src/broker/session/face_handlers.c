@@ -725,23 +725,6 @@ static void wheel_drop_handle(facaded_t *m, int handle)
 	}
 }
 
-/* Surface where this handle holds the wheel, or NULL. */
-static facade_surface_t *wheel_surface_for_handle(facaded_t *m, int handle,
-                                                  facade_session_t **out_session)
-{
-	for (uint32_t i = 0; i < m->session_count; i++) {
-		facade_session_t *s = &m->sessions[i];
-		if (!s->surfaces) continue;
-		for (uint32_t j = 0; j < s->surface_count; j++) {
-			if (s->surfaces[j].wheel_handle == handle) {
-				if (out_session) *out_session = s;
-				return &s->surfaces[j];
-			}
-		}
-	}
-	return NULL;
-}
-
 int facaded_handle_wheel_take(facaded_t *m, int handle,
                               uint16_t header_session, uint8_t header_surface,
                               const uint8_t *payload, uint16_t len)
@@ -826,16 +809,20 @@ int facaded_handle_wheel_release(facaded_t *m, int handle,
 	return 0;
 }
 
-/* Wheel holder's writes → the surface's bind socket. Non-holders are
- * ignored (write-guard, same class as observer CLOSE). */
-static int wheel_forward_write(facaded_t *m, int handle, uint8_t cmd,
+/* Wheel holder's writes → the surface's bind socket. The message header
+ * carries the target (session, surface) — one handle may hold wheels on
+ * several surfaces, so never guess by scanning. Non-holders are ignored
+ * (write-guard, same class as observer CLOSE). */
+static int wheel_forward_write(facaded_t *m, int handle,
+                               uint32_t session_id, uint8_t surface_id,
+                               uint8_t cmd,
                                const uint8_t *payload, uint16_t len)
 {
-	facade_session_t *s = NULL;
-	facade_surface_t *surf = wheel_surface_for_handle(m, handle, &s);
-	if (!surf || !s) {
-		log_debug("WHEEL: handle %d has no wheel — ignoring cmd=0x%02x",
-		          handle, cmd);
+	facade_session_t *s = session_find(m, session_id);
+	facade_surface_t *surf = s ? attach_resolve_surface(s, surface_id) : NULL;
+	if (!surf || surf->wheel_handle != handle) {
+		log_debug("WHEEL: handle %d not wheel for s%u/%u — ignoring cmd=0x%02x",
+		          handle, session_id, surface_id, cmd);
 		return 0;
 	}
 	if (s->app_handle < 0) {
@@ -859,18 +846,18 @@ int facaded_handle_face_var(facaded_t *m, int handle,
                             uint16_t header_session, uint8_t header_surface,
                             const uint8_t *payload, uint16_t len)
 {
-	(void)header_session; (void)header_surface;
 	if (!m) return -1;
-	return wheel_forward_write(m, handle, CMD_FACE_VAR, payload, len);
+	return wheel_forward_write(m, handle, header_session, header_surface,
+	                           CMD_FACE_VAR, payload, len);
 }
 
 int facaded_handle_face_signal(facaded_t *m, int handle,
                                uint16_t header_session, uint8_t header_surface,
                                const uint8_t *payload, uint16_t len)
 {
-	(void)header_session; (void)header_surface;
 	if (!m) return -1;
-	return wheel_forward_write(m, handle, CMD_FACE_SIGNAL, payload, len);
+	return wheel_forward_write(m, handle, header_session, header_surface,
+	                           CMD_FACE_SIGNAL, payload, len);
 }
 
 /* --- Pending external-hello timeouts (facaded_poll) --- */
