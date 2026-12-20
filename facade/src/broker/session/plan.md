@@ -66,7 +66,8 @@ Commands handled by this module:
 - `surface_alloc`, `surface_find_by_id`, `surface_find_by_session`, `surface_free`
 - `face_find`, `face_alloc` — `face_find` skips idle+`kill_pending` faces (never resurrect a torn-down face session; one live process per face type)
 - `facaded_handle_hello` — session creation, identity, admin check
-- `facaded_handle_register` — creates surface, blueprint lookup, spawn or reuse face
+- `facaded_handle_register` — creates surface, blueprint lookup, spawn or reuse face;
+  one-shot declared Window[title(...)] capture per surface (incl. fan-out)
 - `facaded_handle_quit` — handles app QUIT, sends CLOSE_ACK to CLOSING faces
 - `facaded_handle_close_surface` — app-initiated close, forwards to face
 - `facaded_handle_reopen_result` — force-close on non-zero status;
@@ -198,6 +199,7 @@ struct facade_surface {
     int             face_handle;
     char           *face_type;
     char           *bp_name, *bp_text, *bp_path;
+    char           *title;              /* declared Window[title(...)], one-shot at REGISTER */
     char           *switch_face_type;
     time_t          close_deadline;     /* SURFACE_CLOSING: 5s timeout */
 };

@@ -26,11 +26,11 @@ run_test() {
 		return
 	fi
 	# Run from the binary's dir — each test gets its own log/ and tmp/
-	# 120s: lifecycle alone runs ~22s (20 V4 scenarios); ctl runs the
-	# 7-case attach suite (~70s including case1 var-replay waits).
+	# 180s: lifecycle alone runs ~22s (20 V4 scenarios); ctl runs the
+	# 13-case attach suite (~130s including case1 var-replay waits).
 	bindir="$(dirname "$binary")"
 	basedir="$(cd "$bindir" && pwd)"
-	OUTPUT=$(cd "$basedir" && timeout 120 "./$(basename "$binary")" "$@" 2>&1)
+	OUTPUT=$(cd "$basedir" && timeout 180 "./$(basename "$binary")" "$@" 2>&1)
 	if [ $? -eq 0 ]; then
 		echo "PASS"
 		PASS=$((PASS + 1))

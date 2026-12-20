@@ -182,6 +182,14 @@ FacadeTree *facade_parse(const char *source,
                          const char **err_msg, int *err_line, int *err_col);
 void        facade_tree_free(FacadeTree *tree);
 
+/* Topology (parse-only, no macro expand): one top-level Window/Dialog =
+ * one surface. window_title is the declared Window[title(...)] — a
+ * one-shot stable identity captured at REGISTER, not runtime state. */
+uint32_t facade_blueprint_window_count(const char *source, const char *app_name);
+void     facade_tree_isolate_window(FacadeTree *tree, uint32_t window_index);
+char    *facade_blueprint_window_title(const char *source, const char *app_name,
+                                       uint32_t window_index);
+
 /* Pass 2: Macro Expansion */
 FacadeTree *facade_expand_macros(FacadeTree *tree,
                                  const char **err_msg, int *err_line, int *err_col);

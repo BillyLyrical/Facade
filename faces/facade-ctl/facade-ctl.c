@@ -550,6 +550,8 @@ static void cmd_sessions(void) {
 			json_object_set_new(jw, "face", json_string(sf->face_type));
 			json_object_set_new(jw, "state", json_string(sm_state_str(sf->sm_state)));
 			json_object_set_new(jw, "active", json_boolean(sf->active));
+			json_object_set_new(jw, "title", json_string(sf->title));
+			json_object_set_new(jw, "bp_name", json_string(sf->bp_name));
 			json_array_append_new(surfs, jw);
 		}
 		json_object_set_new(js, "surfaces", surfs);

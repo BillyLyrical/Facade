@@ -204,7 +204,7 @@ For face-level hot reload (swap face type):
 | 0x40 | VAR_SET | Session lookup, fan out on_var to every matching binding |
 | 0x59 | SIGNAL_SEND | Fire on_signal |
 | 0x60 | CONFIG | Fire on_config (stylesheet) |
-| 0x28 | FACE_SESSIONS | Stage sessions list for query wait helper |
+| 0x28 | FACE_SESSIONS | Stage sessions list for query wait helper (per-surface: face_type, sm_state, active, declared title, bp_name) |
 | 0x29 | FACE_ATTACH | Stage status/surface/session for attach wait |
 | 0x2A | FACE_RELEASE | Stage status/surface/session for release wait |
 

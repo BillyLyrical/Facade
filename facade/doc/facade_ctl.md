@@ -125,6 +125,8 @@ repeat count:
     [str face_type]          /* "" if none */
     [u8 sm_state]            /* surface_sm state enum */
     [u8 active]
+    [str title]              /* declared Window[title(...)] from REGISTER */
+    [str bp_name]            /* blueprint name; "" when loaded as text */
 ```
 
 Mirrors bind `STATE_SESSIONS` plus per-surface seat info a face client

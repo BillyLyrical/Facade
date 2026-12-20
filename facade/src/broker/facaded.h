@@ -73,6 +73,11 @@ struct facade_surface {
 	char           *bp_text;
 	char           *bp_path;
 
+	/* Declared Window[title(...)] captured once at REGISTER from the
+	 * blueprint parse. Stable identity for discover listings — runtime
+	 * title changes are deliberately not tracked. NULL = none declared. */
+	char           *title;
+
 	/* Topology: one window = one surface. When a REGISTER carries N
 	 * top-level Window/Dialog children, broker fans out N surfaces and
 	 * each keeps only its window for NEW_SURFACE. UINT32_MAX = emit the

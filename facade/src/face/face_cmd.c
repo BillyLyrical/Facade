@@ -315,6 +315,17 @@ void face_parse_attach_reply(facade_face_conn_t *f, uint8_t cmd,
 				if (off + 2 > payload_len) break;
 				uint8_t st = payload[off++];
 				uint8_t act = payload[off++];
+				/* title + bp_name (keep in sync with FACE_SESSIONS sender) */
+				const char *ti = read_str(payload, payload_len, &off);
+				if (!ti) break;
+				if (j < s->surface_count)
+					copy_bounded(s->surfaces[j].title, sizeof(s->surfaces[j].title), ti);
+				free((char *)ti);
+				const char *bp = read_str(payload, payload_len, &off);
+				if (!bp) break;
+				if (j < s->surface_count)
+					copy_bounded(s->surfaces[j].bp_name, sizeof(s->surfaces[j].bp_name), bp);
+				free((char *)bp);
 				if (j < s->surface_count) {
 					s->surfaces[j].sm_state = st;
 					s->surfaces[j].active = act;

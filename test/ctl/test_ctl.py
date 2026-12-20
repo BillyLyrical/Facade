@@ -14,6 +14,7 @@ Cases (facade/doc/facade_ctl.md & PLAN.md Phase 4):
  10. Multi-surface observe on one conn: release A leaves B attached (no clobber)
  11. Observer var fan-out: snapshot on observe + live VAR_SET (gated-mirror)
  12. A7 auth plug: FACE_AUTH consulted at observe + wheel (identity captured)
+ 13. Declared Window[title(...)] captured at REGISTER (per-surface, fan-out)
 
 Layout: test/ctl/tmp/ (isolated FACADE_HOME) and test/ctl/log/ (AGENTS.md).
 """
@@ -247,14 +248,14 @@ def wait_for_session(env: dict, pred, timeout: float = 8.0) -> dict:
     return last
 
 
-def start_acme(env: dict, name: str, log_tag: str) -> JsonLineProc:
+def start_acme(env: dict, name: str, log_tag: str, bp: str = BP) -> JsonLineProc:
     acme = JsonLineProc(
         [str(ACME), "--facaded-socket", f"unix://{TMP / 'bind.sock'}", "--name", name],
         env,
         LOG / f"acme_{log_tag}.err",
     )
     check(acme.banner.get("ok") is True, f"acme[{name}] ready banner")
-    r = acme.cmd({"cmd": "load", "bp": BP})
+    r = acme.cmd({"cmd": "load", "bp": bp})
     check(r.get("ok") is True, f"acme[{name}] load blueprint")
     r = acme.cmd({"cmd": "wait", "ms": 8000, "until": "surface"}, timeout=10.0)
     check(r.get("ok") is True and r.get("surfaces", 0) >= 1, f"acme[{name}] surface ready")
@@ -1071,6 +1072,67 @@ def case12_auth_plug_consulted(env: dict) -> None:
         wait_for_session(env, lambda d: d.get("count") == 0, timeout=5.0)
 
 
+# Two top-level Windows → two surfaces, each with its own declared title.
+BP_TWO_WIN = (
+    'App[\n'
+    '  Window[\n'
+    '    title("Left Window")\n'
+    '    width(200)\n'
+    '    height(120)\n'
+    '    Box[ Label[ text("L") ] ]\n'
+    '  ]\n'
+    '  Window[\n'
+    '    title("Right Window")\n'
+    '    width(200)\n'
+    '    height(120)\n'
+    '    Box[ Label[ text("R") ] ]\n'
+    '  ]\n'
+    ']\n'
+)
+
+
+def case13_declared_window_titles(env: dict) -> None:
+    print("--- Case 13: declared Window titles captured at REGISTER ---", flush=True)
+    write_mock_env(user_close_ms=0)
+    acme1 = None
+    acme2 = None
+    try:
+        acme1 = start_acme(env, "ctlcase13a", "case13a")
+        sinfo = wait_for_session(
+            env,
+            lambda d: d.get("count") == 1
+            and d["sessions"][0]["surfaces"][0]["state"] == "RUNNING",
+        )
+        s = sinfo.get("sessions", [{}])[0].get("surfaces", [{}])[0]
+        check(s.get("title") == "InitTitle",
+              f"case13: single-window declared title ({s.get('title')!r})")
+
+        acme2 = start_acme(env, "ctlcase13b", "case13b", bp=BP_TWO_WIN)
+        sinfo2 = wait_for_session(
+            env,
+            lambda d: d.get("count") == 2
+            and any(
+                x["app"] == "ctlcase13b" and len(x["surfaces"]) == 2
+                and all(sf["state"] == "RUNNING" for sf in x["surfaces"])
+                for x in d["sessions"]
+            ),
+        )
+        sess_b = next((x for x in sinfo2.get("sessions", [])
+                       if x.get("app") == "ctlcase13b"), {})
+        titles = sorted(sf.get("title", "") for sf in sess_b.get("surfaces", []))
+        check(titles == ["Left Window", "Right Window"],
+              f"case13: per-surface titles from fan-out ({titles})")
+        ids = [sf.get("id") for sf in sess_b.get("surfaces", [])]
+        check(len(ids) == 2 and ids[0] != ids[1],
+              f"case13: distinct surface ids for the two windows ({ids})")
+    finally:
+        if acme2:
+            acme2.close(quit_cmd=True)
+        if acme1:
+            acme1.close(quit_cmd=True)
+        wait_for_session(env, lambda d: d.get("count") == 0, timeout=5.0)
+
+
 def main() -> int:
     for p in (FACADED, CTL, ACME, MOCK_FACE, MID_TAKE, OBSERVE_CLOSE):
         if not p.exists():
@@ -1106,6 +1168,7 @@ def main() -> int:
         case10_multi_surface_attach_state(env)
         case11_observer_var_fanout(env)
         case12_auth_plug_consulted(env)
+        case13_declared_window_titles(env)
     finally:
         if facaded.poll() is None:
             facaded.terminate()

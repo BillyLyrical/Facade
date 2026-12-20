@@ -93,6 +93,7 @@ void surface_free(facade_surface_t *surf) {
 	free(surf->bp_name);
 	free(surf->bp_text);
 	free(surf->bp_path);
+	free(surf->title);
 	free(surf->switch_face_type);
 	free(surf->reopen_text);
 	free(surf->prev_face_type);
@@ -495,17 +496,15 @@ int facaded_handle_register(facaded_t *m, int handle,
 	 * window_index for emit isolate. Named blueprints resolve via host. */
 	surf->window_index = UINT32_MAX;
 	uint32_t nwin = 1;
-	{
-		char *bp_for_count = NULL;
-		if (surf->bp_text && surf->bp_text[0])
-			bp_for_count = strdup(surf->bp_text);
-		else if (surf->bp_name && m->ops.resolve_blueprint)
-			m->ops.resolve_blueprint(m->ops.ud, s->app_identity,
-			                         surf->bp_name, &bp_for_count);
-		if (bp_for_count) {
-			nwin = facade_blueprint_window_count(bp_for_count, s->app_name);
-			free(bp_for_count);
-		}
+	/* Resolved once for window count AND one-shot title capture. */
+	char *bp_resolved = NULL;
+	if (surf->bp_text && surf->bp_text[0])
+		bp_resolved = strdup(surf->bp_text);
+	else if (surf->bp_name && m->ops.resolve_blueprint)
+		m->ops.resolve_blueprint(m->ops.ud, s->app_identity,
+		                         surf->bp_name, &bp_resolved);
+	if (bp_resolved) {
+		nwin = facade_blueprint_window_count(bp_resolved, s->app_name);
 	}
 	if (nwin < 1) nwin = 1;
 	if (nwin > 1) {
@@ -532,6 +531,22 @@ int facaded_handle_register(facaded_t *m, int handle,
 		s2->face_type = strdup(s->face_type ? s->face_type : "default");
 		s2->window_index = wi;
 		extra[extra_n++] = s2;
+	}
+
+	/* One-shot declared title per surface (Window[title(...)]). window_index
+	 * UINT32_MAX means whole tree → first window's title. Missing title →
+	 * NULL, reported as "". */
+	if (bp_resolved) {
+		for (uint32_t i = 0; i <= extra_n; i++) {
+			facade_surface_t *sp = (i == 0) ? surf : extra[i - 1];
+			uint32_t wi = (sp->window_index == UINT32_MAX) ? 0 : sp->window_index;
+			free(sp->title);
+			sp->title = facade_blueprint_window_title(bp_resolved, s->app_name, wi);
+			if (sp->title)
+				log_debug("REGISTER: session %u surface %u title='%s'",
+				          s->id, sp->id, sp->title);
+		}
+		free(bp_resolved);
 	}
 
 	/* Event selection (not effects): reuse vs spawn are two SM events. */

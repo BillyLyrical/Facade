@@ -340,3 +340,54 @@ void facade_tree_isolate_window(FacadeTree *tree, uint32_t window_index)
 		seen++;
 	}
 }
+
+/* Extract PROP_TITLE from window #window_index. String titles (including
+ * "@key" translation refs) return as-is; Var bindings return their string
+ * default when one is declared. Anything else → NULL (caller reports ""). */
+static char *tree_window_title(const FacadeTree *tree, uint32_t window_index)
+{
+	if (!tree || tree->root_idx == UINT32_MAX) return NULL;
+	const FacadeNode *app = &tree->nodes[tree->root_idx];
+	uint32_t seen = 0;
+	for (uint32_t i = 0; i < app->child_count; i++) {
+		uint32_t ci = app->child_start + i;
+		if (ci >= tree->child_count) break;
+		uint32_t ni = tree->children[ci];
+		if (ni >= tree->node_count) continue;
+		if (!node_is_window(tree->nodes[ni].opcode))
+			continue;
+		if (seen++ != window_index) continue;
+
+		const FacadeNode *win = &tree->nodes[ni];
+		for (uint32_t p = 0; p < win->prop_count; p++) {
+			uint32_t pi = win->prop_start + p;
+			if (pi >= tree->prop_count) break;
+			const FacadeProperty *prop = &tree->props[pi];
+			if (prop->opcode != PROP_TITLE) continue;
+			if (prop->val.type == FACADE_VAL_STRING && prop->val.as.s)
+				return strdup(prop->val.as.s);
+			if (prop->val.type == FACADE_VAL_BINDING &&
+			    prop->val.as.binding.has_default &&
+			    prop->val.as.binding.default_type == FACADE_VAL_STRING &&
+			    prop->val.as.binding.default_val.s)
+				return strdup(prop->val.as.binding.default_val.s);
+			return NULL;
+		}
+		return NULL;
+	}
+	return NULL;
+}
+
+char *facade_blueprint_window_title(const char *source, const char *app_name,
+                                    uint32_t window_index)
+{
+	if (!source) return NULL;
+	const char *err = NULL;
+	int line = 0, col = 0;
+	/* Parse only — same contract as facade_blueprint_window_count. */
+	FacadeTree *tree = facade_parse(source, app_name, &err, &line, &col);
+	if (!tree) return NULL;
+	char *title = tree_window_title(tree, window_index);
+	facade_tree_free(tree);
+	return title;
+}

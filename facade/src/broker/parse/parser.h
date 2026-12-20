@@ -89,6 +89,14 @@ void        facade_tree_free(FacadeTree *tree);
 uint32_t facade_blueprint_window_count(const char *source, const char *app_name);
 void     facade_tree_isolate_window(FacadeTree *tree, uint32_t window_index);
 
+/* Declared Window[title(...)] of top-level window #window_index.
+ * Newly allocated string (caller frees), or NULL if missing.
+ * Parse-only like window_count: @keys survive as "@key", Var bindings
+ * yield their string default if present. Runtime title changes are
+ * deliberately not tracked — this is the stable declared identity. */
+char *facade_blueprint_window_title(const char *source, const char *app_name,
+                                    uint32_t window_index);
+
 /* --- Pass 2: Macro Expansion --- */
 
 FacadeTree *facade_expand_macros(FacadeTree *tree,

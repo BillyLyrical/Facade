@@ -425,6 +425,11 @@ int facaded_handle_face_sessions(facaded_t *m, int handle) {
 			msg_append_str(&reply, surf->face_type ? surf->face_type : "");
 			msg_append_u8(&reply, st);
 			msg_append_u8(&reply, st != SURFACE_DEAD ? 1 : 0);
+			/* Declared title + blueprint name (one-shot from REGISTER).
+			 * Face lib and broker are rebuilt together — keep in sync
+			 * with face_parse_attach_reply. */
+			msg_append_str(&reply, surf->title ? surf->title : "");
+			msg_append_str(&reply, surf->bp_name ? surf->bp_name : "");
 		}
 		count++;
 	}

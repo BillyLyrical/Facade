@@ -154,6 +154,10 @@ typedef struct {
 	char    face_type[FACADE_FACE_TYPE_MAX]; /* "" if none */
 	uint8_t sm_state;                       /* surface_state_t */
 	uint8_t active;
+	/* Declared Window[title(...)] + blueprint name from REGISTER.
+	 * "" if none. Stable identity — runtime title changes not tracked. */
+	char    title[FACADE_FACE_NAME_MAX];
+	char    bp_name[FACADE_FACE_NAME_MAX];
 } facade_face_surface_info_t;
 
 typedef struct {
