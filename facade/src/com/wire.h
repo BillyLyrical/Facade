@@ -108,6 +108,11 @@
 #define CMD_FACE_ATTACH        0x29
 #define CMD_FACE_RELEASE       0x2A
 
+/* Split-seat write-wheel (composed with OBSERVE): same-cmd status replies.
+ * WHEEL_TAKE requires an existing OBSERVE attach on the surface. */
+#define CMD_WHEEL_TAKE         0x2B
+#define CMD_WHEEL_RELEASE      0x2C
+
 /* CMD_FACE_ATTACH mode (payload u8) */
 #define FACE_ATTACH_TAKE       1
 #define FACE_ATTACH_GIVEN      2

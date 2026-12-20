@@ -9,6 +9,8 @@ Cases (facade/doc/facade_ctl.md & PLAN.md Phase 4):
   5. double TAKE -> busy (concurrent second ctl + same-process double take)
   6. TAKE pre-hello disconnect -> prev face restored (never spawn facade-ctl)
   7. OBSERVE CMD_CLOSE ignored (read-only seat guard)
+  8. WHEEL take -> set reaches app (broker forwards FACE_VAR) -> busy -> release
+  9. WHEEL holder disconnects without release -> wheel auto-returns to seat
 
 Layout: test/ctl/tmp/ (isolated FACADE_HOME) and test/ctl/log/ (AGENTS.md).
 """
@@ -735,6 +737,146 @@ def case7_observe_close_ignored(env: dict) -> None:
         wait_for_session(env, lambda d: d.get("count") == 0, timeout=5.0)
 
 
+def case8_wheel_delegate_forward_and_exclusivity(env: dict) -> None:
+    print("--- Case 8: WHEEL take -> set reaches app -> busy -> release ---", flush=True)
+    write_mock_env(user_close_ms=0)
+    mock_log = LOG / "mock_face.log"
+    mock_off = log_size(mock_log)
+    acme = start_acme(env, "ctlcase8", "case8")
+    ctl1 = None
+    ctl2 = None
+    try:
+        sinfo = wait_for_session(
+            env,
+            lambda d: d.get("count") == 1
+            and d["sessions"][0]["surfaces"][0]["state"] == "RUNNING"
+            and d["sessions"][0]["surfaces"][0]["face"] == "mock_face",
+        )
+        if not check(sinfo.get("count") == 1, "case8: session RUNNING on mock_face"):
+            return
+        sid = sinfo["sessions"][0]["id"]
+
+        # Wheel without observe is denied (blind writer).
+        ctl1 = JsonLineProc([str(CTL), "--facaded-socket", f"unix://{TMP / 'face.sock'}"], env, LOG / "ctl_case8_1.err")
+        r_blind = ctl1.cmd({"cmd": "wheel"})
+        check(r_blind.get("ok") is False
+              and ("observe first" in r_blind.get("err", "")
+                   or "not connected" in r_blind.get("err", "")),
+              f"case8: wheel without observe refused ({r_blind})")
+
+        # Compose: observe (tree) + wheel (write).
+        check(ctl1.cmd({"cmd": "observe", "session": sid}).get("ok") is True,
+              "case8: ctl observe ok")
+        check(ctl1.cmd({"cmd": "wheel"}).get("ok") is True,
+              "case8: ctl wheel take ok")
+
+        # The holder's set goes FACE_VAR -> facaded -> bind socket -> app.
+        # Poll: forwarding is async across facaded's and acme's poll loops.
+        check(ctl1.cmd({"cmd": "set", "var": "title", "value": "agent-wrote"}).get("ok") is True,
+              "case8: wheel holder set ok")
+        got = False
+        for _ in range(40):
+            ev = acme.cmd({"cmd": "signals", "clear": True})
+            if any(e.get("type") == "var" and e.get("name") == "title"
+                   and e.get("payload") == "agent-wrote"
+                   for e in ev.get("events", [])):
+                got = True
+                break
+            time.sleep(0.05)
+        check(got, "case8: app received wheel holder's FACE_VAR (broker forwarded)")
+
+        # Seat untouched: still mock_face RUNNING, no REPLACE / no hide.
+        sinfo2 = wait_for_session(
+            env,
+            lambda d: d.get("count") == 1
+            and d["sessions"][0]["surfaces"][0]["state"] == "RUNNING",
+            timeout=3.0,
+        )
+        check(sinfo2.get("count") == 1
+              and sinfo2["sessions"][0]["surfaces"][0]["face"] == "mock_face",
+              "case8: seat stayed mock_face (wheel never touches seat)")
+
+        # Second wheel while held -> busy.
+        ctl2 = JsonLineProc([str(CTL), "--facaded-socket", f"unix://{TMP / 'face.sock'}"], env, LOG / "ctl_case8_2.err")
+        check(ctl2.cmd({"cmd": "observe", "session": sid}).get("ok") is True,
+              "case8: second ctl observe ok")
+        r_busy = ctl2.cmd({"cmd": "wheel"})
+        check(r_busy.get("ok") is False and r_busy.get("err") == "busy",
+              f"case8: second wheel -> busy ({r_busy})")
+
+        # Release: seat resumes; set now refused (no seat, no wheel).
+        check(ctl1.cmd({"cmd": "wheel-release"}).get("ok") is True,
+              "case8: ctl wheel-release ok")
+        r_denied = ctl1.cmd({"cmd": "set", "var": "title", "value": "after-release"})
+        check(r_denied.get("ok") is False and "not seated" in r_denied.get("err", ""),
+              f"case8: set after wheel-release refused ({r_denied})")
+
+        # Wheel is free again after release.
+        check(ctl2.cmd({"cmd": "wheel"}).get("ok") is True,
+              "case8: second ctl wheel ok after release")
+    finally:
+        if ctl2:
+            ctl2.close(quit_cmd=True)
+        if ctl1:
+            ctl1.close(quit_cmd=True)
+        acme.close(quit_cmd=True)
+        wait_for_session(env, lambda d: d.get("count") == 0, timeout=5.0)
+
+
+def case9_wheel_auto_return_on_disconnect(env: dict) -> None:
+    print("--- Case 9: wheel holder disconnects -> wheel auto-returns ---", flush=True)
+    write_mock_env(user_close_ms=0)
+    acme = start_acme(env, "ctlcase9", "case9")
+    ctl1 = None
+    ctl2 = None
+    try:
+        sinfo = wait_for_session(
+            env,
+            lambda d: d.get("count") == 1
+            and d["sessions"][0]["surfaces"][0]["state"] == "RUNNING",
+        )
+        if not check(sinfo.get("count") == 1, "case9: session RUNNING"):
+            return
+        sid = sinfo["sessions"][0]["id"]
+
+        ctl1 = JsonLineProc([str(CTL), "--facaded-socket", f"unix://{TMP / 'face.sock'}"], env, LOG / "ctl_case9_1.err")
+        check(ctl1.cmd({"cmd": "observe", "session": sid}).get("ok") is True,
+              "case9: ctl1 observe ok")
+        check(ctl1.cmd({"cmd": "wheel"}).get("ok") is True,
+              "case9: ctl1 wheel ok")
+
+        # Kill the holder without wheel-release — like a crashed agent.
+        ctl1.proc.kill()
+        ctl1.proc.wait(timeout=3.0)
+        ctl1 = None
+
+        # Broker must have cleared the wheel: a fresh ctl can take it.
+        ctl2 = JsonLineProc([str(CTL), "--facaded-socket", f"unix://{TMP / 'face.sock'}"], env, LOG / "ctl_case9_2.err")
+        check(ctl2.cmd({"cmd": "observe", "session": sid}).get("ok") is True,
+              "case9: ctl2 observe ok")
+        check(ctl2.cmd({"cmd": "wheel"}).get("ok") is True,
+              "case9: ctl2 wheel ok after holder disconnect (auto-return)")
+
+        # Seat survived the holder's drop (no crash respawn needed).
+        sinfo2 = wait_for_session(
+            env,
+            lambda d: d.get("count") == 1
+            and d["sessions"][0]["surfaces"][0]["state"] == "RUNNING"
+            and d["sessions"][0]["surfaces"][0]["face"] == "mock_face",
+            timeout=3.0,
+        )
+        check(sinfo2.get("count") == 1
+              and sinfo2["sessions"][0]["surfaces"][0]["face"] == "mock_face",
+              "case9: seat and app survived holder disconnect")
+    finally:
+        if ctl2:
+            ctl2.close(quit_cmd=True)
+        if ctl1:
+            ctl1.close(quit_cmd=True)
+        acme.close(quit_cmd=True)
+        wait_for_session(env, lambda d: d.get("count") == 0, timeout=5.0)
+
+
 def main() -> int:
     for p in (FACADED, CTL, ACME, MOCK_FACE, MID_TAKE, OBSERVE_CLOSE):
         if not p.exists():
@@ -765,6 +907,8 @@ def main() -> int:
         case5_double_take_busy(env)
         case6_take_prehello_disconnect_restores_prev_face(env)
         case7_observe_close_ignored(env)
+        case8_wheel_delegate_forward_and_exclusivity(env)
+        case9_wheel_auto_return_on_disconnect(env)
     finally:
         if facaded.poll() is None:
             facaded.terminate()

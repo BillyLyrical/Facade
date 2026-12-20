@@ -22,6 +22,8 @@
 
 /* --- helpers --- */
 
+static void wheel_drop_handle(facaded_t *m, int handle);
+
 static void face_attach_reply(facaded_t *m, int handle, uint8_t cmd,
                               uint8_t status, uint8_t surface_id,
                               uint32_t session_id)
@@ -120,6 +122,7 @@ int facaded_handle_face_disconnect(facaded_t *m, int handle) {
 			attach_drop_external(&s->surfaces[j], handle);
 	}
 	surface_observers_drop_handle(m, handle);
+	wheel_drop_handle(m, handle);
 
 	facade_face_t *f = NULL;
 	for (uint32_t i = 0; i < m->face_count; i++) {
@@ -619,9 +622,15 @@ int facaded_handle_face_release(facaded_t *m, int handle,
 	}
 
 	/* Observer detach: drop fan-out only — never REPLACE / never touch
-	 * external_handle. Seat release continues below. */
+	 * external_handle. Seat release continues below. Holding the wheel is
+	 * released first (implicit) — the wheel belongs to the attach. */
 	if (surf->external_handle != handle &&
 	    surface_observer_remove(surf, handle)) {
+		if (surf->wheel_handle == handle) {
+			surf->wheel_handle = -1;
+			log_info("WHEEL: released implicitly s%u/%u", surf->session ?
+			         surf->session->id : 0, surf->id);
+		}
 		log_info("FACE_RELEASE: observer handle=%d s%u/%u observers=%u",
 		         handle,
 		         surf->session ? surf->session->id : 0, surf->id,
@@ -688,6 +697,180 @@ int facaded_handle_face_release(facaded_t *m, int handle,
 		         surf->session ? surf->session->id : 0, surf->id, st);
 
 	return 0;
+}
+
+/* --- Split-seat write-wheel (composed with OBSERVE) ---
+ *
+ * WHEEL_TAKE requires an existing OBSERVE attach on the surface (a blind
+ * writer is useless). The holder's FACE_VAR / FACE_SIGNAL are delivered on
+ * the surface's bind socket, where bind_recv already dispatches them — same
+ * path as remote-face delivery (peer.c). The seat is never touched: no
+ * REPLACE, no HIDE, no spawn, no prev_face_type. Disconnect of the holder
+ * auto-clears the wheel (returns to the seat). */
+
+/* Clear the wheel wherever this handle holds it (disconnect / observe
+ * release). Wheel returns to the seat; nothing else happens. */
+static void wheel_drop_handle(facaded_t *m, int handle)
+{
+	for (uint32_t i = 0; i < m->session_count; i++) {
+		facade_session_t *s = &m->sessions[i];
+		if (!s->surfaces) continue;
+		for (uint32_t j = 0; j < s->surface_count; j++) {
+			facade_surface_t *surf = &s->surfaces[j];
+			if (surf->wheel_handle != handle) continue;
+			log_info("WHEEL: handle %d dropped s%u/%u — seat resumes",
+			         handle, s->id, surf->id);
+			surf->wheel_handle = -1;
+		}
+	}
+}
+
+/* Surface where this handle holds the wheel, or NULL. */
+static facade_surface_t *wheel_surface_for_handle(facaded_t *m, int handle,
+                                                  facade_session_t **out_session)
+{
+	for (uint32_t i = 0; i < m->session_count; i++) {
+		facade_session_t *s = &m->sessions[i];
+		if (!s->surfaces) continue;
+		for (uint32_t j = 0; j < s->surface_count; j++) {
+			if (s->surfaces[j].wheel_handle == handle) {
+				if (out_session) *out_session = s;
+				return &s->surfaces[j];
+			}
+		}
+	}
+	return NULL;
+}
+
+int facaded_handle_wheel_take(facaded_t *m, int handle,
+                              uint16_t header_session, uint8_t header_surface,
+                              const uint8_t *payload, uint16_t len)
+{
+	if (!m) return -1;
+
+	/* Payload: session_id:u32, surface_id:u8 (header fallback). */
+	uint32_t session_id = header_session;
+	uint8_t surface_id = header_surface;
+	if (payload && len >= 5) {
+		session_id = unpack_u32(payload);
+		surface_id = payload[4];
+	}
+
+	facade_session_t *s = session_find(m, session_id);
+	facade_surface_t *surf = s ? attach_resolve_surface(s, surface_id) : NULL;
+	if (!surf) {
+		face_attach_reply(m, handle, CMD_WHEEL_TAKE,
+		                  FACE_ATTACH_NO_SESSION, surface_id, session_id);
+		return 0;
+	}
+
+	if (!surface_observer_has(surf, handle)) {
+		log_info("WHEEL_TAKE: handle %d not observing s%u/%u",
+		         handle, session_id, surf->id);
+		face_attach_reply(m, handle, CMD_WHEEL_TAKE,
+		                  FACE_ATTACH_DENIED, (uint8_t)surf->id, session_id);
+		return 0;
+	}
+
+	/* One delegated writer per surface. */
+	if (surf->wheel_handle >= 0 && surf->wheel_handle != handle) {
+		log_info("WHEEL_TAKE: busy s%u/%u holder=%d",
+		         session_id, surf->id, surf->wheel_handle);
+		face_attach_reply(m, handle, CMD_WHEEL_TAKE,
+		                  FACE_ATTACH_BUSY, (uint8_t)surf->id, session_id);
+		return 0;
+	}
+
+	surf->wheel_handle = handle;
+	log_info("WHEEL_TAKE: handle=%d s%u/%u — wheel delegated",
+	         handle, session_id, surf->id);
+	face_attach_reply(m, handle, CMD_WHEEL_TAKE,
+	                  FACE_ATTACH_OK, (uint8_t)surf->id, session_id);
+	return 0;
+}
+
+int facaded_handle_wheel_release(facaded_t *m, int handle,
+                                 uint16_t header_session, uint8_t header_surface,
+                                 const uint8_t *payload, uint16_t len)
+{
+	if (!m) return -1;
+
+	uint32_t session_id = header_session;
+	uint8_t surface_id = header_surface;
+	if (payload && len >= 5) {
+		session_id = unpack_u32(payload);
+		surface_id = payload[4];
+	}
+
+	facade_session_t *s = session_find(m, session_id);
+	facade_surface_t *surf = s ? attach_resolve_surface(s, surface_id) : NULL;
+	if (!surf) {
+		face_attach_reply(m, handle, CMD_WHEEL_RELEASE,
+		                  FACE_ATTACH_NO_SESSION, surface_id, session_id);
+		return 0;
+	}
+
+	if (surf->wheel_handle != handle) {
+		log_info("WHEEL_RELEASE: handle %d is not holder (%d) s%u/%u",
+		         handle, surf->wheel_handle, session_id, surf->id);
+		face_attach_reply(m, handle, CMD_WHEEL_RELEASE,
+		                  FACE_ATTACH_DENIED, (uint8_t)surf->id, session_id);
+		return 0;
+	}
+
+	surf->wheel_handle = -1;
+	log_info("WHEEL_RELEASE: handle=%d s%u/%u — seat resumes",
+	         handle, session_id, surf->id);
+	face_attach_reply(m, handle, CMD_WHEEL_RELEASE,
+	                  FACE_ATTACH_OK, (uint8_t)surf->id, session_id);
+	return 0;
+}
+
+/* Wheel holder's writes → the surface's bind socket. Non-holders are
+ * ignored (write-guard, same class as observer CLOSE). */
+static int wheel_forward_write(facaded_t *m, int handle, uint8_t cmd,
+                               const uint8_t *payload, uint16_t len)
+{
+	facade_session_t *s = NULL;
+	facade_surface_t *surf = wheel_surface_for_handle(m, handle, &s);
+	if (!surf || !s) {
+		log_debug("WHEEL: handle %d has no wheel — ignoring cmd=0x%02x",
+		          handle, cmd);
+		return 0;
+	}
+	if (s->app_handle < 0) {
+		log_warn("WHEEL: s%u/%u no app handle", s->id, surf->id);
+		return 0;
+	}
+
+	msg_buf_t msg = msg_begin(cmd, (uint16_t)s->id, (uint8_t)surf->id);
+	if (len) {
+		uint8_t *tmp = realloc(msg.data, msg.len + len);
+		if (tmp) {
+			memcpy(tmp + msg.len, payload, len);
+			msg.data = tmp;
+			msg.len += len;
+		}
+	}
+	return msg_send(m->bind_srv, s->app_handle, &msg);
+}
+
+int facaded_handle_face_var(facaded_t *m, int handle,
+                            uint16_t header_session, uint8_t header_surface,
+                            const uint8_t *payload, uint16_t len)
+{
+	(void)header_session; (void)header_surface;
+	if (!m) return -1;
+	return wheel_forward_write(m, handle, CMD_FACE_VAR, payload, len);
+}
+
+int facaded_handle_face_signal(facaded_t *m, int handle,
+                               uint16_t header_session, uint8_t header_surface,
+                               const uint8_t *payload, uint16_t len)
+{
+	(void)header_session; (void)header_surface;
+	if (!m) return -1;
+	return wheel_forward_write(m, handle, CMD_FACE_SIGNAL, payload, len);
 }
 
 /* --- Pending external-hello timeouts (facaded_poll) --- */

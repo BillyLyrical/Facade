@@ -385,7 +385,9 @@ static void dispatch_cmd(facade_face_conn_t *f, uint8_t cmd,
 	case CMD_FACE_SESSIONS:
 	case CMD_FACE_ATTACH:
 	case CMD_FACE_RELEASE:
-		/* Attach API same-cmd status replies — stage for wait helpers. */
+	case CMD_WHEEL_TAKE:
+	case CMD_WHEEL_RELEASE:
+		/* Attach/wheel API same-cmd status replies — stage for wait helpers. */
 		face_parse_attach_reply(f, cmd, payload, payload_len);
 		break;
 

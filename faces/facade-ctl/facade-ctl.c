@@ -63,6 +63,7 @@ static char g_listen_uri[256];
 static int  g_connected;
 static int  g_seated;          /* successful TAKE and not yet released */
 static int  g_observing;       /* OBSERVE multi-viewer, not seat */
+static int  g_wheel;           /* write-wheel held (split-seat; needs g_observing) */
 static uint32_t g_session;
 static uint8_t  g_surface;
 static char g_face_type[NAME_MAX] = "facade-ctl";
@@ -563,6 +564,7 @@ static void cmd_release(void) {
 			return;
 		}
 		g_observing = 0;
+		g_wheel = 0; /* implicit wheel release */
 		face_teardown();
 		json_t *o = json_object();
 		json_object_set_new(o, "ok", json_true());
@@ -667,6 +669,78 @@ static void cmd_observe(json_t *obj) {
 	reply_json(o);
 }
 
+/* Split-seat write-wheel: requires OBSERVE first (broker denies a blind
+ * writer). The holder's set/signal reach the app via facaded while the
+ * human's GUI stays the display seat. */
+static void cmd_wheel(json_t *obj) {
+	(void)obj;
+	if (!g_connected || !g_face) {
+		reply_err("wheel", "not connected");
+		return;
+	}
+	if (!g_observing) {
+		reply_err("wheel", "observe first");
+		return;
+	}
+	if (g_wheel) {
+		reply_err("wheel", "already hold wheel");
+		return;
+	}
+
+	uint8_t out_surf = 0;
+	uint32_t out_sid = 0;
+	int st = facade_face_wheel_take(g_face, g_session, g_surface,
+	                                &out_surf, &out_sid);
+	if (st < 0) {
+		reply_err("wheel", facade_face_error_string(st));
+		return;
+	}
+	if (st != FACADE_FACE_ATTACH_OK) {
+		reply_err("wheel", attach_status_str(st));
+		return;
+	}
+	g_wheel = 1;
+
+	json_t *o = json_object();
+	json_object_set_new(o, "ok", json_true());
+	json_object_set_new(o, "cmd", json_string("wheel"));
+	json_object_set_new(o, "session", json_integer(out_sid ? out_sid : g_session));
+	json_object_set_new(o, "surface", json_integer(out_surf ? out_surf : g_surface));
+	reply_json(o);
+}
+
+static void cmd_wheel_release(void) {
+	if (!g_connected || !g_face) {
+		reply_err("wheel-release", "not connected");
+		return;
+	}
+	if (!g_wheel) {
+		reply_err("wheel-release", "wheel not held");
+		return;
+	}
+
+	uint8_t out_surf = 0;
+	uint32_t out_sid = 0;
+	int st = facade_face_wheel_release(g_face, g_session, g_surface,
+	                                   &out_surf, &out_sid);
+	if (st < 0) {
+		reply_err("wheel-release", facade_face_error_string(st));
+		return;
+	}
+	if (st != FACADE_FACE_ATTACH_OK) {
+		reply_err("wheel-release", attach_status_str(st));
+		return;
+	}
+	g_wheel = 0;
+
+	json_t *o = json_object();
+	json_object_set_new(o, "ok", json_true());
+	json_object_set_new(o, "cmd", json_string("wheel-release"));
+	json_object_set_new(o, "session", json_integer(out_sid ? out_sid : g_session));
+	json_object_set_new(o, "surface", json_integer(out_surf ? out_surf : g_surface));
+	reply_json(o);
+}
+
 /* Flat list in DFS order — LLM-friendly without nesting cost. */
 static void tree_flat(json_t *arr, int idx) {
 	if (idx < 0 || idx >= g_nnodes) return;
@@ -758,8 +832,9 @@ static void cmd_var(json_t *obj) {
 }
 
 static int ensure_seated(const char *cmd) {
-	if (!g_seated || !g_face) {
-		reply_err(cmd, "not seated — take first");
+	/* Split-seat: the wheel lets an observer drive without taking the seat. */
+	if ((!g_seated && !g_wheel) || !g_face) {
+		reply_err(cmd, "not seated — take or wheel first");
 		return -1;
 	}
 	return 0;
@@ -961,6 +1036,8 @@ static void handle_line(const char *line) {
 	if (strcmp(cmd, "sessions") == 0) cmd_sessions();
 	else if (strcmp(cmd, "take") == 0) cmd_take(obj);
 	else if (strcmp(cmd, "observe") == 0) cmd_observe(obj);
+	else if (strcmp(cmd, "wheel") == 0) cmd_wheel(obj);
+	else if (strcmp(cmd, "wheel-release") == 0) cmd_wheel_release();
 	else if (strcmp(cmd, "release") == 0) cmd_release();
 	else if (strcmp(cmd, "tree") == 0) cmd_tree(obj);
 	else if (strcmp(cmd, "vars") == 0) cmd_vars();

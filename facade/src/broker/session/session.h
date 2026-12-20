@@ -96,6 +96,20 @@ int facaded_handle_face_attach(facaded_t *m, int handle,
 int facaded_handle_face_release(facaded_t *m, int handle,
                                 uint16_t header_session, uint8_t header_surface,
                                 const uint8_t *payload, uint16_t len);
+/* Split-seat write-wheel: WHEEL_TAKE / WHEEL_RELEASE (same reply shape as
+ * ATTACH), plus wheel-holder writes forwarded to the bind socket. */
+int facaded_handle_wheel_take(facaded_t *m, int handle,
+                              uint16_t header_session, uint8_t header_surface,
+                              const uint8_t *payload, uint16_t len);
+int facaded_handle_wheel_release(facaded_t *m, int handle,
+                                 uint16_t header_session, uint8_t header_surface,
+                                 const uint8_t *payload, uint16_t len);
+int facaded_handle_face_var(facaded_t *m, int handle,
+                            uint16_t header_session, uint8_t header_surface,
+                            const uint8_t *payload, uint16_t len);
+int facaded_handle_face_signal(facaded_t *m, int handle,
+                               uint16_t header_session, uint8_t header_surface,
+                               const uint8_t *payload, uint16_t len);
 /* Pending external-hello timeout (called from facaded_poll timers). */
 void facaded_attach_timeouts(facaded_t *m, time_t now);
 

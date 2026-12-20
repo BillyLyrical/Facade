@@ -109,6 +109,13 @@ struct facade_surface {
 	int             observer_handles[FACADE_SURFACE_MAX_OBSERVERS];
 	uint8_t         observer_count;
 
+	/* Split-seat write-wheel: FACE handle of the delegated writer.
+	 * -1 = the seat itself holds the wheel (normal case). WHEEL_TAKE
+	 * requires an OBSERVE attach on this surface; WHEEL_RELEASE clears.
+	 * Orthogonal to the seat — survives TAKE / FACE_RELEASE. Disconnect
+	 * of the holder auto-clears (wheel returns to the seat). */
+	int             wheel_handle;
+
 	/* N2: raw NEW_SURFACE frame from peer, delivered on local FACE_HELLO */
 	uint8_t        *peer_tree;
 	uint32_t        peer_tree_len;

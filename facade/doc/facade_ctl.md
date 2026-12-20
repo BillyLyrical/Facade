@@ -83,6 +83,12 @@ seat-only after handoff). Tree/lifecycle multi-viewer is implemented.
 | `GIVEN` | 2 | Surface already `WAITING_FACE` for this client (spawned or pre-armed); hello only. Records `external_handle` so `FACE_RELEASE` later recognizes the caller; no SM change, no timeout. |
 | `OBSERVE` | 3 | Multi-viewer read-only: tree/lifecycle fan-out, never steals the seat. Write-shaped commands (`FACE_READY` ok-ack path aside, `CLOSE`, `REOPEN_RESULT`) are ignored for observer handles. |
 
+Split-seat **write-wheel** (`CMD_WHEEL_TAKE` `0x2B` / `CMD_WHEEL_RELEASE`
+`0x2C`) is a separate capability composed with `OBSERVE` — not an attach
+mode. Agent observes the tree, holds the wheel, writes go broker-mediated
+while the human's GUI stays the live display seat. Semantics pinned in
+`mux.md` ("Split-seat authority semantics" → "Wire semantics").
+
 Policy for v1: FACE socket peer is local (UDS). `TAKE` allowed for any
 connected face client (same trust as being spawned). Remote/PSK later
 gates the same mode byte. Bind `--admin` is **not** required.
@@ -202,6 +208,30 @@ while the attach is still pending, the broker cancels the attach and
 restores `prev_face_type` instead (see `TAKE` above) — the take never
 completed, so there is nothing to crash-recover.
 
+#### `CMD_WHEEL_TAKE` / `CMD_WHEEL_RELEASE` (0x2B / 0x2C — implemented)
+
+Split-seat write-wheel, composed with `OBSERVE` (not an attach mode).
+Semantics pinned in `mux.md` ("Split-seat authority semantics").
+
+- **Request:** face → broker
+
+```
+[u32 session_id]
+[u8 surface_id]
+```
+
+- **Reply:** status + ids (same shape as ATTACH reply)
+
+**Broker effect:** `WHEEL_TAKE` requires the caller to already hold an
+`OBSERVE` attach on the surface (a blind writer is useless); one delegated
+writer per surface — a second `WHEEL_TAKE` gets `BUSY`. The holder's
+`FACE_VAR` / `FACE_SIGNAL` are delivered on the surface's **bind** socket
+(where `bind_recv` already dispatches them — same path as remote-face
+delivery). The seat is never touched: no `REPLACE`, no `HIDE`, no spawn, no
+`prev_face_type`. `WHEEL_RELEASE` (or disconnect of the holder) clears the
+wheel — it auto-returns to the seat. `FACE_RELEASE` of the `OBSERVE` attach
+implicitly drops a held wheel first.
+
 ### Sequence (take → drive → release)
 
 ```
@@ -253,6 +283,8 @@ Keep transport-agnostic: same functions over `unix://` or later `quic://`.
 | `sessions` | `FACE_SESSIONS` |
 | `take <session>` | `FACE_ATTACH(TAKE)` + `FACE_HELLO` + `wait tree` |
 | `observe <session>` | `FACE_ATTACH(OBSERVE)` + `wait tree` (no hello) |
+| `wheel` | `WHEEL_TAKE` (requires `observe` first) — drive without taking the seat |
+| `wheel-release` | `WHEEL_RELEASE` — wheel returns to the seat, stay observing |
 | `release` | `FACE_RELEASE` (seat REPLACE or observer detach) |
 | `tree` / `set` / `signal` | existing face callbacks + `send_*` (set/signal seat only) |
 | `quit` | disconnect (clean if released; else broker recovery) |

@@ -31,6 +31,7 @@ facade_surface_t *surface_alloc(facade_session_t *s) {
 			surf->face_idx = UINT32_MAX;
 			surf->face_handle = -1;
 			surf->external_handle = -1;
+			surf->wheel_handle = -1;
 			surf->id = 0; /* caller assigns */
 			surf->window_index = UINT32_MAX; /* whole tree until REGISTER splits */
 			sm_init_at(&surf->sm, &surface_sm_table[0][0], 8, SURFACE_EV_COUNT, surf, SURFACE_INIT);
@@ -53,6 +54,7 @@ facade_surface_t *surface_alloc(facade_session_t *s) {
 	surf->face_idx = UINT32_MAX;
 	surf->face_handle = -1;
 	surf->external_handle = -1;
+	surf->wheel_handle = -1;
 	surf->window_index = UINT32_MAX; /* whole tree until REGISTER splits */
 	sm_init_at(&surf->sm, &surface_sm_table[0][0], 8, SURFACE_EV_COUNT, surf, SURFACE_INIT);
 	sm_set_names(&surf->sm, surface_state_names, surface_event_names);

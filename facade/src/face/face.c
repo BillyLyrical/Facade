@@ -442,6 +442,10 @@ void face_handle_capture_request(facade_face_conn_t *f, uint16_t session_id, uin
 
 /* --- Send --- */
 
+static int face_send_facaded(facade_face_conn_t *f, uint8_t cmd,
+                             uint16_t session_id, uint8_t surface_id,
+                             const void *extra, uint16_t extra_len);
+
 /* Fan out one wire message to every connected app (send_lock held inside). */
 static int send_raw_to_apps(facade_face_conn_t *f, const uint8_t *msg, uint32_t msg_len) {
 	if (!f || !f->app_srv || f->app_count == 0) return FACADE_FACE_ERR_CONN;
@@ -459,11 +463,7 @@ static int send_raw_to_apps(facade_face_conn_t *f, const uint8_t *msg, uint32_t 
 static int send_to_apps(facade_face_conn_t *f, uint8_t cmd,
                          uint16_t session_id, uint16_t surface_id,
                          const char *name, uint8_t val_type, const void *val) {
-	if (!f || !f->app_srv || f->app_count == 0) {
-		log_info("SEND_TO_APPS: no apps connected (srv=%p count=%d)",
-		         (void*)f, f ? f->app_count : 0);
-		return FACADE_FACE_ERR_CONN;
-	}
+	if (!f) return FACADE_FACE_ERR_CONN;
 
 	uint32_t extra_len = 0;
 	uint8_t *extra = NULL;
@@ -472,6 +472,24 @@ static int send_to_apps(facade_face_conn_t *f, uint8_t cmd,
 	if (append_u8(&extra, &extra_len, val_type) < 0) { free(extra); return FACADE_FACE_ERR_NOMEM; }
 	if (val && val_type != 0) {
 		if (append_value(&extra, &extra_len, val_type, val) < 0) { free(extra); return FACADE_FACE_ERR_NOMEM; }
+	}
+
+	/* Wheel-first split-seat: an observing wheel holder has no direct app
+	 * connection (only the seat FACE_HELLOs). Same cmd + payload on the
+	 * facaded channel — the broker delivers it on the bind socket, where
+	 * bind_recv already accepts it. Wire contract is path-invariant. */
+	if (!f->app_srv || f->app_count == 0) {
+		if (!f->conn) {
+			log_info("SEND_TO_APPS: no apps and no broker conn");
+			free(extra);
+			return FACADE_FACE_ERR_CONN;
+		}
+		log_info("SEND_TO_APPS: via broker cmd=0x%02x sid=%u name='%s'",
+		         cmd, surface_id, name ? name : "?");
+		int rc = face_send_facaded(f, cmd, session_id, surface_id,
+		                           extra, (uint16_t)extra_len);
+		free(extra);
+		return rc;
 	}
 
 	uint32_t msg_len = 0;
@@ -698,6 +716,56 @@ int facade_face_release(facade_face_conn_t *f,
 	if (f->attach_reply_status == FACADE_FACE_ATTACH_OK)
 		f->observing = 0;
 	return (int)f->attach_reply_status;
+}
+
+/* WHEEL_TAKE / WHEEL_RELEASE — same payload as RELEASE, same-cmd status
+ * reply. Wheel is orthogonal to the attach: take does not clear f->observing
+ * and release does not either (the holder stays observing). */
+static int face_wheel_op(facade_face_conn_t *f, uint8_t cmd,
+                         uint32_t session_id, uint8_t surface_id,
+                         uint8_t *out_surface_id, uint32_t *out_session_id)
+{
+	if (!f || !f->conn) return FACADE_FACE_ERR_CONN;
+
+	uint8_t extra[5];
+	pack_u32(extra, session_id);
+	extra[4] = surface_id;
+
+	f->attach_expect_cmd = cmd;
+	f->attach_reply_cmd = 0;
+
+	int rc = face_send_facaded(f, cmd, (uint16_t)session_id, surface_id,
+	                           extra, sizeof(extra));
+	if (rc < 0) {
+		f->attach_expect_cmd = 0;
+		return rc;
+	}
+
+	rc = face_wait_attach_reply(f, cmd, 3000);
+	f->attach_expect_cmd = 0;
+	if (rc < 0) return rc;
+
+	if (out_surface_id) *out_surface_id = f->attach_reply_surface;
+	if (out_session_id) *out_session_id = f->attach_reply_session;
+	return (int)f->attach_reply_status;
+}
+
+int facade_face_wheel_take(facade_face_conn_t *f,
+                           uint32_t session_id, uint8_t surface_id,
+                           uint8_t *out_surface_id,
+                           uint32_t *out_session_id)
+{
+	return face_wheel_op(f, CMD_WHEEL_TAKE, session_id, surface_id,
+	                     out_surface_id, out_session_id);
+}
+
+int facade_face_wheel_release(facade_face_conn_t *f,
+                              uint32_t session_id, uint8_t surface_id,
+                              uint8_t *out_surface_id,
+                              uint32_t *out_session_id)
+{
+	return face_wheel_op(f, CMD_WHEEL_RELEASE, session_id, surface_id,
+	                     out_surface_id, out_session_id);
 }
 
 /* --- App connections --- */

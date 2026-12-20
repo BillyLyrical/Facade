@@ -250,6 +250,10 @@ static cmd_handler_t face_handlers[CMD_COUNT] = {
 	[CMD_FACE_SESSIONS] = handle_face_sessions,
 	[CMD_FACE_ATTACH]   = handle_face_attach,
 	[CMD_FACE_RELEASE]  = handle_face_release,
+	[CMD_WHEEL_TAKE]    = facaded_handle_wheel_take,
+	[CMD_WHEEL_RELEASE] = facaded_handle_wheel_release,
+	[CMD_FACE_VAR]      = facaded_handle_face_var,
+	[CMD_FACE_SIGNAL]   = facaded_handle_face_signal,
 };
 
 /* --- Signal handling --- */

@@ -195,6 +195,19 @@ FACADE_API int facade_face_release(facade_face_conn_t *f,
                                    uint8_t *out_surface_id,
                                    uint32_t *out_session_id);
 
+/* Split-seat write-wheel — requires an existing OBSERVE attach on the
+ * surface. Holder's facade_face_send_var()/send_signal() reach the app
+ * via the broker while the seat keeps the display. Release returns the
+ * wheel to the seat; this connection stays observing. */
+FACADE_API int facade_face_wheel_take(facade_face_conn_t *f,
+                                      uint32_t session_id, uint8_t surface_id,
+                                      uint8_t *out_surface_id,
+                                      uint32_t *out_session_id);
+FACADE_API int facade_face_wheel_release(facade_face_conn_t *f,
+                                         uint32_t session_id, uint8_t surface_id,
+                                         uint8_t *out_surface_id,
+                                         uint32_t *out_session_id);
+
 /* --- App connections --- */
 FACADE_API int facade_face_accept_app(facade_face_conn_t *f);
 FACADE_API int facade_face_app_fd(facade_face_conn_t *f);

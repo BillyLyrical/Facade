@@ -122,6 +122,16 @@ Commands handled by this module:
   RELEASE restores `prev_face_type`.
 - `facaded_attach_timeouts` — pending TAKE hello deadline (facaded_poll);
   cancels via `attach_cancel_pending` (restores prev face, does not spawn ctl)
+- **Write-wheel (split-seat, composed with OBSERVE)** —
+  `facaded_handle_wheel_take` (0x2B) / `facaded_handle_wheel_release` (0x2C):
+  require an existing OBSERVE attach on the surface; one delegated writer
+  (`wheel_handle`); seat never touched (no REPLACE/HIDE/spawn). The holder's
+  `FACE_VAR` / `FACE_SIGNAL` are forwarded by `facaded_handle_face_var` /
+  `facaded_handle_face_signal` to the surface's bind socket — `bind_recv.c`
+  already dispatches them (same path as remote-face delivery). Disconnect of
+  the holder auto-clears `wheel_handle` (`wheel_drop_handle`); `FACE_RELEASE`
+  of the observe implicitly drops a held wheel first. Semantics pinned in
+  `facade/doc/mux.md`.
 
 ### Attach surface fields (facaded.h)
 
@@ -133,12 +143,16 @@ Commands handled by this module:
 | `attach_deadline` | Pending hello timeout; 0 = none |
 | `observer_handles[]` | Multi-viewer OBSERVE handles (max 8); fan-out only |
 | `observer_count` | Live observer slots in `observer_handles` |
+| `wheel_handle` | Split-seat delegated writer (FACE handle); -1 = seat holds it |
 
 Rules: arm only via `sm_run(REPLACE)`; disconnect ≠ release; crash
 respawns current `face_type` (post-hello only — pre-hello cancel restores
 `prev_face_type`); one in-flight replace → busy;
 observers never steal the seat (TAKE removes self from observer list)
 and never write (CLOSE / REOPEN_RESULT ignored via `surface_handle_is_seat()`).
+Wheel never touches the seat (no REPLACE/HIDE/spawn); it is orthogonal to
+`external_handle` and survives TAKE / FACE_RELEASE; one delegated writer
+per surface.
 
 ### face_swap.c — Hot reload
 

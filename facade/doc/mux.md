@@ -287,38 +287,116 @@ Wherever multiplexing lives, the role/authority model should separate
   `VAR_SET`/`SIGNAL_SEND`; strictly read-only (including broker-enforced
   rejection of `CLOSE` / `REOPEN_RESULT`).
 - **Writer / Control (split-seat):**
-  - *Co-pilot (concurrent drive):* human keeps the visible GUI and lifecycle
-    seat while agent/helper also emits `FACE_VAR` / `FACE_SIGNAL`; App
-    serializes writes and broadcasts authoritative `VAR_SET` back to all
-    viewers.
-  - *Exclusive write-wheel + live GUI viewer (`facade_ctl.md:371-373`):*
-    visible GUI stays open and live as a viewer while the agent/helper holds
-    the write wheel; releasing returns control to the GUI with zero window
-    blink or respawn.
+  - *Co-pilot (concurrent drive):* **non-goal** — no design, no wire bytes.
+  - *Exclusive write-wheel + live GUI viewer:* **settled** — see below.
 - **Seat steal (`TAKE`):** retained only when actually replacing the renderer
   or running headless.
+
+#### Settled: exclusive write-wheel + live GUI viewer
+
+Co-pilot (concurrent human + agent writes with authoritative ordering) is a
+**non-goal**. Split-seat is: the agent/helper holds the write wheel while the
+human's visible GUI stays open and live; releasing returns control to the GUI
+with zero window blink or respawn.
+
+```
+App (bind) ──VAR_SET/SIGNAL_SEND──→ seat's face_conn (human GUI, live)
+    ▲
+    └──FACE_VAR/FACE_SIGNAL── facaded ──←── agent (wheel holder, FACE socket)
+```
+
+- **Display push unchanged:** the seat never loses its App connection, so the
+  GUI stays live and handoff is zero-blink in both directions.
+- **Agent writes are broker-mediated:** the wheel holder sends
+  `FACE_VAR`/`FACE_SIGNAL` on its FACE socket; facaded delivers on that
+  surface's bind socket. `bind_recv.c:187-191` already accepts this path (the
+  remote-face delivery), so the App side needs nothing. What's new is the
+  broker forwarding writes from the wheel holder.
+- **Agent drop auto-returns the wheel** to the display seat. No respawn, no
+  `REPLACE`.
+- **Tree for the driver:** the agent composes `OBSERVE` + wheel. `OBSERVE`
+  stays the tree/lifecycle channel (no new tree path).
+- **Human clicks still reach the App** (the seat's direct conn is untouched) —
+  last-write-wins, not designed co-pilot. Suppressing human input is App-side
+  gating later, if ever needed.
+
+#### Wire semantics (pinned)
+
+Wheel is a separate capability from `OBSERVE` — composed, not welded. Same
+small-header family as the attach API (`src/com/wire.h`):
+
+| Cmd | Byte | Payload | Reply |
+|---|---|---|---|
+| `CMD_WHEEL_TAKE` | `0x2B` | `[u32 session][u8 surface]` | `[u8 status][u32 session][u8 surface]` |
+| `CMD_WHEEL_RELEASE` | `0x2C` | `[u32 session][u8 surface]` | `[u8 status][u32 session][u8 surface]` |
+
+Status reuses `FACE_ATTACH_OK` / `DENIED` / `NO_SESSION` / `BUSY` /
+`UNSUPPORTED`.
+
+Broker rules:
+
+- `WHEEL_TAKE` requires the caller to already hold an `OBSERVE` attach on that
+  surface (a blind writer is useless). One delegated writer per surface — a
+  second `WHEEL_TAKE` gets `BUSY`.
+- Default wheel holder is the seat (`wheel_handle = -1`). `WHEEL_TAKE` records
+  `wheel_handle`; `WHEEL_RELEASE` clears it.
+- While a wheel is held, the broker forwards that handle's `FACE_VAR` /
+  `FACE_SIGNAL` to the surface's bind socket. Writes from other observer
+  handles are ignored (same write-guard as `CLOSE` / `REOPEN_RESULT`).
+- The seat's own direct writes on its `face_conn` are **not** gated in v1.
+- `WHEEL_TAKE` / `WHEEL_RELEASE` never touch the seat: no `REPLACE`, no
+  `HIDE`, no spawn, no `prev_face_type`. The wheel survives `TAKE` and
+  `FACE_RELEASE` — it is orthogonal to the seat.
+- Wheel holder disconnect without release → `wheel_handle` cleared (wheel
+  returns to the seat). Nothing else happens.
+- `FACE_RELEASE` of the `OBSERVE` attach while holding the wheel clears the
+  wheel first (implicit release).
+
+#### Mouse pointer
+
+The pointer stays the human's. The agent has no virtual pointer and does not
+move the OS cursor — it writes vars, and the window re-renders from the App's
+`VAR_SET`. The human's pointer is still over their window; hover and clicks
+still reach the App (above). "Agent is driving" feedback (a bound status var,
+a title-bar badge) and pointer/input suppression are later affordances, not
+wheel mechanics.
 
 ---
 
 ## Open design decisions
 
-1. **Broker policy & wire-path mechanics:**
-   With direct handoff settled as the default and broker-proxying as an opt-in
-   policy, define how Broker selects the path per session/attach (direct
-   App-fan-out vs. direct Face-local vs. broker-proxy) and whether switching
-   policy requires session start or supports live handoff.
-2. **Wire contract invariance:**
-   Can `OBSERVE` / `CONTROL` / `TAKE` use the exact same face-facing wire
-   contract regardless of whether Broker, App, or Face performs the data-plane
-   fan-out underneath?
-3. **Capability-token handoff:**
-   When Broker authorizes a second participant whose data path is App- or
-   Face-muxed, how does Broker pass proof of authorization (e.g., scoped
-   one-time capability token vs. broker-opened relay) without leaking raw
-   unrestricted App/Face UDS access?
-4. **Split-seat write model:**
-   Co-pilot (concurrent human + agent writes), exclusive write-wheel + live
-   GUI viewer, or both as distinct attach capabilities?
+1. **Broker policy & wire-path mechanics:** **RESOLVED — path is per-role,
+   chosen at attach time.** Wheel-first pins the split-seat path: display push
+   stays direct on the seat's `face_conn`, agent writes go broker-mediated
+   (FACE socket → bind socket). The broker does not select a path per session
+   for v1 — the role determines it. The settled principle (direct default,
+   broker-proxy opt-in) still governs future cross-user/remote attach, where
+   the path is a trust-boundary choice made at attach time. Live policy switch
+   needs a `REPLACE` / `OK_SURFACE` cutover (or `libfacade-bind` reconnect) and
+   is out of scope until such a case exists.
+
+2. **Wire contract invariance:** **RESOLVED — yes, already invariant.**
+   Face→App is `CMD_FACE_VAR` / `CMD_FACE_SIGNAL` regardless of which socket
+   carries it (direct `face_conn` or broker-delivered on the bind socket);
+   App→Face is `CMD_VAR_SET` / `CMD_SIGNAL_SEND`. The broker translates at the
+   boundary (`peer.c:502`). Wheel writes reuse the exact payload shape
+   `dispatch_var` already parses (`name_len:u16 name type:u8 val`) — no new
+   wire contract, only new commands.
+
+3. **Capability-token handoff:** **RESOLVED — not needed for wheel-first.**
+   The broker is in the write path and authorizes at `WHEEL_TAKE` (which
+   requires an `OBSERVE` attach). The display path is the seat's existing App
+   connection, so no new capability is granted outside the broker. Tokens
+   become relevant only when a participant gets a non-broker data path
+   (future App-muxed or Face-muxed co-driving, or cross-user direct handoff):
+   then the broker must pass a scoped one-time capability, never the raw UDS
+   path. Defer until such a path exists.
+4. **Split-seat write model:** **RESOLVED — wheel-first.**
+   Exclusive write-wheel + live GUI viewer; co-pilot is a non-goal. Wire
+   semantics pinned above (`CMD_WHEEL_TAKE` `0x2B` / `CMD_WHEEL_RELEASE`
+   `0x2C`, separate from `OBSERVE`). Implementation still open: broker
+   `wheel_handle` state + `FACE_VAR`/`FACE_SIGNAL` forwarding from the wheel
+   holder to the bind socket.
 5. **Current attach API cleanup (prerequisite):**
    Regardless of the chosen mux site, the existing bugs/gaps in
    `face_handlers.c` / `session.c` apply immediately to today's single-seat
