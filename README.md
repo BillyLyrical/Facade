@@ -13,7 +13,7 @@ Facade is a declarative GUI protocol that makes this possible.
 ## HOW IT WORKS
 
 A **Face** is a Facade Renderer, which means it is a wrapper around a GUI Framework,
-**any** Gui Framework (currently GTK3, FKLTK, HTML), and linked to libfacade-face.so
+**any** Gui Framework (currently GTK3, FLTK, HTML), and linked to libfacade-face.so
 
 You write your app in any language (currently C, Perl, Go, Python) and describe
 your interface with a simple Blueprint (.face). No JavaScript, no CSS, no layout math,
