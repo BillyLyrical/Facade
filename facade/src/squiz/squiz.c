@@ -327,8 +327,10 @@ static pid_t op_spawn_face(void *ud, const char *face_path,
 
 static void usage(const char *prog) {
 	fprintf(stderr,
-		"usage: %s -f <face> -b <blueprint.face> [-l <logic>] [-s <style.face-kv>] [-i <lang>] [-t <timeout_ms>] [-r] [-v] [--lint] [--show-stylesheets] [-- <logic-args...>]\n"
+		"usage: %s -f <face> -b <blueprint.face> [-l <logic>] [-s <style.face-kv>] [-i <lang>] [-t <timeout_ms>] [-d <dir|path-XXXXXX.sock>] [-r] [-v] [--lint] [--show-stylesheets] [-- <logic-args...>]\n"
 		"  -i <lang>       language for i18n (loads ~/.facade/i18n/<lang>.i18n)\n"
+		"  -d <path>       socket dir or template: -d DIR, or -d PATH-XXXXXX.sock\n"
+		"                  (X's expanded; logs face-uri/bind-uri for ssh -L)\n"
 		"  --show-stylesheets  list available .face-kv stylesheets\n"
 		"  -v              verbose: show log output on stderr\n",
 		prog);
@@ -344,6 +346,163 @@ static pid_t spawn_child(const char *path, char **argv) {
 	return pid;
 }
 
+/* --- Socket paths --- */
+/* Flat pair under the established sock home:
+ *   $FACADE_HOME/sock/squiz-<id>-face.sock
+ *   $FACADE_HOME/sock/squiz-<id>-bind.sock
+ * Same layout facaded uses (sock/{facaded,face}.sock) — no nested tmpdir.
+ * The <id> stem exists because two live squizs must coexist (demo Phase A
+ * runs narrator + countdown side by side) and a fixed name would collide.
+ * Never a fixed path: /tmp UDS squatting is a real attack, and the demo
+ * needs two instances. */
+
+static void facade_home_path(char *out, size_t cap) {
+	const char *fhome = getenv("FACADE_HOME");
+	if (fhome && *fhome) {
+		snprintf(out, cap, "%s", fhome);
+		return;
+	}
+	const char *h = getenv("HOME");
+	snprintf(out, cap, "%s/.facade", h ? h : "");
+}
+
+static int path_is_dir(const char *p) {
+	struct stat st;
+	return p && stat(p, &st) == 0 && S_ISDIR(st.st_mode);
+}
+
+/* Expand the last run of "XXXXXX" in tmpl with random [a-z0-9]. Pure —
+ * creates nothing; nng bind()s the socket paths itself. We cannot use
+ * mkstemp here: it insists on X's at the very end, and our names carry
+ * a -face/-bind and .sock tail. */
+static int expand_template(const char *tmpl, char *out, size_t cap) {
+	const char *xs = tmpl ? strstr(tmpl, "XXXXXX") : NULL;
+	if (!xs)
+		return -1;
+	size_t pre = (size_t)(xs - tmpl);
+	if (pre + 6 >= cap)
+		return -1;
+	memcpy(out, tmpl, pre);
+
+	unsigned char rnd[6];
+	FILE *ur = fopen("/dev/urandom", "rb");
+	if (!ur)
+		return -1;
+	size_t n = fread(rnd, 1, sizeof(rnd), ur);
+	fclose(ur);
+	if (n != sizeof(rnd))
+		return -1;
+
+	size_t w = pre;
+	for (size_t i = 0; i < 6 && w + 1 < cap; i++) {
+		static const char alnum[] = "abcdefghijklmnopqrstuvwxyz0123456789";
+		out[w++] = alnum[rnd[i] % 36];
+	}
+	const char *post = xs + 6;
+	size_t post_len = strlen(post);
+	if (w + post_len + 1 > cap)
+		return -1;
+	memcpy(out + w, post, post_len + 1);
+	return 0;
+}
+
+/* stem "…/squiz-abc123.sock" → …-face.sock + …-bind.sock
+ * stem "…/squiz-abc123"      → …-face.sock + …-bind.sock */
+static void stem_to_pair(const char *stem, char *face, char *bind, size_t cap) {
+	size_t n = strlen(stem);
+	const char *suffix = "";
+	size_t base_len = n;
+	if (n >= 5 && strcmp(stem + n - 5, ".sock") == 0) {
+		suffix = ".sock";
+		base_len = n - 5;
+	}
+	snprintf(face, cap, "%.*s-face%s", (int)base_len, stem, suffix);
+	snprintf(bind, cap, "%.*s-bind%s", (int)base_len, stem, suffix);
+}
+
+/* Drop our two socket files. Never rmdir a shared dir (sock/ or a user -d
+ * path) — nng bind()s the names, we only remove what we own. */
+static void sock_cleanup(const char *face_sock, const char *bind_sock) {
+	if (face_sock && *face_sock)
+		unlink(face_sock);
+	if (bind_sock && *bind_sock)
+		unlink(bind_sock);
+}
+
+/* Resolve face/bind socket paths. `arg` is the -d value or NULL.
+ *   -d DIR              → DIR must exist or be creatable; pair lands inside
+ *   -d PATH-XXXXXX.sock → template; X's expanded, pair derived from stem
+ *   no -d               → $FACADE_HOME/sock/ if home exists,
+ *                         else $TMPDIR, else /tmp/
+ * Returns 0 and logs face-uri/bind-uri (the return values for ssh -L
+ * wrappers — never make a caller scrape a hidden tmpdir).
+ */
+static int resolve_sockets(const char *arg, char *face_out, char *bind_out, size_t cap) {
+	char stem[512];
+	int rc;
+
+	if (arg && *arg) {
+		if (strstr(arg, "XXXXXX")) {
+			rc = expand_template(arg, stem, sizeof(stem));
+			if (rc != 0) {
+				log_error("-d template: cannot expand '%s'", arg);
+				return -1;
+			}
+		} else {
+			if (!path_is_dir(arg) && mkdir(arg, 0755) != 0 && errno != EEXIST) {
+				log_error("-d mkdir %s: %s", arg, strerror(errno));
+				return -1;
+			}
+			rc = snprintf(stem, sizeof(stem), "%s/squiz-XXXXXX.sock", arg);
+			if (rc < 0 || (size_t)rc >= sizeof(stem)) {
+				log_error("-d path too long");
+				return -1;
+			}
+			char expanded[512];
+			if (expand_template(stem, expanded, sizeof(expanded)) != 0) {
+				log_error("-d: cannot expand stem under '%s'", arg);
+				return -1;
+			}
+			memcpy(stem, expanded, sizeof(stem));
+		}
+	} else {
+		char home[512];
+		facade_home_path(home, sizeof(home));
+		char base[512];
+		if (path_is_dir(home)) {
+			rc = snprintf(base, sizeof(base), "%s/sock", home);
+			if (rc < 0 || (size_t)rc >= sizeof(base)) {
+				log_error("sock dir path too long");
+				return -1;
+			}
+			if (!path_is_dir(base) && mkdir(base, 0755) != 0 && errno != EEXIST) {
+				log_error("mkdir %s: %s", base, strerror(errno));
+				return -1;
+			}
+		} else {
+			const char *tmp = getenv("TMPDIR");
+			snprintf(base, sizeof(base), "%s",
+			         (tmp && *tmp) ? tmp : "/tmp");
+		}
+		rc = snprintf(stem, sizeof(stem), "%s/squiz-XXXXXX.sock", base);
+		if (rc < 0 || (size_t)rc >= sizeof(stem)) {
+			log_error("sock path too long");
+			return -1;
+		}
+		char expanded[512];
+		if (expand_template(stem, expanded, sizeof(expanded)) != 0) {
+			log_error("cannot expand stem under '%s'", base);
+			return -1;
+		}
+		memcpy(stem, expanded, sizeof(stem));
+	}
+
+	stem_to_pair(stem, face_out, bind_out, cap);
+	log_info("face-uri: unix://%s", face_out);
+	log_info("bind-uri: unix://%s", bind_out);
+	return 0;
+}
+
 /* --- Main --- */
 
 int main(int argc, char **argv) {
@@ -357,6 +516,7 @@ int main(int argc, char **argv) {
 	int report = 0;
 	int verbose = 0;
 	int show_styles = 0;
+	const char *sock_arg = NULL;
 	int logic_argc = 0;
 	char **logic_argv = NULL;
 
@@ -379,6 +539,8 @@ int main(int argc, char **argv) {
 			i18n_lang = argv[++i];
 		} else if (strcmp(argv[i], "-t") == 0 && i + 1 < argc) {
 			timeout_ms = atoi(argv[++i]);
+		} else if (strcmp(argv[i], "-d") == 0 && i + 1 < argc) {
+			sock_arg = argv[++i];
 		} else if (strcmp(argv[i], "-r") == 0) {
 			report = 1;
 		} else if (strcmp(argv[i], "-v") == 0) {
@@ -488,28 +650,12 @@ int main(int argc, char **argv) {
 	i18n_map_init(&in.i18n);
 	i18n_load_lang(&in.i18n, i18n_lang);
 
-	char tmpdir[] = "/tmp/squiz-XXXXXX";
-	if (!mkdtemp(tmpdir)) {
-		log_error("mkdtemp: %s", strerror(errno));
-		i18n_map_free(&in.i18n);
-		return 1;
-	}
-	log_info("tmpdir: %s", tmpdir);
-
 	char face_sock[512], bind_sock[512], face_uri[640], bind_uri[640];
-	int rc = snprintf(face_sock, sizeof(face_sock), "%s/face.sock", tmpdir);
-	if (rc < 0 || (size_t)rc >= sizeof(face_sock)) {
-		log_error("face sock path truncated");
+	if (resolve_sockets(sock_arg, face_sock, bind_sock, sizeof(face_sock)) != 0) {
 		i18n_map_free(&in.i18n);
 		return 1;
 	}
-	rc = snprintf(bind_sock, sizeof(bind_sock), "%s/bind.sock", tmpdir);
-	if (rc < 0 || (size_t)rc >= sizeof(bind_sock)) {
-		log_error("bind sock path truncated");
-		i18n_map_free(&in.i18n);
-		return 1;
-	}
-	rc = snprintf(face_uri, sizeof(face_uri), "unix://%s", face_sock);
+	int rc = snprintf(face_uri, sizeof(face_uri), "unix://%s", face_sock);
 	if (rc < 0 || (size_t)rc >= sizeof(face_uri)) {
 		log_error("face uri truncated");
 		i18n_map_free(&in.i18n);
@@ -524,13 +670,8 @@ int main(int argc, char **argv) {
 
 	/* Children inherit our env — stage facade + nng libs under FACADE_HOME/lib. */
 	const char *existing_ld = getenv("LD_LIBRARY_PATH");
-	const char *fhome = getenv("FACADE_HOME");
-	char default_home[512];
-	if (!fhome || !*fhome) {
-		const char *h = getenv("HOME");
-		snprintf(default_home, sizeof(default_home), "%s/.facade", h ? h : "");
-		fhome = default_home;
-	}
+	char fhome[512];
+	facade_home_path(fhome, sizeof(fhome));
 	char ld_path[2048];
 	snprintf(ld_path, sizeof(ld_path), "%s/lib:%s",
 	         fhome, existing_ld ? existing_ld : "");
@@ -560,6 +701,7 @@ int main(int argc, char **argv) {
 	if (facade_broker_start(broker) != 0) {
 		log_error("broker start failed");
 		facade_broker_free(broker);
+		sock_cleanup(face_sock, bind_sock);
 		i18n_map_free(&in.i18n);
 		return 1;
 	}
@@ -582,6 +724,7 @@ int main(int argc, char **argv) {
 			log_error("failed to spawn logic: %s", logic_path);
 			facade_broker_stop(broker);
 			facade_broker_free(broker);
+			sock_cleanup(face_sock, bind_sock);
 			i18n_map_free(&in.i18n);
 			return 1;
 		}
@@ -595,6 +738,7 @@ int main(int argc, char **argv) {
 			log_error("preview connect failed");
 			facade_broker_stop(broker);
 			facade_broker_free(broker);
+			sock_cleanup(face_sock, bind_sock);
 			i18n_map_free(&in.i18n);
 			return 1;
 		}
@@ -603,6 +747,7 @@ int main(int argc, char **argv) {
 			facade_bind_disconnect(preview);
 			facade_broker_stop(broker);
 			facade_broker_free(broker);
+			sock_cleanup(face_sock, bind_sock);
 			i18n_map_free(&in.i18n);
 			return 1;
 		}
@@ -613,6 +758,7 @@ int main(int argc, char **argv) {
 			facade_bind_disconnect(preview);
 			facade_broker_stop(broker);
 			facade_broker_free(broker);
+			sock_cleanup(face_sock, bind_sock);
 			i18n_map_free(&in.i18n);
 			return 1;
 		}
@@ -718,10 +864,7 @@ int main(int argc, char **argv) {
 	if (report)
 		log_info("report: see log output above (squiz logs to stderr)");
 
-	char rmcmd[600];
-	snprintf(rmcmd, sizeof(rmcmd), "rm -rf %s", tmpdir);
-	int rmrc = system(rmcmd);
-	(void)rmrc;
+	sock_cleanup(face_sock, bind_sock);
 
 	log_info("squiz exiting");
 	log_close();

@@ -39,6 +39,7 @@ export LD_LIBRARY_PATH="$PWD/facade/lib:${LD_LIBRARY_PATH}"
 | `-f` | face binary (veneer) |
 | `-b` | blueprint squiz parses and sends to the face |
 | `-l` | logic binary (hello) |
+| `-d` | socket dir or template (`DIR` or `PATH-XXXXXX.sock`); default `~/.facade/sock/` |
 | `-- …` | argv for hello — pass `--blueprint` so it registers the same tree |
 
 What should happen:

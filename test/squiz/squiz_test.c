@@ -124,6 +124,37 @@ static void test_help(void) {
     ASSERT(strstr(err, "usage:") != NULL, "shows usage");
 }
 
+/* Test: help documents -d (socket dir / template) */
+static void test_help_mentions_d(void) {
+    log_debug("test_help_mentions_d...");
+    char err[4096] = {0};
+    run_cmd(fpath_squiz(), err, sizeof(err));
+    ASSERT(strstr(err, "-d") != NULL, "help lists -d");
+    ASSERT(strstr(err, "XXXXXX") != NULL, "help shows XXXXXX template form");
+}
+
+/* Test: -d accepted with --lint (flag parses; no broker needed) */
+static void test_d_lint(void) {
+    log_debug("test_d_lint...");
+    char err[4096] = {0};
+    char cmd[1024];
+    snprintf(cmd, sizeof(cmd), "%s --lint -d %s -b %s",
+             fpath_squiz(), test_home_dir, fpath("valid.face"));
+    int rc = run_cmd(cmd, err, sizeof(err));
+    ASSERT(rc == 0, "-d with --lint exits 0");
+}
+
+/* Test: -d with no argument is rejected */
+static void test_d_missing_arg(void) {
+    log_debug("test_d_missing_arg...");
+    char err[4096] = {0};
+    char cmd[1024];
+    snprintf(cmd, sizeof(cmd), "%s -d", fpath_squiz());
+    int rc = run_cmd(cmd, err, sizeof(err));
+    ASSERT(rc != 0, "-d without arg exits nonzero");
+    ASSERT(strstr(err, "usage:") != NULL, "shows usage on -d without arg");
+}
+
 /* Test: --lint with stylesheet hint warnings */
 static void test_lint_with_style(void) {
     log_debug("test_lint_with_style...");
@@ -194,6 +225,9 @@ int main(void) {
     test_missing_args();
     test_show_stylesheets();
     test_help();
+    test_help_mentions_d();
+    test_d_lint();
+    test_d_missing_arg();
     test_lint_with_style();
     test_i18n_missing();
     test_multiple_errors();

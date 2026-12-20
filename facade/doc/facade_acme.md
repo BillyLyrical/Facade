@@ -111,13 +111,16 @@ squiz feeds that from `-s <file>` with **mtime hot-reload**.
 
 ```
 # 1. squiz hosts face + CSS. Dummy logic keeps the session up.
+#    -d pins the socket names so step 2 can find them (or scrape
+#    squiz's "face-uri:" / "bind-uri:" lines).
 squiz -f faces/veneer/veneer \
       -b apps/hello/hello.face \
       -s /path/to/live.css \
+      -d /tmp/squiz-look.sock \
       -l /bin/sleep -- 3600 &
 
-# 2. acme binds to squiz’s private socket (same wire as facaded).
-export FACADE_BROKER_URI=unix:///tmp/squiz-XXXXXX/bind.sock
+# 2. acme binds to squiz's private socket (same wire as facaded).
+export FACADE_BROKER_URI=unix:///tmp/squiz-look-bind.sock
 printf '%s\n' \
   '{"cmd":"load","path":"apps/hello/hello.face"}' \
   '{"cmd":"wait","ms":6000,"until":"surface"}' \
@@ -133,7 +136,7 @@ python3 -c "import os,time; t=time.time()+1; os.utime('/path/to/live.css',(t,t))
 
 | Piece | How it works |
 |-------|----------------|
-| Broker | squiz’s `bind.sock` — same protocol facaded speaks |
+| Broker | squiz's `…-bind.sock` — same protocol facaded speaks |
 | Admin | **None.** HELLO stays non-admin. `CMD_SET_STYLE` is a different tool (groucho) |
 | CSS | `squiz -s file.css` → `op_resolve_stylesheet` (dialect from `.css`) → bundled on NEW_SURFACE |
 | Hot-reload | rewrite the file + bump mtime → `surface_style_watch` → `CMD_CONFIG` → veneer `on_config` |
