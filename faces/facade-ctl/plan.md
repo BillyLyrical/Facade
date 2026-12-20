@@ -40,7 +40,7 @@ app ──tree──► facade-ctl (face) ◄── JSON-lines ── LLM / test
 | `set` `{var, value}` | `facade_face_send_var_*` (seat only) |
 | `signal` `{name, payload?}` | Same path as widget onclick (seat only) |
 | `screenshot` | unsupported (headless) |
-| `wait` `{ms}` | Pump face for N ms |
+| `wait` `{until, silence_ms, timeout_ms, tail}` | Blocking sink: `why=match\|silence\|deadline` + `event` + `tail[]`. `until`: `{var,eq}` `{signal}` `{surface}` `{next}` `{event_after}` |
 | `state` | connected / seated / observing / session / nodes |
 | `quit` | clean exit |
 

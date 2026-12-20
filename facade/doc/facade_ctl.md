@@ -375,7 +375,21 @@ not a special daemon. Peer QUIC is specified in `network.md` (broker↔broker; n
   | `signal <name> [payload]` | Same path as widget `onclick` (own/given only) |
   | `screenshot [path]` | Face capture when the seat supports it |
   | `take <session>` / `release` | `FACE_ATTACH(TAKE)` / `FACE_RELEASE` |
+  | `wait` | blocking sink — `until` / `silence_ms` / `timeout_ms` / `tail` |
   | `quit` | Clean disconnect |
+
+  **`wait`** blocks until a predicate, silence, or deadline (same shape as
+  facade-acme; prefer it over polling `vars`):
+
+  ```text
+  wait {until:{var:"title", eq:"done"}, timeout_ms:30000}   → why=match
+  wait {until:{signal:"go"}, timeout_ms:60000, tail:5}     → event + tail
+  wait {until:{next:true}, silence_ms:30000}                → why=silence if idle
+  wait {until:{surface:true}}                               → tree ready
+  ```
+
+  Reply: `why` ∈ `match` | `silence` | `deadline`, `match_kind`, `seq`
+  (monotonic), `event` (the match), `tail[]` (last N events).
 
 - **Output:** indented text (LLM-friendly) matching blueprint structure;
   optional `--json` later. Node addresses = **var names and signal names**

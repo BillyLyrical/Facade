@@ -15,6 +15,7 @@ Cases (facade/doc/facade_ctl.md & PLAN.md Phase 4):
  11. Observer var fan-out: snapshot on observe + live VAR_SET (gated-mirror)
  12. A7 auth plug: FACE_AUTH consulted at observe + wheel (identity captured)
  13. Declared Window[title(...)] captured at REGISTER (per-surface, fan-out)
+ 14. Wait sink: until / silence / deadline / tail / seq watermark (acme + ctl)
 
 Layout: test/ctl/tmp/ (isolated FACADE_HOME) and test/ctl/log/ (AGENTS.md).
 """
@@ -27,6 +28,7 @@ import signal
 import sqlite3
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -258,7 +260,9 @@ def start_acme(env: dict, name: str, log_tag: str, bp: str = BP) -> JsonLineProc
     r = acme.cmd({"cmd": "load", "bp": bp})
     check(r.get("ok") is True, f"acme[{name}] load blueprint")
     r = acme.cmd({"cmd": "wait", "ms": 8000, "until": "surface"}, timeout=10.0)
-    check(r.get("ok") is True and r.get("surfaces", 0) >= 1, f"acme[{name}] surface ready")
+    check(r.get("ok") is True and r.get("surfaces", 0) >= 1
+          and r.get("why") == "match",
+          f"acme[{name}] surface ready (why={r.get('why')})")
     return acme
 
 
@@ -952,14 +956,13 @@ def case10_multi_surface_attach_state(env: dict) -> None:
 
 
 def ctl_wait_var(ctl: "JsonLineProc", name: str, value: str, timeout: float = 3.0) -> bool:
-    """Poll ctl `vars` until name==value (snapshot + live are async)."""
-    deadline = time.time() + timeout
-    while time.time() < deadline:
-        got = (ctl.cmd({"cmd": "vars"}).get("vars") or {}).get(name)
-        if got == value:
-            return True
-        time.sleep(0.05)
-    return False
+    """Block on the ctl wait sink until name==value (no poll loop)."""
+    r = ctl.cmd({
+        "cmd": "wait",
+        "until": {"var": name, "eq": value},
+        "timeout_ms": int(timeout * 1000),
+    }, timeout=timeout + 2.0)
+    return r.get("ok") is True and r.get("why") == "match"
 
 
 def case11_observer_var_fanout(env: dict) -> None:
@@ -1133,6 +1136,125 @@ def case13_declared_window_titles(env: dict) -> None:
         wait_for_session(env, lambda d: d.get("count") == 0, timeout=5.0)
 
 
+def case14_wait_sink(env: dict) -> None:
+    print("--- Case 14: wait sink (until / silence / deadline / tail) ---", flush=True)
+    write_mock_env(user_close_ms=0)
+    acme = start_acme(env, "ctlcase14", "case14")
+    ctl = None
+    try:
+        sinfo = wait_for_session(
+            env,
+            lambda d: d.get("count") == 1
+            and d["sessions"][0]["surfaces"][0]["state"] == "RUNNING",
+        )
+        if not check(sinfo.get("count") == 1, "case14: session RUNNING"):
+            return
+        sid = sinfo["sessions"][0]["id"]
+
+        # already-true var eq → immediate match, no pump needed
+        check(acme.cmd({"cmd": "set", "var": "title", "value": "ready"}).get("ok") is True,
+              "case14: acme set title=ready")
+        r = acme.cmd({"cmd": "wait", "until": {"var": "title", "eq": "ready"}, "timeout_ms": 100})
+        check(r.get("why") == "match" and r.get("match_kind") == "var",
+              f"case14: already-true var eq matches immediately ({r})")
+
+        # deadline: the signal never comes
+        r = acme.cmd({"cmd": "wait", "until": {"signal": "never"}, "timeout_ms": 300})
+        check(r.get("ok") is True and r.get("why") == "deadline",
+              f"case14: deadline when signal never arrives ({r.get('why')})")
+
+        # silence: nothing happens at all
+        r = acme.cmd({"cmd": "wait", "until": {"next": True},
+                      "silence_ms": 400, "timeout_ms": 5000})
+        check(r.get("why") == "silence",
+              f"case14: silence fires on idle ({r.get('why')}, {r.get('ms')}ms)")
+
+        # blocking match: a second ctl clicks "go" mid-wait
+        fire_err = []
+
+        def fire() -> None:
+            try:
+                c2 = JsonLineProc(
+                    [str(CTL), "--facaded-socket", f"unix://{TMP / 'face.sock'}"],
+                    env, LOG / "ctl_case14_fire.err")
+                c2.cmd({"cmd": "take", "session": sid})
+                c2.cmd({"cmd": "signal", "name": "go"})
+                # Explicit release: a bare quit drops the seat and the
+                # broker respawns facade-ctl as the face, which never
+                # FACE_HELLOs — surface sticks in REPLACING.
+                c2.cmd({"cmd": "release"})
+                c2.close(quit_cmd=True)
+            except Exception as e:  # noqa: BLE001 — surface in check()
+                fire_err.append(e)
+
+        t = threading.Timer(0.25, fire)
+        t.start()
+        r = acme.cmd({"cmd": "wait", "until": {"signal": "go"}, "timeout_ms": 5000},
+                     timeout=7.0)
+        t.join(timeout=5.0)
+        check(not fire_err, f"case14: fire thread ok ({fire_err[:1]})")
+        check(r.get("why") == "match" and r.get("match_kind") == "signal"
+              and (r.get("event") or {}).get("name") == "go",
+              f"case14: blocking wait matched signal go ({r.get('event')})")
+
+        # tail rides along with the match
+        r = acme.cmd({"cmd": "wait", "until": {"next": True},
+                      "silence_ms": 300, "timeout_ms": 2000, "tail": 8})
+        names = [e.get("name") for e in (r.get("tail") or [])]
+        check("go" in names or "_surface_ready" in names,
+              f"case14: tail carries recent context ({names})")
+
+        # seq watermark: event_after replays events still in the ring
+        r = acme.cmd({"cmd": "signals"})
+        seq = int(r.get("seq") or 0)
+        check(seq > 0, f"case14: signals reports monotonic seq ({seq})")
+        r = acme.cmd({"cmd": "wait", "until": {"event_after": max(seq - 2, 0)},
+                      "timeout_ms": 100})
+        check(r.get("why") == "match" and r.get("match_kind") == "event",
+              f"case14: event_after replays from ring ({r.get('event')})")
+
+        # clear drops ring contents — next must NOT resurrect them
+        acme.cmd({"cmd": "signals", "clear": True})
+        r = acme.cmd({"cmd": "wait", "until": {"next": True},
+                      "silence_ms": 300, "timeout_ms": 2000})
+        check(r.get("why") == "silence",
+              f"case14: signals clear does not resurrect events ({r.get('why')})")
+
+        # ctl-side: wait for seat restore before observing (fire closed mid-REPLACE)
+        sinfo = wait_for_session(
+            env,
+            lambda d: d.get("count") == 1
+            and d["sessions"][0]["surfaces"][0]["state"] == "RUNNING",
+        )
+        check(sinfo.get("count") == 1, "case14: surface RUNNING after seat restore")
+
+        ctl = JsonLineProc([str(CTL), "--facaded-socket", f"unix://{TMP / 'face.sock'}"],
+                           env, LOG / "ctl_case14.err")
+        r = ctl.cmd({"cmd": "observe", "session": sid})
+        check(r.get("ok") is True, f"case14: ctl observe ok ({r})")
+        r = ctl.cmd({"cmd": "wait", "until": {"var": "title", "eq": "ready"},
+                     "timeout_ms": 2000})
+        check(r.get("why") == "match",
+              f"case14: ctl wait matches snapshot var ({r.get('why')})")
+
+        # ctl blocking: acme sets a new value mid-wait (face←app mirror)
+        def acme_set_late() -> None:
+            acme.cmd({"cmd": "set", "var": "title", "value": "late-arrival"})
+
+        t = threading.Timer(0.25, acme_set_late)
+        t.start()
+        r = ctl.cmd({"cmd": "wait", "until": {"var": "title", "eq": "late-arrival"},
+                     "timeout_ms": 5000}, timeout=7.0)
+        t.join(timeout=5.0)
+        check(r.get("why") == "match" and r.get("match_kind") == "var",
+              f"case14: ctl blocking wait matched live var ({r.get('event')})")
+    finally:
+        if ctl:
+            ctl.close(quit_cmd=True)
+        acme.close(quit_cmd=True)
+        wait_for_session(env, lambda d: d.get("count") == 0, timeout=5.0)
+
+
 def main() -> int:
     for p in (FACADED, CTL, ACME, MOCK_FACE, MID_TAKE, OBSERVE_CLOSE):
         if not p.exists():
@@ -1169,6 +1291,7 @@ def main() -> int:
         case11_observer_var_fanout(env)
         case12_auth_plug_consulted(env)
         case13_declared_window_titles(env)
+        case14_wait_sink(env)
     finally:
         if facaded.poll() is None:
             facaded.terminate()

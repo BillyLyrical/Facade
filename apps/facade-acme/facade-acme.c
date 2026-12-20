@@ -29,6 +29,7 @@ typedef struct {
 	uint16_t surface;
 	char payload[256];
 	time_t t;
+	uint64_t seq; /* monotonic; survives signals clear (wait watermark) */
 } acme_event_t;
 
 typedef struct {
@@ -36,6 +37,25 @@ typedef struct {
 	char value[256];
 	uint8_t vtype;
 } acme_var_t;
+
+/* Wait predicate (until) — one of these. String sugar accepted too:
+ * "next" | "surface" | "signal:NAME" | "var:NAME=VAL" */
+typedef enum {
+	UNTIL_NONE = 0,
+	UNTIL_SURFACE,
+	UNTIL_SIGNAL,
+	UNTIL_VAR,
+	UNTIL_AFTER,
+	UNTIL_NEXT
+} until_kind_t;
+
+typedef struct {
+	until_kind_t kind;
+	char name[NAME_MAX];
+	char eq[256];
+	int has_eq;
+	uint64_t after_seq;
+} until_t;
 
 static facade_bind_t *g_bind = NULL;
 static volatile int g_running = 1;
@@ -47,6 +67,9 @@ static char g_last_err[256] = "";
 static acme_event_t g_ev[EV_MAX];
 static int g_ev_head = 0;
 static int g_ev_count = 0;
+/* Total events ever. NOT reset by signals clear — wait {event_after}/next
+ * watermark. Cleared ring + zeroed count makes "the next one" ambiguous. */
+static uint64_t g_ev_seq = 0;
 
 static acme_var_t g_vars[VAR_MAX];
 static int g_var_count = 0;
@@ -104,7 +127,19 @@ static void ev_push(const char *type, const char *name, uint16_t sid,
 	e->surface = sid;
 	snprintf(e->payload, sizeof(e->payload), "%s", payload ? payload : "");
 	e->t = time(NULL);
+	e->seq = ++g_ev_seq;
 	g_ev_count++;
+}
+
+static json_t *ev_json(const acme_event_t *e) {
+	json_t *ev = json_object();
+	json_object_set_new(ev, "t", json_integer((json_int_t)e->t));
+	json_object_set_new(ev, "seq", json_integer((json_int_t)e->seq));
+	json_object_set_new(ev, "type", json_string(e->type));
+	json_object_set_new(ev, "name", json_string(e->name));
+	json_object_set_new(ev, "surface", json_integer(e->surface));
+	json_object_set_new(ev, "payload", json_string(e->payload));
+	return ev;
 }
 
 static void payload_to_str(uint8_t type, const void *val, uint16_t val_len,
@@ -151,6 +186,13 @@ static void var_set_cache(const char *name, const char *value, uint8_t vtype) {
 	snprintf(g_vars[g_var_count].value, sizeof(g_vars[0].value), "%s", value);
 	g_vars[g_var_count].vtype = vtype;
 	g_var_count++;
+}
+
+static const acme_var_t *var_get(const char *name) {
+	for (int i = 0; i < g_var_count; i++)
+		if (strcmp(g_vars[i].name, name) == 0)
+			return &g_vars[i];
+	return NULL;
 }
 
 /* --- callbacks --- */
@@ -514,17 +556,10 @@ static void cmd_signals(json_t *obj) {
 	json_t *o = json_object();
 	json_object_set_new(o, "ok", json_true());
 	json_object_set_new(o, "cmd", json_string("signals"));
+	json_object_set_new(o, "seq", json_integer((json_int_t)g_ev_seq));
 	json_t *arr = json_array();
-	for (int i = 0; i < g_ev_count; i++) {
-		const acme_event_t *e = &g_ev[(g_ev_head + i) % EV_MAX];
-		json_t *ev = json_object();
-		json_object_set_new(ev, "t", json_integer((json_int_t)e->t));
-		json_object_set_new(ev, "type", json_string(e->type));
-		json_object_set_new(ev, "name", json_string(e->name));
-		json_object_set_new(ev, "surface", json_integer(e->surface));
-		json_object_set_new(ev, "payload", json_string(e->payload));
-		json_array_append_new(arr, ev);
-	}
+	for (int i = 0; i < g_ev_count; i++)
+		json_array_append_new(arr, ev_json(&g_ev[(g_ev_head + i) % EV_MAX]));
 	json_object_set_new(o, "events", arr);
 	char *s = json_dumps(o, JSON_COMPACT);
 	printf("%s\n", s ? s : "{\"ok\":false}");
@@ -538,62 +573,270 @@ static void cmd_signals(json_t *obj) {
 	}
 }
 
-static void cmd_wait(json_t *obj) {
-	long ms = 100;
-	json_t *jms = json_object_get(obj, "ms");
-	if (json_is_integer(jms)) ms = (long)json_integer_value(jms);
-	if (ms < 0) ms = 0;
-	if (ms > 30000) ms = 30000;
+/* --- wait sink: block until predicate / silence / deadline --- */
 
-	/* Optional: wait until at least one surface (face OK_SURFACE). */
-	int until_surface = 0;
-	json_t *ju = json_object_get(obj, "until");
-	if (json_is_string(ju) && strcmp(json_string_value(ju), "surface") == 0)
-		until_surface = 1;
+static int until_parse(json_t *ju, until_t *u, char *err, size_t errcap) {
+	memset(u, 0, sizeof(*u));
+	u->kind = UNTIL_NONE;
+	if (!ju || json_is_null(ju)) return 0;
 
-	/* Pump for the full window — a single poll() returns on the first
-	 * queued message and is not enough for face spawn races. */
-	long elapsed = 0;
-	const long step = 50;
-	int last_rc = 0;
-	while (elapsed < ms || (until_surface && facade_bind_surface_count(g_bind) == 0)) {
-		if (!g_running) break;
-		if (until_surface && facade_bind_surface_count(g_bind) > 0 && elapsed >= ms)
-			break;
-		if (until_surface && facade_bind_surface_count(g_bind) > 0 && ms == 0)
-			break;
-		long slice = step;
-		if (ms > 0) {
-			long rem = ms - elapsed;
-			if (rem < slice) slice = rem;
-			if (slice < 1) slice = 1;
-		} else if (!until_surface) {
-			break;
+	if (json_is_string(ju)) {
+		const char *s = json_string_value(ju);
+		if (strcmp(s, "surface") == 0) { u->kind = UNTIL_SURFACE; return 0; }
+		if (strcmp(s, "next") == 0) { u->kind = UNTIL_NEXT; return 0; }
+		if (strncmp(s, "signal:", 7) == 0) {
+			u->kind = UNTIL_SIGNAL;
+			snprintf(u->name, sizeof(u->name), "%s", s + 7);
+			return 0;
 		}
+		if (strncmp(s, "var:", 4) == 0) {
+			u->kind = UNTIL_VAR;
+			const char *body = s + 4;
+			const char *eq = strchr(body, '=');
+			if (eq) {
+				size_t n = (size_t)(eq - body);
+				if (n >= sizeof(u->name)) n = sizeof(u->name) - 1;
+				memcpy(u->name, body, n);
+				u->name[n] = '\0';
+				snprintf(u->eq, sizeof(u->eq), "%s", eq + 1);
+				u->has_eq = 1;
+			} else {
+				snprintf(u->name, sizeof(u->name), "%s", body);
+			}
+			return 0;
+		}
+		snprintf(err, errcap, "until string must be next|surface|signal:NAME|var:NAME[=VAL]");
+		return -1;
+	}
+
+	if (!json_is_object(ju)) {
+		snprintf(err, errcap, "until must be object or string");
+		return -1;
+	}
+	json_t *j;
+	if ((j = json_object_get(ju, "surface")) && json_is_true(j)) {
+		u->kind = UNTIL_SURFACE;
+		return 0;
+	}
+	if ((j = json_object_get(ju, "next")) && json_is_true(j)) {
+		u->kind = UNTIL_NEXT;
+		return 0;
+	}
+	if ((j = json_object_get(ju, "signal")) && json_is_string(j)) {
+		u->kind = UNTIL_SIGNAL;
+		snprintf(u->name, sizeof(u->name), "%s", json_string_value(j));
+		return 0;
+	}
+	if ((j = json_object_get(ju, "var")) && json_is_string(j)) {
+		u->kind = UNTIL_VAR;
+		snprintf(u->name, sizeof(u->name), "%s", json_string_value(j));
+		if ((j = json_object_get(ju, "eq"))) {
+			if (json_is_string(j)) {
+				snprintf(u->eq, sizeof(u->eq), "%s", json_string_value(j));
+				u->has_eq = 1;
+			} else if (json_is_integer(j)) {
+				snprintf(u->eq, sizeof(u->eq), "%lld",
+				         (long long)json_integer_value(j));
+				u->has_eq = 1;
+			} else {
+				snprintf(err, errcap, "until.eq must be string or int");
+				return -1;
+			}
+		}
+		return 0;
+	}
+	if ((j = json_object_get(ju, "event_after")) && json_is_integer(j)) {
+		u->kind = UNTIL_AFTER;
+		u->after_seq = (uint64_t)json_integer_value(j);
+		return 0;
+	}
+	snprintf(err, errcap,
+	         "until needs surface|next|signal|var|event_after");
+	return -1;
+}
+
+/* State predicates: true now, no event required. */
+static int until_state_met(const until_t *u) {
+	if (u->kind == UNTIL_SURFACE)
+		return facade_bind_surface_count(g_bind) > 0;
+	if (u->kind == UNTIL_VAR && u->name[0]) {
+		const acme_var_t *v = var_get(u->name);
+		if (!v) return 0;
+		if (!u->has_eq) return 1;
+		return strcmp(v->value, u->eq) == 0;
+	}
+	return 0;
+}
+
+/* Event predicates: does this event satisfy until?
+ * kind_out receives "signal"|"var"|"event"|"surface". */
+static int until_event_met(const until_t *u, const acme_event_t *e,
+                           const char **kind_out) {
+	if (!e) return 0;
+	switch (u->kind) {
+	case UNTIL_SIGNAL:
+		if (strcmp(e->type, "signal") == 0 && strcmp(e->name, u->name) == 0) {
+			*kind_out = "signal";
+			return 1;
+		}
+		return 0;
+	case UNTIL_VAR:
+		if (strcmp(e->type, "var") == 0 && strcmp(e->name, u->name) == 0) {
+			if (u->has_eq && strcmp(e->payload, u->eq) != 0) return 0;
+			*kind_out = "var";
+			return 1;
+		}
+		return 0;
+	case UNTIL_AFTER:
+		if (e->seq > u->after_seq) {
+			*kind_out = "event";
+			return 1;
+		}
+		return 0;
+	case UNTIL_NEXT:
+		*kind_out = "event";
+		return 1;
+	case UNTIL_SURFACE:
+		/* surface is state, but its ready event is a valid wake */
+		if (strcmp(e->name, "_surface_ready") == 0) {
+			*kind_out = "surface";
+			return 1;
+		}
+		return 0;
+	default:
+		return 0;
+	}
+}
+
+static void cmd_wait(json_t *obj) {
+	char err[128];
+	until_t u;
+	if (until_parse(json_object_get(obj, "until"), &u, err, sizeof(err)) != 0) {
+		reply_err("wait", err);
+		return;
+	}
+
+	/* ms = timeout_ms (legacy name). Defaults: predicate → 30s hard cap,
+	 * bare wait → 100ms pump (legacy). */
+	long timeout_ms = (u.kind == UNTIL_NONE) ? 100 : 30000;
+	json_t *jms = json_object_get(obj, "ms");
+	if (!jms) jms = json_object_get(obj, "timeout_ms");
+	if (json_is_integer(jms)) timeout_ms = (long)json_integer_value(jms);
+	if (timeout_ms < 0) timeout_ms = 0;
+	if (timeout_ms > 600000) timeout_ms = 600000;
+
+	long silence_ms = 0;
+	json_t *jsil = json_object_get(obj, "silence_ms");
+	if (json_is_integer(jsil)) silence_ms = (long)json_integer_value(jsil);
+	if (silence_ms < 0) silence_ms = 0;
+	if (silence_ms > 600000) silence_ms = 600000;
+
+	int tail_n = 0;
+	json_t *jtail = json_object_get(obj, "tail");
+	if (json_is_integer(jtail)) tail_n = (int)json_integer_value(jtail);
+	if (tail_n < 0) tail_n = 0;
+	if (tail_n > EV_MAX) tail_n = EV_MAX;
+
+	uint64_t entry_seq = g_ev_seq;
+	if (u.kind == UNTIL_NEXT || u.kind == UNTIL_NONE)
+		u.after_seq = entry_seq; /* NEXT = anything after entry */
+	if (u.kind == UNTIL_NEXT) u.kind = UNTIL_AFTER;
+
+	const char *match_kind = NULL;
+	const acme_event_t *match_ev = NULL;
+	const char *why = NULL;
+	long elapsed = 0;
+	time_t last_ev_wall = time(NULL);
+
+	/* Already-true state predicates return immediately (var eq set). */
+	if (until_state_met(&u)) {
+		why = "match";
+		match_kind = (u.kind == UNTIL_SURFACE) ? "surface" : "var";
+	}
+	/* event_after: N also matches events already in the ring (replay
+	 * from watermark). NEXT was rewritten to AFTER with entry_seq, so
+	 * it only sees events that arrive during the wait. */
+	if (!why && u.kind == UNTIL_AFTER) {
+		for (int i = 0; i < g_ev_count; i++) {
+			const acme_event_t *e = &g_ev[(g_ev_head + i) % EV_MAX];
+			if (e->seq > u.after_seq) {
+				match_ev = e;
+				match_kind = "event";
+				why = "match";
+				break;
+			}
+		}
+	}
+
+	while (!why && g_running) {
+		long slice = 50;
+		if (timeout_ms > 0 && elapsed + slice > timeout_ms)
+			slice = timeout_ms - elapsed;
+		if (silence_ms > 0) {
+			long quiet = (long)(time(NULL) - last_ev_wall) * 1000;
+			long to_sil = silence_ms - quiet;
+			if (to_sil < slice) slice = to_sil;
+		}
+		if (slice < 1) slice = 1;
+
+		uint64_t before = g_ev_seq;
 		int rc = facade_bind_poll(g_bind, (int)slice);
 		if (rc < 0) {
 			reply_err("wait", facade_bind_error_string(rc));
 			return;
 		}
-		last_rc = rc;
 		elapsed += slice;
-		/* Bound until_surface by original ms when ms>0; if ms==0, cap at 10s */
-		if (until_surface && ms == 0 && elapsed >= 10000)
-			break;
-		if (until_surface && ms > 0 && elapsed >= ms &&
-		    facade_bind_surface_count(g_bind) > 0)
-			break;
-		if (until_surface && ms > 0 && elapsed >= ms)
-			break;
+
+		if (g_ev_seq != before) {
+			last_ev_wall = time(NULL);
+			/* Scan the tail of the ring for a matching new event. */
+			for (int i = g_ev_count - 1; i >= 0; i--) {
+				const acme_event_t *e = &g_ev[(g_ev_head + i) % EV_MAX];
+				if (e->seq <= before) break;
+				if (until_event_met(&u, e, &match_kind)) {
+					match_ev = e;
+					why = "match";
+					break;
+				}
+			}
+			if (!why && until_state_met(&u)) {
+				why = "match";
+				match_kind = (u.kind == UNTIL_SURFACE) ? "surface" : "var";
+			}
+		}
+
+		if (!why && silence_ms > 0 &&
+		    (long)(time(NULL) - last_ev_wall) * 1000 >= silence_ms)
+			why = "silence";
+		if (!why && timeout_ms > 0 && elapsed >= timeout_ms)
+			why = "deadline";
+		if (!why && timeout_ms == 0 && u.kind == UNTIL_NONE)
+			why = "deadline"; /* bare wait, no clocks → single pump slice */
 	}
+	if (!why) why = "deadline"; /* stopped / not running */
 
 	json_t *o = json_object();
 	json_object_set_new(o, "ok", json_true());
 	json_object_set_new(o, "cmd", json_string("wait"));
-	json_object_set_new(o, "rc", json_integer(last_rc));
+	json_object_set_new(o, "why", json_string(why));
+	if (match_kind)
+		json_object_set_new(o, "match_kind", json_string(match_kind));
+	json_object_set_new(o, "seq", json_integer((json_int_t)g_ev_seq));
+	json_object_set_new(o, "ms", json_integer(elapsed));
 	json_object_set_new(o, "events", json_integer(g_ev_count));
 	json_object_set_new(o, "surfaces",
 	                    json_integer((json_int_t)facade_bind_surface_count(g_bind)));
+	if (match_ev)
+		json_object_set_new(o, "event", ev_json(match_ev));
+
+	if (tail_n > 0) {
+		json_t *arr = json_array();
+		int n = g_ev_count < tail_n ? g_ev_count : tail_n;
+		for (int i = g_ev_count - n; i < g_ev_count; i++)
+			json_array_append_new(arr, ev_json(&g_ev[(g_ev_head + i) % EV_MAX]));
+		json_object_set_new(o, "tail", arr);
+	}
+
 	char *s = json_dumps(o, JSON_COMPACT);
 	printf("%s\n", s ? s : "{\"ok\":false}");
 	free(s);

@@ -26,33 +26,56 @@ First line out: `{"ok":true,"cmd":"ready","registered":true|false}`.
 | `set` | `var`, `value` | optional `surface` (default: all surfaces) |
 | `get` | `var` | from acme’s cache (what *we* set + any `on_var`) |
 | `state` | — | surfaces, vars, bp_len, signal count, last_err |
-| `signals` | optional `clear` | drain ring `{t,type,name,surface,payload}` |
-| `wait` | optional `ms` (def 100) | pumps bind; **use this after load** |
-| `wait` + `until":"surface"` | — | blocks until face `OK_SURFACE` (or ms) |
+| `signals` | optional `clear` | drain ring `{t,seq,type,name,surface,payload}` |
+| `wait` | — | **blocking sink** — see below |
 | `screenshot` | — | optional `path`, `surface`, `all`, `timeout_ms` — returns `png_b64` (toolkit surface) |
 | `surfaces` | — | live surface ids |
 | `quit` | — | graceful; also on stdin EOF |
 
 Errors always: `{"ok":false,"cmd":"…","err":"…"}` — check `ok` every line.
 
+## Wait — the blocking sink (prefer this over polling)
+
+Block on one command instead of spinning on `signals`. Reply always has
+`why` ∈ `match` | `silence` | `deadline` (like suck’s exit codes) plus the
+matching `event` and optional `tail` context.
+
+```text
+wait {until:"surface", ms:8000}                     → why=match  (after load)
+wait {until:{signal:"go"}, timeout_ms:30000}        → why=match, event.name=go
+wait {until:{var:"title", eq:"done"}}               → why=match  (or already true)
+wait {until:{next:true}, silence_ms:30000}          → why=silence if the human goes quiet
+wait {until:{signal:"x"}, timeout_ms:2000, tail:5}  → tail = last 5 events
+wait {until:{event_after:42}}                       → replay from seq watermark
+```
+
+- `until` object: `{surface:true}` `{next:true}` `{signal:name}`
+  `{var:name[,eq:val]}` `{event_after:seq}`. String sugar: `"next"`,
+  `"surface"`, `"signal:go"`, `"var:title=done"`.
+- Two clocks: `silence_ms` = nothing at all arrived (human idle);
+  `timeout_ms` / `ms` = hard cap. Either may be 0=off. Defaults:
+  predicate → `timeout_ms:30000`, bare `wait` → `ms:100` pump.
+- `seq` is monotonic (survives `signals clear`). `event_after:N` matches
+  events still in the ring; `next` only matches events that arrive while
+  waiting.
+- A predicate already true (e.g. `var` eq set) returns `match` immediately
+  — no pump.
+
 ## Golden path (agent loop)
 
 ```text
 ready
 load {bp}                          → ok, signals:N
-wait {ms:8000, until:"surface"}    → surfaces ≥ 1
+wait {until:"surface", ms:8000}    → why=match, surfaces ≥ 1
 set  status "hello"                → ok
-… human clicks …
-signals {clear:true}               → type=signal, name=onclick id
+wait {until:{signal:"go"}, timeout_ms:60000, silence_ms:30000}
+                                   → why=match (human clicked) or silence (nudge)
 set  score "1"                     → update UI
 quit
 ```
 
 **Always `wait` after `load`/`reload` before `set`.** Face spawn is async;
 `set` with no surfaces fails.
-
-`wait` pumps for the **full** `ms` (or until surface). A single poll is not
-enough — early builds quit before `FACE_HELLO` and tore the session down.
 
 ## Blueprint rules (same as every Facade app)
 

@@ -20,8 +20,8 @@ One JSON object per stdin line; one reply object on stdout.
 | `set` | `var`, `value`, optional `surface` | `send_var_*` to one surface or all; cache value |
 | `get` | `var` | cached value |
 | `state` | — | surfaces, vars, bp bytes, last error |
-| `signals` | optional `clear` | drain event ring `{t,type,name,surface,payload}` |
-| `wait` | `ms` | pump bind poll |
+| `signals` | optional `clear` | drain event ring `{t,seq,type,name,surface,payload}`; `seq` is monotonic (survives clear) |
+| `wait` | `until`, `silence_ms`, `timeout_ms`/`ms`, `tail` | blocking sink: `why=match\|silence\|deadline` + matching `event` + `tail[]`. `until`: `{surface}` `{next}` `{signal}` `{var,eq}` `{event_after}` (string sugar ok) |
 | `screenshot` | optional `path`, `surface`, `all`, `timeout_ms` | face-toolkit capture → `png_b64` (+ file if `path`) |
 | `surfaces` | — | surface id list |
 | `quit` | — | disconnect, exit 0 |
