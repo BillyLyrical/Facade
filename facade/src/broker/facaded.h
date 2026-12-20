@@ -116,6 +116,12 @@ struct facade_surface {
 	 * of the holder auto-clears (wheel returns to the seat). */
 	int             wheel_handle;
 
+	/* Gated-mirror snapshot (A3): bind sends CMD_BIND_SNAPSHOT then n×FACE_VAR.
+	 * Those n go to snap_dest only; afterwards live FACE_VAR fans out to all
+	 * observers. snap_dest < 0 = not in a snapshot burst. */
+	int             snap_dest;
+	uint16_t        snap_left;
+
 	/* N2: raw NEW_SURFACE frame from peer, delivered on local FACE_HELLO */
 	uint8_t        *peer_tree;
 	uint32_t        peer_tree_len;

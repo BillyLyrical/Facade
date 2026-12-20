@@ -62,10 +62,10 @@ Pure face-socket control plane so ctl never links `libfacade-bind`.
 Session remains the auth boundary (`facaded.md`); surface remains the
 seat owner. Opcodes assigned in `wire.h`: **0x28–0x2A** (face range).
 
-**Not in this cut:** live app-direct var fan-out to observers (vars stay
-seat-only after handoff). Tree/lifecycle multi-viewer is implemented.
-**Attach integration tests** (take → set/signal → release) still open;
-`test/observe/` covers OBSERVE.
+**Var fan-out:** observers get live `VAR_SET`/`SIGNAL_SEND` via broker
+gated-mirror + late-join snapshot (`mux.md` A1–A6, `test/ctl` case11).
+Tree/lifecycle multi-viewer is implemented.
+**Attach integration tests** (take → set/signal → release) are in `test/ctl/`.
 
 ### Why FACE, not BIND
 
@@ -98,8 +98,8 @@ broker may snapshot `NEW_SURFACE`; subsequent tree emits, HIDE, CLOSE fan
 out to observers. `FACE_READY` from non-seat handles is ignored, and so are
 `FACE_CLOSE` / `CMD_REOPEN_RESULT` — only the seat may close or force-close
 a surface (`surface_handle_is_seat()` in `session.c`). Release
-detaches only (no REPLACE). App-direct var updates still go seat-only —
-live var fan-out is not in this cut.
+detaches only (no REPLACE). Live vars fan out to observers via broker
+gated-mirror (`mux.md` A1–A6).
 
 ### Messages (wire sketch)
 
@@ -314,7 +314,7 @@ Observe-only `tree` without take: `observe` then `tree`.
 - Co-drive (two writers)
 - Bind `--admin` or `STATE_SESSIONS` for ctl
 - QUIC / mTLS (same messages later)
-- Live var fan-out to observers (app↔face direct path)
+- ~~Live var fan-out to observers~~ — later shipped via gated-mirror (`mux.md` A1–A6)
 
 ### Coordination with V4 three-body (do not regress)
 
@@ -430,4 +430,5 @@ Also verified live: concurrent second `take` → `busy`; same-process double
 **Future (not v0.9):** keep the visible window as **observer** while ctl  
 holds a **write-only** wheel — same role split as multi-viewer / remote  
 agent drive (`network.md`, `todo/dexterity.md`).  
-OBSERVE multi-viewer is implemented (tree fan-out); var fan-out still open.
+OBSERVE multi-viewer + var fan-out + write-wheel are implemented
+(`mux.md` A1–A6 / B3 policy).

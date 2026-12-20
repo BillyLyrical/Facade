@@ -108,7 +108,58 @@ static int handle_reopen_request(facaded_t *m, int handle,
 	                                     payload, payload_len);
 }
 
-/* App → peer: FACE_VAR / FACE_SIGNAL on bind (remote face, face_conn NULL). */
+/* App → peer: FACE_VAR / FACE_SIGNAL on bind (remote face, face_conn NULL).
+ * Also the gated-mirror path (A1): when observers exist, bind copies vars
+ * here so we can fan-out to observer FACE sockets. Snapshot bursts
+ * (CMD_BIND_SNAPSHOT armed snap_left) go to one dest only (A3). */
+static void observer_deliver_data(facaded_t *m, facade_session_t *s,
+                                  uint8_t surface_id, uint8_t to_cmd,
+                                  const uint8_t *payload, uint16_t payload_len)
+{
+	facade_surface_t *surf = surface_find_by_session(s, surface_id);
+	if (!surf || surf->observer_count == 0) return;
+
+	msg_buf_t msg = msg_begin(to_cmd, (uint16_t)s->id, surface_id);
+	if (payload_len) {
+		uint8_t *tmp = realloc(msg.data, msg.len + payload_len);
+		if (tmp) {
+			memcpy(tmp + msg.len, payload, payload_len);
+			msg.data = tmp;
+			msg.len += payload_len;
+		}
+	}
+
+	if (surf->snap_left > 0 && surf->snap_dest >= 0) {
+		msg_send(m->face_srv, surf->snap_dest, &msg);
+		surf->snap_left--;
+		if (surf->snap_left == 0)
+			surf->snap_dest = -1;
+		return;
+	}
+	surface_observer_fanout(m, surf, &msg);
+	free(msg.data);
+}
+
+/* App → facaded: snapshot burst header. dest_handle is echoed back from
+ * CMD_BIND_OBSERVERS so the following n FACE_VAR go to that observer only. */
+static int handle_bind_snapshot(facaded_t *m, int handle,
+                                uint16_t session_id, uint8_t surface_id,
+                                const uint8_t *payload, uint16_t payload_len)
+{
+	(void)session_id;
+	facade_session_t *s = session_find_by_handle(m, handle);
+	if (!s || payload_len < 4) return -1;
+	facade_surface_t *surf = surface_find_by_session(s, surface_id);
+	if (!surf) return -1;
+	uint16_t dest = unpack_u16(payload);
+	uint16_t n = unpack_u16(payload + 2);
+	surf->snap_dest = (int)dest;
+	surf->snap_left = n;
+	log_debug("BIND_SNAPSHOT s%u/%u dest=%u n=%u",
+	          s->id, surface_id, dest, n);
+	return 0;
+}
+
 static int handle_bind_face_var(facaded_t *m, int handle,
                                 uint16_t session_id, uint8_t surface_id,
                                 const uint8_t *payload, uint16_t payload_len) {
@@ -117,6 +168,8 @@ static int handle_bind_face_var(facaded_t *m, int handle,
 		log_warn("BIND: FACE_VAR from unknown handle %d", handle);
 		return -1;
 	}
+	observer_deliver_data(m, s, surface_id, CMD_VAR_SET,
+	                      payload, payload_len);
 	return peer_forward_app_data(m, s, CMD_FACE_VAR, surface_id,
 	                             payload, payload_len);
 }
@@ -129,6 +182,8 @@ static int handle_bind_face_signal(facaded_t *m, int handle,
 		log_warn("BIND: FACE_SIGNAL from unknown handle %d", handle);
 		return -1;
 	}
+	observer_deliver_data(m, s, surface_id, CMD_SIGNAL_SEND,
+	                      payload, payload_len);
 	return peer_forward_app_data(m, s, CMD_FACE_SIGNAL, surface_id,
 	                             payload, payload_len);
 }
@@ -178,9 +233,11 @@ static cmd_handler_t bind_handlers[CMD_COUNT] = {
 	[CMD_REGISTER]      = handle_register,
 	[CMD_CLOSE]         = handle_close,
 	[CMD_REOPEN_REQUEST] = handle_reopen_request,
-	/* Remote face: app sends these on bind when face_conn is NULL */
+	/* Remote face: app sends these on bind when face_conn is NULL.
+	 * Gated-mirror: same cmds when observers are present (A1). */
 	[CMD_FACE_VAR]      = handle_bind_face_var,
 	[CMD_FACE_SIGNAL]   = handle_bind_face_signal,
+	[CMD_BIND_SNAPSHOT] = handle_bind_snapshot,
 };
 
 /* --- FACE command handlers --- */

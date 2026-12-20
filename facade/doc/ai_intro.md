@@ -103,7 +103,8 @@ without linking `libfacade-bind`. Full protocol: `facade/doc/facade_ctl.md`.
 - **OBSERVE** does not hello/ready. Broker may snapshot `NEW_SURFACE` on
   attach; subsequent tree emits and HIDE/CLOSE fan out to the observer.
   `facade_face_ready` is a no-op while observing. Release detaches only.
-  App-direct vars stay seat-only (no live var fan-out to observers yet).
+  Observers receive live vars via broker gated-mirror + late-join snapshot
+  (`mux.md` A1–A6).
 - **`FACE_SESSIONS`** lists sessions + per-surface seat info; works without
   being seat. facade-ctl: `sessions`, `take`, `observe`, `release`, `tree`.
 - **One seat per surface.** Observers are a parallel list (max 8). Second

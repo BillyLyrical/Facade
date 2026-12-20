@@ -61,6 +61,9 @@ typedef struct {
 	ipc_client_t *face_conn;
 	var_cache_entry_t var_cache[BIND_VAR_CACHE];
 	int var_cache_count;
+	/* Gated-mirror (A1): 1 = broker has observers on this surface, so
+	 * live vars/signals are also copied to the bind socket. */
+	uint8_t observer_mirror;
 } bind_surface_t;
 
 /* In-flight inbound message — set just before sm_run() so SM handlers
@@ -159,6 +162,12 @@ void     bind_var_cache_update(bind_surface_t *s, const char *name,
                                uint8_t type, const void *val);
 void     bind_var_cache_free(bind_surface_t *s);
 void     bind_var_cache_replay(bind_surface_t *s);
+/* Gated-mirror late-join (A3): push cache to broker for one observer. */
+void     bind_var_cache_snapshot(facade_bind_t *b, bind_surface_t *s,
+                                 uint16_t dest_handle);
+/* Copy one incoming face-originated var/signal to the broker for observers. */
+void     bind_mirror_raw(facade_bind_t *b, bind_surface_t *s,
+                         uint8_t cmd, const uint8_t *payload, uint16_t len);
 
 /* --- Surface helpers (bind.c) --- */
 bind_surface_t *bind_surface_find(facade_bind_t *b, uint16_t surface_id);

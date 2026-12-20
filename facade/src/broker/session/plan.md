@@ -134,6 +134,16 @@ Commands handled by this module:
   the holder auto-clears `wheel_handle` (`wheel_drop_handle`); `FACE_RELEASE`
   of the observe implicitly drops a held wheel first. Semantics pinned in
   `facade/doc/mux.md`.
+- **Gated-mirror observer vars (mux.md A1–A6)** — observers get live vars
+  without a second App `face_conn`:
+  - `surface_observer_add` / `remove` send `CMD_BIND_OBSERVERS` to the app
+    (`[u8 count][u8 replay][u16 dest]`) so bind opens/closes its mirror gate.
+    First/each new observer has `replay=1` (late-join snapshot).
+  - `handle_bind_snapshot` (`CMD_BIND_SNAPSHOT`) arms `snap_dest`/`snap_left`;
+    the next `n` `CMD_FACE_VAR` from bind go to **that** observer only (A3 —
+    bind is the sole var cache). Afterwards live `FACE_VAR`/`FACE_SIGNAL` fan
+    out to all observers as `CMD_VAR_SET`/`CMD_SIGNAL_SEND` (`observer_deliver_data`).
+  - Seat's direct App↔face UDS is untouched (zero-blink display path).
 
 ### Attach surface fields (facaded.h)
 
@@ -146,6 +156,8 @@ Commands handled by this module:
 | `observer_handles[]` | Multi-viewer OBSERVE handles (max 8); fan-out only |
 | `observer_count` | Live observer slots in `observer_handles` |
 | `wheel_handle` | Split-seat delegated writer (FACE handle); -1 = seat holds it |
+| `snap_dest` | Snapshot burst dest handle; -1 = not in a burst |
+| `snap_left` | FACE_VAR remaining in the current snapshot burst |
 
 Rules: arm only via `sm_run(REPLACE)`; disconnect ≠ release; crash
 respawns current `face_type` (post-hello only — pre-hello cancel restores

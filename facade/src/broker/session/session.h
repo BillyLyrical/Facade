@@ -58,6 +58,8 @@ void surface_observer_notify(facaded_t *m, facade_surface_t *surf,
                              uint8_t cmd, uint8_t reason);
 /* Drop handle from observer lists of every surface in m. */
 void surface_observers_drop_handle(facaded_t *m, int handle);
+/* Surface teardown: drop all observers and stop bind's gated mirror. */
+void surface_observers_clear(facade_surface_t *surf);
 
 /* BIND protocol handlers (session.c) */
 int facaded_handle_hello(facaded_t *m, int handle,

@@ -12,6 +12,7 @@ Cases (facade/doc/facade_ctl.md & PLAN.md Phase 4):
   8. WHEEL take -> set reaches app (broker forwards FACE_VAR) -> busy -> release
   9. WHEEL holder disconnects without release -> wheel auto-returns to seat
  10. Multi-surface observe on one conn: release A leaves B attached (no clobber)
+ 11. Observer var fan-out: snapshot on observe + live VAR_SET (gated-mirror)
 
 Layout: test/ctl/tmp/ (isolated FACADE_HOME) and test/ctl/log/ (AGENTS.md).
 """
@@ -944,6 +945,82 @@ def case10_multi_surface_attach_state(env: dict) -> None:
         wait_for_session(env, lambda d: d.get("count") == 0, timeout=5.0)
 
 
+def ctl_wait_var(ctl: "JsonLineProc", name: str, value: str, timeout: float = 3.0) -> bool:
+    """Poll ctl `vars` until name==value (snapshot + live are async)."""
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        got = (ctl.cmd({"cmd": "vars"}).get("vars") or {}).get(name)
+        if got == value:
+            return True
+        time.sleep(0.05)
+    return False
+
+
+def case11_observer_var_fanout(env: dict) -> None:
+    print("--- Case 11: observer var snapshot + live fan-out (gated-mirror) ---", flush=True)
+    write_mock_env(user_close_ms=0)
+    acme = start_acme(env, "ctlcase11", "case11")
+    ctl1 = None
+    ctl2 = None
+    try:
+        sinfo = wait_for_session(
+            env,
+            lambda d: d.get("count") == 1
+            and d["sessions"][0]["surfaces"][0]["state"] == "RUNNING",
+        )
+        if not check(sinfo.get("count") == 1, "case11: session RUNNING"):
+            return
+        sid = sinfo["sessions"][0]["id"]
+
+        # Seed bind's var_cache before anyone observes.
+        check(acme.cmd({"cmd": "set", "var": "title", "value": "snap-before"}).get("ok") is True,
+              "case11: acme seeded title=snap-before")
+
+        ctl1 = JsonLineProc([str(CTL), "--facaded-socket", f"unix://{TMP / 'face.sock'}"], env, LOG / "ctl_case11_1.err")
+        check(ctl1.cmd({"cmd": "observe", "session": sid}).get("ok") is True,
+              "case11: ctl1 observe ok")
+        check(ctl_wait_var(ctl1, "title", "snap-before"),
+              "case11: ctl1 got late-join snapshot (title=snap-before)")
+
+        # Live: App → bind mirror → broker fan-out → observer (no wheel).
+        check(acme.cmd({"cmd": "set", "var": "title", "value": "live-after"}).get("ok") is True,
+              "case11: acme set title=live-after")
+        check(ctl_wait_var(ctl1, "title", "live-after"),
+              "case11: ctl1 got live VAR_SET (title=live-after)")
+
+        # Second observer late-joins and must see current state.
+        ctl2 = JsonLineProc([str(CTL), "--facaded-socket", f"unix://{TMP / 'face.sock'}"], env, LOG / "ctl_case11_2.err")
+        check(ctl2.cmd({"cmd": "observe", "session": sid}).get("ok") is True,
+              "case11: ctl2 observe ok")
+        check(ctl_wait_var(ctl2, "title", "live-after"),
+              "case11: ctl2 snapshot has current state (title=live-after)")
+
+        check(acme.cmd({"cmd": "set", "var": "title", "value": "after-two"}).get("ok") is True,
+              "case11: acme set title=after-two")
+        check(ctl_wait_var(ctl1, "title", "after-two") and ctl_wait_var(ctl2, "title", "after-two"),
+              "case11: both observers got live update")
+
+        # Release ctl1: its only target → conn tears down (stops receiving).
+        # Gate stays open for ctl2 because an observer remains.
+        check(ctl1.cmd({"cmd": "release"}).get("ok") is True,
+              "case11: ctl1 release ok")
+        st1 = ctl1.cmd({"cmd": "state"})
+        check(st1.get("connected") in (False, 0, None)
+              and not st1.get("targets"),
+              f"case11: ctl1 torn down after last release ({st1})")
+        check(acme.cmd({"cmd": "set", "var": "title", "value": "only-b"}).get("ok") is True,
+              "case11: acme set title=only-b after ctl1 left")
+        check(ctl_wait_var(ctl2, "title", "only-b"),
+              "case11: ctl2 still receives after ctl1 released")
+    finally:
+        if ctl2:
+            ctl2.close(quit_cmd=True)
+        if ctl1:
+            ctl1.close(quit_cmd=True)
+        acme.close(quit_cmd=True)
+        wait_for_session(env, lambda d: d.get("count") == 0, timeout=5.0)
+
+
 def main() -> int:
     for p in (FACADED, CTL, ACME, MOCK_FACE, MID_TAKE, OBSERVE_CLOSE):
         if not p.exists():
@@ -977,6 +1054,7 @@ def main() -> int:
         case8_wheel_delegate_forward_and_exclusivity(env)
         case9_wheel_auto_return_on_disconnect(env)
         case10_multi_surface_attach_state(env)
+        case11_observer_var_fanout(env)
     finally:
         if facaded.poll() is None:
             facaded.terminate()

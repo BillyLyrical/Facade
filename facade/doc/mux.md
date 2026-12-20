@@ -36,17 +36,20 @@ concerns: **presentation** (receiving `NEW_SURFACE` and `VAR_SET`),
 | **`REPLACE`** | Cutover SM (`RUNNING → REPLACING → RUNNING`), **not** an attach mode. Shared by hot-reload, admin `CMD_SWITCH_FACE`, crash recovery, `TAKE`, and `RELEASE`. | `src/broker/lifecycle/surface_sm.c:315,331-338`, `src/broker/lifecycle/replace.c:43-165` |
 | **`TAKE`** (`1`) | Exclusive seat steal: saves `prev_face_type` once, arms `REPLACE` with `external_pending=1` (no spawn, hides old face), waits up to 10s for caller `FACE_HELLO`, hands app's direct channel (`OK_SURFACE`) to caller. | `src/broker/session/face_handlers.c:511-557`, `src/broker/lifecycle/replace.c:63-68` |
 | **`GIVEN`** (`2`) | Intended for a pre-armed / already `WAITING_FACE` surface (hello only). | `src/broker/session/face_handlers.c:492-509` |
-| **`OBSERVE`** (`3`) | Read-only multi-viewer list (`observer_handles[8]`). Snapshots `NEW_SURFACE` and fans out `NEW_SURFACE`, `CMD_CONFIG`, `CMD_HIDE_SURFACE`, `CMD_CLOSE`/`CMD_CLOSE_ACK`. Never touches `external_handle` or `REPLACE`. | `src/broker/session/face_handlers.c:426-468,587-599`, `src/broker/session/session.c:110-172`, `src/broker/session/surface.c:193,200-212,268` |
+| **`OBSERVE`** (`3`) | Read-only multi-viewer list (`observer_handles[8]`). Snapshots `NEW_SURFACE` and fans out `NEW_SURFACE`, `CMD_CONFIG`, `CMD_HIDE_SURFACE`, `CMD_CLOSE`/`CMD_CLOSE_ACK`, plus `CMD_VAR_SET`/`CMD_SIGNAL_SEND` (gated-mirror). Never touches `external_handle` or `REPLACE`. | `src/broker/session/face_handlers.c:426-468,587-599`, `src/broker/session/session.c:110-172`, `src/broker/session/surface.c:193,200-212,268` |
 
 ### Why split-seat is blocked today
 
 1. **Fused seat (`TAKE` hides the window):** Only one peer can receive
    `OK_SURFACE` and drive the App, so handing control to `facade-ctl` or an
    agent hides the human's visible GUI face.
+   *Mitigated by wheel-first:* the human keeps the visible seat; the agent
+   observes + `WHEEL_TAKE`.
 2. **Direct local data plane bypasses `facaded`:** After `OK_SURFACE`, local
    App ↔ Face `VAR_SET` / `SIGNAL_SEND` / `FACE_VAR` / `FACE_SIGNAL` travel over
-   a private UDS. `OBSERVE` viewers receive the blueprint tree and lifecycle
-   events, but no live variable values and no initial runtime var state.
+   a private UDS. Observers no longer go blind — gated-mirror + snapshot
+   deliver live vars on the FACE socket (A1–A6, case11) — but the seat display
+   path is still direct by design.
    (By contrast, remote `peer_role == 1/2` already routes `VAR_SET` /
    `FACE_VAR` through `facaded`.)
 
@@ -436,10 +439,10 @@ split-seat: ship **A1–A7**. Leave **B1/B2** as local trust with the A7 plug
 points in place. Do not block the demo on committee, and do not let the demo
 text claim B3–B9 are community-settled.
 
-**What we will implement next (architecture only).** Observer var fan-out per
-A1–A6: bind notifies / replays for late join; broker forwards `VAR_SET` /
-`SIGNAL_SEND` to observer handles; no observer write path; no broker var
-cache.
+**Implemented (this cut).** A1–A6 observer var fan-out: gated-mirror (broker
+tells bind when observers go 0↔N), late-join snapshot via `CMD_BIND_SNAPSHOT` +
+n×`FACE_VAR` to one dest only, live `VAR_SET`/`SIGNAL_SEND` fan-out. Regression:
+`test/ctl` case11. A7 plug points remain policy (B1/B2).
 
 ---
 
@@ -483,6 +486,7 @@ working technical answer, not that the community has ratified it.
    the multi-surface attach-state scalars are **fixed** (see "Concrete gaps"
    above). Still open: `FACE_ATTACH` peer-cred/auth (**B1**, A7 plug point).
 
-6. **Observer var fan-out:** **A1–A6, next implementation step.** Not a policy
-   question — observers are blind without state, and the wheel holder is
-   useless if blind. Read-only is structural (A2). Who may observe is B1.
+6. **Observer var fan-out:** **A1–A6 shipped.** Gated-mirror +
+   `CMD_BIND_OBSERVERS` / `CMD_BIND_SNAPSHOT`; late-join snapshot to one dest;
+   live `VAR_SET`/`SIGNAL_SEND` fan-out. Regression: `test/ctl` case11.
+   Read-only is structural (A2). Who may observe is still **B1** (A7 plug).

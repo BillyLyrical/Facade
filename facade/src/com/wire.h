@@ -187,6 +187,13 @@
 #define CMD_STATE_SESSIONS     0x6A
 #define CMD_STATE_VARS         0x6B
 
+/* Gated-mirror observer var fan-out (mux.md A1–A6).
+ * Broker→bind: who is watching a surface; bind starts/stops mirroring.
+ * Bind→broker: snapshot burst header; the next n CMD_FACE_VAR on this
+ * bind socket are late-join state for ONE observer (not a live fan-out). */
+#define CMD_BIND_OBSERVERS     0x6C   /* facaded→app: [u8 count][u8 replay][u16 dest_handle] */
+#define CMD_BIND_SNAPSHOT      0x6D   /* app→facaded: [u16 dest_handle][u16 n] + n×FACE_VAR */
+
 /* Blueprint: blueprint text delivery */
 #define CMD_SEND_BLUEPRINT     0x70
 #define CMD_USE_BLUEPRINT      0x71

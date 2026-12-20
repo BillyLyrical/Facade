@@ -188,6 +188,24 @@ int bind_recv_one(facade_bind_t *b, ipc_client_t *src) {
 			dispatch_var(b, wire_surface, payload, payload_len);
 			break;
 
+		case CMD_BIND_OBSERVERS: {
+			/* Gated-mirror (A1): broker reports who is watching this
+			 * surface. count>0 opens the gate; replay=1 asks for a
+			 * var_cache snapshot to dest (A3). */
+			if (payload_len < 4) break;
+			uint8_t count = payload[0];
+			uint8_t replay = payload[1];
+			uint16_t dest = bind_unpack_u16(payload + 2);
+			bind_surface_t *s = bind_surface_find(b, (uint16_t)wire_surface);
+			if (!s) break;
+			s->observer_mirror = (count > 0);
+			log_info("bind: OBSERVERS surface=%u count=%u mirror=%u replay=%u dest=%u",
+			         wire_surface, count, s->observer_mirror, replay, dest);
+			if (replay)
+				bind_var_cache_snapshot(b, s, dest);
+			break;
+		}
+
 		case CMD_LAST_SURFACE:
 			/* Deprecated wire alias: older facaded. Same event as SURFACE_CLOSED. */
 			/* fallthrough */
@@ -218,9 +236,14 @@ int bind_recv_one(facade_bind_t *b, ipc_client_t *src) {
 		switch (cmd) {
 		case CMD_FACE_SIGNAL:
 			dispatch_signal(b, wire_surface, payload, payload_len);
+			/* Live mirror to observers (A1); gated on observer_mirror. */
+			bind_mirror_raw(b, bind_surface_find(b, (uint16_t)wire_surface),
+			                cmd, payload, payload_len);
 			break;
 		case CMD_FACE_VAR:
 			dispatch_var(b, wire_surface, payload, payload_len);
+			bind_mirror_raw(b, bind_surface_find(b, (uint16_t)wire_surface),
+			                cmd, payload, payload_len);
 			break;
 		case CMD_CAPTURE_IMAGE: {
 			if (payload_len < 4) break;

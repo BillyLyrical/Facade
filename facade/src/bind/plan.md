@@ -52,6 +52,21 @@ surface_id is uint8_t on wire and internally.
 
 Apps keep policy (exit on last close, push vars on ready). Do not mirror the surface list or keep a dead-sid list.
 
+## Gated-mirror observer vars (mux.md A1–A6)
+
+Observers watch via the broker FACE socket, not a second `face_conn`. Bind is
+the sole `var_cache` (A3) and mirrors only when the broker says someone is
+watching (A1 — gate, not always-on):
+
+| Event | Effect |
+|-------|--------|
+| `CMD_BIND_OBSERVERS` (`count`, `replay`, `dest`) | `observer_mirror = (count > 0)`; `replay=1` → `bind_var_cache_snapshot` to `dest` |
+| `bind_var_cache_snapshot` | `CMD_BIND_SNAPSHOT [dest][n]` then n×`CMD_FACE_VAR`, under `send_lock` so live sends cannot interleave (broker `snap_left` is exact) |
+| `facade_bind_send_var_to` / `_signal_to` | also copy to the bind socket when `observer_mirror` |
+| face-originated `FACE_VAR` / `FACE_SIGNAL` | `bind_mirror_raw` copy when `observer_mirror` |
+
+Seat display path is unchanged: `face_conn` still gets every var directly.
+
 ## Thread Safety
 
 Normative: [`../../doc/concurrency.md`](../../doc/concurrency.md) (C1–C3).

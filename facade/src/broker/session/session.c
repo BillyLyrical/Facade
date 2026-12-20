@@ -32,6 +32,8 @@ facade_surface_t *surface_alloc(facade_session_t *s) {
 			surf->face_handle = -1;
 			surf->external_handle = -1;
 			surf->wheel_handle = -1;
+			surf->snap_dest = -1;
+			surf->snap_left = 0;
 			surf->id = 0; /* caller assigns */
 			surf->window_index = UINT32_MAX; /* whole tree until REGISTER splits */
 			sm_init_at(&surf->sm, &surface_sm_table[0][0], 8, SURFACE_EV_COUNT, surf, SURFACE_INIT);
@@ -55,6 +57,8 @@ facade_surface_t *surface_alloc(facade_session_t *s) {
 	surf->face_handle = -1;
 	surf->external_handle = -1;
 	surf->wheel_handle = -1;
+	surf->snap_dest = -1;
+	surf->snap_left = 0;
 	surf->window_index = UINT32_MAX; /* whole tree until REGISTER splits */
 	sm_init_at(&surf->sm, &surface_sm_table[0][0], 8, SURFACE_EV_COUNT, surf, SURFACE_INIT);
 	sm_set_names(&surf->sm, surface_state_names, surface_event_names);
@@ -103,6 +107,7 @@ void surface_free(facade_surface_t *surf) {
 	surf->face_idx = UINT32_MAX;
 	surf->face_handle = -1;
 	surf->external_handle = -1;
+	surf->snap_dest = -1;
 	surf->observer_count = 0;
 }
 
@@ -118,12 +123,31 @@ int surface_handle_is_seat(const facade_surface_t *surf, int handle)
 /* --- Multi-viewer OBSERVE (mode 3) ---
  * Read-only second seats: fan-out only, never external_handle / REPLACE. */
 
+/* Gated-mirror (A1): tell bind who is watching so it can start/stop
+ * copying vars to us. replay=1 asks for a var_cache snapshot delivered
+ * only to dest_handle (A3 — bind is the sole cache). */
+static void surface_observer_bind_notify(facade_surface_t *surf,
+                                         int dest_handle, int replay)
+{
+	if (!surf || !surf->session || !surf->session->m) return;
+	facaded_t *m = surf->session->m;
+	if (surf->session->app_handle < 0 || !m->bind_srv) return;
+	msg_buf_t msg = msg_begin(CMD_BIND_OBSERVERS,
+	                          (uint16_t)surf->session->id,
+	                          (uint8_t)surf->id);
+	msg_append_u8(&msg, surf->observer_count);
+	msg_append_u8(&msg, (uint8_t)(replay ? 1 : 0));
+	msg_append_u16(&msg, (uint16_t)dest_handle);
+	msg_send(m->bind_srv, surf->session->app_handle, &msg);
+}
+
 int surface_observer_add(facade_surface_t *surf, int handle) {
 	if (!surf || handle < 0) return -1;
 	for (uint8_t i = 0; i < surf->observer_count; i++)
 		if (surf->observer_handles[i] == handle) return 0; /* idempotent */
 	if (surf->observer_count >= FACADE_SURFACE_MAX_OBSERVERS) return -1;
 	surf->observer_handles[surf->observer_count++] = handle;
+	surface_observer_bind_notify(surf, handle, 1);
 	return 0;
 }
 
@@ -133,6 +157,13 @@ int surface_observer_remove(facade_surface_t *surf, int handle) {
 		if (surf->observer_handles[i] != handle) continue;
 		surf->observer_handles[i] =
 		    surf->observer_handles[--surf->observer_count];
+		/* Mid-snapshot disconnect: abandon the burst so later live
+		 * FACE_VAR is not swallowed as snapshot items. */
+		if (surf->snap_dest == handle) {
+			surf->snap_dest = -1;
+			surf->snap_left = 0;
+		}
+		surface_observer_bind_notify(surf, handle, 0);
 		return 1;
 	}
 	return 0;
@@ -180,6 +211,16 @@ void surface_observers_drop_handle(facaded_t *m, int handle) {
 		for (uint32_t j = 0; j < s->surface_count; j++)
 			surface_observer_remove(&s->surfaces[j], handle);
 	}
+}
+
+/* Surface going away: stop bind's mirror (count 0). Callers already
+ * fan-out CLOSE/CLOSE_ACK to the observers themselves. */
+void surface_observers_clear(facade_surface_t *surf) {
+	if (!surf || surf->observer_count == 0) return;
+	surf->observer_count = 0;
+	surf->snap_dest = -1;
+	surf->snap_left = 0;
+	surface_observer_bind_notify(surf, 0, 0);
 }
 
 /* --- Session management --- */

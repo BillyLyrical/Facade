@@ -241,6 +241,72 @@ void bind_var_cache_replay(bind_surface_t *s) {
 	}
 }
 
+/* Gated-mirror late-join (A3). Framing: CMD_BIND_SNAPSHOT [dest][n] then
+ * n × CMD_FACE_VAR. Tricky: broker snap_left accounting is exact — a
+ * mid-burst skip desyncs it and later live vars get eaten as snapshot.
+ * So pack first, then send the whole burst under send_lock so live
+ * mirrors cannot interleave. */
+void bind_var_cache_snapshot(facade_bind_t *b, bind_surface_t *s,
+                             uint16_t dest_handle) {
+	if (!b || !s || !b->conn) return;
+
+	/* Pack first so n is the number we actually send. */
+	uint8_t *msgs[BIND_VAR_CACHE];
+	uint32_t lens[BIND_VAR_CACHE];
+	int n = 0;
+	for (int i = 0; i < s->var_cache_count && n < BIND_VAR_CACHE; i++) {
+		var_cache_entry_t *e = &s->var_cache[i];
+		uint32_t extra_len = 0;
+		uint8_t *extra = NULL;
+		if (bind_append_str(&extra, &extra_len, e->name) < 0) { free(extra); continue; }
+		if (bind_append_u8(&extra, &extra_len, e->type) < 0) { free(extra); continue; }
+		if (e->val && e->type != 0) {
+			if (bind_append_value(&extra, &extra_len, e->type, e->val) < 0) { free(extra); continue; }
+		}
+		uint8_t *msg = bind_build_msg(CMD_FACE_VAR, s->session_id,
+		                             (uint8_t)s->surface_id, extra, extra_len, &lens[n]);
+		free(extra);
+		if (!msg) continue;
+		msgs[n++] = msg;
+	}
+
+	uint8_t hdr_ex[4];
+	bind_pack_u16(hdr_ex, dest_handle);
+	bind_pack_u16(hdr_ex + 2, (uint16_t)n);
+	uint32_t hdr_len = 0;
+	uint8_t *hdr = bind_build_msg(CMD_BIND_SNAPSHOT, s->session_id,
+	                              (uint8_t)s->surface_id, hdr_ex, 4, &hdr_len);
+	if (!hdr) {
+		for (int i = 0; i < n; i++) free(msgs[i]);
+		return;
+	}
+
+	log_info("bind: snapshot %d vars surface=%u dest=%u", n, s->surface_id, dest_handle);
+	pthread_mutex_lock(&b->send_lock);
+	ipc_client_send(b->conn, hdr, hdr_len);
+	for (int i = 0; i < n; i++) {
+		ipc_client_send(b->conn, msgs[i], lens[i]);
+		free(msgs[i]);
+	}
+	pthread_mutex_unlock(&b->send_lock);
+	free(hdr);
+}
+
+/* Face-originated var/signal seen on the App channel: copy to the broker
+ * so observers get live updates (A1). No-op unless the gate is open. */
+void bind_mirror_raw(facade_bind_t *b, bind_surface_t *s,
+                     uint8_t cmd, const uint8_t *payload, uint16_t len) {
+	if (!b || !s || !b->conn || !s->observer_mirror) return;
+	uint32_t msg_len = 0;
+	uint8_t *msg = bind_build_msg(cmd, s->session_id, (uint8_t)s->surface_id,
+	                             payload, len, &msg_len);
+	if (!msg) return;
+	pthread_mutex_lock(&b->send_lock);
+	ipc_client_send(b->conn, msg, msg_len);
+	pthread_mutex_unlock(&b->send_lock);
+	free(msg);
+}
+
 /* --- Connection --- */
 
 facade_bind_t *facade_bind_connect(const char *facaded_uri) {
@@ -577,17 +643,23 @@ int bind_send_to_surface(facade_bind_t *b, uint16_t surface_id,
 	free(extra);
 	if (!msg) return FACADE_BIND_ERR_NOMEM;
 
-	/* N2 remote face: face_conn NULL → send on bind socket (facaded → peer). */
-	ipc_client_t *dest = s->face_conn ? s->face_conn : b->conn;
-	if (!dest) {
-		free(msg);
-		return FACADE_BIND_ERR_CONN;
-	}
-
+	/* N2 remote face: face_conn NULL → send on bind socket (facaded → peer).
+	 * Gated-mirror (A1): with observers present, also copy to the broker so
+	 * it can fan-out to observer FACE sockets. Seat path stays direct. */
 	if (b) pthread_mutex_lock(&b->send_lock);
-	int rc = ipc_client_send(dest, msg, msg_len);
+	int rc = 0;
+	int sent = 0;
+	if (s->face_conn) {
+		rc = ipc_client_send(s->face_conn, msg, msg_len);
+		sent = 1;
+	}
+	if (rc == 0 && b && b->conn && (!s->face_conn || s->observer_mirror)) {
+		rc = ipc_client_send(b->conn, msg, msg_len);
+		sent = 1;
+	}
 	if (b) pthread_mutex_unlock(&b->send_lock);
 	free(msg);
+	if (!sent) return FACADE_BIND_ERR_CONN;
 	return rc == 0 ? 0 : FACADE_BIND_ERR_SEND;
 }
 

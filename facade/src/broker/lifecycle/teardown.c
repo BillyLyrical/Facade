@@ -132,6 +132,7 @@ void lifecycle_effects_die(facade_surface_t *surf, teardown_cause_t cause)
 	else
 		surface_observer_notify(m, surf, CMD_CLOSE,
 		                        teardown_reason(cause));
+	surface_observers_clear(surf);
 
 	/* CLOSING/REOPEN_PROMPT mean the face is waiting for ack or prompt
 	 * outcome. Timeout only fires from those. Anything else is forced. */
