@@ -102,3 +102,57 @@ decision. Listed here so the ideas aren't lost, not as a build order.
 - [ ] VSOCK (`vsock://`) — VM ↔ host, no network stack
 
 See `../doc/network.md` for the full decision framework.
+
+## Possibility worth exploring — secure remote HMI layer (SCADA-shaped)
+
+*Captured 2026-12-20 from a committee discussion. Not a commitment and not
+a build order — a shape that keeps coming back. Do not treat as a SCADA
+product claim.*
+
+**Question.** Could Facade be the *only* link across an air-gap-ish
+boundary, so outside operators get control & monitoring access without a
+VPN/RDP foothold into the OT network?
+
+**Assumptions we used to answer it.**
+- The committee designs and ships a real security & auth system
+  (per-operator, per-surface, per-signal; capability tokens; peer
+  identity beyond PSK).
+- Internal industrial monitoring stays inside its private network.
+- The main danger is the remote-access path itself: operators outside
+  needing access, and therefore letting bad guys in.
+
+**Why the shape fits.**
+- One narrow HMI wire crosses the boundary (broker↔broker peer:
+  `quic://` + PSK, or QUIC inside `ssh -L`), not a general-purpose shell.
+  `[peers] share` is the allowlist of what appears outside.
+- Outbound-only dial from the OT side — the industrial net never accepts
+  inbound connections.
+- Faces run *outside* as dumb renderers; apps/logic stay inside. A
+  compromised operator laptop gets "these screens, these inputs", not a
+  foothold on the HMI station.
+- Named surfaces (`title`, FACE_SESSIONS) make "which picture was this
+  operator on" auditable.
+
+**Non-negotiable.** Treat the face as hostile input. Wire arrival is not
+permission — every inbound signal / var write is validated and authorized
+*inside* the app. Authz is the control gate; presentation is not.
+
+**What it is not.** Not a SCADA replacement: no scan engine, tag database,
+alarm/shelve/ack, historian, hot-standby, deterministic update rates, or
+safety interlocks. Those stay inside the private net behind a
+BIND-speaking gateway app that maps selected points to vars/signals at UI
+rates.
+
+**Tradeoff.** UI-rate data and a single chokepoint — excellent for remote
+control & monitoring access, not for telemetry at scan rates, not a
+substitute for fail-safe logic. Fail-safe on peer-loss lives inside the
+apps, never in the face.
+
+**If we ever pick this up, the real work is:**
+- Fill `face_action_allowed` (B1/B2) — one committee-owned policy, not
+  scattered checks. See the A/B taxonomy notes.
+- Capability tokens across the peer (see `capabilities.md`).
+- Peer identity beyond PSK — this is the "great auth" piece.
+- A reference gateway app: SCADA points → Facade vars/signals, with
+  inbound command validation and audit.
+- A written fail-safe contract for peer-loss.
