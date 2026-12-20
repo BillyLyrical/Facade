@@ -1,6 +1,8 @@
 # Multiplexing Multi-User / Split-Seat Traffic — Broker vs. App vs. Face
 
-> Status: **Design analysis (exploration) — not yet implemented**
+> Status: **Partially implemented** — attach API + write-wheel shipped; observer
+> var fan-out is the next architecture piece. See "Architecture vs policy"
+> before treating any "settled" line below as a community decision.
 > Date: 2026-08 (architectural discussion)
 > Builds on: `vision.md`, `wire.md`, `facaded.md`, `facade_ctl.md`, `network.md`, `todo/next.md`
 
@@ -273,7 +275,7 @@ three distinct architectural boundaries:
    Best when participants cross an OS-user or network trust boundary, or when
    Broker itself must inspect/throttle/audit live var traffic.
 
-### Settled principle: direct handoff default, broker-proxying as opt-in policy
+### Direct handoff default, broker-proxying as opt-in *(A1 demo topology; B5 general policy)*
 
 Data-path routing between App and Face is a **policy choice, not an
 architectural requirement** to proxy through `facaded`:
@@ -300,11 +302,13 @@ Wherever multiplexing lives, the role/authority model should separate
   rejection of `CLOSE` / `REOPEN_RESULT`).
 - **Writer / Control (split-seat):**
   - *Co-pilot (concurrent drive):* **non-goal** — no design, no wire bytes.
-  - *Exclusive write-wheel + live GUI viewer:* **settled** — see below.
+    *(Policy B3, not architecture. See "Architecture vs policy".)*
+  - *Exclusive write-wheel + live GUI viewer:* plumbing **shipped** (A4);
+    exclusivity is **policy B3**.
 - **Seat steal (`TAKE`):** retained only when actually replacing the renderer
-  or running headless.
+   or running headless.
 
-#### Settled: exclusive write-wheel + live GUI viewer
+#### Exclusive write-wheel + live GUI viewer *(A4 plumbing; B3 exclusivity policy)*
 
 Co-pilot (concurrent human + agent writes with authoritative ordering) is a
 **non-goal**. Split-seat is: the agent/helper holds the write wheel while the
@@ -375,19 +379,83 @@ wheel mechanics.
 
 ---
 
+## Architecture vs policy — what must be right vs what needs committee
+
+This document mixes two kinds of claims. Collapsing them is how a local
+technical preference becomes an accidental social contract.
+
+**A. Critical architecture (demo gate).** Technical invariants of the
+plumbing. If these are wrong, the demo is wrong or the core is unmaintainable.
+We decide these by argument and implement them now. They must leave clean
+plug-points for policy, not hard-code it.
+
+**B. Important policy (committee / community negotiation).** Product, trust,
+and multi-user rules. A single engineer's local view is not sufficient title.
+Do **not** mark these RESOLVED in this doc without broader buy-in. Architecture
+must not depend on which way they go.
+
+### A. Critical architecture (get right before the demo)
+
+| # | Invariant | Why it is architecture |
+|---|---|---|
+| A1 | **Topology:** seat keeps the direct App↔face UDS (zero-blink display). Observers receive vars only via **broker fan-out on their existing FACE socket**. No second `face_conn` to the App for observers. | Data-path shape. Choosing differently later means reconnect cutover. |
+| A2 | **Read-only is structural.** The observer path has no write pipe to the App. Non-wheel `FACE_VAR` is refused at the broker (already). We never hand observers an App UDS. | Auth boundary lives at the broker. A direct observer→App pipe would bypass it silently. |
+| A3 | **Single var authority.** `var_cache` lives only in `libfacade-bind`. Broker does **not** cache var values. Late-join snapshot = bind replays its cache when told an observer attached; broker forwards to *that* observer only. | Two caches split-brain. Bind is already the authority (`bind.c:187-242`). |
+| A4 | **Delegated writes stay broker-mediated.** Wheel holder's `FACE_VAR`/`FACE_SIGNAL` is delivered to the bind socket (shipped). Seat's direct writes unchanged. | The wheel gate only works if writes cannot detour around it. |
+| A5 | **Wire shape is not new.** Observers receive `CMD_VAR_SET` / `CMD_SIGNAL_SEND` (the existing App→Face shapes). Snapshot is a burst of the same. No new var payload contract. | Wire-contract invariance (below) — policy-free. |
+| A6 | **Lifecycle.** Observe attach → snapshot; live updates while attached; release stops delivery; surface close tears down the observer list. | Matches existing tree fan-out (`surface_observer_fanout`). |
+| A7 | **Auth plug points, not auth policy.** Identity is consulted only at `FACE_ATTACH` / `WHEEL_TAKE` entry. The *check* is B1/B2. | Lets us ship demo plumbing under local trust without pretending we settled who may watch/drive. |
+
+### B. Important policy (committee — do not unilaterally "settle")
+
+| # | Question | Notes |
+|---|---|---|
+| B1 | **Who may `OBSERVE`** — peer-cred, allowlist, cross-user? | mux.md gap item 6. Open. |
+| B2 | **Who may `WHEEL_TAKE`** — same-user only? roles? human approval? | Wheel plumbing exists; the *right* is undecided. |
+| B3 | **Co-pilot vs exclusive wheel.** We built exclusive wheel and called co-pilot a non-goal. That is a **product call**, not a physics fact. | Community may want concurrent drive, priority, or time-share. Do not encode "co-pilot is impossible" in the core. |
+| B4 | **Multi-human driving** — take turns on the wheel, or something richer? | Related to B3. |
+| B5 | **Default data path beyond local same-user** — direct vs broker-proxy. | "Direct default" is fine for the demo topology; as a *global* default it is policy (`network.md` already has a different shipped default on QUIC). |
+| B6 | **Capability tokens** vs local UDS trust. | Not needed for wheel-first plumbing; needed if anyone gets a non-broker data path (B5). |
+| B7 | **Audit / throttle / log** of var and observe traffic. | `todo/next.md:51`. |
+| B8 | **Input suppression** — may the wheel suppress human clicks? | Currently pointer stays human's (product). |
+| B9 | **Remote / multi-host attach** rules. | Depends on B1/B2/B5. |
+
+### How prior "settled" lines map
+
+| This doc says | Actually |
+|---|---|
+| Direct handoff default, broker-proxy opt-in | **A1** for the seat display path (demo topology). **B5** as a general policy. |
+| Wire contract invariance | **A5** — architectural, policy-free. |
+| Capability tokens not needed for wheel-first | **A6/A7** scope: correct *because* all delegated writes go through the broker (A4). Becomes **B6** the moment that stops being true. |
+| Co-pilot non-goal; exclusive write-wheel | **B3** (policy). The *plumbing* for one delegated writer is **A4** (shipped). |
+| Mouse pointer stays the human's | **B8** (policy / product affordance). |
+| Path is per-role at attach time | **A1** for the roles we ship. **B5** for how roles are granted. |
+
+**Demo-gate reading.** If the demo is local, same-user, human-GUI + agent
+split-seat: ship **A1–A7**. Leave **B1/B2** as local trust with the A7 plug
+points in place. Do not block the demo on committee, and do not let the demo
+text claim B3–B9 are community-settled.
+
+**What we will implement next (architecture only).** Observer var fan-out per
+A1–A6: bind notifies / replays for late join; broker forwards `VAR_SET` /
+`SIGNAL_SEND` to observer handles; no observer write path; no broker var
+cache.
+
+---
+
 ## Open design decisions
 
-1. **Broker policy & wire-path mechanics:** **RESOLVED — path is per-role,
-   chosen at attach time.** Wheel-first pins the split-seat path: display push
-   stays direct on the seat's `face_conn`, agent writes go broker-mediated
-   (FACE socket → bind socket). The broker does not select a path per session
-   for v1 — the role determines it. The settled principle (direct default,
-   broker-proxy opt-in) still governs future cross-user/remote attach, where
-   the path is a trust-boundary choice made at attach time. Live policy switch
-   needs a `REPLACE` / `OK_SURFACE` cutover (or `libfacade-bind` reconnect) and
-   is out of scope until such a case exists.
+These are tracked here for history. Classification (architecture vs policy)
+is authoritative in the section above — a "RESOLVED" label means we have a
+working technical answer, not that the community has ratified it.
 
-2. **Wire contract invariance:** **RESOLVED — yes, already invariant.**
+1. **Broker policy & wire-path mechanics:** **A1/A5 — path is per-role, chosen
+   at attach time.** Wheel-first pins the split-seat path: display push stays
+   direct on the seat's `face_conn`, agent writes go broker-mediated (FACE
+   socket → bind socket). The broker does not select a path per session for v1
+   — the role determines it. Generalization beyond local same-user is **B5**.
+
+2. **Wire contract invariance:** **A5 — yes, already invariant.**
    Face→App is `CMD_FACE_VAR` / `CMD_FACE_SIGNAL` regardless of which socket
    carries it (direct `face_conn` or broker-delivered on the bind socket);
    App→Face is `CMD_VAR_SET` / `CMD_SIGNAL_SEND`. The broker translates at the
@@ -395,24 +463,26 @@ wheel mechanics.
    `dispatch_var` already parses (`name_len:u16 name type:u8 val`) — no new
    wire contract, only new commands.
 
-3. **Capability-token handoff:** **RESOLVED — not needed for wheel-first.**
-   The broker is in the write path and authorizes at `WHEEL_TAKE` (which
-   requires an `OBSERVE` attach). The display path is the seat's existing App
-   connection, so no new capability is granted outside the broker. Tokens
-   become relevant only when a participant gets a non-broker data path
-   (future App-muxed or Face-muxed co-driving, or cross-user direct handoff):
-   then the broker must pass a scoped one-time capability, never the raw UDS
-   path. Defer until such a path exists.
-4. **Split-seat write model:** **RESOLVED — wheel-first.**
-   Exclusive write-wheel + live GUI viewer; co-pilot is a non-goal. Wire
-   semantics pinned above (`CMD_WHEEL_TAKE` `0x2B` / `CMD_WHEEL_RELEASE`
-   `0x2C`, separate from `OBSERVE`). Implementation still open: broker
-   `wheel_handle` state + `FACE_VAR`/`FACE_SIGNAL` forwarding from the wheel
-   holder to the bind socket.
+3. **Capability-token handoff:** **A4-scoped — not needed while every
+   delegated write crosses the broker.** Tokens become **B6** the moment a
+   participant gets a non-broker data path (App-muxed or Face-muxed co-driving,
+   cross-user direct handoff). Not "rejected" — just not needed for this
+   plumbing.
+
+4. **Split-seat write model:** **B3 (policy) with A4 plumbing shipped.**
+   We implemented exclusive write-wheel (`CMD_WHEEL_TAKE` `0x2B` /
+   `CMD_WHEEL_RELEASE` `0x2C`, broker `wheel_handle` + `FACE_VAR`/`FACE_SIGNAL`
+   forwarding). Treating co-pilot as a non-goal is a **product policy** call
+   (B3), not an architectural impossibility — do not freeze it into the core.
+
 5. **Current attach API cleanup (prerequisite):**
    Regardless of the chosen mux site, the existing bugs/gaps in
    `face_handlers.c` / `session.c` apply immediately to today's single-seat
    attach API. **Status:** the four broker-side bugs (observer write-guard,
    TAKE pre-hello restore, GIVEN seat record, SWITCH_FACE external skip) and
    the multi-surface attach-state scalars are **fixed** (see "Concrete gaps"
-   above). Still open: `FACE_ATTACH` peer-cred/auth.
+   above). Still open: `FACE_ATTACH` peer-cred/auth (**B1**, A7 plug point).
+
+6. **Observer var fan-out:** **A1–A6, next implementation step.** Not a policy
+   question — observers are blind without state, and the wheel holder is
+   useless if blind. Read-only is structural (A2). Who may observe is B1.
