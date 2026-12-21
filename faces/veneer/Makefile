@@ -15,11 +15,14 @@ else
   FACADE_CFLAGS := $(shell pkg-config --cflags facade-face)
   FACADE_LIBS   := $(shell pkg-config --libs facade-face)
 endif
+# GFM (tables, strikethrough): libcmark-gfm has a .pc; the extensions
+# library ships no .pc on Debian, so link it by name.
 CFLAGS  += -I$(FACADE_SDK_INC) $(FACADE_CFLAGS) \
-           $(shell pkg-config --cflags gtk+-3.0 libcmark) \
+           $(shell pkg-config --cflags gtk+-3.0 libcmark-gfm) \
            -D_POSIX_C_SOURCE=200809L -D_GNU_SOURCE
 LDFLAGS += $(FACADE_LIBS) \
-           $(shell pkg-config --libs gtk+-3.0 libcmark)
+           $(shell pkg-config --libs gtk+-3.0 libcmark-gfm) \
+           -lcmark-gfm-extensions
 
 .PHONY: all clean
 

@@ -25,7 +25,8 @@ Required (hello + veneer + facaded core):
     sudo apt install \
       build-essential pkg-config cmake sqlite3 fontconfig \
       libsqlite3-dev libssl-dev \
-      libgtk-3-dev libcmark-dev
+      libgtk-3-dev libcmark-dev \
+      libcmark-gfm-dev libcmark-gfm-extensions-dev
 
   build-essential, pkg-config, cmake   compile Facade + nng
   sqlite3                              setup.sh DB init + seeding
@@ -33,7 +34,11 @@ Required (hello + veneer + facaded core):
   libsqlite3-dev                       facaded SQLite DB (sqlite3.h)
   libssl-dev                           TLS/QUIC (libssl, libcrypto)
   libgtk-3-dev                         veneer (GTK3 face)
-  libcmark-dev                         veneer Markdown widget
+  libcmark-dev                         flint Markdown (plain CommonMark)
+  libcmark-gfm-dev                     veneer Markdown widget (GFM parsing)
+  libcmark-gfm-extensions-dev          veneer Markdown widget (tables,
+                                       strikethrough — second dependency
+                                       on top of plain cmark)
 
 Optional:
 

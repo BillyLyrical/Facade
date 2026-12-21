@@ -9,7 +9,8 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <math.h>
-#include <cmark.h>
+#include <cmark-gfm.h>
+#include <cmark-gfm-core-extensions.h>
 
 typedef GtkWidget* (*WidgetFn)(VeneerWidget *w, VeneerCtx *ctx);
 
@@ -995,10 +996,15 @@ static void md_ensure_tags(GtkTextView *tv) {
 	gtk_text_buffer_create_tag(buf, "bold", "weight", PANGO_WEIGHT_BOLD, NULL);
 	gtk_text_buffer_create_tag(buf, "italic", "style", PANGO_STYLE_ITALIC, NULL);
 	gtk_text_buffer_create_tag(buf, "strikethrough", "strikethrough", TRUE, NULL);
+	/* background, not foreground: light-gray text on white was invisible.
+	 * A gray plate reads as "code" on light themes and still contrasts
+	 * on dark ones (GTK blends the GdkColor). */
 	gtk_text_buffer_create_tag(buf, "code", "family", "Monospace",
-		"foreground-gdk", &code_bg, NULL);
+		"background-gdk", &code_bg, NULL);
 	gtk_text_buffer_create_tag(buf, "codeblock", "family", "Monospace",
-		"left-margin", 24, NULL);
+		"background-gdk", &code_bg, "left-margin", 24, NULL);
+	/* Tables draw their own box — monospace so the ─ rules line up. */
+	gtk_text_buffer_create_tag(buf, "monospace", "family", "Monospace", NULL);
 	gtk_text_buffer_create_tag(buf, "link", "underline", PANGO_UNDERLINE_SINGLE,
 		"foreground", "#0066cc", NULL);
 	gtk_text_buffer_create_tag(buf, "heading1", "scale", 1.6, "weight",
@@ -1017,12 +1023,300 @@ static void md_ensure_tags(GtkTextView *tv) {
 		"style", PANGO_STYLE_ITALIC, NULL);
 }
 
+/* Headings need air above them: ensure a blank line before the heading
+ * text. After a block that already left \n\n this is a no-op. */
+static void md_blank_line_above(GtkTextBuffer *buf) {
+	if (gtk_text_buffer_get_char_count(buf) == 0) return;
+	GtkTextIter end, p;
+	gtk_text_buffer_get_end_iter(buf, &end);
+	p = end;
+	if (!gtk_text_iter_backward_char(&p)) {
+		gtk_text_buffer_insert(buf, &end, "\n\n", 2);
+		return;
+	}
+	if (gtk_text_iter_get_char(&p) != '\n') {
+		gtk_text_buffer_insert(buf, &end, "\n\n", 2);
+		return;
+	}
+	GtkTextIter p2 = p;
+	if (gtk_text_iter_backward_char(&p2) && gtk_text_iter_get_char(&p2) == '\n')
+		return; /* already blank */
+	gtk_text_buffer_insert(buf, &end, "\n", 1);
+}
+
+/* --- GFM tables ---
+ * Rendered as a monospace box in one shot at TABLE ENTER; the main walk
+ * then skips the subtree (skip in md_render). Two passes: plain cell text
+ * sets column widths, then rows are box-drawn with inline tags intact. */
+
+/* Alignment bits from cmark-gfm's table.c — not named in the public headers. */
+#define MD_TABLE_ALIGN_LEFT   1
+#define MD_TABLE_ALIGN_RIGHT  2
+#define MD_TABLE_ALIGN_CENTER 4
+
+/* Extension nodes (table/strikenrough/…) have dynamic type ids; the type
+ * string is the stable public name. Core nodes return NULL here. */
+static int md_node_is(cmark_node *n, const char *name) {
+	const char *ts = cmark_node_get_type_string(n);
+	return ts && strcmp(ts, name) == 0;
+}
+
+/* Plain text of a subtree — width measurement only. Mirrors what
+ * md_insert_inlines will actually emit (no HTML_INLINE, no image src). */
+static void md_plain_into(GString *out, cmark_node *n) {
+	for (; n; n = cmark_node_next(n)) {
+		cmark_node_type t = cmark_node_get_type(n);
+		if (t == CMARK_NODE_TEXT || t == CMARK_NODE_CODE) {
+			const char *lit = cmark_node_get_literal(n);
+			if (lit) g_string_append(out, lit);
+		} else if (t == CMARK_NODE_SOFTBREAK || t == CMARK_NODE_LINEBREAK) {
+			g_string_append_c(out, ' ');
+		}
+		md_plain_into(out, cmark_node_first_child(n));
+	}
+}
+
+/* Insert one cell's inlines with light tags. Same left-gravity mark
+ * lesson as md_render: tag range is mark→end after the literal. */
+static void md_insert_inlines(GtkTextBuffer *buf, cmark_node *first) {
+	if (!first) return;
+	enum { MD_CELL_MARKS = 32 };
+	GtkTextMark *marks[MD_CELL_MARKS];
+	const char *tags[MD_CELL_MARKS];
+	int sp = 0;
+
+	cmark_iter *it = cmark_iter_new(first);
+	cmark_event_type ev;
+	cmark_node *n;
+	while ((ev = cmark_iter_next(it)) != CMARK_EVENT_DONE) {
+		n = cmark_iter_get_node(it);
+		cmark_node_type t = cmark_node_get_type(n);
+
+		if (ev == CMARK_EVENT_ENTER) {
+			const char *tag = NULL;
+			switch (t) {
+			case CMARK_NODE_TEXT: {
+				GtkTextIter end;
+				gtk_text_buffer_get_end_iter(buf, &end);
+				const char *lit = cmark_node_get_literal(n);
+				if (lit) gtk_text_buffer_insert(buf, &end, lit, -1);
+				break;
+			}
+			case CMARK_NODE_SOFTBREAK:
+			case CMARK_NODE_LINEBREAK: {
+				/* one physical line per table row */
+				GtkTextIter end;
+				gtk_text_buffer_get_end_iter(buf, &end);
+				gtk_text_buffer_insert(buf, &end, " ", 1);
+				break;
+			}
+			case CMARK_NODE_CODE: {
+				/* literal lives on the node — mark, then insert */
+				GtkTextIter end;
+				gtk_text_buffer_get_end_iter(buf, &end);
+				if (sp < MD_CELL_MARKS) {
+					marks[sp] = gtk_text_buffer_create_mark(buf, NULL, &end, TRUE);
+					tags[sp] = "code";
+					sp++;
+				}
+				const char *lit = cmark_node_get_literal(n);
+				if (lit) gtk_text_buffer_insert(buf, &end, lit, -1);
+				break;
+			}
+			case CMARK_NODE_STRONG: tag = "bold"; break;
+			case CMARK_NODE_EMPH: tag = "italic"; break;
+			case CMARK_NODE_LINK: tag = "link"; break;
+			default:
+				if (cmark_node_get_syntax_extension(n) && md_node_is(n, "strikethrough"))
+					tag = "strikethrough";
+				break;
+			}
+			if (tag && sp < MD_CELL_MARKS) {
+				GtkTextIter end;
+				gtk_text_buffer_get_end_iter(buf, &end);
+				marks[sp] = gtk_text_buffer_create_mark(buf, NULL, &end, TRUE);
+				tags[sp] = tag;
+				sp++;
+			}
+			continue;
+		}
+
+		int is_tagged = 0;
+		switch (t) {
+		case CMARK_NODE_CODE:
+		case CMARK_NODE_STRONG:
+		case CMARK_NODE_EMPH:
+		case CMARK_NODE_LINK:
+			is_tagged = 1;
+			break;
+		default:
+			if (cmark_node_get_syntax_extension(n) && md_node_is(n, "strikethrough"))
+				is_tagged = 1;
+			break;
+		}
+		if (is_tagged && sp > 0) {
+			sp--;
+			GtkTextIter start, end;
+			gtk_text_buffer_get_iter_at_mark(buf, &start, marks[sp]);
+			gtk_text_buffer_get_end_iter(buf, &end);
+			if (tags[sp] && gtk_text_iter_compare(&start, &end) < 0)
+				gtk_text_buffer_apply_tag_by_name(buf, tags[sp], &start, &end);
+			gtk_text_buffer_delete_mark(buf, marks[sp]);
+		}
+	}
+	cmark_iter_free(it);
+}
+
+/* Horizontal rule of the box: widths + 2 for the cell padding spaces. */
+static void md_table_border(GtkTextBuffer *buf, const int *w, int ncols,
+                           const char *left, const char *mid, const char *right) {
+	GString *b = g_string_new(left);
+	for (int i = 0; i < ncols; i++) {
+		if (i) g_string_append(b, mid);
+		for (int j = 0; j < w[i] + 2; j++) g_string_append(b, "─");
+	}
+	g_string_append(b, right);
+	g_string_append_c(b, '\n');
+	GtkTextIter end;
+	gtk_text_buffer_get_end_iter(buf, &end);
+	gtk_text_buffer_insert(buf, &end, b->str, -1);
+	g_string_free(b, TRUE);
+}
+
+/* Next table_cell sibling, skipping any non-cell noise. */
+static cmark_node *md_next_cell(cmark_node *cell) {
+	cell = cell ? cmark_node_next(cell) : NULL;
+	while (cell && !md_node_is(cell, "table_cell"))
+		cell = cmark_node_next(cell);
+	return cell;
+}
+
+static void md_render_table(GtkTextBuffer *buf, cmark_node *table) {
+	uint16_t ncols = cmark_gfm_extensions_get_table_columns(table);
+	if (!ncols) return;
+	uint8_t *aligns = cmark_gfm_extensions_get_table_alignments(table);
+
+	/* Pass 1 — column widths. */
+	int *w = g_new0(int, ncols);
+	int nrows = 0;
+	for (cmark_node *row = cmark_node_first_child(table); row;
+	     row = cmark_node_next(row)) {
+		if (!md_node_is(row, "table_row") && !md_node_is(row, "table_header"))
+			continue;
+		cmark_node *cell = cmark_node_first_child(row);
+		while (cell && !md_node_is(cell, "table_cell"))
+			cell = cmark_node_next(cell);
+		for (int col = 0; col < (int)ncols && cell; col++, cell = md_next_cell(cell)) {
+			GString *s = g_string_new(NULL);
+			md_plain_into(s, cmark_node_first_child(cell));
+			int len = (int)g_utf8_strlen(s->str, -1);
+			if (len > w[col]) w[col] = len;
+			g_string_free(s, TRUE);
+		}
+		nrows++;
+	}
+	if (nrows == 0) {
+		g_free(w);
+		return;
+	}
+
+	md_blank_line_above(buf);
+	GtkTextIter tstart;
+	gtk_text_buffer_get_end_iter(buf, &tstart);
+	GtkTextMark *tmark = gtk_text_buffer_create_mark(buf, NULL, &tstart, TRUE);
+
+	/* Pass 2 — box-draw. */
+	md_table_border(buf, w, ncols, "┌", "┬", "┐");
+	for (cmark_node *row = cmark_node_first_child(table); row;
+	     row = cmark_node_next(row)) {
+		if (!md_node_is(row, "table_row") && !md_node_is(row, "table_header"))
+			continue;
+		int is_hdr = cmark_gfm_extensions_get_table_row_is_header(row) != 0;
+
+		GtkTextIter rstart;
+		gtk_text_buffer_get_end_iter(buf, &rstart);
+		GtkTextMark *rmark = gtk_text_buffer_create_mark(buf, NULL, &rstart, TRUE);
+
+		cmark_node *cell = cmark_node_first_child(row);
+		while (cell && !md_node_is(cell, "table_cell"))
+			cell = cmark_node_next(cell);
+		for (int col = 0; col < (int)ncols; col++, cell = md_next_cell(cell)) {
+			GtkTextIter end;
+			gtk_text_buffer_get_end_iter(buf, &end);
+			/* "│ a │ b │" — space lives after each bar except we open
+			 * the row with bar+space and close with space+bar. */
+			gtk_text_buffer_insert(buf, &end, col == 0 ? "│ " : " │ ", -1);
+
+			int len = 0;
+			if (cell) {
+				GString *s = g_string_new(NULL);
+				md_plain_into(s, cmark_node_first_child(cell));
+				len = (int)g_utf8_strlen(s->str, -1);
+				g_string_free(s, TRUE);
+			}
+			int room = w[col] - len;
+			if (room < 0) room = 0;
+			uint8_t al = aligns ? aligns[col] : MD_TABLE_ALIGN_LEFT;
+			int lpad = 0;
+			if (al & MD_TABLE_ALIGN_RIGHT) lpad = room;
+			else if (al & MD_TABLE_ALIGN_CENTER) lpad = room / 2;
+			int rpad = room - lpad;
+
+			if (lpad > 0) {
+				GString *pad = g_string_new(NULL);
+				for (int i = 0; i < lpad; i++) g_string_append_c(pad, ' ');
+				gtk_text_buffer_get_end_iter(buf, &end);
+				gtk_text_buffer_insert(buf, &end, pad->str, -1);
+				g_string_free(pad, TRUE);
+			}
+			if (cell) md_insert_inlines(buf, cmark_node_first_child(cell));
+			if (rpad > 0) {
+				GString *pad = g_string_new(NULL);
+				for (int i = 0; i < rpad; i++) g_string_append_c(pad, ' ');
+				gtk_text_buffer_get_end_iter(buf, &end);
+				gtk_text_buffer_insert(buf, &end, pad->str, -1);
+				g_string_free(pad, TRUE);
+			}
+		}
+		{
+			GtkTextIter end;
+			gtk_text_buffer_get_end_iter(buf, &end);
+			gtk_text_buffer_insert(buf, &end, " │\n", -1);
+		}
+
+		if (is_hdr) {
+			GtkTextIter start, end;
+			gtk_text_buffer_get_iter_at_mark(buf, &start, rmark);
+			gtk_text_buffer_get_end_iter(buf, &end);
+			gtk_text_buffer_apply_tag_by_name(buf, "bold", &start, &end);
+		}
+		gtk_text_buffer_delete_mark(buf, rmark);
+	}
+	md_table_border(buf, w, ncols, "└", "┴", "┘");
+	md_blank_line_above(buf); /* air below the table */
+
+	GtkTextIter tend;
+	gtk_text_buffer_get_iter_at_mark(buf, &tstart, tmark);
+	gtk_text_buffer_get_end_iter(buf, &tend);
+	if (gtk_text_iter_compare(&tstart, &tend) < 0)
+		gtk_text_buffer_apply_tag_by_name(buf, "monospace", &tstart, &tend);
+	gtk_text_buffer_delete_mark(buf, tmark);
+	g_free(w);
+}
+
 void md_render(GtkTextBuffer *buf, const char *source) {
 	gtk_text_buffer_set_text(buf, "", 0);
 	if (!source || !*source) return;
 
 	int opts = CMARK_OPT_DEFAULT | CMARK_OPT_UNSAFE;
+	cmark_gfm_core_extensions_ensure_registered();
 	cmark_parser *parser = cmark_parser_new(opts);
+	/* table + strikethrough only — the rest of GFM (autolink, tagfilter)
+	 * changes plain-prose rendering and is not wanted here. */
+	cmark_syntax_extension *table_ext = cmark_find_syntax_extension("table");
+	if (table_ext) cmark_parser_attach_syntax_extension(parser, table_ext);
+	cmark_syntax_extension *strike_ext = cmark_find_syntax_extension("strikethrough");
+	if (strike_ext) cmark_parser_attach_syntax_extension(parser, strike_ext);
 	cmark_parser_feed(parser, source, strlen(source));
 	cmark_node *doc = cmark_parser_finish(parser);
 	cmark_parser_free(parser);
@@ -1035,6 +1329,7 @@ void md_render(GtkTextBuffer *buf, const char *source) {
 	GtkTextMark *marks[MD_MAX_MARKS];
 	const char *tags[MD_MAX_MARKS];
 	int sp = 0;
+	cmark_node *skip = NULL; /* table subtree: rendered whole, then skipped */
 
 	cmark_iter *iter = cmark_iter_new(doc);
 	cmark_event_type ev;
@@ -1043,6 +1338,11 @@ void md_render(GtkTextBuffer *buf, const char *source) {
 	while ((ev = cmark_iter_next(iter)) != CMARK_EVENT_DONE) {
 		node = cmark_iter_get_node(iter);
 		cmark_node_type ntype = cmark_node_get_type(node);
+
+		if (skip) {
+			if (ev == CMARK_EVENT_EXIT && node == skip) skip = NULL;
+			continue;
+		}
 
 		if (ev == CMARK_EVENT_ENTER) {
 			const char *tag = NULL;
@@ -1066,9 +1366,25 @@ void md_render(GtkTextBuffer *buf, const char *source) {
 				gtk_text_buffer_insert(buf, &end, "\n", 1);
 				break;
 			}
-			case CMARK_NODE_CODE:
+			case CMARK_NODE_CODE: {
+				/* Inline code carries its text as a literal (no text
+				 * child) — mark first, then insert, or the tag range
+				 * is empty and the code text never appears. */
 				tag = "code";
+				if (tag && sp < MD_MAX_MARKS) {
+					GtkTextIter end;
+					gtk_text_buffer_get_end_iter(buf, &end);
+					marks[sp] = gtk_text_buffer_create_mark(buf, NULL, &end, TRUE);
+					tags[sp] = tag;
+					sp++;
+					tag = NULL;
+				}
+				GtkTextIter end;
+				gtk_text_buffer_get_end_iter(buf, &end);
+				const char *lit = cmark_node_get_literal(node);
+				if (lit) gtk_text_buffer_insert(buf, &end, lit, -1);
 				break;
+			}
 			case CMARK_NODE_STRONG:
 				tag = "bold";
 				break;
@@ -1080,6 +1396,7 @@ void md_render(GtkTextBuffer *buf, const char *source) {
 				tag = "link";
 				break;
 			case CMARK_NODE_HEADING: {
+				md_blank_line_above(buf);
 				int level = cmark_node_get_heading_level(node);
 				static const char *htags[7] = {
 					NULL, "heading1", "heading2", "heading3",
@@ -1111,8 +1428,52 @@ void md_render(GtkTextBuffer *buf, const char *source) {
 			case CMARK_NODE_BLOCK_QUOTE:
 				tag = "blockquote";
 				break;
-			default:
+			case CMARK_NODE_ITEM: {
+				/* Bullet/number here; the item's paragraph EXIT
+				 * supplies the newline (ITEM no longer does —
+				 * that double-spaced every list). */
+				cmark_node *list = cmark_node_parent(node);
+				int depth = 0;
+				for (cmark_node *a = list; a; a = cmark_node_parent(a))
+					if (cmark_node_get_type(a) == CMARK_NODE_LIST) depth++;
+				int indent = depth > 0 ? (depth - 1) * 2 : 0;
+				char prefix[48];
+				if (list && cmark_node_get_list_type(list) == CMARK_ORDERED_LIST) {
+					int n = cmark_node_get_list_start(list);
+					for (cmark_node *s = cmark_node_previous(node); s;
+					     s = cmark_node_previous(s))
+						if (cmark_node_get_type(s) == CMARK_NODE_ITEM) n++;
+					g_snprintf(prefix, sizeof prefix, "%*s%d. ", indent, "", n);
+				} else {
+					g_snprintf(prefix, sizeof prefix, "%*s• ", indent, "");
+				}
+				GtkTextIter end;
+				gtk_text_buffer_get_end_iter(buf, &end);
+				gtk_text_buffer_insert(buf, &end, prefix, -1);
 				break;
+			}
+			case CMARK_NODE_THEMATIC_BREAK:
+				/* A visible rule; EXIT adds the blank line below. */
+				md_blank_line_above(buf);
+				{
+					GtkTextIter end;
+					gtk_text_buffer_get_end_iter(buf, &end);
+					gtk_text_buffer_insert(buf, &end,
+						"────────────────────────────────", -1);
+				}
+				break;
+			default: {
+				/* GFM extension nodes: table (render whole + skip)
+				 * and strikethrough (a normal inline tag). */
+				if (!cmark_node_get_syntax_extension(node)) break;
+				if (md_node_is(node, "table")) {
+					md_render_table(buf, node);
+					skip = node;
+				} else if (md_node_is(node, "strikethrough")) {
+					tag = "strikethrough";
+				}
+				break;
+			}
 			}
 			if (tag && sp < MD_MAX_MARKS) {
 				GtkTextIter end;
@@ -1140,6 +1501,10 @@ void md_render(GtkTextBuffer *buf, const char *source) {
 				is_tagged = 1;
 				break;
 			default:
+				/* strikethrough is an extension node — no enum case */
+				if (cmark_node_get_syntax_extension(node) &&
+				    md_node_is(node, "strikethrough"))
+					is_tagged = 1;
 				break;
 			}
 			if (is_tagged) {
@@ -1162,14 +1527,20 @@ void md_render(GtkTextBuffer *buf, const char *source) {
 			break;
 		}
 		case CMARK_NODE_PARAGRAPH:
-		case CMARK_NODE_CODE_BLOCK:
-		case CMARK_NODE_ITEM:
-		case CMARK_NODE_THEMATIC_BREAK: {
+		case CMARK_NODE_CODE_BLOCK: {
 			GtkTextIter end;
 			gtk_text_buffer_get_end_iter(buf, &end);
 			gtk_text_buffer_insert(buf, &end, "\n", 1);
 			break;
 		}
+		case CMARK_NODE_LIST:
+			/* air after the list (no-op if already blank) */
+			md_blank_line_above(buf);
+			break;
+		case CMARK_NODE_THEMATIC_BREAK:
+			/* ENTER drew the rule without a trailing newline */
+			md_blank_line_above(buf);
+			break;
 		default:
 			break;
 		}
