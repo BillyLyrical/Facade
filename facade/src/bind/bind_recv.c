@@ -144,7 +144,9 @@ int bind_recv_one(facade_bind_t *b, ipc_client_t *src) {
 	uint16_t session_id = (uint16_t)p[1] | ((uint16_t)p[2] << 8);
 	uint8_t surface_id = p[3];
 	const uint8_t *payload = p + WIRE_HEADER_SIZE;
-	uint16_t payload_len = (uint16_t)(evt->len - WIRE_HEADER_SIZE);
+	/* uint32, not uint16: capture PNGs exceed 64K and a truncated
+	 * payload_len fails the bounds check, delivering png=NULL. */
+	uint32_t payload_len = (uint32_t)(evt->len - WIRE_HEADER_SIZE);
 	uint32_t wire_surface = (uint32_t)surface_id;
 
 	int result = 0;
@@ -153,23 +155,23 @@ int bind_recv_one(facade_bind_t *b, ipc_client_t *src) {
 		switch (cmd) {
 		case CMD_OK_HELLO:
 			bind_sm_feed(b, cmd, session_id, surface_id,
-			             payload, payload_len, BIND_SM_EV_OK_HELLO);
+			             payload, (uint16_t)payload_len, BIND_SM_EV_OK_HELLO);
 			break;
 
 		case CMD_OK_SURFACE:
 			bind_sm_feed(b, cmd, session_id, surface_id,
-			             payload, payload_len, BIND_SM_EV_OK_SURFACE);
+			             payload, (uint16_t)payload_len, BIND_SM_EV_OK_SURFACE);
 			break;
 
 		case CMD_FACE_CRASHED:
 			bind_sm_feed(b, cmd, session_id, surface_id,
-			             payload, payload_len, BIND_SM_EV_FACE_CRASHED);
+			             payload, (uint16_t)payload_len, BIND_SM_EV_FACE_CRASHED);
 			break;
 
 		case CMD_ERROR:
 			if (payload_len >= 2) {
 				uint16_t msg_len = bind_unpack_u16(payload);
-				if (msg_len > 0 && msg_len + 2 <= payload_len) {
+				if (msg_len > 0 && (uint32_t)msg_len + 2 <= payload_len) {
 					char err[256];
 					if (msg_len >= sizeof(err)) msg_len = sizeof(err) - 1;
 					memcpy(err, payload + 2, msg_len);
@@ -181,11 +183,11 @@ int bind_recv_one(facade_bind_t *b, ipc_client_t *src) {
 			break;
 
 		case CMD_FACE_SIGNAL:
-			dispatch_signal(b, wire_surface, payload, payload_len);
+			dispatch_signal(b, wire_surface, payload, (uint16_t)payload_len);
 			break;
 
 		case CMD_FACE_VAR:
-			dispatch_var(b, wire_surface, payload, payload_len);
+			dispatch_var(b, wire_surface, payload, (uint16_t)payload_len);
 			break;
 
 		case CMD_BIND_OBSERVERS: {
@@ -211,7 +213,7 @@ int bind_recv_one(facade_bind_t *b, ipc_client_t *src) {
 			/* fallthrough */
 		case CMD_SURFACE_CLOSED:
 			bind_sm_feed(b, cmd, session_id, surface_id,
-			             payload, payload_len, BIND_SM_EV_LAST_SURFACE);
+			             payload, (uint16_t)payload_len, BIND_SM_EV_LAST_SURFACE);
 			break;
 
 		case CMD_STATE_ACK:
@@ -225,7 +227,7 @@ int bind_recv_one(facade_bind_t *b, ipc_client_t *src) {
 		case CMD_STATE_SESSIONS:
 		case CMD_STATE_VARS:
 			if (b->on_state)
-				b->on_state(b, cmd, payload, payload_len, b->state_ud);
+				b->on_state(b, cmd, payload, (uint16_t)payload_len, b->state_ud);
 			break;
 
 		default:
@@ -235,15 +237,15 @@ int bind_recv_one(facade_bind_t *b, ipc_client_t *src) {
 	} else {
 		switch (cmd) {
 		case CMD_FACE_SIGNAL:
-			dispatch_signal(b, wire_surface, payload, payload_len);
+			dispatch_signal(b, wire_surface, payload, (uint16_t)payload_len);
 			/* Live mirror to observers (A1); gated on observer_mirror. */
 			bind_mirror_raw(b, bind_surface_find(b, (uint16_t)wire_surface),
-			                cmd, payload, payload_len);
+			                cmd, payload, (uint16_t)payload_len);
 			break;
 		case CMD_FACE_VAR:
-			dispatch_var(b, wire_surface, payload, payload_len);
+			dispatch_var(b, wire_surface, payload, (uint16_t)payload_len);
 			bind_mirror_raw(b, bind_surface_find(b, (uint16_t)wire_surface),
-			                cmd, payload, payload_len);
+			                cmd, payload, (uint16_t)payload_len);
 			break;
 		case CMD_CAPTURE_IMAGE: {
 			if (payload_len < 4) break;
