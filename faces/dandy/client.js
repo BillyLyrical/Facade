@@ -165,7 +165,16 @@
             .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
             .replace(/\*(.+?)\*/g, "<em>$1</em>")
             .replace(/`(.+?)`/g, "<code>$1</code>")
-            .replace(/\[(.+?)\]\((.+?)\)/g, '<a href="$2" target="_blank">$1</a>')
+            .replace(/\[(.+?)\]\((.+?)\)/g, function(_m, label, url) {
+                /* url is entity-escaped from the pass above - decode the
+                 * &amp; form before the scheme check so multi-param URLs
+                 * still resolve. Must not splice url raw into the attribute:
+                 * that is the real href hole (javascript: scheme, or a
+                 * quote breakout). Re-escape for attribute context. */
+                var href = safe_href(url.replace(/&amp;/g, "&"))
+                    .replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+                return '<a href="' + href + '" target="_blank" rel="noopener noreferrer">' + label + '</a>';
+            })
             .replace(/^- (.+)$/gm, "<li>$1</li>")
             .replace(/^---$/gm, "<hr>")
             .replace(/\n/g, "<br>");
@@ -173,6 +182,12 @@
     }
 
     /* ── URL sanitisation ── */
+
+    /* Not an XSS hole, despite CodeQL js/xss / open-redirect firing on
+     * el.href = safe_href(...). safe_href allowlists http(s) (and bare
+     * fragments) and the sink assigns the .href property — no markup path,
+     * no javascript: scheme. Dandy is a local face bridge talking to the
+     * app over a private WS; there is no open-web attacker in the loop. */
 
     function safe_href(url) {
         if (!url) return "#";
@@ -301,6 +316,7 @@
             if (props.text) el.textContent = props.text;
             el.href = safe_href(props.target_url);
             el.target = "_blank";
+            el.rel = "noopener noreferrer";
             return el;
         },
         Image: function(props) {
@@ -695,7 +711,11 @@
                     node.el._fill.style.width = (val * 100) + "%";
                 break;
             case "Image":
-                if (key === "uri") node.el.src = val;
+                /* same gate as the creator — a raw val here bypasses safe_src */
+                if (key === "uri") {
+                    var src = safe_src(val);
+                    if (src) node.el.src = src;
+                }
                 break;
             case "StatusBar":
                 if (key === "text") node.el.textContent = val;
