@@ -24,7 +24,7 @@ Use Comments to communicate Implied Intent to your future self.
 If solving a repeated AI bug, note in the comments that this is tricky, why it's tricky, and what solution was chosen to solve it.  
 Each code directory should have a plan.md file where you explain this directory and it's files, and write your plans in.
 
-use ~/dev/Facade/tmp/ for temporary files 
+use ~/dev/Facade/facade/_tmp/ for temporary files 
 
 read facade/doc/ai_intro.md
 use test/NAME/tmp/ for a tests' temp files
