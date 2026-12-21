@@ -145,7 +145,7 @@ void     bind_pack_value(uint8_t *buf, uint8_t type, const void *val);
 
 /* --- Message builder (bind.c) --- */
 uint8_t *bind_build_msg(uint8_t cmd, uint16_t session, uint8_t surface,
-                        const void *extra, uint16_t extra_len,
+                        const void *extra, uint32_t extra_len,
                         uint32_t *out_len);
 int      bind_append_str(uint8_t **buf, uint32_t *len, const char *s);
 int      bind_append_u8(uint8_t **buf, uint32_t *len, uint8_t val);

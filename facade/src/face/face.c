@@ -83,7 +83,7 @@ static int append_value(uint8_t **buf, uint32_t *len,
 
 static uint8_t *build_msg(uint8_t cmd, uint16_t session,
                           uint8_t surface,
-                          const void *extra, uint16_t extra_len,
+                          const void *extra, uint32_t extra_len,
                           uint32_t *out_len) {
 	uint32_t len = WIRE_HEADER_SMALL + extra_len;
 	uint8_t *buf = malloc(len);
@@ -497,7 +497,7 @@ void face_handle_capture_request(facade_face_conn_t *f, uint16_t session_id, uin
 
 static int face_send_facaded(facade_face_conn_t *f, uint8_t cmd,
                              uint16_t session_id, uint8_t surface_id,
-                             const void *extra, uint16_t extra_len);
+                             const void *extra, uint32_t extra_len);
 
 /* Fan out one wire message to every connected app (send_lock held inside). */
 static int send_raw_to_apps(facade_face_conn_t *f, const uint8_t *msg, uint32_t msg_len) {
@@ -540,7 +540,7 @@ static int send_to_apps(facade_face_conn_t *f, uint8_t cmd,
 		log_info("SEND_TO_APPS: via broker cmd=0x%02x sid=%u name='%s'",
 		         cmd, surface_id, name ? name : "?");
 		int rc = face_send_facaded(f, cmd, session_id, surface_id,
-		                           extra, (uint16_t)extra_len);
+		                           extra, extra_len);
 		free(extra);
 		return rc;
 	}
@@ -650,7 +650,7 @@ static int face_wait_attach_reply(facade_face_conn_t *f, uint8_t cmd,
 
 static int face_send_facaded(facade_face_conn_t *f, uint8_t cmd,
                              uint16_t session_id, uint8_t surface_id,
-                             const void *extra, uint16_t extra_len)
+                             const void *extra, uint32_t extra_len)
 {
 	uint32_t msg_len = 0;
 	uint8_t *msg = build_msg(cmd, session_id, surface_id,
