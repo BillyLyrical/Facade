@@ -70,8 +70,9 @@ mkdir -p "$FACADE_HOME/apps/countdown" "$FACADE_HOME/log" "$LOGD"
 cp "$REPO/apps/countdown/countdown.face" "$REPO/apps/countdown/countdown2.face" \
 	"$FACADE_HOME/apps/countdown/"
 
-# Skin flick (A6) hot-reloads this stylesheet on the narrator window.
-cp "$REPO/faces/veneer/gtk-aqua.css" "$FACADE_HOME/live.css"
+# Opening skin: bluepencil (draft, understated). A6 skin-flick then
+# hot-reloads live.css through aqua/bakelite/… — dull → technicolor.
+cp "$REPO/faces/veneer/gtk-bluepencil.css" "$FACADE_HOME/live.css"
 
 # A8 language packs — squiz -i tour loads ~/.facade/i18n/tour.i18n
 mkdir -p "$HOME/.facade/i18n"
@@ -86,7 +87,7 @@ echo "  script:   $REPO/apps/demonstrator/script.md"
 echo ""
 
 # squiz #1 — narrator. Sets FACADE_BROKER_URI for the guide.
-# -s live.css  → A6 skin flick (mtime hot-reload)
+# -s live.css  → A6 skin flick (mtime hot-reload; starts on bluepencil)
 # -i tour      → A8 language packs (~/.facade/i18n/tour.i18n)
 exec "$SQUIZ" \
 	-f "$FACE_BIN" \

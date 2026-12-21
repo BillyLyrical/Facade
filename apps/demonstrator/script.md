@@ -90,7 +90,7 @@ logs the underneath.
 | **Window** | Cool, huh? |
 | **Terminal** | `  [HH:MM:SS] gtk-aqua.css` *(one line every 2s)* |
 | **Human** | Watch. Next when done. |
-| **Guide** | Overwrite `live.css` every 2s with the next skin; strictly bump mtime. Loop until Next. |
+| **Guide** | Overwrite `live.css` every 2s with the next skin; strictly bump mtime. Loop until Next. Opening skin is `gtk-bluepencil.css` (draft); A6 is the dull→technicolor reveal. |
 
 ### A7 · Skin holds
 

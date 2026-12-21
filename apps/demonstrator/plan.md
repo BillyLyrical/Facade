@@ -154,7 +154,7 @@ Copy-path notes:
   This file is plan/history.
 - **`demonstrator.py`** implements stages:
   - **A (squiz)** A1–A9. Skin flick recolors the *narrator* window
-    (`squiz -s live.css`). A8 flips `@next` via `~/.facade/i18n/tour.i18n`
+    (`squiz -s live.css`, seeded `gtk-bluepencil.css`). A8 flips `@next` via `~/.facade/i18n/tour.i18n`
     + SIGHUP (packs in `i18n/{en,fr,ru,arr}.i18n`). A8b is the invite.
   - **A9** starts sandbox facaded (`faces.db` + config under
     `test/demonstrator/tmp/`) and re-execs this file with `DEMO_STAGE=B`.

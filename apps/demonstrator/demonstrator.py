@@ -52,6 +52,8 @@ STAGE = env("DEMO_STAGE", "A")
 PEER_PSK = "demo-tour-psk"
 PEER_PORT = 4433
 
+# Fancy skins only — opening skin is blueprint (run.sh seeds live.css);
+# A6 flick is the dull→technicolor reveal, so never lead with blueprint here.
 SKINS = [
     os.path.join(REPO, "faces", "veneer", n)
     for n in (
