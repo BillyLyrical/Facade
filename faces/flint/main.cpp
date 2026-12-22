@@ -133,6 +133,8 @@ static void on_done(uint16_t session_id, uint16_t sid, void *ud) {
 
 	if (surf->rebuilding || (fltk_running && surf->window_count == 0)) {
 		surf->rebuilding = 1;
+		/* H1: stash vars until widgets exist (attach-live REPLACE). */
+		facade_face_surface_mark_unbuilt(face, session_id, sid);
 		Fl::add_timeout(0.0, [](void *data) {
 			rebuild_tree(static_cast<FlintSurface *>(data));
 		}, surf);
@@ -377,6 +379,7 @@ static void rebuild_tree(FlintSurface *surf) {
 	}
 
 	surf->rebuilding = 0;
+	facade_face_surface_mark_built(face, surf->session_id, surf->id);
 	log_info("sending FACE_READY for s%u/%u (rebuild)", surf->session_id,
 	         surf->id);
 	facade_face_ready(face, surf->session_id, surf->id);

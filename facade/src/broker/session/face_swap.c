@@ -8,6 +8,7 @@
 #include "../internal.h"
 #include "../spawn.h"
 #include "../../log.h"
+#include "../../var_debug.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -62,7 +63,7 @@ int session_switch_face(facaded_t *m, const char *new_face_type,
 				continue;
 			}
 
-			log_info("SWITCH: session %u surface %u app='%s' id='%s' from '%s' to '%s'",
+			log_info("BRK SWITCH: session %u surface %u app='%s' id='%s' from '%s' to '%s'",
 			         s->id, surf->id,
 			         s->app_name ? s->app_name : "?",
 			         s->app_identity ? s->app_identity : "?",

@@ -4,6 +4,7 @@
 #include "face_internal.h"
 #include "../com/message.h"
 #include "../log.h"
+#include "../var_debug.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -109,7 +110,12 @@ void face_bind_dispatch_var(facade_face_conn_t *f, uint32_t session_id,
                             const char *name, uint8_t val_type,
                             const void *val, uint16_t val_len) {
 	face_bind_session_t *bs = face_bind_session_lookup(f, session_id);
-	if (!bs || !f->on_var) return;
+	vd("FACELIB var_in s%u name='%s' type=%u bs=%p", session_id, name,
+	   val_type, (void *)bs);
+	if (!bs || !f->on_var) {
+		vd("FACELIB var_drop_no_on_var s%u name='%s'", session_id, name);
+		return;
+	}
 
 	uint32_t h = var_hash_fn(name);
 	int hits = 0;
@@ -117,14 +123,26 @@ void face_bind_dispatch_var(facade_face_conn_t *f, uint32_t session_id,
 	     idx = bs->var_hash_next[idx]) {
 		if (strcmp(bs->bindings[idx].var_name, name) != 0)
 			continue;
-		/* Fan out — every node bound to this var, not just the first. */
+		/* Fan out — every node bound to this var, not just the first.
+		 * H1: if the seat is mid-rebuild, stash until mark_built. */
+		face_surface_t *ts = face_surface_lookup(f, session_id,
+		                                         bs->bindings[idx].surface_id);
+		if (ts && !ts->built) {
+			face_var_stash_put(ts, name, val_type, val, val_len);
+			vd("FACELIB var_stash s%u/%u name='%s'", session_id,
+			   bs->bindings[idx].surface_id, name);
+			hits++;
+			continue;
+		}
 		f->on_var(session_id, bs->bindings[idx].surface_id,
 		          bs->bindings[idx].node_id, bs->bindings[idx].prop_key,
 		          val_type, val, val_len, f->var_ud);
 		hits++;
 	}
-	if (!hits)
+	if (!hits) {
 		log_debug("face: var '%s' not bound (session=%u)", name, session_id);
+		vd("FACELIB var_drop_no_binding s%u name='%s'", session_id, name);
+	}
 }
 
 /* --- Dispatch --- */
@@ -164,6 +182,7 @@ static void handle_hide_surface(facade_face_conn_t *f,
                                 const uint8_t *payload, uint16_t payload_len) {
 	uint8_t reason = payload_len >= 1 ? payload[0] : 0;
 	log_info("face: HIDE_SURFACE s%u/%u reason=%u", session_id, surface_id, reason);
+	vd("FACELIB hide s%u/%u reason=%u", session_id, surface_id, reason);
 	if (f->on_hide)
 		f->on_hide(session_id, surface_id, reason, f->hide_ud);
 }
@@ -173,6 +192,7 @@ static void handle_surface_gone(facade_face_conn_t *f,
                                 const uint8_t *payload, uint16_t payload_len) {
 	uint8_t reason = payload_len >= 1 ? payload[0] : 0;
 	log_info("face: SURFACE_GONE s%u/%u reason=%u — destroy", session_id, surface_id, reason);
+	vd("FACELIB gone s%u/%u reason=%u", session_id, surface_id, reason);
 	if (f->on_close)
 		f->on_close(session_id, surface_id, f->close_ud);
 	/* Same as CLOSE: free the pair slot so a later swap can re-alloc.
@@ -180,6 +200,7 @@ static void handle_surface_gone(facade_face_conn_t *f,
 	 * surface_alloc and the broker sits in REPLACING forever. */
 	face_surface_t *s = face_surface_lookup(f, session_id, surface_id);
 	if (s) {
+		face_var_stash_drop(f, session_id, surface_id);
 		s->active = 0;
 		face_bind_clear_surface(f, session_id, surface_id);
 	}

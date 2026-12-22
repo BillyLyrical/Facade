@@ -11,6 +11,7 @@
 #include <facade/bind.h>
 #include <facade/wire.h>
 #include <facade/log.h>
+#include "../../facade/src/var_debug.h"
 
 #define MAX_APPS   32
 #define MAX_FACES  16
@@ -191,6 +192,9 @@ static void handle_state_faces(const uint8_t *payload, uint16_t len) {
 	if (strcmp(opts, last_face_opts) != 0) {
 		set_var("face_options", opts);
 		snprintf(last_face_opts, sizeof(last_face_opts), "%s", opts);
+		vd("VISAGE push_face_options '%s'", opts);
+	} else {
+		vd("VISAGE skip_face_opts (unchanged) '%s'", opts);
 	}
 
 	char disp[512];
@@ -431,6 +435,7 @@ static void on_surface_ready(facade_bind_t *b, uint16_t surface_id,
 	(void)b; (void)reason; (void)ud;
 	g_surface_id = surface_id;
 	log_info("visage: surface %u ready", surface_id);
+	vd("VISAGE surface_ready sid=%u reason=%u", surface_id, reason);
 	status("Ready");
 	refresh_all();
 }

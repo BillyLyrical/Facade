@@ -22,6 +22,7 @@
 #include <unistd.h>
 #include <signal.h>
 #include <poll.h>
+#include <sys/time.h>
 
 static facade_face_conn_t *g_face;
 static volatile int g_running = 1;
@@ -31,6 +32,14 @@ static int g_hidden;
 static int g_prompt_seen;
 static int g_hide_seen;
 static int g_echo_pending;
+static int g_widgets_ready;
+static long g_ready_at_ms;
+
+static long now_ms(void) {
+	struct timeval tv;
+	gettimeofday(&tv, NULL);
+	return (long)tv.tv_sec * 1000L + tv.tv_usec / 1000L;
+}
 
 static void sighandler(int sig) {
 	(void)sig;
@@ -71,7 +80,24 @@ static void on_done(uint16_t sid, uint16_t surf, void *ud) {
 	load_mock_env();
 	write_pid();
 	g_sid = sid;
-	log_info("mock_face: DONE sid=%u surf=%u — FACE_READY", sid, surf);
+	g_surf = surf;
+	/* TEMPORARY Bug-5: simulate veneer's async widget build. Vars that
+	 * arrive before widgets exist are dropped (H1). FACE_READY is still
+	 * sent immediately — same as attach-live replace.c faking it. */
+	{
+		const char *rm = getenv("MOCK_REBUILD_MS");
+		int rebuild_ms = rm ? atoi(rm) : 0;
+		if (rebuild_ms > 0) {
+			g_widgets_ready = 0;
+			g_ready_at_ms = now_ms() + rebuild_ms;
+			facade_face_surface_mark_unbuilt(g_face, sid, surf);
+			log_info("mock_face: DONE sid=%u surf=%u — rebuild_queue %d ms (FACE_READY now)",
+			         sid, surf, rebuild_ms);
+		} else {
+			g_widgets_ready = 1;
+			log_info("mock_face: DONE sid=%u surf=%u — FACE_READY", sid, surf);
+		}
+	}
 	facade_face_ready(g_face, sid, surf);
 
 	/* N2 peer round-trip: after ready, push a signal (and optional var)
@@ -153,6 +179,11 @@ static void on_var(uint16_t sid, uint16_t surf, uint32_t node, int32_t prop,
 	(void)ud;
 	char buf[64];
 	snprintf(buf, sizeof(buf), "%.*s", (int)val_len, val ? (const char *)val : "");
+	if (!g_widgets_ready) {
+		log_info("mock_face: VAR_DROP_NO_WIDGET s%u/%u node=%u prop=%d val='%s'",
+		         sid, surf, node, prop, buf);
+		return;
+	}
 	log_info("mock_face: VAR s%u/%u node=%u prop=%d type=%u val='%s'",
 	         sid, surf, node, prop, type, buf);
 }
@@ -212,8 +243,11 @@ int main(int argc, char **argv) {
 	facade_face_on_signal(g_face, on_signal, NULL);
 	facade_face_set_log(g_face, on_log, NULL);
 
+	/* pid+session: two mock_face processes (face-swap) must not collide
+	 * on the same app listen path while the old seat still holds it. */
 	char listen[128];
-	snprintf(listen, sizeof(listen), "unix:///tmp/mock-face-%u.sock", session_id);
+	snprintf(listen, sizeof(listen), "unix:///tmp/mock-face-%d-%u.sock",
+	         (int)getpid(), session_id);
 	facade_face_hello(g_face, listen);
 
 	if (facade_face_wait_for_tree(g_face, 5000) <= 0) {
@@ -230,6 +264,12 @@ int main(int argc, char **argv) {
 		if (n < 0 && n != FACADE_FACE_ERR_REENTRANT) {
 			log_warn("mock_face: poll error %d", n);
 			break;
+		}
+		if (!g_widgets_ready && g_ready_at_ms && now_ms() >= g_ready_at_ms) {
+			g_widgets_ready = 1;
+			g_ready_at_ms = 0;
+			facade_face_surface_mark_built(g_face, g_sid, g_surf);
+			log_info("mock_face: widgets_ready (late)");
 		}
 		/* Echo after the proxy is accepted as an app. nng dial is async —
 		 * retry a few times rather than fire once into app_count==0. */

@@ -255,6 +255,83 @@ int facade_face_ready(facade_face_conn_t *f, uint16_t session_id, uint16_t surfa
 	return rc == 0 ? 0 : FACADE_FACE_ERR_SEND;
 }
 
+
+/* --- H1 var stash: hold bound vars until the face has widgets --- */
+
+static void face_var_stash_clear(face_surface_t *s)
+{
+	if (!s) return;
+	for (int i = 0; i < FACE_VAR_STASH; i++) {
+		free(s->stash[i].val);
+		s->stash[i].val = NULL;
+		s->stash[i].used = 0;
+	}
+}
+
+void face_var_stash_put(face_surface_t *s, const char *name, uint8_t type,
+                        const void *val, uint16_t val_len)
+{
+	if (!s || !name) return;
+	face_var_stash_t *slot = NULL;
+	for (int i = 0; i < FACE_VAR_STASH; i++) {
+		if (s->stash[i].used && strcmp(s->stash[i].name, name) == 0) {
+			slot = &s->stash[i];
+			break;
+		}
+		if (!s->stash[i].used && !slot)
+			slot = &s->stash[i];
+	}
+	if (!slot) return;
+	free(slot->val);
+	slot->val = NULL;
+	slot->used = 1;
+	snprintf(slot->name, sizeof(slot->name), "%s", name);
+	slot->type = type;
+	slot->val_len = val_len;
+	if (val && val_len) {
+		slot->val = malloc(val_len);
+		if (slot->val)
+			memcpy(slot->val, val, val_len);
+	}
+}
+
+void facade_face_surface_mark_unbuilt(facade_face_conn_t *f,
+                                      uint32_t session_id, uint32_t surface_id)
+{
+	face_surface_t *s = face_surface_lookup(f, session_id, surface_id);
+	if (!s) return;
+	s->built = 0;
+	log_debug("face: mark_unbuilt s%u/%u", session_id, surface_id);
+}
+
+void facade_face_surface_mark_built(facade_face_conn_t *f,
+                                    uint32_t session_id, uint32_t surface_id)
+{
+	face_surface_t *s = face_surface_lookup(f, session_id, surface_id);
+	if (!s) return;
+	s->built = 1;
+	/* Flush stash first (dispatch sees built=1 → live on_var). */
+	for (int i = 0; i < FACE_VAR_STASH; i++) {
+		if (!s->stash[i].used) continue;
+		face_var_stash_t *e = &s->stash[i];
+		log_info("face: flush stashed var '%s' s%u/%u", e->name,
+		         session_id, surface_id);
+		face_bind_dispatch_var(f, session_id, e->name, e->type,
+		                      e->val, e->val_len);
+	}
+	face_var_stash_clear(s);
+	log_debug("face: mark_built s%u/%u", session_id, surface_id);
+}
+
+void face_var_stash_drop(facade_face_conn_t *f, uint32_t session_id,
+                         uint32_t surface_id)
+{
+	face_surface_t *s = face_surface_lookup(f, session_id, surface_id);
+	if (!s) return;
+	face_var_stash_clear(s);
+	s->built = 1;
+}
+
 int facade_face_close_with_reason(facade_face_conn_t *f, uint16_t session_id,
                                   uint16_t surface_id, uint8_t reason) {
 	if (!f || !f->conn) return FACADE_FACE_ERR_CONN;

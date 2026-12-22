@@ -54,6 +54,15 @@ FACADE_API int                 facade_face_fd(const facade_face_conn_t *f);
 FACADE_API int facade_face_hello(facade_face_conn_t *f, const char *listen_uri);
 FACADE_API int facade_face_ready(facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id);
 FACADE_API int facade_face_close(facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id);
+/* H1: buffer bound vars while the face rebuilds widgets asynchronously.
+ * Pair mark_unbuilt (start stashing) with mark_built (flush stash, then
+ * deliver live). Default is built -- sync-build faces need no calls. */
+FACADE_API void facade_face_surface_mark_unbuilt(facade_face_conn_t *f,
+                                                 uint32_t session_id,
+                                                 uint32_t surface_id);
+FACADE_API void facade_face_surface_mark_built(facade_face_conn_t *f,
+                                               uint32_t session_id,
+                                               uint32_t surface_id);
 /* Same as facade_face_close with an explicit REASON_* (wire: u8 reason). */
 FACADE_API int facade_face_close_with_reason(facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id,
                                              uint8_t reason);

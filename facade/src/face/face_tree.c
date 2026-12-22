@@ -3,6 +3,7 @@
 
 #include "face_internal.h"
 #include "../log.h"
+#include "../var_debug.h"
 #include <stdlib.h>
 #include <string.h>
 #include <stdio.h>
@@ -304,6 +305,7 @@ static int parse_node(staged_tree_t *tree, const uint8_t *data,
 int face_parse_tree(facade_face_conn_t *f, uint32_t session_id, uint32_t surface_id,
                     const uint8_t *data, uint32_t len) {
 	if (!f || !data || len < 4) return FACADE_FACE_ERR_TREE;
+	vd("FACELIB tree_begin s%u/%u len=%u", session_id, surface_id, len);
 
 	/* C3: stage buffer is per-call, not process-global — two face_conn_t
 	 * in one process must not share parse state (was static g_staged). */
@@ -375,6 +377,9 @@ int face_parse_tree(facade_face_conn_t *f, uint32_t session_id, uint32_t surface
 					log_ops("BIND: var='%s' s%u/%u node=%u prop=%d",
 					        var_name, session_id, surface_id,
 					        bind_node_id, bind_prop_key);
+					vd("FACELIB bind s%u/%u var='%s' node=%u prop=%d",
+					   session_id, surface_id, var_name, bind_node_id,
+					   bind_prop_key);
 				}
 
 				if (f->on_bind)
@@ -389,6 +394,8 @@ int face_parse_tree(facade_face_conn_t *f, uint32_t session_id, uint32_t surface
 		}
 	}
 
+	vd("FACELIB tree_end s%u/%u nodes=%u bindings=%u", session_id,
+	   surface_id, staged->node_count, bs ? bs->binding_count : 0);
 	free(staged);
 	/* on_done is NOT fired here. Tricky: dispatch_surface calls
 	 * face_parse_tree then on_config (style) then on_done. Firing here

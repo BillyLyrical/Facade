@@ -34,6 +34,7 @@ static face_surface_t *surface_alloc(facade_face_conn_t *f, uint32_t session_id,
 	s->session_id = session_id;
 	s->surface_id = surface_id;
 	s->active = 1;
+	s->built = 1; /* opt-in buffering via facade_face_surface_mark_unbuilt */
 
 	uint32_t h = surface_hash_fn(session_id, surface_id);
 	s->hash_next = f->surface_hash[h];
@@ -150,6 +151,7 @@ static int face_sm_on_close(void *ctx, uint8_t event) {
 	if (f->on_close)
 		f->on_close(m->session_id, m->surface_id, f->close_ud);
 
+	face_var_stash_drop(f, m->session_id, m->surface_id);
 	s->active = 0;
 	/* Drop only this surface's bindings — other windows in the
 	 * same session keep theirs. */

@@ -6,6 +6,7 @@
 #include "veneer.h"
 #include "widget.h"
 #include <facade/log.h>
+#include "../../facade/src/var_debug.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -98,9 +99,15 @@ static void on_done(uint16_t session_id, uint16_t sid, void *ud) {
 	if (!surf) return;
 	surf->tree_ready = 1;
 	log_info("veneer: surface %u tree done", sid);
+	vd("VENEER done s%u/%u tree_ready=%d rebuilding=%d windows=%d",
+	   session_id, sid, surf->tree_ready, surf->rebuilding, surf->window_count);
 
 	if (surf->rebuilding || (gtk_running && !surf->windows[0])) {
 		surf->rebuilding = 1;
+		vd("VENEER rebuild_queue s%u/%u", session_id, sid);
+		/* H1: vars that land before widget_build are stashed and flushed
+		 * at mark_built — attach-live REPLACE fakes FACE_READY first. */
+		facade_face_surface_mark_unbuilt(face, session_id, sid);
 		g_idle_add(rebuild_tree, surf);
 	}
 }
@@ -266,10 +273,19 @@ static void on_var(uint16_t session_id, uint16_t sid, uint32_t nid, int32_t pkey
 	VeneerSurface *surf = find_surface(session_id, sid);
 	if (!surf) { log_warn("on_var: no surface %u", sid); return; }
 	VeneerWidget *w = veneer_find(&surf->tree, nid);
-	if (!w || !w->gtk) { log_warn("on_var: no widget for node %u (gtk=%p)", nid, w ? (void*)w->gtk : NULL); return; }
+	vd("VENEER var_in s%u/%u node=%u prop=%d val='%.40s' gtk=%p",
+	   session_id, sid, nid, pkey, (type == TAG_STRING && val) ? (const char *)val : "",
+	   w ? (void *)w->gtk : NULL);
+	if (!w || !w->gtk) {
+		log_warn("on_var: no widget for node %u (gtk=%p)", nid, w ? (void*)w->gtk : NULL);
+		vd("VENEER var_drop_no_gtk node=%u gtk=%p", nid, w ? (void *)w->gtk : NULL);
+		return;
+	}
 
 	if (type != TAG_STRING || !val) return;
 	const char *str = (const char *)val;
+	vd("VENEER var_apply node=%u widget=%s", nid,
+	   G_OBJECT_TYPE_NAME(w->gtk) ? G_OBJECT_TYPE_NAME(w->gtk) : "?");
 
 	if (pkey == PROP_TEXT) {
 		if (w->type == WIDGET_MARKDOWN) {
@@ -501,10 +517,13 @@ static gboolean rebuild_tree(gpointer data) {
 	if (!surf->tree_ready || !surf->rebuilding) return FALSE;
 
 	log_info("veneer: rebuilding tree for surface %u", surf->id);
+	vd("VENEER rebuild_begin s%u/%u", surf->session_id, surf->id);
 
 	VeneerCtx ctx = { .face = face, .session_id = surf->session_id, .surface_id = surf->id,
 	                  .surface = surf };
 	widget_build_tree(&ctx);
+	vd("VENEER rebuild_end s%u/%u win=%d", surf->session_id, surf->id,
+	   surf->window_count);
 
 	if (surf->pending_style && surf->pending_style_len > 0) {
 		if (surf->windows[0]) {
@@ -528,8 +547,10 @@ static gboolean rebuild_tree(gpointer data) {
 	}
 
 	surf->rebuilding = 0;
+	facade_face_surface_mark_built(face, surf->session_id, surf->id);
 	/* Hot reload: broker/squiz waits for FACE_READY after re-NEW_SURFACE. */
 	log_info("sending FACE_READY for s%u/%u (rebuild)", surf->session_id, surf->id);
+	vd("VENEER face_ready s%u/%u (rebuild)", surf->session_id, surf->id);
 	facade_face_ready(face, surf->session_id, surf->id);
 	return FALSE;
 }
@@ -633,6 +654,7 @@ int main(int argc, char **argv) {
 		}
 
 		log_info("sending FACE_READY for s%u/%u", surf->session_id, surf->id);
+		vd("VENEER face_ready s%u/%u (startup)", surf->session_id, surf->id);
 		facade_face_ready(face, surf->session_id, surf->id);
 
 		for (int j = 0; j < surf->window_count; j++) {

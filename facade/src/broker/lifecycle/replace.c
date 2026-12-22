@@ -7,6 +7,7 @@
 #include "../spawn.h"
 #include "../internal.h"
 #include "../../log.h"
+#include "../../var_debug.h"
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -47,6 +48,10 @@ void lifecycle_effects_begin_replace(facade_surface_t *surf)
 
 	uint8_t reason = surf->replace_reason;
 	if (reason == REASON_NONE) reason = REASON_HOT_RELOAD;
+	vd("BRK replace_begin s%u/%u target='%s' old_face=%d reason=%u",
+	   surf->session->id, surf->id,
+	   surf->switch_face_type ? surf->switch_face_type : surf->face_type,
+	   (int)surf->face_idx, reason);
 
 	/* Hide the current viewer surface immediately (no user dialog). */
 	facade_face_t *old = NULL;
@@ -81,6 +86,8 @@ void lifecycle_effects_begin_replace(facade_surface_t *surf)
 		surf->face_type = strdup(target ? target : "default");
 		log_info("REPLACE: spawning face '%s' for surface %u",
 		         surf->face_type, surf->id);
+		vd("BRK spawn_face '%s' s%u/%u", surf->face_type, session_id,
+		   surf->id);
 		if (facade_spawn_face(m, surf->session, surf) < 0) {
 			log_error("REPLACE: spawn failed for surface %u — staying on old face",
 			          surf->id);
@@ -109,6 +116,8 @@ void lifecycle_effects_begin_replace(facade_surface_t *surf)
 		}
 		log_info("REPLACE: attach live face '%s' pid=%d surface %u",
 		         target, f->face_pid, surf->id);
+		vd("BRK attach_live face='%s' pid=%d s%u/%u", target, f->face_pid,
+		   session_id, surf->id);
 		resolve_and_send_surface(m, surf, f);
 		/* Attach-live: face is already READY — it will not re-send
 		 * FACE_READY. Without this, SM stays REPLACING and the next
@@ -157,6 +166,9 @@ void lifecycle_effects_finish_replace(facade_surface_t *surf)
 		log_info("REPLACE: OK_SURFACE surface %u uri='%s' reason=%s app_handle=%d rc=%d",
 		         surf->id, f->face_uri, reason_name(reason),
 		         surf->session->app_handle, rc);
+		vd("BRK ok_surface s%u/%u uri='%s' reason=%u",
+		   surf->session ? surf->session->id : 0, surf->id, f->face_uri,
+		   reason);
 	}
 
 	surf->replace_reason = REASON_NONE;

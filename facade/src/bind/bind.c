@@ -3,10 +3,23 @@
 
 #include "bind_internal.h"
 #include "../log.h"
+#include "../var_debug.h"
 #include <stdlib.h>
 #include <string.h>
 #include <poll.h>
 #include <errno.h>
+
+/* TEMPORARY Bug-5: bind.so has its own facade_log_fp BSS. Open it from
+ * FACADE_LOG_FILE so "bind: replaying" lands in the shared timeline. */
+#ifdef FACADE_LOG_FILE
+__attribute__((constructor))
+static void bind_log_ctor(void)
+{
+	const char *p = getenv("FACADE_LOG_FILE");
+	if (p && !facade_log_fp)
+		facade_log_open(p);
+}
+#endif
 
 /* --- Pack/unpack --- */
 
@@ -165,6 +178,8 @@ bind_surface_t *bind_surface_add(facade_bind_t *b, uint16_t surface_id,
 void bind_surface_remove(facade_bind_t *b, uint16_t surface_id) {
 	for (int i = 0; i < b->surface_count; i++) {
 		if (b->surfaces[i].surface_id == surface_id) {
+			vd("APP surface_remove sid=%u cache=%d", surface_id,
+			   b->surfaces[i].var_cache_count);
 			bind_var_cache_free(&b->surfaces[i]);
 			if (b->surfaces[i].face_conn)
 				ipc_client_destroy(b->surfaces[i].face_conn);
@@ -187,6 +202,8 @@ void bind_surface_remove(facade_bind_t *b, uint16_t surface_id) {
 void bind_var_cache_update(bind_surface_t *s, const char *name,
                            uint8_t type, const void *val) {
 	if (!s || !name) return;
+	vd("APP cache_put sid=%u name='%s' type=%u len=%u", s->surface_id, name,
+	   type, (unsigned)bind_value_size(type, val));
 
 	for (int i = 0; i < s->var_cache_count; i++) {
 		if (strcmp(s->var_cache[i].name, name) == 0) {
@@ -215,6 +232,7 @@ void bind_var_cache_update(bind_surface_t *s, const char *name,
 
 void bind_var_cache_free(bind_surface_t *s) {
 	if (!s) return;
+	vd("APP cache_free sid=%u count=%d", s->surface_id, s->var_cache_count);
 	for (int i = 0; i < s->var_cache_count; i++)
 		free(s->var_cache[i].val);
 	s->var_cache_count = 0;
@@ -223,8 +241,10 @@ void bind_var_cache_free(bind_surface_t *s) {
 void bind_var_cache_replay(bind_surface_t *s) {
 	if (!s || !s->face_conn) return;
 	log_info("bind: replaying %d cached vars to surface %u", s->var_cache_count, s->surface_id);
+	vd("APP replay_begin sid=%u n=%d", s->surface_id, s->var_cache_count);
 	for (int i = 0; i < s->var_cache_count; i++) {
 		var_cache_entry_t *e = &s->var_cache[i];
+		vd("APP replay_send sid=%u name='%s'", s->surface_id, e->name);
 		uint32_t extra_len = 0;
 		uint8_t *extra = NULL;
 		if (bind_append_str(&extra, &extra_len, e->name) < 0) { free(extra); continue; }
@@ -672,7 +692,9 @@ int facade_bind_send_var_to(facade_bind_t *b, uint16_t surface_id,
                              const char *name, uint8_t type, const void *val) {
 	bind_surface_t *s = b ? bind_surface_find(b, surface_id) : NULL;
 	if (s) bind_var_cache_update(s, name, type, val);
-	return bind_send_to_surface(b, surface_id, CMD_FACE_VAR, name, type, val);
+	int rc = bind_send_to_surface(b, surface_id, CMD_FACE_VAR, name, type, val);
+	vd("APP send_var sid=%u name='%s' rc=%d", surface_id, name, rc);
+	return rc;
 }
 
 /* --- Typed convenience wrappers --- */

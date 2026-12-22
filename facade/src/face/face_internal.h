@@ -66,12 +66,28 @@ typedef struct face_bind_session {
 	struct face_bind_session *hash_next;
 } face_bind_session_t;
 
+/* Per-surface last-value stash. H1: bound vars can land before the face
+ * has built widgets (async rebuild). Stash until facade_face_surface_
+ * mark_built, then flush via on_var. Default built=1 (no buffering) so
+ * sync-build faces keep working; async faces pair mark_unbuilt/mark_built. */
+#define FACE_VAR_STASH 64
+
+typedef struct {
+	char     name[64];
+	uint8_t  type;
+	uint16_t val_len;
+	void    *val;
+	int      used;
+} face_var_stash_t;
+
 typedef struct face_surface {
 	uint32_t session_id;   /* Topology A: pair key */
 	uint32_t surface_id;   /* session-local window index */
 
 	void    *user_data;
 	int      active;
+	int      built;        /* 0 = stash vars; 1 = deliver immediately */
+	face_var_stash_t stash[FACE_VAR_STASH];
 
 	uint32_t next_node_id;
 	struct face_surface *hash_next;
@@ -185,6 +201,10 @@ void                face_bind_clear_session(facade_face_conn_t *f, uint32_t sess
 void                face_bind_dispatch_var(facade_face_conn_t *f, uint32_t session_id,
                                            const char *name, uint8_t val_type,
                                            const void *val, uint16_t val_len);
+void face_var_stash_put(face_surface_t *s, const char *name, uint8_t type,
+                        const void *val, uint16_t val_len);
+void face_var_stash_drop(facade_face_conn_t *f, uint32_t session_id,
+                         uint32_t surface_id);
 
 /* Capture request dispatch (face.c) — app channel and broker channel */
 void face_handle_capture_request(facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id);
