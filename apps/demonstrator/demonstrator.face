@@ -2,7 +2,7 @@ App[
     Window[
         title("Facade Tour")
         width(640)
-        height(360)
+        height(480)
         Box[
             orientation("vertical")
             margin(24)

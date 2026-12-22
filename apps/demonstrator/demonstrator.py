@@ -32,7 +32,6 @@ from facade import Bind  # noqa: E402
 def env(name, default):
     return os.environ.get(name, default)
 
-
 FACADE_HOME = env("FACADE_HOME", os.path.join(REPO, "test", "demonstrator", "tmp"))
 FACE_BIN = env("DEMO_FACE", os.path.join(REPO, "faces", "veneer", "veneer"))
 SQUIZ = env("DEMO_SQUIZ", os.path.join(REPO, "facade", "src", "squiz", "squiz"))
@@ -48,12 +47,42 @@ HOME_I18N = os.path.join(env("HOME", "/tmp"), ".facade", "i18n")
 LIVE_CSS = os.path.join(FACADE_HOME, "live.css")
 STAGE = env("DEMO_STAGE", "A")
 
+# The guide is spawned by squiz and has died silently before (no traceback
+# in tour.out). Pin every failure to a file: C-level stderr, faulthandler
+# (SIGSEGV/SIGABRT), and uncaught Python exceptions all land here.
+CRASH_LOG = os.path.join(FACADE_HOME, "log", "guide-crash.log")
+
+
+def install_crash_log():
+    import faulthandler
+    import traceback
+    os.makedirs(os.path.dirname(CRASH_LOG), exist_ok=True)
+    f = open(CRASH_LOG, "a", buffering=1)
+    os.dup2(f.fileno(), 2)          # C-level stderr → crash log
+    faulthandler.enable(file=f)     # segv / abort / stack overflow
+    sys.stderr = f
+
+    def hook(exc_type, exc, tb):
+        # Both: the crash file survives, tour.out stays readable.
+        tb_txt = "".join(traceback.format_exception(exc_type, exc, tb))
+        f.write(tb_txt)
+        f.write(f"\n=== guide exit (stage {STAGE}) at "
+                f"{time.strftime('%H:%M:%S')} ===\n")
+        sys.stdout.write(tb_txt)
+        sys.stdout.flush()
+
+    sys.excepthook = hook
+    return f
+
+
+install_crash_log()
+
 # Peer demo (Phase C). One box, two brokers. Human starts B — never the guide.
 PEER_PSK = "demo-tour-psk"
 PEER_PORT = 4433
 
-# Fancy skins only — opening skin is blueprint (run.sh seeds live.css);
-# A6 flick is the dull→technicolor reveal, so never lead with blueprint here.
+# Fancy skins only — opening skin is gtk-bluepencil (run.sh seeds live.css);
+# A6 flick is the dull→technicolor reveal, so never lead with bluepencil here.
 SKINS = [
     os.path.join(REPO, "faces", "veneer", n)
     for n in (
@@ -96,6 +125,26 @@ def capture_surface_to(bind, sid, path):
         f.write(png)
     term(f"  capture: wrote {path}")
     return path
+
+
+def safe_var(tour, name, val):
+    """Send a string var, or defer it until a surface exists.
+
+    Tricky: this runs inside signal callbacks (on_next → run_scene →
+    say), and bind.poll from a callback is fatal (FACADE_BIND_ERR_
+    REENTRANT). bind.reload() also leaves a no-surface gap where
+    send_var_string raises 'connection failed'. So: never poll here —
+    send if a surface is up, else queue and let the main loop drain.
+    """
+    if tour.bind.surface_id:
+        try:
+            tour.bind.send_var_string(name, val)
+            return True
+        except Exception as e:
+            term(f"  WARN: var {name!r}: {e}")
+            return False
+    tour._var_queue.append((name, val))
+    return False
 
 
 # ── skins: mtime hot-reload on this window ───────────────────────
@@ -209,6 +258,10 @@ def apply_lang(tour, code):
         term(f"  CMD_IMPORT_I18N + CMD_SET_LANGUAGE(demonstrator, {code!r}) + reload")
     except Exception as e:
         term(f"  WARN: i18n flip failed: {e}")
+        return
+    # reload() closed every surface. Do not wait/poll here (callback) —
+    # the main loop repaints once the replacement surface is up.
+    tour._pending_repaint = True
 
 
 # ── process adapter: countdown (stage B) ─────────────────────────
@@ -271,10 +324,14 @@ class Visage:
     def ensure(self):
         if self.p is not None and self.p.poll() is None:
             return
-        term(f"$ {VISAGE}")
+        # visage defaults to $FACADE_HOME/sock/facaded.sock. The sandbox
+        # facaded listens on bind.sock — pass the URI or it dies on connect.
+        uri = os.environ.get("FACADE_BROKER_URI") or facaded_paths()["bind"]
+        argv = [VISAGE, "--facaded-socket", uri]
+        term(f"$ {' '.join(argv)}")
         log = open(os.path.join(FACADE_HOME, "log", "visage.log"), "ab")
         self.p = subprocess.Popen(
-            [VISAGE],
+            argv,
             stdout=log, stderr=subprocess.STDOUT,
             env={**os.environ, "FACADE_HOME": FACADE_HOME},
             start_new_session=True,
@@ -339,6 +396,11 @@ def write_facaded_sandbox():
     shutil.copyfile(COUNTDOWN_BP,
                     os.path.join(p["work"], "apps", "countdown",
                                  os.path.basename(COUNTDOWN_BP)))
+    # visage reads $FACADE_HOME/apps/visage/visage.face before REGISTER.
+    # The sandbox FACADE_HOME is wiped per run — seed it or visage dies.
+    os.makedirs(os.path.join(p["work"], "apps", "visage"), exist_ok=True)
+    shutil.copyfile(os.path.join(REPO, "apps", "visage", "visage.face"),
+                    os.path.join(p["work"], "apps", "visage", "visage.face"))
     app_i18n = os.path.join(p["work"], "apps", "demonstrator", "i18n")
     os.makedirs(app_i18n, exist_ok=True)
     for code, _n, _b in LANGS:
@@ -550,6 +612,7 @@ class Ctx:
         self.lang_step = 0
         self.cool_shown = False
         self.exit_after = False
+        self.exit_pending = False
         self.facaded_uri = None
         self.facaded_proc = None
         self.peer_info = None
@@ -562,21 +625,15 @@ class Ctx:
             self.we_have = f'we have {parts[0]}, {parts[1]}'
         else:
             self.we_have = f'we have {", ".join(parts[:-1])}, and {parts[-1]}'
-        tour.bind.send_var_string("we_have", self.we_have)
+        safe_var(tour, "we_have", self.we_have)
 
 
 # ── Phase A beats ────────────────────────────────────────────────
 
-def beat_welcome(ctx, tour):
-    term("Hi, welcome to the Facade demo.")
-    term("The window demonstrates. This terminal logs the underneath.")
-    tour.bind.send_var_string("we_have", "")
-
-
 def beat_who(ctx, tour):
     term("This window is the demonstrator app.")
-    term(f"  blueprint  {TOUR_FACE}")
-    term("You can read it. You can edit it.")
+    term("  blueprint  apps/demonstrator/demonstrator.face")
+    term("You can read it. You can edit it ...but not right now please.")
     with open(TOUR_FACE) as f:
         src = f.read()
     term("")
@@ -624,11 +681,13 @@ def beat_i18n(ctx, tour):
     code, name, btn = LANGS[0]
     term(f"i18n pack  {os.path.join(HOME_I18N, code)}.i18n")
     term(f'  @next("{btn}")')
+    term("each Next click: import pack → set language → reload surface")
+    term("words are data — no recompile, no new binary")
     tour.i18n_active = True
 
 
 def beat_i18n_files(ctx, tour):
-    tour.bind.send_var_string("we_have", "")
+    safe_var(tour, "we_have", "")
     arr = os.path.join(HOME_I18N, "arr.i18n")
     term(f"{arr}")
     if os.path.isfile(arr):
@@ -636,16 +695,28 @@ def beat_i18n_files(ctx, tour):
             for line in f.read().splitlines():
                 term(f"  {line}")
     term("")
-    term("i18n files are text. easy to edit. send us one.")
+    term("i18n packs are plain text — read one, edit one, send us one.")
+    term("a translation is a file drop, not a feature request.")
+    term("every language is a file you can hold in your hand.")
 
 
 def beat_to_facaded(ctx, tour):
-    term("^C squiz (narrator will rebirth on facaded)")
+    """Narrate only. The rebirth is a separate, human-confirmed click —
+    otherwise this window dies before the copy can be read."""
+    term("^C squiz — this window closes")
     term(f"$ facaded --config {FACADE_HOME}/config")
+    term("  a NEW window opens on facaded (same app, new substrate)")
+    term("  (Next makes the switch — read this first)")
+    ctx.exit_pending = True
+
+
+def do_rebirth(ctx, tour):
+    """The A9 transition: start facaded, rebind this guide as stage B."""
     try:
         p, proc = start_facaded()
     except Exception as e:
         term(f"  ERROR starting facaded: {e}")
+        ctx.exit_pending = False
         return
     ctx.facaded_uri = p["bind"]
     ctx.facaded_proc = proc
@@ -663,35 +734,48 @@ def beat_to_facaded(ctx, tour):
         [sys.executable, os.path.abspath(__file__)],
         env=envp, start_new_session=True,
     )
+    ctx.exit_pending = False
     ctx.exit_after = True
 
 
 # ── Phase B beats ────────────────────────────────────────────────
 
 def beat_b_facaded(ctx, tour):
-    term("This is the same demonstrator app.")
-    term("It is running in facaded now — a session, not a one-shot squiz.")
+    term("This is a NEW window — the squiz one closed.")
+    term("Same demonstrator app, same demonstrator.face:")
+    term("but now on facaded — a real daemon session, not a one-shot.")
     term(f"  bind  {os.environ.get('FACADE_BROKER_URI', '?')}")
+    term("  REGISTER demonstrator → session 1")
+    term("  the process that drew the squiz window is gone; this is")
+    term("  still here. windows outlive the call that made them.")
 
 
 def beat_b_countdown(ctx, tour):
     ctx.countdown.ensure()
     term("")
-    term("Here is Countdown. Start, Stop, Reset, Toggle.")
-    term("Toggle turns one window into two. The count never stops.")
+    term("countdown — a real app on facaded, not a mock-up")
+    term("$ countdown --blueprint countdown.face")
+    term("  REGISTER countdown → session 2")
+    term("  Start / Stop / Reset / Toggle")
+    term("  Toggle: one app → two windows, one count")
+    term("  state lives in the process; the windows are views of it")
 
 
 def beat_b_visage(ctx, tour):
     ctx.visage.ensure()
     term("")
-    term("Same app. Three Faces.")
-    term("Run Countdown in a different Face — the count keeps running.")
-    term("veneer (GTK3) · flint (FLTK) · dandy (browser)")
+    term("Same app. Three Faces. Pick one in the visage window.")
+    term("  veneer (GTK3) · flint (FLTK) · dandy (browser)")
+    term("  CMD_SWITCH_FACE  —  count keeps running through the swap")
+    term("a Face reads the blueprint and draws it; the app never knows")
+    term("which Face attached. run Countdown in another Face and see.")
 
 
 def beat_b_network(ctx, tour):
     term("Facade can cross a machine.")
-    term("QUIC + PSK — not a tunnel for pixels. Structure moves.")
+    term("the wire carries the blueprint and its events — structure,")
+    term("not pixels. the window is drawn wherever a Face is running.")
+    term("QUIC + PSK.")
     term("Next: two brokers, one app, real wire.")
 
 
@@ -744,11 +828,20 @@ def beat_c_real(ctx, tour):
 
 def beat_c_close(ctx, tour):
     term("X11 ships pixels. Facade ships structure.")
-    term("That is the whole story. Your turn:")
+    term("That is the whole story. Your turn — the tour is yours now:")
     term("")
+    term("  -- this tour again, stage A then B")
     term(f"$ {os.path.join(REPO, 'apps', 'demonstrator', 'run.sh')}")
-    term(f"$ {os.path.join(REPO, 'apps', 'brochure', 'brochure')}")
+    term("")
+    term("  -- the doc display: browse facade/doc/, land on doc/vision.md")
+    term(f"$ {os.path.join(REPO, 'apps', 'brochure', 'brochure')} "
+         f"--docs {os.path.join(REPO, 'facade', 'doc')} "
+         f"--landing {os.path.join(REPO, 'facade', 'doc', 'vision.md')}")
+    term("")
+    term("  -- the peer spine (two brokers, real QUIC + PSK)")
     term(f"$ {os.path.join(REPO, 'test', 'quic', 'test_net.sh')}")
+    term("")
+    term("  -- what is actually running: sessions, faces, peers")
     term("$ facade-ctl sessions")
     term("")
     term("Quit when ready.")
@@ -757,58 +850,127 @@ def beat_c_close(ctx, tour):
 # ── beat tables ───────────────────────────────────────────────────
 
 BEATS_A = [
-    ("Welcome", "Hi, welcome to the Facade demo. Click [Next].", beat_welcome),
     ("This window is an app",
-     "This window is the demonstrator app. You can edit its blueprint.",
+     "This window is the demonstrator app.\n"
+     "Everything you see — title, text, the Next button — is declared "
+     "in one file:\n"
+     "`apps/demonstrator/demonstrator.face`\n"
+     "That file is the UI. Not generated by it. Not hidden behind a "
+     "framework. The whole window is a value you can read.\n"
+     "You can edit it ...but not right now please.",
      beat_who),
     ("squiz",
-     'This demo runs in "squiz", Facade\'s simple test harness. One blueprint. One face. No daemon.',
+     'This demo runs in "squiz" — Facade\'s simple test harness.\n'
+     "One blueprint. One face. One logic. A private socket.\n"
+     "No daemon. No database. Nothing installed.\n"
+     "squiz is not the product. It is the thing you use to poke Facade "
+     "before you commit to a session.",
      beat_squiz),
     ("veneer / Face",
-     'This app is rendered in "veneer", a GTK Face. A Face is a Facade renderer.',
+     'This app is rendered in "veneer" — the GTK Face.\n'
+     "A Face is a Facade renderer. It reads the blueprint and draws it.\n"
+     "The app knows nothing about GTK. It only speaks the wire.\n"
+     "Change the Face and this same app appears somewhere else entirely.",
      beat_veneer),
     ("CSS",
-     "Facade doesn't style like HTML, but some Faces accept CSS. The next screen hot-reloads CSS.",
+     "Facade does not style like HTML — the structure is declared, not "
+     "decorated.\n"
+     "But some Faces accept CSS. veneer does.\n"
+     "The next screen hot-reloads a stylesheet. Watch the whole window "
+     "change while nothing else does.",
      beat_css),
-    ("Skin flick", "Cool, huh?", beat_skin_flick),
-    ("Skin holds", "That was CSS. Same tree, new skin.", beat_skin_hold),
+    ("Skin flick",
+     "Cool, huh?\n"
+     "Same tree. Same app. Only the stylesheet changed.",
+     beat_skin_flick),
+    ("Skin holds",
+     "That was CSS.\n"
+     "Same tree, new skin. Nothing was rebuilt and nothing was repainted "
+     "by the app.\n"
+     "The file changed, so the world changed.",
+     beat_skin_hold),
     ("One CSS, whole desktop",
-     "If every app used one Face (like veneer), one CSS file could "
-     "restyle your whole desktop. A process could evolve that file "
-     "every minute, forever. Just saying.",
+     "If every app used one Face — say veneer — then one CSS file could "
+     "restyle your entire desktop.\n"
+     "Every window. Every app. One file.\n"
+     "A process could evolve that file every minute, forever, and your "
+     "desktop would keep changing around you.\n"
+     "Just saying.",
      beat_one_css),
     ("facaded",
-     "That was squiz — a harness, not the OS. Next closes it and starts facaded, a real session.",
+     "That was squiz — a harness, not the OS.\n"
+     "Now the real thing. facaded is the daemon: a session, not a "
+     "one-shot. Apps register. Faces attach. Windows outlive the call "
+     "that made them.\n"
+     "Read this first. When you click Next, this window closes and a new "
+     "one opens — same app, same blueprint, now running in facaded.",
      beat_to_facaded),
 ]
 
 BEATS_B = [
     ("now in facaded",
-     "This is the same demonstrator app. It is running in facaded now.",
+     "This is a new window — the squiz one just closed.\n"
+     "Same app. Same `demonstrator.face`. But the process that drew the "
+     "old window is gone, and this one is still here.\n"
+     "That is what facaded buys you: a session, not a one-shot. Apps "
+     "register. Faces attach. Windows outlive the call that made them.",
      beat_b_facaded),
     ("countdown",
-     "Here is Countdown. Start, Stop, Reset, Toggle.",
+     "Here is Countdown — a real little app, not a mock-up.\n"
+     "Start it and the count runs in the process, not in the window. "
+     "Stop. Reset. Toggle.\n"
+     "Toggle is the point: one app, two windows, one count. State lives "
+     "in the app; the windows are just views of it.",
      beat_b_countdown),
     ("visage / Faces",
-     "Same app. Three Faces. Run Countdown in a different Face.",
+     "Same app. Three Faces.\n"
+     "A Face is a renderer — it reads the blueprint and draws it. "
+     "veneer is GTK. flint is FLTK. dandy is a browser.\n"
+     "Run Countdown in a different Face and the count keeps running. "
+     "The app never knew which Face you attached, and it never will.",
      beat_b_visage),
     ("i18n",
-     'Languages are stored in .i18n files we have "English"',
+     "The UI is a file. So is every language.\n"
+     'Watch the Next button: it says "Next" now. By the end of this '
+     'screen it will say "Dead Ahead". Same window, same app — the '
+     "words are just data.\n"
+     "Click Next to walk the languages. The line below grows as we go.",
      beat_i18n),
     ("i18n files are text",
-     "i18n files are text. they are stored in ~/.facade/i18n/. they are easy to edit",
+     "The packs live in `~/.facade/i18n/` as plain text.\n"
+     "Read one. Edit one. Send us one. A translation is a file drop, "
+     "not a feature request.\n"
+     "That is what it means for the UI to be data: every language is a "
+     "file you can hold in your hand.",
      beat_i18n_files),
     ("networked Facade",
-     "Facade can cross a machine. Next: two brokers, one app, real wire.",
+     "Everything so far has been one machine.\n"
+     "But Facade moves structure, not pixels. The wire carries the "
+     "blueprint and its events — so a window can be drawn anywhere a "
+     "Face is running.\n"
+     "Next: two brokers, one app, and a real wire between them.",
      beat_b_network),
     ("Network, simulated",
-     "Two brokers, one box. Real QUIC + PSK. Run the commands — or Next to skip.",
+     "Two brokers, one box. Real QUIC + PSK.\n"
+     "App on A. Window via B — B spawns its own Face and draws the "
+     "blueprint A sent over the wire. Not a tunnel for pixels.\n"
+     "Run the commands below yourself, or click Next to skip. Both "
+     "brokers are on this machine; that is honest, and the topology "
+     "is still real.",
      beat_c_network),
     ("Do it for real",
-     "You already did the hard part on this machine.",
+     "You already did the hard part on this machine.\n"
+     "Two machines is the same recipe with IPs instead of one box: "
+     "same config, same peers section, same commands.\n"
+     "The limits stay honest — no mesh, no NAT traversal. PSK + "
+     "deny-by-default is demo scaffold, and we say so.",
      beat_c_real),
     ("Close",
-     "X11 ships pixels. Facade ships structure. Your turn.",
+     "X11 ships pixels. Facade ships structure.\n"
+     "That is the whole story. One file is the UI. A Face draws it. "
+     "A session keeps it alive. The wire carries it anywhere.\n"
+     "Your turn — the tour is yours now. The commands below are "
+     "printed in the terminal, each one labelled with what it is for.",
      beat_c_close),
 ]
 
@@ -840,17 +1002,27 @@ class Tour:
         self.bind.on_signal("next", self.on_next)
         self.bind.on_signal("quit", self.on_quit)
         self._want_cap = False
+        self._var_queue = []          # (name, val) waiting for a surface
+        self._pending_repaint = False  # reload() gap — main loop repaints
+        self._pending_capture = None  # say() under DEMO_CAPTURE, deferred
         signal.signal(signal.SIGUSR1, lambda *a: setattr(self, "_want_cap", True))
         self.walk = os.environ.get("DEMO_WALK") == "1"
         self.walk_n = 0
 
     def say(self, scene_no, narration):
         term(f"  [say] scene={scene_no!r} narration={narration[:60]!r}")
-        self.bind.send_var_string("scene", scene_no)
-        self.bind.send_var_string("narration", narration)
+        self._last_say = (scene_no, narration)
+        safe_var(self, "scene", scene_no)
+        safe_var(self, "narration", narration)
         if os.environ.get("DEMO_CAPTURE"):
-            capture_surface_to(self.bind, self.bind.surface_id,
-                               os.path.join(FACADE_HOME, "log", "surface.png"))
+            # Deferred: say() runs inside on_next, and capture polls.
+            self._pending_capture = os.path.join(FACADE_HOME, "log",
+                                                 "surface.png")
+
+    def repaint(self):
+        """Re-send last say() after reload() rebuilds the window."""
+        if getattr(self, "_last_say", None):
+            self.say(*self._last_say)
 
     def run_scene(self, i):
         self.ctx.skins.stop()
@@ -870,6 +1042,12 @@ class Tour:
                 if self.advance_lang():
                     return
                 self.i18n_active = False
+            # A9 arms this and waits: the human confirms the transition
+            # on the NEXT click, after reading the beat copy.
+            if self.ctx.exit_pending:
+                do_rebirth(self.ctx, self)
+                self.running = False
+                return
             if self.scene < len(BEATS):
                 self.run_scene(self.scene)
                 self.scene += 1
@@ -880,6 +1058,9 @@ class Tour:
             # the window keeps this beat's text until the human clicks Next.
             if self.scene >= len(BEATS):
                 self.say("The End", "That is the whole story. Quit when ready.")
+        except Exception as e:
+            # One bad click must not take the whole tour down.
+            term(f"  ERROR in on_next: {e}")
         finally:
             self.busy = False
 
@@ -902,8 +1083,8 @@ class Tour:
             ctx.cool_shown = True
             apply_lang(self, "en")
             ctx.we_have = ""
-            self.bind.send_var_string("we_have", "")
-            self.bind.send_var_string("narration", "Cool.")
+            safe_var(self, "we_have", "")
+            safe_var(self, "narration", "Cool.")
             term("Cool.")
             return True
         return False
@@ -911,20 +1092,74 @@ class Tour:
     def on_quit(self, surface_id, name, val):
         self.running = False
 
+    def wait_open(self, timeout_s=None):
+        """Phase A open: hello → register → first surface, with a clock.
+
+        squiz (not facaded) owns the open. If the face never attaches,
+        fail loudly with elapsed time instead of hanging the tour.
+        """
+        if timeout_s is None:
+            timeout_s = float(env("DEMO_OPEN_TIMEOUT_S", "15"))
+        t0 = time.time()
+        stage = "connect"
+        term(f"  [open] stage={STAGE} uri={self.uri} budget={timeout_s:.0f}s")
+        try:
+            stage = "hello"
+            self.bind.hello("demonstrator", is_admin=(STAGE == "B"))
+            stage = "register"
+            self.bind.register(open(TOUR_FACE).read())
+            stage = "wait-surface"
+            term(f"  [open] hello+register sent; waiting for surface…")
+            deadline = t0 + timeout_s
+            warned = False
+            while time.time() < deadline:
+                self.bind.poll(200)
+                if self.bind.surface_id:
+                    term(f"  [open] surface={self.bind.surface_id} "
+                         f"in {time.time() - t0:.2f}s")
+                    return 0
+                if not warned and time.time() - t0 > 5:
+                    warned = True
+                    term(f"  [open] still waiting for surface "
+                         f"({time.time() - t0:.1f}s / {timeout_s:.0f}s) "
+                         f"— face may be slow or stuck")
+        except Exception as e:
+            term(f"  [open] FAILED at {stage} after {time.time() - t0:.2f}s: {e}")
+            return 1
+        term(f"  [open] TIMEOUT at {stage} after {time.time() - t0:.1f}s "
+             f"(budget {timeout_s:.0f}s) — no surface")
+        term("  [open] Phase A is squiz-only (no facaded). Check:")
+        term(f"    face bin   {FACE_BIN}")
+        term(f"    blueprint  {TOUR_FACE}")
+        term(f"    DISPLAY    {os.environ.get('DISPLAY', '(unset)')}")
+        term(f"    home       {FACADE_HOME}")
+        return 1
+
     def main(self):
+        t0 = time.time()
+        term(f"  [open] guide start stage={STAGE}")
         install_packs()
         # Stage B needs admin for CMD_SET_LANGUAGE / IMPORT_I18N.
-        self.bind.hello("demonstrator", is_admin=(STAGE == "B"))
-        self.bind.register(open(TOUR_FACE).read())
-        for _ in range(50):
-            self.bind.poll(200)
-            if self.bind.surface_id:
-                break
-        if not self.bind.surface_id:
-            term("ERROR: no surface — see apps/demonstrator/run.sh")
+        if self.wait_open() != 0:
             return 1
-        self.say("Welcome", "Click Next to start the tour.")
+        # Merged welcome (page 1). There is no welcome beat — the tour
+        # opens with this say(), scene 1 is the first real argument.
+        safe_var(self, "we_have", "")
+        if STAGE == "B":
+            self.say("Welcome to Stage 2 : Facade on facaded",
+                     "Same tour, new substrate. The window you just left "
+                     "was squiz — a one-shot. This one lives in a session.\n"
+                     "Click Next to continue the tour.")
+        else:
+            self.say("Welcome to the Facade Demonstrator",
+                     "Hi, welcome to the Facade demo.\n"
+                     "This tour is one argument, built a step at a time — "
+                     "and it starts with a fact: the UI is a file. "
+                     "Everything else follows from that.\n"
+                     "Click Next to start the tour.")
         term(f"Facade tour stage {STAGE} — bound to {self.uri}")
+        term(f"  [open] ready in {time.time() - t0:.2f}s "
+             f"(squiz open — facaded only at A9)")
         term("Click Next in the tour window.")
         capdir = os.path.join(REPO, "tmp", "tour_walk")
         try:
@@ -963,9 +1198,27 @@ class Tour:
                         capdir, f"{self.walk_n:02d}-{safe}.png")
                     capture_surface_to(self.bind, self.bind.surface_id, path)
                     self.walk_n += 1
-                    if self.scene >= len(BEATS) and not self.i18n_active:
+                    # Hold while A9 is armed: the next on_next fires the
+                    # rebirth, which is what walk_all needs to reach B.
+                    if (self.scene >= len(BEATS) and not self.i18n_active
+                            and not self.ctx.exit_pending):
                         self.running = False
                 self.bind.poll(200)
+                # Drain what callbacks deferred: never poll inside a
+                # signal callback — bind raises ERR_REENTRANT. Order
+                # matters: repaint restores the pre-reload say(), then
+                # the queue overrides with newer values ("Cool.", etc.).
+                if self.bind.surface_id:
+                    if self._pending_repaint:
+                        self._pending_repaint = False
+                        self.repaint()
+                    if self._var_queue:
+                        queued, self._var_queue = self._var_queue, []
+                        for nm, vl in queued:
+                            safe_var(self, nm, vl)
+                    if self._pending_capture:
+                        cap, self._pending_capture = self._pending_capture, None
+                        capture_surface_to(self.bind, self.bind.surface_id, cap)
         except KeyboardInterrupt:
             pass
         finally:

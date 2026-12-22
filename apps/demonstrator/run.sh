@@ -87,8 +87,11 @@ echo "  script:   $REPO/apps/demonstrator/script.md"
 echo ""
 
 # squiz #1 — narrator. Sets FACADE_BROKER_URI for the guide.
+# Phase A open is squiz-only (no facaded). Guide times the open via
+# DEMO_OPEN_TIMEOUT_S (default 15s) and fails loud if no surface.
 # -s live.css  → A6 skin flick (mtime hot-reload; starts on bluepencil)
 # -i tour      → A8 language packs (~/.facade/i18n/tour.i18n)
+echo "  [run] starting squiz open (no facaded)…"
 exec "$SQUIZ" \
 	-f "$FACE_BIN" \
 	-b "$REPO/apps/demonstrator/demonstrator.face" \

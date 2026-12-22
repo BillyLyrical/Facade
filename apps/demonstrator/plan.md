@@ -156,6 +156,19 @@ Copy-path notes:
   - **A (squiz)** A1–A9. Skin flick recolors the *narrator* window
     (`squiz -s live.css`, seeded `gtk-bluepencil.css`). A8 flips `@next` via `~/.facade/i18n/tour.i18n`
     + SIGHUP (packs in `i18n/{en,fr,ru,arr}.i18n`). A8b is the invite.
+  - **Open timeout** — Phase A open is squiz-only. Guide logs
+    `[open]` stages (hello → register → wait-surface) and fails after
+    `DEMO_OPEN_TIMEOUT_S` (default 15s) with elapsed time instead of
+    hanging. facaded is not involved until A9.
+  - **reload is a surface gap** — `bind.reload()` closes every surface
+    then re-registers. Sends in that window raise
+    `RuntimeError: connection failed` and used to kill the tour on the
+    first i18n Next. Fix: `wait_surface` + `safe_var` + `repaint`
+    after every reload. One bad click must not end the tour
+    (`on_next` catches).
+  - **visage needs the bind URI** — default is
+    `$FACADE_HOME/sock/facaded.sock`; sandbox facaded listens on
+    `bind.sock`. `Visage.ensure` passes `--facaded-socket`.
   - **A9** starts sandbox facaded (`faces.db` + config under
     `test/demonstrator/tmp/`) and re-execs this file with `DEMO_STAGE=B`.
   - **B (facaded)** B1 countdown, B2 toggle (human), B3 visage, B4 i18n,
@@ -229,3 +242,44 @@ Copy-path notes:
   restart countdown — "same file, now a session".
 - Rehearsal timing per beat once the scenes exist (self-guided, so
   timing is soft; watch for beats that stall on one machine quirk).
+
+## Tricky bits (why the code looks like it does)
+
+- **Never `bind.poll()` from a signal callback.** `on_next` runs *inside*
+  `bind.poll()` (the dispatcher). A nested poll raises
+  `FACADE_BIND_ERR_REENTRANT` ("nested poll/drain from callback") and
+  used to kill the tour at the i18n beat. Rule: callbacks record intent,
+  the main loop performs I/O. `safe_var` queues `(name, val)` when no
+  surface is up; `apply_lang` sets `_pending_repaint`; `say()` defers
+  its DEMO_CAPTURE grab. The main loop drains all three right after
+  `poll()` returns. Order matters — repaint first (restores the
+  pre-reload say), then the queue (overrides with newer values like
+  "Cool."), then capture.
+
+- **`bind.reload()` is a surface gap.** It closes every surface then
+  re-registers. Any send in the gap raises "connection failed". Every
+  i18n flip does a reload, so this is the normal path — hence the queue,
+  not error handling.
+
+- **visage needs `$FACADE_HOME/apps/visage/visage.face` on disk.** It
+  reads the file before REGISTER. `run.sh` wipes `$FACADE_HOME` per run,
+  so `write_facaded_sandbox()` must seed it (plus pass
+  `--facaded-socket`, since visage defaults to `sock/facaded.sock` and
+  the sandbox listens on `bind.sock`).
+
+- **Countdown two-window layout.** `push_display` sends `count` to every
+  surface, so both windows used to show the same 72px number. The main
+  window in `countdown2.face` now shows a "Controls" panel instead; the
+  log window owns the count. `default("100")` means a stale widget would
+  still paint "100" — the widget has to leave the blueprint, not just
+  stop receiving the var.
+- **A9 is narrate-then-act.** `beat_to_facaded` only prints and arms
+  `ctx.exit_pending`; `do_rebirth` runs on the *next* click. Same click
+  used to start facaded, spawn stage B and kill the window, so the last
+  screen could never be read. Walk mode's end check also holds while
+  `exit_pending` is armed so `DEMO_WALK_ALL` still reaches B.
+- **Guide deaths are pinned.** `install_crash_log()` dup2's fd 2 onto
+  `$FACADE_HOME/log/guide-crash.log`, enables `faulthandler`, and installs
+  an `excepthook` that writes the traceback to that file *and* stdout.
+  squiz spawns the guide with inherited fds, and the guide had been dying
+  with nothing in tour.out.
