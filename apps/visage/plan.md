@@ -21,9 +21,10 @@ Lists:
 ComboBox `onchange` sends an index on veneer; visage resolves it against
 the parallel arrays (bare names also accepted).
 
-`face_options` / `app_options` are only `set_var`'d when the joined list
-string changes — veneer rebuilds the combo (and used to snap selection to
-index 0) on every push.
+`face_options` / `app_options` are change-gated in the STATE_* handlers
+(veneer rebuilds the combo on every push; the poll is 2.5s). A reattached
+face never resees them that way — `on_surface_ready` re-pushes both lists
+unconditionally (cache may be empty, list unchanged).
 
 ## Flow
 

@@ -225,6 +225,34 @@ Variables update bound properties. When you push `var_int("count", 5)`,
 every widget with `Var[ bind("count") ]` updates its display. You do not
 know which widget, which renderer, which pixel. You do not need to.
 
+### Re-publish on surface ready
+
+Bind caches every `send_var` and, on `OK_SURFACE` reconnect
+(`FACE_SWAP`, `HOT_RELOAD`, `FACE_RESTARTED`), replays that cache to
+the new face. That half is free.
+
+The cache only holds what you have already sent. A freshly attached
+face has no history — if a var was never sent (or the cache missed),
+the face paints its `default`. **On every `on_surface_ready`, re-push
+a snapshot of authoritative UI state**: option lists, labels, current
+selection. Do not treat “value unchanged ⇒ skip send” as safe across
+a seat change.
+
+```c
+static void on_surface_ready(facade_bind_t *b, uint16_t surface_id,
+                             uint8_t reason, void *ud) {
+    (void)b; (void)reason; (void)ud;
+    g_surface_id = surface_id;
+    push_current_state();  /* your snapshot — not bind's cache */
+}
+facade_bind_on_surface_ready(bind, on_surface_ready, NULL);
+```
+
+`reason` is `REASON_NONE` on first connect and `REASON_FACE_SWAP` /
+`REASON_HOT_RELOAD` / `REASON_FACE_RESTARTED` after a cutover. Same
+snapshot contract in all cases. Change-gating live updates is fine;
+skipping the ready-time snapshot is not.
+
 ## Bindings
 
 Var is a non-rendering widget that declares a data connection between

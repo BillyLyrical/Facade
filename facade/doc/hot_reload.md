@@ -52,6 +52,10 @@ Per-surface on the **bind** side. On `OK_SURFACE` reconnect
 (first connect, swap, reload, face restart) bind replays cached vars to
 the new face connection. Facaded does not own var values.
 
+Replay only covers vars the app has already sent. After a cutover the
+app must also re-publish a snapshot on `on_surface_ready` — see
+`writing_apps.md` → *Re-publish on surface ready*.
+
 ## Face crash recovery
 
 `REASON_FACE_RESTARTED` uses the same REPLACING path (respawn same face

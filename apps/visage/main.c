@@ -430,6 +430,24 @@ static void on_ack(facade_bind_t *b, int ok, const char *msg, void *ud) {
 	}
 }
 
+/* STATE_* change-gates options (combo rebuild cost; poll is 2.5s).
+ * A reattached face never sees them that way: the list is unchanged and
+ * bind's var cache may be empty. Re-push on every surface-ready. */
+static void push_options(void) {
+	if (g_app_count > 0) {
+		char opts[1024];
+		join_list(opts, sizeof(opts), g_apps, g_app_count, ",");
+		set_var("app_options", opts);
+		vd("VISAGE push_app_options (ready) '%s'", opts);
+	}
+	if (g_face_count > 0) {
+		char opts[512];
+		join_list(opts, sizeof(opts), g_faces, g_face_count, ",");
+		set_var("face_options", opts);
+		vd("VISAGE push_face_options (ready) '%s'", opts);
+	}
+}
+
 static void on_surface_ready(facade_bind_t *b, uint16_t surface_id,
                              uint8_t reason, void *ud) {
 	(void)b; (void)reason; (void)ud;
@@ -437,6 +455,7 @@ static void on_surface_ready(facade_bind_t *b, uint16_t surface_id,
 	log_info("visage: surface %u ready", surface_id);
 	vd("VISAGE surface_ready sid=%u reason=%u", surface_id, reason);
 	status("Ready");
+	push_options();
 	refresh_all();
 }
 

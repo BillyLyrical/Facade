@@ -139,6 +139,9 @@ face never gets a push if the string is unchanged **and** the var was
 never cached (or the cache was dropped). Fix separately; do not paper
 over with a guide repaint.
 
+**Fixed** (app-side): `on_surface_ready` → `push_options()` re-pushes
+`app_options` + `face_options`. STATE_* change-gate stays (2.5s poll).
+
 ### H4 — broker OK_SURFACE / face URI race
 
 Replay goes to `existing->face_conn` after reconnect to the URI in
@@ -303,3 +306,4 @@ Alternative rejected for now:
 | 2026-12-23 | **H1 fix:** libfacade-face per-surface stash + `facade_face_surface_mark_unbuilt`/`_mark_built`. veneer + flint pair them around async rebuild; mock_face same. Re-run: stashed `narration` flushed at `widgets_ready` — `VAR CURRENT_VALUE` appears. Default remains built (sync faces unchanged). |
 | 2026-12-23 | Harness verify: stash + flush delivers `CURRENT_VALUE` at `widgets_ready` on both HOT_RELOAD and FACE_SWAP. lifecycle 20/20. face_vars H1 paths green (initial / release / swap-back) once `/home/clam/dev/tmp` exists for veneer logs; Phase 3 2-window bind-map check still flaky (s2 missing `count`) — pre-existing multi-window gap, not H1. |
 | 2026-12-23 | HOT_RELOAD note: `surface_alloc` fails when the pair is still live → tree is **not** re-parsed. Attach-live after `SURFACE_GONE` (switch back) is the real H1 window — `on_done` → `g_idle_add` rebuild vs immediate `OK_SURFACE`+replay. |
+| 2026-12-23 | **H3 fix:** visage `push_options()` on `on_surface_ready` — reattached face resees `face_options`/`app_options` even when the joined string is unchanged. STATE_* change-gate kept (poll is 2.5s). Separate from H1. |
