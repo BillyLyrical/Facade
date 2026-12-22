@@ -36,6 +36,17 @@ Done in the sizing/copy pass (committed):
 - `script.md` synced: 38 `*(blank line)*` rows removed, A2 table
   updated, Copy shape note rewritten (single line breaks).
 
+Done in the two-channel sweep (issue 2):
+
+- Every `beat_*` `term()` swept: prose that restated the window
+  narration deleted across A (who/squiz/veneer/css/one-css/to-facaded),
+  B (facaded/countdown/visage/network), C (network/real/close), and
+  the i18n-files pack dump. Kept `$` commands, paths, wire/REGISTER
+  lines, pack dumps. `beat_one_css` is now silent (window carries it).
+- `script.md` Terminal rows synced to the thinned output; Two channels
+  rule now states the authoring habit: terminal first, window second,
+  never copy a line across channels.
+
 The arc to preserve on any further copy pass:
 *the UI is a file → poke it (squiz) → swap the renderer (Face) →
 restyle (CSS) → prove it (skin flick) → one CSS rules the desktop →
@@ -71,11 +82,11 @@ or make content panes absorb leftover box space. Until then the box
 cannot be grown from the face — if copy overflows again, trim the
 copy.
 
-### 2. Spiel duplicated between window and terminal
+### 2. Spiel duplicated between window and terminal — resolved
 
-e.g. `beat_who`'s `term()` restates the BEATS_A[0] narration verbatim
+Was: `beat_who`'s `term()` restated the BEATS_A[0] narration verbatim
 ("This window is the demonstrator app." — `beat_who` vs the beat
-table). Violates the two-channel rule (script.md): the window
+table). Violated the two-channel rule (script.md): the window
 demonstrates, the terminal logs the underneath.
 
 Cause: terminal lines were authored by restating the window copy.
@@ -84,12 +95,12 @@ narration), and the pass's term()-doubling step then mirrored the new
 narration prose into term() as well — two channels written from the
 same head instead of the terminal logging only the underneath.
 
-Resolution (not yet applied — this is the work): sweep every `beat_*`
-term() — keep `$` commands, paths, wire lines, pack dumps; delete
-every prose sentence that restates the window copy. The B/C beats the
-copy pass fattened are the worst offenders. Authoring habit after
-that: terminal first (what does the underneath show?), window second
-(the pitch), never copy a line across channels.
+Resolution (applied): swept every `beat_*` term() — kept `$`
+commands, paths, wire lines, pack dumps; deleted every prose sentence
+that restated the window copy. `script.md` Terminal rows synced.
+Authoring habit (now in script.md): terminal first (what does the
+underneath show?), window second (the pitch), never copy a line
+across channels.
 
 ### 3. Countdown Toggle 2→1 hides all windows
 
@@ -227,15 +238,14 @@ tables keep the rendered form.
 
 ## Next session, in order
 
-1. Strip the duplicated spiel from `beat_*` term() (issue 2).
-2. StageC.md + Close-beat command (issue 8) — decide location, write
+1. StageC.md + Close-beat command (issue 8) — decide location, write
    the runbook, print the brochure invocation.
-3. Then the product bugs: countdown 2→1 (3), var replay on attach (5),
+2. Then the product bugs: countdown 2→1 (3), var replay on attach (5),
    i18n buttons (6) + no-reload flips (7).
-4. Optional: heredoc copy authoring (see copy-authoring note) if the
+3. Optional: heredoc copy authoring (see copy-authoring note) if the
    `\n` escapes start to hurt; TextArea sizing (1) when spec work is
    wanted.
-5. Flint TextArea (4) and the older queue when there is room.
+4. Flint TextArea (4) and the older queue when there is room.
 
 Watch on the next walk: A2's last line (trimmed this pass — should
 sit inside the box now), and whether `height(480)` with the fixed

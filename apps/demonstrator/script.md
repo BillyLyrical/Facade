@@ -12,6 +12,8 @@ seat-taking.
 
 **Two channels.** The window demonstrates. The terminal logs the
 underneath — commands, packs, wire. Short window, honest terminal.
+Author terminal first (what does the underneath show?), window second
+(the pitch); never copy a line across channels.
 
 **Register.** Hi, welcome / Cool, huh? / Dead Ahead. Not brochure
 voice. Not AI speak. Unix devs who read HN. Say what is not proven.
@@ -82,9 +84,6 @@ content (A-labels stay stable).
 | | squiz is not the product. It is the thing you use to poke Facade |
 | | before you commit to a session. |
 | **Terminal** | `$ squiz -f veneer -b demonstrator.face -l demonstrator.py` |
-| | `one-shot harness — one blueprint, one face, one logic, private socket` |
-| | `not the product; the thing you use to poke Facade before you commit` |
-| | `to a session. (facaded is the session later.)` |
 | **Human** | Next. |
 | **Guide** | Nothing. |
 
@@ -97,7 +96,6 @@ content (A-labels stay stable).
 | | The app knows nothing about GTK. It only speaks the wire. |
 | | Change the Face and this same app appears somewhere else entirely. |
 | **Terminal** | `faces/veneer/veneer` |
-| | `A Face is a Facade renderer. veneer is the GTK3 Face.` |
 | **Human** | Next. |
 | **Guide** | Nothing. |
 
@@ -112,7 +110,6 @@ content (A-labels stay stable).
 | | change while nothing else does. |
 | **Terminal** | `faces/veneer/styles/gtk-*.css` |
 | | `aqua / bakelite / blacklight / neuromance` |
-| | `Facade doesn't style like HTML — but some Faces accept CSS.` |
 | **Human** | Next. |
 | **Guide** | Nothing. |
 
@@ -148,8 +145,7 @@ content (A-labels stay stable).
 | | A process could evolve that file every minute, forever, and |
 | | your desktop would keep changing around you. |
 | | Just saying. |
-| **Terminal** | `one Face + one CSS file → whole desktop` |
-| | `a process could evolve it every minute, forever` |
+| **Terminal** | *(quiet)* |
 | **Human** | Next. |
 | **Guide** | Nothing. Let it hang in the air. |
 
@@ -165,7 +161,6 @@ content (A-labels stay stable).
 | | new one opens — same app, same blueprint, now running in facaded. |
 | **Terminal** | `^C squiz — this window closes` |
 | | `$ facaded --config …/config` |
-| | `a NEW window opens on facaded (same app, new substrate)` |
 | | `  (Next makes the switch — read this first)` |
 | | *then, on the confirming click:* `rebinding guide onto facaded (stage B)…` |
 | **Human** | Read. Next (this second click makes the switch). |
@@ -187,10 +182,8 @@ window, new substrate. Guide owns processes; human drives apps.
 | | old window is gone, and this one is still here. |
 | | That is what facaded buys you: a session, not a one-shot. Apps |
 | | register. Faces attach. Windows outlive the call that made them. |
-| **Terminal** | `facaded --home test/demonstrator/tmp` |
-| | `REGISTER demonstrator → session 1` |
-| | `  the process that drew the squiz window is gone; this is` |
-| | `  still here. windows outlive the call that made them.` |
+| **Terminal** | `  bind  quic://…` |
+| | `  REGISTER demonstrator → session 1` |
 | **Human** | Next. |
 | **Guide** | Already restarted narrator under sandbox facaded (A9). Nothing else. |
 
@@ -203,10 +196,8 @@ window, new substrate. Guide owns processes; human drives apps.
 | | Stop. Reset. Toggle. |
 | | Toggle is the point: one app, two windows, one count. State |
 | | lives in the app; the windows are just views of it. |
-| **Terminal** | `REGISTER countdown → session 2` |
-| | `$ countdown --blueprint countdown.face` |
-| | `  Toggle: one app → two windows, one count` |
-| | `  state lives in the process; the windows are views of it` |
+| **Terminal** | `$ countdown --blueprint countdown.face` |
+| | `  REGISTER countdown → session 2` |
 | **Human** | Play: Start / Stop / Reset. Toggle View (1↔2). Count never stops. |
 | **Guide** | Bring up countdown against facaded. Never its seat. |
 
@@ -219,8 +210,7 @@ window, new substrate. Guide owns processes; human drives apps.
 | | veneer is GTK. flint is FLTK. dandy is a browser. |
 | | Run Countdown in a different Face and the count keeps running. |
 | | The app never knew which Face you attached, and it never will. |
-| **Terminal** | `Same app. Three Faces. Pick one in the visage window.` |
-| | `  veneer (GTK3) · flint (FLTK) · dandy (browser)` |
+| **Terminal** | `  veneer (GTK3) · flint (FLTK) · dandy (browser)` |
 | | `  CMD_SWITCH_FACE  —  count keeps running through the swap` |
 | | `CMD_SWITCH_FACE  veneer → flint   (count=42)` |
 | | `CMD_SWITCH_FACE  flint → dandy    (count=41)` |
@@ -268,10 +258,7 @@ Cool.                                                                           
 | | not a feature request. |
 | | That is what it means for the UI to be data: every language is |
 | | a file you can hold in your hand. |
-| **Terminal** | show `arr.i18n` |
-| | `i18n packs are plain text — read one, edit one, send us one.` |
-| | `a translation is a file drop, not a feature request.` |
-| | `every language is a file you can hold in your hand.` |
+| **Terminal** | show `arr.i18n` *(the pack, line by line)* |
 | **Human** | Next. |
 | **Guide** | Soft invite. Files are the write path; lookup is the broker DB. |
 
@@ -284,9 +271,7 @@ Cool.                                                                           
 | | blueprint and its events — so a window can be drawn anywhere a |
 | | Face is running. |
 | | Next: two brokers, one app, and a real wire between them. |
-| **Terminal** | `the wire carries the blueprint and its events — structure,` |
-| | `not pixels. the window is drawn wherever a Face is running.` |
-| | `QUIC + PSK.` |
+| **Terminal** | `QUIC + PSK.` |
 | **Human** | Next. |
 | **Guide** | Nothing. The door into stage C. |
 
@@ -312,11 +297,13 @@ another machine.”
 | | Run the commands below yourself, or click Next to skip. Both |
 | | brokers are on this machine; that is honest, and the topology |
 | | is still real. |
-| **Terminal** | `QUIC + PSK  —  not a tunnel for pixels` |
+| **Terminal** | `You start these. I never do.` |
 | | `$ test/demonstrator/tmp/start_peer.sh` |
 | | *(or the two commands the script prints: facaded B, then brochure)* |
-| | `  peer = quic://<lan-ip>:4433   share = brochure` |
-| | `  share→peer  →  B spawns veneer  →  brochure window` |
+| | `  peer = quic://<lan-ip>:4433   psk = …` |
+| | `  share = brochure   →  B spawns veneer  →  window via B` |
+| | `Prove the topology, not a second screen:` |
+| | `  facade-ctl … sessions` *(once per broker)* |
 | **Human** | Run the commands in another terminal (or skip). Browse the docs. Next when done. |
 | **Guide** | Write B sandbox + certs + `start_peer.sh`. Print the commands. Never start them. Never take brochure's seat. |
 
@@ -336,8 +323,6 @@ is a test, not the LAN proof.
 | | `  # same [transport] / [peers] on both hosts, each its own IP` |
 | | `  # then: facade/doc/demo_peer.md` |
 | | `  # A-side: PEER=quic://other:4433 N4_REMOTE=1` |
-| | `Non-claims stay honest: no multi-user identity, no mesh,` |
-| | `no NAT traversal. PSK + deny-by-default is demo scaffold.` |
 | **Human** | Read. Next. |
 | **Guide** | Nothing. |
 

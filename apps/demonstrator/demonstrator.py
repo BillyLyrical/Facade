@@ -631,9 +631,7 @@ class Ctx:
 # ── Phase A beats ────────────────────────────────────────────────
 
 def beat_who(ctx, tour):
-    term("This window is the demonstrator app.")
     term("  blueprint  apps/demonstrator/demonstrator.face")
-    term("You can read it. You can edit it ...but not right now please.")
     with open(TOUR_FACE) as f:
         src = f.read()
     term("")
@@ -643,20 +641,15 @@ def beat_who(ctx, tour):
 
 def beat_squiz(ctx, tour):
     term(f"$ squiz -f veneer -b demonstrator.face -l demonstrator.py")
-    term("one-shot harness — one blueprint, one face, one logic, private socket")
-    term("not the product; the thing you use to poke Facade before you commit")
-    term("to a session. (facaded is the session later.)")
 
 
 def beat_veneer(ctx, tour):
     term("faces/veneer/veneer")
-    term("A Face is a Facade renderer. veneer is the GTK3 Face.")
 
 
 def beat_css(ctx, tour):
     term("faces/veneer/styles/gtk-*.css")
     term("aqua / bakelite / blacklight / neuromance")
-    term("Facade doesn't style like HTML — but some Faces accept CSS.")
 
 
 def beat_skin_flick(ctx, tour):
@@ -668,9 +661,8 @@ def beat_skin_hold(ctx, tour):
 
 
 def beat_one_css(ctx, tour):
-    # Just-saying beat after CSS: no action, only the idea.
-    term("one Face + one CSS file → whole desktop")
-    term("a process could evolve it every minute, forever")
+    # Just-saying beat after CSS: window carries the idea, terminal stays quiet.
+    pass
 
 
 def beat_i18n(ctx, tour):
@@ -694,10 +686,6 @@ def beat_i18n_files(ctx, tour):
         with open(arr) as f:
             for line in f.read().splitlines():
                 term(f"  {line}")
-    term("")
-    term("i18n packs are plain text — read one, edit one, send us one.")
-    term("a translation is a file drop, not a feature request.")
-    term("every language is a file you can hold in your hand.")
 
 
 def beat_to_facaded(ctx, tour):
@@ -705,7 +693,6 @@ def beat_to_facaded(ctx, tour):
     otherwise this window dies before the copy can be read."""
     term("^C squiz — this window closes")
     term(f"$ facaded --config {FACADE_HOME}/config")
-    term("  a NEW window opens on facaded (same app, new substrate)")
     term("  (Next makes the switch — read this first)")
     ctx.exit_pending = True
 
@@ -741,47 +728,29 @@ def do_rebirth(ctx, tour):
 # ── Phase B beats ────────────────────────────────────────────────
 
 def beat_b_facaded(ctx, tour):
-    term("This is a NEW window — the squiz one closed.")
-    term("Same demonstrator app, same demonstrator.face:")
-    term("but now on facaded — a real daemon session, not a one-shot.")
     term(f"  bind  {os.environ.get('FACADE_BROKER_URI', '?')}")
     term("  REGISTER demonstrator → session 1")
-    term("  the process that drew the squiz window is gone; this is")
-    term("  still here. windows outlive the call that made them.")
 
 
 def beat_b_countdown(ctx, tour):
     ctx.countdown.ensure()
     term("")
-    term("countdown — a real app on facaded, not a mock-up")
     term("$ countdown --blueprint countdown.face")
     term("  REGISTER countdown → session 2")
-    term("  Start / Stop / Reset / Toggle")
-    term("  Toggle: one app → two windows, one count")
-    term("  state lives in the process; the windows are views of it")
 
 
 def beat_b_visage(ctx, tour):
     ctx.visage.ensure()
     term("")
-    term("Same app. Three Faces. Pick one in the visage window.")
     term("  veneer (GTK3) · flint (FLTK) · dandy (browser)")
     term("  CMD_SWITCH_FACE  —  count keeps running through the swap")
-    term("a Face reads the blueprint and draws it; the app never knows")
-    term("which Face attached. run Countdown in another Face and see.")
 
 
 def beat_b_network(ctx, tour):
-    term("Facade can cross a machine.")
-    term("the wire carries the blueprint and its events — structure,")
-    term("not pixels. the window is drawn wherever a Face is running.")
     term("QUIC + PSK.")
-    term("Next: two brokers, one app, real wire.")
 
 
 def beat_c_network(ctx, tour):
-    term("Two brokers, one box. Real QUIC + PSK.")
-    term("App on A. Window via B. Not a tunnel for pixels.")
     term("")
     try:
         info = write_peer_sandbox()
@@ -793,7 +762,7 @@ def beat_c_network(ctx, tour):
         term("  (skip to Next — no peer sandbox)")
         return
     term("")
-    term("You start these. I never do. (Or just click Next to skip.)")
+    term("You start these. I never do.")
     term("")
     term(f"$ {info['start']}")
     term("")
@@ -807,28 +776,21 @@ def beat_c_network(ctx, tour):
     term(f"  peer = {info['uri']}   psk = {PEER_PSK}")
     term("  share = brochure   →  B spawns veneer  →  window via B")
     term("")
-    term("Honest non-claim: both brokers are on this machine.")
     term("Prove the topology, not a second screen:")
     term(f"  facade-ctl --facaded-socket {facaded_paths()['face']} sessions")
     term(f"  facade-ctl --facaded-socket {os.path.join(info['b'], 'sock', 'face.sock')} sessions")
 
 
 def beat_c_real(ctx, tour):
-    term("You already did the hard part on this machine.")
-    term("Two machines is the same recipe with IPs instead of one box.")
     term("")
     term("$ tools/deploy.sh user@host")
     term("  # same [transport] / [peers] on both hosts, each its own IP")
     term("  # then: facade/doc/demo_peer.md")
     term("  # A-side: PEER=quic://other:4433 N4_REMOTE=1")
     term("")
-    term("Non-claims stay honest: no multi-user identity, no mesh,")
-    term("no NAT traversal. PSK + deny-by-default is demo scaffold.")
 
 
 def beat_c_close(ctx, tour):
-    term("X11 ships pixels. Facade ships structure.")
-    term("That is the whole story. Your turn — the tour is yours now:")
     term("")
     term("  -- this tour again, stage A then B")
     term(f"$ {os.path.join(REPO, 'apps', 'demonstrator', 'run.sh')}")
