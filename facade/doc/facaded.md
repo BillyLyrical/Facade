@@ -73,7 +73,7 @@ Session (auth boundary)
 
 ```ini
 [broker]
-listen = /path/to/bind.sock      # BIND socket path
+listen = /path/to/facaded.sock   # BIND socket path
 face_listen = /path/to/face.sock # FACE socket path
 db_path = /path/to/store.db      # SQLite database
 blueprint_dir = /path/to/bps     # Blueprint file directory
@@ -85,8 +85,8 @@ Config file: `~/.facade/config` (INI format, defaults if missing).
 
 ```
 1. facaded starts
-   bind(~/.facade/sock/bind.sock)  [BIND socket]
-   bind(~/.facade/sock/face.sock)  [FACE socket]
+   bind(~/.facade/sock/facaded.sock)  [BIND socket]
+   bind(~/.facade/sock/face.sock)    [FACE socket]
 
 2. App starts
    App → facaded : HELLO(App name, flags)

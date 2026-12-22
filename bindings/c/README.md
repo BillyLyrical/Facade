@@ -21,7 +21,7 @@ cc -o myface myface.c $(pkg-config --cflags --libs facade-face)
 
 - C99 compiler
 - libnng (NNG library)
-- facaded running (`~/.facade/sock/bind.sock`)
+- facaded running (`~/.facade/sock/facaded.sock`)
 
 ## Install
 
@@ -59,7 +59,7 @@ make example
 #include <facade/facade-bind.h>
 
 /* Connect */
-facade_bind_t *b = facade_bind_connect("unix:///path/to/bind.sock");
+facade_bind_t *b = facade_bind_connect("unix:///path/to/facaded.sock");
 
 /* Handshake */
 facade_bind_hello(b, "myapp", 0);

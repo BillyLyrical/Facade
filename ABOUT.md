@@ -46,7 +46,7 @@ libfacade-bind connects to Facades Broker and Faces, maintains application runti
 
 The Broker uses `libfacade-broker.so` to assign Apps with Faces and generally implement the users policies,
 
-The Broker manages `facaded` the Facade Daemon, which listens on default private socket `~/facade/sock/facaded.sock`
+The Broker manages `facaded` the Facade Daemon, which listens on default private socket `~/.facade/sock/facaded.sock`
 
  It serves as the primary system brain, managing user preferences and coordinating the lifecycle of the GUI.  Language Localisation is handled here. It handles initial connection handshakes, selects the appropriate `.face` definition file, and queries local SQLite database matrices to apply user-specific themes, language localisations, and style overrides.
 

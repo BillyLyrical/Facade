@@ -10,7 +10,7 @@ import (
 )
 
 func main() {
-	uri := "unix:///home/facade/.facade/sock/bind.sock"
+	uri := "unix:///home/facade/.facade/sock/facaded.sock"
 	bp := `App[]
   Window[ title("Example") ]
     Box[ orientation("vertical") ]

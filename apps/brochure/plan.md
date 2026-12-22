@@ -65,7 +65,7 @@ veneer `md_render` fixes that came out of this (worth knowing):
 make -C apps/brochure
 
 # against a broker (local UDS)
-FACADE_BROKER_URI=unix://$FACADE_HOME/bind.sock \
+FACADE_BROKER_URI=unix://$FACADE_HOME/sock/facaded.sock \
   apps/brochure/brochure --docs facade/doc
 
 # or via squiz (single-app harness)

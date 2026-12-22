@@ -30,7 +30,7 @@ static void on_sigint(int sig) {
 }
 
 int main(int argc, char **argv) {
-	const char *uri = "unix:///home/user/.facade/sock/bind.sock";
+	const char *uri = "unix:///home/user/.facade/sock/facaded.sock";
 	const char *bp =
 		"App[]\n"
 		"  Window[ title(\"Example\") ]\n"

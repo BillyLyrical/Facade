@@ -157,7 +157,7 @@ Options:
   --blueprint <file>  blueprint file (default: brochure.face beside the binary)
 
 Example:
-  FACADE_BROKER_URI=unix://$FACADE_HOME/bind.sock \
+  FACADE_BROKER_URI=unix://$FACADE_HOME/sock/facaded.sock \
     brochure --docs facade/doc --landing facade/doc/vision.md
 `)
 	}
@@ -177,7 +177,7 @@ Example:
 		bindURI = os.Getenv("FACADE_BIND_URI")
 	}
 	if bindURI == "" {
-		fmt.Fprintln(os.Stderr, "brochure: set FACADE_BROKER_URI or pass --uri unix://…/bind.sock")
+		fmt.Fprintln(os.Stderr, "brochure: set FACADE_BROKER_URI or pass --uri unix://…/sock/facaded.sock")
 		os.Exit(2)
 	}
 
