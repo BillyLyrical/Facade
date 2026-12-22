@@ -60,7 +60,7 @@ on screen is either us showing structure or their own hands proving it.
 |---|------|------|--------------|
 | 14 | Network, simulated | hands-on | Printed commands start broker B (or skip): app on A, window via B — real QUIC+PSK, one box. |
 | 15 | Do it for real | page | `tools/deploy.sh user@host` + `demo_peer.md` — "you already did the hard part on this machine". |
-| 16 | Close | page | Claim ladder + "your turn" commands to run the pieces themselves. |
+| 16 | Close | page | Claim ladder + one terminal command: brochure `--landing facade/doc/StageC.md` — the self-contained Stage C runbook (peer, deploy, proof, non-claims). |
 
 ## Two-host network demo — audience deployment (discussion)
 

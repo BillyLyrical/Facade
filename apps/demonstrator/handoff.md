@@ -47,6 +47,23 @@ Done in the two-channel sweep (issue 2):
   rule now states the authoring habit: terminal first, window second,
   never copy a line across channels.
 
+Done in the StageC pass (issue 8):
+
+- `facade/doc/StageC.md` written: self-contained Stage C runbook —
+  one-box peer + brochure commands, two-machine recipe
+  (`tools/deploy.sh`), why the commands are shaped that way, proof via
+  `facade-ctl sessions` A vs B, honest non-claims (same list as
+  demo_peer.md), relaunch line. Location decided: `facade/doc/` so it
+  sits in the brochure `--docs` tree beside demo_peer.md/vision.md.
+- Close beat (C3) shrunk: terminal prints only the brochure
+  invocation with `--landing …/StageC.md`; runbook carries the rest
+  (run.sh, test_net.sh, sessions, deploy). Window copy follows
+  ("one command: the Stage C runbook"). `script.md` C3 synced;
+  `plan.md` beat 16 row updated.
+- `apps/brochure`: custom `flag.Usage` — `--help`/`-h` print a
+  hand-rolled usage (double-dash flags, defaults, example), exit 0.
+  Was Go's bare default.
+
 The arc to preserve on any further copy pass:
 *the UI is a file → poke it (squiz) → swap the renderer (Face) →
 restyle (CSS) → prove it (skin flick) → one CSS rules the desktop →
@@ -239,8 +256,9 @@ tables keep the rendered form.
 
 ## Next session, in order
 
-1. StageC.md + Close-beat command (issue 8) — decide location, write
-   the runbook, print the brochure invocation.
+1. ~~StageC.md + Close-beat command (issue 8)~~ — done (see Where
+   things stand). Walk the tour once to eyeball C1–C3 and the new
+   Close terminal line.
 2. Then the product bugs: var replay on attach (5), i18n buttons (6) +
    no-reload flips (7).
 3. Optional: heredoc copy authoring (see copy-authoring note) if the

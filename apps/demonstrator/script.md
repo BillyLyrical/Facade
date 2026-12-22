@@ -333,14 +333,13 @@ is a test, not the LAN proof.
 | **Window** | X11 ships pixels. Facade ships structure. |
 | | That is the whole story. One file is the UI. A Face draws it. |
 | | A session keeps it alive. The wire carries it anywhere. |
-| | Your turn — the tour is yours now. The commands below are |
-| | printed in the terminal, each one labelled with what it is for. |
-| **Terminal** | `apps/demonstrator/run.sh`  — this tour |
-| | `apps/brochure/brochure`      — the doc display |
-| | `./test/quic/test_net.sh`     — the peer spine |
-| | `facade-ctl sessions`         — agent handle |
+| | Your turn — the tour is yours now. The terminal prints one |
+| | command: the Stage C runbook, open it and browse. |
+| **Terminal** | `-- landing facade/doc/StageC.md` |
+| | `$ apps/brochure/brochure --docs facade/doc \` |
+| | `    --landing facade/doc/StageC.md`  — the runbook (peer, deploy, proof) |
 | **Human** | Quit when ready. |
-| **Guide** | Nothing. |
+| **Guide** | Nothing. Never starts brochure (design rule #1). |
 
 ---
 

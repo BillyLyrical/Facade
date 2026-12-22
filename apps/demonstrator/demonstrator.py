@@ -792,19 +792,10 @@ def beat_c_real(ctx, tour):
 
 def beat_c_close(ctx, tour):
     term("")
-    term("  -- this tour again, stage A then B")
-    term(f"$ {os.path.join(REPO, 'apps', 'demonstrator', 'run.sh')}")
-    term("")
-    term("  -- the doc display: browse facade/doc/, land on doc/vision.md")
+    term("  -- the Stage C runbook: peer brokers, deploy, proof, non-claims")
     term(f"$ {os.path.join(REPO, 'apps', 'brochure', 'brochure')} "
          f"--docs {os.path.join(REPO, 'facade', 'doc')} "
-         f"--landing {os.path.join(REPO, 'facade', 'doc', 'vision.md')}")
-    term("")
-    term("  -- the peer spine (two brokers, real QUIC + PSK)")
-    term(f"$ {os.path.join(REPO, 'test', 'quic', 'test_net.sh')}")
-    term("")
-    term("  -- what is actually running: sessions, faces, peers")
-    term("$ facade-ctl sessions")
+         f"--landing {os.path.join(REPO, 'facade', 'doc', 'StageC.md')}")
     term("")
     term("Quit when ready.")
 
@@ -931,8 +922,8 @@ BEATS_B = [
      "X11 ships pixels. Facade ships structure.\n"
      "That is the whole story. One file is the UI. A Face draws it. "
      "A session keeps it alive. The wire carries it anywhere.\n"
-     "Your turn — the tour is yours now. The commands below are "
-     "printed in the terminal, each one labelled with what it is for.",
+     "Your turn — the tour is yours now. The terminal prints one "
+     "command: the Stage C runbook, open it and browse.",
      beat_c_close),
 ]
 

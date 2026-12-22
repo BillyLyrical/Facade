@@ -142,6 +142,25 @@ func indexOfKey(docs []Doc, pick string) int {
 // ── wire ───────────────────────────────────────────────────────────
 
 func main() {
+	// Hand-rolled usage (not Go's default): double-dash flags like the
+	// C tools, defaults spelled out, one runnable example. --help/-h
+	// print this and exit 0 (flag.ErrHelp).
+	flag.Usage = func() {
+		fmt.Fprintf(os.Stderr, `brochure — markdown doc display for the Facade doc tree
+
+Usage: brochure [options]
+
+Options:
+  --uri <uri>         bind URI (default: $FACADE_BROKER_URI or $FACADE_BIND_URI)
+  --docs <dir>        doc tree root (default: facade/doc or $FACADE_DOC_DIR)
+  --landing <file>    compelling preloaded doc (default: landing.md beside the binary)
+  --blueprint <file>  blueprint file (default: brochure.face beside the binary)
+
+Example:
+  FACADE_BROKER_URI=unix://$FACADE_HOME/bind.sock \
+    brochure --docs facade/doc --landing facade/doc/vision.md
+`)
+	}
 	var (
 		uri      = flag.String("uri", "", "bind URI (default: $FACADE_BROKER_URI)")
 		docsRoot = flag.String("docs", "", "doc tree root (default: facade/doc or $FACADE_DOC_DIR)")
