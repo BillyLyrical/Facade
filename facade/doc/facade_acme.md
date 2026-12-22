@@ -129,7 +129,7 @@ printf '%s\n' \
 
 # 3. Tweak CSS, then push it. Copy + strictly increasing mtime
 #    (surface_style_watch compares whole-second st_mtime).
-cp faces/veneer/gtk-aqua.css /path/to/live.css
+cp faces/veneer/styles/gtk-aqua.css /path/to/live.css
 python3 -c "import os,time; t=time.time()+1; os.utime('/path/to/live.css',(t,t))"
 # veneer log: "CSS stylesheet applied globally (N bytes)"
 ```

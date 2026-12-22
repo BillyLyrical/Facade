@@ -23,7 +23,7 @@ import sys
 import time
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-VENeer_CSS = os.path.join(REPO, "faces", "veneer")
+VENeer_CSS = os.path.join(REPO, "faces", "veneer", "styles")
 DEFAULT_SKINS = [
     os.path.join(VENeer_CSS, name)
     for name in (
@@ -76,7 +76,7 @@ def main():
     ap.add_argument("--logic", default=os.path.join(REPO, "apps", "countdown", "countdown"))
     ap.add_argument("--squiz", default=os.path.join(REPO, "facade", "src", "squiz", "squiz"))
     ap.add_argument("skins", nargs="*",
-                    help="css files to cycle (default: faces/veneer/gtk-*.css)")
+                    help="css files to cycle (default: faces/veneer/styles/gtk-*.css)")
     args = ap.parse_args()
 
     skins = resolve_skins(args)

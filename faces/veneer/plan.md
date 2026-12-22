@@ -32,7 +32,7 @@ faces/veneer/
 ├── widget.c          # Opcode → GtkWidget creation, prop application
 ├── widget.h          # Widget function declarations
 ├── stylesheet.c      # GTK CSS provider + facade-kv fallback via Pango
-└── gtk-aqua.css      # Sample GTK3 Aqua theme (~2KB) for CMD_SET_STYLE / hot-reload
+└── styles/           # Selectable skins: gtk-*.css for CMD_SET_STYLE / hot-reload
 ```
 
 ## Widget Mapping

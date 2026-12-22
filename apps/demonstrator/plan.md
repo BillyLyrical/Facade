@@ -234,7 +234,7 @@ Copy-path notes:
   for real installs — `run.sh` must replicate).
 - visage admin list in the sandbox config (`CMD_SWITCH_FACE` path).
 - CSS skins: 2 sheets that read well on both veneer (GtkCssProvider)
-  and dandy (browser `<style>`). `faces/veneer/gtk-aqua.css` is
+  and dandy (browser `<style>`). `faces/veneer/styles/gtk-aqua.css` is
   material. flint unaffected by design.
 - i18n: one second-language pack for countdown (keys are already
   `@`-style).

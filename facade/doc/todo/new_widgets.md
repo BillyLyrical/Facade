@@ -407,3 +407,56 @@ Face parses the comma-separated values and updates the tree model.
 - **File browser**: Directory tree with files
 - **Settings editor**: Hierarchical settings with values
 - **Process monitor**: Process tree with CPU/memory
+
+
+## TextArea sizing — no size story in the spec (2026-12-23)
+
+The demonstrator hit this: the narration TextArea cannot be sized from
+the face.
+
+- `height` / `expandable` on TextArea are **rejected by lint** —
+  `VALIDATE ERROR: property 'height' not allowed on widget 'TextArea'`.
+  The allowed-props bitmap is generated from `spec/Widgets.d`, and
+  TextArea's spec carries no size props (only text, alt_text, align,
+  hint, wrap, tooltip, placeholder, onchange, muted, highlight).
+- Growing the Window does **not** grow the box: veneer packs TextArea
+  without expand (`pack_child`'s expand-by-default list is
+  ScrolledViewport/Markdown only), so extra window height lands as
+  dead space below the buttons. Measured 360 vs 420 — box unchanged.
+- Demo workaround (accepted): make the copy fit the fixed ~6.5-line
+  box — single line breaks, `height(480)`, A2 trimmed. Root cause
+  deferred to the spec.
+
+Request: give TextArea (and content panes generally) a legal sizing
+story — either allow `height`/`expandable` on TextArea, or state in
+the spec that content panes absorb leftover box space, and implement
+that uniformly in every face.
+
+
+## Widget specs: formalized, thorough, correct (→ Committee)
+
+The TextArea gap is one instance of a class: **specs don't state
+layout semantics**. What a complete widget spec should declare — with
+every face deriving from that one authoritative source:
+
+- allowed properties (already generated → `allowed_props.h` — good)
+- size behaviour: natural size requested, whether it expands to
+  absorb leftover box space, and the defaults
+- what happens when the window gives more (or less) space than the
+  content needs
+
+Two divergences found the same day, both from missing/incorrect spec
+text:
+
+- **TextArea**: no size props, no expansion statement — veneer guesses
+  with a hardcoded `gtk_widget_set_size_request(sw, -1, 120)`.
+- **VSpacer**: spec says `expandable` **default true**
+  (`W0010-VSpacer.spec`); veneer's `pack_child` defaults it to
+  **false** when the prop is absent. One of them is wrong and nothing
+  but reading both sides reveals it.
+
+Task for the Committee: audit every widget spec for correctness and
+completeness (properties, layout/size semantics, defaults,
+cross-face expectations), reconcile against what the faces actually
+do today, and keep `tools/make_validate.pl` regeneration as the
+single source of truth.

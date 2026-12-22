@@ -84,7 +84,7 @@ PEER_PORT = 4433
 # Fancy skins only — opening skin is gtk-bluepencil (run.sh seeds live.css);
 # A6 flick is the dull→technicolor reveal, so never lead with bluepencil here.
 SKINS = [
-    os.path.join(REPO, "faces", "veneer", n)
+    os.path.join(REPO, "faces", "veneer", "styles", n)
     for n in (
         "gtk-aqua.css",
         "gtk-bakelite.css",
@@ -654,7 +654,7 @@ def beat_veneer(ctx, tour):
 
 
 def beat_css(ctx, tour):
-    term("faces/veneer/gtk-*.css")
+    term("faces/veneer/styles/gtk-*.css")
     term("aqua / bakelite / blacklight / neuromance")
     term("Facade doesn't style like HTML — but some Faces accept CSS.")
 

@@ -110,7 +110,7 @@ content (A-labels stay stable).
 | | But some Faces accept CSS. veneer does. |
 | | The next screen hot-reloads a stylesheet. Watch the whole window |
 | | change while nothing else does. |
-| **Terminal** | `faces/veneer/gtk-*.css` |
+| **Terminal** | `faces/veneer/styles/gtk-*.css` |
 | | `aqua / bakelite / blacklight / neuromance` |
 | | `Facade doesn't style like HTML — but some Faces accept CSS.` |
 | **Human** | Next. |

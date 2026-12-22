@@ -29,7 +29,7 @@
 - `apps/demonstrator/` — script of record (A1–A9 / B1–B6 / C1–C3), `run.sh`, `demonstrator.py`
 - `apps/brochure` — Go markdown companion (network-beat object)
 - `facade/doc/demo_peer.md` — peer one-pager (non-claims)
-- `faces/veneer/gtk-bluepencil.css` — opening draft skin; A6 flick → aqua/bakelite/… (dull→technicolor)
+- `faces/veneer/styles/gtk-bluepencil.css` — opening draft skin; A6 flick → aqua/bakelite/… (dull→technicolor)
 - veneer Markdown render stack + box fill
 
 ---

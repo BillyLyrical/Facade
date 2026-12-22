@@ -98,6 +98,31 @@ Facade Committee to thrash out, post-demo. What we DO know:
 | `bp_resolve_stylesheet()` | DB style_prefs → global config text |
 | `$FACADE_HOME/styles/` dirs | created by setup.sh, unread by code |
 
+## Face-local style directory — adopted, needs formalizing (2026-12-23)
+
+Convention taken up: a face that ships **selectable** style files keeps
+them in `{face}/styles/` (plural — it's a collection of skins, and it
+matches the existing `~/.facade/styles/` user library). veneer's five
+`gtk-*.css` skins moved from the flat face dir to
+`faces/veneer/styles/`.
+
+What the convention does NOT settle — formalize later:
+
+- **Who resolves it.** Nothing scans that dir today; every style path
+  is explicit (squiz `-s`, CMD_SET_STYLE → style_prefs DB, `[face]`
+  config fallback). Should squiz/broker offer a resolution step
+  (`--style gtk-aqua` → the face's `styles/gtk-aqua.css`), or is the
+  dir purely a source-tree convention for callers to hardcode against?
+- **Scope.** Selectable skins only — a face's *internal* assets (e.g.
+  dandy's served `style.css`) stay at the face root.
+- **Relation to the other two stores**: user library
+  `~/.facade/styles/` (read by `squiz --show-stylesheets`) and the
+  unread `$FACADE_HOME/styles/{facade-kv,gtk3}/` from setup.sh.
+- **Install/packaging**: does `make install` / a face distribution
+  copy `styles/` along with the binary?
+
+Status: files moved; no resolver consumes the convention yet.
+
 ## Next step when picked up
 
 Post-demo: committee canvasses face vendors on the semantic-style registry and

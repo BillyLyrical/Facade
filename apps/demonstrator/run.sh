@@ -72,7 +72,7 @@ cp "$REPO/apps/countdown/countdown.face" "$REPO/apps/countdown/countdown2.face" 
 
 # Opening skin: bluepencil (draft, understated). A6 skin-flick then
 # hot-reloads live.css through aqua/bakelite/… — dull → technicolor.
-cp "$REPO/faces/veneer/gtk-bluepencil.css" "$FACADE_HOME/live.css"
+cp "$REPO/faces/veneer/styles/gtk-bluepencil.css" "$FACADE_HOME/live.css"
 
 # A8 language packs — squiz -i tour loads ~/.facade/i18n/tour.i18n
 mkdir -p "$HOME/.facade/i18n"
