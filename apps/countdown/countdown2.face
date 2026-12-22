@@ -5,12 +5,12 @@ App[
         height(250)
         Box[
             orientation("vertical")
-            Title[
-                text(Var[bind("count") default("100")])
-                size(72)
-                font("mono")
-                style("bold")
+            Label[
+                text(@controls)
                 align("center")
+                bold(true)
+                heft("large")
+                hint("heading")
             ]
             Separator[]
             Box[
@@ -48,6 +48,7 @@ App[
     Translate[
         @countdown_timer("Countdown Timer")
         @countdown_log("Countdown Log")
+        @controls("Controls")
         @start("Start")
         @stop("Stop")
         @reset("Reset")
