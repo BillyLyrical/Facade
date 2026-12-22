@@ -249,11 +249,13 @@ Copy-path notes:
   `bind.poll()` (the dispatcher). A nested poll raises
   `FACADE_BIND_ERR_REENTRANT` ("nested poll/drain from callback") and
   used to kill the tour at the i18n beat. Rule: callbacks record intent,
-  the main loop performs I/O. `safe_var` queues `(name, val)` when no
-  surface is up; `apply_lang` sets `_pending_repaint`; `say()` defers
-  its DEMO_CAPTURE grab. The main loop drains all three right after
-  `poll()` returns. Order matters — repaint first (restores the
-  pre-reload say), then the queue (overrides with newer values like
+  the main loop performs I/O. `safe_var` records every send into
+  `_last_vars` and queues `(name, val)` when no surface is up;
+  `apply_lang` / `on_surface_ready` set `_pending_repaint`; `say()`
+  defers its DEMO_CAPTURE grab. The main loop drains all three right
+  after `poll()` returns. Order matters — repaint first (re-sends
+  `_last_vars`, so a reload **or** external FACE_SWAP restores
+  narration), then the queue (overrides with newer values like
   "Cool."), then capture.
 
 - **`bind.reload()` is a surface gap.** It closes every surface then

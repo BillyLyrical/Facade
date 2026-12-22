@@ -648,6 +648,49 @@ static void send_font_info(int type_idx, const char *font_name) {
 	facade_bind_send_var_string_to(bind, g_info_surface_id, "info_preview_name", font_name);
 }
 
+/* Fresh seat has no history — re-push options + selections on every ready. */
+static void re_push_main(void) {
+	if (!g_surface_id || !bind) return;
+	load_font_dirs();
+	do_font_scan();
+	for (int i = 0; i < FONT_TYPE_COUNT; i++) {
+		char vname[64];
+		snprintf(vname, sizeof(vname), "sel_%s", FONT_TYPES[i]);
+		facade_bind_send_var_string_to(bind, g_surface_id, vname, g_font_selections[i]);
+		if (g_font_selections[i][0])
+			send_font_info(i, g_font_selections[i]);
+	}
+	if (g_picking_type >= 0) {
+		send_dlg_options();
+		char title[128];
+		snprintf(title, sizeof(title), "Select a %s font", FONT_TYPES[g_picking_type]);
+		facade_bind_send_var_string_to(bind, g_surface_id, "picker_title", title);
+		facade_bind_send_var_string_to(bind, g_surface_id, "picker_current",
+			g_font_selections[g_picking_type][0] ?
+			g_font_selections[g_picking_type] : "--");
+		facade_bind_send_var_string_to(bind, g_surface_id, "notebook_page", "1");
+	}
+}
+
+static void on_surface_ready(facade_bind_t *b, uint16_t surface_id,
+                             uint8_t reason, void *ud) {
+	(void)b; (void)reason; (void)ud;
+	if (g_surface_id && surface_id != g_surface_id &&
+	    (!g_info_surface_id || surface_id == g_info_surface_id)) {
+		g_info_surface_id = surface_id;
+		log_info("fonzie: info surface %u ready", surface_id);
+		int last = -1;
+		for (int i = 0; i < FONT_TYPE_COUNT; i++)
+			if (g_font_selections[i][0]) last = i;
+		if (last >= 0)
+			send_font_info(last, g_font_selections[last]);
+		return;
+	}
+	g_surface_id = surface_id;
+	log_info("fonzie: surface %u ready", surface_id);
+	re_push_main();
+}
+
 /* --- Signal handler --- */
 
 static void on_signal(facade_bind_t *b, uint16_t surface_id, const char *name,
@@ -1009,6 +1052,7 @@ int main(int argc, char **argv) {
 	}
 
 	facade_bind_on_face_crashed(bind, on_face_crashed, NULL);
+	facade_bind_on_surface_ready(bind, on_surface_ready, NULL);
 	facade_bind_on_surface_closed(bind, on_surface_closed, NULL);
 	facade_bind_on_disconnected(bind, on_disconnected, NULL);
 	facade_bind_on_state(bind, on_state, NULL);
@@ -1093,27 +1137,6 @@ int main(int argc, char **argv) {
 		if (prc < 0) {
 			log_error("poll error: %s", facade_bind_error_string(prc));
 			break;
-		}
-
-		if (g_surface_id == 0) {
-			g_surface_id = facade_bind_surface_id(bind);
-			if (g_surface_id) {
-				log_info("fonzie: surface %u ready", g_surface_id);
-				load_font_dirs();
-				do_font_scan();
-			}
-		}
-
-		/* Track info window surface */
-		if (g_info_surface_id == 0) {
-			for (int i = 0; i < (int)facade_bind_surface_count(bind); i++) {
-				uint16_t sid = facade_bind_surface_at(bind, i);
-				if (sid != g_surface_id && sid != 0) {
-					g_info_surface_id = sid;
-					log_info("fonzie: info surface %u ready", g_info_surface_id);
-					break;
-				}
-			}
 		}
 	}
 

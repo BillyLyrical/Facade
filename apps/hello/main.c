@@ -72,6 +72,14 @@ static void on_disconnected(facade_bind_t *b, void *ud) {
 	g_running = 0;
 }
 
+/* Fresh seat has no history — re-push even if the message is unchanged. */
+static void on_surface_ready(facade_bind_t *b, uint16_t surface_id,
+                             uint8_t reason, void *ud) {
+	(void)b; (void)reason; (void)ud;
+	log_info("hello: surface %u ready", surface_id);
+	push_message();
+}
+
 int main(int argc, char **argv) {
 	const char *uri = NULL;
 	const char *bp_path = NULL;
@@ -119,6 +127,7 @@ int main(int argc, char **argv) {
 
 	facade_bind_on_signal(bind, "greet", on_signal, NULL);
 	facade_bind_on_signal(bind, "quit", on_signal, NULL);
+	facade_bind_on_surface_ready(bind, on_surface_ready, NULL);
 	facade_bind_on_surface_closed(bind, on_surface_closed, NULL);
 	facade_bind_on_disconnected(bind, on_disconnected, NULL);
 
@@ -157,12 +166,6 @@ int main(int argc, char **argv) {
 			log_error("hello: poll error %d: %s", prc,
 			          facade_bind_error_string(prc));
 			break;
-		}
-		/* Push once when the surface first appears */
-		static int pushed = 0;
-		if (!pushed && facade_bind_surface_id(bind)) {
-			pushed = 1;
-			push_message();
 		}
 	}
 

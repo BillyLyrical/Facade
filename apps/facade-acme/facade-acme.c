@@ -36,6 +36,7 @@ typedef struct {
 	char name[NAME_MAX];
 	char value[256];
 	uint8_t vtype;
+	uint8_t from_app; /* set by acme `set` — re-published on surface ready */
 } acme_var_t;
 
 /* Wait predicate (until) — one of these. String sugar accepted too:
@@ -173,11 +174,13 @@ static void payload_to_str(uint8_t type, const void *val, uint16_t val_len,
 	}
 }
 
-static void var_set_cache(const char *name, const char *value, uint8_t vtype) {
+static void var_set_cache(const char *name, const char *value, uint8_t vtype,
+                          uint8_t from_app) {
 	for (int i = 0; i < g_var_count; i++) {
 		if (strcmp(g_vars[i].name, name) == 0) {
 			snprintf(g_vars[i].value, sizeof(g_vars[i].value), "%s", value);
 			g_vars[i].vtype = vtype;
+			g_vars[i].from_app = from_app;
 			return;
 		}
 	}
@@ -185,6 +188,7 @@ static void var_set_cache(const char *name, const char *value, uint8_t vtype) {
 	snprintf(g_vars[g_var_count].name, sizeof(g_vars[0].name), "%s", name);
 	snprintf(g_vars[g_var_count].value, sizeof(g_vars[0].value), "%s", value);
 	g_vars[g_var_count].vtype = vtype;
+	g_vars[g_var_count].from_app = from_app;
 	g_var_count++;
 }
 
@@ -214,7 +218,7 @@ static void on_acme_var(facade_bind_t *b, uint16_t surface_id,
 	(void)b; (void)ud;
 	char payload[256];
 	payload_to_str(type, val, val_len, payload, sizeof(payload));
-	var_set_cache(name, payload, type);
+	var_set_cache(name, payload, type, 0);
 	ev_push("var", name, surface_id, payload);
 }
 
@@ -257,8 +261,31 @@ static void on_surface_closed(facade_bind_t *b, uint16_t surface_id,
 
 static void on_surface_ready(facade_bind_t *b, uint16_t surface_id,
                              uint8_t reason, void *ud) {
-	(void)b; (void)reason; (void)ud;
+	(void)reason; (void)ud;
 	ev_push("signal", "_surface_ready", surface_id, "");
+	/* Fresh seat — re-publish what acme set (face-originated vars stay). */
+	for (int i = 0; i < g_var_count; i++) {
+		acme_var_t *v = &g_vars[i];
+		if (!v->from_app) continue;
+		switch (v->vtype) {
+		case TAG_INT:
+			facade_bind_send_var_int_to(b, surface_id, v->name,
+			                           (int32_t)strtol(v->value, NULL, 10));
+			break;
+		case TAG_FLOAT:
+			facade_bind_send_var_float_to(b, surface_id, v->name,
+			                             strtod(v->value, NULL));
+			break;
+		case TAG_BOOL:
+			facade_bind_send_var_bool_to(b, surface_id, v->name,
+			                             strcmp(v->value, "true") == 0 ||
+			                             strcmp(v->value, "1") == 0);
+			break;
+		default:
+			facade_bind_send_var_string_to(b, surface_id, v->name, v->value);
+			break;
+		}
+	}
 }
 
 /* --- blueprint → signal names (from the bp we were given) --- */
@@ -476,7 +503,7 @@ static void cmd_set(json_t *obj) {
 	var_set_cache(var, cache,
 	              c.kind == JV_STR ? TAG_STRING :
 	              c.kind == JV_INT ? TAG_INT :
-	              c.kind == JV_FLOAT ? TAG_FLOAT : TAG_BOOL);
+	              c.kind == JV_FLOAT ? TAG_FLOAT : TAG_BOOL, 1);
 
 	json_t *jsid = json_object_get(obj, "surface");
 	if (json_is_integer(jsid)) {

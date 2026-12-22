@@ -136,6 +136,7 @@ def safe_var(tour, name, val):
     send_var_string raises 'connection failed'. So: never poll here —
     send if a surface is up, else queue and let the main loop drain.
     """
+    tour._last_vars[name] = val
     if tour.bind.surface_id:
         try:
             tour.bind.send_var_string(name, val)
@@ -956,8 +957,10 @@ class Tour:
         self.bind.on_signal("quit", self.on_quit)
         self._want_cap = False
         self._var_queue = []          # (name, val) waiting for a surface
-        self._pending_repaint = False  # reload() gap — main loop repaints
+        self._last_vars = {}          # authoritative snapshot for repaint
+        self._pending_repaint = False  # reload()/FACE_SWAP — main loop repaints
         self._pending_capture = None  # say() under DEMO_CAPTURE, deferred
+        self.bind.on_surface_ready(self.on_surface_ready)
         signal.signal(signal.SIGUSR1, lambda *a: setattr(self, "_want_cap", True))
         self.walk = os.environ.get("DEMO_WALK") == "1"
         self.walk_n = 0
@@ -973,9 +976,14 @@ class Tour:
                                                  "surface.png")
 
     def repaint(self):
-        """Re-send last say() after reload() rebuilds the window."""
-        if getattr(self, "_last_say", None):
-            self.say(*self._last_say)
+        """Re-send last vars after reload()/FACE_SWAP rebuilds the window."""
+        for name, val in list(self._last_vars.items()):
+            safe_var(self, name, val)
+
+    def on_surface_ready(self, surface_id, reason):
+        """Fresh seat — snapshot, even if values are unchanged (H3)."""
+        term(f"  surface {surface_id} ready reason={reason} — repaint")
+        self._pending_repaint = True
 
     def run_scene(self, i):
         self.ctx.skins.stop()
@@ -1159,8 +1167,8 @@ class Tour:
                 self.bind.poll(200)
                 # Drain what callbacks deferred: never poll inside a
                 # signal callback — bind raises ERR_REENTRANT. Order
-                # matters: repaint restores the pre-reload say(), then
-                # the queue overrides with newer values ("Cool.", etc.).
+                # matters: repaint restores the last snapshot, then the
+                # queue overrides with newer values ("Cool.", etc.).
                 if self.bind.surface_id:
                     if self._pending_repaint:
                         self._pending_repaint = False

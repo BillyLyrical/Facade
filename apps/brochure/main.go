@@ -271,19 +271,33 @@ Example:
 		_, _ = b.Poll(50)
 	}
 
+	// Last painted state — re-published on every surface-ready (face swap).
+	var curTitle, curBody, curPick string
+	show := func(title, body, pick string) {
+		curTitle, curBody, curPick = title, body, pick
+		_ = b.SendVarString("title", title)
+		_ = b.SendVarString("body", body)
+		_ = b.SendVarString("pick", pick)
+	}
+
 	push := func(i int) {
 		if i < 0 || i >= len(docs) {
 			i = 0
 		}
 		title, body, _ := loadDoc(docs[i])
-		_ = b.SendVarString("title", title)
-		_ = b.SendVarString("body", body)
-		_ = b.SendVarString("pick", strconv.Itoa(i))
+		show(title, body, strconv.Itoa(i))
 		fmt.Printf("brochure: open %s — %s\n", docs[i].Key, title)
 	}
 
 	_ = b.SendVarString("docs", comboOptions(docs))
 	push(0)
+
+	b.OnSurfaceReady(func(surfaceID uint16, reason uint8) {
+		_ = b.SendVarString("docs", comboOptions(docs))
+		_ = b.SendVarString("title", curTitle)
+		_ = b.SendVarString("body", curBody)
+		_ = b.SendVarString("pick", curPick)
+	})
 
 	b.OnSignal("pick", func(surfaceID uint16, name string, val any) {
 		s := ""
@@ -308,8 +322,7 @@ Example:
 		}
 		d := Doc{Key: filepath.Base(path), Title: filepath.Base(path), Path: path}
 		title, body, _ := loadDoc(d)
-		_ = b.SendVarString("title", title)
-		_ = b.SendVarString("body", body)
+		show(title, body, curPick)
 		fmt.Printf("brochure: open %s — %s\n", path, title)
 	})
 

@@ -17,7 +17,7 @@ One JSON object per stdin line; one reply object on stdout.
 | cmd | fields | effect |
 |-----|--------|--------|
 | `load` / `reload` | `bp` or `path` | First = `register`; later = `reload`. Scrape `onclick`/`onchange` and register signal handlers. |
-| `set` | `var`, `value`, optional `surface` | `send_var_*` to one surface or all; cache value |
+| `set` | `var`, `value`, optional `surface` | `send_var_*` to one surface or all; cache value (`from_app=1`, re-published on `on_surface_ready`) |
 | `get` | `var` | cached value |
 | `state` | — | surfaces, vars, bp bytes, last error |
 | `signals` | optional `clear` | drain event ring `{t,seq,type,name,surface,payload}`; `seq` is monotonic (survives clear) |

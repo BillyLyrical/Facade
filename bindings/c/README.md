@@ -68,6 +68,7 @@ facade_bind_register(b, blueprint_text);
 /* Callbacks */
 facade_bind_on_var(b, "counter", my_var_fn, NULL);
 facade_bind_on_signal(b, "click", my_signal_fn, NULL);
+facade_bind_on_surface_ready(b, my_ready_fn, NULL);
 facade_bind_on_face_crashed(b, my_crashed_fn, NULL);
 
 /* Event loop */
@@ -83,6 +84,16 @@ facade_bind_send_signal_string_to(b, surface_id, "click", "pressed");
 /* Cleanup */
 facade_bind_disconnect(b);
 ```
+
+**Re-publish on surface ready.** Bind caches every `send_var` and
+replays the cache on `OK_SURFACE` reconnect (`FACE_SWAP`, `HOT_RELOAD`,
+`FACE_RESTARTED`). That covers values the app has already sent. A
+freshly attached face has no history — if a var was never sent (or the
+cache missed), the face paints its `default`. On every
+`on_surface_ready`, push a snapshot of authoritative UI state
+(option lists, labels, current selection). Do not treat
+“value unchanged ⇒ skip send” as safe across a seat change.
+Full contract: `facade/doc/writing_apps.md` → *Re-publish on surface ready*.
 
 ### Face (libfacade-face)
 
@@ -130,6 +141,9 @@ void signal_fn(facade_bind_t *b, uint16_t surface_id, const char *name,
 
 /* Face process crashed */
 void crashed_fn(facade_bind_t *b, void *ud);
+
+/* Surface live (first connect or after swap/reload) — re-push snapshot */
+void ready_fn(facade_bind_t *b, uint16_t surface_id, uint8_t reason, void *ud);
 
 /* Widget tree parsed (face side) */
 void widget_fn(uint16_t session_id, uint16_t surface_id, int32_t widget_type,

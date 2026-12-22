@@ -349,6 +349,27 @@ static void refresh_all(void) {
 	update_i18n_sources();
 }
 
+/* Cached entries — STATE_* rebuilds lists; these are local and must
+ * be re-published on every seat (fresh face has no history). */
+static void push_settings(void) {
+	if (!g_surface_id || !bind) return;
+	facade_bind_send_var_string_to(bind, g_surface_id, "app_lang", g_app_lang);
+	facade_bind_send_var_string_to(bind, g_surface_id, "app_fallback", g_app_fallback);
+	facade_bind_send_var_string_to(bind, g_surface_id, "app_font", g_app_font);
+	facade_bind_send_var_string_to(bind, g_surface_id, "app_font_size", g_app_font_size);
+	facade_bind_send_var_string_to(bind, g_surface_id, "i18n_lang", g_i18n_lang);
+	facade_bind_send_var_string_to(bind, g_surface_id, "i18n_app_select", g_i18n_app_select);
+}
+
+static void on_surface_ready(facade_bind_t *b, uint16_t surface_id,
+                             uint8_t reason, void *ud) {
+	(void)b; (void)reason; (void)ud;
+	g_surface_id = surface_id;
+	log_info("groucho: surface %u ready", surface_id);
+	push_settings();
+	refresh_all();
+}
+
 /* --- Signal handler --- */
 
 static void on_signal(facade_bind_t *b, uint16_t surface_id, const char *name,
@@ -721,6 +742,7 @@ int main(int argc, char **argv) {
 
 	facade_bind_on_ack(bind, on_ack, NULL);
 	facade_bind_on_state(bind, on_state, NULL);
+	facade_bind_on_surface_ready(bind, on_surface_ready, NULL);
 
 	/* Entry onchange signals */
 	facade_bind_on_signal(bind, "bp_logic", on_signal, NULL);
@@ -827,15 +849,6 @@ int main(int argc, char **argv) {
 			log_error("poll error: %s", facade_bind_error_string(prc));
 			break;
 		}
-
-		if (g_surface_id == 0) {
-			g_surface_id = facade_bind_surface_id(bind);
-			if (g_surface_id) {
-				log_info("groucho: surface %u ready", g_surface_id);
-				refresh_all();
-			}
-		}
-
 		status_check_expire(bind);
 	}
 
