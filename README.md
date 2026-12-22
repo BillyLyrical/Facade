@@ -103,12 +103,14 @@ app ──bind──▶ facaded ──face──▶ face (GTK3 / FLTK / WebSocke
         (after handoff: app ◀──▶ face, direct)
 ```
 
-## Why
+## FEATURES
 
 - **Apps don't draw.** The app publishes a widget tree; a *face* decides how it looks. Renderers are replaceable.
 - **A broker owns lifecycle.** `facaded` resolves, validates, hands off, and survives face crashes — the app stays alive.
 - **Hot reload.** Edit blueprint, stylesheet, or translations; the UI updates without restarting the app.
-- **One protocol, many transports.** NNG over Unix domain sockets today; QUIC for remote faces next.
+- **One protocol, many transports.** NNG over Unix domain sockets today; QUIC for remote faces.
+- **AI Native**, `facade-acme` lets an LMM control the app logic, and `facade-ctl` lets an LLM inspect and run the Face.
+- **i18n** and **a11y** are built in from conception.
 
 ## Components
 
@@ -156,6 +158,13 @@ apps/demonstrator/run.sh
 
 Pre-1.0, because Facade is a **Protocol** it really needs a **Community** to discuss and decide it's **Spec**.
 
+
+## CONTACT ME
+
+You can begin a Github discussion, with me
+or email me on my **temporary** spambait email address...
+
+  <facadeannounce@lyrical . New Zealand>
 
 
 ## License
