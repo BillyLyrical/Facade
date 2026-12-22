@@ -380,6 +380,16 @@ static GtkWidget *w_window(VeneerWidget *w, VeneerCtx *ctx) {
 	gtk_window_set_title(GTK_WINDOW(win), title);
 	gtk_window_set_default_size(GTK_WINDOW(win), (int)width, (int)height);
 
+	/* REPLACE rebuild: put the window back where the user left it.
+	 * gtk_window_new otherwise recenters (language flip, SET_I18N). */
+	if (ctx->surface && ctx->surface->geom_valid) {
+		gtk_window_set_default_size(GTK_WINDOW(win),
+		                            ctx->surface->geom_w,
+		                            ctx->surface->geom_h);
+		gtk_window_move(GTK_WINDOW(win),
+		                ctx->surface->geom_x, ctx->surface->geom_y);
+	}
+
 	if (!veneer_get_bool(w, PROP_RESIZABLE, 1))
 		gtk_window_set_resizable(GTK_WINDOW(win), FALSE);
 

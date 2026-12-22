@@ -48,6 +48,7 @@ int store_logic_get(facade_store_t *s, const char *logic_name,
 int store_logic_remove(facade_store_t *s, const char *logic_name);
 
 /* User preferences */
+/* store_pref_get: 1=found, 0=absent, -1=error (not 0-on-success). */
 int store_pref_get(facade_store_t *s, const char *face_id,
                    const char *key, char *val_out, int val_cap);
 int store_pref_set(facade_store_t *s, const char *face_id,

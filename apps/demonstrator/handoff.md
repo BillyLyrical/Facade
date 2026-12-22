@@ -159,7 +159,7 @@ them and dandy draws an empty `<select>`.
 ### 6. i18n buttons don't translate
 
 Language flips never rewrite `[Next]` / `[Quit]`. The packs
-(`apps/demonstrator/i18n/{en,fr,ru,arr}.i18n`) do have `next`/`quit`
+(`apps/demonstrator/i18n/{en,fr,ru,en-DisneyVillain}.i18n`) do have `next`/`quit`
 keys. Suspects:
 
 - Translate-block parsing — `facade/src/broker/i18n/plan.md:6`:

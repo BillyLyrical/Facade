@@ -49,6 +49,10 @@ typedef struct {
 	uint32_t pending_style_len;
 	int tree_ready;
 	int rebuilding;
+	/* Window geometry saved across REPLACE rebuild (language flip etc.)
+	 * so gtk_window_new does not recenter. */
+	int geom_valid;
+	int geom_x, geom_y, geom_w, geom_h;
 } VeneerSurface;
 
 void veneer_tree_init(VeneerTree *tree);

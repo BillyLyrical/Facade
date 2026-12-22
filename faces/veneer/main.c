@@ -122,6 +122,14 @@ static void on_close(uint16_t session_id, uint16_t sid, void *ud) {
 	 * only destroys on CLOSE_ACK / Force Close — see on_delete_event. */
 	log_info("veneer: surface %u close received, destroying windows", sid);
 
+	if (surf->windows[0]) {
+		gtk_window_get_position(GTK_WINDOW(surf->windows[0]),
+		                        &surf->geom_x, &surf->geom_y);
+		gtk_window_get_size(GTK_WINDOW(surf->windows[0]),
+		                    &surf->geom_w, &surf->geom_h);
+		surf->geom_valid = 1;
+	}
+
 	for (int i = 0; i < surf->window_count; i++) {
 		if (surf->windows[i]) {
 			g_signal_handlers_disconnect_by_data(surf->windows[i], surf);
@@ -205,12 +213,21 @@ static void on_prompt_reopen(uint16_t session_id, uint16_t sid, uint8_t reason, 
 	}
 }
 
-/* Phase 5: hide for reload/swap — keep the slot, do not send CMD_CLOSE. */
+/* Phase 5: hide for reload/swap — keep the slot, do not send CMD_CLOSE.
+ * Save geometry here; on_close (SURFACE_GONE) tears the widgets down.
+ * w_window restores the saved rect so REPLACE does not recenter. */
 static void on_hide(uint16_t session_id, uint16_t sid, uint8_t reason, void *ud) {
 	(void)ud;
 	VeneerSurface *surf = find_surface(session_id, sid);
 	log_info("veneer: HIDE_SURFACE sid=%u reason=%u", sid, reason);
 	if (!surf) return;
+	if (surf->windows[0]) {
+		gtk_window_get_position(GTK_WINDOW(surf->windows[0]),
+		                        &surf->geom_x, &surf->geom_y);
+		gtk_window_get_size(GTK_WINDOW(surf->windows[0]),
+		                    &surf->geom_w, &surf->geom_h);
+		surf->geom_valid = 1;
+	}
 	for (int i = 0; i < surf->window_count; i++)
 		if (surf->windows[i])
 			gtk_widget_hide(surf->windows[i]);

@@ -349,6 +349,9 @@ static int handle_add_translation(facaded_t *m, int handle,
 }
 
 /* --- CMD_SET_LANGUAGE --- */
+/* payload: pref_key (app_name | app_identity | face_type), lang.
+ * After write, re-emits matching live surfaces so i18n_translate_tree
+ * picks up the new target — same UX as SET_I18N. No app-side reload. */
 
 static int handle_set_language(facaded_t *m, int handle,
                                const uint8_t *payload, uint16_t len) {
@@ -363,14 +366,34 @@ static int handle_set_language(facaded_t *m, int handle,
 	}
 
 	int rc = store_pref_set(m->store, face, "language", lang);
-	free((char *)face); free((char *)lang);
-
 	if (rc != 0) {
+		free((char *)face); free((char *)lang);
 		send_ack(m, handle, 0, "failed to set language");
 		return -1;
 	}
 
-	log_info("CMD_SET_LANGUAGE: OK");
+	/* Re-emit every surface whose translate pass would read this pref:
+	 * bp_pref_get keys are app_name, then app_identity, then face_type. */
+	int reloaded = 0;
+	for (uint32_t i = 0; i < m->session_count; i++) {
+		facade_session_t *s = &m->sessions[i];
+		if (!s->surfaces) continue;
+		int match = (s->app_name && strcmp(s->app_name, face) == 0) ||
+		            (s->app_identity && strcmp(s->app_identity, face) == 0);
+		for (uint32_t j = 0; j < s->surface_count; j++) {
+			facade_surface_t *surf = &s->surfaces[j];
+			if (!surf->face_type) continue;
+			if (!match && strcmp(surf->face_type, face) != 0)
+				continue;
+			if (facade_broker_reload_surface((facade_broker_t *)m,
+			                                 s->id, surf->id) == 0)
+				reloaded++;
+		}
+	}
+
+	log_info("CMD_SET_LANGUAGE: '%s'='%s' → %d surfaces reloaded",
+	         face, lang, reloaded);
+	free((char *)face); free((char *)lang);
 	send_ack(m, handle, 1, "ok");
 	return 0;
 }
@@ -414,10 +437,11 @@ static int handle_import_i18n(facaded_t *m, int handle,
 			snprintf(global_i18n, sizeof(global_i18n), "%s/../i18n", bp_dir);
 		}
 
-		/* my_very_own rows load under the app's active language */
+		/* my_very_own rows load under the app's active language.
+		 * store_pref_get returns 1=found (NOT 0-on-success). */
 		char lang[64] = "en";
 		if (store_pref_get(m->store, identity, "language",
-		                   lang, sizeof(lang)) != 0 || !lang[0])
+		                   lang, sizeof(lang)) <= 0 || !lang[0])
 			snprintf(lang, sizeof(lang), "en");
 
 		int n = i18n_import_app_sources(m->store, bp_dir, identity,

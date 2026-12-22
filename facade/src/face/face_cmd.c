@@ -183,6 +183,9 @@ static void handle_hide_surface(facade_face_conn_t *f,
 	uint8_t reason = payload_len >= 1 ? payload[0] : 0;
 	log_info("face: HIDE_SURFACE s%u/%u reason=%u", session_id, surface_id, reason);
 	vd("FACELIB hide s%u/%u reason=%u", session_id, surface_id, reason);
+	/* REPLACE gap: stash vars until the rebuilt widgets mark_built.
+	 * Otherwise a send between HIDE and rebuild is dropped. */
+	facade_face_surface_mark_unbuilt(f, session_id, surface_id);
 	if (f->on_hide)
 		f->on_hide(session_id, surface_id, reason, f->hide_ud);
 }

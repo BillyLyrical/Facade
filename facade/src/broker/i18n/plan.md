@@ -912,3 +912,19 @@ User overrides live at `~/.facade/i18n/<locale>.i18n`.
 - Blueprint translations are untrusted (app-provided)
 - User overrides are trusted (user chose them)
 - Security follows trust hierarchy: user > admin > app
+
+## Lookup scope order (2026-12-23)
+
+Prefs and i18n rows are keyed by the name apps send at admin commands
+(HELLO `app_name`), then the hashed exe identity, then face_type /
+global:
+
+- `bp_pref_get`: app_name → app_identity → face_id
+- `lookup_symbol`: app_name → app_identity → global (NULL)
+
+Also: `store_pref_get` returns **1=found** (not 0-on-success). Two
+callers had this inverted and silently dropped every DB language.
+
+Translate-block parsing (`@key("value")`) is implemented
+(`parse_translate_property`) — the "Step 1: Fix Translate Block
+Parsing" section above is stale.

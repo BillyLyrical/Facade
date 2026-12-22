@@ -27,9 +27,17 @@
 static face_surface_t *surface_alloc(facade_face_conn_t *f, uint32_t session_id,
                                     uint32_t surface_id) {
 	if (f->surface_count >= FACE_MAX_SURFACES) return NULL;
-	if (face_surface_lookup(f, session_id, surface_id)) return NULL;
+	face_surface_t *s = face_surface_lookup(f, session_id, surface_id);
+	if (s) {
+		/* Re-NEW_SURFACE on a live pair (HOT_RELOAD / language flip).
+		 * Reuse the slot so the new tree parses — rejecting here left
+		 * the face on the old tree forever. Face impl tears widgets
+		 * down in on_hide before the re-emit. Vars stash until built. */
+		s->built = 0;
+		return s;
+	}
 
-	face_surface_t *s = &f->surfaces[f->surface_count++];
+	s = &f->surfaces[f->surface_count++];
 	memset(s, 0, sizeof(*s));
 	s->session_id = session_id;
 	s->surface_id = surface_id;

@@ -16,7 +16,9 @@ void i18n_set_target_lang(facade_i18n_t *i18n, const char *lang);
 const char *i18n_source_lang(const facade_i18n_t *i18n);
 const char *i18n_target_lang(const facade_i18n_t *i18n);
 
-/* Set app identity for scoped lookups */
+/* Scope for lookups: app_name (HELLO) first, then hashed app_identity.
+ * Apps write prefs/packs under the name they send at admin commands. */
+void i18n_set_app_name(facade_i18n_t *i18n, const char *name);
 void i18n_set_app_identity(facade_i18n_t *i18n, const char *identity);
 
 /* Plural count for the next lookup/translate_tree.

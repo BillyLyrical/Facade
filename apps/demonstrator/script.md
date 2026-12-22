@@ -15,7 +15,7 @@ underneath — commands, packs, wire. Short window, honest terminal.
 Author terminal first (what does the underneath show?), window second
 (the pitch); never copy a line across channels.
 
-**Register.** Hi, welcome / Cool, huh? / Dead Ahead. Not brochure
+**Register.** Hi, welcome / Cool, huh? / Onward!. Not brochure
 voice. Not AI speak. Unix devs who read HN. Say what is not proven.
 
 **Copy shape.** Window copy is the sales pitch: one argument, built a
@@ -222,21 +222,21 @@ window, new substrate. Guide owns processes; human drives apps.
 
 Languages live in the **broker DB** (not squiz files). The `we_have`
 line grows under the narration; the [Next] button is the demo — it
-changes with the language, ending on Pirate's **Dead Ahead**.
+changes with the language, ending on Disney Villain's **Onward!**.
 
 | | |
 |---|---|
 | **Window** | The UI is a file. So is every language. |
 | | Watch the Next button: it says "Next" now. By the end of this |
-| | screen it will say "Dead Ahead". Same window, same app — the |
+| | screen it will say "Onward!". Same window, same app — the |
 | | words are just data. |
 | | Click Next to walk the languages. The line below grows as we go. |
 | | *(then, the growing line:)* `we have "English"` → … |
-| **Terminal** | `CMD_IMPORT_I18N` + `CMD_SET_LANGUAGE` + reload |
-| | `each Next click: import pack → set language → reload surface` |
+| **Terminal** | `CMD_IMPORT_I18N` + `CMD_SET_LANGUAGE`  [broker re-emits] |
+| | `each Next click: import pack → set language (broker re-emits)` |
 | | `words are data — no recompile, no new binary` |
-| **Human** | Click Next through English → French → Russian → Pirate. |
-| **Guide** | Each click: import pack, set language, reload surface. Last: "Cool." |
+| **Human** | Click Next through English → French → Russian → Disney Villain. |
+| **Guide** | Each click: import pack, set language (broker re-emits). Last: "Cool." |
 
 The narration holds; the line below it grows; the button label
 tracks the active pack.
@@ -244,8 +244,8 @@ tracks the active pack.
 ```
 we have "English"                                                                     [Next]
 we have "English", "French"                                                           [Suivant]
-we have "English", "French", "Russian"                                                [Вперёд]
-we have "English", "French", "Russian", and "Pirate"                                  [Dead Ahead]
+we have "English", "French", "Russian"                                                [Далее]
+we have "English", "French", "Russian", and "Disney Villain"                          [Onward!]
 Cool.                                                                                 [Next]
 ```
 
@@ -258,7 +258,7 @@ Cool.                                                                           
 | | not a feature request. |
 | | That is what it means for the UI to be data: every language is |
 | | a file you can hold in your hand. |
-| **Terminal** | show `arr.i18n` *(the pack, line by line)* |
+| **Terminal** | show `en-DisneyVillain.i18n` *(the pack, line by line)* |
 | **Human** | Next. |
 | **Guide** | Soft invite. Files are the write path; lookup is the broker DB. |
 
@@ -381,7 +381,7 @@ networks fast. Put back only if we miss them.
 | # | Decision |
 |---|----------|
 | 1 | No live-edit blueprint beat. A2 states "you can edit it" and stops. |
-| 2 | i18n is **B4** (facaded/broker DB), not squiz: Next flicks language names + button label; Pirate ends on "Dead Ahead". |
+| 2 | i18n is **B4** (facaded/broker DB), not squiz: Next flicks language names + button label; Disney Villain ends on "Onward!". |
 | 3 | B5 is the soft invite (text / `~/.facade/i18n/` / easy to edit). Lookup is broker DB. |
 | 4 | After A7 (skin holds), explain facaded (A8). User does not start facaded. |
 | 5 | Phase B: facaded-self → countdown → visage → i18n → networked Facade → **C**. |

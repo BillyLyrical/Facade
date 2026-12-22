@@ -291,9 +291,11 @@ static char *op_resolve_stylesheet(void *ud, const char *app_identity,
 	return text;
 }
 
-static void op_apply_i18n(void *ud, const char *app_identity,
+static void op_apply_i18n(void *ud, const char *app_name,
+                          const char *app_identity,
                           const char *face_type, void *tree) {
 	squiz_inputs_t *in = ud;
+	(void)app_name;
 	(void)app_identity;
 	(void)face_type;
 	facade_translate((FacadeTree *)tree, "en",

@@ -81,9 +81,12 @@ typedef struct {
 	/*
 	 * Translate the parsed tree before emit. tree is a FacadeTree*
 	 * (parse/parser.h — mechanism type, valid only for this call).
-	 * Host applies its i18n data; returning without doing so is fine.
+	 * app_name is the HELLO name (what apps key prefs/packs under);
+	 * app_identity is the hashed exe identity. Host applies its i18n
+	 * data; returning without doing so is fine.
 	 */
-	void (*apply_i18n)(void *ud, const char *app_identity,
+	void (*apply_i18n)(void *ud, const char *app_name,
+	                   const char *app_identity,
 	                   const char *face_type, void *tree);
 
 	/*

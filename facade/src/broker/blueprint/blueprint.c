@@ -241,42 +241,58 @@ const char *bp_app_config_get(const bp_app_config_t *cfg, const char *key) {
 /* Static buffer for returned value — valid until next bp_pref_get call */
 static char g_pref_buf[1024];
 
-const char *bp_pref_get(const char *blueprint_dir, const char *app_identity,
+const char *bp_pref_get(const char *blueprint_dir, const char *app_name,
+                        const char *app_identity,
                         facade_store_t *store, const char *face_id,
                         const char *key) {
 	g_pref_buf[0] = '\0';
 
-	/* 1. Per-app config file (highest priority) */
-	if (blueprint_dir && app_identity && key) {
-		bp_app_config_t *cfg = bp_read_app_config(blueprint_dir, app_identity);
-		if (cfg) {
-			const char *val = bp_app_config_get(cfg, key);
-			if (val) {
-				strncpy(g_pref_buf, val, sizeof(g_pref_buf) - 1);
+	/* 1. Per-app config file (highest priority). Apps write under the
+	 * name they know ("demonstrator"); native bins under name=hash. */
+	if (blueprint_dir && key) {
+		const char *cfg_keys[2];
+		int ncfg = 0;
+		if (app_name && app_name[0]) cfg_keys[ncfg++] = app_name;
+		if (app_identity && app_identity[0] &&
+		    (!app_name || strcmp(app_name, app_identity) != 0))
+			cfg_keys[ncfg++] = app_identity;
+		for (int i = 0; i < ncfg; i++) {
+			bp_app_config_t *cfg = bp_read_app_config(blueprint_dir, cfg_keys[i]);
+			if (cfg) {
+				const char *val = bp_app_config_get(cfg, key);
+				if (val) {
+					strncpy(g_pref_buf, val, sizeof(g_pref_buf) - 1);
+					bp_app_config_free(cfg);
+					log_debug("BLUEPRINT: pref '%s'='%s' from per-app config", key, g_pref_buf);
+					return g_pref_buf;
+				}
 				bp_app_config_free(cfg);
-				log_debug("BLUEPRINT: pref '%s'='%s' from per-app config", key, g_pref_buf);
-				return g_pref_buf;
 			}
-			bp_app_config_free(cfg);
 		}
 	}
 
-	/* 2. DB user_prefs — app identity first (import + App Config write
-	 * identity-keyed language; face_id is the older/global path). */
+	/* 2. DB user_prefs. store_pref_get returns 1=found (NOT 0-on-success).
+	 * app_name first (what CMD_SET_LANGUAGE writes), then hashed
+	 * identity (native apps), then face_id (older/global path). */
 	if (store && key) {
+		const char *pref_keys[3];
+		int npref = 0;
+		if (app_name && app_name[0]) pref_keys[npref++] = app_name;
 		if (app_identity && app_identity[0] &&
-		    store_pref_get(store, app_identity, key,
-		                   g_pref_buf, sizeof(g_pref_buf)) == 0 &&
-		    g_pref_buf[0]) {
-			log_debug("BLUEPRINT: pref '%s'='%s' from DB (app)", key, g_pref_buf);
-			return g_pref_buf;
-		}
-		if (face_id &&
-		    store_pref_get(store, face_id, key,
-		                   g_pref_buf, sizeof(g_pref_buf)) == 0 &&
-		    g_pref_buf[0]) {
-			log_debug("BLUEPRINT: pref '%s'='%s' from DB (face)", key, g_pref_buf);
-			return g_pref_buf;
+		    (!app_name || strcmp(app_name, app_identity) != 0))
+			pref_keys[npref++] = app_identity;
+		if (face_id && face_id[0] &&
+		    (!app_name || strcmp(app_name, face_id) != 0) &&
+		    (!app_identity || strcmp(app_identity, face_id) != 0))
+			pref_keys[npref++] = face_id;
+		for (int i = 0; i < npref; i++) {
+			if (store_pref_get(store, pref_keys[i], key,
+			                   g_pref_buf, sizeof(g_pref_buf)) > 0 &&
+			    g_pref_buf[0]) {
+				log_debug("BLUEPRINT: pref '%s'='%s' from DB ('%s')",
+				          key, g_pref_buf, pref_keys[i]);
+				return g_pref_buf;
+			}
 		}
 	}
 

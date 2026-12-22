@@ -155,7 +155,7 @@ Copy-path notes:
 - **`demonstrator.py`** implements stages:
   - **A (squiz)** A1–A9. Skin flick recolors the *narrator* window
     (`squiz -s live.css`, seeded `gtk-bluepencil.css`). A8 flips `@next` via `~/.facade/i18n/tour.i18n`
-    + SIGHUP (packs in `i18n/{en,fr,ru,arr}.i18n`). A8b is the invite.
+    + SIGHUP (packs in `i18n/{en,fr,ru,en-DisneyVillain}.i18n`). A8b is the invite.
   - **Open timeout** — Phase A open is squiz-only. Guide logs
     `[open]` stages (hello → register → wait-surface) and fails after
     `DEMO_OPEN_TIMEOUT_S` (default 15s) with elapsed time instead of

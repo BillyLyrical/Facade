@@ -315,3 +315,15 @@ bin/test_blueprint  # verify parser → tree round-trip
 
 Manual test with a simple App[Window[Box[Label Button]]] blueprint
 via facaded → veneer spawn.
+
+## REPLACE geometry (language flip / SET_I18N)
+
+`on_hide` / `on_close` save `gtk_window_get_position`/`size` into
+`VeneerSurface.geom_*`. `w_window` restores the rect after
+`gtk_window_new` so a HOT_RELOAD rebuild does not recenter.
+
+Broker contract (replace.c): same-face HOT_RELOAD sends
+HIDE_SURFACE + SURFACE_GONE + NEW_SURFACE. SURFACE_GONE retires the
+live pair so `surface_alloc` re-allocs and the tree re-parses.
+Without the GONE, `surface_alloc` rejected the re-emit and the old
+tree stuck (language flip never reached the widgets).

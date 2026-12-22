@@ -53,7 +53,11 @@ const char *bp_app_config_get(const bp_app_config_t *cfg, const char *key);
  * face_id is the face to check in DB prefs (fallback after identity).
  * key is the preference key (e.g. "font", "language").
  * Returns value string (do not free) or NULL. */
-const char *bp_pref_get(const char *blueprint_dir, const char *app_identity,
+/* Resolve a per-app pref. Tries (in order): per-app config + user_prefs
+ * under app_name (HELLO), then under hashed app_identity, then face_id.
+ * Returns a borrowed static buffer, or NULL if unset. */
+const char *bp_pref_get(const char *blueprint_dir, const char *app_name,
+                        const char *app_identity,
                         facade_store_t *store, const char *face_id,
                         const char *key);
 

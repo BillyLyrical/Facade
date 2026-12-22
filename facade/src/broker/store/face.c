@@ -272,6 +272,8 @@ int store_logic_remove(facade_store_t *s, const char *logic_name) {
 
 /* --- User preferences --- */
 
+/* Returns 1 if a row was found (value copied), 0 if absent, -1 on SQL error.
+ * NOT 0-on-success like store_pref_set — callers have inverted this before. */
 int store_pref_get(facade_store_t *s, const char *face_id,
                    const char *key, char *val_out, int val_cap) {
 	sqlite3_stmt *stmt;

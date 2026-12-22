@@ -17,6 +17,7 @@ struct facade_i18n {
 	facade_store_t *store;
 	char           *source_lang;
 	char           *target_lang;
+	char           *app_name;
 	char           *app_identity;
 	int             has_count;
 	long            count;
@@ -39,6 +40,7 @@ void i18n_free(facade_i18n_t *i18n) {
 	if (!i18n) return;
 	free(i18n->source_lang);
 	free(i18n->target_lang);
+	free(i18n->app_name);
 	free(i18n->app_identity);
 	free(i18n);
 }
@@ -55,6 +57,12 @@ void i18n_set_target_lang(facade_i18n_t *i18n, const char *lang) {
 	if (!i18n || !lang) return;
 	free(i18n->target_lang);
 	i18n->target_lang = strdup(lang);
+}
+
+void i18n_set_app_name(facade_i18n_t *i18n, const char *name) {
+	if (!i18n) return;
+	free(i18n->app_name);
+	i18n->app_name = name ? strdup(name) : NULL;
 }
 
 void i18n_set_app_identity(facade_i18n_t *i18n, const char *identity) {
@@ -117,20 +125,28 @@ const char *i18n_target_lang(const facade_i18n_t *i18n) {
 
 static char g_translation_buf[MAX_TRANSLATION];
 
-/* Fetch symbol (prefer key+ when plural), then apply (s) if count known. */
+/* Fetch symbol (prefer key+ when plural), then apply (s) if count known.
+ * Scope order: app_name (HELLO) → hashed app_identity → global.
+ * Apps write packs/prefs under the name they send at admin commands. */
 static int lookup_symbol(facade_i18n_t *i18n, const char *sym,
                          const char *tgt, char *out, int out_cap) {
 	int plural = i18n->has_count &&
 	             i18n_is_plural(i18n->count, i18n->zero_is_plural);
 	int found = 0;
 
+	/* Scope keys to try, highest precedence first. */
+	const char *scopes[3];
+	int nscopes = 0;
+	if (i18n->app_name) scopes[nscopes++] = i18n->app_name;
+	if (i18n->app_identity) scopes[nscopes++] = i18n->app_identity;
+
 	if (plural) {
 		char plus[256];
 		int n = snprintf(plus, sizeof(plus), "%s+", sym);
 		if (n > 0 && n < (int)sizeof(plus)) {
-			if (i18n->app_identity)
+			for (int i = 0; i < nscopes && !found; i++)
 				found = store_i18n_get_scoped(i18n->store, plus, tgt,
-				                              i18n->app_identity,
+				                              scopes[i],
 				                              out, out_cap) > 0;
 			if (!found)
 				found = store_i18n_get(i18n->store, plus, tgt,
@@ -139,9 +155,9 @@ static int lookup_symbol(facade_i18n_t *i18n, const char *sym,
 	}
 
 	if (!found) {
-		if (i18n->app_identity)
+		for (int i = 0; i < nscopes && !found; i++)
 			found = store_i18n_get_scoped(i18n->store, sym, tgt,
-			                              i18n->app_identity,
+			                              scopes[i],
 			                              out, out_cap) > 0;
 		if (!found)
 			found = store_i18n_get(i18n->store, sym, tgt,

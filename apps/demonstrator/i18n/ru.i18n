@@ -1,4 +1,279 @@
-# ru.i18n — demonstrator language pack
+# ru.i18n — Russian translations for Facade
+
+[locale]
+[about]
+title = Russian
+description = East Slavic language
+
+number_format = X XXX,XX
+decimal_sep = ,
+thousand_sep = '
+date_format = DD.MM.YYYY
+time_format = HH:mm
+currency = ₽
+currency_pos = after
+list_sep = ,
+first_day_of_week = 1
+zero_is_plural = false
+text_dir = ltr
+
 [translations]
-next = Вперёд
-quit = Выход
+
+# ──────────────────────────────────────────────
+# Dialog buttons
+# ──────────────────────────────────────────────
+ok = ОК
+cancel = Отмена
+yes = Да
+no = Нет
+apply = Применить
+close = Закрыть
+save = Сохранить
+save_as = Сохранить как
+dont_save = Не сохранять
+discard = Отбросить
+delete = Удалить
+remove = Убрать
+edit = Редактировать
+copy = Копировать
+paste = Вставить
+cut = Вырезать
+undo = Отменить
+redo = Повторить
+retry = Повторить
+abort = Прервать
+ignore = Игнорировать
+continue_ = Продолжить
+finish = Завершить
+next = Далее
+previous = Назад
+back = Назад
+forward = Вперёд
+
+# ──────────────────────────────────────────────
+# File operations
+# ──────────────────────────────────────────────
+open = Открыть
+new = Новый
+create = Создать
+import_ = Импорт
+export = Экспорт
+upload = Загрузить
+download = Скачать
+browse = Обзор
+find = Найти
+replace = Заменить
+
+# ──────────────────────────────────────────────
+# Navigation
+# ──────────────────────────────────────────────
+home = Главная
+refresh = Обновить
+reload = Перезагрузить
+search = Поиск
+help = Справка
+about = О программе
+preferences = Настройки
+settings = Параметры
+exit = Выход
+quit = Завершить
+
+# ──────────────────────────────────────────────
+# Form labels
+# ──────────────────────────────────────────────
+name = Имя
+email = Электронная почта
+password = Пароль
+username = Имя пользователя
+subject = Тема
+message = Сообщение
+comment = Комментарий
+title = Заголовок
+description = Описание
+author = Автор
+date = Дата
+time = Время
+url = URL
+phone = Телефон
+address = Адрес
+city = Город
+county = Область
+country = Страна
+postcode = Почтовый индекс
+notes = Заметки
+
+# ──────────────────────────────────────────────
+# Form actions
+# ──────────────────────────────────────────────
+submit = Отправить
+reset = Сбросить
+search_ = Поиск
+subscribe = Подписаться
+unsubscribe = Отписаться
+register = Зарегистрироваться
+login = Вход
+logout = Выход
+sign_up = Регистрация
+sign_in = Вход
+forgot_password = Забыли пароль
+
+# ──────────────────────────────────────────────
+# Status messages
+# ──────────────────────────────────────────────
+success = Успешно
+error = Ошибка
+warning = Предупреждение
+info = Информация
+loading = Загрузка
+please_wait = Пожалуйста, подождите
+done = Готово
+saved = Сохранено
+unsaved_changes = Несохранённые изменения
+no_results = Нет результатов
+empty = Пусто
+none = Нет
+all = Все
+selected = Выбрано
+
+# ──────────────────────────────────────────────
+# Data operations
+# ──────────────────────────────────────────────
+add = Добавить
+update = Обновить
+sort = Сортировать
+filter = Фильтр
+group = Группировать
+select_all = Выбрать все
+deselect_all = Снять выделение
+expand = Развернуть
+collapse = Свернуть
+show = Показать
+hide = Скрыть
+enable = Включить
+disable = Отключить
+
+# ──────────────────────────────────────────────
+# Table / list
+# ──────────────────────────────────────────────
+row = Строка
+column = Столбец
+first = Первый
+last = Последний
+page = Страница
+of = из
+total = Итого
+count = Количество
+items = Элементы
+rows = Строки
+columns = Столбцы
+no_data = Нет данных
+
+# ──────────────────────────────────────────────
+# View / layout
+# ──────────────────────────────────────────────
+zoom_in = Увеличить
+zoom_out = Уменьшить
+full_screen = Полный экран
+minimise = Свернуть
+maximise = Развернуть
+restore = Восстановить
+tabs = Вкладки
+list_view = Вид списка
+grid_view = Вид сетки
+details = Подробности
+preview = Предпросмотр
+
+# ──────────────────────────────────────────────
+# Text formatting
+# ──────────────────────────────────────────────
+bold = Жирный
+italic = Курсив
+underline = Подчёркивание
+strikethrough = Зачёркивание
+align_left = Выровнять по левому краю
+align_centre = Выровнять по центру
+align_right = Выровнять по правому краю
+font = Шрифт
+font_size = Размер шрифта
+
+# ──────────────────────────────────────────────
+# Confirmation prompts
+# ──────────────────────────────────────────────
+are_you_sure = Вы уверены?
+confirm_delete = Вы уверены, что хотите удалить это?
+confirm_overwrite = Этот файл уже существует. Перезаписать?
+confirm_exit = У вас есть несохранённые изменения. Всё равно выйти?
+confirm_cancel = Отбросить изменения?
+
+# ──────────────────────────────────────────────
+# Time / date
+# ──────────────────────────────────────────────
+today = Сегодня
+yesterday = Вчера
+tomorrow = Завтра
+now = Сейчас
+never = Никогда
+always = Всегда
+start = Начало
+end = Конец
+
+# ──────────────────────────────────────────────
+# User / account
+# ──────────────────────────────────────────────
+profile = Профиль
+account = Аккаунт
+admin = Администратор
+user = Пользователь
+guest = Гость
+role = Роль
+permissions = Разрешения
+logout_ = Выйти
+
+# ──────────────────────────────────────────────
+# Misc UI
+# ──────────────────────────────────────────────
+menu = Меню
+toolbar = Панель инструментов
+sidebar = Боковая панель
+status_bar = Строка состояния
+tooltip = Подсказка
+placeholder = Заполнитель
+label = Метка
+button = Кнопка
+link = Ссылка
+icon = Значок
+image = Изображение
+separator = Разделитель
+spacer = Пробел
+
+# ──────────────────────────────────────────────
+# Plural examples — Russian has 3 plural forms
+# ──────────────────────────────────────────────
+item_count = @COUNT элемент
+item_count += @COUNT элементы
+file_count = @COUNT файл
+file_count += @COUNT файлы
+user_count = @COUNT пользователь
+user_count += @COUNT пользователи
+record_count = @COUNT запись
+record_count += @COUNT записи
+error_count = @COUNT ошибка
+error_count += @COUNT ошибки
+warning_count = @COUNT предупреждение
+warning_count += @COUNT предупреждения
+page_count = @COUNT страница
+page_count += @COUNT страницы
+comment_count = @COUNT комментарий
+comment_count += @COUNT комментарии
+message_count = @COUNT сообщение
+message_count += @COUNT сообщения
+notification_count = @COUNT уведомление
+notification_count += @COUNT уведомления
+
+# ──────────────────────────────────────────────
+# Irregular plurals — person → человек/люди, child → ребёнок/дети
+# ──────────────────────────────────────────────
+person_count = @COUNT человек
+person_count += @COUNT людей
+child_count = @COUNT ребёнок
+child_count += @COUNT детей

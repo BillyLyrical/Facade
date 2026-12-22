@@ -27,14 +27,14 @@ Needs `DISPLAY` set and the repo built (see [`../../INSTALL`](../../INSTALL);
 | Stage | Beats | What it shows |
 |-------|-------|---------------|
 | **A — squiz** | A1–A9 | No daemon: blueprint as text, veneer face, live CSS hot-reload (skin flick), handoff into sandbox `facaded` |
-| **B — facaded** | B1–B6 | Real session: hands-on [`countdown`](../countdown/) (1↔2 window toggle), live face swap in [`visage`](../visage/) (veneer / flint / dandy), live i18n flip (en → fr → ru → Pirate `Dead Ahead`), network door |
+| **B — facaded** | B1–B6 | Real session: hands-on [`countdown`](../countdown/) (1↔2 window toggle), live face swap in [`visage`](../visage/) (veneer / flint / dandy), live i18n flip (en → fr → ru → Disney Villain `Onward!`), network door |
 | **C — network** | C1–C3 | Two brokers on one box over real QUIC + PSK: app on broker A, [`brochure`](../brochure/) window via broker B (human-started), two-host deploy (`tools/deploy.sh`), close |
 
 ## Files & sandbox
 
 - [`script.md`](script.md) — **script of record** (window copy, terminal wire-show, human/guide actions). When code and script disagree, the script wins.
 - `demonstrator.py` / `demonstrator.face` — narrator app + process runner.
-- `i18n/` — language packs (`en`, `fr`, `ru`, `arr`) staged into `~/.facade/i18n/` on start.
+- `i18n/` — language packs (from `i18n/`: `en`, `fr`, `ru`, `en-DisneyVillain`) staged into `~/.facade/i18n/` on start.
 - Sandbox state & logs: `test/demonstrator/tmp/` and `test/demonstrator/log/`.
 - Walk mode (non-interactive): `DEMO_WALK=1` (Phase A) or `DEMO_WALK_ALL=1` (through Phase B), optionally with `DEMO_CAPTURE=<dir>`.
 

@@ -149,6 +149,38 @@ static void test_lookup_cross_language(void) {
     store_close(s);
 }
 
+/* Apps write packs under the HELLO name ("demonstrator"), not the
+ * hashed exe identity ("python3=hash"). Lookup must try name first. */
+static void test_lookup_app_name_scope(void) {
+    log_debug("test_lookup_app_name_scope...");
+    facade_store_t *s = store_open(":memory:");
+    ASSERT(i18n_import_file_scoped(s, fpath("test_basic.i18n"), "en",
+                                  "demonstrator", 0) > 0,
+           "import under app_name");
+    ASSERT(i18n_import_file_scoped(s, fpath("test_utf8.i18n"), "mi",
+                                  "python3=abcd1234", 0) > 0,
+           "import under hashed identity");
+
+    facade_i18n_t *i18n = i18n_create(s);
+    i18n_set_source_lang(i18n, "en");
+    i18n_set_target_lang(i18n, "en");
+    i18n_set_app_name(i18n, "demonstrator");
+    i18n_set_app_identity(i18n, "python3=abcd1234");
+
+    const char *result = i18n_translate(i18n, "hello");
+    ASSERT(result != NULL, "name-scoped lookup finds row");
+    ASSERT(result && strcmp(result, "Hello") == 0, "name beats missing identity row");
+
+    /* Identity-scoped rows still resolve when name has no hit. */
+    i18n_set_target_lang(i18n, "mi");
+    result = i18n_translate(i18n, "hello");
+    ASSERT(result != NULL, "identity-scoped fallback finds row");
+    ASSERT(result && strcmp(result, "Kia ora") == 0, "identity fallback = Kia ora");
+
+    i18n_free(i18n);
+    store_close(s);
+}
+
 /* --- Translate tree tests --- */
 
 static void test_translate_tree(void) {
@@ -869,6 +901,7 @@ int main(void) {
     test_import_comments();
     test_lookup_basic();
     test_lookup_cross_language();
+    test_lookup_app_name_scope();
     test_translate_tree();
     test_security_blueprint_cannot_override_db();
     test_security_db_wins_over_blueprint();

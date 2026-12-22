@@ -88,16 +88,18 @@ static char *op_resolve_stylesheet(void *ud, const char *app_identity,
 	                             path_out, path_cap);
 }
 
-static void op_apply_i18n(void *ud, const char *app_identity,
+static void op_apply_i18n(void *ud, const char *app_name,
+                          const char *app_identity,
                           const char *face_type, void *tree) {
 	facaded_t *m = ud;
 	const char *bp_dir = m->config ? m->config->blueprint_dir : NULL;
 	facade_i18n_t *i18n = i18n_create(m->store);
 	if (i18n) {
-		const char *lang = bp_pref_get(bp_dir, app_identity, m->store,
-		                              face_type, "language");
+		const char *lang = bp_pref_get(bp_dir, app_name, app_identity,
+		                              m->store, face_type, "language");
 		if (lang && lang[0])
 			i18n_set_target_lang(i18n, lang);
+		i18n_set_app_name(i18n, app_name);
 		i18n_set_app_identity(i18n, app_identity);
 	}
 	i18n_translate_tree(i18n, tree);

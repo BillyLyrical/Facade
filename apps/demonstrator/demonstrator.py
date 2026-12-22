@@ -43,6 +43,7 @@ COUNTDOWN_BP = env(
 VISAGE = env("DEMO_VISAGE", os.path.join(REPO, "apps", "visage", "visage"))
 TOUR_FACE = os.path.join(os.path.dirname(__file__), "demonstrator.face")
 I18N_DIR = os.path.join(os.path.dirname(__file__), "i18n")
+# Packs are copies of the corpus packs in {REPO}/i18n/ — keep them in sync.
 HOME_I18N = os.path.join(env("HOME", "/tmp"), ".facade", "i18n")
 LIVE_CSS = os.path.join(FACADE_HOME, "live.css")
 STAGE = env("DEMO_STAGE", "A")
@@ -214,8 +215,8 @@ class SkinFlicker:
 LANGS = [
     ("en", "English", "Next"),
     ("fr", "French", "Suivant"),
-    ("ru", "Russian", "Вперёд"),
-    ("arr", "Pirate", "Dead Ahead"),
+    ("ru", "Russian", "Далее"),
+    ("en-DisneyVillain", "Disney Villain", "Onward!"),
 ]
 
 
@@ -235,8 +236,9 @@ def install_packs():
 def apply_lang(tour, code):
     """Flip language.
 
-    Stage B (facaded): broker DB — import pack + CMD_SET_LANGUAGE + reload.
-    Stage A has no store; we no longer demo i18n under squiz (script.md).
+    Stage B (facaded): broker DB — import pack + CMD_SET_LANGUAGE
+    (broker re-emits the surface). Stage A has no store; we no longer
+    demo i18n under squiz (script.md).
     """
     src = os.path.join(I18N_DIR, f"{code}.i18n")
     if not os.path.isfile(src):
@@ -253,15 +255,16 @@ def apply_lang(tour, code):
     shutil.copyfile(src, os.path.join(app_i18n, f"{code}.i18n"))
     try:
         tour.bind.cmd_import_i18n("demonstrator")
-        # pref key is app identity (bp_pref_get checks identity then face)
+        # pref key is app name (bp_pref_get: name → hashed identity → face)
         tour.bind.cmd_set_language("demonstrator", code)
-        tour.bind.reload(open(TOUR_FACE).read())
-        term(f"  CMD_IMPORT_I18N + CMD_SET_LANGUAGE(demonstrator, {code!r}) + reload")
+        term(f"  CMD_IMPORT_I18N + CMD_SET_LANGUAGE(demonstrator, {code!r})"
+             "  [broker re-emits]")
     except Exception as e:
         term(f"  WARN: i18n flip failed: {e}")
         return
-    # reload() closed every surface. Do not wait/poll here (callback) —
-    # the main loop repaints once the replacement surface is up.
+    # CMD_SET_LANGUAGE re-emits (REPLACE). Do not wait/poll here
+    # (callback) — the main loop repaints once the replacement
+    # surface is up.
     tour._pending_repaint = True
 
 
@@ -674,17 +677,17 @@ def beat_i18n(ctx, tour):
     code, name, btn = LANGS[0]
     term(f"i18n pack  {os.path.join(HOME_I18N, code)}.i18n")
     term(f'  @next("{btn}")')
-    term("each Next click: import pack → set language → reload surface")
+    term("each Next click: import pack → set language (broker re-emits)")
     term("words are data — no recompile, no new binary")
     tour.i18n_active = True
 
 
 def beat_i18n_files(ctx, tour):
     safe_var(tour, "we_have", "")
-    arr = os.path.join(HOME_I18N, "arr.i18n")
-    term(f"{arr}")
-    if os.path.isfile(arr):
-        with open(arr) as f:
+    pack = os.path.join(HOME_I18N, "en-DisneyVillain.i18n")
+    term(f"{pack}")
+    if os.path.isfile(pack):
+        with open(pack) as f:
             for line in f.read().splitlines():
                 term(f"  {line}")
 
@@ -886,7 +889,7 @@ BEATS_B = [
     ("i18n",
      "The UI is a file. So is every language.\n"
      'Watch the Next button: it says "Next" now. By the end of this '
-     'screen it will say "Dead Ahead". Same window, same app — the '
+     'screen it will say "Onward!". Same window, same app — the '
      "words are just data.\n"
      "Click Next to walk the languages. The line below grows as we go.",
      beat_i18n),
@@ -1029,7 +1032,7 @@ class Tour:
         """One language per click. Returns True while still stepping.
 
         Enter beat already painted English. Clicks go French → Russian
-        → Pirate → Cool. → False (tour advances).
+        → Disney Villain → Cool. → False (tour advances).
         """
         ctx = self.ctx
         if not ctx.cool_shown:

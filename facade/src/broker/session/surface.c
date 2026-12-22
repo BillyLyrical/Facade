@@ -16,14 +16,16 @@ int resolve_and_send_surface(facaded_t *m, facade_surface_t *surf,
                              facade_face_t *f) {
 	if (!m || !surf || !f) return -1;
 
-	/* Find parent session for app_identity */
+	/* Find parent session for app_name + app_identity */
 	const char *app_identity = NULL;
+	const char *app_name = NULL;
 	for (uint32_t i = 0; i < m->session_count; i++) {
 		facade_session_t *s = &m->sessions[i];
 		if (!s->surfaces) continue;
 		for (uint32_t j = 0; j < s->surface_count; j++) {
 			if (&s->surfaces[j] == surf) {
 				app_identity = s->app_identity;
+				app_name = s->app_name;
 				break;
 			}
 		}
@@ -95,7 +97,8 @@ int resolve_and_send_surface(facaded_t *m, facade_surface_t *surf,
 
 	/* i18n data is policy; the tree walk is the host's to apply. */
 	if (m->ops.apply_i18n)
-		m->ops.apply_i18n(m->ops.ud, app_identity, f->face_type, tree);
+		m->ops.apply_i18n(m->ops.ud, app_name, app_identity,
+		                  f->face_type, tree);
 
 	/* Topology: one window = one surface. Multi-window REGISTER fans out
 	 * N surfaces; each emits only its top-level Window/Dialog. */

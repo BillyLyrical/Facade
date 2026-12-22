@@ -118,6 +118,12 @@ void lifecycle_effects_begin_replace(facade_surface_t *surf)
 		         target, f->face_pid, surf->id);
 		vd("BRK attach_live face='%s' pid=%d s%u/%u", target, f->face_pid,
 		   session_id, surf->id);
+		/* Same-face HOT_RELOAD (language flip, SET_I18N): SURFACE_GONE
+		 * retires the live pair so NEW_SURFACE re-allocs and the face
+		 * rebuilds from the fresh tree. Without this, surface_alloc
+		 * rejects the re-emit and the old tree sticks. */
+		if (f == old)
+			face_send_destroy(m, f, session_id, surf->id, reason);
 		resolve_and_send_surface(m, surf, f);
 		/* Attach-live: face is already READY — it will not re-send
 		 * FACE_READY. Without this, SM stays REPLACING and the next
