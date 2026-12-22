@@ -102,19 +102,20 @@ Authoring habit (now in script.md): terminal first (what does the
 underneath show?), window second (the pitch), never copy a line
 across channels.
 
-### 3. Countdown Toggle 2→1 hides all windows
+### 3. Countdown Toggle 2→1 hides all windows — closed (works on retest)
 
-Reproduced on the walk. Toggle 1→2 is fine; the second toggle
-(2 windows → 1) makes everything disappear. Broker at that instant:
-`BLUEPRINT: surface 1 …` + `FACE_READY` + `REPLACE: OK_SURFACE
-surface 1 reason=FACE_RESTARTED` — a REPLACE, not a clean fan-in.
-App side logs "reloading countdown.face" then no surface ready.
+Was: toggle 1→2 fine; 2→1 made everything disappear. Broker at that
+instant showed `BLUEPRINT: surface 1 …` + `FACE_READY` + `REPLACE:
+OK_SURFACE surface 1 reason=FACE_RESTARTED` — a REPLACE, not a clean
+fan-in. App logged "reloading countdown.face" then no surface ready.
 
-Suspect N→1 window fan-in in `facade/src/broker/session.c`
-(`facaded_handle_register` / `facade_bind_reload`). Window count via
-`facade_blueprint_window_count`; `nwin>1` fans out siblings with
-`window_index`. Close-path family — script.md says close-path bugs
-are demo blockers: fix the product, don't paper over in the guide.
+Closed without a code change: retest on the live tour (button path,
+veneer seat) completed 1→2→1 cleanly. `facade-ctl` take/signal stress
+(`test/countdown/toggle_stress.py`, 10 rounds) also passed — take
+swaps in an external seat and does not hit the window-button path.
+If it recurs, start from that stress harness and the old broker
+snippet above (N→1 fan-in in `facaded_handle_register` /
+`facade_bind_reload`).
 
 ### 4. Flint doesn't handle the TextArea well (deferred)
 
@@ -240,8 +241,8 @@ tables keep the rendered form.
 
 1. StageC.md + Close-beat command (issue 8) — decide location, write
    the runbook, print the brochure invocation.
-2. Then the product bugs: countdown 2→1 (3), var replay on attach (5),
-   i18n buttons (6) + no-reload flips (7).
+2. Then the product bugs: var replay on attach (5), i18n buttons (6) +
+   no-reload flips (7).
 3. Optional: heredoc copy authoring (see copy-authoring note) if the
    `\n` escapes start to hurt; TextArea sizing (1) when spec work is
    wanted.
