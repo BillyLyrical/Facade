@@ -193,7 +193,7 @@ Core `bind` / `face` / `facaded` do **not** need jansson.
 ```bash
 export DISPLAY=localhost:11.0   # if faces need it
 printf '%s\n' \
-  '{"cmd":"load","path":"/home/clam/dev/Facade/facade/apps/facade-acme/acme.face"}' \
+  '{"cmd":"load","path":"/home/clam/dev/Facade/Facade/apps/facade-acme/acme.face"}' \
   '{"cmd":"wait","ms":8000,"until":"surface"}' \
   '{"cmd":"set","var":"status","value":"hi"}' \
   '{"cmd":"state"}' \

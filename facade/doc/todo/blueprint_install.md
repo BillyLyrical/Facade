@@ -105,7 +105,7 @@ Examples:
 | Binary path | Identity |
 |-------------|----------|
 | `/home/clam/bin/groucho` | `groucho=4f8bc8c4` (from live `facade-identity`) |
-| `/home/clam/dev/Facade/facade/apps/countdown/countdown` | `countdown=…` |
+| `/home/clam/dev/Facade/Facade/apps/countdown/countdown` | `countdown=…` |
 | `/opt/other/bin/countdown` | `countdown=…` (different hash — no clobber) |
 
 **Optional UX symlink** (setup/tools, not required by broker):

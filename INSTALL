@@ -167,7 +167,7 @@ apps/facade-wiz/plan.md
 
 Hello under squiz (absolute paths; flags explained in LETS_GET_STARTED.md):
 
-    cd ~/dev/Facade/facade
+    cd ~/dev/Facade/Facade
     export LD_LIBRARY_PATH="$PWD/facade/lib:${LD_LIBRARY_PATH}"
 
     ./facade/src/squiz/squiz \

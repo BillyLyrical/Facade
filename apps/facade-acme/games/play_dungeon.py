@@ -7,7 +7,7 @@ import sys
 import time
 
 ACME = "/home/clam/bin/facade-acme"
-BP = "/home/clam/dev/Facade/facade/apps/facade-acme/games/dungeon.face"
+BP = "/home/clam/dev/Facade/Facade/apps/facade-acme/games/dungeon.face"
 
 def send(proc, obj):
     line = json.dumps(obj, separators=(",", ":"))

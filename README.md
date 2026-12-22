@@ -109,7 +109,7 @@ app ──bind──▶ facaded ──face──▶ face (GTK3 / FLTK / WebSocke
 - **A broker owns lifecycle.** `facaded` resolves, validates, hands off, and survives face crashes — the app stays alive.
 - **Hot reload.** Edit blueprint, stylesheet, or translations; the UI updates without restarting the app.
 - **One protocol, many transports.** NNG over Unix domain sockets today; QUIC for remote faces.
-- **AI Native**, `facade-acme` lets an LMM control the app logic, and `facade-ctl` lets an LLM inspect and run the Face.
+- **AI Native**, `facade-acme` lets an LLM control the app logic, and `facade-ctl` lets an LLM inspect and run the Face.
 - **i18n** and **a11y** are built in from conception.
 
 ## Components

@@ -107,7 +107,7 @@ static int find_setup_sh(char *out, size_t out_sz) {
 		snprintf(repo, sizeof(repo), "%s/tools/setup.sh", getenv("REPO"));
 		cands[n++] = repo;
 	}
-	snprintf(home_repo, sizeof(home_repo), "%s/dev/Facade/facade/tools/setup.sh", home);
+	snprintf(home_repo, sizeof(home_repo), "%s/dev/Facade/Facade/tools/setup.sh", home);
 	cands[n++] = home_repo;
 	cands[n++] = "tools/setup.sh";
 
@@ -257,7 +257,7 @@ static int import_i18n(void) {
 	if (env && *env)
 		snprintf(script, sizeof(script), "%s/tools/i18n.sh", env);
 	else
-		snprintf(script, sizeof(script), "%s/dev/Facade/facade/tools/i18n.sh",
+		snprintf(script, sizeof(script), "%s/dev/Facade/Facade/tools/i18n.sh",
 		         getenv("HOME") ? getenv("HOME") : "");
 	if (access(script, X_OK) != 0) {
 		set_status("tools/i18n.sh not found — import skipped.");

@@ -12,7 +12,7 @@ for getting a built tree. This document assumes you already have one.
 Paths below assume you are in the Facade repo root:
 
 ```bash
-cd ~/dev/Facade/facade
+cd ~/dev/Facade/Facade
 ```
 
 ---
@@ -24,7 +24,7 @@ cd ~/dev/Facade/facade
 Use **absolute paths** (`posix_spawn` will not resolve relative ones):
 
 ```bash
-cd ~/dev/Facade/facade
+cd ~/dev/Facade/Facade
 export LD_LIBRARY_PATH="$PWD/facade/lib:${LD_LIBRARY_PATH}"
 
 ./facade/src/squiz/squiz \

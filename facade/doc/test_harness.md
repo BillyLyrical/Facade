@@ -71,8 +71,8 @@ cd ~/dev/Facade
 git clone git@psycho:~/facade.git facade
 # or: git clone https://github.com/BillyLyrical/Facade.git facade
 # or local copy without remote SSH keys (run as root, then chown):
-#   sudo git clone /home/clam/dev/Facade/facade /home/facedemoA/dev/Facade/facade
-#   sudo chown -R facedemoA:facedemoA /home/facedemoA/dev/Facade/facade
+#   sudo git clone /home/clam/dev/Facade/Facade /home/facedemoA/dev/Facade/Facade
+#   sudo chown -R facedemoA:facedemoA /home/facedemoA/dev/Facade/Facade
 ```
 
 ### 1.2 Build & install per `INSTALL`
@@ -80,7 +80,7 @@ git clone git@psycho:~/facade.git facade
 In **Terminal 1 (`facedemoA`)**:
 
 ```bash
-cd ~/dev/Facade/facade
+cd ~/dev/Facade/Facade
 
 # Build NNG (required)
 make nng
@@ -107,7 +107,7 @@ nm ~/bin/facaded | grep quic_server_ops
 In **Terminal 1 (`facedemoA`)**:
 
 ```bash
-cd ~/dev/Facade/facade
+cd ~/dev/Facade/Facade
 apps/demonstrator/run.sh
 ```
 
@@ -138,7 +138,7 @@ sudo cp -a /home/facedemoA/bin/* /home/facedemoB/bin/
 sudo cp -a /home/facedemoA/.facade/lib/* /home/facedemoB/.facade/lib/
 sudo cp -a /home/facedemoA/.facade/apps /home/facedemoA/.facade/db \
            /home/facedemoA/.facade/styles /home/facedemoB/.facade/
-sudo cp -a /home/clam/dev/Facade/facade/facade/facaded.service \
+sudo cp -a /home/clam/dev/Facade/Facade/facade/facaded.service \
            /home/facedemoB/.config/systemd/user/
 sudo chown -R facedemoB:facedemoB \
     /home/facedemoB/bin /home/facedemoB/.facade /home/facedemoB/.config
@@ -230,12 +230,12 @@ In **Terminal 1 (`facedemoA`)**:
 
 ```bash
 # 1. Smoke test (hello):
-~/bin/hello --blueprint ~/dev/Facade/facade/apps/hello/hello.face
+~/bin/hello --blueprint ~/dev/Facade/Facade/apps/hello/hello.face
 
 # 2. Companion app (brochure markdown reader):
 FACADE_BROKER_URI="unix://$HOME/.facade/sock/facaded.sock" \
-    ~/dev/Facade/facade/apps/brochure/brochure \
-    --docs ~/dev/Facade/facade/facade/doc
+    ~/dev/Facade/Facade/apps/brochure/brochure \
+    --docs ~/dev/Facade/Facade/facade/doc
 ```
 
 Both windows must appear on **`facedemoB`'s X11 display**, not `facedemoA`'s.
