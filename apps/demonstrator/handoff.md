@@ -16,9 +16,12 @@ races ahead). Nothing in this file is committed yet as of this note.
 
 Updated after the pacing/debug pass: issue 10 resolved (flip pacing
 gate), Bug 5 debug tags stripped (issue 5 open item 1 closed), scenes
-renamed **Pages** with one contiguous range across stages. Issue 9
-confirmed still open (750-row whole-directory import per flip) and is
-now the top item.
+renamed **Pages** with one contiguous range across stages.
+
+Updated after the issue-9 pass: i18n flip import is one SQLite
+transaction (was ~10ms/fsync per row → ~5.5s per flip; now ~2ms for
+all 750 rows, ~90ms full flip). Verified on a full `DEMO_WALK_ALL`
+walk. Committed with the pacing/debug batch plus this fix.
 
 ## Where things stand
 
@@ -307,31 +310,41 @@ Open questions:
 - Whether C3's terminal block shrinks to the brochure command and the
   runbook carries the rest.
 
-### 9. i18n flip is very slow — open (confirmed, next up)
+### 9. i18n flip is very slow — resolved (one transaction)
 
 Human report: "was very slow to load." Confirmed on the pacing-pass
-walk: **every flip logs `CMD_IMPORT_I18N: OK (imported 750 entries)`**.
+walk: **every flip logged `CMD_IMPORT_I18N: OK (imported 750 entries)`**
+and each pack file took ~1.85s to land — **~5.5s per flip**, almost
+all of it import (the REPLACE rebuild is only ~40ms).
 
-Cause is visible in `test/demonstrator/tmp/log/facaded.log`. Every
-`apply_lang` call copies **one** pack into
-`{FACADE_HOME}/apps/countdown/i18n/` and then calls
-`CMD_IMPORT_I18N("countdown")`, which imports the **whole directory**
-(`i18n_import_app_sources` → `i18n_import_dir` over
-`apps/countdown/i18n/`). Once all four LANGS packs are staged that is
-~750 rows per flip.
+Cause: `store_i18n_add_scoped` is one auto-commit INSERT per row.
+Under WAL + synchronous=FULL that is an fsync per row (~10ms × 750).
+`i18n_import_app_sources` ran 750 of them on every click.
 
-On top of that each flip is a full REPLACE rebuild (issue 7), so the
-real cost is import + translate + emit + teardown + rebuild.
+Fix (`facade/src/broker/i18n/i18n.c`): wrap the whole
+`i18n_import_app_sources` body in `BEGIN IMMEDIATE` / `COMMIT`. One
+commit for the run — and the import is now all-or-nothing instead of
+leaving partial rows on a mid-import failure. No wire/protocol change;
+single-file `CMD_IMPORT_I18N` is no longer worth the surface.
 
-Cheap directions, in order of how little they touch:
+Measured:
 
-- Stage the pack once at sandbox setup (already done) and import once
-  per language instead of once per click.
-- `CMD_IMPORT_I18N` for a *single file*, not the directory.
-- ~~Hold the walk / gate Next until the flip has finished~~ — done
-  (issue 10); pacing no longer compounds the cost.
+| | per flip (750 rows) | full flip (import+set_language) |
+|---|---|---|
+| before | ~5.5–5.8s (first import ~16s) | ~5.8s |
+| after | ~2ms (cold ~160ms) | **~90ms** |
 
-Not started.
+Evidence: `_tmp/bench_import` (42ms warm), post-fix
+`test/demonstrator/tmp/log/facaded.log` (all four packs land in the
+same 2ms; `CMD_IMPORT_I18N` OK at +42ms, `CMD_SET_LANGUAGE` at
++87ms). Full `DEMO_WALK_ALL` walk after the fix: 4 imports, no
+ack-timeouts, no eaten Next clicks, Page 1/19…19/19 on screen.
+
+`test/i18n` and `test/facaded_store` pass (double-import + layer-4
+override precedence still hold through the transaction).
+
+~~Single-file import / stage-once-import-once~~ — unnecessary once
+batched. ~~Gate Next on flip ACKs~~ — done (issue 10).
 
 ### 10. Demonstrator rushes ahead and gets out of sync — resolved (pacing gate)
 
@@ -368,8 +381,9 @@ Verified: gate unit checks (`_tmp/flip_gate_test.py`, fake clock —
 arm/ack/settle/timeout/re-arm) plus a full `DEMO_WALK_ALL=1` run:
 exactly one import per language (old symptom: packs imported several
 times over), i18n captures ≥11s apart, no ack timeouts, mid-flip
-clicks correctly eaten. Slowness that remains is issue 9 (750-row
-whole-directory import per flip), not pacing.
+clicks correctly eaten. Slowness that remained was issue 9 (750-row
+whole-directory import per flip), not pacing — since fixed (see
+issue 9).
 
 ## Copy authoring — prose-shaped source (superseded, simplified)
 
@@ -427,22 +441,17 @@ tables keep the rendered form.
 
 ## Next session, in order
 
-1. **Issue 9 (i18n import cost)** — the bulk of the remaining wait
-   (confirmed: 750 rows re-imported on every language click). Issue
-   10 pacing is done; single-file import / stage-once-import-once is
-   the fix.
-2. **Explicitly exercise the Bug 5 repro**: visage → switch face away
+1. **Explicitly exercise the Bug 5 repro**: visage → switch face away
    → switch back to veneer → is the narration there? Debug tags are
    stripped; only this human verify remains. See
    [`bug_analysis.md`](bug_analysis.md) status.
-3. Re-walk the tour once issue 9 lands. Watch B2's redraw story
-   lands as narration and not as damage, that B1b/B1c/B1d read
-   before Countdown appears, and that the counter now reads
-   `Page N/19` (contiguous across stages — glance-check on screen).
-4. Optional: heredoc copy authoring (see copy-authoring note) if the
-   `\n` escapes start to hurt; TextArea sizing (1) when spec work is
-   wanted.
-5. Flint TextArea (4) and the older queue when there is room.
+2. Optional copy polish: heredoc copy authoring (see copy-authoring
+   note) if the `\n` escapes start to hurt; TextArea sizing (1) when
+   spec work is wanted.
+3. Flint TextArea (4) and the older queue when there is room.
+
+Done and verified on this pass: issue 9 (import transaction), issue
+10 (pacing gate), Page N/19 labels on a full walk (1/19…19/19).
 
 Not ours to start: the language-flip rebuild itself (issue 7) is
 written up in `facade/doc/i18n.md` for future devs/committee.

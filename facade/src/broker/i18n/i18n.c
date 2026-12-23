@@ -510,6 +510,13 @@ int i18n_import_app_sources(facade_store_t *store, const char *blueprint_dir,
 	char path[1024];
 	char home[1024];
 
+	/* One transaction for the whole import (handoff issue 9). Each
+	 * store_i18n_add_scoped is an auto-commit INSERT; under WAL+FULL
+	 * that is an fsync per row (~10ms × 750 ≈ 5.5s per language flip).
+	 * Batched: one commit for the run — and the import becomes
+	 * all-or-nothing instead of leaving partial rows on failure. */
+	store_exec(store_db(store), "BEGIN IMMEDIATE");
+
 	/* 1. App source packs: apps/{identity}/i18n/{lang}.i18n (level 0).
 	 * import_dir skips app.i18n and my_very_own.i18n. */
 	snprintf(path, sizeof(path), "%s/%s/i18n",
@@ -553,6 +560,8 @@ int i18n_import_app_sources(facade_store_t *store, const char *blueprint_dir,
 			         target_lang, n);
 		}
 	}
+
+	store_exec(store_db(store), "COMMIT");
 
 	log_info("i18n: total imported %d entries for %s (target=%s)",
 	         total, app_identity, target_lang);
