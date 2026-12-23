@@ -236,6 +236,29 @@ depends on dialect:
 | CSS | 2 | Standard CSS |
 | QSS | 3 | Qt StyleSheet |
 
+### Each Face Has Its Own Style System
+
+A face does **not** have to follow another face's styling schema.
+Veneer's GTK CSS conventions are veneer's; dandy's `mw-*` classes
+and `:root` tokens are dandy's. There is no shared cross-face style
+contract — only the widget properties in the spec.
+
+The one constraint: **the style source must be a text file.** The
+broker has to be able to read it, cache it in the db, and send it
+to the face as a string (`MSG_CONFIG` → `on_config`). Anything the
+broker can't load as text can't enter that pipeline.
+
+So a face is free to define its own classes, variables, and layout
+rules — as long as the deliverable is a text string the broker can
+store and forward. dandy, for example:
+
+- `style.css` — base widget rules (`mw-*` classes) with design
+  tokens in `:root`
+- `styles/<name>.css` — themes that only override tokens
+  (`--theme NAME`, resolved by the face itself)
+- session CSS from the broker, injected into the page as a
+  `<style>` element and replayed on reload
+
 ### GTK CSS
 
 Veneer applies CSS via `GtkCssProvider`:
