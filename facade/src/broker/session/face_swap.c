@@ -35,12 +35,14 @@ int session_switch_face(facaded_t *m, const char *new_face_type,
                         const char *app_filter) {
 	if (!m || !new_face_type) return -1;
 
+	int matched = 0;
 	int swapped = 0;
 
 	for (uint32_t i = 0; i < m->session_count; i++) {
 		facade_session_t *s = &m->sessions[i];
 		if (!s->surfaces) continue;
 		if (!session_matches_filter(s, app_filter)) continue;
+		matched++;
 
 		/* Session sticks to the swap target so later close+REGISTER
 		 * (blueprint reload) inherits rapture/veneer, not the registry face. */
@@ -53,6 +55,7 @@ int session_switch_face(facaded_t *m, const char *new_face_type,
 			facade_surface_t *surf = &s->surfaces[j];
 			if (sm_state(&surf->sm) != SURFACE_RUNNING) continue;
 			if (!surf->face_type) continue;
+			/* Already on the target face — success no-op, not a failure. */
 			if (same_face(surf->face_type, new_face_type)) continue;
 			/* External seat (TAKE/GIVEN) owns this surface — a global
 			 * switch must not hijack it or leave stale external state. */
@@ -76,8 +79,10 @@ int session_switch_face(facaded_t *m, const char *new_face_type,
 		}
 	}
 
-	log_info("SWITCH: %d surfaces → '%s' (filter='%s')",
-	         swapped, new_face_type,
+	log_info("SWITCH: matched=%d swapped=%d → '%s' (filter='%s')",
+	         matched, swapped, new_face_type,
 	         (app_filter && app_filter[0]) ? app_filter : "*");
-	return swapped > 0 ? 0 : -1;
+	/* matched>0 + swapped==0 = already on that face (or mid-replace).
+	 * Only "no session matched the filter" is an error. */
+	return matched > 0 ? 0 : -1;
 }

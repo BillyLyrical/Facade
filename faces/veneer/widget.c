@@ -224,10 +224,23 @@ static void wire_signal(VeneerWidget *w, GtkWidget *gtk, VeneerCtx *ctx,
 
 typedef void (*PropHandler)(VeneerWidget *w, GtkWidget *gtk);
 
+/* Attr list we may unref after gtk_label_set_attributes. get_attributes
+ * is borrowed (label holds the only ref); without our own ref, the
+ * usual set+unref pair frees the list under the label — UAF on show.
+ * Tricky: second attr prop on a label (bold+italic, …) and rebuild
+ * (toggle 2w→1w) both hit the borrowed path. Fix: always hold one ref. */
+static PangoAttrList *label_attrs_own(GtkLabel *gtk) {
+	PangoAttrList *attrs = gtk_label_get_attributes(gtk);
+	if (attrs) {
+		pango_attr_list_ref(attrs);
+		return attrs;
+	}
+	return pango_attr_list_new();
+}
+
 static void ph_bold(VeneerWidget *w, GtkWidget *gtk) {
 	if (!GTK_IS_LABEL(gtk) || !veneer_get_bool(w, PROP_BOLD, 0)) return;
-	PangoAttrList *attrs = gtk_label_get_attributes(GTK_LABEL(gtk));
-	if (!attrs) attrs = pango_attr_list_new();
+	PangoAttrList *attrs = label_attrs_own(GTK_LABEL(gtk));
 	pango_attr_list_insert(attrs, pango_attr_weight_new(PANGO_WEIGHT_BOLD));
 	gtk_label_set_attributes(GTK_LABEL(gtk), attrs);
 	pango_attr_list_unref(attrs);
@@ -235,8 +248,7 @@ static void ph_bold(VeneerWidget *w, GtkWidget *gtk) {
 
 static void ph_italic(VeneerWidget *w, GtkWidget *gtk) {
 	if (!GTK_IS_LABEL(gtk) || !veneer_get_bool(w, PROP_ITALIC, 0)) return;
-	PangoAttrList *attrs = gtk_label_get_attributes(GTK_LABEL(gtk));
-	if (!attrs) attrs = pango_attr_list_new();
+	PangoAttrList *attrs = label_attrs_own(GTK_LABEL(gtk));
 	pango_attr_list_insert(attrs, pango_attr_style_new(PANGO_STYLE_ITALIC));
 	gtk_label_set_attributes(GTK_LABEL(gtk), attrs);
 	pango_attr_list_unref(attrs);
@@ -244,8 +256,7 @@ static void ph_italic(VeneerWidget *w, GtkWidget *gtk) {
 
 static void ph_strikethrough(VeneerWidget *w, GtkWidget *gtk) {
 	if (!GTK_IS_LABEL(gtk) || !veneer_get_bool(w, PROP_STRIKETHROUGH, 0)) return;
-	PangoAttrList *attrs = gtk_label_get_attributes(GTK_LABEL(gtk));
-	if (!attrs) attrs = pango_attr_list_new();
+	PangoAttrList *attrs = label_attrs_own(GTK_LABEL(gtk));
 	pango_attr_list_insert(attrs, pango_attr_strikethrough_new(TRUE));
 	gtk_label_set_attributes(GTK_LABEL(gtk), attrs);
 	pango_attr_list_unref(attrs);
@@ -254,8 +265,7 @@ static void ph_strikethrough(VeneerWidget *w, GtkWidget *gtk) {
 static void ph_muted(VeneerWidget *w, GtkWidget *gtk) {
 	if (!veneer_get_bool(w, PROP_MUTED, 0)) return;
 	if (GTK_IS_LABEL(gtk)) {
-		PangoAttrList *attrs = gtk_label_get_attributes(GTK_LABEL(gtk));
-		if (!attrs) attrs = pango_attr_list_new();
+		PangoAttrList *attrs = label_attrs_own(GTK_LABEL(gtk));
 		PangoAttribute *a = pango_attr_foreground_new(0x8888, 0x8888, 0x8888);
 		a->start_index = 0; a->end_index = G_MAXUINT;
 		pango_attr_list_insert(attrs, a);
@@ -276,8 +286,7 @@ static void ph_heft(VeneerWidget *w, GtkWidget *gtk) {
 	if (strcmp(heft, "small") == 0) scale = 0.8;
 	else if (strcmp(heft, "large") == 0) scale = 1.2;
 	if (scale == 1.0) return;
-	PangoAttrList *attrs = gtk_label_get_attributes(GTK_LABEL(gtk));
-	if (!attrs) attrs = pango_attr_list_new();
+	PangoAttrList *attrs = label_attrs_own(GTK_LABEL(gtk));
 	PangoAttribute *a = pango_attr_scale_new(scale);
 	a->start_index = 0; a->end_index = G_MAXUINT;
 	pango_attr_list_insert(attrs, a);
@@ -287,8 +296,7 @@ static void ph_heft(VeneerWidget *w, GtkWidget *gtk) {
 
 static void ph_underline(VeneerWidget *w, GtkWidget *gtk) {
 	if (!GTK_IS_LABEL(gtk) || !veneer_get_bool(w, PROP_UNDERLINE, 0)) return;
-	PangoAttrList *attrs = gtk_label_get_attributes(GTK_LABEL(gtk));
-	if (!attrs) attrs = pango_attr_list_new();
+	PangoAttrList *attrs = label_attrs_own(GTK_LABEL(gtk));
 	pango_attr_list_insert(attrs, pango_attr_underline_new(PANGO_UNDERLINE_SINGLE));
 	gtk_label_set_attributes(GTK_LABEL(gtk), attrs);
 	pango_attr_list_unref(attrs);

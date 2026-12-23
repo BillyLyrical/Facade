@@ -15,10 +15,10 @@ App[
             Separator[]
             Box[
                 orientation("horizontal")
-                Button[ text(@start) onclick("start") ]
-                Button[ text(@stop) onclick("stop") ]
-                Button[ text(@reset) onclick("reset") ]
-                Button[ text(@toggle_view) onclick("toggle") ]
+                Button[ text(@start) onclick("start") tooltip(@start_tip) ]
+                Button[ text(@stop) onclick("stop") tooltip(@stop_tip) ]
+                Button[ text(@reset) onclick("reset") tooltip(@reset_tip) ]
+                Button[ text(@toggle_view) onclick("toggle") tooltip(@toggle_tip) ]
             ]
             Label[
                 text(Var[bind("status") default("Ready")])
@@ -53,6 +53,10 @@ App[
         @stop("Stop")
         @reset("Reset")
         @toggle_view("Toggle View")
+        @start_tip("Start or resume the count")
+        @stop_tip("Pause the count; state stays in the app")
+        @reset_tip("Reset the count back to 100")
+        @toggle_tip("Load the other Blueprint — same app, new windows")
     ]
     # Words the standard packs do not carry live here, not in i18n/.
     Translate[
@@ -62,6 +66,10 @@ App[
         @controls("Commandes")
         @stop("Arrêt")
         @toggle_view("Changer de vue")
+        @start_tip("Démarrer ou reprendre le décompte")
+        @stop_tip("Mettre le décompte en pause ; l'état reste dans l'app")
+        @reset_tip("Remettre le décompte à 100")
+        @toggle_tip("Charger l'autre Blueprint — même app, nouvelles fenêtres")
     ]
     Translate[
         language("ru")
@@ -70,6 +78,10 @@ App[
         @controls("Управление")
         @stop("Стоп")
         @toggle_view("Сменить вид")
+        @start_tip("Запустить или продолжить отсчёт")
+        @stop_tip("Пауза; состояние остаётся в приложении")
+        @reset_tip("Сбросить отсчёт к 100")
+        @toggle_tip("Загрузить другой Blueprint — то же приложение, новые окна")
     ]
     Translate[
         language("en-DisneyVillain")
@@ -78,5 +90,9 @@ App[
         @controls("Your Orders")
         @stop("CEASE!")
         @toggle_view("Change the disguise!")
+        @start_tip("Begin the doom-clock, minion!")
+        @stop_tip("Halt — the count lives in me, not the window")
+        @reset_tip("Back to one hundred, fools!")
+        @toggle_tip("Wear another Blueprint — same app, new windows")
     ]
 ]

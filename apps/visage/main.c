@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <signal.h>
 #include <unistd.h>
 
@@ -103,6 +104,11 @@ static int pick_from_list(const char *val, char items[][64], int count,
 /* --- STATE handlers --- */
 
 /* STATE_SESSIONS: u32 id, str name, str identity, u8 admin, u8 active */
+/* Alphabetical app list — Countdown first (case-insensitive). */
+static int cmp_app_name(const void *a, const void *b) {
+	return strcasecmp((const char *)a, (const char *)b);
+}
+
 static void handle_state_sessions(const uint8_t *payload, uint16_t len) {
 	if (len < 2) return;
 	uint16_t count = (uint16_t)payload[0] | ((uint16_t)payload[1] << 8);
@@ -131,6 +137,9 @@ static void handle_state_sessions(const uint8_t *payload, uint16_t len) {
 
 	memcpy(g_apps, names, sizeof(names[0]) * (size_t)n);
 	g_app_count = n;
+
+	if (g_app_count > 1)
+		qsort(g_apps, (size_t)g_app_count, sizeof(g_apps[0]), cmp_app_name);
 
 	static char last_app_opts[1024];
 	char opts[1024];

@@ -33,7 +33,7 @@ Window[
             orientation("horizontal")
             Button[ text("Try (hot-swap)") onclick("try_face") tooltip("Swap this app's live renderer only — no registry write") ]
             Button[ text("Commit to registry") onclick("commit_face") tooltip("Save face for this app in logic_registrations") ]
-            Button[ text("Refresh") onclick("refresh") ]
+            Button[ text("Refresh") onclick("refresh") tooltip("Reload running apps and registered faces") ]
         ]
         Separator[]
         Label[

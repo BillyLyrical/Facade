@@ -19,8 +19,8 @@ App[
                 orientation("horizontal")
                 margin(8)
                 HSpacer[]
-                Button[ text(@next) onclick("next") ]
-                Button[ text(@quit) onclick("quit") ]
+                Button[ text(@next) onclick("next") tooltip(@next_tip) ]
+                Button[ text(@quit) onclick("quit") tooltip(@quit_tip) ]
                 HSpacer[]
             ]
         ]
@@ -28,5 +28,7 @@ App[
     Translate[
         @next("Next")
         @quit("Quit")
+        @next_tip("Advance to the next page of the tour")
+        @quit_tip("Exit the tour and clean up guide processes")
     ]
 ]

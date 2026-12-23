@@ -15,11 +15,12 @@ on screen is either us showing structure or their own hands proving it.
 
 - Star app: **countdown** — drive it (Start/Stop/Reset), toggle 1↔2
   windows while it counts (`facade_bind_reload`).
-- Faces: **veneer (GTK3) · flint (FLTK) · dandy (browser)** — three
-  toolkits, one blueprint. **visage** hot-swaps them live.
-- **CSS is a selling point**: dedicated skins for veneer and dandy
-  (both honor stylesheets); flint ignores CSS — that asymmetry IS the
-  point (skin is face policy, structure is contract).
+- Faces: **veneer (GTK3) · flint (FLTK)** — two toolkits, one
+  blueprint. **visage** hot-swaps them live. dandy is out of the demo
+  (slow; browser prefs unreliable).
+- **CSS is a selling point**: dedicated skins for veneer
+  (flint ignores CSS — that asymmetry IS the point: skin is face
+  policy, structure is contract).
 - i18n: live language-change beat — labels flip, code doesn't.
 - **squiz opens** (no daemon/DB/config), **facaded takes over** for
   session features (visage + registry, i18n packs, CSS push, network).
@@ -46,10 +47,10 @@ on screen is either us showing structure or their own hands proving it.
 | # | Beat | Kind | What happens |
 |---|------|------|--------------|
 | 6 | Transition | page | squiz is Notepad for blueprints; facaded is the OS they live in. |
-| 7 | Swap the renderer | hands-on | visage: pick countdown, Try veneer/flint/dandy — count continues. |
-| 8 | Skin | hands-on | CSS flip: veneer+dandy recolor live (broker mtime hot-reload); flint refuses. |
+| 7 | Swap the renderer | hands-on | visage: pick countdown, Try veneer/flint — count continues. |
+| 8 | Skin | hands-on | CSS flip: veneer recolors live (broker mtime hot-reload); flint refuses. |
 | 9 | i18n language change | page + live | Flip language; labels change, code doesn't. |
-| 10 | LLMs can write a Face | page | `face.h` + a widget switch; mock_face/flint/veneer/dandy draw the same tree. |
+| 10 | LLMs can write a Face | page | `face.h` + a widget switch; mock_face/flint/veneer draw the same tree. |
 | 11 | acme & ctl | page | *If* you have an agent these are the safe handles (JSON lines, named vars/signals). `facade-ctl sessions` runs live, read-only. NOT driven here. |
 | 12 | Your language + the wire is tiny | page | C/Perl/Go/Python bindings; `wire.h` message types; no DOM, no framebuffer tunnel. |
 | 13 | Honest limits | page | One seat per surface; local UDS has no peer-cred; flint ignores CSS; acme is local bind. |
@@ -141,7 +142,7 @@ Copy-path notes:
 | `ai-setup-network-demo.md` | Audience path for the two-host beat: an AI agent reads this and sets up both hosts (no ssh from our side) |
 | `demonstrator.face` | Narrator window (scene text + Next/Quit) |
 | `demo_a.face`, `demo_b.face` | First-draft scaffolding (superseded by countdown; may feed the layout-trio extra) |
-| `css/` | (to create) Skins for veneer (GTK CSS) + dandy (browser CSS) |
+| `css/` | (to create) Skins for veneer (GTK CSS) |
 | `i18n/` | (removed) Packs now come from the repo corpus [`i18n/`](../../i18n/) |
 | `toys/` | (to create) Purpose-built extras below, each self-contained |
 
@@ -220,8 +221,8 @@ Copy-path notes:
    speaks the wire."
 7. **Real hex dump** — one actual VAR message's bytes in the terminal:
    "this is the entire cost of changing a label."
-8. **dandy scope** — dandy in visage's Try list (3-way swap) or dandy
-   showcased only in the CSS beat (same stylesheet on GTK + browser)?
+8. ~~**dandy scope**~~ — dropped: dandy is out of the demo (slow;
+   browser prefs unreliable). Keep veneer/flint only.
 9. **i18n flip mechanism** — settings UI (groucho) vs CLI/import vs
    sandbox pack swap; which second language?
 10. **Network beat flavor** — hands-on "you start broker B" (prints
@@ -231,17 +232,17 @@ Copy-path notes:
 
 ## Open items (needed by the run-of-show regardless)
 
-- Sandbox faces DB: veneer + flint + dandy + facade-ctl. dandy's browser
-  assets must be copied into the sandbox (`tools/update.sh` does this
-  for real installs — `run.sh` must replicate).
+- Sandbox faces DB: veneer + flint + facade-ctl (no dandy — out of
+  the demo).
 - visage admin list in the sandbox config (`CMD_SWITCH_FACE` path).
-- CSS skins: 2 sheets that read well on both veneer (GtkCssProvider)
-  and dandy (browser `<style>`). `faces/veneer/styles/gtk-aqua.css` is
-  material. flint unaffected by design.
+- CSS skins: veneer sheet that reads well (GtkCssProvider).
+  `faces/veneer/styles/gtk-aqua.css` is material. flint unaffected
+  by design.
 - i18n: one second-language pack for countdown (keys are already
   `@`-style).
 - Phase A→B transition mechanics: stop squiz, start facaded sandbox,
-  restart countdown — "same file, now a session".
+  reconnect guide. Countdown starts at **B1c** (page 11) against the
+  session — not during the handoff.
 - Rehearsal timing per beat once the scenes exist (self-guided, so
   timing is soft; watch for beats that stall on one machine quirk).
 

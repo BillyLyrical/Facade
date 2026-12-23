@@ -163,7 +163,7 @@ stages — stage B continues, never restarts).
 | | `  (Next makes the switch — read this first)` |
 | | *then, on the confirming click:* `rebinding guide onto facaded (stage B)…` |
 | **Human** | Read. Next (this second click makes the switch). |
-| **Guide** | This beat only narrates and arms the transition. The **next** click runs it: stop squiz, start sandbox facaded, reconnect guide, restart countdown. **User does not start facaded.** |
+| **Guide** | This beat only narrates and arms the transition. The **next** click runs it: stop squiz, start sandbox facaded, reconnect guide. **User does not start facaded.** Countdown starts later at B1c. |
 
 ---
 
@@ -179,8 +179,8 @@ window, new substrate. Guide owns processes; human drives apps.
 | **Window** | This is a new window — the squiz one just closed. |
 | | Same app. Same `demonstrator.face`. But the process that drew the |
 | | old window is gone, and this one is still here. |
-| | That is what facaded buys you: a session, not a one-shot. Apps |
-| | register. Faces attach. Windows outlive the call that made them. |
+| | Apps register. Faces attach. Windows outlive the call that made |
+| | them. |
 | **Terminal** | `  bind  quic://…` |
 | | `  REGISTER demonstrator → session 1` |
 | **Human** | Next. |
@@ -200,22 +200,24 @@ window, new substrate. Guide owns processes; human drives apps.
 
 | | |
 |---|---|
-| **Window** | `[Toggle]` switches between 2 different blueprints! |
-| | One count. Two looks. The state is in the app. |
-| **Terminal** | *(quiet)* |
+| **Window** | Countdown is live. One count. Two looks. |
+| | The state is in the app — not in either window. |
+| **Terminal** | `$ countdown --blueprint countdown.face` |
+| | `  REGISTER countdown → session 2` |
 | **Human** | Next. |
-| **Guide** | Narrate only. Point at Toggle before the app appears. |
+| **Guide** | Start Countdown against facaded. Never its seat. |
 
 ### B1d · your turn
 
 | | |
 |---|---|
-| **Window** | Start. Stop. Reset. Toggle View. |
-| | Don't close Countdown, yet we can also change it's Face! |
-| **Terminal** | `$ countdown --blueprint countdown.face` |
-| | `  REGISTER countdown → session 2` |
+| **Window** | Toggle View loads a new Blueprint into the same app — |
+| | not a new process. One count. Two blueprints. |
+| | Start. Stop. Reset. Toggle View. Don't close Countdown, |
+| | yet we can also change its Face! |
+| **Terminal** | *(quiet — play on the window)* |
 | **Human** | Play: Start / Stop / Reset. Toggle View (1↔2). Keep it open. |
-| **Guide** | Start Countdown against facaded. Never its seat. Tell them to leave it open. |
+| **Guide** | Point at Toggle: it is a Blueprint load (`facade_bind_reload`), not a restart. Tell them to leave it open. |
 
 ### B2 · i18n
 
@@ -270,21 +272,21 @@ Cool.                                                 [Start]
 | **Human** | Next. |
 | **Guide** | Soft invite. Files are the write path; lookup is the broker DB. Words the packs do not carry live in the blueprint's own `Translate[]` blocks. |
 
-### B3 · visage — different Faces
+### B3 · Visage — different Faces
 
 | | |
 |---|---|
-| **Window** | Same app. Three Faces. |
+| **Window** | This is Visage — a Face explorer. |
+| | Pick a running app, pick a Face, hot-swap the renderer. |
 | | A Face is a renderer — it reads the blueprint and draws it. |
-| | veneer is GTK. flint is FLTK. dandy is a browser. |
-| | Run Countdown in a different Face and the count keeps running. |
+| | veneer is GTK. flint is FLTK. |
+| | Swap Countdown's Face and the count keeps running. |
 | | The app never knew which Face you attached, and it never will. |
-| **Terminal** | `  veneer (GTK3) · flint (FLTK) · dandy (browser)` |
+| **Terminal** | `  veneer (GTK3) · flint (FLTK)` |
 | | `  CMD_SWITCH_FACE  —  count keeps running through the swap` |
 | | `CMD_SWITCH_FACE  veneer → flint   (count=42)` |
-| | `CMD_SWITCH_FACE  flint → dandy    (count=41)` |
-| | `CMD_SWITCH_FACE  dandy → veneer   (count=40)` |
-| **Human** | Pick veneer / flint / dandy. Count keeps running. |
+| | `CMD_SWITCH_FACE  flint → veneer   (count=41)` |
+| **Human** | Pick veneer / flint. Count keeps running. |
 | **Guide** | Bring up visage. Human chooses the face. Never the countdown seat. |
 
 ### B6 · networked Facade
@@ -371,10 +373,10 @@ is a test, not the LAN proof.
 | | That is the whole story. One file is the UI. A Face draws it. |
 | | A session keeps it alive. The wire carries it anywhere. |
 | | Your turn — the tour is yours now. The terminal prints one |
-| | command: the Stage C runbook, open it and browse. |
-| **Terminal** | `-- landing facade/doc/StageC.md` |
+| | command: open the vision in the brochure and browse. |
+| **Terminal** | `-- landing facade/doc/vision.md` |
 | | `$ apps/brochure/brochure --docs facade/doc \` |
-| | `    --landing facade/doc/StageC.md`  — Tier 1/2/3 recipes, proof, non-claims |
+| | `    --landing facade/doc/vision.md`  — the vision (Stage C runbook is C2) |
 | **Human** | Quit when ready. |
 | **Guide** | Nothing. Never starts brochure (design rule #1). |
 
