@@ -59,6 +59,12 @@ typedef struct {
 	 * callbacks fire. A shared static buffer made every INT/FLOAT/BOOL
 	 * prop read back the last value parsed (hello: width=margin(8)). */
 	union { int64_t i; double f; uint8_t b; } prop_scalars[FACE_MAX_PROPS_PER_NODE];
+	/* Var-binding default payload. Bind props do not use prop_scalars
+	 * for the main value (prop_vals holds the var name), so numbers land
+	 * there; strings point into the tree buffer (valid through stage-1). */
+	uint8_t  prop_def_tag[FACE_MAX_PROPS_PER_NODE];
+	const void *prop_def_vals[FACE_MAX_PROPS_PER_NODE];
+	uint16_t prop_def_lens[FACE_MAX_PROPS_PER_NODE];
 	uint8_t  prop_count;
 
 	uint32_t child_ids[64];
@@ -237,7 +243,9 @@ static int parse_node(staged_tree_t *tree, const uint8_t *data,
 			break;
 		case TAG_BIND_STRING: case TAG_BIND_INT:
 		case TAG_BIND_FLOAT: case TAG_BIND_BOOL: {
-			/* Binding — skip var name + optional default */
+			/* Binding — var name + optional default. Default is stored
+			 * (not skipped): faces paint it and the app value-space
+			 * seeds from it. See facade/doc/todo/defaults.md. */
 			if (*offset >= data_len) return -1;
 			uint32_t name_start = *offset;
 			while (*offset < data_len && data[*offset] != '\0') (*offset)++;
@@ -245,21 +253,43 @@ static int parse_node(staged_tree_t *tree, const uint8_t *data,
 			if (*offset >= data_len) return -1;
 			(*offset)++; /* skip null */
 			snprintf(val_buf, sizeof(val_buf), "var='%.*s'", name_len, (const char *)(data + name_start));
-			/* skip default value if present */
+			node->prop_def_tag[pi] = 0;
+			node->prop_def_vals[pi] = NULL;
+			node->prop_def_lens[pi] = 0;
 			if (*offset < data_len) {
 				int8_t def_tag = (int8_t)data[*offset];
 				(*offset)++;
 				if (def_tag != 0) {
+					node->prop_def_tag[pi] = (uint8_t)def_tag;
 					switch (def_tag) {
-					case TAG_STRING:
+					case TAG_STRING: {
+						uint32_t ds = *offset;
 						while (*offset < data_len && data[*offset] != '\0') (*offset)++;
+						node->prop_def_vals[pi] = data + ds;
+						node->prop_def_lens[pi] = (uint16_t)(*offset - ds);
 						if (*offset < data_len) (*offset)++;
 						break;
-					case TAG_INT: case TAG_FLOAT:
+					}
+					case TAG_INT:
+						if (*offset + 8 > data_len) return -1;
+						node->prop_scalars[pi].i = read_i64(data + *offset);
+						node->prop_def_vals[pi] = &node->prop_scalars[pi].i;
+						node->prop_def_lens[pi] = 8;
+						*offset += 8;
+						break;
+					case TAG_FLOAT:
+						if (*offset + 8 > data_len) return -1;
+						node->prop_scalars[pi].f = read_f64(data + *offset);
+						node->prop_def_vals[pi] = &node->prop_scalars[pi].f;
+						node->prop_def_lens[pi] = 8;
 						*offset += 8;
 						break;
 					case TAG_BOOL:
-						*offset += 1;
+						if (*offset >= data_len) return -1;
+						node->prop_scalars[pi].b = data[*offset];
+						node->prop_def_vals[pi] = &node->prop_scalars[pi].b;
+						node->prop_def_lens[pi] = 1;
+						(*offset)++;
 						break;
 					default:
 						break;
@@ -368,6 +398,23 @@ int face_parse_tree(facade_face_conn_t *f, uint32_t session_id, uint32_t surface
 					b->node_id = bind_node_id;
 					b->prop_key = bind_prop_key;
 					b->val_type = (uint8_t)(type < 0 ? -type : type);
+					b->has_default = 0;
+					if (node->prop_def_tag[p]) {
+						b->has_default = 1;
+						if (node->prop_def_tag[p] == TAG_STRING) {
+							uint16_t n = node->prop_def_lens[p];
+							if (n > 63) n = 63;
+							if (node->prop_def_vals[p])
+								memcpy(b->default_str, node->prop_def_vals[p], n);
+							b->default_str[n] = '\0';
+						} else if (node->prop_def_tag[p] == TAG_BOOL) {
+							b->default_val.b = *(const uint8_t *)node->prop_def_vals[p];
+						} else if (node->prop_def_tag[p] == TAG_INT) {
+							b->default_val.i = *(const int64_t *)node->prop_def_vals[p];
+						} else if (node->prop_def_tag[p] == TAG_FLOAT) {
+							b->default_val.f = *(const double *)node->prop_def_vals[p];
+						}
+					}
 					bs->binding_count++;
 					uint32_t h = var_hash_fn(b->var_name);
 					bs->var_hash_next[bi] = bs->var_hash_head[h];
@@ -390,9 +437,10 @@ int face_parse_tree(facade_face_conn_t *f, uint32_t session_id, uint32_t surface
 	}
 
 	free(staged);
-	/* on_done is NOT fired here. Tricky: dispatch_surface calls
-	 * face_parse_tree then on_config (style) then on_done. Firing here
-	 * as well double-invoked on_done (two FACE_READY sends). Fire only
-	 * after the full NEW_SURFACE payload is applied. */
+	/* Paint live ?? default now that every widget/binding exists.
+	 * on_done is NOT fired here — dispatch_surface calls face_parse_tree
+	 * then on_config then on_done. Firing on_done here double-invoked it
+	 * (two FACE_READY sends). */
+	face_apply_initial_values(f, session_id, surface_id);
 	return 0;
 }

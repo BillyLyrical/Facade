@@ -255,6 +255,62 @@ int facade_face_ready(facade_face_conn_t *f, uint16_t session_id, uint16_t surfa
 	return rc == 0 ? 0 : FACADE_FACE_ERR_SEND;
 }
 
+/* send_to_apps lives further down (Send section). */
+static int send_to_apps(facade_face_conn_t *f, uint8_t cmd,
+                        uint16_t session_id, uint16_t surface_id,
+                        const char *name, uint8_t val_type, const void *val);
+
+/* --- Binding initial paint: live ?? default -----------------------
+ * Face gets on_var for both (paint). The app value space gets a seed
+ * only for defaults, tagged TAG_FLAG_DEFAULT so bind_recv caches it
+ * without firing app on_var — a default is not a change. */
+void face_apply_initial_values(facade_face_conn_t *f,
+                               uint32_t session_id, uint32_t surface_id)
+{
+	face_bind_session_t *bs = face_bind_session_lookup(f, session_id);
+	if (!bs) return;
+
+	for (uint32_t i = 0; i < bs->binding_count; i++) {
+		struct face_binding *b = &bs->bindings[i];
+		if (b->surface_id != surface_id) continue;
+
+		face_var_val_t *live = face_var_last_find(bs, b->var_name);
+		if (live) {
+			if (f->on_var)
+				f->on_var(session_id, surface_id, b->node_id, b->prop_key,
+				          live->type, live->val, live->val_len, f->var_ud);
+			continue;
+		}
+		if (!b->has_default) continue;
+
+		uint8_t type = b->val_type;
+		const void *val;
+		uint16_t len;
+		int32_t i32;
+		if (type == (uint8_t)TAG_STRING) {
+			val = b->default_str;
+			len = (uint16_t)strlen(b->default_str);
+		} else if (type == (uint8_t)TAG_BOOL) {
+			val = &b->default_val.b;
+			len = 1;
+		} else if (type == (uint8_t)TAG_FLOAT) {
+			val = &b->default_val.f;
+			len = 8;
+		} else {
+			/* pack_value reads TAG_INT as int32_t (historical wire). */
+			i32 = (int32_t)b->default_val.i;
+			val = &i32;
+			len = 8;
+		}
+
+		if (f->on_var)
+			f->on_var(session_id, surface_id, b->node_id, b->prop_key,
+			          type, val, len, f->var_ud);
+
+		send_to_apps(f, CMD_FACE_VAR, session_id, surface_id,
+		             b->var_name, (uint8_t)(type | TAG_FLAG_DEFAULT), val);
+	}
+}
 
 /* --- H1 var stash: hold bound vars until the face has widgets --- */
 
@@ -320,6 +376,9 @@ void facade_face_surface_mark_built(facade_face_conn_t *f,
 		                      e->val, e->val_len);
 	}
 	face_var_stash_clear(s);
+	/* Rebuild/late surface: repaint live ?? default. Stash flush already
+	 * delivered live values; this fills any binding that still has none. */
+	face_apply_initial_values(f, session_id, surface_id);
 	log_debug("face: mark_built s%u/%u", session_id, surface_id);
 }
 
@@ -575,6 +634,9 @@ void face_handle_capture_request(facade_face_conn_t *f, uint16_t session_id, uin
 static int face_send_facaded(facade_face_conn_t *f, uint8_t cmd,
                              uint16_t session_id, uint8_t surface_id,
                              const void *extra, uint32_t extra_len);
+static int send_to_apps(facade_face_conn_t *f, uint8_t cmd,
+                        uint16_t session_id, uint16_t surface_id,
+                        const char *name, uint8_t val_type, const void *val);
 
 /* Fan out one wire message to every connected app (send_lock held inside). */
 static int send_raw_to_apps(facade_face_conn_t *f, const uint8_t *msg, uint32_t msg_len) {
@@ -599,9 +661,13 @@ static int send_to_apps(facade_face_conn_t *f, uint8_t cmd,
 	uint8_t *extra = NULL;
 
 	if (append_str(&extra, &extra_len, name) < 0) { free(extra); return FACADE_FACE_ERR_NOMEM; }
+	/* Wire type keeps TAG_FLAG_DEFAULT; pack with the clean tag. */
 	if (append_u8(&extra, &extra_len, val_type) < 0) { free(extra); return FACADE_FACE_ERR_NOMEM; }
-	if (val && val_type != 0) {
-		if (append_value(&extra, &extra_len, val_type, val) < 0) { free(extra); return FACADE_FACE_ERR_NOMEM; }
+	if (val && (val_type & 0x7F) != 0) {
+		if (append_value(&extra, &extra_len, val_type & 0x7F, val) < 0) {
+			free(extra);
+			return FACADE_FACE_ERR_NOMEM;
+		}
 	}
 
 	/* Wheel-first split-seat: an observing wheel holder has no direct app
@@ -1071,7 +1137,11 @@ int face_binding_has_default(const face_binding_t *b) {
 
 const void *face_binding_default(const face_binding_t *b) {
 	if (!b || !b->has_default) return NULL;
-	if (b->val_type == (uint8_t)TAG_BIND_STRING)
+	/* Tricky: face_tree stores val_type as the absolute tag (TAG_BIND_STRING
+	 * -1 → TAG_STRING 1), not the TAG_BIND_* itself. Comparing against
+	 * (uint8_t)TAG_BIND_STRING (255) never matches, so string defaults
+	 * used to fall through to the numeric union. */
+	if (b->val_type == (uint8_t)TAG_STRING)
 		return b->default_str;
 	return &b->default_val;
 }

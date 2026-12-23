@@ -56,6 +56,16 @@ struct face_binding {
  * fan out to every node in the session (multi-window blueprints bind
  * the same var on several widgets). Surface close only drops that
  * surface's rows; session close drops the whole block. */
+#define FACE_VAR_LAST 64
+
+typedef struct {
+	char     name[64];
+	uint8_t  type;
+	uint16_t val_len;
+	void    *val;
+	int      used;
+} face_var_val_t;
+
 typedef struct face_bind_session {
 	uint32_t session_id;
 	int      active;
@@ -63,6 +73,10 @@ typedef struct face_bind_session {
 	uint32_t binding_count;
 	uint32_t var_hash_head[FACE_VAR_HASH_SIZE];
 	uint32_t var_hash_next[FACE_MAX_BINDINGS];
+	/* Session current values (live only). Defaults never land here —
+	 * rebuild/surface-change must repaint live ?? default, and live
+	 * has to win. See facade/doc/todo/defaults.md. */
+	face_var_val_t last_vals[FACE_VAR_LAST];
 	struct face_bind_session *hash_next;
 } face_bind_session_t;
 
@@ -201,6 +215,15 @@ void                face_bind_clear_session(facade_face_conn_t *f, uint32_t sess
 void                face_bind_dispatch_var(facade_face_conn_t *f, uint32_t session_id,
                                            const char *name, uint8_t val_type,
                                            const void *val, uint16_t val_len);
+/* Record a live value (not a default) as the session current value. */
+void                face_var_last_put(face_bind_session_t *bs, const char *name,
+                                      uint8_t type, const void *val, uint16_t val_len);
+face_var_val_t     *face_var_last_find(face_bind_session_t *bs, const char *name);
+/* Paint live ?? default onto the face (on_var) and seed defaults into the
+ * app value space without firing app on_var. Called at the end of tree
+ * parse and from mark_built (rebuild). */
+void                face_apply_initial_values(facade_face_conn_t *f,
+                                              uint32_t session_id, uint32_t surface_id);
 void face_var_stash_put(face_surface_t *s, const char *name, uint8_t type,
                         const void *val, uint16_t val_len);
 void face_var_stash_drop(facade_face_conn_t *f, uint32_t session_id,

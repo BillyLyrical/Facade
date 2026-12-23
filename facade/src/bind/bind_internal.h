@@ -50,9 +50,14 @@ typedef struct {
 typedef struct {
 	char    name[128];
 	uint8_t type;
+	uint8_t origin;   /* 0=unset, 1=default, 2=live. Live never demotes. */
 	uint8_t *val;
 	uint16_t val_len;
 } var_cache_entry_t;
+
+#define BIND_ORIGIN_UNSET   0
+#define BIND_ORIGIN_DEFAULT 1
+#define BIND_ORIGIN_LIVE    2
 
 /* --- Per-surface state --- */
 typedef struct {
@@ -160,6 +165,8 @@ int      bind_send_to_surface(facade_bind_t *b, uint16_t surface_id,
 /* --- Var cache (bind.c) — per-surface --- */
 void     bind_var_cache_update(bind_surface_t *s, const char *name,
                                uint8_t type, const void *val);
+void     bind_var_cache_set_default(bind_surface_t *s, const char *name,
+                                    uint8_t type, const void *val);
 void     bind_var_cache_free(bind_surface_t *s);
 void     bind_var_cache_replay(bind_surface_t *s);
 /* Gated-mirror late-join (A3): push cache to broker for one observer. */

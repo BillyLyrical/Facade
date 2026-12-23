@@ -105,11 +105,54 @@ void face_bind_clear_session(facade_face_conn_t *f, uint32_t session_id) {
 		bs->var_hash_head[i] = UINT32_MAX;
 }
 
+void face_var_last_put(face_bind_session_t *bs, const char *name,
+                       uint8_t type, const void *val, uint16_t val_len) {
+	if (!bs || !name) return;
+	face_var_val_t *slot = NULL;
+	for (int i = 0; i < FACE_VAR_LAST; i++) {
+		if (bs->last_vals[i].used && strcmp(bs->last_vals[i].name, name) == 0) {
+			slot = &bs->last_vals[i];
+			break;
+		}
+		if (!bs->last_vals[i].used && !slot)
+			slot = &bs->last_vals[i];
+	}
+	if (!slot) return;
+	free(slot->val);
+	slot->val = NULL;
+	slot->used = 1;
+	snprintf(slot->name, sizeof(slot->name), "%s", name);
+	slot->type = type;
+	slot->val_len = val_len;
+	if (val && val_len) {
+		slot->val = malloc(val_len);
+		if (slot->val)
+			memcpy(slot->val, val, val_len);
+	}
+}
+
+face_var_val_t *face_var_last_find(face_bind_session_t *bs, const char *name) {
+	if (!bs || !name) return NULL;
+	for (int i = 0; i < FACE_VAR_LAST; i++)
+		if (bs->last_vals[i].used && strcmp(bs->last_vals[i].name, name) == 0)
+			return &bs->last_vals[i];
+	return NULL;
+}
+
 void face_bind_dispatch_var(facade_face_conn_t *f, uint32_t session_id,
                             const char *name, uint8_t val_type,
                             const void *val, uint16_t val_len) {
 	face_bind_session_t *bs = face_bind_session_lookup(f, session_id);
-	if (!bs || !f->on_var)
+	if (!bs)
+		return;
+	/* Strip TAG_FLAG_DEFAULT. A default seed is not a current value —
+	 * recording it here would make it beat the next surface's own
+	 * default on rebuild. Live path only. */
+	int is_default = (val_type & TAG_FLAG_DEFAULT) != 0;
+	val_type &= 0x7F;
+	if (!is_default)
+		face_var_last_put(bs, name, val_type, val, val_len);
+	if (!f->on_var)
 		return;
 
 	uint32_t h = var_hash_fn(name);

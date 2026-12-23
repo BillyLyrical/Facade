@@ -7,6 +7,11 @@
 
 #define FACADE_API __attribute__((visibility("default")))
 
+/* Origin of a value in the bind var cache (facade_bind_get_var). */
+#define FACADE_BIND_ORIGIN_UNSET   0
+#define FACADE_BIND_ORIGIN_DEFAULT 1  /* Var default, not a change */
+#define FACADE_BIND_ORIGIN_LIVE    2  /* pushed by app, user edit, or face */
+
 /*
  * All functions below are public API — they MUST be exported from the .so.
  * With -fvisibility=hidden (Makefile), only FACADE_API symbols survive.
@@ -92,6 +97,14 @@ FACADE_API int facade_bind_send_signal_to(facade_bind_t *b, uint16_t surface_id,
                                const char *name, uint8_t type, const void *val);
 FACADE_API int facade_bind_send_var_to(facade_bind_t *b, uint16_t surface_id,
                             const char *name, uint8_t type, const void *val);
+
+/* Read the surface's current value (live if any, else Var default).
+ * Returns 0 if present, -1 if unset. *origin is BIND_ORIGIN_* from
+ * bind_internal (0=unset, 1=default, 2=live) when non-NULL.
+ * Pointers are owned by the cache. */
+FACADE_API int facade_bind_get_var(facade_bind_t *b, uint16_t surface_id,
+                       const char *name, uint8_t *type,
+                       const void **val, uint16_t *val_len, int *origin);
 
 /* Typed convenience wrappers — specific surface */
 FACADE_API int facade_bind_send_signal_string_to(facade_bind_t *b, uint16_t surface_id,

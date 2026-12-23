@@ -64,6 +64,10 @@ restarts), and zero blank `on_var` texts on either face.
 Needs a display (`DISPLAY=localhost:11.0`). Opens countdown windows on your
 desktop. Logs land in `test/face_vars/log/`.
 
+Also in this dir: `test_bind_defaults` (`make -C test/face_vars test`) —
+unit test for Var-default value space (default seeds cache, live wins,
+`facade_bind_get_var` origin). See `facade/doc/todo/defaults.md`.
+
 ## Gotchas
 
 - `switch_face` HELLOs as `switch-face`; config must carry

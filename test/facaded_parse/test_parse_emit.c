@@ -184,6 +184,31 @@ static void test_emit_nesting(void) {
     facade_tree_free(t);
 }
 
+/* Bind tag must match the default's type — not always TAG_BIND_STRING. */
+static void test_emit_bind_tag(void) {
+    log_debug("test_emit_bind_tag...");
+    const char *src = "Window[ Label[ text(Var[ bind(\"n\") default(42) ]) ] ]";
+    const char *err;
+    int line, col;
+    FacadeTree *t = facade_parse(src, NULL, &err, &line, &col);
+    ASSERT(t != NULL, "parse bind with int default");
+    if (!t) return;
+
+    FacadeStream s = facade_emit(t);
+    /* TAG_BIND_INT = -2 = 0xFE as the value-type byte after the prop opcode */
+    int found_bind_int = 0;
+    for (uint32_t i = 0; i < s.size; i++) {
+        if ((int8_t)s.bytes[i] == TAG_BIND_INT) {
+            found_bind_int = 1;
+            break;
+        }
+    }
+    ASSERT(found_bind_int, "TAG_BIND_INT present for int default");
+
+    facade_stream_free(s);
+    facade_tree_free(t);
+}
+
 int main(void) {
     log_init(NULL);
     init_fixture_dir();
@@ -195,6 +220,7 @@ int main(void) {
     test_emit_bool_value();
     test_emit_negative_opcode();
     test_emit_nesting();
+    test_emit_bind_tag();
     log_info("%d/%d passed", tests_passed, tests_run);
     return tests_passed == tests_run ? 0 : 1;
 }

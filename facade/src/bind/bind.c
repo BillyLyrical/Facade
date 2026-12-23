@@ -192,6 +192,7 @@ void bind_var_cache_update(bind_surface_t *s, const char *name,
 		if (strcmp(s->var_cache[i].name, name) == 0) {
 			free(s->var_cache[i].val);
 			s->var_cache[i].type = type;
+			s->var_cache[i].origin = BIND_ORIGIN_LIVE;
 			size_t vlen = bind_value_size(type, val);
 			s->var_cache[i].val = vlen > 0 ? malloc(vlen) : NULL;
 			if (s->var_cache[i].val && val)
@@ -206,11 +207,61 @@ void bind_var_cache_update(bind_surface_t *s, const char *name,
 	strncpy(e->name, name, sizeof(e->name) - 1);
 	e->name[sizeof(e->name) - 1] = '\0';
 	e->type = type;
+	e->origin = BIND_ORIGIN_LIVE;
 	size_t vlen = bind_value_size(type, val);
 	e->val = vlen > 0 ? malloc(vlen) : NULL;
 	if (e->val && val)
 		bind_pack_value(e->val, type, val);
 	e->val_len = (uint16_t)vlen;
+}
+
+/* Seed from a Var default: enters the value space, is not a change.
+ * Never overwrites a live value (live wins on surface change). */
+void bind_var_cache_set_default(bind_surface_t *s, const char *name,
+                                uint8_t type, const void *val) {
+	if (!s || !name) return;
+
+	for (int i = 0; i < s->var_cache_count; i++) {
+		if (strcmp(s->var_cache[i].name, name) != 0) continue;
+		if (s->var_cache[i].origin == BIND_ORIGIN_LIVE) return;
+		free(s->var_cache[i].val);
+		s->var_cache[i].type = type;
+		s->var_cache[i].origin = BIND_ORIGIN_DEFAULT;
+		size_t vlen = bind_value_size(type, val);
+		s->var_cache[i].val = vlen > 0 ? malloc(vlen) : NULL;
+		if (s->var_cache[i].val && val)
+			bind_pack_value(s->var_cache[i].val, type, val);
+		s->var_cache[i].val_len = (uint16_t)vlen;
+		return;
+	}
+
+	if (s->var_cache_count >= BIND_VAR_CACHE) return;
+	var_cache_entry_t *e = &s->var_cache[s->var_cache_count++];
+	strncpy(e->name, name, sizeof(e->name) - 1);
+	e->name[sizeof(e->name) - 1] = '\0';
+	e->type = type;
+	e->origin = BIND_ORIGIN_DEFAULT;
+	size_t vlen = bind_value_size(type, val);
+	e->val = vlen > 0 ? malloc(vlen) : NULL;
+	if (e->val && val)
+		bind_pack_value(e->val, type, val);
+	e->val_len = (uint16_t)vlen;
+}
+
+int facade_bind_get_var(facade_bind_t *b, uint16_t surface_id, const char *name,
+                        uint8_t *type, const void **val, uint16_t *val_len,
+                        int *origin) {
+	bind_surface_t *s = b ? bind_surface_find(b, surface_id) : NULL;
+	if (!s || !name) return -1;
+	for (int i = 0; i < s->var_cache_count; i++) {
+		if (strcmp(s->var_cache[i].name, name) != 0) continue;
+		if (type) *type = s->var_cache[i].type;
+		if (val) *val = s->var_cache[i].val;
+		if (val_len) *val_len = s->var_cache[i].val_len;
+		if (origin) *origin = s->var_cache[i].origin;
+		return 0;
+	}
+	return -1;
 }
 
 void bind_var_cache_free(bind_surface_t *s) {
@@ -227,8 +278,11 @@ void bind_var_cache_replay(bind_surface_t *s) {
 		var_cache_entry_t *e = &s->var_cache[i];
 		uint32_t extra_len = 0;
 		uint8_t *extra = NULL;
+		/* Preserve origin: a cached default must not replay as a change. */
+		uint8_t wire_type = (uint8_t)(e->type |
+			(e->origin == BIND_ORIGIN_DEFAULT ? TAG_FLAG_DEFAULT : 0));
 		if (bind_append_str(&extra, &extra_len, e->name) < 0) { free(extra); continue; }
-		if (bind_append_u8(&extra, &extra_len, e->type) < 0) { free(extra); continue; }
+		if (bind_append_u8(&extra, &extra_len, wire_type) < 0) { free(extra); continue; }
 		if (e->val && e->type != 0) {
 			if (bind_append_value(&extra, &extra_len, e->type, e->val) < 0) { free(extra); continue; }
 		}
@@ -258,8 +312,10 @@ void bind_var_cache_snapshot(facade_bind_t *b, bind_surface_t *s,
 		var_cache_entry_t *e = &s->var_cache[i];
 		uint32_t extra_len = 0;
 		uint8_t *extra = NULL;
+		uint8_t wire_type = (uint8_t)(e->type |
+			(e->origin == BIND_ORIGIN_DEFAULT ? TAG_FLAG_DEFAULT : 0));
 		if (bind_append_str(&extra, &extra_len, e->name) < 0) { free(extra); continue; }
-		if (bind_append_u8(&extra, &extra_len, e->type) < 0) { free(extra); continue; }
+		if (bind_append_u8(&extra, &extra_len, wire_type) < 0) { free(extra); continue; }
 		if (e->val && e->type != 0) {
 			if (bind_append_value(&extra, &extra_len, e->type, e->val) < 0) { free(extra); continue; }
 		}

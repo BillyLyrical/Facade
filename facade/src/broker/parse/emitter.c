@@ -128,7 +128,20 @@ static void write_property(Buf *b, const FacadeProperty *prop) {
 		snprintf(val_buf, sizeof(val_buf), "'%s'", prop->val.as.s ? prop->val.as.s : "");
 		break;
 	case FACADE_VAL_BINDING:
-		buf_write_tag(b, TAG_BIND_STRING);
+		/* Bind tag is the binding's value type. The default's type is
+		 * the only type evidence in the declaration; without one the
+		 * type is unknown and we keep TAG_BIND_STRING. */
+		{
+			int8_t bind_tag = TAG_BIND_STRING;
+			switch (prop->val.as.binding.default_type) {
+			case FACADE_VAL_STRING: bind_tag = TAG_BIND_STRING; break;
+			case FACADE_VAL_INT:    bind_tag = TAG_BIND_INT;    break;
+			case FACADE_VAL_FLOAT:  bind_tag = TAG_BIND_FLOAT;  break;
+			case FACADE_VAL_BOOL:   bind_tag = TAG_BIND_BOOL;   break;
+			default: break;
+			}
+			buf_write_tag(b, bind_tag);
+		}
 		buf_write_string(b, prop->val.as.binding.var_name);
 		snprintf(val_buf, sizeof(val_buf), "var='%s'", prop->val.as.binding.var_name);
 		if (prop->val.as.binding.has_default) {
