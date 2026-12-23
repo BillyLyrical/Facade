@@ -338,7 +338,7 @@ This is a significant protocol extension. Defer to v2.
 **Defer:**
 - Inline editing (v2)
 - Lazy loading (v2)
-- Drag and drop (v2)
+- Drag and drop (v2) — conventions proposed in `drag_drop.md`
 - Multi-column sorting (v2)
 
 **Implement in v1:**
