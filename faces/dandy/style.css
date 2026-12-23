@@ -284,12 +284,17 @@ select.mw-entry {
     color: var(--text);
     font: inherit;
     font-weight: 550;
-    padding: 7px 14px;
+    padding: 6px 12px;
     border-radius: var(--radius-sm);
     cursor: pointer;
     box-shadow: var(--shadow-sm);
     transition: background 0.12s ease, border-color 0.12s ease, transform 0.05s ease;
     white-space: nowrap;
+    /* Refuse flex-row stretch: buttons keep their natural height,
+     * like a GTK3 button, instead of filling the row. */
+    align-self: center;
+    flex: 0 0 auto;
+    height: auto;
 }
 
 .mw-button:hover {

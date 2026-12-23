@@ -1,7 +1,9 @@
 /* dandy.c — HTML face for Facade, in-process via WebKitGTK.
  *
- * One GtkWindow hosts one WebKitWebView. Widget trees from the broker are
- * pushed into page JS as JSON; user events come back as script messages.
+ * One GtkWindow + WebKitWebView per facade Window. Each WebView is its
+ * own JS context — vars/signals in one window never touch another.
+ * Widget trees from the broker are pushed into each page as JSON with
+ * that window's node as root; user events come back as script messages.
  * There is no HTTP server and no WebSocket — the old port + xdg-open model
  * is gone. The page is served from a custom dandy:// scheme over the
  * binary's own docroot (index.html, style.css, client.js, styles/ CSS).
@@ -217,8 +219,9 @@ static const char *prop_name(int32_t key)
  *  Tree staging — nodes collected in face-callback order (pre-order).
  * ──────────────────────────────────────────────────────────────────── */
 
-#define MAX_NODES   512
+#define MAX_NODES    512
 #define MAX_CHILDREN 64
+#define MAX_SURFACES 8
 
 typedef struct {
 	int32_t     type;
@@ -229,26 +232,137 @@ typedef struct {
 	int         has_props;
 } wnode_t;
 
-static wnode_t  g_nodes[MAX_NODES];
-static uint32_t g_node_count;
-static uint32_t g_root_id;
-static uint16_t g_session_id;
-static uint16_t g_surface_id;
+/* Topology A: one surface per facade Window. Each surface owns its own
+ * GtkWindow + WebView + JS context — vars in one never touch another. */
+typedef struct {
+	uint16_t       session_id;
+	uint16_t       surface_id;
+	int            in_use;
+	wnode_t        nodes[MAX_NODES];
+	uint32_t       node_count;
+	uint32_t       root_id;
+	GtkWidget     *win;
+	WebKitWebView *webview;
+	char          *win_title;
+	int            win_width, win_height;
+	double         zoom;
+	int            page_ready;
+	int            ready_sent;
+	int            closing;
+	int            close_ticks;
+	struct { uint32_t nid; char key[32]; char *json; } vars[64];
+	int            var_count;
+	int            tree_done;
+	char          *last_tree; /* replay after page load */
+} DandySurface;
 
-static void tree_reset(void)
+static DandySurface g_surfaces[MAX_SURFACES];
+
+static void cancel_scheduled_quit(void);
+
+static DandySurface *find_surface(uint16_t session_id, uint16_t sid)
 {
-	for (uint32_t i = 0; i < g_node_count; i++) {
-		free(g_nodes[i].props.buf);
-		memset(&g_nodes[i], 0, sizeof(g_nodes[i]));
-	}
-	g_node_count = 0;
-	g_root_id = 0;
+	for (int i = 0; i < MAX_SURFACES; i++)
+		if (g_surfaces[i].in_use &&
+		    g_surfaces[i].session_id == session_id &&
+		    g_surfaces[i].surface_id == sid)
+			return &g_surfaces[i];
+	return NULL;
 }
 
-static wnode_t *tree_find(uint32_t id)
+static DandySurface *create_surface(uint16_t session_id, uint16_t sid)
 {
-	for (uint32_t i = 0; i < g_node_count; i++)
-		if (g_nodes[i].id == id) return &g_nodes[i];
+	DandySurface *s = find_surface(session_id, sid);
+	if (s) return s;
+	cancel_scheduled_quit();
+	for (int i = 0; i < MAX_SURFACES; i++) {
+		if (g_surfaces[i].in_use) continue;
+		s = &g_surfaces[i];
+		memset(s, 0, sizeof(*s));
+		s->in_use = 1;
+		s->session_id = session_id;
+		s->surface_id = sid;
+		s->zoom = 1.0;
+		log_info("dandy: create surface s%u/%u", session_id, sid);
+		return s;
+	}
+	log_error("dandy: surface table full (s%u/%u)", session_id, sid);
+	return NULL;
+}
+
+static void surface_destroy(DandySurface *s)
+{
+	if (!s || !s->in_use) return;
+	log_info("dandy: destroy surface s%u/%u", s->session_id, s->surface_id);
+	if (s->win) gtk_widget_destroy(s->win);
+	s->win = NULL;
+	s->webview = NULL;
+	for (uint32_t i = 0; i < s->node_count; i++)
+		free(s->nodes[i].props.buf);
+	s->node_count = 0;
+	for (int i = 0; i < s->var_count; i++)
+		free(s->vars[i].json);
+	s->var_count = 0;
+	free(s->win_title);
+	s->win_title = NULL;
+	free(s->last_tree);
+	s->last_tree = NULL;
+	s->in_use = 0;
+}
+
+static int surface_count(void)
+{
+	int n = 0;
+	for (int i = 0; i < MAX_SURFACES; i++)
+		if (g_surfaces[i].in_use) n++;
+	return n;
+}
+
+/* Exit when idle. Deferred because face reload (e.g. countdown view toggle)
+ * closes the old surface before the new surfaces arrive — quitting instantly
+ * kills dandy mid-handover and squiz restarts it. */
+static guint g_quit_timer = 0;
+
+static gboolean quit_if_idle(gpointer ud)
+{
+	(void)ud;
+	g_quit_timer = 0;
+	if (surface_count() == 0) {
+		log_info("dandy: no surfaces left, exiting");
+		gtk_main_quit();
+	}
+	return G_SOURCE_REMOVE;
+}
+
+static void schedule_quit_if_idle(void)
+{
+	if (surface_count() > 0 || g_quit_timer) return;
+	log_info("dandy: no surfaces left, exiting soon unless new surfaces arrive");
+	g_quit_timer = g_timeout_add(1000, quit_if_idle, NULL);
+}
+
+static void cancel_scheduled_quit(void)
+{
+	if (g_quit_timer) {
+		g_source_remove(g_quit_timer);
+		g_quit_timer = 0;
+	}
+}
+
+static void tree_reset(DandySurface *s)
+{
+	for (uint32_t i = 0; i < s->node_count; i++) {
+		free(s->nodes[i].props.buf);
+		memset(&s->nodes[i], 0, sizeof(s->nodes[i]));
+	}
+	s->node_count = 0;
+	s->root_id = 0;
+}
+
+static wnode_t *tree_find(DandySurface *s, uint32_t id)
+{
+	for (uint32_t i = 0; i < s->node_count; i++)
+		if (s->nodes[i].id == id) return &s->nodes[i];
 	return NULL;
 }
 
@@ -270,18 +384,18 @@ static char *props_get_string(const char *json, const char *key)
 }
 
 /* onchange slot of the first FilePicker in the tree (wire signal name). */
-static const char *filepicker_onchange(void)
+static const char *filepicker_onchange(DandySurface *s)
 {
 	static char sig[64];
 	if (sig[0]) return sig;
-	for (uint32_t i = 0; i < g_node_count; i++) {
-		if (g_nodes[i].type != WIDGET_FILEPICKER) continue;
-		if (!g_nodes[i].props.buf) continue;
-		char *s = props_get_string(g_nodes[i].props.buf, "onchange");
-		if (!s) s = props_get_string(g_nodes[i].props.buf, "signal");
-		if (s) {
-			snprintf(sig, sizeof(sig), "%s", s);
-			free(s);
+	for (uint32_t i = 0; i < s->node_count; i++) {
+		if (s->nodes[i].type != WIDGET_FILEPICKER) continue;
+		if (!s->nodes[i].props.buf) continue;
+		char *v = props_get_string(s->nodes[i].props.buf, "onchange");
+		if (!v) v = props_get_string(s->nodes[i].props.buf, "signal");
+		if (v) {
+			snprintf(sig, sizeof(sig), "%s", v);
+			free(v);
 			return sig;
 		}
 	}
@@ -289,13 +403,13 @@ static const char *filepicker_onchange(void)
 	return sig;
 }
 
-/* Serialize the staged tree. Returns a full {"type":"tree",...} doc. */
-static char *tree_to_json(void)
+/* Serialize a surface tree. Each page mounts root_id (the App node). */
+static char *tree_to_json(DandySurface *s)
 {
 	json_buf_t out = {0};
 	jb_put(&out, "{\"type\":\"tree\",\"widgets\":[");
-	for (uint32_t i = 0; i < g_node_count; i++) {
-		wnode_t *n = &g_nodes[i];
+	for (uint32_t i = 0; i < s->node_count; i++) {
+		wnode_t *n = &s->nodes[i];
 		if (i) jb_put(&out, ",");
 		char *tn = json_string(widget_name(n->type));
 		jb_printf(&out, "{\"id\":%u,\"type\":%s", n->id, tn);
@@ -312,7 +426,7 @@ static char *tree_to_json(void)
 		}
 		jb_put(&out, "]}");
 	}
-	jb_printf(&out, "],\"root\":%u}", g_root_id);
+	jb_printf(&out, "],\"root\":%u}", s->root_id);
 	return out.buf ? out.buf : strdup("{\"type\":\"tree\",\"widgets\":[],\"root\":0}");
 }
 
@@ -357,25 +471,31 @@ static void props_put(wnode_t *n, int32_t key, uint8_t type,
  *  App → page
  * ──────────────────────────────────────────────────────────────────── */
 
-static WebKitWebView     *g_webview;
-static GtkWidget         *g_window;
 static facade_face_conn_t *g_face;
-static char              *g_last_tree;
-static char              *g_last_css;
+static WebKitWebContext  *g_ctx;
+static char              *g_last_css; /* session-level, like veneer's screen CSS */
 static char              *g_theme_name;
 static char              *g_docroot;
-static int                g_page_ready;
-static int                g_closing;
-static int                g_close_ticks; /* 10ms ticks since we asked to close */
-static int                g_ready_sent;
 
-static char *g_win_title;
-static int   g_win_width;
-static int   g_win_height;
-/* User zoom (Ctrl+wheel): WebKit zoom level. In-process only. */
-static double g_zoom = 1.0;
+/* Wired by create_surface_window, defined later. */
+static gboolean on_delete(GtkWidget *w, GdkEvent *e, gpointer ud);
+static gboolean on_decide_policy(WebKitWebView *v, WebKitPolicyDecision *d,
+                                 WebKitPolicyDecisionType t, gpointer ud);
+static gboolean on_permission(WebKitWebView *v, WebKitPermissionRequest *r,
+                              gpointer ud);
+static GtkWidget *on_create(WebKitWebView *v, WebKitNavigationAction *a,
+                            gpointer ud);
+static gboolean on_run_file_chooser(WebKitWebView *v,
+                                    WebKitFileChooserRequest *r, gpointer ud);
+static gboolean on_load_failed(WebKitWebView *v, WebKitLoadEvent e,
+                               gchar *u, GError *err, gpointer ud);
+static void on_doc_title(WebKitWebView *v, GParamSpec *ps, gpointer ud);
+static void on_load_changed(WebKitWebView *v, WebKitLoadEvent e, gpointer ud);
+static void on_script_message(WebKitUserContentManager *m,
+                              WebKitJavascriptResult *r, gpointer ud);
+static void create_surface_window(DandySurface *s);
 
-/* Pure step: 0.5..3.0, ~1.1 per notch. dir>0 = wheel up = larger. */
+/* User zoom (Ctrl+wheel): WebKit zoom level per surface, in-process only. */
 static double zoom_step(double z, int dir)
 {
 	z *= (dir > 0) ? 1.1 : 1.0 / 1.1;
@@ -386,17 +506,18 @@ static double zoom_step(double z, int dir)
 
 static gboolean on_scroll(GtkWidget *w, GdkEventScroll *e, gpointer ud)
 {
-	(void)w; (void)ud;
-	if (!(e->state & GDK_CONTROL_MASK)) return FALSE;
+	DandySurface *s = ud;
+	(void)w;
+	if (!s || !(e->state & GDK_CONTROL_MASK)) return FALSE;
 	int dir = 0;
 	if (e->direction == GDK_SCROLL_UP) dir = 1;
 	else if (e->direction == GDK_SCROLL_DOWN) dir = -1;
 	else if (e->direction == GDK_SCROLL_SMOOTH)
 		dir = (e->delta_y < 0) ? 1 : (e->delta_y > 0) ? -1 : 0;
 	if (dir == 0) return FALSE;
-	g_zoom = zoom_step(g_zoom, dir);
-	if (g_webview) webkit_web_view_set_zoom_level(g_webview, g_zoom);
-	log_info("dandy: zoom %.2f", g_zoom);
+	s->zoom = zoom_step(s->zoom, dir);
+	if (s->webview) webkit_web_view_set_zoom_level(s->webview, s->zoom);
+	log_info("dandy: zoom %.2f s%u/%u", s->zoom, s->session_id, s->surface_id);
 	return TRUE; /* consume — no page scroll */
 }
 
@@ -417,112 +538,105 @@ static char *read_file(const char *path, size_t *out_len)
 }
 
 /* JSON is a valid JS expression — push it as window.__dandy_recv(...). */
-static void page_push(const char *json)
+static void page_push(DandySurface *s, const char *json)
 {
-	if (!g_webview || !json) return;
+	if (!s || !s->webview || !json) return;
 	char *script = g_strdup_printf("window.__dandy_recv(%s);", json);
-	webkit_web_view_evaluate_javascript(g_webview, script, -1, NULL, NULL,
+	webkit_web_view_evaluate_javascript(s->webview, script, -1, NULL, NULL,
 	                                    NULL, NULL, NULL);
 	g_free(script);
 }
 
 /* Vars that arrived before the page defined __dandy_recv would vanish.
- * Keep last-value-per-(id,key) and replay after load. Same reason
- * g_last_tree exists — evaluate_javascript is a no-op on a blank page. */
+ * Keep last-value-per-(id,key) and replay after load. */
+/* Per-surface var cache — node ids restart each tree and can collide
+ * across surfaces, so (nid,key) is only unique within one surface. */
 #define DANDY_VAR_CACHE 64
-typedef struct {
-	uint32_t nid;
-	char     key[32];
-	char    *json;
-} dandy_var_t;
-static dandy_var_t g_vars[DANDY_VAR_CACHE];
-static int         g_var_count;
 
-static void vars_clear(void)
+static void vars_clear(DandySurface *s)
 {
-	for (int i = 0; i < g_var_count; i++)
-		free(g_vars[i].json);
-	g_var_count = 0;
+	for (int i = 0; i < s->var_count; i++)
+		free(s->vars[i].json);
+	s->var_count = 0;
 }
 
-static void vars_store(uint32_t nid, const char *key, const char *json)
+static void vars_store(DandySurface *s, uint32_t nid, const char *key,
+                       const char *json)
 {
-	for (int i = 0; i < g_var_count; i++) {
-		if (g_vars[i].nid == nid && strcmp(g_vars[i].key, key) == 0) {
-			free(g_vars[i].json);
-			g_vars[i].json = strdup(json);
+	for (int i = 0; i < s->var_count; i++) {
+		if (s->vars[i].nid == nid && strcmp(s->vars[i].key, key) == 0) {
+			free(s->vars[i].json);
+			s->vars[i].json = strdup(json);
 			return;
 		}
 	}
-	if (g_var_count >= DANDY_VAR_CACHE) return;
-	g_vars[g_var_count].nid = nid;
-	snprintf(g_vars[g_var_count].key, sizeof(g_vars[g_var_count].key), "%s", key);
-	g_vars[g_var_count].json = strdup(json);
-	g_var_count++;
+	if (s->var_count >= DANDY_VAR_CACHE) return;
+	s->vars[s->var_count].nid = nid;
+	snprintf(s->vars[s->var_count].key, sizeof(s->vars[s->var_count].key),
+	         "%s", key);
+	s->vars[s->var_count].json = strdup(json);
+	s->var_count++;
 }
 
-static void replay_to_page(void)
+static void replay_to_page(DandySurface *s)
 {
-	if (!g_page_ready) return;
+	if (!s || !s->page_ready) return;
 	if (g_last_css) {
 		char *esc = json_string(g_last_css);
 		char *doc = g_strdup_printf("{\"type\":\"css\",\"value\":%s}", esc);
-		page_push(doc);
+		page_push(s, doc);
 		g_free(esc);
 		g_free(doc);
 	}
-	if (g_last_tree) page_push(g_last_tree);
-	for (int i = 0; i < g_var_count; i++)
-		page_push(g_vars[i].json);
+	if (s->last_tree) page_push(s, s->last_tree);
+	for (int i = 0; i < s->var_count; i++)
+		page_push(s, s->vars[i].json);
 }
 
-static void apply_window_chrome(void)
+static void apply_window_chrome(DandySurface *s)
 {
-	if (!g_window) return;
-	if (g_win_title && g_win_title[0])
-		gtk_window_set_title(GTK_WINDOW(g_window), g_win_title);
-	if (g_win_width > 0 && g_win_height > 0) {
-		gtk_window_set_default_size(GTK_WINDOW(g_window),
-		                            g_win_width, g_win_height);
-		/* set_default_size is a no-op once the window is mapped —
-		 * the initial 800x500 from main() would stick without this. */
-		if (gtk_widget_get_visible(g_window))
-			gtk_window_resize(GTK_WINDOW(g_window),
-			                  g_win_width, g_win_height);
+	if (!s || !s->win) return;
+	if (s->win_title && s->win_title[0])
+		gtk_window_set_title(GTK_WINDOW(s->win), s->win_title);
+	if (s->win_width > 0 && s->win_height > 0) {
+		gtk_window_set_default_size(GTK_WINDOW(s->win),
+		                            s->win_width, s->win_height);
+		if (gtk_widget_get_visible(s->win))
+			gtk_window_resize(GTK_WINDOW(s->win),
+			                  s->win_width, s->win_height);
 	}
 }
 
 /* Window chrome comes from the staged Window node, not a string scan. */
-static void scan_window_chrome(void)
+static void scan_window_chrome(DandySurface *s)
 {
-	for (uint32_t i = 0; i < g_node_count; i++) {
-		if (g_nodes[i].type != WIDGET_WINDOW) continue;
-		wnode_t *n = &g_nodes[i];
-		/* props buf is "key":value pairs — pull the three we care about */
+	for (uint32_t i = 0; i < s->node_count; i++) {
+		if (s->nodes[i].type != WIDGET_WINDOW) continue;
+		wnode_t *n = &s->nodes[i];
 		if (n->props.buf) {
 			const char *t = strstr(n->props.buf, "\"title\":\"");
 			if (t) {
 				t += 9;
 				const char *e = strchr(t, '"');
 				if (e && e > t && (size_t)(e - t) < 200) {
-					free(g_win_title);
-					g_win_title = strndup(t, (size_t)(e - t));
+					free(s->win_title);
+					s->win_title = strndup(t, (size_t)(e - t));
 				}
 			}
 			const char *w = strstr(n->props.buf, "\"width\":");
 			if (w) {
 				int v = atoi(w + 8);
-				if (v > 0 && v < 10000) g_win_width = v;
+				if (v > 0 && v < 10000) s->win_width = v;
 			}
 			const char *h = strstr(n->props.buf, "\"height\":");
 			if (h) {
 				int v = atoi(h + 9);
-				if (v > 0 && v < 10000) g_win_height = v;
+				if (v > 0 && v < 10000) s->win_height = v;
 			}
 		}
 		break;
 	}
-	apply_window_chrome();
+	apply_window_chrome(s);
 }
 
 /* ────────────────────────────────────────────────────────────────────
@@ -534,24 +648,27 @@ static void on_widget(uint16_t session_id, uint16_t sid, int32_t wtype,
                       const uint32_t *child_ids, void *ud)
 {
 	(void)ud;
-	g_session_id = session_id;
-	g_surface_id = sid;
-
 	/* Var is a non-rendering bind marker — the face already remaps its
 	 * binding onto the parent widget. Drop it so the page never sees it. */
 	if (wtype == WIDGET_VAR) return;
-	if (g_node_count >= MAX_NODES) return;
+	DandySurface *s = create_surface(session_id, sid);
+	if (!s) return;
+	/* First node after a completed tree = reload/toggle: start clean. */
+	if (s->tree_done) {
+		tree_reset(s);
+		vars_clear(s);
+		s->tree_done = 0;
+	}
+	if (s->node_count >= MAX_NODES) return;
 
-	wnode_t *n = &g_nodes[g_node_count++];
+	wnode_t *n = &s->nodes[s->node_count++];
 	memset(n, 0, sizeof(*n));
 	n->type = wtype;
 	n->id = nid;
-	if (g_node_count == 1) g_root_id = nid;
+	if (s->node_count == 1) s->root_id = nid;
 
 	uint8_t nc = child_count;
 	if (nc > MAX_CHILDREN) nc = MAX_CHILDREN;
-	/* Record every child id now; on_done drops the Var ones so the
-	 * client's children.length walk stays consistent with what we emit. */
 	for (uint8_t i = 0; i < nc; i++)
 		n->children[i] = child_ids[i];
 	n->child_count = nc;
@@ -561,8 +678,10 @@ static void on_prop(uint16_t session_id, uint16_t sid, uint32_t nid,
                     int32_t pkey, uint8_t type, const void *val,
                     uint16_t val_len, void *ud)
 {
-	(void)session_id; (void)sid; (void)ud;
-	wnode_t *n = tree_find(nid);
+	(void)ud;
+	DandySurface *s = find_surface(session_id, sid);
+	if (!s) return;
+	wnode_t *n = tree_find(s, nid);
 	if (!n) return;
 	props_put(n, pkey, type, val, val_len);
 }
@@ -578,57 +697,122 @@ static void on_bind(uint16_t session_id, uint16_t sid, uint32_t nid,
 static void on_done(uint16_t session_id, uint16_t sid, void *ud)
 {
 	(void)ud;
-	g_session_id = session_id;
-	g_surface_id = sid;
+	DandySurface *s = create_surface(session_id, sid);
+	if (!s) return;
 
 	/* Drop Var ids from children arrays so the client's stack walk
 	 * (remaining = children.length) stays consistent with the widgets
 	 * we actually emit. */
-	for (uint32_t i = 0; i < g_node_count; i++) {
-		wnode_t *n = &g_nodes[i];
+	for (uint32_t i = 0; i < s->node_count; i++) {
+		wnode_t *n = &s->nodes[i];
 		uint8_t kept = 0;
 		for (uint8_t c = 0; c < n->child_count; c++) {
-			wnode_t *ch = tree_find(n->children[c]);
-			if (ch) n->children[kept++] = n->children[c];
+			if (tree_find(s, n->children[c]))
+				n->children[kept++] = n->children[c];
 		}
 		n->child_count = kept;
 	}
 
-	scan_window_chrome();
-
-	vars_clear(); /* new tree → old (id,key) bindings are stale */
-	char *doc = tree_to_json();
-	free(g_last_tree);
-	g_last_tree = doc;
-	log_info("dandy: on_done s%u/%u widgets=%u root=%u",
-	         session_id, sid, g_node_count, g_root_id);
-	page_push(doc);
-
-	if (!g_ready_sent) {
-		g_ready_sent = 1;
-		facade_face_ready(g_face, g_session_id, g_surface_id);
+	scan_window_chrome(s);
+	create_surface_window(s);
+	apply_window_chrome(s);
+	/* Map only now, at the Window node's size (or the 800x500 fallback). */
+	if (s->win && !gtk_widget_get_visible(s->win)) {
+		gtk_widget_show_all(s->win);
+		gtk_window_present(GTK_WINDOW(s->win));
+		log_info("dandy: window shown s%u/%u %dx%d",
+		         s->session_id, s->surface_id,
+		         s->win_width > 0 ? s->win_width : 800,
+		         s->win_height > 0 ? s->win_height : 500);
 	}
+	char *doc = tree_to_json(s);
+	log_info("dandy: on_done s%u/%u widgets=%u root=%u",
+	         session_id, sid, s->node_count, s->root_id);
+	free(s->last_tree);
+	s->last_tree = doc;
+	page_push(s, doc);
+
+	s->tree_done = 1;
+	if (!s->ready_sent) {
+		s->ready_sent = 1;
+		facade_face_ready(g_face, s->session_id, s->surface_id);
+	}
+}
+
+/* One GtkWindow + WebView per surface. Independent JS contexts. */
+static void create_surface_window(DandySurface *s)
+{
+	if (!s || s->win) return;
+
+	s->webview = WEBKIT_WEB_VIEW(webkit_web_view_new_with_context(g_ctx));
+	g_object_set_data(G_OBJECT(s->webview), "dandy-surface", s);
+
+	WebKitUserContentManager *ucm =
+		webkit_web_view_get_user_content_manager(s->webview);
+	webkit_user_content_manager_register_script_message_handler(ucm, "dandy");
+	g_signal_connect(ucm, "script-message-received::dandy",
+	                 G_CALLBACK(on_script_message), s);
+
+	WebKitSettings *settings = webkit_web_view_get_settings(s->webview);
+	webkit_settings_set_enable_javascript(settings, TRUE);
+	webkit_settings_set_javascript_can_open_windows_automatically(settings, FALSE);
+	webkit_settings_set_enable_html5_local_storage(settings, FALSE);
+	webkit_settings_set_enable_html5_database(settings, FALSE);
+
+	s->win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
+	gtk_window_set_title(GTK_WINDOW(s->win), "dandy");
+	/* Size from the staged Window node when known (scan_window_chrome runs
+	 * before us in on_done). Hardcoding 800x500 here made every new window
+	 * flash oversized until apply_window_chrome resized it — visible on
+	 * toggle where a fresh surface is created each time. */
+	int w = s->win_width > 0 ? s->win_width : 800;
+	int h = s->win_height > 0 ? s->win_height : 500;
+	gtk_window_set_default_size(GTK_WINDOW(s->win), w, h);
+	gtk_container_add(GTK_CONTAINER(s->win), GTK_WIDGET(s->webview));
+
+	g_signal_connect(s->win, "delete-event", G_CALLBACK(on_delete), s);
+	g_signal_connect(s->webview, "decide-policy", G_CALLBACK(on_decide_policy), NULL);
+	g_signal_connect(s->webview, "permission-request", G_CALLBACK(on_permission), NULL);
+	g_signal_connect(s->webview, "create", G_CALLBACK(on_create), NULL);
+	g_signal_connect(s->webview, "notify::title", G_CALLBACK(on_doc_title), NULL);
+	g_signal_connect(s->webview, "run-file-chooser",
+	                 G_CALLBACK(on_run_file_chooser), NULL);
+	g_signal_connect(s->webview, "load-changed", G_CALLBACK(on_load_changed), NULL);
+	g_signal_connect(s->webview, "load-failed", G_CALLBACK(on_load_failed), NULL);
+	/* Ctrl+wheel zoom — connect before WebKit's default so we consume it. */
+	g_signal_connect(s->webview, "scroll-event", G_CALLBACK(on_scroll), s);
+
+	/* Deliberately not shown here: on_done calls apply_window_chrome to
+	 * set title/size from the Window node, then shows. Mapping first would
+	 * flash the default size for a frame (very obvious on toggle). */
+	webkit_web_view_load_uri(s->webview, "dandy://dandy/index.html");
+	log_info("dandy: window created (hidden) s%u/%u, loading page",
+	         s->session_id, s->surface_id);
 }
 
 static void on_var(uint16_t session_id, uint16_t sid, uint32_t nid,
                    int32_t pkey, uint8_t type, const void *val,
                    uint16_t val_len, void *ud)
 {
-	(void)session_id; (void)sid; (void)ud;
+	(void)ud;
+	DandySurface *s = find_surface(session_id, sid);
+	if (!s) return;
 	const char *kn = prop_name(pkey);
 	if (!kn) return;
 
 	json_buf_t out = {0};
-	char *k = json_string(kn);
-	jb_printf(&out, "{\"type\":\"var\",\"id\":%u,\"key\":%s,\"value\":", nid, k);
-	free(k);
-
+	jb_put(&out, "{\"type\":\"var\",\"id\":");
+	jb_printf(&out, "%u", nid);
+	jb_put(&out, ",\"key\":\"");
+	jb_put(&out, kn);
+	jb_put(&out, "\",\"value\":");
 	switch (type) {
 	case TAG_BOOL:
 		jb_put(&out, (val && *(const uint8_t *)val) ? "true" : "false");
 		break;
 	case TAG_INT:
-		jb_printf(&out, "%lld", (long long)(val ? *(const int64_t *)val : 0));
+		jb_printf(&out, "%lld",
+		          (long long)(val ? *(const int64_t *)val : 0));
 		break;
 	case TAG_FLOAT:
 		jb_printf(&out, "%g", val ? *(const double *)val : 0.0);
@@ -643,8 +827,8 @@ static void on_var(uint16_t session_id, uint16_t sid, uint32_t nid,
 	}
 	jb_put(&out, "}");
 	if (out.buf) {
-		vars_store(nid, kn, out.buf);
-		page_push(out.buf);
+		vars_store(s, nid, kn, out.buf);
+		page_push(s, out.buf);
 		free(out.buf);
 	}
 	(void)val_len;
@@ -660,37 +844,44 @@ static void on_signal(uint16_t session_id, uint16_t sid, const char *name,
 
 static void on_close(uint16_t session_id, uint16_t sid, void *ud)
 {
-	(void)session_id; (void)sid; (void)ud;
-	/* Broker-initiated teardown (app quit / force). The surface is
-	 * already gone on the broker side — CLOSE_ACK is not coming, so
-	 * do not wait for it. User X goes the other way (see on_delete). */
-	log_info("dandy: on_close — tearing surface down, exiting");
-	g_closing = 1;
-	if (g_window) gtk_widget_hide(g_window);
-	page_push("{\"type\":\"hide\"}");
-	tree_reset();
-	gtk_main_quit();
+	(void)ud;
+	DandySurface *s = find_surface(session_id, sid);
+	log_info("dandy: on_close s%u/%u — destroy this surface only",
+	         session_id, sid);
+	if (s) {
+		page_push(s, "{\"type\":\"hide\"}");
+		surface_destroy(s);
+	}
+	schedule_quit_if_idle();
 }
 
 static void on_close_ack(uint16_t session_id, uint16_t sid, void *ud)
 {
-	(void)session_id; (void)sid; (void)ud;
-	log_info("dandy: on_close_ack — done");
-	gtk_main_quit();
+	(void)ud;
+	DandySurface *s = find_surface(session_id, sid);
+	log_info("dandy: on_close_ack s%u/%u", session_id, sid);
+	if (s) surface_destroy(s);
+	schedule_quit_if_idle();
 }
 
 static void on_hide(uint16_t session_id, uint16_t sid, uint8_t reason, void *ud)
 {
-	(void)session_id; (void)sid; (void)reason; (void)ud;
-	log_info("dandy: on_hide — keeping slot, hiding window");
-	if (g_window) gtk_widget_hide(g_window);
-	page_push("{\"type\":\"hide\"}");
+	(void)reason; (void)ud;
+	DandySurface *s = find_surface(session_id, sid);
+	log_info("dandy: on_hide s%u/%u — keep slot, hide window",
+	         session_id, sid);
+	if (s) {
+		page_push(s, "{\"type\":\"hide\"}");
+		if (s->win) gtk_widget_hide(s->win);
+	}
 }
 
 static void on_config(uint16_t session_id, uint16_t sid, uint8_t dialect,
                       const char *content, uint32_t len, void *ud)
 {
 	(void)session_id; (void)sid; (void)dialect; (void)ud;
+	/* CSS is session-level (veneer: one provider on the screen). Same
+	 * stylesheet for every surface of this face — not per-window. */
 	if (!content || !len) return;
 
 	free(g_last_css);
@@ -698,9 +889,11 @@ static void on_config(uint16_t session_id, uint16_t sid, uint8_t dialect,
 
 	char *esc = json_string(g_last_css);
 	char *doc = g_strdup_printf("{\"type\":\"css\",\"value\":%s}", esc);
-	page_push(doc);
-	free(esc);
-	free(doc);
+	for (int i = 0; i < MAX_SURFACES; i++)
+		if (g_surfaces[i].in_use)
+			page_push(&g_surfaces[i], doc);
+	g_free(esc);
+	g_free(doc);
 }
 
 static void on_log(int level, const char *msg, void *ud)
@@ -714,26 +907,29 @@ static void on_log(int level, const char *msg, void *ud)
  *  Page → App
  * ──────────────────────────────────────────────────────────────────── */
 
-static void handle_signal_msg(JSCValue *obj)
+static void handle_signal_msg(DandySurface *s, JSCValue *obj)
 {
+	if (!s) return;
 	JSCValue *jn = jsc_value_object_get_property(obj, "name");
 	char *name = jn ? jsc_value_to_string(jn) : NULL;
 	if (!name) return;
 
 	JSCValue *jv = jsc_value_object_get_property(obj, "value");
 	if (!jv || jsc_value_is_undefined(jv) || jsc_value_is_null(jv)) {
-		facade_face_send_signal_none(g_face, g_session_id, g_surface_id, name);
+		facade_face_send_signal_none(g_face, s->session_id, s->surface_id, name);
 	} else {
 		char *sv = jsc_value_to_string(jv);
-		facade_face_send_signal_string(g_face, g_session_id, g_surface_id,
+		log_info("dandy: signal '%s' s%u/%u", name, s->session_id, s->surface_id);
+		facade_face_send_signal_string(g_face, s->session_id, s->surface_id,
 		                              name, sv ? sv : "");
 		g_free(sv);
 	}
 	g_free(name);
 }
 
-static void handle_var_msg(JSCValue *obj)
+static void handle_var_msg(DandySurface *s, JSCValue *obj)
 {
+	if (!s) return;
 	/* JS send_var is a named variable toward the app, not a node prop. */
 	JSCValue *jk = jsc_value_object_get_property(obj, "key");
 	if (!jk) jk = jsc_value_object_get_property(obj, "name");
@@ -746,19 +942,19 @@ static void handle_var_msg(JSCValue *obj)
 		return;
 	}
 	if (jsc_value_is_boolean(jv)) {
-		facade_face_send_var_bool(g_face, g_session_id, g_surface_id, key,
+		facade_face_send_var_bool(g_face, s->session_id, s->surface_id, key,
 		                         jsc_value_to_boolean(jv) ? 1 : 0);
 	} else if (jsc_value_is_number(jv)) {
 		double d = jsc_value_to_double(jv);
 		if (d == (double)(int64_t)d)
-			facade_face_send_var_int(g_face, g_session_id, g_surface_id,
+			facade_face_send_var_int(g_face, s->session_id, s->surface_id,
 			                        key, (int64_t)d);
 		else
-			facade_face_send_var_float(g_face, g_session_id, g_surface_id,
+			facade_face_send_var_float(g_face, s->session_id, s->surface_id,
 			                          key, d);
 	} else {
 		char *sv = jsc_value_to_string(jv);
-		facade_face_send_var_string(g_face, g_session_id, g_surface_id,
+		facade_face_send_var_string(g_face, s->session_id, s->surface_id,
 		                           key, sv ? sv : "");
 		g_free(sv);
 	}
@@ -766,25 +962,19 @@ static void handle_var_msg(JSCValue *obj)
 }
 
 static void on_script_message(WebKitUserContentManager *mgr,
-                              WebKitJavascriptResult *js, gpointer ud)
+                              WebKitJavascriptResult *jsr, gpointer ud)
 {
-	(void)mgr; (void)ud;
-	JSCValue *val = webkit_javascript_result_get_js_value(js);
+	DandySurface *s = ud;
+	(void)mgr;
+	JSCValue *val = webkit_javascript_result_get_js_value(jsr);
 	if (!val || !jsc_value_is_object(val)) return;
-
-	JSCValue *jt = jsc_value_object_get_property(val, "type");
-	char *type = jt ? jsc_value_to_string(jt) : NULL;
+	JSCValue *t = jsc_value_object_get_property(val, "type");
+	char *type = t ? jsc_value_to_string(t) : NULL;
 	if (!type) return;
-
-	if (strcmp(type, "signal") == 0)      handle_signal_msg(val);
-	else if (strcmp(type, "var") == 0)    handle_var_msg(val);
-
+	if (strcmp(type, "signal") == 0)      handle_signal_msg(s, val);
+	else if (strcmp(type, "var") == 0)    handle_var_msg(s, val);
 	g_free(type);
 }
-
-/* ────────────────────────────────────────────────────────────────────
- *  dandy:// scheme
- * ──────────────────────────────────────────────────────────────────── */
 
 static const char *mime_for(const char *path)
 {
@@ -919,8 +1109,10 @@ static gboolean on_run_file_chooser(WebKitWebView *view,
                                     gpointer ud)
 {
 	(void)view; (void)ud;
+	DandySurface *s = g_object_get_data(G_OBJECT(view), "dandy-surface");
+	GtkWidget *parent = s ? s->win : NULL;
 	GtkWidget *dialog = gtk_file_chooser_dialog_new(
-		"Open File", GTK_WINDOW(g_window), GTK_FILE_CHOOSER_ACTION_OPEN,
+		"Open File", GTK_WINDOW(parent), GTK_FILE_CHOOSER_ACTION_OPEN,
 		"_Cancel", GTK_RESPONSE_CANCEL,
 		"_Open", GTK_RESPONSE_ACCEPT, NULL);
 
@@ -951,11 +1143,11 @@ static gboolean on_run_file_chooser(WebKitWebView *view,
 
 	webkit_file_chooser_request_select_files(request, names);
 
-	if (n > 0 && g_face) {
+	if (n > 0 && g_face && s) {
 		log_info("dandy: file picked %s → signal '%s'",
-		         names[0], filepicker_onchange());
-		facade_face_send_signal_string(g_face, g_session_id, g_surface_id,
-		                               filepicker_onchange(), names[0]);
+		         names[0], filepicker_onchange(s));
+		facade_face_send_signal_string(g_face, s->session_id, s->surface_id,
+		                               filepicker_onchange(s), names[0]);
 	}
 
 	g_free(names);
@@ -970,16 +1162,19 @@ static gboolean on_run_file_chooser(WebKitWebView *view,
 
 static gboolean on_delete(GtkWidget *w, GdkEvent *ev, gpointer ud)
 {
-	(void)w; (void)ev; (void)ud;
-	if (g_closing) return TRUE;
+	DandySurface *s = ud;
+	(void)w; (void)ev;
+	if (!s || s->closing) return TRUE;
 
-	log_info("dandy: close-request — hide-first, CMD_CLOSE");
-	gtk_widget_hide(g_window);
-	g_closing = 1;
-	g_close_ticks = 0;
-	if (g_face && facade_face_close(g_face, g_session_id, g_surface_id) < 0) {
-		log_error("dandy: CMD_CLOSE send failed, forcing exit");
-		gtk_main_quit();
+	log_info("dandy: close-request s%u/%u — hide-first, CMD_CLOSE",
+	         s->session_id, s->surface_id);
+	gtk_widget_hide(s->win);
+	s->closing = 1;
+	s->close_ticks = 0;
+	if (g_face && facade_face_close(g_face, s->session_id, s->surface_id) < 0) {
+		log_error("dandy: CMD_CLOSE send failed, destroying surface");
+		surface_destroy(s);
+		schedule_quit_if_idle();
 	}
 	return TRUE;
 }
@@ -992,21 +1187,20 @@ static gboolean ipc_poll(gpointer data)
 {
 	facade_face_conn_t *face = data;
 
-	/* User-X path: we sent CMD_CLOSE and are waiting for CLOSE_ACK.
-	 * The broker force-teardown path never acks (it sends CMD_CLOSE
-	 * instead and on_close exits), but if the broker dies mid-handshake
-	 * we would wait forever — match veneer's 5s ACK timeout. */
-	if (g_closing) {
-		if (++g_close_ticks > 500) {
-			log_warn("dandy: close ACK timeout, forcing exit");
-			gtk_main_quit();
-			return G_SOURCE_REMOVE;
+	/* User-X per surface: CMD_CLOSE waits for CLOSE_ACK (5s, veneer). */
+	for (int i = 0; i < MAX_SURFACES; i++) {
+		DandySurface *s = &g_surfaces[i];
+		if (!s->in_use || !s->closing) continue;
+		if (++s->close_ticks > 500) {
+			log_warn("dandy: close ACK timeout s%u/%u, destroying",
+			         s->session_id, s->surface_id);
+			surface_destroy(s);
+			schedule_quit_if_idle();
 		}
 	}
 
 	int rc = facade_face_drain(face);
 	if (rc < 0) {
-		/* Any drain error is fatal — including peer death. */
 		log_error("dandy: facade drain error %d, exiting", rc);
 		gtk_main_quit();
 		return G_SOURCE_REMOVE;
@@ -1017,12 +1211,13 @@ static gboolean ipc_poll(gpointer data)
 static void on_doc_title(WebKitWebView *view, GParamSpec *ps, gpointer ud)
 {
 	(void)ps; (void)ud;
+	DandySurface *s = g_object_get_data(G_OBJECT(view), "dandy-surface");
 	char *title = NULL;
 	g_object_get(view, "title", &title, NULL);
-	if (title && g_window) {
-		free(g_win_title);
-		g_win_title = title;
-		gtk_window_set_title(GTK_WINDOW(g_window), g_win_title);
+	if (title && s && s->win) {
+		free(s->win_title);
+		s->win_title = title;
+		gtk_window_set_title(GTK_WINDOW(s->win), s->win_title);
 		title = NULL;
 	}
 	g_free(title);
@@ -1030,11 +1225,13 @@ static void on_doc_title(WebKitWebView *view, GParamSpec *ps, gpointer ud)
 
 static void on_load_changed(WebKitWebView *view, WebKitLoadEvent ev, gpointer ud)
 {
-	(void)view; (void)ud;
-	if (ev == WEBKIT_LOAD_FINISHED) {
-		log_info("dandy: page load finished");
-		g_page_ready = 1;
-		replay_to_page();
+	(void)ud;
+	DandySurface *s = g_object_get_data(G_OBJECT(view), "dandy-surface");
+	if (ev == WEBKIT_LOAD_FINISHED && s) {
+		log_info("dandy: page load finished s%u/%u",
+		         s->session_id, s->surface_id);
+		s->page_ready = 1;
+		replay_to_page(s);
 	} else if (ev == WEBKIT_LOAD_COMMITTED) {
 		log_info("dandy: page load committed");
 	}
@@ -1053,8 +1250,12 @@ static gboolean on_load_failed(WebKitWebView *view, WebKitLoadEvent ev,
 static void sighandler(int sig)
 {
 	(void)sig;
-	if (g_face)
-		facade_face_close(g_face, g_session_id, g_surface_id);
+	if (!g_face) return;
+	for (int i = 0; i < MAX_SURFACES; i++) {
+		DandySurface *s = &g_surfaces[i];
+		if (s->in_use)
+			facade_face_close(g_face, s->session_id, s->surface_id);
+	}
 }
 
 /* ────────────────────────────────────────────────────────────────────
@@ -1178,50 +1379,20 @@ int main(int argc, char **argv)
 
 	gtk_init(&argc, &argv);
 
-	/* Ephemeral context — no disk cache, no cookies, no leftover state. */
+	/* Ephemeral context — no disk cache, no cookies, no leftover state.
+	 * Shared by every surface's WebView (one dandy:// scheme handler). */
 	WebKitWebsiteDataManager *dm = webkit_website_data_manager_new_ephemeral();
-	WebKitWebContext *ctx = webkit_web_context_new_with_website_data_manager(dm);
-	webkit_web_context_register_uri_scheme(ctx, "dandy", on_scheme, NULL, NULL);
+	g_ctx = webkit_web_context_new_with_website_data_manager(dm);
+	webkit_web_context_register_uri_scheme(g_ctx, "dandy", on_scheme, NULL, NULL);
 
 	/* Custom scheme must be local+secure or the page is treated as
 	 * remote: JS bridges and same-origin asset loads get restricted. */
-	WebKitSecurityManager *sec = webkit_web_context_get_security_manager(ctx);
+	WebKitSecurityManager *sec = webkit_web_context_get_security_manager(g_ctx);
 	webkit_security_manager_register_uri_scheme_as_local(sec, "dandy");
 	webkit_security_manager_register_uri_scheme_as_secure(sec, "dandy");
 	webkit_security_manager_register_uri_scheme_as_cors_enabled(sec, "dandy");
 
-	g_webview = WEBKIT_WEB_VIEW(webkit_web_view_new_with_context(ctx));
-	WebKitUserContentManager *ucm = webkit_web_view_get_user_content_manager(g_webview);
-	webkit_user_content_manager_register_script_message_handler(ucm, "dandy");
-	g_signal_connect(ucm, "script-message-received::dandy",
-	                 G_CALLBACK(on_script_message), NULL);
-
-	/* Ephemeral + locked down: JS on, everything else that can leave
-	 * the page (plugins, storage, popups) off. Java/plugin setters are
-	 * deprecated in this WebKit and default to off — don't call them. */
-	WebKitSettings *settings = webkit_web_view_get_settings(g_webview);
-	webkit_settings_set_enable_javascript(settings, TRUE);
-	webkit_settings_set_javascript_can_open_windows_automatically(settings, FALSE);
-	webkit_settings_set_enable_html5_local_storage(settings, FALSE);
-	webkit_settings_set_enable_html5_database(settings, FALSE);
-
-	g_window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
-	gtk_window_set_title(GTK_WINDOW(g_window), "dandy");
-	gtk_window_set_default_size(GTK_WINDOW(g_window), 800, 500);
-	gtk_container_add(GTK_CONTAINER(g_window), GTK_WIDGET(g_webview));
-
-	g_signal_connect(g_window, "delete-event", G_CALLBACK(on_delete), NULL);
-	g_signal_connect(g_webview, "decide-policy", G_CALLBACK(on_decide_policy), NULL);
-	g_signal_connect(g_webview, "permission-request", G_CALLBACK(on_permission), NULL);
-	g_signal_connect(g_webview, "create", G_CALLBACK(on_create), NULL);
-	g_signal_connect(g_webview, "notify::title", G_CALLBACK(on_doc_title), NULL);
-	g_signal_connect(g_webview, "run-file-chooser",
-	                 G_CALLBACK(on_run_file_chooser), NULL);
-	g_signal_connect(g_webview, "load-changed", G_CALLBACK(on_load_changed), NULL);
-	g_signal_connect(g_webview, "load-failed", G_CALLBACK(on_load_failed), NULL);
-	/* Ctrl+wheel zoom — connect before WebKit's default so we consume it. */
-	g_signal_connect(g_webview, "scroll-event", G_CALLBACK(on_scroll), NULL);
-
+	/* Windows are created per surface in create_surface_window(). */
 	log_info("connecting to facaded...");
 	g_face = facade_face_connect(socket_uri, session_id);
 	if (!g_face) {
@@ -1259,20 +1430,13 @@ int main(int argc, char **argv)
 	signal(SIGINT, sighandler);
 	signal(SIGTERM, sighandler);
 
-	gtk_widget_show_all(g_window);
-	gtk_window_present(GTK_WINDOW(g_window));
-	webkit_web_view_load_uri(g_webview, "dandy://dandy/index.html");
-	log_info("dandy: window shown, loading page");
-
 	gtk_main();
 
-	tree_reset();
-	vars_clear();
-	free(g_last_tree);
+	for (int i = 0; i < MAX_SURFACES; i++)
+		if (g_surfaces[i].in_use) surface_destroy(&g_surfaces[i]);
 	free(g_last_css);
 	free(g_docroot);
 	free(g_theme_name);
-	free(g_win_title);
 	facade_face_disconnect(g_face);
 	log_info("dandy exiting");
 	log_close();
