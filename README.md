@@ -121,7 +121,8 @@ app ──bind──▶ facaded ──face──▶ face (GTK3 / FLTK / WebSocke
 | `facade/src/bind` | `libfacade-bind` — app-side library (C, with Go/Python/Perl bindings) |
 | `faces/veneer` | GTK3 face |
 | `faces/flint` | FLTK face |
-| `faces/dandy` | WebSocket/browser face |
+| `faces/facade-ctl` | headless JSON-lines seat/observer |
+| `../faces/` (sibling) | out-of-tree faces: dandy (browser), rapture, cockpit |
 | `apps/` | hello, countdown, demonstrator (self-guided tour), brochure — example apps |
 | `facade/spec/` | source of truth for widgets and properties |
 

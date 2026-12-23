@@ -137,7 +137,8 @@ sqlite3 ~/.facade/db/facade.db 'SELECT id, path, is_default FROM faces;'
 ### Add a face
 
 1. **`tools/setup.sh`** — seeds `~/bin/{veneer,flint,dandy}` with
-   `INSERT OR IGNORE` when the binary exists. Default set only on first seed.
+   `INSERT OR IGNORE` when the binary exists (dandy is optional/out-of-tree).
+   Default set only on first seed.
 2. **Admin wire** — `CMD_ADD_FACE` / `facade_bind_cmd_add_face` (admin only).
 3. **Groucho → Faces → Scan** — probes a fixed list under `~/bin`.
 4. **Direct SQL** — not recommended; prefer the admin API.

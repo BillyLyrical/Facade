@@ -48,7 +48,6 @@ facade/src/facaded/facaded
 facade/src/squiz/squiz
 facade/src/polyglot/polyglot
 faces/veneer/veneer
-faces/dandy/dandy
 faces/facade-ctl/facade-ctl
 apps/facade-acme/facade-acme
 apps/fonzie/fonzie

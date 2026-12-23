@@ -32,11 +32,18 @@ CTL="$REPO/faces/facade-ctl/facade-ctl"
 SWITCH="$REPO/test/face_swap/switch_face"
 VEN="$REPO/faces/veneer/veneer"
 FLINT="$REPO/faces/flint/flint"
-DANDY="$REPO/faces/dandy/dandy"
+# dandy is out-of-tree (sibling faces/); smoke is optional if absent.
+DANDY="${DANDY:-$REPO/../faces/dandy/dandy}"
 
-for b in "$FACED" "$ACME" "$CTL" "$VEN" "$FLINT" "$DANDY"; do
+for b in "$FACED" "$ACME" "$CTL" "$VEN" "$FLINT"; do
 	[ -x "$b" ] || { echo "ERROR: missing binary: $b (run make first)" >&2; exit 1; }
 done
+HAVE_DANDY=0
+if [ -x "$DANDY" ]; then
+	HAVE_DANDY=1
+else
+	echo "NOTE: dandy not at $DANDY — skipping dandy smoke steps"
+fi
 [ -x "$SWITCH" ] || make -s -C "$REPO/test/face_swap" \
 	|| { echo "ERROR: cannot build switch_face" >&2; exit 1; }
 
@@ -60,10 +67,11 @@ INSERT INTO faces (id, path, name, is_default)
 INSERT INTO faces (id, path, name, is_default)
   VALUES ('flint', '$FLINT', 'flint', 0);
 INSERT INTO faces (id, path, name, is_default)
-  VALUES ('dandy', '$DANDY', 'dandy', 0);
-INSERT INTO faces (id, path, name, is_default)
   VALUES ('facade-ctl', '$CTL', 'facade-ctl', 0);
 SQL
+if [ "$HAVE_DANDY" = 1 ]; then
+	sqlite3 "$DB" "INSERT INTO faces (id, path, name, is_default) VALUES ('dandy', '$DANDY', 'dandy', 0);"
+fi
 
 cat > "$WORK/config" <<EOF
 [broker]
@@ -237,18 +245,20 @@ do_swap flint
 step "swap flint → veneer"
 do_swap veneer
 
-step "swap veneer → dandy (smoke)"
-do_swap dandy
-PORT=$((8079 + SID))
-CODE=$(http_status "$PORT")
-if [ "$CODE" = "200" ]; then
-	ok "dandy serves HTTP 200 on port $PORT"
-else
-	bad "dandy HTTP on port $PORT (got $CODE)"
-fi
+if [ "$HAVE_DANDY" = 1 ]; then
+	step "swap veneer → dandy (smoke)"
+	do_swap dandy
+	PORT=$((8079 + SID))
+	CODE=$(http_status "$PORT")
+	if [ "$CODE" = "200" ]; then
+		ok "dandy serves HTTP 200 on port $PORT"
+	else
+		bad "dandy HTTP on port $PORT (got $CODE)"
+	fi
 
-step "swap dandy → veneer"
-do_swap veneer
+	step "swap dandy → veneer"
+	do_swap veneer
+fi
 
 # ── summary ────────────────────────────────────────────────────
 

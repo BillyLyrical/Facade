@@ -214,7 +214,7 @@ Normative: [`facade/doc/concurrency.md`](../facade/doc/concurrency.md) (C1–C3)
 `libfacade-face`: send from any thread; poll/drain on the owner (UI) thread.
 Callbacks may send; nested drain is rejected (`FACADE_FACE_ERR_REENTRANT`).
 
-Faces (veneer, flint, dandy) are single-threaded on the toolkit thread.
+Faces (veneer, flint) are single-threaded on the toolkit thread.
 Worker threads, if any, may only call send APIs.
 
 ## Supported Widgets
@@ -277,9 +277,10 @@ Headers: `<facade/face.h>`, `<facade/opcodes.h>`, `<facade/reverse_opcodes.h>`,
 | Face | Toolkit | Location |
 |--------|---------|----------|
 | veneer | GTK3 (native) | `faces/veneer/` |
-| dandy | HTML + WebSocket | `faces/dandy/` |
 | flint | FLTK | `faces/flint/` |
 | facade-ctl | headless CLI (JSON-lines) | `faces/facade-ctl/` (in-tree ops tool) |
+| dandy | HTML + WebSocket | **out-of-tree** `../faces/dandy/` |
+| rapture / cockpit | raylib / … | **out-of-tree** `../faces/` |
 
 All faces build via `pkg-config facade-face` (installed SDK) or
 `-I$(FACADE_SDK_INC)` against `facade/sdk/<year>/include`. See `facade/sdk/plan.md`.

@@ -415,8 +415,11 @@ def write_facaded_sandbox():
     faces = {
         "veneer": os.path.join(REPO, "faces", "veneer", "veneer"),
         "flint": os.path.join(REPO, "faces", "flint", "flint"),
-        "dandy": os.path.join(REPO, "faces", "dandy", "dandy"),
     }
+    # dandy is out-of-tree ($REPO/../faces/dandy) — only seed if built there.
+    _dandy = os.path.join(REPO, "..", "faces", "dandy", "dandy")
+    if os.path.isfile(_dandy) and os.access(_dandy, os.X_OK):
+        faces["dandy"] = os.path.abspath(_dandy)
     db = sqlite3.connect(p["db"])
     db.executescript(
         """

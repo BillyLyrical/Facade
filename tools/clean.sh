@@ -16,7 +16,7 @@ make -C facade/src/polyglot clean 2>/dev/null >/dev/null
 make -C faces/veneer clean 2>/dev/null >/dev/null
 [ -d "$FACES_EXT/rapture" ] && make -C "$FACES_EXT/rapture" clean 2>/dev/null >/dev/null || true
 [ -d "$FACES_EXT/cockpit" ] && make -C "$FACES_EXT/cockpit" clean 2>/dev/null >/dev/null || true
-make -C faces/dandy clean 2>/dev/null >/dev/null
+[ -d "$FACES_EXT/dandy" ] && make -C "$FACES_EXT/dandy" clean 2>/dev/null >/dev/null || true
 make -C apps/groucho clean 2>/dev/null >/dev/null
 
 find . -name "*.o" -delete 2>/dev/null || true

@@ -48,7 +48,6 @@ need facade/src/squiz
 need facade/src/broker
 need faces/veneer
 need faces/flint
-need faces/dandy
 need apps/countdown
 need apps/visage
 [ "$FACE_TYPE" = flint ] && need faces/flint

@@ -6,8 +6,10 @@ A **face** draws the widget tree an app declares. Apps never draw.
 |------|---------|--------|
 | [veneer](veneer/) | GTK3 | Default reference face |
 | [flint](flint/) | FLTK 1.4 | C++; veneer parity target |
-| [dandy](dandy/) | HTML + WebSocket | Browser UI |
 | [facade-ctl](facade-ctl/) | headless CLI | JSON-lines seat/observer |
+
+Out-of-tree (sibling `../faces/`, not in this repo): dandy (HTML+WebSocket),
+rapture, cockpit.
 
 Writing a new face (dispatch tables, props, lifecycle): [`plan.md`](plan.md)
 
