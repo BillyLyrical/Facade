@@ -32,10 +32,16 @@ pixels stay put.
 **One broker per `user@host`.** Clients never dial `quic://`. Remote =
 broker↔broker only.
 
+**We are so confident that network Facade works that we will let you
+decide how to test it.** Pick a tier below. The demonstrator guide only
+prints paths — it never copies files, never ssh's, never starts your
+second host (or second account). You (or your agent) do the work.
+
 ## Why the commands are shaped this way
 
 - **You start everything.** The tour guide prints commands; it never
-  starts broker B or brochure (design rule: the human drives).
+  starts broker B or brochure, and never copies a payload for you
+  (design rule: the human drives).
 - **Config is data.** Each broker is a plain INI (`--config <file>`).
   Same keys on both hosts; only the IPs differ. No hidden state.
 - **Deny-by-default.** Empty PSK → inbound HELLO rejected; non-loopback
@@ -87,26 +93,91 @@ surface spawned from the blueprint A sent. `peer://` URIs appear in the
 peer lines. If B is missing, check `peer-home/log/facaded.out` — PSK
 mismatch and empty `share` are the usual suspects.
 
-## Two machines (the real recipe)
+## How to test it — you choose (Tier 1 / 2 / 3)
 
-Same config, same peers section, same commands — IPs instead of one
-box.
+Same recipe on every tier: two `facaded`s, QUIC + PSK, config as data.
+Only the *how* of getting binaries onto the second side differs.
+
+| Tier | When | What **you** do |
+|------|------|-----------------|
+| **1. Copy payload** (start here) | Same arch + OS: new account on this box, or a second machine | Copy a small payload to fixed locations; run `tools/setup.sh`; set peer INI |
+| **2. Clone + build** | Any machine you can clone onto | `git clone` + `make` / `tools/update.sh`; same peer INI |
+| **3. Agent** | You have an AI coding agent | Point it at [`../apps/demonstrator/ai-setup-network-demo.md`](../apps/demonstrator/ai-setup-network-demo.md) — it does Tier 1 or 2 for you |
+
+Optional internal helper (ours, not required): `tools/deploy.sh user@host`
+(ssh/rsync). Audience paths above do not depend on it.
+
+### Tier 1: copy payload
+
+**Same machine, new account** (no second box, no firewall, no scp):
+
+1. Create or pick a second user (`otheruser`).
+2. **As you**, from the built repo, copy into that account (you do this —
+   nothing in the tour runs it for you):
 
 ```bash
-# from repo root — ships ~/bin/*, ~/.facade/lib/*, tools/setup.sh
-tools/deploy.sh user@host          # add --dev to sync the repo too
+# payload — dynamically linked; same arch + same OS version required
+REPO=/path/to/Facade          # your checkout
+DEST=/home/otheruser          # or ssh host: for a second machine
+
+# both sides need facaded + runtime libs
+install -D "$REPO/facade/src/broker/facaded" "$DEST/bin/facaded"
+mkdir -p "$DEST/.facade/lib"
+cp -a "$REPO"/facade/lib/libfacade-*.so.* "$DEST/.facade/lib/" 2>/dev/null || true
+cp -a "$REPO"/facade/lib/libnng.so*        "$DEST/.facade/lib/" 2>/dev/null || true
+
+# face side (B): renderer + toolkit comes from the OS
+install -D "$REPO/faces/veneer/veneer" "$DEST/bin/veneer"
+
+# app side (A): one app (hello is enough)
+install -D "$REPO/apps/hello/hello" "$DEST/bin/hello"
+
+# helpers the second account will run
+install -D "$REPO/tools/setup.sh" "$DEST/facade-setup.sh"
+install -D "$REPO/tools/quic_certs.sh" "$DEST/quic_certs.sh"
+chown -R otheruser:otheruser "$DEST/bin" "$DEST/.facade" \
+  "$DEST/facade-setup.sh" "$DEST/quic_certs.sh" 2>/dev/null || true
 ```
 
-Then on **each** host, set `[transport]` and `[peers]` (full key
-tables: [`config.md`](config.md); copy-paste blocks:
-[`demo_peer.md`](demo_peer.md)):
+**Second machine (same arch + OS):** same file list; ship with `scp`,
+USB, whatever you like — **you** choose the transport. Then on each host:
 
-- **B (face side):** `quic_listen = quic://<B-ip>:4433`, cert/key,
-  `quic_psk`, `[peers] share = brochure` (or `*`).
-- **A (app side):** matching `quic_psk`, `peer = quic://<B-ip>:4433`,
-  `share = brochure`.
+3. `ldd ~/bin/facaded ~/bin/veneer` — any `not found` means wrong OS/arch; stop and use Tier 2.
+4. Generate certs once; put `cert.pem` / `key.pem` under `~/.facade/certs/` on **both** sides (`tools/quic_certs.sh`).
+5. Peer INI (copy-paste: [`demo_peer.md`](demo_peer.md); keys: [`config.md`](config.md)):
+   - **B:** `quic_listen = quic://<B-ip>:4433`, cert/key, `quic_psk`, `[peers] share = *` (or `hello`).
+   - **A:** matching `quic_psk`, `peer = quic://<B-ip>:4433`, `share = hello`.
+6. Start `facaded` on B first, then A. Run `hello` on A. Window appears on B.
 
-Run the peer test against the remote target:
+Proof: `facade-ctl sessions` on each side — A shows the app bind, B shows
+the face surface (`peer://` on the peer lines).
+
+### Tier 2: clone + build
+
+On each host, from a full clone (no arch/OS assumptions beyond toolchain):
+
+```bash
+git clone <repo> && cd <repo>
+make -C facade/src/broker
+make -C facade/src/face
+make -C faces/veneer
+make -C apps/hello
+tools/setup.sh
+# then peer INI + certs as in Tier 1 steps 4–6
+```
+
+Or `tools/update.sh` if the tree is already built.
+
+### Tier 3: your agent
+
+Point the agent at
+[`ai-setup-network-demo.md`](../apps/demonstrator/ai-setup-network-demo.md).
+It asks how many hosts you have, then runs Tier 1 or Tier 2 for you.
+Same non-claims; same proof (`facade-ctl sessions`).
+
+### Optional: scripted remote check
+
+After either tier, if you want the automated peer smoke:
 
 ```bash
 PEER=quic://<B-ip>:4433 N4_REMOTE=1 ./test/quic/test_net.sh
@@ -116,8 +187,8 @@ Expected end line: `N4 E2E: ALL PASS (mode=remote peer=quic://…)`.
 Without `PEER=`/`N4_REMOTE=1` the same script prints
 `TWO_HOST: deferred — no second host`.
 
-Proof, same as one box: `facade-ctl sessions` on A vs B — A shows the
-app bind, B shows the face surface.
+Our internal ssh helper (not an audience requirement):
+`tools/deploy.sh user@host` — see its header.
 
 ## What Stage C does not show
 

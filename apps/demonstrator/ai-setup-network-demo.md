@@ -1,5 +1,10 @@
 # AI setup: Facade two-host network demo
 
+> **Tier 3 option.** The audience default is **Tier 1: copy payload**
+> yourself (see `facade/doc/StageC.md`). Use this file when you want an
+> agent to run Tier 1 or Tier 2 for you. The demonstrator guide never
+> copies or ssh's — you (or this agent) do the work.
+
 You are setting up a Facade network demo on two machines. The goal: an app runs on **host A**, its window renders on **host B** via QUIC. Each host runs its own `facaded`; the brokers talk to each other over QUIC + PSK. Apps and faces never cross the network directly — only broker-to-broker.
 
 ## Facade's AI controls

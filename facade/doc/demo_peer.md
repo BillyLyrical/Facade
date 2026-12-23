@@ -82,7 +82,7 @@ Full key tables: [`config.md`](config.md). Certs: `FACADE_HOME=… tools/quic_ce
 
 Expected end line: `N4 E2E: ALL PASS (mode=local peer=quic://…)` and `TWO_HOST: deferred — no second host` (or a real target if you set `PEER=` / `N4_REMOTE=1`).
 
-**Two-host:** `tools/deploy.sh user@host`, then same configs with each host’s own IP; run the A-side with `PEER=quic://other:4433 N4_REMOTE=1`. See `deploy.sh` header and [`network.md` N4](network.md).
+**Two-host:** you choose the path — **Tier 1 copy payload** (same arch/OS; new account or second machine), **Tier 2 clone + build**, or **Tier 3 agent** (`apps/demonstrator/ai-setup-network-demo.md`). Full recipes: [`StageC.md`](StageC.md). Optional internal helper: `tools/deploy.sh user@host`. Peer INI as above with each host’s own IP; A-side test: `PEER=quic://other:4433 N4_REMOTE=1`.
 
 ## What this demo does **not** show
 

@@ -306,7 +306,10 @@ Cool.                                                 [Start]
 
 One box, two brokers, real QUIC + PSK. The guide prints commands and
 narrates. **The human starts broker B and brochure — or skips.** The
-guide never starts, stops, or drives either one.
+guide never starts, stops, or drives either one. For the real test the
+guide also **never copies files and never ssh's** — it only points at
+`StageC.md` (Tier 1 copy / Tier 2 clone / Tier 3 agent). You decide how
+to test; you (or your agent) do the work.
 
 Honest non-claim: co-located, same desktop. Prove topology via
 `facade-ctl sessions` on A vs B and the `peer://` URI — not “window on
@@ -335,21 +338,30 @@ another machine.”
 If there is no non-loopback IP: say so honestly and skip to C2. Loopback
 is a test, not the LAN proof.
 
-### C2 · Do it for real
+### C2 · You choose how to test it
 
 | | |
 |---|---|
 | **Window** | You already did the hard part on this machine. |
-| | Two machines is the same recipe with IPs instead of one box: |
-| | same config, same peers section, same commands. |
-| | The limits stay honest — no mesh, no NAT traversal. PSK + |
-| | deny-by-default is demo scaffold, and we say so. |
-| **Terminal** | `$ tools/deploy.sh user@host` |
-| | `  # same [transport] / [peers] on both hosts, each its own IP` |
-| | `  # then: facade/doc/demo_peer.md` |
-| | `  # A-side: PEER=quic://other:4433 N4_REMOTE=1` |
-| **Human** | Read. Next. |
-| **Guide** | Nothing. |
+| | We are so confident that network Facade works that we will |
+| | let you decide how to test it. |
+| | **Tier 1 (start here):** *you* copy the payload to a new account |
+| | on this machine, or to another machine with the same architecture |
+| | and OS. Same config, same peers, same commands — only the user |
+| | or IP changes. The guide never copies for you. |
+| | **Tier 2:** *you* clone and build on the second host. |
+| | **Tier 3:** point your AI agent at `ai-setup-network-demo.md`. |
+| | Honest limits — no mesh, no NAT traversal. PSK + deny-by-default |
+| | is demo scaffold, and we say so. Full recipe: `StageC.md`. |
+| **Terminal** | `# Tier 1 (recommended) — YOU copy payload, same arch/OS:` |
+| | `#   facade/doc/StageC.md → "Tier 1: copy payload"` |
+| | `#   (new account on this box, or a second machine)` |
+| | `# Tier 2: YOU clone + make — StageC.md → "Tier 2: clone + build"` |
+| | `# Tier 3: YOUR agent → apps/demonstrator/ai-setup-network-demo.md` |
+| | `# Optional internal helper (not required): tools/deploy.sh user@host` |
+| | `# Proof on both sides: facade-ctl … sessions` |
+| **Human** | Read. Pick a tier (or skip). Next. |
+| **Guide** | Nothing. Never ssh, never copy for them, never start their second host or second account. |
 
 ### C3 · Close
 
@@ -362,7 +374,7 @@ is a test, not the LAN proof.
 | | command: the Stage C runbook, open it and browse. |
 | **Terminal** | `-- landing facade/doc/StageC.md` |
 | | `$ apps/brochure/brochure --docs facade/doc \` |
-| | `    --landing facade/doc/StageC.md`  — the runbook (peer, deploy, proof) |
+| | `    --landing facade/doc/StageC.md`  — Tier 1/2/3 recipes, proof, non-claims |
 | **Human** | Quit when ready. |
 | **Guide** | Nothing. Never starts brochure (design rule #1). |
 

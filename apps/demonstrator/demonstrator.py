@@ -794,16 +794,21 @@ def beat_c_network(ctx, tour):
 
 def beat_c_real(ctx, tour):
     term("")
-    term("$ tools/deploy.sh user@host")
-    term("  # same [transport] / [peers] on both hosts, each its own IP")
-    term("  # then: facade/doc/demo_peer.md")
-    term("  # A-side: PEER=quic://other:4433 N4_REMOTE=1")
+    term("  # We are so confident network Facade works — you choose how to test it.")
+    term("  # The guide never copies, never ssh's, never starts your second host.")
+    term("  # Tier 1 (start here): YOU copy the payload — new account on this box,")
+    term("  #   or another machine with the same architecture and OS.")
+    term("  #   facade/doc/StageC.md → \"Tier 1: copy payload\"")
+    term("  # Tier 2: YOU clone + build on the second host → StageC.md")
+    term("  # Tier 3: point YOUR agent at apps/demonstrator/ai-setup-network-demo.md")
+    term("  # Optional internal helper (not required): tools/deploy.sh user@host")
+    term("  # Proof: facade-ctl sessions on A vs B")
     term("")
 
 
 def beat_c_close(ctx, tour):
     term("")
-    term("  -- the Stage C runbook: peer brokers, deploy, proof, non-claims")
+    term("  -- the Stage C runbook: Tier 1/2/3 recipes, proof, non-claims")
     term(f"$ {os.path.join(REPO, 'apps', 'brochure', 'brochure')} "
          f"--docs {os.path.join(REPO, 'facade', 'doc')} "
          f"--landing {os.path.join(REPO, 'facade', 'doc', 'StageC.md')}")
@@ -927,12 +932,17 @@ BEATS_B = [
      "brokers are on this machine; that is honest, and the topology "
      "is still real.",
      beat_c_network),
-    ("Do it for real",
+    ("You choose how to test it",
      "You already did the hard part on this machine.\n"
-     "Two machines is the same recipe with IPs instead of one box: "
-     "same config, same peers section, same commands.\n"
-     "The limits stay honest — no mesh, no NAT traversal. PSK + "
-     "deny-by-default is demo scaffold, and we say so.",
+     "We are so confident that network Facade works that we will let "
+     "you decide how to test it.\n"
+     "Tier 1 (start here): copy the payload yourself to a new account "
+     "on this machine, or to another machine with the same architecture "
+     "and OS. Tier 2: clone and build. Tier 3: point your AI agent at "
+     "`ai-setup-network-demo.md`.\n"
+     "The guide never copies for you. Honest limits — no mesh, no NAT "
+     "traversal; PSK + deny-by-default is demo scaffold, and we say so. "
+     "Full recipe: `StageC.md`.",
      beat_c_real),
     ("Close",
      "X11 ships pixels. Facade ships structure.\n"

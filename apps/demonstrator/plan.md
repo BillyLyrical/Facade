@@ -59,45 +59,45 @@ on screen is either us showing structure or their own hands proving it.
 | # | Beat | Kind | What happens |
 |---|------|------|--------------|
 | 14 | Network, simulated | hands-on | Printed commands start broker B (or skip): app on A, window via B — real QUIC+PSK, one box. |
-| 15 | Do it for real | page | `tools/deploy.sh user@host` + `demo_peer.md` — "you already did the hard part on this machine". |
-| 16 | Close | page | Claim ladder + one terminal command: brochure `--landing facade/doc/StageC.md` — the self-contained Stage C runbook (peer, deploy, proof, non-claims). |
+| 15 | You choose how to test it | page | Confidence line + Tier 1 (copy payload: new account or same-arch machine — **user copies**), Tier 2 clone, Tier 3 agent. Guide only prints paths. |
+| 16 | Close | page | Claim ladder + one terminal command: brochure `--landing facade/doc/StageC.md` — Tier 1/2/3 recipes, proof, non-claims. |
 
 ## Two-host network demo — audience deployment (discussion)
 
-Beats 14–16 promise "do it for real" on a second machine. Decided
-framing: **we never orchestrate their box** — no ssh from our tools,
-no remote control. Design rule #1 extends across the LAN: everything
-on the second host is started by their hands (or their own agent).
+Beats 14–16 hand the audience a **choice of how to test**, not a single
+scripted path. Framing (user): **"We are so confident that network
+Facade works that we will let you decide how to test it."**
+
+Design rule #1 extends across the LAN: **the demonstrator never
+copies, never ssh's, never starts their second host or second
+account.** Everything on the far side is done by their hands (or their
+own agent). The guide only prints paths into `StageC.md` / the ai-setup
+doc.
 
 Assumed audience tiers, in ascending order of effort required:
 
 | Tier | Who | What they do |
 |------|-----|--------------|
-| 1. Copy files | fairly large chunk of devs who can find two machines close enough together (same arch + OS version) | copy a small payload to fixed locations on both hosts |
-| 2. Clone + make | some others, if beguiled into it | full `git clone` + build on the second machine; no version assumptions at all |
+| **1. Copy payload** (primary) | devs with two same-arch/OS targets — **new account on this box**, or a second machine | copy a small payload to fixed locations (they choose scp/USB/`cp`); `setup.sh`; peer INI |
+| 2. Clone + make | others, if beguiled into it | full `git clone` + build on the second machine; no version assumptions at all |
 | 3. Agent harness | anyone with an AI coding agent | point their agent at `ai-setup-network-demo.md`; the agent does tier 1 or 2 for them |
 
-**Single-host variant (two users):** if they have (or create) a second
-user on their box (`/home/otheruser/`), they can copy known-good
-binaries into that user's `~/bin/` + `~/.facade/lib/`, run setup.sh,
-and test the full peer path with two facaded instances under separate
-`FACADE_HOME`s. Same QUIC handshake, same wire, same deny-by-default —
-just no physical LAN hop. No arch/OS assumptions, no scp, no firewall
-debugging. Counts as a valid network demo for "does the peer code work
-end-to-end"; doesn't prove physical separation. Good tier-1 fallback
-when a second machine isn't available.
+**Single-host variant (two users)** is the Tier 1 default when no second
+machine exists: copy known-good binaries into `/home/otheruser/`, run
+`setup.sh`, two `FACADE_HOME`s, same QUIC handshake — no physical LAN
+hop. Counts as "does the peer code work end-to-end"; does not prove
+physical separation.
 
 "Close enough" = same architecture and OS version, so dynamically
-linked binaries just work when copied. (Network-wise both hosts still
-need to reach each other on the LAN — brokers talk broker↔broker over
-QUIC, no discovery, no NAT traversal; see `demo_peer.md`.) The
-demonstrator's job is only to beguile (beat 14 already proved the wire
-on one machine: "you did the hard part here") and then hand over
+linked binaries just work when copied (`ldd` smoke check in StageC).
+Network-wise both sides still need to reach each other — brokers talk
+broker↔broker over QUIC, no discovery, no NAT traversal; see
+`demo_peer.md`. The demonstrator's job is only to beguile (beat 14
+already proved the wire on one machine) and then hand over
 easy-to-follow instructions: exact commands, expected output line,
-visible success criterion — window appears on the other screen, count
-still running. Tier 3 needs no paste-prompt: devs have AI harnesses,
-so we ship `ai-setup-network-demo.md` in this directory and they point
-their agent at it. One instruction text serves humans and agents alike.
+visible success criterion — window appears on the other screen. Tier 3
+needs no paste-prompt: ship `ai-setup-network-demo.md` and they point
+their agent at it.
 
 ### What each host actually needs (payload analysis)
 
@@ -120,17 +120,17 @@ Copy-path notes:
   the renderer), so nothing is saved by scripting B.
 - Certs + peer config are tiny files; `demo_peer.md` already carries
   the exact INI for both sides.
+- Concrete Tier 1 file list lives in `facade/doc/StageC.md` →
+  "Tier 1: copy payload" (audience runs the `cp`/`install` themselves).
 
 ### Open questions
 
-- Exact tier-1 payload list and fixed install locations — sandbox
-  `FACADE_HOME` or real `~/.facade/`? (Sandbox keeps their machine
-  clean; real home makes a later tier-2 install reusable.)
-- A cheap "same OS version" smoke check for tier 1 (e.g., `ldd` on the
-  copied binaries) so failure is instant and self-explanatory.
-- Beat 15 currently names `tools/deploy.sh user@host` (ssh). That stays
-  as *our* internal tool; audience-facing text must not require it —
-  `ai-setup-network-demo.md` is the audience path.
+- Fixed Tier-1 install locations: sandbox `FACADE_HOME` or real
+  `~/.facade/`? (Sandbox keeps their machine clean; real home makes a
+  later tier-2 install reusable.) StageC currently assumes `~/bin` +
+  `~/.facade` on the far side.
+- `tools/deploy.sh` stays **internal** (optional footnote only) —
+  audience-facing text must not require ssh.
 
 ## Files
 

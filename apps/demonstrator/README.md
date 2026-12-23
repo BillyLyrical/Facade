@@ -28,7 +28,7 @@ Needs `DISPLAY` set and the repo built (see [`../../INSTALL`](../../INSTALL);
 |-------|-------|---------------|
 | **A — squiz** | A1–A9 | No daemon: blueprint as text, veneer face, live CSS hot-reload (skin flick), handoff into sandbox `facaded` |
 | **B — facaded** | B1–B6 | Real session: hands-on [`countdown`](../countdown/) (1↔2 window toggle), live face swap in [`visage`](../visage/) (veneer / flint / dandy), live i18n flip (en → fr → ru → Disney Villain `Onward!`), network door |
-| **C — network** | C1–C3 | Two brokers on one box over real QUIC + PSK: app on broker A, [`brochure`](../brochure/) window via broker B (human-started), two-host deploy (`tools/deploy.sh`), close |
+| **C — network** | C1–C3 | Two brokers on one box over real QUIC + PSK (human-started), then **you choose** how to test for real: Tier 1 copy payload (user copies — guide never does), Tier 2 clone, Tier 3 agent — full recipes in [`StageC.md`](../../facade/doc/StageC.md) |
 
 ## Files & sandbox
 
