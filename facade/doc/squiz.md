@@ -11,10 +11,15 @@ No config file, no DB, no daemon. One face, one blueprint, one logic binary
 that must not depend on `facaded`.
 
 ```
-squiz -f faces/veneer/veneer \
-      -b apps/hello/hello.face \
-      -l apps/hello/hello
+squiz -f /abs/path/faces/veneer/veneer \
+      -b /abs/path/apps/hello/hello.face \
+      -l /abs/path/apps/hello/hello
 ```
+
+> **Paths must be absolute.** The face and logic are launched with
+> `posix_spawn`, which does no PATH lookup and does not resolve against the
+> caller's cwd — a relative `-f`/`-b`/`-l` fails to spawn. Use `$PWD/…`,
+> `$(realpath …)`, or an anchored `$REPO/…` variable.
 
 ---
 
@@ -23,8 +28,8 @@ squiz -f faces/veneer/veneer \
 | Flag | Meaning |
 |------|---------|
 | `-f <path>` | face binary (spawned; **absolute path** — posix_spawn) |
-| `-b <path>` | blueprint squiz parses and sends to the face (absolute) |
-| `-l <path>` | logic binary. Without it, squiz runs a **preview** app in-process and exits after a short timeout |
+| `-b <path>` | blueprint squiz parses and sends to the face (**absolute path**) |
+| `-l <path>` | logic binary (**absolute path**). Without it, squiz runs a **preview** app in-process and exits after a short timeout |
 | `-- …` | argv for the logic binary (`--` separates it from squiz flags) |
 | `-s <path>` | stylesheet. `.face-kv` or `.css` (dialect from the extension); mtime hot-reload via SIGHUP watch |
 | `-i <lang>` | i18n language, loaded from `~/.facade/i18n/<lang>.i18n` |
@@ -125,8 +130,8 @@ OpenSSH can forward a Unix socket to a Unix socket (OpenSSH 6.7+):
 
 ```sh
 # host B (has the display): run squiz, pin the socket names
-squiz -f faces/veneer/veneer \
-      -b apps/hello/hello.face \
+squiz -f /abs/path/faces/veneer/veneer \
+      -b /abs/path/apps/hello/hello.face \
       -d /tmp/squiz-demo.sock \
       -l /bin/sleep -- 3600 &
 
