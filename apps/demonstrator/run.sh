@@ -50,6 +50,7 @@ need faces/veneer
 need faces/flint
 need apps/countdown
 need apps/visage
+need apps/brochure
 [ "$FACE_TYPE" = flint ] && need faces/flint
 need bindings/python
 

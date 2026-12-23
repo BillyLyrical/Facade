@@ -41,6 +41,14 @@ COUNTDOWN_BP = env(
     "DEMO_COUNTDOWN_BP", os.path.join(REPO, "apps", "countdown", "countdown.face")
 )
 VISAGE = env("DEMO_VISAGE", os.path.join(REPO, "apps", "visage", "visage"))
+BROCHURE = env("DEMO_BROCHURE", os.path.join(REPO, "apps", "brochure", "brochure"))
+BROCHURE_BP = env(
+    "DEMO_BROCHURE_BP", os.path.join(REPO, "apps", "brochure", "brochure.face")
+)
+BROCHURE_DOCS = os.path.join(REPO, "facade", "doc")
+VISION_MD = os.path.join(BROCHURE_DOCS, "vision.md")
+# Not under facade/doc — brochure takes it as --landing (key "landing").
+AI_SETUP_MD = os.path.join(REPO, "apps", "demonstrator", "ai-setup-network-demo.md")
 TOUR_FACE = os.path.join(os.path.dirname(__file__), "demonstrator.face")
 # Corpus packs at {REPO}/i18n/. Stage B stages one into
 # {FACADE_HOME}/apps/demonstrator/i18n/ and imports it into the broker DB.
@@ -352,6 +360,139 @@ class Visage:
             self.p.wait(timeout=3)
 
 
+class Brochure:
+    """Companion reader — one squiz instance per landing doc.
+
+    Stage A page 2 opens vision.md; the network beat opens a *second*
+    instance on ai-setup-network-demo.md (guide starts processes only —
+    never drives brochure UI; human picks docs — design rule #1).
+    start_new_session + per-tag pidfile so instances survive the A9
+    rebirth (new guide process, same FACADE_HOME).
+    """
+
+    def __init__(self):
+        # tag → {"p": Popen|None, "pid_path": str, "log_path": str}
+        self.instances = {}
+
+    def _paths(self, tag):
+        return (
+            os.path.join(FACADE_HOME, f"brochure-{tag}.pid"),
+            os.path.join(FACADE_HOME, "log", f"squiz-brochure-{tag}.log"),
+        )
+
+    def ensure(self, tag="vision", landing=VISION_MD):
+        inst = self.instances.get(tag)
+        if inst and inst["p"] is not None and inst["p"].poll() is None:
+            return
+        pid_path, log_path = self._paths(tag)
+        if self._pid_alive(pid_path):
+            term(f"  brochure[{tag}] already up (pidfile)")
+            self.instances.setdefault(tag, {
+                "p": None, "pid_path": pid_path, "log_path": log_path,
+            })
+            return
+        if not (os.path.isfile(BROCHURE) and os.access(BROCHURE, os.X_OK)):
+            term(f"  ERROR: missing binary: {BROCHURE} (make -C apps/brochure)")
+            return
+        if not os.path.isfile(landing):
+            term(f"  ERROR: missing landing doc: {landing}")
+            return
+        os.makedirs(os.path.dirname(log_path), exist_ok=True)
+        argv = [
+            SQUIZ, "-f", FACE_BIN,
+            "-b", BROCHURE_BP,
+            "-l", BROCHURE,
+            "--",
+            "--docs", BROCHURE_DOCS,
+            "--landing", landing,
+        ]
+        term(f"$ {' '.join(argv)}")
+        log = open(log_path, "ab")
+        p = subprocess.Popen(
+            argv, stdout=log, stderr=subprocess.STDOUT,
+            env={**os.environ, "FACADE_HOME": FACADE_HOME},
+            start_new_session=True,
+        )
+        self.instances[tag] = {
+            "p": p, "pid_path": pid_path, "log_path": log_path,
+        }
+        try:
+            with open(pid_path, "w") as f:
+                f.write(str(p.pid))
+        except OSError as e:
+            term(f"  WARN: brochure[{tag}] pidfile: {e}")
+        term(f"  brochure[{tag}] is up — {os.path.basename(landing)} "
+             "(stays for the tour)")
+
+    @staticmethod
+    def _pid_alive(pid_path):
+        try:
+            with open(pid_path) as f:
+                pid = int(f.read().strip())
+        except (OSError, ValueError):
+            return False
+        try:
+            os.kill(pid, 0)
+            return True
+        except (ProcessLookupError, PermissionError):
+            return False
+
+    def stop(self):
+        # Union of live handles and leftover pidfiles (A9 handoff).
+        tags = set(self.instances)
+        try:
+            for name in os.listdir(FACADE_HOME):
+                if name.startswith("brochure-") and name.endswith(".pid"):
+                    tags.add(name[len("brochure-"):-len(".pid")])
+        except OSError:
+            pass
+        for tag in sorted(tags):
+            self._stop_one(tag)
+
+    def _stop_one(self, tag):
+        inst = self.instances.get(tag, {})
+        pid_path = inst.get("pid_path") or self._paths(tag)[0]
+        pid = None
+        p = inst.get("p")
+        if p is not None and p.poll() is None:
+            pid = p.pid
+        else:
+            try:
+                with open(pid_path) as f:
+                    pid = int(f.read().strip())
+            except (OSError, ValueError):
+                pid = None
+        if pid is None:
+            return
+        try:
+            os.killpg(pid, signal.SIGTERM)
+        except (ProcessLookupError, PermissionError):
+            try:
+                os.kill(pid, signal.SIGTERM)
+            except (ProcessLookupError, PermissionError):
+                pass
+        if p is not None:
+            try:
+                p.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                try:
+                    os.killpg(pid, signal.SIGKILL)
+                except (ProcessLookupError, PermissionError):
+                    try:
+                        os.kill(pid, signal.SIGKILL)
+                    except (ProcessLookupError, PermissionError):
+                        pass
+                try:
+                    p.wait(timeout=3)
+                except subprocess.TimeoutExpired:
+                    pass
+        try:
+            os.remove(pid_path)
+        except OSError:
+            pass
+        term(f"  brochure[{tag}] stopped")
+
+
 # ── facaded sandbox (A9) ─────────────────────────────────────────
 
 def detect_lan_ip():
@@ -611,6 +752,7 @@ class Ctx:
         self.skins = SkinFlicker(LIVE_CSS)
         self.countdown = Countdown()
         self.visage = Visage()
+        self.brochure = Brochure()
         self.we_have = ""
         self.lang_step = 0
         self.cool_shown = False
@@ -644,6 +786,8 @@ def beat_who(ctx, tour):
 
 def beat_squiz(ctx, tour):
     term(f"$ squiz -f veneer -b demonstrator.face -l demonstrator.py")
+    # Page 2: second squiz window — companion reader, not the narrator.
+    ctx.brochure.ensure(tag="vision", landing=VISION_MD)
 
 
 def beat_veneer(ctx, tour):
@@ -755,6 +899,9 @@ def beat_b_visage(ctx, tour):
 
 def beat_b_network(ctx, tour):
     term("QUIC + PSK.")
+    # Stage 2 ends: second brochure lands on the network setup guide.
+    # Separate squiz instance — do not poke the vision window's UI.
+    ctx.brochure.ensure(tag="ai-setup", landing=AI_SETUP_MD)
 
 
 def beat_c_network(ctx, tour):
@@ -797,6 +944,7 @@ def beat_c_real(ctx, tour):
     term("  #   facade/doc/StageC.md → \"Tier 1: copy payload\"")
     term("  # Tier 2: YOU clone + build on the second host → StageC.md")
     term("  # Tier 3: point YOUR agent at apps/demonstrator/ai-setup-network-demo.md")
+    term("  #   (also open now in the second brochure window)")
     term("  # Optional internal helper (not required): tools/deploy.sh user@host")
     term("  # Proof: facade-ctl sessions on A vs B")
     term("")
@@ -824,7 +972,8 @@ BEATS_A = [
     ("squiz",
      'This demo runs on "squiz", a simple test harness.\n'
      "One App, One Blueprint. One face.\n"
-     "No daemon. No database. Nothing installed.\n",
+     "No daemon. No database. Nothing installed.\n"
+     "Brochure is reading our vision.",
      beat_squiz),
     ("veneer / Face",
      'This app is rendered in "Veneer" a GTK Face.\n'
@@ -835,7 +984,7 @@ BEATS_A = [
      "Facade does not style like HTML, the structure is declared, not "
      "decorated.\n"
      "But some Faces accept CSS styles. Veneer does.\n"
-     "The next page will hot-reload aome stylesheets, Watch.",
+     "The next page will hot-reload some stylesheets, Watch.",
      beat_css),
     ("Skin flick",
      "Cool, huh?\n"
@@ -843,14 +992,13 @@ BEATS_A = [
      beat_skin_flick),
     ("Skin holds",
      "That was CSS.\n"
-     "Same tree, new skin. Nothing was rebuilt and nothing was repainted "
-     "by the app.\n"
-     "The file changed, so the world changed.",
+     "Same App, same Blueprint new Skin\n."
+     "Nothing was rebuilt or repainted by the App",
      beat_skin_hold),
     ("One CSS, whole desktop",
-     "Imagine all your Apps used Facade and you used one Face (Veneer)\n,"
+     "Imagine all your Apps used Facade and Veneer,\n"
      "then one CSS file could (re)style your entire desktop.\n"
-     "and you could randomly evolve that style every minute, forever!",
+     "(and you could randomly evolve that style every minute, forever!)",
      beat_one_css),
     ("facaded",
      "That was squiz, a simple harness, not the Full Facade.\n"
@@ -887,49 +1035,38 @@ BEATS_B = [
      beat_i18n),
     ("i18n files are text",
      "Currently Countdown is using i18n/en.i18n\n"
-     "Import loads them into the broker DB; every lookup is a query. "
-     "That is what it means for the UI to be data: every language is a "
-     "file you can hold in your hand.",
+     "Import loads them into the broker DB; every lookup is a query.\n"
+     "The UI is data: every language is a file you can edit.",
      beat_i18n_files),
     ("Visage / Faces",
      "This is Visage — a Face explorer.\n"
      "Pick a running App, pick a Face, hot-swap the renderer.\n"
-     "A Face is a renderer — it reads the blueprint and draws it. "
      "Veneer is GTK. Flint is FLTK.\n"
-     "Swap Countdown's Face and the count keeps running.",
+     "Swap Countdown's Face as the count keeps running.",
      beat_b_visage),
     ("networked Facade",
      "Everything so far has been local to one user on one machine.\n"
      "But Facade moves structure, not pixels. The wire carries the "
-     "blueprint and its events, a window can be drawn anywhere\n"
-     "Next: two brokers, one app, and a real wire between them.",
+     "blueprint and its events, a window can be drawn anywhere\n",
      beat_b_network),
     ("Network, simulated",
      "Two brokers, one box. Real QUIC + PSK.\n"
-     "App on A. Window via B — B spawns its own Face and draws the "
-     "blueprint A sent over the wire. Not a tunnel for pixels.\n"
-     "Run the commands below yourself, or click Next to skip. Both "
-     "brokers are on this machine; that is honest, and the topology "
-     "is still real.",
+     "Window on A, App on B. \n"
+     "Blueprints sent over the wire. Not a tunnel for pixels.\n"
+     "Run the commands below yourself, or click Next to skip.",
      beat_c_network),
     ("You choose how to test it",
-     "You already did the hard part on this machine.\n"
-     "We are so confident that network Facade works that we will let "
-     "you decide how to test it.\n"
+     "You decide how to test network Facade\n"
      "Tier 1 (start here): copy the payload yourself to a new account "
-     "on this machine, or to another machine with the same architecture "
-     "and OS. Tier 2: clone and build. Tier 3: point your AI agent at "
-     "`ai-setup-network-demo.md`.\n"
-     "The guide never copies for you. Honest limits — no mesh, no NAT "
-     "traversal; PSK + deny-by-default is demo scaffold, and we say so. "
-     "Full recipe: `StageC.md`.",
+     "on this machine, or to another machine with the same architecture and OS.\n"
+     "Tier 2: clone and build. Tier 3: point your AI agent at "
+     "`ai-setup-network-demo.md`.\n",
      beat_c_real),
     ("Close",
      "X11 ships pixels. Facade ships structure.\n"
      "That is the whole story. One file is the UI. A Face draws it. "
      "A session keeps it alive. The wire carries it anywhere.\n"
-     "Your turn — the tour is yours now. The terminal prints one "
-     "command: open the vision in the brochure and browse.",
+     "Facade is bigger than me, I need a community to decide the protocol",
      beat_c_close),
 ]
 
@@ -1186,15 +1323,15 @@ class Tour:
         safe_var(self, "we_have", "")
         if STAGE == "B":
             self.say("Welcome to Stage 2 : Facade on facaded",
-                     "Same tour, new substrate. The window you just left "
-                     "was squiz — a one-shot. This one lives in a session.\n"
+                     "Same App, new substrate.\n"
+                     "The window you just left ran on squiz.\n"
+                     "This one lives in a session run by facaded.\n"
                      "Click Next to continue the tour.")
         else:
             self.say("Welcome to the Facade Demonstrator",
                      "Hi, welcome to the Facade demo.\n"
-                     "This tour is one argument, built a step at a time — "
-                     "and it starts with a fact: the UI is a file. "
-                     "Everything else follows from that.\n"
+                     "This tour is my sales pitch, built a page at a time\n"
+                     "Watch your terminal for commentary\n"
                      "Click Next to start the tour.")
         term(f"Facade tour stage {STAGE} — bound to {self.uri}")
         term(f"  [open] ready in {time.time() - t0:.2f}s "
@@ -1271,6 +1408,10 @@ class Tour:
             self.ctx.skins.stop()
             self.ctx.countdown.stop()
             self.ctx.visage.stop()
+            # A9 handoff (exit_after): leave brochure up for stage B.
+            # Any other exit (mid-A quit, end of tour) stops via pidfile.
+            if not self.ctx.exit_after:
+                self.ctx.brochure.stop()
             self.bind.disconnect()
         return 0
 
