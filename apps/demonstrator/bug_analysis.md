@@ -1,6 +1,12 @@
 # Bug 5 — face-switch loses current bound-var values
 
-Status: **H1 confirmed + fix landed** (harness). Temporary debug tags still in tree — strip after tour verify.
+Status: **fix landed + harness-verified. Debug tags stripped (all 9
+files + `var_debug.h` deleted, plus the temporary `bind_log_ctor` in
+bind.c). One thing still open: the human-tour verify of the exact
+repro (visage → switch face away → switch back to veneer → is the
+narration there?) has not been explicitly exercised.** The walk runs
+visage but the switch-back is human-driven and nobody has called it
+either way this session.
 
 Symptom (handoff §5):
 
@@ -153,7 +159,10 @@ two seats / swap-back can collide or connect to a stale path.
 
 ---
 
-## 4. Debug-log plan (temporary; strip after the fix)
+## 4. Debug-log plan (temporary; strip after the fix) — STRIPPED 2026-12-23
+
+**Historical.** All tags below were removed once the H1 fix landed;
+`var_debug.h` is deleted. Kept for the record only — do not re-add.
 
 Goal: one tour run (veneer → visage → veneer) produces a single timeline
 that confirms or kills H1–H4. Every log line is pid-tagged and names the
@@ -307,3 +316,7 @@ Alternative rejected for now:
 | 2026-12-23 | Harness verify: stash + flush delivers `CURRENT_VALUE` at `widgets_ready` on both HOT_RELOAD and FACE_SWAP. lifecycle 20/20. face_vars H1 paths green (initial / release / swap-back) once `/home/clam/dev/tmp` exists for veneer logs; Phase 3 2-window bind-map check still flaky (s2 missing `count`) — pre-existing multi-window gap, not H1. |
 | 2026-12-23 | HOT_RELOAD note: `surface_alloc` fails when the pair is still live → tree is **not** re-parsed. Attach-live after `SURFACE_GONE` (switch back) is the real H1 window — `on_done` → `g_idle_add` rebuild vs immediate `OK_SURFACE`+replay. |
 | 2026-12-23 | **H3 fix:** visage `push_options()` on `on_surface_ready` — reattached face resees `face_options`/`app_options` even when the joined string is unchanged. STATE_* change-gate kept (poll is 2.5s). Separate from H1. |
+| 2026-12-23 | **H3 class fix:** apps re-publish their whole var snapshot on `on_surface_ready` (`9a296ee`) — demonstrator `repaint()` walks `_last_vars`, brochure/fonzie/groucho/hello/facade-acme same shape. This is the app-side half; H1 stash is the face-side half. |
+| 2026-12-23 | Post-`10e40e9` note: same-face HOT_RELOAD now sends `SURFACE_GONE` before the re-emit so `surface_alloc` re-parses (that was the "old tree sticks" case in the 10:02 log note above). Geometry save/restore added in veneer. This is the *language-flip* reload path, not the face-swap path — see handoff issue 7 and `facade/doc/i18n.md`. |
+| 2026-12-23 | Human tour run: i18n flips moved onto **Countdown** (not the narrator) and worked — different languages showed on Countdown's buttons, including the Blueprint-`Translate[]` fallback words. Switch-face-back path was not explicitly exercised, so the tour verify above is still outstanding. Not reported broken either. |
+| 2026-12-23 | **Debug tags stripped** (§4 plan executed): every `vd()` call and `var_debug.h` include removed from the 9 files, `facade/src/var_debug.h` deleted, temporary `bind_log_ctor` in bind.c removed. Components rebuild warning-clean. §4 below is historical — do not re-add. Human-tour switch-back verify still open. |

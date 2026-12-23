@@ -42,9 +42,9 @@ COUNTDOWN_BP = env(
 )
 VISAGE = env("DEMO_VISAGE", os.path.join(REPO, "apps", "visage", "visage"))
 TOUR_FACE = os.path.join(os.path.dirname(__file__), "demonstrator.face")
-I18N_DIR = os.path.join(os.path.dirname(__file__), "i18n")
-# Packs are copies of the corpus packs in {REPO}/i18n/ — keep them in sync.
-HOME_I18N = os.path.join(env("HOME", "/tmp"), ".facade", "i18n")
+# Corpus packs at {REPO}/i18n/. Stage B stages one into
+# {FACADE_HOME}/apps/demonstrator/i18n/ and imports it into the broker DB.
+I18N_DIR = os.path.join(REPO, "i18n")
 LIVE_CSS = os.path.join(FACADE_HOME, "live.css")
 STAGE = env("DEMO_STAGE", "A")
 
@@ -213,58 +213,54 @@ class SkinFlicker:
 # ── i18n packs ───────────────────────────────────────────────────
 
 LANGS = [
-    ("en", "English", "Next"),
-    ("fr", "French", "Suivant"),
-    ("ru", "Russian", "Далее"),
-    ("en-DisneyVillain", "Disney Villain", "Onward!"),
+    ("en", "English", "Start"),
+    ("fr", "French", "Début"),
+    ("ru", "Russian", "Начало"),
+    ("en-DisneyVillain", "Disney Villain", "My reign!"),
 ]
 
 
-def install_packs():
-    """Place demo packs in ~/.facade/i18n/ (A8b: they are easy to edit)."""
-    os.makedirs(HOME_I18N, exist_ok=True)
-    for code, _name, _btn in LANGS:
-        src = os.path.join(I18N_DIR, f"{code}.i18n")
-        dst = os.path.join(HOME_I18N, f"{code}.i18n")
-        if os.path.isfile(src):
-            shutil.copyfile(src, dst)
-    # Live pack squiz loads via -i tour
-    shutil.copyfile(os.path.join(I18N_DIR, "en.i18n"),
-                    os.path.join(HOME_I18N, "tour.i18n"))
-
-
 def apply_lang(tour, code):
-    """Flip language.
+    """Flip language — Stage B only, and only on Countdown.
 
-    Stage B (facaded): broker DB — import pack + CMD_SET_LANGUAGE
-    (broker re-emits the surface). Stage A has no store; we no longer
-    demo i18n under squiz (script.md).
+    The narrator never flips: CMD_SET_LANGUAGE re-emits via REPLACE and
+    the window rebuilds (see facade/doc/i18n.md). That rebuild is worth
+    watching on an app window and fatal on the tour window — it eats the
+    narration. Countdown is the demo target; its words come from two
+    writers (packs for @start/@reset, its own Translate[] for the rest)
+    and one resolver.
+
+    Stage the corpus pack under blueprint_dir, import into the broker
+    DB, then CMD_SET_LANGUAGE. There is no i18n under squiz.
     """
     src = os.path.join(I18N_DIR, f"{code}.i18n")
     if not os.path.isfile(src):
         term(f"  ERROR: missing pack {src}")
         return
-    shutil.copyfile(src, os.path.join(HOME_I18N, f"{code}.i18n"))
     if STAGE != "B":
         term("  (i18n is a facaded/broker-DB beat — skipped in stage A)")
         return
     # Facaded lookup is broker DB. Packs live under blueprint_dir:
-    #   {FACADE_HOME}/apps/demonstrator/i18n/{lang}.i18n
-    app_i18n = os.path.join(FACADE_HOME, "apps", "demonstrator", "i18n")
+    #   {FACADE_HOME}/apps/countdown/i18n/{lang}.i18n
+    app_i18n = os.path.join(FACADE_HOME, "apps", "countdown", "i18n")
     os.makedirs(app_i18n, exist_ok=True)
     shutil.copyfile(src, os.path.join(app_i18n, f"{code}.i18n"))
     try:
-        tour.bind.cmd_import_i18n("demonstrator")
+        tour.bind.cmd_import_i18n("countdown")
         # pref key is app name (bp_pref_get: name → hashed identity → face)
-        tour.bind.cmd_set_language("demonstrator", code)
-        term(f"  CMD_IMPORT_I18N + CMD_SET_LANGUAGE(demonstrator, {code!r})"
+        tour.bind.cmd_set_language("countdown", code)
+        term(f"  CMD_IMPORT_I18N + CMD_SET_LANGUAGE(countdown, {code!r})"
              "  [broker re-emits]")
     except Exception as e:
         term(f"  WARN: i18n flip failed: {e}")
         return
+    # Arm the pacing gate: Next is ignored (and the walk holds) until
+    # both acks land + the face settle window passes (issue 10).
+    tour.flip_begin()
     # CMD_SET_LANGUAGE re-emits (REPLACE). Do not wait/poll here
     # (callback) — the main loop repaints once the replacement
-    # surface is up.
+    # surface is up. This is Countdown's window, not ours, so the
+    # narrator text stays put.
     tour._pending_repaint = True
 
 
@@ -400,12 +396,16 @@ def write_facaded_sandbox():
     shutil.copyfile(COUNTDOWN_BP,
                     os.path.join(p["work"], "apps", "countdown",
                                  os.path.basename(COUNTDOWN_BP)))
+    # Toggle reloads from blueprint_dir, so both faces must be there.
+    shutil.copyfile(os.path.join(os.path.dirname(COUNTDOWN_BP), "countdown2.face"),
+                    os.path.join(p["work"], "apps", "countdown", "countdown2.face"))
     # visage reads $FACADE_HOME/apps/visage/visage.face before REGISTER.
     # The sandbox FACADE_HOME is wiped per run — seed it or visage dies.
     os.makedirs(os.path.join(p["work"], "apps", "visage"), exist_ok=True)
     shutil.copyfile(os.path.join(REPO, "apps", "visage", "visage.face"),
                     os.path.join(p["work"], "apps", "visage", "visage.face"))
-    app_i18n = os.path.join(p["work"], "apps", "demonstrator", "i18n")
+    # Packs stage for countdown — that is who we flip (see apply_lang).
+    app_i18n = os.path.join(p["work"], "apps", "countdown", "i18n")
     os.makedirs(app_i18n, exist_ok=True)
     for code, _n, _b in LANGS:
         srcp = os.path.join(I18N_DIR, f"{code}.i18n")
@@ -670,21 +670,21 @@ def beat_one_css(ctx, tour):
 
 
 def beat_i18n(ctx, tour):
-    install_packs()
     ctx.lang_step = 0
     ctx.cool_shown = False
     ctx.say_we_have(tour)
     code, name, btn = LANGS[0]
-    term(f"i18n pack  {os.path.join(HOME_I18N, code)}.i18n")
-    term(f'  @next("{btn}")')
-    term("each Next click: import pack → set language (broker re-emits)")
+    term(f"i18n pack  {os.path.join(I18N_DIR, code)}.i18n")
+    term(f'  @start("{btn}")  ← from the pack')
+    term('  @toggle_view("Toggle View")  ← from countdown.face')
+    term("each Next click: stage pack → import → set language (countdown)")
     term("words are data — no recompile, no new binary")
     tour.i18n_active = True
 
 
 def beat_i18n_files(ctx, tour):
     safe_var(tour, "we_have", "")
-    pack = os.path.join(HOME_I18N, "en-DisneyVillain.i18n")
+    pack = os.path.join(I18N_DIR, "en-DisneyVillain.i18n")
     term(f"{pack}")
     if os.path.isfile(pack):
         with open(pack) as f:
@@ -734,6 +734,10 @@ def do_rebirth(ctx, tour):
 def beat_b_facaded(ctx, tour):
     term(f"  bind  {os.environ.get('FACADE_BROKER_URI', '?')}")
     term("  REGISTER demonstrator → session 1")
+
+
+def beat_b_countdown_intro(ctx, tour):
+    pass
 
 
 def beat_b_countdown(ctx, tour):
@@ -851,16 +855,14 @@ BEATS_A = [
      "restyle your entire desktop.\n"
      "Every window. Every app. One file.\n"
      "A process could evolve that file every minute, forever, and your "
-     "desktop would keep changing around you.\n"
-     "Just saying.",
+     "desktop would keep changing around you.",
      beat_one_css),
     ("facaded",
      "That was squiz — a harness, not the OS.\n"
      "Now the real thing. facaded is the daemon: a session, not a "
-     "one-shot. Apps register. Faces attach. Windows outlive the call "
-     "that made them.\n"
-     "Read this first. When you click Next, this window closes and a new "
-     "one opens — same app, same blueprint, now running in facaded.",
+     "one-shot. When you click Next...\n"
+     "this window closes and a new one opens: same app, same "
+     "blueprint, now running in facaded.",
      beat_to_facaded),
 ]
 
@@ -872,13 +874,34 @@ BEATS_B = [
      "That is what facaded buys you: a session, not a one-shot. Apps "
      "register. Faces attach. Windows outlive the call that made them.",
      beat_b_facaded),
-    ("countdown",
-     "Here is Countdown — a real little app, not a mock-up.\n"
-     "Start it and the count runs in the process, not in the window. "
-     "Stop. Reset. Toggle.\n"
-     "Toggle is the point: one app, two windows, one count. State lives "
-     "in the app; the windows are just views of it.",
+    ("meet Countdown",
+     "Meet Countdown. A real app, not a mock-up.\n"
+     "The count lives in the process, not in the window.",
+     beat_b_countdown_intro),
+    ("two blueprints",
+     "[Toggle] switches between 2 different blueprints!\n"
+     "One count. Two looks. The state is in the app.",
+     beat_b_countdown_intro),
+    ("your turn",
+     "Start. Stop. Reset. Toggle View.\n"
+     "Don't close Countdown, yet we can also change it's Face!",
      beat_b_countdown),
+    ("i18n",
+     "The UI is a file. So is every language.\n"
+     "Look at Countdown. Its buttons are just words — in a pack, and in "
+     "its blueprint.\n"
+     "Click Next to walk the languages. Watch the window redraw: that is "
+     "the file changing.\n"
+     "The count keeps running. The line below grows as we go.",
+     beat_i18n),
+    ("i18n files are text",
+     "The packs live in `i18n/` as plain text.\n"
+     "Read one. Edit one. Send us one. A translation is a file drop, "
+     "not a feature request.\n"
+     "Import loads them into the broker DB; every lookup is a query. "
+     "That is what it means for the UI to be data: every language is a "
+     "file you can hold in your hand.",
+     beat_i18n_files),
     ("visage / Faces",
      "Same app. Three Faces.\n"
      "A Face is a renderer — it reads the blueprint and draws it. "
@@ -886,20 +909,6 @@ BEATS_B = [
      "Run Countdown in a different Face and the count keeps running. "
      "The app never knew which Face you attached, and it never will.",
      beat_b_visage),
-    ("i18n",
-     "The UI is a file. So is every language.\n"
-     'Watch the Next button: it says "Next" now. By the end of this '
-     'screen it will say "Onward!". Same window, same app — the '
-     "words are just data.\n"
-     "Click Next to walk the languages. The line below grows as we go.",
-     beat_i18n),
-    ("i18n files are text",
-     "The packs live in `~/.facade/i18n/` as plain text.\n"
-     "Read one. Edit one. Send us one. A translation is a file drop, "
-     "not a feature request.\n"
-     "That is what it means for the UI to be data: every language is a "
-     "file you can hold in your hand.",
-     beat_i18n_files),
     ("networked Facade",
      "Everything so far has been one machine.\n"
      "But Facade moves structure, not pixels. The wire carries the "
@@ -933,12 +942,32 @@ BEATS_B = [
 
 BEATS = BEATS_A if STAGE == "A" else BEATS_B
 
+# One contiguous Page range across both stages: stage A shows pages
+# 1..len(BEATS_A), stage B continues (never restarts) through the
+# full tour. "Page" not "Scene" — a report like "Page 13" is unique
+# across stages (user: easier error reporting).
+PAGE_OFFSET = 0 if STAGE == "A" else len(BEATS_A)
+PAGE_TOTAL = len(BEATS_A) + len(BEATS_B)
+
 # Walk auto-advance hold (seconds) after entering a beat. Skin flick needs
 # several 2s skin intervals so the cycle is actually visible in the capture.
 WALK_HOLD_DEFAULT_S = 0.6
 WALK_HOLD_S = {
     "Skin flick": 10.0,
+    # Language steps are gated on flip settle first (flip_in_flight);
+    # this is the viewing time on the settled window before moving on.
+    "i18n": 3.0,
 }
+
+# Language-flip pacing (handoff issue 10): apply_lang arms a gate that
+# stays closed until the broker acks both admin cmds (import +
+# set_language) and the face has had FLIP_SETTLE_S to rebuild. Acks
+# arrive as CMD_STATE_ACK on on_state — facade_bind_on_ack exists but
+# bind never fires it (dead API), so do not use on_ack here.
+CMD_STATE_ACK = 0x61
+FLIP_ACKS_EXPECTED = 2        # CMD_IMPORT_I18N + CMD_SET_LANGUAGE
+FLIP_TIMEOUT_S = float(env("DEMO_FLIP_TIMEOUT_S", "30"))
+FLIP_SETTLE_S = float(env("DEMO_FLIP_SETTLE_S", "0.75"))
 
 
 # ── narrator ─────────────────────────────────────────────────────
@@ -963,9 +992,15 @@ class Tour:
         self._last_vars = {}          # authoritative snapshot for repaint
         self._pending_repaint = False  # reload()/FACE_SWAP — main loop repaints
         self._pending_capture = None  # say() under DEMO_CAPTURE, deferred
+        self._flip_acks = 0           # language-flip gate: acks outstanding
+        self._flip_deadline = 0.0     # hard cap so a lost ack can't wedge us
+        self._flip_settle_at = 0.0    # face-rebuild grace after last ack
         self.bind.on_surface_ready(self.on_surface_ready)
+        self.bind.on_state(self.on_state)
         signal.signal(signal.SIGUSR1, lambda *a: setattr(self, "_want_cap", True))
-        self.walk = os.environ.get("DEMO_WALK") == "1"
+        # DEMO_WALK_ALL walks through A9 into Stage B; it also enables walk.
+        self.walk = (os.environ.get("DEMO_WALK") == "1"
+                     or os.environ.get("DEMO_WALK_ALL") == "1")
         self.walk_n = 0
 
     def say(self, scene_no, narration):
@@ -988,17 +1023,62 @@ class Tour:
         term(f"  surface {surface_id} ready reason={reason} — repaint")
         self._pending_repaint = True
 
+    # ── language-flip pacing gate (handoff issue 10) ──────────────
+    # apply_lang arms the gate; CMD_STATE_ACKs from import +
+    # set_language tick it down; the last ack opens a short settle
+    # window for the face to rebuild. flip_in_flight() is the single
+    # read: on_next ignores clicks while it is True, and the walk
+    # holds until it goes False. Self-clears on timeout so a lost
+    # ack can never deadlock the tour.
+
+    def flip_begin(self):
+        self._flip_acks = FLIP_ACKS_EXPECTED
+        self._flip_deadline = time.time() + FLIP_TIMEOUT_S
+        self._flip_settle_at = 0.0
+
+    def on_state(self, cmd, payload):
+        if cmd == CMD_STATE_ACK and self._flip_acks > 0:
+            self._flip_acks -= 1
+            if self._flip_acks == 0:
+                self._flip_settle_at = time.time() + FLIP_SETTLE_S
+
+    def flip_in_flight(self):
+        if self._flip_acks <= 0 and self._flip_settle_at <= 0.0:
+            return False
+        now = time.time()
+        if now >= self._flip_deadline:
+            term(f"  (flip gate: no acks after {FLIP_TIMEOUT_S:.0f}s — opening)")
+            self.flip_end()
+            return False
+        if self._flip_acks > 0:
+            return True
+        if now < self._flip_settle_at:
+            return True
+        self.flip_end()
+        return False
+
+    def flip_end(self):
+        self._flip_acks = 0
+        self._flip_deadline = 0.0
+        self._flip_settle_at = 0.0
+
     def run_scene(self, i):
         self.ctx.skins.stop()
         title, narration, detail = BEATS[i]
-        self.say(f"Scene {i + 1}/{len(BEATS)} · {title}", narration)
+        page = PAGE_OFFSET + i + 1
+        self.say(f"Page {page}/{PAGE_TOTAL} · {title}", narration)
         term("")
-        term(f"── Scene {i + 1}/{len(BEATS)} · {title} ──")
+        term(f"── Page {page}/{PAGE_TOTAL} · {title} ──")
         detail(self.ctx, self)
         term("")
 
     def on_next(self, surface_id, name, val):
         if self.busy:
+            return
+        if self.flip_in_flight():
+            # A language flip is still landing: importing + rebuilding
+            # Countdown. Advancing now would race the redraw (issue 10).
+            term("  (language flip still landing — Next ignored)")
             return
         self.busy = True
         try:
@@ -1015,12 +1095,14 @@ class Tour:
             if self.scene < len(BEATS):
                 self.run_scene(self.scene)
                 self.scene += 1
+                # Keep this beat's copy. A8 is still waiting for the
+                # confirming click (exit_pending) — never overwrite it
+                # with "The End"; that is only for walking off C3.
+                return
             if self.ctx.exit_after:
                 self.running = False
                 return
-            # Do NOT overwrite the beat copy with a "next scene" teaser —
-            # the window keeps this beat's text until the human clicks Next.
-            if self.scene >= len(BEATS):
+            if not self.ctx.exit_pending:
                 self.say("The End", "That is the whole story. Quit when ready.")
         except Exception as e:
             # One bad click must not take the whole tour down.
@@ -1041,8 +1123,8 @@ class Tour:
                 code, name, btn = LANGS[ctx.lang_step]
                 apply_lang(self, code)
                 ctx.say_we_have(self)
-                term(f"i18n pack  {os.path.join(HOME_I18N, code)}.i18n")
-                term(f'  @next("{btn}")')
+                term(f"i18n pack  {os.path.join(I18N_DIR, code)}.i18n")
+                term(f'  @start("{btn}")  ← from the pack')
                 return True
             ctx.cool_shown = True
             apply_lang(self, "en")
@@ -1102,12 +1184,11 @@ class Tour:
     def main(self):
         t0 = time.time()
         term(f"  [open] guide start stage={STAGE}")
-        install_packs()
         # Stage B needs admin for CMD_SET_LANGUAGE / IMPORT_I18N.
         if self.wait_open() != 0:
             return 1
         # Merged welcome (page 1). There is no welcome beat — the tour
-        # opens with this say(), scene 1 is the first real argument.
+        # opens with this say(), page 1 is the first real argument.
         safe_var(self, "we_have", "")
         if STAGE == "B":
             self.say("Welcome to Stage 2 : Facade on facaded",
@@ -1148,6 +1229,13 @@ class Tour:
                     if self.ctx.exit_after:
                         self.running = False
                         break
+                    # on_next may have armed a language flip (advance_lang
+                    # → apply_lang). Wait out acks + face settle BEFORE
+                    # the hold/capture, or the capture lands mid-rebuild
+                    # and the next step double-imports (issue 10).
+                    while self.flip_in_flight() and self.running:
+                        self.ctx.skins.tick()
+                        self.bind.poll(50)
                     label = (BEATS[min(self.scene - 1, len(BEATS) - 1)][0]
                              if self.scene else "start")
                     # Hold on the beat before capturing/advancing. Must keep

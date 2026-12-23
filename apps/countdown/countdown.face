@@ -30,4 +30,25 @@ Window[
         @reset("Reset")
         @toggle_view("Toggle View")
     ]
+    # Words the standard packs do not carry live here, not in i18n/.
+    # @start / @reset resolve from the packs (broker DB) — two writers,
+    # one resolver. Adding them to packs later just overrides this.
+    Translate[
+        language("fr")
+        @countdown_single("Minuteur - Simple")
+        @stop("Arrêt")
+        @toggle_view("Changer de vue")
+    ]
+    Translate[
+        language("ru")
+        @countdown_single("Отсчёт — один")
+        @stop("Стоп")
+        @toggle_view("Сменить вид")
+    ]
+    Translate[
+        language("en-DisneyVillain")
+        @countdown_single("The Final Countdown, Minions!")
+        @stop("CEASE!")
+        @toggle_view("Change the disguise!")
+    ]
 ]

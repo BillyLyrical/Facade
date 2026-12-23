@@ -8,6 +8,18 @@ Updated after the sizing/copy pass: window `height(480)`, all
 narration paragraph breaks collapsed to single line breaks, A2
 trimmed. TextArea sizing itself is deferred — see issue 1.
 
+Updated after the i18n-restructure pass (see "Where things stand"):
+i18n is Stage B / broker DB only, retargeted at Countdown and moved
+before visage, Blueprint `Translate[]` carries the words packs do not.
+Two new open issues from the human tour — 9 (slow flip) and 10 (walk
+races ahead). Nothing in this file is committed yet as of this note.
+
+Updated after the pacing/debug pass: issue 10 resolved (flip pacing
+gate), Bug 5 debug tags stripped (issue 5 open item 1 closed), scenes
+renamed **Pages** with one contiguous range across stages. Issue 9
+confirmed still open (750-row whole-directory import per flip) and is
+now the top item.
+
 ## Where things stand
 
 Done after the copy-rewrite walk (committed):
@@ -68,9 +80,68 @@ The arc to preserve on any further copy pass:
 *the UI is a file → poke it (squiz) → swap the renderer (Face) →
 restyle (CSS) → prove it (skin flick) → one CSS rules the desktop →
 real session (facaded: windows outlive the call) → real app
-(countdown: state lives in the process) → three Faces (visage) →
-languages are files (i18n) → structure crosses the wire (network) →
+(countdown: state lives in the process) → languages are files
+(i18n) → three Faces (visage) → structure crosses the wire (network) →
 **X11 ships pixels. Facade ships structure.***
+
+Done in the i18n-restructure pass (this session, uncommitted):
+
+- **i18n is Stage B only, broker DB only.** squiz i18n path deleted
+  (`run.sh` no longer passes `-i`; `HOME_I18N` / `install_packs()`
+  gone). Packs come from the corpus `{REPO}/i18n/` — the local
+  `apps/demonstrator/i18n/` copies are deleted.
+- **A8 "The End" bug fixed:** `on_next` was overwriting the beat it
+  had just shown with "The End" / "Quit when ready", including over A8
+  while `exit_pending` was armed. Now the beat is kept; "The End" only
+  fires when walking off C3. User then rewrote A8 copy by hand —
+  **do not revert it** (`demonstrator.py` + `script.md` are in sync).
+- **A7b:** "Just saying." removed (copy + script).
+- **DEMO_WALK_ALL fix:** `self.walk` now honours `DEMO_WALK_ALL=1`
+  as well as `DEMO_WALK=1` (README was already right; code was not).
+- **Countdown intro beats B1b/B1c/B1d** inserted before Countdown is
+  started: `meet Countdown` (narrate only), `two blueprints` (narrate
+  only, points at Toggle), `your turn` (this is where countdown
+  actually starts). Copy is the user's — "it's Face" is intentional.
+- **i18n moved before visage and retargeted at Countdown** (B2/B2b,
+  was B4/B5). The narrator never flips: `CMD_SET_LANGUAGE` re-emits
+  through REPLACE and the Face rebuilds the window, which eats the
+  narration. On Countdown the rebuild is visible and explainable and
+  the count survives (state is in the process). Copy narrates the
+  redraw instead of being damaged by it.
+- **Two writers, one resolver.** `countdown.face` / `countdown2.face`
+  gained `language("fr"|"ru"|"en-DisneyVillain")` `Translate[]` blocks
+  for the words the standard packs do not carry (`@toggle_view`,
+  `@stop`, the titles). `@start`/`@reset` still resolve from the packs
+  → broker DB. DB lookup wins over the Blueprint map, so adding those
+  keys to packs later just overrides the Blueprint fallback.
+- **`facade/doc/i18n.md`** gained a "Current behavior: a language
+  change rebuilds the window" section: why (translated strings are
+  structure, not values), what it costs, three shapes a fix might take,
+  and the demo implication. **This is the committee's call, not ours —
+  do not start fixing it in the demo repo.**
+
+Human tour outcome (this pass): different languages did show on
+Countdown's buttons, including the Blueprint-`Translate[]` fallback
+words. Two problems came with it — see issues 9 and 10.
+
+Done in the pacing/debug pass (this session, uncommitted):
+
+- **Bug 5 debug tags stripped:** all `vd()` calls and `var_debug.h`
+  includes removed from the 9 files (veneer, visage, replace.c,
+  face_swap.c, face_cmd.c, face_tree.c, bind_sm.c, bind.c — plus the
+  temporary `bind_log_ctor` log-capture constructor in bind.c) and
+  `facade/src/var_debug.h` deleted. All five touched components
+  rebuild warning-clean (the `_POSIX_C_SOURCE` redefines are
+  pre-existing). Human-tour verify of the switch-back repro is still
+  outstanding (issue 5).
+- **Issue 10 pacing gate** — see issue 10 for the full write-up.
+- **Scenes → Pages, one contiguous range:** the window/terminal
+  counter now reads `Page {n}/19`, not `Scene {n}/{stage}`. Stage A
+  shows pages 1–8, stage B continues 9–19 (never restarts), so a
+  report like "Page 13" is unique across the whole tour. Driven by
+  `PAGE_OFFSET` / `PAGE_TOTAL` in `demonstrator.py`; `script.md` A1
+  note synced. Internal `self.scene` / wire var `scene` names are
+  unchanged (only the label text).
 
 ## Issues from the walk (priority order)
 
@@ -145,36 +216,70 @@ flint` — then tweak flint's widget mapping. User said not now.
 Must be fixed (user: "def needs fixing"); the guide must not paper
 over it.**
 
-After CMD_SWITCH_FACE (visage) back to veneer the narration is empty
-on the current screen; it returns on the next one. Same root as the
-missing dandy dropdowns: a freshly attached face gets the *default*
-values, not the current bound-var values.
+Full analysis, repro and log: [`bug_analysis.md`](bug_analysis.md).
+Short version: a freshly attached face gets the *default* values, not
+the current bound-var values. Two fixes have landed and are
+harness-verified — face-side stash until widgets exist (H1) and
+app-side snapshot re-publish on `on_surface_ready` (H3 class), plus
+visage `push_options()` on ready (H3).
 
-Fix: replay bound vars on attach / face-switch (broker-side on
-FACE_READY, or a guide repaint on the attach event). Would also fix
-the visage ComboBox options — `visage main.c:186` only pushes options
-"when the list actually changes", so a reattached face never sees
-them and dandy draws an empty `<select>`.
+**Still open:** the human-tour verify of the exact repro has not been
+explicitly exercised. Walk runs visage, but switching away and back is
+human-driven. **Closed since:** the temporary `vd()` / `var_debug.h`
+debug tags are stripped (all 9 files, header deleted — the temporary
+`bind_log_ctor` in bind.c went with them).
 
-### 6. i18n buttons don't translate
+### 6. i18n buttons don't translate — closed (bug-fix pass), then retargeted
 
-Language flips never rewrite `[Next]` / `[Quit]`. The packs
-(`apps/demonstrator/i18n/{en,fr,ru,en-DisneyVillain}.i18n`) do have `next`/`quit`
-keys. Suspects:
+Language flips never rewrote `[Next]` / `[Quit]`. The packs do have
+`next`/`quit` keys. Suspects were Translate-block parsing and
+`i18n_translate_tree` resolve order.
 
-- Translate-block parsing — `facade/src/broker/i18n/plan.md:6`:
-  `@key("value")` syntax doesn't parse today. The face has a
-  `Translate[ @next("Next") @quit("Quit") ]` block.
-- `i18n_translate_tree` resolve order (`facade/src/broker/i18n/i18n.c`
-  ~:433).
+Closed in the i18n language-flip pass (`10e40e9`): name-first lookup
+(`bp_pref_get` / `i18n_lookup` try HELLO `app_name` before hashed
+identity), broker re-emit on `CMD_SET_LANGUAGE`, `store_pref_get`
+return convention (1=found) fixed in both callers. `test/i18n` 190/190
+including `test_lookup_app_name_scope`.
 
-### 7. Language flip recenters the window (it is reloading)
+Packs now come from the repo corpus `i18n/` — the local
+`apps/demonstrator/i18n/` copies are gone (staging is Stage B only:
+`{FACADE_HOME}/apps/countdown/i18n/` → `CMD_IMPORT_I18N`). There is
+no squiz i18n path.
 
-Every i18n flip does `bind.reload()` = close all surfaces + re-register
-→ window position resets to centre, plus a surface gap (sends in the
-gap → "connection failed"). Closely coupled with #6: apply translation
-with targeted updates (or broker-side at paint) and stop using a full
-reload for language changes.
+**Then retargeted (this session).** The flip is applied to
+**Countdown**, not the narrator, and lands at B2 (before visage).
+Verified in the broker DB after a run: `user_prefs` row
+`('countdown','language', …)`, 750 `i18n` rows under
+`app_identity='countdown'`. `stop` / `toggle_view` / `countdown_single`
+are absent from the packs and fall through to the Blueprint
+`Translate[]` blocks — that split is the "two writers, one resolver"
+demo point, and it worked on screen.
+
+### 7. Language flip recenters the window (it is reloading) — half closed
+
+Every i18n flip used to do `bind.reload()` = close all surfaces +
+re-register → window position resets to centre, plus a surface gap.
+
+**Closed half:** the demonstrator no longer calls `bind.reload()`.
+`CMD_SET_LANGUAGE` re-emits live surfaces; same-face HOT_RELOAD sends
+`SURFACE_GONE` so the face re-parses; veneer saves/restores window
+x/y/size across rebuild.
+
+**Not closed:** the flip is *still a full window rebuild* —
+`HIDE_SURFACE` → `SURFACE_GONE` → new tree → `rebuild_tree` destroys
+and recreates the GTK widgets. Geometry restore papers over the jump
+but the window still moves and var-driven text still blinks out until
+the cache replays. Root cause: translated strings are **structure**
+(`i18n_translate_tree` runs before emit; `@key` is gone by the time
+the Face sees the tree), so there is no var name to update in place.
+
+**Written up as a known annoyance in `facade/doc/i18n.md`** — "Current
+behavior: a language change rebuilds the window" — with three shapes a
+fix might take. **This is for the future devs/committee to resolve (or
+not). Do not start fixing it from the demo repo.**
+
+Demo consequence (acted on this session): never flip the narrator
+window. Flip an app window (Countdown) and narrate the redraw.
 
 ### 8. Tour never tells the human how to reach Stage C
 
@@ -201,6 +306,70 @@ Open questions:
   `facade-ctl sessions` on A vs B.
 - Whether C3's terminal block shrinks to the brochure command and the
   runbook carries the rest.
+
+### 9. i18n flip is very slow — open (confirmed, next up)
+
+Human report: "was very slow to load." Confirmed on the pacing-pass
+walk: **every flip logs `CMD_IMPORT_I18N: OK (imported 750 entries)`**.
+
+Cause is visible in `test/demonstrator/tmp/log/facaded.log`. Every
+`apply_lang` call copies **one** pack into
+`{FACADE_HOME}/apps/countdown/i18n/` and then calls
+`CMD_IMPORT_I18N("countdown")`, which imports the **whole directory**
+(`i18n_import_app_sources` → `i18n_import_dir` over
+`apps/countdown/i18n/`). Once all four LANGS packs are staged that is
+~750 rows per flip.
+
+On top of that each flip is a full REPLACE rebuild (issue 7), so the
+real cost is import + translate + emit + teardown + rebuild.
+
+Cheap directions, in order of how little they touch:
+
+- Stage the pack once at sandbox setup (already done) and import once
+  per language instead of once per click.
+- `CMD_IMPORT_I18N` for a *single file*, not the directory.
+- ~~Hold the walk / gate Next until the flip has finished~~ — done
+  (issue 10); pacing no longer compounds the cost.
+
+Not started.
+
+### 10. Demonstrator rushes ahead and gets out of sync — resolved (pacing gate)
+
+Human report: "Demonstrator rushed ahead and got out of sync."
+
+Two flavours, same root (nothing waits for a flip to finish):
+
+- **Walk mode** holds `WALK_HOLD_DEFAULT_S = 0.6s` per beat
+  (`WALK_HOLD_S["Skin flick"] = 10s`). A language flip takes far
+  longer than 0.6s (issue 9), so the walk is already clicking into
+  the next language while the previous window is still rebuilding.
+- **Human mode** is self-inflicted the same way: clicking Next during
+  a rebuild means the click lands on a window that is about to be
+  torn down.
+
+Resolution (applied, demo-side only): a flip pacing gate in
+`demonstrator.py`.
+
+- `apply_lang` arms `flip_begin()` after sending IMPORT +
+  SET_LANGUAGE. Acks arrive as **`CMD_STATE_ACK` on `on_state`** —
+  note `facade_bind_on_ack` is dead API (bind registers it, never
+  fires it) — and tick the gate down; the last ack opens a settle
+  window (`FLIP_SETTLE_S`, default 0.75s, `DEMO_FLIP_SETTLE_S`) for
+  the face rebuild.
+- `on_next` ignores clicks while the gate is closed ("language flip
+  still landing — Next ignored"); the walk waits the gate out before
+  hold/capture, so captures land on the settled window.
+- 30s timeout (`DEMO_FLIP_TIMEOUT_S`) — a lost ack can never wedge
+  the tour.
+- Walk hold for the `i18n` beat raised to 3s (`WALK_HOLD_S["i18n"]`)
+  — settled viewing time per language.
+
+Verified: gate unit checks (`_tmp/flip_gate_test.py`, fake clock —
+arm/ack/settle/timeout/re-arm) plus a full `DEMO_WALK_ALL=1` run:
+exactly one import per language (old symptom: packs imported several
+times over), i18n captures ≥11s apart, no ack timeouts, mid-flip
+clicks correctly eaten. Slowness that remains is issue 9 (750-row
+whole-directory import per flip), not pacing.
 
 ## Copy authoring — prose-shaped source (superseded, simplified)
 
@@ -229,7 +398,9 @@ tables keep the rendered form.
 - Lint every `.face` edit: `squiz -b <file> --lint`.
 - Kill by PID. Never `pkill -f 'facaded|demonstrator'` (self-matches
   and hangs). Never touch the system facaded `/home/clam/bin/facaded`
-  (pid 2102449 at time of writing).
+  (pid 2243289 at time of writing). Note there is a **second checkout**
+  at `~/dev/Facade/facade` with its own facaded — never kill across
+  trees.
 - `run.sh` wipes `test/demonstrator/tmp` and `test/demonstrator/log`;
   tour log at `test/demonstrator/tour.out`; `DISPLAY=localhost:11.0`.
 - Relaunch:
@@ -256,16 +427,26 @@ tables keep the rendered form.
 
 ## Next session, in order
 
-1. ~~StageC.md + Close-beat command (issue 8)~~ — done (see Where
-   things stand). Walk the tour once to eyeball C1–C3 and the new
-   Close terminal line.
-2. Then the product bugs: var replay on attach (5), i18n buttons (6) +
-   no-reload flips (7).
-3. Optional: heredoc copy authoring (see copy-authoring note) if the
+1. **Issue 9 (i18n import cost)** — the bulk of the remaining wait
+   (confirmed: 750 rows re-imported on every language click). Issue
+   10 pacing is done; single-file import / stage-once-import-once is
+   the fix.
+2. **Explicitly exercise the Bug 5 repro**: visage → switch face away
+   → switch back to veneer → is the narration there? Debug tags are
+   stripped; only this human verify remains. See
+   [`bug_analysis.md`](bug_analysis.md) status.
+3. Re-walk the tour once issue 9 lands. Watch B2's redraw story
+   lands as narration and not as damage, that B1b/B1c/B1d read
+   before Countdown appears, and that the counter now reads
+   `Page N/19` (contiguous across stages — glance-check on screen).
+4. Optional: heredoc copy authoring (see copy-authoring note) if the
    `\n` escapes start to hurt; TextArea sizing (1) when spec work is
    wanted.
-4. Flint TextArea (4) and the older queue when there is room.
+5. Flint TextArea (4) and the older queue when there is room.
 
-Watch on the next walk: A2's last line (trimmed this pass — should
-sit inside the box now), and whether `height(480)` with the fixed
-box feels too empty below the buttons.
+Not ours to start: the language-flip rebuild itself (issue 7) is
+written up in `facade/doc/i18n.md` for future devs/committee.
+
+Watch on the next walk: A2's last line (trimmed a pass back — should
+sit inside the box now), and whether `height(480)` with the fixed box
+feels too empty below the buttons.

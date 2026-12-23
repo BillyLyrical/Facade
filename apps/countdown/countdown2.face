@@ -54,4 +54,29 @@ App[
         @reset("Reset")
         @toggle_view("Toggle View")
     ]
+    # Words the standard packs do not carry live here, not in i18n/.
+    Translate[
+        language("fr")
+        @countdown_timer("Minuteur")
+        @countdown_log("Journal du minuteur")
+        @controls("Commandes")
+        @stop("Arrêt")
+        @toggle_view("Changer de vue")
+    ]
+    Translate[
+        language("ru")
+        @countdown_timer("Таймер")
+        @countdown_log("Журнал отсчёта")
+        @controls("Управление")
+        @stop("Стоп")
+        @toggle_view("Сменить вид")
+    ]
+    Translate[
+        language("en-DisneyVillain")
+        @countdown_timer("The Final Countdown, Minions!")
+        @countdown_log("The Chronicles of Doom")
+        @controls("Your Orders")
+        @stop("CEASE!")
+        @toggle_view("Change the disguise!")
+    ]
 ]

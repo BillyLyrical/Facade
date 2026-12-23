@@ -8,7 +8,6 @@
 #include "../internal.h"
 #include "../spawn.h"
 #include "../../log.h"
-#include "../../var_debug.h"
 #include <stdlib.h>
 #include <string.h>
 

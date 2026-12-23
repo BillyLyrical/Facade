@@ -142,7 +142,7 @@ Copy-path notes:
 | `demonstrator.face` | Narrator window (scene text + Next/Quit) |
 | `demo_a.face`, `demo_b.face` | First-draft scaffolding (superseded by countdown; may feed the layout-trio extra) |
 | `css/` | (to create) Skins for veneer (GTK CSS) + dandy (browser CSS) |
-| `i18n/` | (to create) Language packs for the live flip |
+| `i18n/` | (removed) Packs now come from the repo corpus [`i18n/`](../../i18n/) |
 | `toys/` | (to create) Purpose-built extras below, each self-contained |
 
 `test/screenshot/` (capture gate) is a test, not demo code — stays in
@@ -154,8 +154,10 @@ Copy-path notes:
   This file is plan/history.
 - **`demonstrator.py`** implements stages:
   - **A (squiz)** A1–A9. Skin flick recolors the *narrator* window
-    (`squiz -s live.css`, seeded `gtk-bluepencil.css`). A8 flips `@next` via `~/.facade/i18n/tour.i18n`
-    + SIGHUP (packs in `i18n/{en,fr,ru,en-DisneyVillain}.i18n`). A8b is the invite.
+    (`squiz -s live.css`, seeded `gtk-bluepencil.css`). No squiz i18n
+    path — `@next` is resolved from the face `Translate` block until
+    Stage B flips language through the broker DB. A8 is the facaded
+    transition, not an i18n beat.
   - **Open timeout** — Phase A open is squiz-only. Guide logs
     `[open]` stages (hello → register → wait-surface) and fails after
     `DEMO_OPEN_TIMEOUT_S` (default 15s) with elapsed time instead of

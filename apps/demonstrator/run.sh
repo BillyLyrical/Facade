@@ -74,11 +74,6 @@ cp "$REPO/apps/countdown/countdown.face" "$REPO/apps/countdown/countdown2.face" 
 # hot-reloads live.css through aqua/bakelite/… — dull → technicolor.
 cp "$REPO/faces/veneer/styles/gtk-bluepencil.css" "$FACADE_HOME/live.css"
 
-# A8 language packs — squiz -i tour loads ~/.facade/i18n/tour.i18n
-mkdir -p "$HOME/.facade/i18n"
-cp "$REPO"/apps/demonstrator/i18n/*.i18n "$HOME/.facade/i18n/"
-cp "$REPO/apps/demonstrator/i18n/en.i18n" "$HOME/.facade/i18n/tour.i18n"
-
 echo "=== Facade tour (A: squiz → B: facaded) ==="
 echo "  face:     $FACE_TYPE"
 echo "  home:     $FACADE_HOME"
@@ -90,11 +85,10 @@ echo ""
 # Phase A open is squiz-only (no facaded). Guide times the open via
 # DEMO_OPEN_TIMEOUT_S (default 15s) and fails loud if no surface.
 # -s live.css  → A6 skin flick (mtime hot-reload; starts on bluepencil)
-# -i tour      → A8 language packs (~/.facade/i18n/tour.i18n)
+# No -i: i18n is a Stage B (facaded/broker-DB) beat, not squiz.
 echo "  [run] starting squiz open (no facaded)…"
 exec "$SQUIZ" \
 	-f "$FACE_BIN" \
 	-b "$REPO/apps/demonstrator/demonstrator.face" \
 	-l "$GUIDE" \
-	-s "$FACADE_HOME/live.css" \
-	-i tour
+	-s "$FACADE_HOME/live.css"

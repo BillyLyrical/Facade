@@ -15,7 +15,6 @@
 
 #include "../bind/bind_internal.h"
 #include "../log.h"
-#include "../var_debug.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -67,7 +66,6 @@ static void auto_connect_face(facade_bind_t *b, uint16_t surface_id,
 
 	log_info("bind: OK_SURFACE surface=%u uri='%s' reason=%s",
 	         surface_id, uri, reason_name(reason));
-	vd("APP auto_connect sid=%u uri='%s' reason=%u", surface_id, uri, reason);
 
 	/* N2 remote face: peer:// — no direct face_conn; vars go via bind. */
 	if (strncmp(uri, "peer://", 7) == 0) {
@@ -155,14 +153,11 @@ static int bind_sm_on_ok_surface(void *ctx, uint8_t event) {
 
 		log_info("bind: OK_SURFACE reconnect surface=%u uri='%s' reason=%s",
 		         wire_surface, uri, reason_name(reason));
-		vd("APP reconnect sid=%u uri='%s' reason=%u", wire_surface, uri,
-		   reason);
 
 		ipc_client_t *new_conn = ipc_client_connect(uri);
 		free(uri);
 		if (!new_conn) {
 			log_error("bind: reconnect failed to connect");
-			vd("APP reconnect_fail sid=%u", wire_surface);
 			return 0;
 		}
 

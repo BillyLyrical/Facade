@@ -34,7 +34,7 @@ Needs `DISPLAY` set and the repo built (see [`../../INSTALL`](../../INSTALL);
 
 - [`script.md`](script.md) — **script of record** (window copy, terminal wire-show, human/guide actions). When code and script disagree, the script wins.
 - `demonstrator.py` / `demonstrator.face` — narrator app + process runner.
-- `i18n/` — language packs (from `i18n/`: `en`, `fr`, `ru`, `en-DisneyVillain`) staged into `~/.facade/i18n/` on start.
+- Language packs come from the corpus [`i18n/`](../../i18n/) (`en`, `fr`, `ru`, `en-DisneyVillain`). Stage B stages one into the sandbox `apps/demonstrator/i18n/` and imports it into the broker DB — no squiz i18n path.
 - Sandbox state & logs: `test/demonstrator/tmp/` and `test/demonstrator/log/`.
 - Walk mode (non-interactive): `DEMO_WALK=1` (Phase A) or `DEMO_WALK_ALL=1` (through Phase B), optionally with `DEMO_CAPTURE=<dir>`.
 

@@ -15,7 +15,7 @@ underneath — commands, packs, wire. Short window, honest terminal.
 Author terminal first (what does the underneath show?), window second
 (the pitch); never copy a line across channels.
 
-**Register.** Hi, welcome / Cool, huh? / Onward!. Not brochure
+**Register.** Hi, welcome / Cool, huh? / My reign!. Not brochure
 voice. Not AI speak. Unix devs who read HN. Say what is not proven.
 
 **Copy shape.** Window copy is the sales pitch: one argument, built a
@@ -38,10 +38,11 @@ logs the underneath.
 
 ### A1 · Welcome (merged — no welcome beat)
 
-The tour opens with the guide's first `say()` before scene 1. There is
+The tour opens with the guide's first `say()` before page 1. There is
 no welcome beat: page 1 and page 2 were duplicate welcomes and have
-been merged here. The window counter starts at **Scene 1/8** on A2's
-content (A-labels stay stable).
+been merged here. The window counter starts at **Page 1/19** on A2's
+content (A-labels stay stable; Page numbers are contiguous across
+stages — stage B continues, never restarts).
 
 | | |
 |---|---|
@@ -144,7 +145,6 @@ content (A-labels stay stable).
 | | Every window. Every app. One file. |
 | | A process could evolve that file every minute, forever, and |
 | | your desktop would keep changing around you. |
-| | Just saying. |
 | **Terminal** | *(quiet)* |
 | **Human** | Next. |
 | **Guide** | Nothing. Let it hang in the air. |
@@ -155,10 +155,9 @@ content (A-labels stay stable).
 |---|---|
 | **Window** | That was squiz — a harness, not the OS. |
 | | Now the real thing. facaded is the daemon: a session, not a |
-| | one-shot. Apps register. Faces attach. Windows outlive the call |
-| | that made them. |
-| | Read this first. When you click Next, this window closes and a |
-| | new one opens — same app, same blueprint, now running in facaded. |
+| | one-shot. When you click Next... |
+| | this window closes and a new one opens: same app, same |
+| | blueprint, now running in facaded. |
 | **Terminal** | `^C squiz — this window closes` |
 | | `$ facaded --config …/config` |
 | | `  (Next makes the switch — read this first)` |
@@ -187,19 +186,89 @@ window, new substrate. Guide owns processes; human drives apps.
 | **Human** | Next. |
 | **Guide** | Already restarted narrator under sandbox facaded (A9). Nothing else. |
 
-### B2 · countdown — how to play
+### B1b · meet Countdown
 
 | | |
 |---|---|
-| **Window** | Here is Countdown — a real little app, not a mock-up. |
-| | Start it and the count runs in the process, not in the window. |
-| | Stop. Reset. Toggle. |
-| | Toggle is the point: one app, two windows, one count. State |
-| | lives in the app; the windows are just views of it. |
+| **Window** | Meet Countdown. A real app, not a mock-up. |
+| | The count lives in the process, not in the window. |
+| **Terminal** | *(quiet)* |
+| **Human** | Next. |
+| **Guide** | Narrate only. Do not start Countdown yet. |
+
+### B1c · two blueprints
+
+| | |
+|---|---|
+| **Window** | `[Toggle]` switches between 2 different blueprints! |
+| | One count. Two looks. The state is in the app. |
+| **Terminal** | *(quiet)* |
+| **Human** | Next. |
+| **Guide** | Narrate only. Point at Toggle before the app appears. |
+
+### B1d · your turn
+
+| | |
+|---|---|
+| **Window** | Start. Stop. Reset. Toggle View. |
+| | Don't close Countdown, yet we can also change it's Face! |
 | **Terminal** | `$ countdown --blueprint countdown.face` |
 | | `  REGISTER countdown → session 2` |
-| **Human** | Play: Start / Stop / Reset. Toggle View (1↔2). Count never stops. |
-| **Guide** | Bring up countdown against facaded. Never its seat. |
+| **Human** | Play: Start / Stop / Reset. Toggle View (1↔2). Keep it open. |
+| **Guide** | Start Countdown against facaded. Never its seat. Tell them to leave it open. |
+
+### B2 · i18n
+
+Languages live in the **broker DB** (not squiz files). The flip is
+applied to **Countdown**, never to this window: `CMD_SET_LANGUAGE`
+re-emits through REPLACING and the Face rebuilds the window (see
+`facade/doc/i18n.md`). That rebuild is worth watching on an app and
+would eat the narration here. Countdown's words come from **two
+writers** — `@start`/`@reset` from the packs, `@toggle_view` and the
+titles from `Translate[]` in `countdown.face` — and one resolver.
+
+| | |
+|---|---|
+| **Window** | The UI is a file. So is every language. |
+| | Look at Countdown. Its buttons are just words — in a pack, and in |
+| | its blueprint. |
+| | Click Next to walk the languages. Watch the window redraw: that is |
+| | the file changing. |
+| | The count keeps running. The line below grows as we go. |
+| | *(then, the growing line:)* `we have "English"` → … |
+| **Terminal** | `CMD_IMPORT_I18N` + `CMD_SET_LANGUAGE(countdown, …)`  [broker re-emits] |
+| | `each Next click: stage pack → import → set language (countdown)` |
+| | `words are data — no recompile, no new binary` |
+| | `  @start("Start")  ← from the pack` |
+| | `  @toggle_view("Toggle View")  ← from countdown.face` |
+| **Human** | Click Next through English → French → Russian → Disney Villain. Watch Countdown's buttons, not this window. |
+| **Guide** | Each click: stage pack, import, set language on **countdown**. Point at the redraw and say it out loud. Last: "Cool." |
+
+The narrator's text holds; the line below it grows; Countdown's
+buttons track the active pack, and its window rebuilds to show them.
+
+```
+narrator                                              countdown
+we have "English"                                     [Start]
+we have "English", "French"                           [Début]
+we have "English", "French", "Russian"                [Начало]
+we have "English", "French", "Russian", and "Disney Villain"   [My reign!]
+Cool.                                                 [Start]
+```
+
+### B2b · i18n files are text
+
+| | |
+|---|---|
+| **Window** | The packs live in `i18n/` as plain text. |
+| | Read one. Edit one. Send us one. A translation is a file drop, |
+| | not a feature request. |
+| | Import loads them into the broker DB; every lookup is a query. |
+| | That is what it means for the UI to be data: every language is |
+| | a file you can hold in your hand. |
+| **Terminal** | show `i18n/en-DisneyVillain.i18n` *(the pack, line by line)* |
+| **Human** | Next. |
+| **Guide** | Soft invite. Files are the write path; lookup is the broker DB. Words the packs do not carry live in the blueprint's own `Translate[]` blocks. |
 
 ### B3 · visage — different Faces
 
@@ -217,50 +286,6 @@ window, new substrate. Guide owns processes; human drives apps.
 | | `CMD_SWITCH_FACE  dandy → veneer   (count=40)` |
 | **Human** | Pick veneer / flint / dandy. Count keeps running. |
 | **Guide** | Bring up visage. Human chooses the face. Never the countdown seat. |
-
-### B4 · i18n
-
-Languages live in the **broker DB** (not squiz files). The `we_have`
-line grows under the narration; the [Next] button is the demo — it
-changes with the language, ending on Disney Villain's **Onward!**.
-
-| | |
-|---|---|
-| **Window** | The UI is a file. So is every language. |
-| | Watch the Next button: it says "Next" now. By the end of this |
-| | screen it will say "Onward!". Same window, same app — the |
-| | words are just data. |
-| | Click Next to walk the languages. The line below grows as we go. |
-| | *(then, the growing line:)* `we have "English"` → … |
-| **Terminal** | `CMD_IMPORT_I18N` + `CMD_SET_LANGUAGE`  [broker re-emits] |
-| | `each Next click: import pack → set language (broker re-emits)` |
-| | `words are data — no recompile, no new binary` |
-| **Human** | Click Next through English → French → Russian → Disney Villain. |
-| **Guide** | Each click: import pack, set language (broker re-emits). Last: "Cool." |
-
-The narration holds; the line below it grows; the button label
-tracks the active pack.
-
-```
-we have "English"                                                                     [Next]
-we have "English", "French"                                                           [Suivant]
-we have "English", "French", "Russian"                                                [Далее]
-we have "English", "French", "Russian", and "Disney Villain"                          [Onward!]
-Cool.                                                                                 [Next]
-```
-
-### B5 · i18n files are text
-
-| | |
-|---|---|
-| **Window** | The packs live in `~/.facade/i18n/` as plain text. |
-| | Read one. Edit one. Send us one. A translation is a file drop, |
-| | not a feature request. |
-| | That is what it means for the UI to be data: every language is |
-| | a file you can hold in your hand. |
-| **Terminal** | show `en-DisneyVillain.i18n` *(the pack, line by line)* |
-| **Human** | Next. |
-| **Guide** | Soft invite. Files are the write path; lookup is the broker DB. |
 
 ### B6 · networked Facade
 
@@ -349,7 +374,7 @@ These were in earlier drafts. Out of the main spine so B gets us to
 networks fast. Put back only if we miss them.
 
 - B3 Skin under facaded (`CMD_SET_STYLE`) — A6 already proved CSS
-- B4 i18n live under facaded — A8 already proved labels flip
+- B4 i18n live under facaded — the only i18n beat (broker DB; no squiz path)
 - B5 LLMs can write a Face
 - B6 acme & ctl (print-only)
 - B7 Your language + the wire is tiny
@@ -381,10 +406,10 @@ networks fast. Put back only if we miss them.
 | # | Decision |
 |---|----------|
 | 1 | No live-edit blueprint beat. A2 states "you can edit it" and stops. |
-| 2 | i18n is **B4** (facaded/broker DB), not squiz: Next flicks language names + button label; Disney Villain ends on "Onward!". |
-| 3 | B5 is the soft invite (text / `~/.facade/i18n/` / easy to edit). Lookup is broker DB. |
+| 2 | i18n is **facaded/broker DB** (B2), not squiz, and it flips **Countdown**, never the narrator — `CMD_SET_LANGUAGE` rebuilds the window and would eat the narration (`facade/doc/i18n.md`). Countdown's words come from two writers: packs for `@start`/`@reset`, `Translate[]` in `countdown.face` for `@toggle_view` and the titles. |
+| 3 | B2b is the soft invite (text / `i18n/` corpus / easy to edit). Files are the write path; import → broker DB is the lookup. |
 | 4 | After A7 (skin holds), explain facaded (A8). User does not start facaded. |
-| 5 | Phase B: facaded-self → countdown → visage → i18n → networked Facade → **C**. |
+| 5 | Phase B: facaded-self → countdown → i18n → visage → networked Facade → **C**. |
 | 6 | Skin flick: 2s per skin, loops until Next, **last skin stays**. |
 | 7 | Script is source of truth; `demonstrator.py` follows. |
 | 8 | B3–B8 / sales pages cut from this run (see extras). |
