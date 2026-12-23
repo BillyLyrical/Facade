@@ -16,16 +16,16 @@ App A ────────────▶│
 
 ## FLTK discovery (portable)
 
-`fltk-config` is FLTK's own discovery tool — works for apt, a local
-`../fltk` build, and any `--prefix` install:
+`fltk-config` is FLTK's own discovery tool — works for any distro dev
+package and any `--prefix` install:
 
 1. `FLTK_CONFIG=/path/to/fltk-config` (explicit)
 2. `FLTK_DIR` → `$FLTK_DIR/fltk-config` or `$FLTK_DIR/bin/fltk-config`
 3. `fltk-config` on `PATH`
-4. Auto-probe `../../../fltk` (Facade sibling checkout; once that tree is built)
 
-On this machine: system FLTK 1.4.3 via apt. `../fltk` is 1.5.0 source and
-unbuilt — ignored until it has a `fltk-config`.
+No sibling source tree, no pinned package: whatever `fltk-config` is
+installed supplies the flags. FLTK ≥ 1.4 is a code floor (`Fl_Flex`,
+`Fl_Grid`), not a package name.
 
 ## Files
 

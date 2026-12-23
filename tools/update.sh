@@ -79,7 +79,7 @@ make -C faces/veneer clean 2>/dev/null >/dev/null
 make -C faces/veneer >/dev/null 2>&1 || { echo "BUILD FAILED: faces/veneer" >&2; exit 1; } 
 echo "  veneer"
 
-if command -v fltk-config >/dev/null 2>&1 || [ -x "$REPO/../fltk/bin/fltk-config" ] || [ -x "$REPO/../fltk/fltk-config" ]; then
+if command -v fltk-config >/dev/null 2>&1; then
 	make -C faces/flint clean 2>/dev/null >/dev/null
 	make -C faces/flint >/dev/null 2>&1 || { echo "BUILD FAILED: faces/flint" >&2; exit 1; }
 	echo "  flint"

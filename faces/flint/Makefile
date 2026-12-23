@@ -1,20 +1,17 @@
 # flint — FLTK face for Facade
-# FLTK discovery: FLTK_CONFIG > FLTK_DIR/{,bin/}fltk-config > PATH > ../../fltk
+# FLTK discovery: FLTK_CONFIG > FLTK_DIR/{,bin/}fltk-config > PATH
 
 CXX      ?= g++
 CXXFLAGS ?= -std=c++17 -Wall -Wextra -O2
 
 # --- FLTK ---
-# Prefer an explicit FLTK_DIR build/prefix, then PATH, then sibling checkout
-# (Facade/fltk — three levels up from faces/flint; only once it has fltk-config).
-FLTK_DIR ?= $(firstword \
-	$(wildcard $(abspath ../../../fltk)) \
-	$(wildcard $(HOME)/dev/Facade/fltk))
-
+# Discovery (matches plan.md): FLTK_CONFIG explicit > FLTK_DIR (user-set
+# prefix) > PATH. No package name, version, or sibling source tree is
+# pinned — whatever fltk-config is installed (distro dev pkg, source
+# --prefix install) supplies the flags.
 ifeq ($(origin FLTK_CONFIG), undefined)
   FLTK_CONFIG := $(firstword \
-	$(wildcard $(FLTK_DIR)/bin/fltk-config) \
-	$(wildcard $(FLTK_DIR)/fltk-config) \
+	$(if $(FLTK_DIR),$(wildcard $(FLTK_DIR)/bin/fltk-config) $(wildcard $(FLTK_DIR)/fltk-config)) \
 	$(shell command -v fltk-config 2>/dev/null))
 endif
 

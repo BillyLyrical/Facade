@@ -11,7 +11,6 @@ Sibling layout expected by config.mk (siblings of facade/, or $HOME/dev/<name>):
                     or https://github.com/BillyLyrical/Facade.git
       nng/        ← IPC transport (required)
       picoquic/   ← QUIC (optional; facaded uses it when present)
-      fltk/       ← flint face (optional; system FLTK 1.4 also works)
 
 Override discovery any time:  make NNG_DIR=/path/to/nng
 (Same pattern for PICOQUIC_DIR.)
@@ -42,7 +41,8 @@ Required (hello + veneer + facaded core):
 
 Optional:
 
-    sudo apt install libfltk1.4-dev     # flint — if ../fltk not built
+    sudo apt install libfltk1.4-dev     # flint — any FLTK dev package that
+                                        # provides fltk-config (FLTK ≥ 1.4)
     sudo apt install libmagickwand-dev  # fonzie
     sudo apt install libjansson-dev     # facade-ctl + apps/facade-acme
     # sudo apt install python3 golang-go  # Python / Go binding tests (tools/test.sh)
@@ -70,9 +70,6 @@ From $REPO (parent of facade/):
 
     # Optional — QUIC
     git clone https://github.com/private-octopus/picoquic.git picoquic
-
-    # Optional — flint face source (or apt libfltk1.4-dev)
-    git clone https://github.com/fltk/fltk.git fltk
 
 
 3. Build NNG (required)
@@ -102,8 +99,9 @@ picoquic (QUIC; pulls picotls into its build tree):
     #   ../picoquic/build/_deps/picotls-build/   (libpicotls-*.a)
     # Do not silent-delete once facaded is linked with QUIC.
 
-flint (FLTK): fltk-config on PATH (apt) or built ../fltk —
-see faces/flint/plan.md.
+flint (FLTK): fltk-config on PATH — supplied by any installed FLTK dev
+package (Debian: libfltk1.4-dev); no sibling source tree. See
+faces/flint/plan.md.
 
 
 5. Build Facade
