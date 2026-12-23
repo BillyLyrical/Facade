@@ -5,28 +5,29 @@ App[
         height(640)
         Box[
             orientation("vertical")
-            MenuBar[
-                Menu[
-                    text("File")
-                    FilePicker[
-                        text("Open…")
-                        filter(".md")
-                        tooltip("Open a markdown file from the current directory")
-                        onchange("open")
-                    ]
-                    MenuItem[
-                        text("")
-                        hint("separator")
-                    ]
-                    MenuItem[
-                        text("Quit")
-                        signal("quit")
+            Box[
+                orientation("horizontal")
+                margin(4)
+                MenuBar[
+                    Menu[
+                        text("File")
+                        MenuItem[
+                            text("Quit")
+                            signal("quit")
+                        ]
                     ]
                 ]
                 ComboBox[
                     options(Var[bind("docs") default("")])
                     onchange("pick")
                     tooltip("Pick a document from the catalog")
+                ]
+                HSpacer[]
+                FilePicker[
+                    text("Open…")
+                    filter(".md")
+                    tooltip("Open a markdown file from the current directory")
+                    onchange("open")
                 ]
             ]
             Markdown[

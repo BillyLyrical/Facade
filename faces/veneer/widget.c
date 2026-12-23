@@ -19,12 +19,14 @@ static void on_filepicker_clicked(GtkButton *button, gpointer user_data);
 
 static void pack_child(GtkWidget *container, GtkWidget *child,
                        VeneerWidget *cw) {
-	/* ScrolledViewport and Markdown are content panes: pack them to fill
-	 * leftover box space by default. expandable() is only spec'd on
-	 * H/VSpacer, so these cannot opt in — without this, Markdown/TextArea
-	 * panes shrink to natural size (a few rows) inside a Window. */
+	/* Spacers take leftover space by default (spec: expandable true).
+	 * ScrolledViewport/Markdown are content panes — same default, or they
+	 * shrink to a few rows inside a Window. Box is a layout row/column:
+	 * fill so the row spans the parent (top-bar HSpacer can then push
+	 * trailing widgets right). */
 	int32_t expand_default =
-		(cw->type == WIDGET_SCROLLEDVIEWPORT || cw->type == WIDGET_MARKDOWN) ? 1 : 0;
+		(cw->type == WIDGET_HSPACER || cw->type == WIDGET_VSPACER ||
+		 cw->type == WIDGET_SCROLLEDVIEWPORT || cw->type == WIDGET_MARKDOWN) ? 1 : 0;
 	int32_t expand = veneer_get_bool(cw, PROP_EXPANDABLE, expand_default);
 	int32_t margin = veneer_get_int(cw, PROP_MARGIN, 0);
 
@@ -33,7 +35,8 @@ static void pack_child(GtkWidget *container, GtkWidget *child,
 		 * left expanded panes natural-size and centred in a tall
 		 * allocation — the "tiny Markdown" symptom. */
 		gboolean expand_b = expand ? TRUE : FALSE;
-		gboolean fill_b = (expand || margin > 0) ? TRUE : FALSE;
+		gboolean fill_b = (expand || margin > 0 || cw->type == WIDGET_BOX)
+			? TRUE : FALSE;
 		gtk_box_pack_start(GTK_BOX(container), child,
 		                   expand_b, fill_b, (guint)margin);
 	} else if (GTK_IS_GRID(container)) {

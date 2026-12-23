@@ -94,6 +94,14 @@ gtk_main();
 
 This is simpler than flint's manual loop and avoids blocking GTK.
 
+### Packing policy (`pack_child`)
+
+`expandable` defaults true for H/VSpacer (spec) and for content panes
+(ScrolledViewport, Markdown). Box is a layout row/column: always `fill`
+so the row spans its parent — otherwise a top-bar `HSpacer` cannot push
+trailing widgets to the right edge. `fill` follows expand unless margin
+or Box forces it (the old margin-only heuristic left Markdown tiny).
+
 ### Two-phase tree build
 
 1. **Populate phase** (during callbacks): `on_widget` and `on_prop` fill the flat `VeneerTree` array — same pattern as flint. No GTK widgets created yet.
