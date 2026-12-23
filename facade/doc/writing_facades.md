@@ -255,31 +255,34 @@ Stylesheets can arrive at any time via MSG_CONFIG. The face
 must re-apply without restarting. For GTK, replace the CSS
 provider content. For Qt, call `setStyleSheet()`.
 
-## User Zoom (Shift+Wheel)
+## User Zoom (Ctrl+Wheel)
 
 Faces that **can scale their own type** SHOULD honour
-Shift+mouse-wheel as **user zoom**: a scale factor over the
+Ctrl+mouse-wheel as **user zoom**: a scale factor over the
 stylesheet's base `font_size`, not a new value of `font_size`.
 The app's blueprint is untouched; zoom is presentation, like
 window placement.
+
+Ctrl+wheel is the universal desktop convention (Firefox, Chrome,
+VS Code). Shift+wheel is horizontal scroll in browsers — do not
+use it for zoom.
 
 If the face cannot rescale its text (fixed cell grid, external
 renderer that owns the type), it ignores the gesture. Silence is
 fine — half-working zoom is not.
 
 **Scope is the surface** (window K of session S). One dense debug
-window must not shrink every other window in the session. Zoom
-survives `CMD_SWITCH_FACE` — a veneer→dandy swap keeps the size
-the human set.
+window must not shrink every other window in the session.
+Zoom does not survive `CMD_SWITCH_FACE`.
 
 | | |
 |---|---|
-| Gesture | Shift + wheel up/down (only if the face can zoom) |
+| Gesture | Ctrl + wheel up/down (only if the face can zoom) |
 | Meaning | scale = 0.5 … 3.0, step ~1.1× per notch |
 | Store | `surface_id → zoom` in the face (default 1.0) |
 | Seed | new surfaces may inherit the session's last zoom |
 | Persist | optional; `[face] zoom` in `~/.facade/config` is the factory default only |
-| Apply | multiply the stylesheet base size (GTK CSS, `:root` font in HTML, …) |
+| Apply | multiply the stylesheet base size (GTK CSS, WebKit zoom level, …) |
 
 **Not a widget or property.** Do not add `zoom` to the spec or send
 it as a Var. If it were a Var, the app could lock or fight the
@@ -289,7 +292,7 @@ user's reading size — that violates "the user is sovereign."
 own type (own font atlas / cell renderer) can and should zoom the
 same way. A TUI that is a thin passthrough to a terminal emulator
 cannot — the terminal owns the type size, so the face ignores
-Shift+wheel and the human zooms the terminal instead.
+Ctrl+wheel and the human zooms the terminal instead.
 
 Stylesheet hot-reload must re-apply at the **current** zoom, not
 reset to 1.0.

@@ -3,6 +3,7 @@
 
 #include <FL/Fl.H>
 #include <FL/Fl_Group.H>
+#include <FL/Fl_Input_.H>
 #include <FL/Fl_Window.H>
 #include <FL/fl_draw.H>
 
@@ -33,10 +34,10 @@ static void walk_labels(Fl_Widget *w, Fl_Font face, Fl_Fontsize size,
 	}
 }
 
-void flint_stylesheet_apply(void *window, uint8_t dialect,
+void flint_stylesheet_apply(FlintSurface *surf, uint8_t dialect,
                             const char *content, uint32_t len) {
-	auto *win = static_cast<Fl_Window *>(window);
-	if (!win || !content || len == 0) return;
+	if (!surf || !surf->windows[0] || !content || len == 0) return;
+	auto *win = static_cast<Fl_Window *>(surf->windows[0]);
 
 	if (dialect == STYLE_DIALECT_CSS) {
 		/* FLTK has no CSS engine — facade-kv is the preferred dialect. */
@@ -68,7 +69,8 @@ void flint_stylesheet_apply(void *window, uint8_t dialect,
 				face = FL_HELVETICA;
 			apply_font = true;
 		}
-		size = (Fl_Fontsize)facade_stylesheet_font_size(style);
+		surf->base_font_size = facade_stylesheet_font_size(style);
+		size = (Fl_Fontsize)(surf->base_font_size * surf->zoom + 0.5f);
 		apply_font = true;
 	}
 
@@ -80,6 +82,7 @@ void flint_stylesheet_apply(void *window, uint8_t dialect,
 	Fl_Color fg = hex_color(text_rgb, 0);
 
 	walk_labels(win, face, size, fg, apply_font, true, apply_fg);
+	surf->applied_zoom = surf->zoom;
 
 	if (bg_rgb || surface_rgb) {
 		win->color(hex_color(bg_rgb ? bg_rgb : surface_rgb, 0));
@@ -91,6 +94,47 @@ void flint_stylesheet_apply(void *window, uint8_t dialect,
 	}
 
 	facade_stylesheet_free(style);
-	log_info("flint: facade-kv stylesheet applied (font=%d size=%d)",
-	         (int)face, (int)size);
+	log_info("flint: facade-kv stylesheet applied (font=%d size=%d zoom=%.2f)",
+	         (int)face, (int)size, surf->zoom);
+}
+
+/* User zoom (Ctrl+wheel). Pure step + per-surface apply.
+ * Scales every label/text size by zoom — preserves heft and PROP_SIZE. */
+void flint_zoom_step(FlintSurface *surf, int dir) {
+	if (!surf) return;
+	float z = surf->zoom * (dir > 0 ? 1.1f : 1.0f / 1.1f);
+	if (z < 0.5f) z = 0.5f;
+	if (z > 3.0f) z = 3.0f;
+	surf->zoom = z;
+	flint_zoom_apply(surf);
+}
+
+static void scale_fonts(Fl_Widget *w, double ratio) {
+	if (!w) return;
+	if (w->labelsize() > 0)
+		w->labelsize((Fl_Fontsize)(w->labelsize() * ratio));
+	if (auto *in = dynamic_cast<Fl_Input_ *>(w)) {
+		if (in->textsize() > 0)
+			in->textsize((Fl_Fontsize)(in->textsize() * ratio));
+	}
+	if (auto *g = w->as_group()) {
+		for (int i = 0; i < g->children(); i++)
+			scale_fonts(g->child(i), ratio);
+	}
+}
+
+void flint_zoom_apply(FlintSurface *surf) {
+	if (!surf) return;
+	/* stylesheet_apply writes base*zoom. A later zoom change needs a
+	 * ratio walk so heft / PROP_SIZE stay proportional. */
+	float prev = surf->applied_zoom > 0.0f ? surf->applied_zoom : 1.0f;
+	double ratio = (double)surf->zoom / (double)prev;
+	if (ratio == 1.0) return;
+	surf->applied_zoom = surf->zoom;
+
+	for (int i = 0; i < surf->window_count; i++) {
+		auto *win = static_cast<Fl_Window *>(surf->windows[i]);
+		if (win) scale_fonts(win, ratio);
+	}
+	log_info("flint: zoom %.2f (x%.3f)", surf->zoom, ratio);
 }

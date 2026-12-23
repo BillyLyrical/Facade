@@ -59,6 +59,11 @@ typedef struct {
 	uint32_t pending_style_len;
 	int      tree_ready;
 	int      rebuilding;
+	/* User zoom (Ctrl+wheel): scale over stylesheet base font_size.
+	 * In-process only — does not survive CMD_SWITCH_FACE. */
+	float    zoom;
+	float    applied_zoom; /* last zoom painted; ratio-walk from this */
+	int      base_font_size;
 } FlintSurface;
 
 void        flint_tree_init(FlintTree *tree);
@@ -80,7 +85,9 @@ typedef struct {
 	FlintSurface *surface;
 } FlintCtx;
 
-void flint_stylesheet_apply(void *window, uint8_t dialect,
+void flint_stylesheet_apply(FlintSurface *surf, uint8_t dialect,
                             const char *content, uint32_t len);
+void flint_zoom_apply(FlintSurface *surf);
+void flint_zoom_step(FlintSurface *surf, int dir);
 
 #endif /* FLINT_H */

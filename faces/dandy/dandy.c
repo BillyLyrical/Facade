@@ -372,6 +372,33 @@ static int                g_ready_sent;
 static char *g_win_title;
 static int   g_win_width;
 static int   g_win_height;
+/* User zoom (Ctrl+wheel): WebKit zoom level. In-process only. */
+static double g_zoom = 1.0;
+
+/* Pure step: 0.5..3.0, ~1.1 per notch. dir>0 = wheel up = larger. */
+static double zoom_step(double z, int dir)
+{
+	z *= (dir > 0) ? 1.1 : 1.0 / 1.1;
+	if (z < 0.5) z = 0.5;
+	if (z > 3.0) z = 3.0;
+	return z;
+}
+
+static gboolean on_scroll(GtkWidget *w, GdkEventScroll *e, gpointer ud)
+{
+	(void)w; (void)ud;
+	if (!(e->state & GDK_CONTROL_MASK)) return FALSE;
+	int dir = 0;
+	if (e->direction == GDK_SCROLL_UP) dir = 1;
+	else if (e->direction == GDK_SCROLL_DOWN) dir = -1;
+	else if (e->direction == GDK_SCROLL_SMOOTH)
+		dir = (e->delta_y < 0) ? 1 : (e->delta_y > 0) ? -1 : 0;
+	if (dir == 0) return FALSE;
+	g_zoom = zoom_step(g_zoom, dir);
+	if (g_webview) webkit_web_view_set_zoom_level(g_webview, g_zoom);
+	log_info("dandy: zoom %.2f", g_zoom);
+	return TRUE; /* consume — no page scroll */
+}
 
 static char *read_file(const char *path, size_t *out_len)
 {
@@ -1192,6 +1219,8 @@ int main(int argc, char **argv)
 	                 G_CALLBACK(on_run_file_chooser), NULL);
 	g_signal_connect(g_webview, "load-changed", G_CALLBACK(on_load_changed), NULL);
 	g_signal_connect(g_webview, "load-failed", G_CALLBACK(on_load_failed), NULL);
+	/* Ctrl+wheel zoom — connect before WebKit's default so we consume it. */
+	g_signal_connect(g_webview, "scroll-event", G_CALLBACK(on_scroll), NULL);
 
 	log_info("connecting to facaded...");
 	g_face = facade_face_connect(socket_uri, session_id);

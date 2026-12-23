@@ -53,6 +53,11 @@ typedef struct {
 	 * so gtk_window_new does not recenter. */
 	int geom_valid;
 	int geom_x, geom_y, geom_w, geom_h;
+	/* User zoom (Ctrl+wheel): scale over stylesheet base font_size.
+	 * In-process only — does not survive CMD_SWITCH_FACE. */
+	float zoom;
+	int   base_font_size;
+	GtkCssProvider *zoom_provider;
 } VeneerSurface;
 
 void veneer_tree_init(VeneerTree *tree);
@@ -75,9 +80,10 @@ typedef struct {
 } VeneerCtx;
 
 void widget_build_tree(VeneerCtx *ctx);
-void veneer_stylesheet_apply(GtkWidget *window, uint8_t dialect,
-                             const char *content, uint32_t len,
-                             GtkCssProvider **out_provider);
+void veneer_stylesheet_apply(VeneerSurface *surf, uint8_t dialect,
+                             const char *content, uint32_t len);
+void veneer_zoom_apply(VeneerSurface *surf);
+void veneer_zoom_step(VeneerSurface *surf, int dir);
 
 typedef struct {
 	char *source_text;

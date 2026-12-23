@@ -159,3 +159,10 @@ Lifecycle 20/20 remains the demo gate; flint must not regress close/hide.
 4. `on_var` live updates + stylesheet
 5. Markdown (cmark→HTML), file picker, grid, menus
 6. Build, install, smoke against a simple blueprint
+
+## User Zoom (Ctrl+Wheel)
+
+`ZoomWindow` (Fl_Double_Window subclass) sees `FL_MOUSEWHEEL`+`FL_CTRL`
+even over Fl_Scroll. `flint_zoom_step` ratio-walks labels/textsizes so
+heft and PROP_SIZE stay proportional. Stylesheet writes `base*zoom`.
+In-process only.

@@ -427,6 +427,9 @@ static GtkWidget *w_window(VeneerWidget *w, VeneerCtx *ctx) {
 	if (!veneer_get_bool(w, PROP_RESIZABLE, 1))
 		gtk_window_set_resizable(GTK_WINDOW(win), FALSE);
 
+	/* Ctrl+wheel zoom finds the surface via this tag. */
+	g_object_set_data(G_OBJECT(win), "veneer-surface", ctx->surface);
+
 	build_children(w, win, ctx);
 	apply_properties(w, win);
 	return win;

@@ -64,6 +64,8 @@ static FlintSurface *create_surface(uint16_t session_id, uint16_t sid) {
 	s->session_id = session_id;
 	s->id = sid;
 	s->face = face;
+	s->zoom = 1.0f;
+	s->base_font_size = 14;
 	return s;
 }
 
@@ -327,7 +329,7 @@ static void on_config(uint16_t session_id, uint16_t sid, uint8_t dialect,
 	FlintSurface *surf = find_surface(session_id, sid);
 	if (!surf) return;
 	if (surf->window_count > 0 && surf->windows[0]) {
-		flint_stylesheet_apply(surf->windows[0], dialect, content, len);
+		flint_stylesheet_apply(surf, dialect, content, len);
 	} else {
 		surf->pending_dialect = dialect;
 		free(surf->pending_style);
@@ -365,7 +367,7 @@ static void rebuild_tree(FlintSurface *surf) {
 
 	if (surf->pending_style && surf->pending_style_len > 0) {
 		if (surf->windows[0])
-			flint_stylesheet_apply(surf->windows[0], surf->pending_dialect,
+			flint_stylesheet_apply(surf, surf->pending_dialect,
 			                       surf->pending_style,
 			                       surf->pending_style_len);
 		free(surf->pending_style);

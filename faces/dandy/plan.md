@@ -226,3 +226,13 @@ port and no browser to open.
 8. Integration TODO: update.sh/clean.sh/face_swap/docs
 9. Build + smoke: `squiz -f faces/dandy/dandy …` hello window,
    Greet updates label, Quit tears down
+
+## User Zoom (Ctrl+Wheel)
+
+`on_scroll` on the WebView: Ctrl+wheel steps `g_zoom` (0.5..3.0, ×1.1)
+and calls `webkit_web_view_set_zoom_level`. That scales all type —
+the WebKit face's own type size. In-process only; no Var, no spec.
+
+JS does **not** handle zoom (Shift+wheel / `:root` font-size was a
+dead path — WebKit never delivered a useful gesture). One mechanism:
+C-side zoom level.

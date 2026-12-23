@@ -327,3 +327,12 @@ HIDE_SURFACE + SURFACE_GONE + NEW_SURFACE. SURFACE_GONE retires the
 live pair so `surface_alloc` re-allocs and the tree re-parses.
 Without the GONE, `surface_alloc` rejected the re-emit and the old
 tree stuck (language flip never reached the widgets).
+
+## User Zoom (Ctrl+Wheel)
+
+`gdk_event_handler_set` intercepts Ctrl+wheel before GtkScrolledWindow
+can swallow it. `veneer_zoom_step` → `veneer_zoom_apply` injects
+`* { font-size: base*zoom pt }` at APPLICATION+1. Base comes from
+facade-kv `font_size` (default 14). Hot-reload re-applies at current
+zoom. Surface tags windows with `veneer-surface` so the event finds
+the right surface. In-process only.

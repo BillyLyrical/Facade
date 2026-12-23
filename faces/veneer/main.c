@@ -43,6 +43,8 @@ static VeneerSurface *create_surface(uint16_t session_id, uint16_t sid) {
 	veneer_tree_init(&s->tree);
 	s->session_id = session_id;
 	s->id = sid;
+	s->zoom = 1.0f;
+	s->base_font_size = 14;
 	return s;
 }
 
@@ -409,8 +411,7 @@ static void on_config(uint16_t session_id, uint16_t sid, uint8_t dialect, const 
 	VeneerSurface *surf = find_surface(session_id, sid);
 	if (!surf) return;
 	if (surf->window_count > 0) {
-		veneer_stylesheet_apply(surf->windows[0], dialect, content, len,
-		                        &surf->css_provider);
+		veneer_stylesheet_apply(surf, dialect, content, len);
 	} else {
 		surf->pending_dialect = dialect;
 		free(surf->pending_style);
@@ -531,9 +532,8 @@ static gboolean rebuild_tree(gpointer data) {
 
 	if (surf->pending_style && surf->pending_style_len > 0) {
 		if (surf->windows[0]) {
-			veneer_stylesheet_apply(surf->windows[0], surf->pending_dialect,
-			                        surf->pending_style, surf->pending_style_len,
-			                        &surf->css_provider);
+			veneer_stylesheet_apply(surf, surf->pending_dialect,
+			                        surf->pending_style, surf->pending_style_len);
 		}
 		free(surf->pending_style);
 		surf->pending_style = NULL;
@@ -559,6 +559,45 @@ static gboolean rebuild_tree(gpointer data) {
 }
 
 static void sighandler(int sig) { (void)sig; g_running = 0; }
+
+/* Ctrl+wheel zoom: intercept at GDK so GtkScrolledWindow does not
+ * swallow the gesture. Lookup surface from the event's widget tree.
+ * gdk_event_handler_set replaces gtk_main_do_event (void return). */
+static VeneerSurface *surface_for_event(GdkEvent *event) {
+	GdkWindow *gw = gdk_event_get_window(event);
+	if (!gw) return NULL;
+	gpointer user_data = NULL;
+	gdk_window_get_user_data(gw, &user_data);
+	GtkWidget *widget = GTK_WIDGET(user_data);
+	while (widget) {
+		VeneerSurface *surf = g_object_get_data(G_OBJECT(widget), "veneer-surface");
+		if (surf) return surf;
+		widget = gtk_widget_get_parent(widget);
+	}
+	return NULL;
+}
+
+static void zoom_event_handler(GdkEvent *event, gpointer data) {
+	(void)data;
+	if (event->type == GDK_SCROLL) {
+		GdkEventScroll *s = (GdkEventScroll *)event;
+		if (s->state & GDK_CONTROL_MASK) {
+			int dir = 0;
+			if (s->direction == GDK_SCROLL_UP) dir = 1;
+			else if (s->direction == GDK_SCROLL_DOWN) dir = -1;
+			else if (s->direction == GDK_SCROLL_SMOOTH)
+				dir = (s->delta_y < 0) ? 1 : (s->delta_y > 0) ? -1 : 0;
+			if (dir != 0) {
+				VeneerSurface *surf = surface_for_event(event);
+				if (surf) {
+					veneer_zoom_step(surf, dir);
+					return;
+				}
+			}
+		}
+	}
+	gtk_main_do_event(event);
+}
 
 int main(int argc, char **argv) {
 	const char *uri = NULL;
@@ -592,6 +631,7 @@ int main(int argc, char **argv) {
 	surface_count = 0;
 
 	gtk_init(&argc, &argv);
+	gdk_event_handler_set(zoom_event_handler, NULL, NULL);
 
 	log_info("connecting to facaded...");
 	face = facade_face_connect(uri, session_id);
@@ -648,9 +688,8 @@ int main(int argc, char **argv) {
 
 		if (surf->pending_style && surf->pending_style_len > 0) {
 			log_info("applying stylesheet for surface %u", surf->id);
-			veneer_stylesheet_apply(surf->windows[0], surf->pending_dialect,
-			                        surf->pending_style, surf->pending_style_len,
-			                        &surf->css_provider);
+			veneer_stylesheet_apply(surf, surf->pending_dialect,
+			                        surf->pending_style, surf->pending_style_len);
 			free(surf->pending_style);
 			surf->pending_style = NULL;
 			surf->pending_style_len = 0;

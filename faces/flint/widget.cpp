@@ -263,12 +263,31 @@ static void apply_label_style(FlintWidget *w, Fl_Widget *fl) {
 
 static Fl_Widget *w_app(FlintWidget *, FlintCtx *) { return nullptr; }
 
+/* Ctrl+wheel user zoom. Subclass so FL_MOUSEWHEEL is seen even over
+ * Fl_Scroll (which would otherwise consume the event). */
+class ZoomWindow : public Fl_Double_Window {
+public:
+	FlintSurface *surf;
+	ZoomWindow(int w, int h, const char *title, FlintSurface *s)
+		: Fl_Double_Window(w, h, title), surf(s) {}
+	int handle(int e) override {
+		if (e == FL_MOUSEWHEEL && (Fl::event_state() & FL_CTRL) && surf) {
+			int dir = Fl::event_dy() < 0 ? 1 : -1;
+			if (Fl::event_dy() == 0 && Fl::event_dx() != 0)
+				dir = Fl::event_dx() < 0 ? 1 : -1;
+			flint_zoom_step(surf, dir);
+			return 1;
+		}
+		return Fl_Double_Window::handle(e);
+	}
+};
+
 static Fl_Widget *w_window(FlintWidget *w, FlintCtx *ctx) {
 	const char *title = flint_get_str(w, PROP_TITLE, "flint");
 	int64_t width = flint_get_int(w, PROP_WIDTH, 400);
 	int64_t height = flint_get_int(w, PROP_HEIGHT, 300);
 
-	auto *win = new Fl_Double_Window((int)width, (int)height, title);
+	auto *win = new ZoomWindow((int)width, (int)height, title, ctx->surface);
 	win->begin();
 	/* Single flex column holds all children; window resizes the flex. */
 	auto *content = new Fl_Flex(0, 0, (int)width, (int)height, Fl_Flex::VERTICAL);

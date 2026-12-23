@@ -29,6 +29,8 @@
                    "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
     --font-mono:   "SF Mono", "JetBrains Mono", "Fira Code", ui-monospace, monospace;
     --focus:       0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
+    /* Base type size. User zoom (Ctrl+wheel) is WebKit zoom_level in C. */
+    font-size:     14px;
 }
 
 * {
@@ -43,7 +45,7 @@ html, body {
 
 body {
     font-family: var(--font);
-    font-size: 14px;
+    font-size: 1em;
     line-height: 1.45;
     color: var(--text);
     background: var(--bg);
@@ -185,7 +187,7 @@ select.mw-entry {
 }
 
 .mw-statusbar {
-    font-size: 12px;
+    font-size: 0.86em;
     color: var(--text-2);
     padding: 6px 10px;
     background: var(--surface-2);
