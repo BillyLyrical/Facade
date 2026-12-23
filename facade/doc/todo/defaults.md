@@ -1,7 +1,8 @@
 # Var `default` — Honest Initial Values
 
-> Status: PROPOSAL — design settled in discussion, not yet implemented.
-> Spec changes (`facade/spec/`) need approval; slice 0/1 need none.
+> Status: DONE (slices 0 + 1) — commit `81d8b80`. Also includes quiet
+> seed + `get_var`/origin (slice 2 minus a new opcode). Slice 3 parked.
+> Spec changes (`facade/spec/`) need approval; none were needed.
 > Date: 2026-12-24
 > Related: `../doc/var.md`, `../spec/Widgets.d/W0004-Var.spec`,
 > `../spec/properties.d/P0010-default.spec`,
@@ -122,7 +123,7 @@ and needs a spec note.
 
 ## Sizing
 
-### Slice 0 — the actual bug (do this regardless)
+### Slice 0 — the actual bug — DONE
 
 | Work | Where | Size |
 |---|---|---|
@@ -133,7 +134,7 @@ and needs a spec note.
 **~25 lines, 2 files.** Makes `face_binding_has_default()` /
 `face_binding_default()` real. No protocol, no app change.
 
-### Slice 1 — face shows the default, Logic gets a value
+### Slice 1 — face shows the default, Logic gets a value — DONE
 
 | Work | Where | Size |
 |---|---|---|
@@ -153,7 +154,7 @@ update. Rebuild-without-cache stays status quo (apps re-push on
 Check / Radio / Combo / Slider). Display-only (Title / Label / StatusBar)
 defaults paint but do not write to Logic.
 
-### Slice 2 — origin, quiet seed, pull API
+### Slice 2 — origin, quiet seed, pull API — DONE (via flag, no new opcode)
 
 | Work | Where | Size |
 |---|---|---|
@@ -166,7 +167,7 @@ defaults paint but do not write to Logic.
 **~185 lines, 5–6 files, protocol.** Solves phantom-`on_var` on
 app-owned vars, `get_var` without a handler, dirty/pristine.
 
-### Slice 3 — last-value cache (rebuild correctness)
+### Slice 3 — last-value cache (rebuild correctness) — PARTIAL / parked
 
 | Work | Where | Size |
 |---|---|---|
@@ -178,22 +179,22 @@ Optional while apps keep doing that.
 
 ### Totals
 
-| Path | Lines | Protocol | Solves Start? | Solves 2 blueprints? |
-|---|---|---|---|---|
-| Slice 0 only | ~25 | no | no (display only) | n/a |
-| **0 + 1** | **~110** | **no** | **yes, via `on_var`** | **yes** |
-| 0 + 1 + 2 | ~295 | yes | yes, via `get_var` | yes |
-| all | ~370 | yes | yes | yes + rebuild |
+| Path | Lines | Protocol | Solves Start? | Solves 2 blueprints? | Status |
+|---|---|---|---|---|---|
+| Slice 0 only | ~25 | no | no (display only) | n/a | shipped |
+| **0 + 1** | **~110** | **no** | **yes, via `on_var`** | **yes** | **shipped (`81d8b80`)** |
+| 0 + 1 + 2 | ~295 | flag only | yes, via `get_var` | yes | shipped (same commit) |
+| all | ~370 | yes | yes | yes + rebuild | slice 3 parked |
 
 ## Recommendation
 
-**Implement slice 0 + 1 now**, with the editable-only seed rule. That
-is the bug fix plus honest initial values — no protocol, no spec, no
-bind API.
+**Shipped as slice 0 + 1 + quiet seed + get_var** (commit `81d8b80`).
+The planned "cheap mitigation" (editable-only seed) was not needed:
+`TAG_FLAG_DEFAULT` keeps the app quiet, so display-only defaults never
+look like live writes.
 
 Parked until something actually needs them:
 
-- Slice 2 — only if an app must distinguish seed vs change
 - Slice 3 — only if apps stop re-pushing on `surface_ready`
 
 ## Explicitly not doing
