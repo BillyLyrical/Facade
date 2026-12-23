@@ -202,7 +202,9 @@ func unmarshalValue(cType uint8, val unsafe.Pointer, valLen uint16) any {
 		if val == nil || valLen == 0 {
 			return ""
 		}
-		return C.GoStringN((*C.char)(val), C.int(valLen))
+		// Wire TAG_STRING is NUL-terminated (val_len = strlen+1).
+		// GoStringN would embed that NUL and break os.ReadFile paths.
+		return C.GoString((*C.char)(val))
 	case TagInt:
 		if val == nil || valLen < 4 {
 			return int32(0)

@@ -1,6 +1,6 @@
 App[
     Window[
-        title("Facade docs")
+        title(Var[bind("title") default("Facade docs")])
         width(980)
         height(640)
         Box[
@@ -23,27 +23,14 @@ App[
                         signal("quit")
                     ]
                 ]
+                ComboBox[
+                    options(Var[bind("docs") default("")])
+                    onchange("pick")
+                    tooltip("Pick a document from the catalog")
+                ]
             ]
-            Box[
-                orientation("horizontal")
-                Markdown[
-                    text(Var[bind("body") default("Loading…")])
-                ]
-                Box[
-                    orientation("vertical")
-                    margin(8)
-                    Label[ text("Index") bold(true) ]
-                    ComboBox[
-                        options(Var[bind("docs") default("")])
-                        onchange("pick")
-                        rows(20)
-                        tooltip("Pick a document from the catalog")
-                    ]
-                    Label[
-                        text(Var[bind("title") default("")])
-                        bold(true)
-                    ]
-                ]
+            Markdown[
+                text(Var[bind("body") default("Loading…")])
             ]
         ]
     ]

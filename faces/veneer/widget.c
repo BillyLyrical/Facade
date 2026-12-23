@@ -83,6 +83,12 @@ static void pack_child(GtkWidget *container, GtkWidget *child,
 			gtk_menu_shell_append(GTK_MENU_SHELL(container), item);
 		} else if (GTK_IS_MENU_ITEM(child)) {
 			gtk_menu_shell_append(GTK_MENU_SHELL(container), child);
+		} else {
+			/* ComboBox / FilePicker sitting in the bar (brochure).
+			 * GtkMenuShell only hosts menu items — wrap. */
+			GtkWidget *item = gtk_menu_item_new();
+			gtk_container_add(GTK_CONTAINER(item), child);
+			gtk_menu_shell_append(GTK_MENU_SHELL(container), item);
 		}
 	} else if (GTK_IS_TOOLBAR(container)) {
 		if (GTK_IS_TOOL_ITEM(child))

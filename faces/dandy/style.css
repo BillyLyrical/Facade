@@ -93,6 +93,13 @@ body {
     min-height: 0;
 }
 
+/* Content pane in a vertical stack grows to fill below the menu bar. */
+.mw-box.mw-vertical > .mw-markdown {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
+}
+
 .mw-box.mw-vertical   { flex-direction: column; }
 .mw-box.mw-horizontal {
     flex-direction: row;
@@ -101,7 +108,14 @@ body {
     min-height: 0;
 }
 
-/* Right-hand index column hugs its content; Markdown takes the rest. */
+/* Markdown is the content pane: take all leftover width and height. */
+.mw-markdown {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+}
+
 .mw-box.mw-horizontal > .mw-markdown {
     flex: 1 1 auto;
     min-width: 0;
@@ -112,6 +126,15 @@ body {
 .mw-box.mw-horizontal > .mw-box {
     flex: 0 0 220px;
     overflow: auto;
+}
+
+/* ComboBox lives in the menu bar (brochure) — keep the bar one line. */
+.mw-menubar > .mw-combobox,
+.mw-menubar select.mw-combobox {
+    min-height: 0;
+    height: 28px;
+    align-self: center;
+    max-width: 220px;
 }
 
 select.mw-entry {

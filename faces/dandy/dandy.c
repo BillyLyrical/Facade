@@ -399,6 +399,41 @@ static void page_push(const char *json)
 	g_free(script);
 }
 
+/* Vars that arrived before the page defined __dandy_recv would vanish.
+ * Keep last-value-per-(id,key) and replay after load. Same reason
+ * g_last_tree exists — evaluate_javascript is a no-op on a blank page. */
+#define DANDY_VAR_CACHE 64
+typedef struct {
+	uint32_t nid;
+	char     key[32];
+	char    *json;
+} dandy_var_t;
+static dandy_var_t g_vars[DANDY_VAR_CACHE];
+static int         g_var_count;
+
+static void vars_clear(void)
+{
+	for (int i = 0; i < g_var_count; i++)
+		free(g_vars[i].json);
+	g_var_count = 0;
+}
+
+static void vars_store(uint32_t nid, const char *key, const char *json)
+{
+	for (int i = 0; i < g_var_count; i++) {
+		if (g_vars[i].nid == nid && strcmp(g_vars[i].key, key) == 0) {
+			free(g_vars[i].json);
+			g_vars[i].json = strdup(json);
+			return;
+		}
+	}
+	if (g_var_count >= DANDY_VAR_CACHE) return;
+	g_vars[g_var_count].nid = nid;
+	snprintf(g_vars[g_var_count].key, sizeof(g_vars[g_var_count].key), "%s", key);
+	g_vars[g_var_count].json = strdup(json);
+	g_var_count++;
+}
+
 static void replay_to_page(void)
 {
 	if (!g_page_ready) return;
@@ -410,6 +445,8 @@ static void replay_to_page(void)
 		g_free(doc);
 	}
 	if (g_last_tree) page_push(g_last_tree);
+	for (int i = 0; i < g_var_count; i++)
+		page_push(g_vars[i].json);
 }
 
 static void apply_window_chrome(void)
@@ -532,6 +569,7 @@ static void on_done(uint16_t session_id, uint16_t sid, void *ud)
 
 	scan_window_chrome();
 
+	vars_clear(); /* new tree → old (id,key) bindings are stale */
 	char *doc = tree_to_json();
 	free(g_last_tree);
 	g_last_tree = doc;
@@ -578,6 +616,7 @@ static void on_var(uint16_t session_id, uint16_t sid, uint32_t nid,
 	}
 	jb_put(&out, "}");
 	if (out.buf) {
+		vars_store(nid, kn, out.buf);
 		page_push(out.buf);
 		free(out.buf);
 	}
@@ -948,6 +987,20 @@ static gboolean ipc_poll(gpointer data)
 	return G_SOURCE_CONTINUE;
 }
 
+static void on_doc_title(WebKitWebView *view, GParamSpec *ps, gpointer ud)
+{
+	(void)ps; (void)ud;
+	char *title = NULL;
+	g_object_get(view, "title", &title, NULL);
+	if (title && g_window) {
+		free(g_win_title);
+		g_win_title = title;
+		gtk_window_set_title(GTK_WINDOW(g_window), g_win_title);
+		title = NULL;
+	}
+	g_free(title);
+}
+
 static void on_load_changed(WebKitWebView *view, WebKitLoadEvent ev, gpointer ud)
 {
 	(void)view; (void)ud;
@@ -1134,6 +1187,7 @@ int main(int argc, char **argv)
 	g_signal_connect(g_webview, "decide-policy", G_CALLBACK(on_decide_policy), NULL);
 	g_signal_connect(g_webview, "permission-request", G_CALLBACK(on_permission), NULL);
 	g_signal_connect(g_webview, "create", G_CALLBACK(on_create), NULL);
+	g_signal_connect(g_webview, "notify::title", G_CALLBACK(on_doc_title), NULL);
 	g_signal_connect(g_webview, "run-file-chooser",
 	                 G_CALLBACK(on_run_file_chooser), NULL);
 	g_signal_connect(g_webview, "load-changed", G_CALLBACK(on_load_changed), NULL);
@@ -1184,6 +1238,7 @@ int main(int argc, char **argv)
 	gtk_main();
 
 	tree_reset();
+	vars_clear();
 	free(g_last_tree);
 	free(g_last_css);
 	free(g_docroot);

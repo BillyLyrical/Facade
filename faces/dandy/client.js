@@ -270,6 +270,8 @@
             }
             el.addEventListener("change", function() {
                 send_var("value", el.value);
+                var sig = signal_name(props);
+                if (sig) send_signal(sig, el.value);
             });
             return el;
         },
@@ -611,6 +613,10 @@
         node.props[key] = val;
 
         switch (node.type) {
+            case "Window":
+                if (key === "title" && typeof val === "string")
+                    document.title = val;
+                break;
             case "Label":
             case "Link":
                 if (key === "text" && typeof val === "string")
@@ -678,7 +684,8 @@
                 if (key === "align") node.el.style.textAlign = val;
                 break;
             case "Markdown":
-                if (key === "text") node.el.innerHTML = simple_markdown(val);
+                if (key === "text")
+                    node.el.innerHTML = simple_markdown(val);
                 break;
             case "Expander":
                 if (key === "text") {

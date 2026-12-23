@@ -41,7 +41,7 @@ This separation means:
 
 ## WHY FACADE?
 
-Existing GUI Frameworks are tangled messes of logic and pixels.
+GUI apps are tangled messes of logic and pixels.
 GTK, Qt, Electron, SwiftUI, they all make you think about both.
 Facade breaks the tangle. It's a **Protocol** not another widget toolkit.
 
