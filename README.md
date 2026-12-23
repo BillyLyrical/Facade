@@ -74,12 +74,10 @@ Planning a GUI Framwork is fun, but building it is a Big Job,
 and getting App Devs to choose your Framework is difficult.
 
 Realistically. very few App Devs are going to bet their project
-on your new, unproven and unpopular GUI.
+on your new, unproven and currently unpopular GUI.
 
 With LLM help, creating a Facade Face is an afternoons work.
 And then anyone using Facade can use your Face to display their Apps.
-And now you can compete with all the other GUI Frameworks.
-
 
 ## WHAT'S NEXT
 

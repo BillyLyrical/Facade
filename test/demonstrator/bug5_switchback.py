@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Bug 5 human-tour verify (automated): Stage B narrator switch-back.
 
-Repro from bug_analysis.md:
+Repro (was documented in bug_analysis.md — file removed):
   visage/CMD_SWITCH_FACE away from veneer → switch back →
   is the narration still on the TextArea?
 
