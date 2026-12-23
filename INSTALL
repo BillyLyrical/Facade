@@ -43,6 +43,10 @@ Optional:
 
     sudo apt install libfltk1.4-dev     # flint — any FLTK dev package that
                                         # provides fltk-config (FLTK ≥ 1.4)
+    sudo apt install libwebkit2gtk-4.1-dev  # dandy — WebKitGTK face
+                                        # (pkg-config webkit2gtk-4.1;
+                                        #  older distros: libwebkit2gtk-4.0-dev
+                                        #  and faces/dandy/Makefile 4.0)
     sudo apt install libmagickwand-dev  # fonzie
     sudo apt install libjansson-dev     # facade-ctl + apps/facade-acme
     # sudo apt install python3 golang-go  # Python / Go binding tests (tools/test.sh)
