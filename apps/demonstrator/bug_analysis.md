@@ -1,11 +1,23 @@
 # Bug 5 — face-switch loses current bound-var values
 
-Status: **fix landed + harness-verified + tour switch-back verify
-passed (2026-12-23). Debug tags stripped (all 9 files + `var_debug.h`
-deleted, plus the temporary `bind_log_ctor` in bind.c).** Automated
-repro of the exact tour path (Stage B narrator → flint → veneer) shows
-the welcome narration re-applied on the veneer TextArea after switch-back
-(`test/demonstrator/bug5_switchback.py`, 10/10).
+Status: **CLOSED — fix landed + harness-verified + tour switch-back
+verify passed (2026-12-23). Debug tags stripped (all 9 files +
+`var_debug.h` deleted, plus the temporary `bind_log_ctor` in bind.c).**
+Automated repro of the exact tour path (Stage B narrator → flint →
+veneer) shows the welcome narration re-applied on the veneer TextArea
+after switch-back (`test/demonstrator/bug5_switchback.py`, 10/10).
+
+Verdicts:
+
+| Hyp | Outcome |
+|-----|---------|
+| H1 (drop before widgets) | **Confirmed → fixed** (libfacade-face stash + mark_built) |
+| H2 (wrong surface / empty cache) | **Not repro’d** after H1 fix + tour verify |
+| H3 (visage options gate) | **Confirmed → fixed** (push on ready + app snapshot repaint) |
+| H4 (OK_SURFACE / listen URI race) | **Not repro’d** after H1 fix + tour verify |
+
+Separate (not Bug 5): **multi-window bind-map flake** — Phase 3 `s2`
+missing `count`; pre-existing gap, tracked outside this file (see §7).
 
 Symptom (handoff §5):
 
@@ -123,7 +135,13 @@ to rebuild. OK_SURFACE + replay can land before `rebuild_tree` runs.
 Fresh spawn path (`main()` wait_for_tree → build → FACE_READY) is
 ordered correctly — unless GTK idle rebuild re-runs after ready.
 
-### H2 — replay targets the wrong surface / cache is empty
+### H2 — replay targets the wrong surface / cache is empty — NOT REPRO'D
+
+**Verdict (2026-12-23):** not repro’d after the H1 stash/flush fix and
+the 10/10 tour switch-back verify. No `APP surface_remove` during swap
+observed on the closed path; cache held the welcome text through FACE_SWAP.
+Left here as a residual only if a future multi-window / close-during-swap
+run shows empty replay.
 
 **Claim.** Demonstrator `safe_var` only sends when `tour.bind.surface_id`
 is set; during the swap gap sends fail and the value is **not queued**
@@ -147,7 +165,12 @@ over with a guide repaint.
 **Fixed** (app-side): `on_surface_ready` → `push_options()` re-pushes
 `app_options` + `face_options`. STATE_* change-gate stays (2.5s poll).
 
-### H4 — broker OK_SURFACE / face URI race
+### H4 — broker OK_SURFACE / face URI race — NOT REPRO'D
+
+**Verdict (2026-12-23):** not repro’d after the H1 fix + tour verify —
+replay reached the reattached veneer (textarea text present in log).
+Not re-instrumented on the stripped debug plan; closed for the tour path.
+Reopen if `reconnect failed` shows up on a real two-seat / swap-back run.
 
 Replay goes to `existing->face_conn` after reconnect to the URI in
 OK_SURFACE. If OK_SURFACE is sent before the new face's listen socket is
@@ -158,10 +181,12 @@ two seats / swap-back can collide or connect to a stale path.
 
 ---
 
-## 4. Debug-log plan (temporary; strip after the fix) — STRIPPED 2026-12-23
+## 4. Debug-log plan — HISTORICAL (tags stripped 2026-12-23)
 
-**Historical.** All tags below were removed once the H1 fix landed;
-`var_debug.h` is deleted. Kept for the record only — do not re-add.
+**Do not re-add.** All tags below were removed once the H1 fix landed;
+`var_debug.h` is deleted. Used to confirm H1 / kill the widget-gate
+theory. H2 and H4 were closed by tour verify, not by a wholesale fill-in
+of §4.7 — that table was never completed as a single instrumented run.
 
 Goal: one tour run (veneer → visage → veneer) produces a single timeline
 that confirms or kills H1–H4. Every log line is pid-tagged and names the
@@ -257,9 +282,9 @@ grep -E 'APP |BRK |FACELIB |VENEER |VISAGE ' /tmp/var-debug.log \
 
 ---
 
-## 5. Likely fix (do not implement until logs confirm)
+## 5. Fix (landed 2026-12-23 — H1)
 
-**libfacade-face should buffer bound vars until the seat is built.**
+**libfacade-face buffers bound vars until the seat is built.**
 
 Rationale (matches the 3-body close lesson):
 
@@ -320,3 +345,5 @@ Alternative rejected for now:
 | 2026-12-23 | Human tour run: i18n flips moved onto **Countdown** (not the narrator) and worked — different languages showed on Countdown's buttons, including the Blueprint-`Translate[]` fallback words. Switch-face-back path was not exercised in that run (closed later same day — see bottom row). |
 | 2026-12-23 | **Debug tags stripped** (§4 plan executed): every `vd()` call and `var_debug.h` include removed from the 9 files, `facade/src/var_debug.h` deleted, temporary `bind_log_ctor` in bind.c removed. Components rebuild warning-clean. §4 below is historical — do not re-add. |
 | 2026-12-23 | **Tour switch-back verify closed:** `test/demonstrator/bug5_switchback.py` — Stage B guide welcome narration on veneer → `CMD_SWITCH_FACE` flint → back to veneer → textarea log shows the same non-empty welcome text after switch-back. 10/10 PASS. Exact Bug 5 repro path (same wire as visage Try). |
+| 2026-12-23 | **Bug 5 CLOSED.** H1 confirmed→fixed; H3 confirmed→fixed (both halves); **H2 and H4 not repro’d** after H1 + tour verify — marked NOT REPRO'D in §3; residual only. §4 historical; §5 is the landed fix. |
+| 2026-12-23 | **Separate issue (not Bug 5):** Phase 3 2-window bind-map flake — `s2` missing `count` after multi-window bind map. Pre-existing multi-window gap; do not reopen Bug 5 for it. Track in handoff / face_vars notes if still failing. |
