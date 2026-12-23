@@ -70,28 +70,148 @@
 
     /* ── simple markdown renderer ── */
 
-    function simple_markdown(text) {
-        var html = text
-            .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-            .replace(/^### (.+)$/gm, "<h3>$1</h3>")
-            .replace(/^## (.+)$/gm, "<h2>$1</h2>")
-            .replace(/^# (.+)$/gm, "<h1>$1</h1>")
+    /* Inline pass on already-escaped text. Shared by prose and table cells. */
+    function md_inline(s) {
+        return s
             .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
             .replace(/\*(.+?)\*/g, "<em>$1</em>")
             .replace(/`(.+?)`/g, "<code>$1</code>")
             .replace(/\[(.+?)\]\((.+?)\)/g, function(_m, label, url) {
-                /* url is entity-escaped from the pass above - decode the
-                 * &amp; form before the scheme check so multi-param URLs
-                 * still resolve. Must not splice url raw into the attribute:
-                 * that is the real href hole (javascript: scheme, or a
-                 * quote breakout). Re-escape for attribute context. */
+                /* url is entity-escaped - decode &amp; before the scheme check
+                 * so multi-param URLs resolve. Never splice url raw into the
+                 * attribute (javascript: / quote breakout). Re-escape for attr. */
                 var href = safe_href(url.replace(/&amp;/g, "&"))
                     .replace(/&/g, "&amp;").replace(/"/g, "&quot;");
                 return '<a href="' + href + '" target="_blank" rel="noopener noreferrer">' + label + '</a>';
-            })
-            .replace(/^- (.+)$/gm, "<li>$1</li>")
-            .replace(/^---$/gm, "<hr>")
-            .replace(/\n/g, "<br>");
+            });
+    }
+
+    /* GFM pipe tables as HTML. A proportional face needs real <table> layout;
+     * monospace ASCII columns wreck body type. */
+    function is_table_sep(line) {
+        var t = line.trim();
+        if (t.length < 3) return false;
+        if (t.charAt(0) === '|') t = t.slice(1);
+        if (t.charAt(t.length - 1) === '|') t = t.slice(0, -1);
+        var parts = t.split('|');
+        if (!parts.length) return false;
+        for (var i = 0; i < parts.length; i++) {
+            if (!/^:?-+:?$/.test(parts[i].trim())) return false;
+        }
+        return true;
+    }
+
+    function split_table_row(line) {
+        var t = line.trim();
+        if (t.charAt(0) === '|') t = t.slice(1);
+        if (t.charAt(t.length - 1) === '|') t = t.slice(0, -1);
+        var cells = [], cur = '', i;
+        for (i = 0; i < t.length; i++) {
+            if (t.charAt(i) === '\\' && t.charAt(i + 1) === '|') { cur += '|'; i++; }
+            else if (t.charAt(i) === '|') { cells.push(cur); cur = ''; }
+            else cur += t.charAt(i);
+        }
+        cells.push(cur);
+        for (i = 0; i < cells.length; i++) cells[i] = cells[i].trim();
+        return cells;
+    }
+
+    function table_aligns(sep_line) {
+        var t = sep_line.trim();
+        if (t.charAt(0) === '|') t = t.slice(1);
+        if (t.charAt(t.length - 1) === '|') t = t.slice(0, -1);
+        var parts = t.split('|'), out = [];
+        for (var i = 0; i < parts.length; i++) {
+            var p = parts[i].trim();
+            if (p.charAt(0) === ':' && p.charAt(p.length - 1) === ':') out.push('center');
+            else if (p.charAt(p.length - 1) === ':') out.push('right');
+            else out.push('left');
+        }
+        return out;
+    }
+
+    function table_row_html(tag, cells, aligns) {
+        var h = '<tr>';
+        for (var i = 0; i < cells.length; i++) {
+            var a = aligns[i] || 'left';
+            h += '<' + tag + ' style="text-align:' + a + '">' +
+                md_inline(cells[i]) + '</' + tag + '>';
+        }
+        return h + '</tr>';
+    }
+
+    /* Consume a GFM table at escaped lines[i]; returns { html, next }. */
+    function render_table(lines, i) {
+        var aligns = table_aligns(lines[i + 1]);
+        var html = '<table><thead>' +
+            table_row_html('th', split_table_row(lines[i]), aligns) +
+            '</thead><tbody>';
+        var j = i + 2;
+        while (j < lines.length && lines[j].indexOf('|') !== -1 &&
+               !/^\s*$/.test(lines[j])) {
+            html += table_row_html('td', split_table_row(lines[j]), aligns);
+            j++;
+        }
+        return { html: html + '</tbody></table>', next: j };
+    }
+
+    function simple_markdown(text) {
+        var esc = text
+            .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        var lines = esc.split('\n');
+        var html = '';
+        var para = [];
+
+        function flush_para() {
+            if (!para.length) return;
+            html += '<p>' + md_inline(para.join('\n')).replace(/\n/g, '<br>') + '</p>';
+            para = [];
+        }
+
+        for (var i = 0; i < lines.length; i++) {
+            var line = lines[i];
+            var m;
+
+            if (/^\s*$/.test(line)) {
+                flush_para();
+                continue;
+            }
+            if (line.indexOf('|') !== -1 && i + 1 < lines.length &&
+                lines[i + 1].indexOf('|') !== -1 && is_table_sep(lines[i + 1])) {
+                flush_para();
+                var tbl = render_table(lines, i);
+                html += tbl.html;
+                i = tbl.next - 1;
+                continue;
+            }
+            if ((m = line.match(/^### (.+)$/))) {
+                flush_para();
+                html += '<h3>' + md_inline(m[1]) + '</h3>';
+                continue;
+            }
+            if ((m = line.match(/^## (.+)$/))) {
+                flush_para();
+                html += '<h2>' + md_inline(m[1]) + '</h2>';
+                continue;
+            }
+            if ((m = line.match(/^# (.+)$/))) {
+                flush_para();
+                html += '<h1>' + md_inline(m[1]) + '</h1>';
+                continue;
+            }
+            if (/^(-{3,}|\*{3,}|_{3,})\s*$/.test(line)) {
+                flush_para();
+                html += '<hr>';
+                continue;
+            }
+            if ((m = line.match(/^- (.+)$/))) {
+                flush_para();
+                html += '<li>' + md_inline(m[1]) + '</li>';
+                continue;
+            }
+            para.push(line);
+        }
+        flush_para();
         return html;
     }
 
