@@ -45,6 +45,41 @@ static void dispatch_signal(facade_bind_t *b, uint16_t surface_id,
 	         name, b->signal_count, surface_id);
 }
 
+/* --- Dispatch: admin ACK (CMD_STATE_ACK) ---
+ *
+ * Wire: u8 ok + u16 le msg_len + msg bytes (send_ack / STATE_REFRESH).
+ * Typed path is facade_bind_on_ack; raw frame still reaches on_state
+ * when nobody registered on_ack (older clients / demonstrator).
+ * Exclusive when both are set: ACK is a result, not a STATE_* dump. */
+
+static void dispatch_ack(facade_bind_t *b, const uint8_t *payload,
+                         uint16_t payload_len) {
+	int ok = 0;
+	char msg[256];
+
+	msg[0] = '\0';
+	if (payload_len >= 1) {
+		ok = payload[0] ? 1 : 0;
+		if (payload_len >= 3) {
+			uint16_t mlen = bind_unpack_u16(payload + 1);
+			const uint8_t *src = payload + 3;
+			if (3u + mlen > payload_len)
+				mlen = (uint16_t)(payload_len - 3);
+			if (mlen >= sizeof(msg)) mlen = sizeof(msg) - 1;
+			memcpy(msg, src, mlen);
+			msg[mlen] = '\0';
+		}
+	}
+
+	log_info("bind: ACK ok=%d msg='%s'", ok, msg);
+	if (b->on_ack) {
+		b->on_ack(b, ok, msg, b->ack_ud);
+		return;
+	}
+	if (b->on_state)
+		b->on_state(b, CMD_STATE_ACK, payload, payload_len, b->state_ud);
+}
+
 /* --- Dispatch: var --- */
 
 static void dispatch_var(facade_bind_t *b, uint16_t surface_id,
@@ -217,6 +252,8 @@ int bind_recv_one(facade_bind_t *b, ipc_client_t *src) {
 			break;
 
 		case CMD_STATE_ACK:
+			dispatch_ack(b, payload, (uint16_t)payload_len);
+			break;
 		case CMD_STATE_BLUEPRINTS:
 		case CMD_STATE_FACES:
 		case CMD_STATE_LOGICS:

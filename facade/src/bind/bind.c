@@ -603,6 +603,8 @@ int facade_bind_on_disconnected(facade_bind_t *b,
 	return 0;
 }
 
+/* Typed admin ACK/NACK (CMD_STATE_ACK). bind_recv dispatches here when
+ * registered; otherwise the raw frame falls through to on_state. */
 int facade_bind_on_ack(facade_bind_t *b, facade_ack_fn fn, void *ud) {
 	if (!b) return FACADE_BIND_ERR_CONN;
 	pthread_mutex_lock(&b->recv_lock);

@@ -975,8 +975,9 @@ WALK_HOLD_S = {
 # Language-flip pacing (handoff issue 10): apply_lang arms a gate that
 # stays closed until the broker acks both admin cmds (import +
 # set_language) and the face has had FLIP_SETTLE_S to rebuild. Acks
-# arrive as CMD_STATE_ACK on on_state — facade_bind_on_ack exists but
-# bind never fires it (dead API), so do not use on_ack here.
+# arrive as CMD_STATE_ACK on on_state — facade_bind_on_ack is the typed
+# admin path (bind_recv dispatches it when registered); we keep on_state
+# so the raw frame fallback covers us without an extra callback.
 CMD_STATE_ACK = 0x61
 FLIP_ACKS_EXPECTED = 2        # CMD_IMPORT_I18N + CMD_SET_LANGUAGE
 FLIP_TIMEOUT_S = float(env("DEMO_FLIP_TIMEOUT_S", "30"))
