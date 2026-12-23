@@ -156,7 +156,7 @@ apps/demonstrator/run.sh
 
 ## Status
 
-Pre-1.0, because Facade is a **Protocol** it really needs a **Community** to discuss and decide it's **Spec**.
+Pre-1.0 (2025), because Facade is a **Protocol** it needs a **Community** to discuss and decide it's **Spec**.
 
 
 ## CONTACT ME
