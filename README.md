@@ -95,7 +95,7 @@ i want to recruit gui devs to a committee to decide the spec for v2026.
 Read the documents in `facade/doc/` to learn more.
 
 ```
-app ──bind──▶ facaded ──face──▶ face (GTK3 / FLTK / WebSocket)
+app ──bind──▶ facaded ──face──▶ face (GTK3 / FLTK / WebKitGTK)
                   ↕
                DB (sqlite)
         (after handoff: app ◀──▶ face, direct)
@@ -119,8 +119,9 @@ app ──bind──▶ facaded ──face──▶ face (GTK3 / FLTK / WebSocke
 | `facade/src/bind` | `libfacade-bind` — app-side library (C, with Go/Python/Perl bindings) |
 | `faces/veneer` | GTK3 face |
 | `faces/flint` | FLTK face |
+| `faces/dandy` | WebKitGTK HTML face |
 | `faces/facade-ctl` | headless JSON-lines seat/observer |
-| `../faces/` (sibling) | out-of-tree faces: dandy (browser), rapture, cockpit |
+| `../faces/` (sibling) | out-of-tree faces: rapture, cockpit |
 | `apps/` | hello, countdown, demonstrator (self-guided tour), brochure — example apps |
 | `facade/spec/` | source of truth for widgets and properties |
 

@@ -1,0 +1,95 @@
+/* neuromancer — 1990s cyber: void black, neon cyan, scanlines. */
+
+:root {
+    --bg:          #070b10;
+    --bg-2:        #05080c;
+    --surface:     #101822;
+    --surface-2:   #16202c;
+    --border:      #2b3847;
+    --border-2:    #3d5163;
+    --text:        #d8f3ff;
+    --text-2:      #6a8499;
+    --text-3:      #4a6276;
+    --accent:      #00f0ff;
+    --accent-2:    #7dfff2;
+    --accent-soft: #0c2a33;
+    --danger:      #ff2a85;
+    --ok:          #39ff14;
+    --shadow:      0 0 0 1px rgba(0, 240, 255, 0.08), 0 8px 28px rgba(0, 0, 0, 0.55);
+    --shadow-sm:   0 0 0 1px rgba(0, 240, 255, 0.1);
+    --radius:      4px;
+    --radius-sm:   3px;
+    --radius-lg:   6px;
+    --font:        "IBM Plex Mono", "DejaVu Sans Mono", "Terminus", ui-monospace, monospace;
+    --font-mono:   "IBM Plex Mono", "DejaVu Sans Mono", ui-monospace, monospace;
+    --focus:       0 0 0 2px rgba(0, 240, 255, 0.55);
+}
+
+body {
+    background:
+        repeating-linear-gradient(
+            to bottom,
+            rgba(0, 240, 255, 0.03) 0px,
+            rgba(0, 240, 255, 0.03) 1px,
+            transparent 1px,
+            transparent 3px
+        ),
+        linear-gradient(180deg, #0d1520, #05080c);
+    color: var(--text);
+    text-shadow: none;
+}
+
+#status {
+    color: var(--accent);
+    border-bottom-color: rgba(0, 240, 255, 0.18);
+    background: rgba(7, 11, 16, 0.88);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.mw-window, .mw-dialog, .mw-expander, .mw-notebook {
+    border-color: rgba(0, 240, 255, 0.22);
+    box-shadow:
+        0 0 0 1px rgba(0, 240, 255, 0.08),
+        0 0 18px rgba(0, 240, 255, 0.06),
+        0 10px 30px rgba(0, 0, 0, 0.45);
+}
+
+.mw-button {
+    border-color: rgba(0, 240, 255, 0.45);
+    background: linear-gradient(180deg, #142230, #0c1620);
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-size: 12px;
+    box-shadow: 0 0 10px rgba(0, 240, 255, 0.12);
+}
+
+.mw-button:hover {
+    border-color: var(--accent);
+    color: var(--accent-2);
+    box-shadow: 0 0 16px rgba(0, 240, 255, 0.28);
+}
+
+.mw-entry, .mw-textarea, .mw-combobox {
+    border-color: rgba(0, 240, 255, 0.28);
+    background: #0a121a;
+    color: var(--text);
+    font-family: var(--font-mono);
+}
+
+.mw-title { color: var(--accent); letter-spacing: 0.12em; text-transform: uppercase; }
+
+.mw-progressbar {
+    border-color: rgba(0, 240, 255, 0.3);
+    background: #0a121a;
+}
+
+.mw-progressbar-fill {
+    background: linear-gradient(90deg, var(--accent), var(--danger));
+    box-shadow: 0 0 12px rgba(0, 240, 255, 0.55);
+}
+
+.mw-link, .mw-markdown a { color: var(--accent); border-bottom-color: rgba(0, 240, 255, 0.4); }
+
+.mw-label.muted { color: var(--text-2); }

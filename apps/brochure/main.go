@@ -206,6 +206,9 @@ Example:
 		fmt.Fprintln(os.Stderr, "brochure: cannot find facade/doc — pass --docs")
 		os.Exit(2)
 	}
+	if abs, err := filepath.Abs(root); err == nil {
+		root = abs
+	}
 
 	land := *landing
 	if land == "" {
@@ -235,6 +238,12 @@ Example:
 	}
 	if bpFile == "" {
 		fmt.Fprintln(os.Stderr, "brochure: cannot find brochure.face — pass --blueprint")
+		os.Exit(2)
+	}
+
+	// FilePicker opens in the current dir — make that the doc tree.
+	if err := os.Chdir(root); err != nil {
+		fmt.Fprintf(os.Stderr, "brochure: chdir %s: %v\n", root, err)
 		os.Exit(2)
 	}
 
@@ -326,10 +335,32 @@ Example:
 		fmt.Printf("brochure: open %s — %s\n", path, title)
 	})
 
+	// File▸Quit (menu) and last-window / disconnect all end the run loop.
+	// Set a flag here — tearing down the bind from inside a Poll callback
+	// re-enters the C library.
+	running := true
+	b.OnSignal("quit", func(surfaceID uint16, name string, val any) {
+		fmt.Println("brochure: quit")
+		running = false
+	})
+
+	// Last window closed → app exits (same rule as hello).
+	b.OnSurfaceClosed(func(surfaceID uint16, reason uint8, remaining uint32, text string) {
+		fmt.Printf("brochure: surface %d closed reason=%d remaining=%d\n",
+			surfaceID, reason, remaining)
+		if remaining == 0 {
+			running = false
+		}
+	})
+	b.OnDisconnected(func() {
+		fmt.Println("brochure: disconnected")
+		running = false
+	})
+
 	fmt.Printf("brochure: %d docs from %s\n", len(docs), root)
 	fmt.Printf("brochure: bound to %s  surface=%d\n", bindURI, b.SurfaceID())
 
-	for {
+	for running {
 		if _, err := b.Poll(200); err != nil {
 			fmt.Fprintf(os.Stderr, "brochure: poll: %v\n", err)
 			break

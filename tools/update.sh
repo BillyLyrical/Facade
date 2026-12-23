@@ -99,12 +99,12 @@ if [ -d "$FACES_EXT/cockpit" ]; then
     echo "  cockpit"
 fi
 
-if [ -d "$FACES_EXT/dandy" ]; then
-    make -C "$FACES_EXT/dandy" clean 2>/dev/null >/dev/null
-    make -C "$FACES_EXT/dandy" >/dev/null 2>&1 || { echo "BUILD FAILED: $FACES_EXT/dandy" >&2; exit 1; }
+if [ -d faces/dandy ]; then
+    make -C faces/dandy clean 2>/dev/null >/dev/null
+    make -C faces/dandy >/dev/null 2>&1 || { echo "BUILD FAILED: faces/dandy" >&2; exit 1; }
     echo "  dandy"
 else
-    echo "  dandy (skipped — not at $FACES_EXT/dandy)"
+    echo "  dandy (skipped — not at faces/dandy)"
 fi
 
 if pkg-config --exists jansson 2>/dev/null; then
@@ -165,7 +165,6 @@ if [ -f faces/flint/flint ]; then
 fi
 [ -f "$FACES_EXT/rapture/rapture" ] && cp "$FACES_EXT/rapture/rapture" "$BIN_DIR/" || true
 [ -f "$FACES_EXT/cockpit/cockpit" ] && cp "$FACES_EXT/cockpit/cockpit" "$BIN_DIR/" || true
-[ -f "$FACES_EXT/dandy/dandy" ] && cp "$FACES_EXT/dandy/dandy" "$BIN_DIR/" || true
 if [ -f faces/facade-ctl/facade-ctl ]; then
     cp faces/facade-ctl/facade-ctl "$BIN_DIR/"
 fi
@@ -205,16 +204,17 @@ BIN_DIR="$BIN_DIR" FACADE_HOME="$FACADE_HOME" FACADE_NO_SYSTEMD="$NO_SYS" sh "$R
 # real executable (/proc/self/exe resolves symlinks), so the assets live
 # in a real dir and ~/bin/dandy is only a symlink into it. Dropping a bare
 # dandy binary into ~/bin gives a blank page — docroot would be ~/bin.
-# Out-of-tree: $FACES_EXT/dandy (sibling faces/, not faces/ in this repo).
-if [ -x "$FACES_EXT/dandy/dandy" ]; then
+# In-tree: faces/dandy (WebKit face).
+if [ -x faces/dandy/dandy ]; then
 	DANDY_DIR="$FACADE_HOME/lib/dandy"
 	mkdir -p "$DANDY_DIR"
-	cp "$FACES_EXT/dandy/dandy" "$FACES_EXT/dandy/index.html" \
-	   "$FACES_EXT/dandy/style.css" "$FACES_EXT/dandy/client.js" "$DANDY_DIR/"
+	cp faces/dandy/dandy faces/dandy/index.html \
+	   faces/dandy/style.css faces/dandy/client.js "$DANDY_DIR/"
+	cp -r faces/dandy/styles "$DANDY_DIR/" 2>/dev/null || true
 	ln -sf "$DANDY_DIR/dandy" "$BIN_DIR/dandy"
 	echo "  dandy -> $DANDY_DIR (symlink $BIN_DIR/dandy)"
 else
-	echo "  dandy assets skipped — $FACES_EXT/dandy/dandy not built"
+	echo "  dandy assets skipped — faces/dandy/dandy not built"
 fi
 
 # --- clean logs ---

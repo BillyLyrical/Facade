@@ -1,0 +1,69 @@
+/* aqua — sea glass, gel buttons, waterline chrome. */
+
+:root {
+    --bg:          #c5e8ee;
+    --bg-2:        #b7dde6;
+    --surface:     #f7feff;
+    --surface-2:   #eef9fb;
+    --border:      #7eb8c6;
+    --border-2:    #2a9bb8;
+    --text:        #0a2a36;
+    --text-2:      #2f5d6c;
+    --text-3:      #5a8492;
+    --accent:      #0d7a96;
+    --accent-2:    #075c74;
+    --accent-soft: #d8f1f7;
+    --danger:      #e85d4c;
+    --ok:          #1f9e78;
+    --shadow:      0 2px 6px rgba(7, 58, 76, 0.18), 0 10px 24px rgba(7, 58, 76, 0.12);
+    --shadow-sm:   0 1px 2px rgba(7, 58, 76, 0.22);
+    --radius:      14px;
+    --radius-sm:   10px;
+    --radius-lg:   18px;
+    --focus:       0 0 0 3px rgba(13, 122, 150, 0.3);
+}
+
+body {
+    background:
+        repeating-linear-gradient(
+            to bottom,
+            rgba(255, 255, 255, 0.45) 0px,
+            rgba(255, 255, 255, 0.45) 2px,
+            rgba(42, 155, 184, 0.12) 2px,
+            rgba(42, 155, 184, 0.12) 4px
+        ),
+        linear-gradient(180deg, var(--surface-2), var(--bg), var(--bg-2));
+}
+
+.mw-window {
+    background: linear-gradient(180deg, var(--surface), var(--surface-2));
+    border-color: var(--border-2);
+}
+
+.mw-button {
+    border-radius: 12px;
+    border-color: var(--border-2);
+    background: linear-gradient(
+        180deg,
+        var(--surface) 0%,
+        #d5eef5 38%,
+        var(--border-2) 52%,
+        #d5eef5 100%
+    );
+    color: var(--text);
+    font-weight: 650;
+    text-shadow: 0 1px 0 rgba(255, 255, 255, 0.55);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.8),
+        inset 0 -2px 3px rgba(7, 58, 76, 0.18),
+        0 1px 2px rgba(7, 58, 76, 0.22);
+}
+
+.mw-button:hover {
+    filter: brightness(1.05);
+}
+
+.mw-entry, .mw-textarea, .mw-combobox {
+    border-radius: 10px;
+    background: var(--surface);
+}

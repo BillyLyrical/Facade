@@ -390,7 +390,7 @@ prompt, REPLACING cutover.
 | veneer | `gtk_widget_hide` |
 | flint | `MinimizeWindow` / `RestoreWindow` on `on_done` |
 | waxeye | `wxFrame::Hide` (needs wxWidgets to build here) |
-| dandy | WebSocket `{"type":"hide"}` |
+| dandy | JS `{"type":"hide"}` (WebKit bridge) |
 
 ---
 

@@ -60,10 +60,30 @@ static void pack_child(GtkWidget *container, GtkWidget *child,
 		if (!text) text = veneer_get_str(cw, PROP_TEXT, "Tab");
 		gtk_notebook_append_page(GTK_NOTEBOOK(container), child,
 		                         gtk_label_new(text));
+	} else if (GTK_IS_MENU_ITEM(container) && GTK_IS_MENU(child)) {
+		/* MenuItem containing a Menu = submenu. */
+		gtk_menu_item_set_submenu(GTK_MENU_ITEM(container), child);
 	} else if (GTK_IS_MENU(container)) {
-		gtk_menu_shell_append(GTK_MENU_SHELL(container), child);
+		/* GtkMenuShell wants GtkMenuItem rows. FilePicker etc. wrap. */
+		if (GTK_IS_MENU_ITEM(child))
+			gtk_menu_shell_append(GTK_MENU_SHELL(container), child);
+		else {
+			GtkWidget *item = gtk_menu_item_new();
+			gtk_container_add(GTK_CONTAINER(item), child);
+			gtk_menu_shell_append(GTK_MENU_SHELL(container), item);
+		}
 	} else if (GTK_IS_MENU_BAR(container)) {
-		gtk_menu_shell_append(GTK_MENU_SHELL(container), child);
+		/* Menu widget builds a GtkMenu popup — it needs a label row
+		 * in the bar. (Never-tested path before brochure: Menu was
+		 * appended raw and GTK dropped it.) */
+		if (GTK_IS_MENU(child)) {
+			const char *text = veneer_get_str(cw, PROP_TEXT, "");
+			GtkWidget *item = gtk_menu_item_new_with_label(text);
+			gtk_menu_item_set_submenu(GTK_MENU_ITEM(item), child);
+			gtk_menu_shell_append(GTK_MENU_SHELL(container), item);
+		} else if (GTK_IS_MENU_ITEM(child)) {
+			gtk_menu_shell_append(GTK_MENU_SHELL(container), child);
+		}
 	} else if (GTK_IS_TOOLBAR(container)) {
 		if (GTK_IS_TOOL_ITEM(child))
 			gtk_toolbar_insert(GTK_TOOLBAR(container), GTK_TOOL_ITEM(child), -1);
@@ -684,7 +704,23 @@ static GtkWidget *w_menu(VeneerWidget *w, VeneerCtx *ctx) {
 	return menu;
 }
 
+static void on_menuitem_activate(GtkMenuItem *item, gpointer data) {
+	VeneerCtx *ctx = data;
+	const char *sig = g_object_get_data(G_OBJECT(item), "veneer-onclick");
+	if (!sig || !ctx || !ctx->face || !ctx->surface_id) return;
+	const char *text = gtk_menu_item_get_label(item);
+	log_info("veneer: menu activate signal='%s' text='%s'",
+	         sig, text ? text : "");
+	facade_face_send_signal_string(ctx->face, ctx->session_id,
+	                               ctx->surface_id, sig, text);
+}
+
 static GtkWidget *w_menuitem(VeneerWidget *w, VeneerCtx *ctx) {
+	/* hint("separator") draws a divider row, not an action. */
+	const char *hint = veneer_get_str(w, PROP_HINT, NULL);
+	if (hint && strcmp(hint, "separator") == 0)
+		return gtk_separator_menu_item_new();
+
 	const char *text = veneer_get_str(w, PROP_TEXT, "item");
 	GtkWidget *item = gtk_menu_item_new_with_label(text);
 
@@ -701,6 +737,19 @@ static GtkWidget *w_menuitem(VeneerWidget *w, VeneerCtx *ctx) {
 	g_list_free(children);
 
 	apply_properties(w, item);
+
+	/* signal(...) is the MenuItem event slot (spec); onclick() works too. */
+	const char *sig = veneer_get_str(w, PROP_SIGNAL, NULL);
+	if (!sig) sig = veneer_get_str(w, PROP_ONCLICK, NULL);
+	if (sig) {
+		VeneerCtx *ctx_copy = g_new(VeneerCtx, 1);
+		*ctx_copy = *ctx;
+		g_object_set_data_full(G_OBJECT(item), "veneer-ctx", ctx_copy, g_free);
+		g_object_set_data_full(G_OBJECT(item), "veneer-onclick",
+		                       g_strdup(sig), g_free);
+		g_signal_connect(item, "activate", G_CALLBACK(on_menuitem_activate),
+		                 ctx_copy);
+	}
 	return item;
 }
 
@@ -815,6 +864,16 @@ static void on_filepicker_clicked(GtkButton *button, gpointer user_data) {
 	GtkWidget *dialog = gtk_file_chooser_dialog_new(title, NULL, action,
 		"_Cancel", GTK_RESPONSE_CANCEL,
 		"_Open", GTK_RESPONSE_ACCEPT, NULL);
+
+	/* Start in the process cwd (apps chdir to their content root).
+	 * Without this GTK opens on "Recent". */
+	{
+		char *cwd = g_get_current_dir();
+		if (cwd) {
+			gtk_file_chooser_set_current_folder(GTK_FILE_CHOOSER(dialog), cwd);
+			g_free(cwd);
+		}
+	}
 
 	if (filter && *filter) {
 		GtkFileFilter *ff = gtk_file_filter_new();

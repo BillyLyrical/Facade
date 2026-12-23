@@ -1,0 +1,501 @@
+/* dandy base widget styles.
+ *
+ * All colour / radius / spacing tokens live in :root so a theme
+ * stylesheet (theme.css → styles/<name>.css) only has to override
+ * variables, not re-specify every widget rule.
+ */
+
+:root {
+    --bg:          #eef1f5;
+    --bg-2:        #e4e9ef;
+    --surface:     #ffffff;
+    --surface-2:   #f7f9fb;
+    --border:      #d0d7de;
+    --border-2:    #b8c2cc;
+    --text:        #1c2128;
+    --text-2:      #5b6672;
+    --text-3:      #8b98a5;
+    --accent:      #2f6fed;
+    --accent-2:    #1f56c9;
+    --accent-soft: #e3ecfd;
+    --danger:      #d13c3c;
+    --ok:          #2f9e5c;
+    --shadow:      0 1px 2px rgba(16, 24, 40, 0.06), 0 4px 12px rgba(16, 24, 40, 0.06);
+    --shadow-sm:   0 1px 2px rgba(16, 24, 40, 0.08);
+    --radius:      10px;
+    --radius-sm:   6px;
+    --radius-lg:   14px;
+    --font:        "Inter", "SF Pro Text", -apple-system, BlinkMacSystemFont,
+                   "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    --font-mono:   "SF Mono", "JetBrains Mono", "Fira Code", ui-monospace, monospace;
+    --focus:       0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+html, body {
+    height: 100%;
+}
+
+body {
+    font-family: var(--font);
+    font-size: 14px;
+    line-height: 1.45;
+    color: var(--text);
+    background: var(--bg);
+    padding: 0;
+    -webkit-font-smoothing: antialiased;
+}
+
+#app {
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+}
+
+/* ── layout ── */
+
+.mw-window {
+    background: var(--surface);
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+    box-shadow: none;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+}
+
+.mw-app {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+}
+
+.mw-box {
+    display: flex;
+    gap: 10px;
+    padding: 10px 16px;
+}
+
+/* Outer stack is flush with the window; only inner boxes pad. */
+.mw-window > .mw-box {
+    padding: 0;
+    gap: 0;
+    flex: 1;
+    min-height: 0;
+}
+
+.mw-box.mw-vertical   { flex-direction: column; }
+.mw-box.mw-horizontal {
+    flex-direction: row;
+    align-items: stretch;
+    flex: 1;
+    min-height: 0;
+}
+
+/* Right-hand index column hugs its content; Markdown takes the rest. */
+.mw-box.mw-horizontal > .mw-markdown {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: auto;
+}
+
+/* Side panel: a vertical box inside a horizontal content row. */
+.mw-box.mw-horizontal > .mw-box {
+    flex: 0 0 220px;
+    overflow: auto;
+}
+
+select.mw-entry {
+    width: 100%;
+    min-height: 180px;
+}
+
+.mw-grid {
+    display: grid;
+    gap: 10px;
+}
+
+.mw-scrolled {
+    overflow: auto;
+    max-height: 420px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface-2);
+    padding: 8px;
+}
+
+.mw-separator {
+    border: 0;
+    border-top: 1px solid var(--border);
+    margin: 10px 0;
+}
+
+/* ── text ── */
+
+.mw-label {
+    padding: 4px 0;
+    line-height: 1.5;
+    color: var(--text);
+}
+
+.mw-label.heft-large { font-size: 1.35em; font-weight: 650; letter-spacing: -0.01em; }
+.mw-label.heft-small { font-size: 0.86em; color: var(--text-2); }
+.mw-label.bold       { font-weight: 650; }
+.mw-label.italic     { font-style: italic; }
+.mw-label.muted      { color: var(--text-2); }
+
+.mw-title {
+    font-size: 1.15em;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    padding: 2px 0 8px;
+    color: var(--text);
+}
+
+.mw-statusbar {
+    font-size: 12px;
+    color: var(--text-2);
+    padding: 6px 10px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+}
+
+.mw-markdown {
+    line-height: 1.55;
+    color: var(--text);
+}
+
+.mw-markdown h1, .mw-markdown h2, .mw-markdown h3 {
+    margin: 0.7em 0 0.35em;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+}
+
+.mw-markdown h1 { font-size: 1.45em; }
+.mw-markdown h2 { font-size: 1.22em; }
+.mw-markdown h3 { font-size: 1.08em; }
+
+.mw-markdown p { margin: 0.4em 0; }
+
+.mw-markdown code {
+    font-family: var(--font-mono);
+    font-size: 0.92em;
+    background: var(--bg-2);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 0.1em 0.35em;
+}
+
+.mw-markdown pre {
+    font-family: var(--font-mono);
+            font-size: 0.9em;
+    background: var(--bg-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 10px 12px;
+    overflow: auto;
+}
+
+.mw-markdown ul { padding-left: 1.3em; margin: 0.35em 0; }
+.mw-markdown li { margin: 0.15em 0; }
+.mw-markdown hr {
+    border: 0;
+    border-top: 1px solid var(--border);
+    margin: 0.9em 0;
+}
+
+.mw-markdown a {
+    color: var(--accent);
+    text-decoration: none;
+    border-bottom: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+.mw-markdown a:hover {
+    color: var(--accent-2);
+    border-bottom-color: var(--accent-2);
+}
+
+/* ── buttons ── */
+
+.mw-button {
+    appearance: none;
+    border: 1px solid var(--border-2);
+    background: linear-gradient(180deg, var(--surface), var(--surface-2));
+    color: var(--text);
+    font: inherit;
+    font-weight: 550;
+    padding: 7px 14px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    box-shadow: var(--shadow-sm);
+    transition: background 0.12s ease, border-color 0.12s ease, transform 0.05s ease;
+    white-space: nowrap;
+}
+
+.mw-button:hover {
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--border-2));
+    background: var(--surface);
+}
+
+.mw-button:active {
+    transform: translateY(1px);
+    background: var(--surface-2);
+}
+
+.mw-button:focus-visible {
+    outline: none;
+    box-shadow: var(--focus), var(--shadow-sm);
+}
+
+.mw-menuitem, .mw-toolitem {
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+}
+
+.mw-menuitem:hover, .mw-toolitem:hover {
+    background: var(--accent-soft);
+    border-color: transparent;
+}
+
+.mw-menubar {
+    display: flex;
+    gap: 2px;
+    padding: 4px 8px;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--border);
+    /* Full-bleed: first thing in the window, edge to edge. */
+    margin: 0;
+    border-radius: 0;
+    border-left: 0;
+    border-right: 0;
+    border-top: 0;
+    position: relative;
+    z-index: 50;
+    flex: 0 0 auto;
+}
+
+.mw-menu {
+    position: relative;
+    display: inline-block;
+}
+
+.mw-menu-label {
+    font: inherit;
+    color: var(--text);
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    padding: 5px 12px;
+    cursor: pointer;
+}
+
+.mw-menu-label:hover,
+.mw-menu.open .mw-menu-label {
+    background: var(--accent-soft);
+    border-color: var(--border);
+}
+
+.mw-menu-popup {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    min-width: 180px;
+    padding: 4px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow);
+    z-index: 60;
+}
+
+.mw-menu.open .mw-menu-popup {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.mw-menuitem {
+    text-align: left;
+    width: 100%;
+}
+
+.mw-menu-sep {
+    height: 1px;
+    margin: 4px 6px;
+    background: var(--border);
+}
+
+.mw-menu-popup .mw-entry {
+    margin: 4px;
+    width: calc(100% - 8px);
+}
+
+.mw-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 6px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    margin-bottom: 8px;
+}
+
+/* ── inputs ── */
+
+.mw-entry, .mw-textarea, .mw-combobox {
+    font: inherit;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border-2);
+    border-radius: var(--radius-sm);
+    padding: 7px 10px;
+    width: 100%;
+    max-width: 100%;
+    transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.mw-entry:focus, .mw-textarea:focus, .mw-combobox:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: var(--focus);
+}
+
+.mw-textarea {
+    min-height: 88px;
+    resize: vertical;
+    font-family: var(--font);
+}
+
+.mw-slider {
+    width: 100%;
+    accent-color: var(--accent);
+}
+
+.mw-checkbox {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 3px 0;
+    cursor: pointer;
+    user-select: none;
+}
+
+.mw-checkbox input[type="checkbox"],
+.mw-checkbox input[type="radio"] {
+    accent-color: var(--accent);
+    width: 15px;
+    height: 15px;
+}
+
+.mw-link {
+    color: var(--accent);
+    text-decoration: none;
+    border-bottom: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+.mw-link:hover {
+    color: var(--accent-2);
+    border-bottom-color: var(--accent-2);
+}
+
+/* ── feedback ── */
+
+.mw-progressbar {
+    height: 10px;
+    background: var(--bg-2);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.mw-progressbar-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 70%, #7dd3fc));
+    border-radius: 999px;
+    transition: width 0.2s ease;
+}
+
+.mw-image {
+    max-width: 100%;
+    border-radius: var(--radius-sm);
+}
+
+.mw-emoji {
+    font-size: 1.6em;
+    line-height: 1;
+}
+
+.mw-notebook {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    padding: 10px;
+}
+
+/* ── containers / chrome ── */
+
+.mw-dialog {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    padding: 12px;
+    box-shadow: var(--shadow);
+}
+
+.mw-dialog-title {
+    font-weight: 650;
+    margin-bottom: 8px;
+}
+
+.mw-expander {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    overflow: hidden;
+}
+
+.mw-expander-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    cursor: pointer;
+    font-weight: 550;
+    user-select: none;
+}
+
+.mw-expander-header:hover {
+    background: var(--surface-2);
+}
+
+.mw-expander-arrow {
+    display: inline-block;
+    width: 0.7em;
+    color: var(--text-3);
+    transition: transform 0.12s ease;
+}
+
+.mw-expander-body {
+    padding: 0 12px 12px;
+    border-top: 1px solid var(--border);
+}
+
+.mw-hspacer, .mw-vspacer {
+    flex: 1;
+    min-height: 1px;
+    min-width: 1px;
+}

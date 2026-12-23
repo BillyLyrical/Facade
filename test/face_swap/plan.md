@@ -11,7 +11,7 @@ acme holds a session on veneer; then, via `CMD_SWITCH_FACE`:
 
 1. veneer → **flint**   — session shows `flint`, `RUNNING`
 2. flint → **veneer**   — back to `veneer`, `RUNNING`
-3. veneer → **dandy**   — smoke: `dandy`, `RUNNING` (+ HTTP 200 on its port)
+3. veneer → **dandy**   — smoke: `dandy`, `RUNNING` (process alive — no HTTP port)
 4. dandy → **veneer**   — home on the default face
 
 After every step: same session id, acme still alive (the app never

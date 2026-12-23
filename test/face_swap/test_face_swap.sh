@@ -24,7 +24,6 @@ if [ -z "${DISPLAY:-}" ]; then
 fi
 
 export LD_LIBRARY_PATH="$REPO/facade/lib:${LD_LIBRARY_PATH:-}"
-export DANDY_NO_BROWSER=1   # spawned faces inherit env (posix_spawn environ)
 
 FACED="$REPO/facade/src/broker/facaded"
 ACME="$REPO/apps/facade-acme/facade-acme"
@@ -32,8 +31,8 @@ CTL="$REPO/faces/facade-ctl/facade-ctl"
 SWITCH="$REPO/test/face_swap/switch_face"
 VEN="$REPO/faces/veneer/veneer"
 FLINT="$REPO/faces/flint/flint"
-# dandy is out-of-tree (sibling faces/); smoke is optional if absent.
-DANDY="${DANDY:-$REPO/../faces/dandy/dandy}"
+# dandy is in-tree (WebKit face); smoke is optional if not built.
+DANDY="${DANDY:-$REPO/faces/dandy/dandy}"
 
 for b in "$FACED" "$ACME" "$CTL" "$VEN" "$FLINT"; do
 	[ -x "$b" ] || { echo "ERROR: missing binary: $b (run make first)" >&2; exit 1; }
@@ -134,13 +133,9 @@ app_intact() {
 	[ "$(sessions_json | sess 'd["sessions"][0]["id"]')" = "$SID" ]
 }
 
-# http_status <port> — best-effort GET / for the dandy smoke
-http_status() {
-	python3 -c "import urllib.request
-try:
-	print(urllib.request.urlopen('http://127.0.0.1:$1/', timeout=3).status)
-except Exception:
-	print(0)" 2>/dev/null || echo 0
+# dandy_alive — process check (no HTTP port in the WebKit face)
+dandy_alive() {
+	pgrep -u "$(id -u)" -x dandy >/dev/null 2>&1
 }
 
 # do_swap <face> — drive CMD_SWITCH_FACE and settle on RUNNING
@@ -248,12 +243,10 @@ do_swap veneer
 if [ "$HAVE_DANDY" = 1 ]; then
 	step "swap veneer → dandy (smoke)"
 	do_swap dandy
-	PORT=$((8079 + SID))
-	CODE=$(http_status "$PORT")
-	if [ "$CODE" = "200" ]; then
-		ok "dandy serves HTTP 200 on port $PORT"
+	if dandy_alive; then
+		ok "dandy process alive (WebKit face, no port)"
 	else
-		bad "dandy HTTP on port $PORT (got $CODE)"
+		bad "dandy process not running after swap"
 	fi
 
 	step "swap dandy → veneer"

@@ -1,0 +1,35 @@
+/* dark — cool graphite, no gradients. */
+
+:root {
+    --bg:          #12161c;
+    --bg-2:        #0c1015;
+    --surface:     #1a2028;
+    --surface-2:   #222a34;
+    --border:      #2c3642;
+    --border-2:    #3a4654;
+    --text:        #e7edf4;
+    --text-2:      #9aa8b6;
+    --text-3:      #6b7a89;
+    --accent:      #6ea8fe;
+    --accent-2:    #8bbcff;
+    --accent-soft: #1e2f4a;
+    --danger:      #ff7b7b;
+    --ok:          #5dcea0;
+    --shadow:      0 1px 2px rgba(0, 0, 0, 0.35), 0 8px 24px rgba(0, 0, 0, 0.28);
+    --shadow-sm:   0 1px 2px rgba(0, 0, 0, 0.35);
+    --focus:       0 0 0 3px rgba(110, 168, 254, 0.35);
+}
+
+body {
+    background:
+        radial-gradient(1000px 420px at 12% -12%, rgba(110, 168, 254, 0.12), transparent),
+        linear-gradient(180deg, var(--bg), var(--bg-2));
+}
+
+.mw-button {
+    background: linear-gradient(180deg, var(--surface-2), var(--surface));
+}
+
+.mw-progressbar-fill {
+    background: linear-gradient(90deg, var(--accent), #8bbcff);
+}

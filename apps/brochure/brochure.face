@@ -1,33 +1,49 @@
 App[
     Window[
         title("Facade docs")
-        width(880)
+        width(980)
         height(640)
         Box[
             orientation("vertical")
-            Box[
-                orientation("horizontal")
-                margin(8)
-                Label[ text("Doc:") bold(true) ]
-                ComboBox[
-                    options(Var[bind("docs") default("")])
-                    onchange("pick")
-                    rows(16)
-                ]
-                FilePicker[
-                    text("Open…")
-                    filter(".md")
-                    onchange("open")
-                ]
-                HSpacer[]
-                Label[
-                    text(Var[bind("title") default("")])
-                    bold(true)
+            MenuBar[
+                Menu[
+                    text("File")
+                    FilePicker[
+                        text("Open…")
+                        filter(".md")
+                        tooltip("Open a markdown file from the current directory")
+                        onchange("open")
+                    ]
+                    MenuItem[
+                        text("")
+                        hint("separator")
+                    ]
+                    MenuItem[
+                        text("Quit")
+                        signal("quit")
+                    ]
                 ]
             ]
-            Separator[]
-            Markdown[
-                text(Var[bind("body") default("Loading…")])
+            Box[
+                orientation("horizontal")
+                Markdown[
+                    text(Var[bind("body") default("Loading…")])
+                ]
+                Box[
+                    orientation("vertical")
+                    margin(8)
+                    Label[ text("Index") bold(true) ]
+                    ComboBox[
+                        options(Var[bind("docs") default("")])
+                        onchange("pick")
+                        rows(20)
+                        tooltip("Pick a document from the catalog")
+                    ]
+                    Label[
+                        text(Var[bind("title") default("")])
+                        bold(true)
+                    ]
+                ]
             ]
         ]
     ]

@@ -6,7 +6,7 @@ A practical guide for developers building apps on the Facade framework.
 
 Facade separates your app's logic from its presentation. You write blueprints
 (describing what the UI looks like) and logic (describing what it does). A
-face — veneer (GTK3), flint (FLTK), dandy (browser, out-of-tree), or something yet unwritten — renders the actual pixels.
+face — veneer (GTK3), flint (FLTK), dandy (WebKitGTK), or something yet unwritten — renders the actual pixels.
 
 You never touch a widget toolkit. You never lay out a button. You never
 position a label. You describe structure and meaning; the face handles
