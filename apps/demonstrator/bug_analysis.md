@@ -1,12 +1,11 @@
 # Bug 5 — face-switch loses current bound-var values
 
-Status: **fix landed + harness-verified. Debug tags stripped (all 9
-files + `var_debug.h` deleted, plus the temporary `bind_log_ctor` in
-bind.c). One thing still open: the human-tour verify of the exact
-repro (visage → switch face away → switch back to veneer → is the
-narration there?) has not been explicitly exercised.** The walk runs
-visage but the switch-back is human-driven and nobody has called it
-either way this session.
+Status: **fix landed + harness-verified + tour switch-back verify
+passed (2026-12-23). Debug tags stripped (all 9 files + `var_debug.h`
+deleted, plus the temporary `bind_log_ctor` in bind.c).** Automated
+repro of the exact tour path (Stage B narrator → flint → veneer) shows
+the welcome narration re-applied on the veneer TextArea after switch-back
+(`test/demonstrator/bug5_switchback.py`, 10/10).
 
 Symptom (handoff §5):
 
@@ -318,5 +317,6 @@ Alternative rejected for now:
 | 2026-12-23 | **H3 fix:** visage `push_options()` on `on_surface_ready` — reattached face resees `face_options`/`app_options` even when the joined string is unchanged. STATE_* change-gate kept (poll is 2.5s). Separate from H1. |
 | 2026-12-23 | **H3 class fix:** apps re-publish their whole var snapshot on `on_surface_ready` (`9a296ee`) — demonstrator `repaint()` walks `_last_vars`, brochure/fonzie/groucho/hello/facade-acme same shape. This is the app-side half; H1 stash is the face-side half. |
 | 2026-12-23 | Post-`10e40e9` note: same-face HOT_RELOAD now sends `SURFACE_GONE` before the re-emit so `surface_alloc` re-parses (that was the "old tree sticks" case in the 10:02 log note above). Geometry save/restore added in veneer. This is the *language-flip* reload path, not the face-swap path — see handoff issue 7 and `facade/doc/i18n.md`. |
-| 2026-12-23 | Human tour run: i18n flips moved onto **Countdown** (not the narrator) and worked — different languages showed on Countdown's buttons, including the Blueprint-`Translate[]` fallback words. Switch-face-back path was not explicitly exercised, so the tour verify above is still outstanding. Not reported broken either. |
-| 2026-12-23 | **Debug tags stripped** (§4 plan executed): every `vd()` call and `var_debug.h` include removed from the 9 files, `facade/src/var_debug.h` deleted, temporary `bind_log_ctor` in bind.c removed. Components rebuild warning-clean. §4 below is historical — do not re-add. Human-tour switch-back verify still open. |
+| 2026-12-23 | Human tour run: i18n flips moved onto **Countdown** (not the narrator) and worked — different languages showed on Countdown's buttons, including the Blueprint-`Translate[]` fallback words. Switch-face-back path was not exercised in that run (closed later same day — see bottom row). |
+| 2026-12-23 | **Debug tags stripped** (§4 plan executed): every `vd()` call and `var_debug.h` include removed from the 9 files, `facade/src/var_debug.h` deleted, temporary `bind_log_ctor` in bind.c removed. Components rebuild warning-clean. §4 below is historical — do not re-add. |
+| 2026-12-23 | **Tour switch-back verify closed:** `test/demonstrator/bug5_switchback.py` — Stage B guide welcome narration on veneer → `CMD_SWITCH_FACE` flint → back to veneer → textarea log shows the same non-empty welcome text after switch-back. 10/10 PASS. Exact Bug 5 repro path (same wire as visage Try). |

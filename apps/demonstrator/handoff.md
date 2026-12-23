@@ -135,8 +135,8 @@ Done in the pacing/debug pass (this session, uncommitted):
   temporary `bind_log_ctor` log-capture constructor in bind.c) and
   `facade/src/var_debug.h` deleted. All five touched components
   rebuild warning-clean (the `_POSIX_C_SOURCE` redefines are
-  pre-existing). Human-tour verify of the switch-back repro is still
-  outstanding (issue 5).
+  pre-existing). Human-tour switch-back verify later closed same day
+  via `test/demonstrator/bug5_switchback.py` (10/10) — issue 5.
 - **Issue 10 pacing gate** — see issue 10 for the full write-up.
 - **Scenes → Pages, one contiguous range:** the window/terminal
   counter now reads `Page {n}/19`, not `Scene {n}/{stage}`. Stage A
@@ -441,10 +441,10 @@ tables keep the rendered form.
 
 ## Next session, in order
 
-1. **Explicitly exercise the Bug 5 repro**: visage → switch face away
-   → switch back to veneer → is the narration there? Debug tags are
-   stripped; only this human verify remains. See
-   [`bug_analysis.md`](bug_analysis.md) status.
+1. ~~**Explicitly exercise the Bug 5 repro**~~ — **done 2026-12-23**:
+   `test/demonstrator/bug5_switchback.py` drove Stage B narrator →
+   flint → veneer; welcome narration re-applied on the TextArea after
+   switch-back (10/10). See [`bug_analysis.md`](bug_analysis.md).
 2. Optional copy polish: heredoc copy authoring (see copy-authoring
    note) if the `\n` escapes start to hurt; TextArea sizing (1) when
    spec work is wanted.
