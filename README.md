@@ -121,7 +121,6 @@ app ──bind──▶ facaded ──face──▶ face (GTK3 / FLTK / WebKitGT
 | `faces/flint` | FLTK face |
 | `faces/dandy` | WebKitGTK HTML face |
 | `faces/facade-ctl` | headless JSON-lines seat/observer |
-| `../faces/` (sibling) | out-of-tree faces: rapture, cockpit |
 | `apps/` | hello, countdown, demonstrator (self-guided tour), brochure — example apps |
 | `facade/spec/` | source of truth for widgets and properties |
 
