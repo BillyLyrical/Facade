@@ -54,10 +54,81 @@ static char g_i18n_app_select[256] = "";
 static char g_bp_ids[BP_MAX][128];
 static char g_bp_names[BP_MAX][128];
 static char g_bp_paths[BP_MAX][512];
+static char g_bp_opts[BP_MAX][256];
 static int  g_bp_count = 0;
+
+/* Parallel arrays for ComboBox options — pick signals carry an index
+ * (veneer on_combo_changed sends "0","1",…); resolve against these. */
+#define LIST_MAX 64
+static char g_fac_ids[LIST_MAX][128];
+static int  g_fac_count = 0;
+static char g_logic_names[LIST_MAX][128];
+static int  g_logic_count = 0;
+static char g_langs[LIST_MAX][64];
+static int  g_lang_count = 0;
+static char g_app_ids[LIST_MAX][128];
+static char g_app_opts[LIST_MAX][128];
+static int  g_app_count = 0;
+static char g_trans_selected[512] = "";
 
 static volatile int g_remaining = 1;
 static void sighandler(int sig) { (void)sig; g_remaining = 0; }
+
+/* ComboBox onchange: veneer sends "0","1",…; accept bare key too. */
+static int pick_from_list(const char *val, char items[][128], int count,
+                          char *out, size_t out_cap) {
+	if (!val || !*val || count <= 0) return -1;
+	char *end = NULL;
+	long idx = strtol(val, &end, 10);
+	if (end && *end == '\0' && idx >= 0 && idx < count) {
+		snprintf(out, out_cap, "%s", items[idx]);
+		return 0;
+	}
+	for (int i = 0; i < count; i++) {
+		if (strcmp(items[i], val) == 0) {
+			snprintf(out, out_cap, "%s", items[i]);
+			return 0;
+		}
+	}
+	return -1;
+}
+
+static int pick_lang(const char *val, char *out, size_t out_cap) {
+	if (!val || !*val || g_lang_count <= 0) return -1;
+	char *end = NULL;
+	long idx = strtol(val, &end, 10);
+	if (end && *end == '\0' && idx >= 0 && idx < g_lang_count) {
+		snprintf(out, out_cap, "%s", g_langs[idx]);
+		return 0;
+	}
+	for (int i = 0; i < g_lang_count; i++) {
+		if (strcmp(g_langs[i], val) == 0) {
+			snprintf(out, out_cap, "%s", g_langs[i]);
+			return 0;
+		}
+	}
+	return -1;
+}
+
+/* bp_select options are "identity/name" — resolve index into that form. */
+static int pick_bp_opt(const char *val, char *out, size_t out_cap) {
+	if (!val || !*val || g_bp_count <= 0) return -1;
+	char *end = NULL;
+	long idx = strtol(val, &end, 10);
+	if (end && *end == '\0' && idx >= 0 && idx < g_bp_count) {
+		snprintf(out, out_cap, "%s/%s", g_bp_ids[idx], g_bp_names[idx]);
+		return 0;
+	}
+	for (int i = 0; i < g_bp_count; i++) {
+		char opt[256];
+		snprintf(opt, sizeof(opt), "%s/%s", g_bp_ids[i], g_bp_names[i]);
+		if (strcmp(opt, val) == 0) {
+			snprintf(out, out_cap, "%s", opt);
+			return 0;
+		}
+	}
+	return -1;
+}
 
 /* --- Helpers --- */
 
@@ -119,6 +190,7 @@ static void handle_state_blueprints(const uint8_t *payload, uint16_t len) {
 	char ids[4096]; int ipos = 0;
 	uint16_t off = 2;
 	g_bp_count = 0;
+	g_app_count = 0;
 	for (uint16_t i = 0; i < count && off < len; i++) {
 		char identity[128], name[128], path[512];
 		if (read_wire_str(payload, len, &off, identity, sizeof(identity)) < 0) break;
@@ -126,17 +198,24 @@ static void handle_state_blueprints(const uint8_t *payload, uint16_t len) {
 		if (read_wire_str(payload, len, &off, path, sizeof(path)) < 0) break;
 		int w = snprintf(options + pos, sizeof(options) - pos, "%s/%s,", identity, name);
 		if (w > 0 && pos + w < (int)sizeof(options)) pos += w;
-		/* Unique identities for i18n_app_select */
-		if (identity[0] && !strstr(ids, identity)) {
-			w = snprintf(ids + ipos, sizeof(ids) - ipos, "%s,", identity);
-			if (w > 0 && ipos + w < (int)sizeof(ids)) ipos += w;
-		}
-		/* Cache path for blueprint i18n scan */
+		/* Cache path for blueprint i18n scan + pick resolve */
 		if (g_bp_count < BP_MAX) {
 			snprintf(g_bp_ids[g_bp_count], sizeof(g_bp_ids[0]), "%s", identity);
 			snprintf(g_bp_names[g_bp_count], sizeof(g_bp_names[0]), "%s", name);
 			snprintf(g_bp_paths[g_bp_count], sizeof(g_bp_paths[0]), "%s", path);
+			snprintf(g_bp_opts[g_bp_count], sizeof(g_bp_opts[0]), "%s/%s", identity, name);
 			g_bp_count++;
+		}
+		/* Unique identities for i18n_app_select (options + parallel array) */
+		int seen = 0;
+		for (int j = 0; j < g_app_count; j++)
+			if (strcmp(g_app_ids[j], identity) == 0) { seen = 1; break; }
+		if (identity[0] && !seen && g_app_count < LIST_MAX) {
+			snprintf(g_app_ids[g_app_count], sizeof(g_app_ids[0]), "%s", identity);
+			snprintf(g_app_opts[g_app_count], sizeof(g_app_opts[0]), "%s", identity);
+			g_app_count++;
+			w = snprintf(ids + ipos, sizeof(ids) - ipos, "%s,", identity);
+			if (w > 0 && ipos + w < (int)sizeof(ids)) ipos += w;
 		}
 	}
 	if (pos > 0) options[--pos] = '\0';
@@ -151,6 +230,7 @@ static void handle_state_faces(const uint8_t *payload, uint16_t len) {
 	if (len < 2) return;
 	uint16_t count = (uint16_t)payload[0] | ((uint16_t)payload[1] << 8);
 	char options[4096]; int pos = 0; uint16_t off = 2;
+	g_fac_count = 0;
 	for (uint16_t i = 0; i < count && off < len; i++) {
 		char id[128], path[512], name[128];
 		if (read_wire_str(payload, len, &off, id, sizeof(id)) < 0) break;
@@ -159,6 +239,10 @@ static void handle_state_faces(const uint8_t *payload, uint16_t len) {
 		if (off + 1 > len) break; off += 1;
 		int w = snprintf(options + pos, sizeof(options) - pos, "%s,", id);
 		if (w > 0 && pos + w < (int)sizeof(options)) pos += w;
+		if (g_fac_count < LIST_MAX) {
+			snprintf(g_fac_ids[g_fac_count], sizeof(g_fac_ids[0]), "%s", id);
+			g_fac_count++;
+		}
 	}
 	if (pos > 0) options[--pos] = '\0';
 	if (g_surface_id && bind) {
@@ -171,6 +255,7 @@ static void handle_state_logics(const uint8_t *payload, uint16_t len) {
 	if (len < 2) return;
 	uint16_t count = (uint16_t)payload[0] | ((uint16_t)payload[1] << 8);
 	char options[4096]; int pos = 0; uint16_t off = 2;
+	g_logic_count = 0;
 	for (uint16_t i = 0; i < count && off < len; i++) {
 		char logic[128], bp[128], fac[128];
 		if (read_wire_str(payload, len, &off, logic, sizeof(logic)) < 0) break;
@@ -179,6 +264,10 @@ static void handle_state_logics(const uint8_t *payload, uint16_t len) {
 		if (off + 1 > len) break; off += 1;
 		int w = snprintf(options + pos, sizeof(options) - pos, "%s,", logic);
 		if (w > 0 && pos + w < (int)sizeof(options)) pos += w;
+		if (g_logic_count < LIST_MAX) {
+			snprintf(g_logic_names[g_logic_count], sizeof(g_logic_names[0]), "%s", logic);
+			g_logic_count++;
+		}
 	}
 	if (pos > 0) options[--pos] = '\0';
 	if (g_surface_id && bind) facade_bind_send_var_string_to(bind, g_surface_id, "logic_select", options);
@@ -188,11 +277,16 @@ static void handle_state_languages(const uint8_t *payload, uint16_t len) {
 	if (len < 2) return;
 	uint16_t count = (uint16_t)payload[0] | ((uint16_t)payload[1] << 8);
 	char options[4096]; int pos = 0; uint16_t off = 2;
+	g_lang_count = 0;
 	for (uint16_t i = 0; i < count && off < len; i++) {
 		char lang[128];
 		if (read_wire_str(payload, len, &off, lang, sizeof(lang)) < 0) break;
 		int w = snprintf(options + pos, sizeof(options) - pos, "%s,", lang);
 		if (w > 0 && pos + w < (int)sizeof(options)) pos += w;
+		if (g_lang_count < LIST_MAX) {
+			snprintf(g_langs[g_lang_count], sizeof(g_langs[0]), "%s", lang);
+			g_lang_count++;
+		}
 	}
 	if (pos > 0) options[--pos] = '\0';
 	if (g_surface_id && bind) {
@@ -387,17 +481,23 @@ static void on_signal(facade_bind_t *b, uint16_t surface_id, const char *name,
 	} while(0)
 
 	/* App identity selected → refresh i18n sources label */
-	if (strcmp(name, "i18n_app_select") == 0 && val && type == TAG_STRING) {
-		int n = val_len < (int)sizeof(g_i18n_app_select) - 1 ? val_len : (int)sizeof(g_i18n_app_select) - 1;
-		memcpy(g_i18n_app_select, val, n); g_i18n_app_select[n] = '\0';
+	if (strcmp(name, "app_pick") == 0 && val && type == TAG_STRING) {
+		if (pick_from_list((const char *)val, g_app_ids, g_app_count,
+		                   g_i18n_app_select, sizeof(g_i18n_app_select)) != 0) {
+			/* bare identity fallback */
+			int n = val_len < (int)sizeof(g_i18n_app_select) - 1 ? val_len : (int)sizeof(g_i18n_app_select) - 1;
+			memcpy(g_i18n_app_select, val, n); g_i18n_app_select[n] = '\0';
+		}
 		update_i18n_sources();
 		return;
 	}
 
 	/* Blueprint selected → scan @keys for the i18n section */
-	if (strcmp(name, "bp_select") == 0 && val && type == TAG_STRING) {
-		int n = val_len < (int)sizeof(g_bp_selected) - 1 ? val_len : (int)sizeof(g_bp_selected) - 1;
-		memcpy(g_bp_selected, val, n); g_bp_selected[n] = '\0';
+	if (strcmp(name, "bp_pick") == 0 && val && type == TAG_STRING) {
+		if (pick_bp_opt((const char *)val, g_bp_selected, sizeof(g_bp_selected)) != 0) {
+			int n = val_len < (int)sizeof(g_bp_selected) - 1 ? val_len : (int)sizeof(g_bp_selected) - 1;
+			memcpy(g_bp_selected, val, n); g_bp_selected[n] = '\0';
+		}
 		char *slash = strchr(g_bp_selected, '/');
 		if (slash) {
 			*slash = '\0';
@@ -413,18 +513,52 @@ static void on_signal(facade_bind_t *b, uint16_t surface_id, const char *name,
 		return;
 	}
 
+	if (strcmp(name, "fac_pick") == 0 && val && type == TAG_STRING) {
+		if (pick_from_list((const char *)val, g_fac_ids, g_fac_count,
+		                   g_fac_selected, sizeof(g_fac_selected)) != 0) {
+			int n = val_len < (int)sizeof(g_fac_selected) - 1 ? val_len : (int)sizeof(g_fac_selected) - 1;
+			memcpy(g_fac_selected, val, n); g_fac_selected[n] = '\0';
+		}
+		return;
+	}
+
+	if (strcmp(name, "logic_pick") == 0 && val && type == TAG_STRING) {
+		if (pick_from_list((const char *)val, g_logic_names, g_logic_count,
+		                   g_logic_selected, sizeof(g_logic_selected)) != 0) {
+			int n = val_len < (int)sizeof(g_logic_selected) - 1 ? val_len : (int)sizeof(g_logic_selected) - 1;
+			memcpy(g_logic_selected, val, n); g_logic_selected[n] = '\0';
+		}
+		return;
+	}
+
+	if (strcmp(name, "lang_pick") == 0 && val && type == TAG_STRING) {
+		if (pick_lang((const char *)val, g_i18n_lang, sizeof(g_i18n_lang)) != 0) {
+			int n = val_len < (int)sizeof(g_i18n_lang) - 1 ? val_len : (int)sizeof(g_i18n_lang) - 1;
+			memcpy(g_i18n_lang, val, n); g_i18n_lang[n] = '\0';
+		}
+		if (g_surface_id && bind)
+			facade_bind_send_var_string_to(bind, g_surface_id, "i18n_lang", g_i18n_lang);
+		return;
+	}
+
+	if (strcmp(name, "trans_pick") == 0 && val && type == TAG_STRING) {
+		int n = val_len < (int)sizeof(g_trans_selected) - 1 ? val_len : (int)sizeof(g_trans_selected) - 1;
+		memcpy(g_trans_selected, val, n); g_trans_selected[n] = '\0';
+		return;
+	}
+
+	/* Legacy option-var names still capture if a face pushes selection
+	 * under the options bind (older blueprints). Prefer *_pick above. */
+
 	CAPTURE("bp_logic",    g_bp_logic);
 	CAPTURE("bp_name",     g_bp_name);
 	CAPTURE("bp_path",     g_bp_path);
 	CAPTURE("fac_id",      g_fac_id);
 	CAPTURE("fac_path",    g_fac_path);
 	CAPTURE("fac_name",    g_fac_name);
-	CAPTURE("fac_select",  g_fac_selected);
-	CAPTURE("fac_list",    g_fac_selected);
 	CAPTURE("logic_name",  g_logic_name);
 	CAPTURE("logic_bp",    g_logic_bp);
 	CAPTURE("logic_fac",   g_logic_fac);
-	CAPTURE("logic_select", g_logic_selected);
 	CAPTURE("pref_font",   g_pref_font);
 	CAPTURE("pref_font_size", g_pref_font_size);
 	CAPTURE("pref_fallback", g_pref_fallback);
@@ -436,23 +570,8 @@ static void on_signal(facade_bind_t *b, uint16_t surface_id, const char *name,
 	CAPTURE("i18n_src",    g_i18n_src);
 	CAPTURE("i18n_dst",    g_i18n_dst);
 	CAPTURE("i18n_lang",   g_i18n_lang);
-	CAPTURE("i18n_app_select", g_i18n_app_select);
 
 	#undef CAPTURE
-
-	/* Language ComboBox → fill the Entry + second ComboBox */
-	if (strcmp(name, "i18n_lang_select") == 0 && val && type == TAG_STRING) {
-		int n = val_len < (int)sizeof(g_i18n_lang) - 1 ? val_len : (int)sizeof(g_i18n_lang) - 1;
-		memcpy(g_i18n_lang, val, n); g_i18n_lang[n] = '\0';
-		if (g_surface_id && bind) facade_bind_send_var_string_to(bind, g_surface_id, "i18n_lang", g_i18n_lang);
-		return;
-	}
-	if (strcmp(name, "i18n_lang_select2") == 0 && val && type == TAG_STRING) {
-		int n = val_len < (int)sizeof(g_i18n_lang) - 1 ? val_len : (int)sizeof(g_i18n_lang) - 1;
-		memcpy(g_i18n_lang, val, n); g_i18n_lang[n] = '\0';
-		if (g_surface_id && bind) facade_bind_send_var_string_to(bind, g_surface_id, "i18n_lang", g_i18n_lang);
-		return;
-	}
 
 	(void)val_len;
 
@@ -482,7 +601,9 @@ static void on_signal(facade_bind_t *b, uint16_t surface_id, const char *name,
 		if (!home) { status(b, "HOME not set"); return; }
 		char path[1024];
 		int found = 0;
-		static const char *known[] = {"veneer", "rapture", "cockpit", "dandy", NULL};
+		static const char *known[] = {
+			"veneer", "flintlock", "dandy", "trinket", "pewter", NULL
+		};
 		for (int i = 0; known[i]; i++) {
 			snprintf(path, sizeof(path), "%s/bin/%s", home, known[i]);
 			if (access(path, X_OK) == 0) {
@@ -748,16 +869,12 @@ int main(int argc, char **argv) {
 	facade_bind_on_signal(bind, "bp_logic", on_signal, NULL);
 	facade_bind_on_signal(bind, "bp_name", on_signal, NULL);
 	facade_bind_on_signal(bind, "bp_path", on_signal, NULL);
-	facade_bind_on_signal(bind, "bp_select", on_signal, NULL);
 	facade_bind_on_signal(bind, "fac_id", on_signal, NULL);
 	facade_bind_on_signal(bind, "fac_path", on_signal, NULL);
 	facade_bind_on_signal(bind, "fac_name", on_signal, NULL);
-	facade_bind_on_signal(bind, "fac_select", on_signal, NULL);
-	facade_bind_on_signal(bind, "fac_list", on_signal, NULL);
 	facade_bind_on_signal(bind, "logic_name", on_signal, NULL);
 	facade_bind_on_signal(bind, "logic_bp", on_signal, NULL);
 	facade_bind_on_signal(bind, "logic_fac", on_signal, NULL);
-	facade_bind_on_signal(bind, "logic_select", on_signal, NULL);
 	facade_bind_on_signal(bind, "pref_font", on_signal, NULL);
 	facade_bind_on_signal(bind, "pref_font_size", on_signal, NULL);
 	facade_bind_on_signal(bind, "pref_fallback", on_signal, NULL);
@@ -769,9 +886,14 @@ int main(int argc, char **argv) {
 	facade_bind_on_signal(bind, "i18n_src", on_signal, NULL);
 	facade_bind_on_signal(bind, "i18n_dst", on_signal, NULL);
 	facade_bind_on_signal(bind, "i18n_lang", on_signal, NULL);
-	facade_bind_on_signal(bind, "i18n_lang_select", on_signal, NULL);
-	facade_bind_on_signal(bind, "i18n_lang_select2", on_signal, NULL);
-	facade_bind_on_signal(bind, "i18n_app_select", on_signal, NULL);
+
+	/* ComboBox picks (onchange → index as decimal string) */
+	facade_bind_on_signal(bind, "fac_pick", on_signal, NULL);
+	facade_bind_on_signal(bind, "logic_pick", on_signal, NULL);
+	facade_bind_on_signal(bind, "bp_pick", on_signal, NULL);
+	facade_bind_on_signal(bind, "lang_pick", on_signal, NULL);
+	facade_bind_on_signal(bind, "app_pick", on_signal, NULL);
+	facade_bind_on_signal(bind, "trans_pick", on_signal, NULL);
 
 	/* Button click signals */
 	facade_bind_on_signal(bind, "fac_scan", on_signal, NULL);

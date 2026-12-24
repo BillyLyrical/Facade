@@ -294,7 +294,10 @@ update property:
 
 ```
 Label[ text("Ready") Var[ bind("status") default("Ready") ] ]
-ComboBox[ options("") Var[ bind("languages") default("en,fr,de") ] ]
+ComboBox[
+  options("") Var[ bind("languages") default("en,fr,de") ]
+  onchange("lang_pick")
+]
 ```
 
 ### Multiple Bindings to the Same Variable
@@ -342,6 +345,24 @@ facade_bind_send_var_string_to(b, surface_id, "languages", "en,fr,de,es");
 ```
 
 The face rebuilds the dropdown with the new options.
+
+Selection is a **separate** signal. Set `onchange` in the blueprint or the
+user's pick never reaches Logic:
+
+```
+ComboBox[
+  options(Var[ bind("languages") default("en,fr,de") ])
+  onchange("lang_pick")
+]
+```
+
+- `options` / bind name → app → face (the list)
+- `onchange("…")` → face → app (the pick)
+
+They must be different names. Keep a **parallel array** of the list you
+pushed; the pick carries an **index** (see Receiving → ComboBox below).
+Working examples: `apps/brochure` (`docs` / `pick`), `apps/visage`
+(`app_options` / `app_pick`).
 
 ### Sending vs Receiving
 
@@ -835,16 +856,41 @@ CAPTURE("search", g_search);
 CAPTURE("email", g_email);
 ```
 
-### ComboBox Options
+### ComboBox Selection (onchange)
 
-ComboBoxes accept a comma-separated string of options:
+ComboBox options are a comma-separated string:
 
 ```c
 facade_bind_send_var_string_to(b, surface_id, "my_combo", "option1,option2,option3");
 ```
 
-The face renders these as a dropdown. When the user selects one,
-the `onchange` signal fires with the selected value.
+The face renders these as a dropdown. When the user selects an item and
+the widget has `onchange("slot")`, the face sends signal `slot` with the
+selected **index as a decimal string** (`"0"`, `"1"`, …) — not the option
+text. Some faces may also accept a bare option key; resolve either:
+
+```c
+/* Parallel array matching the options string you pushed. */
+static const char *g_faces[] = {"veneer", "flintlock", "dandy"};
+static int g_face_count = 3;
+static char g_face_selected[128] = "";
+
+/* In on_signal, for name == "fac_pick": */
+if (strcmp(name, "fac_pick") == 0 && val && type == TAG_STRING) {
+    char pick[32];
+    int n = val_len < (int)sizeof(pick) - 1 ? val_len : (int)sizeof(pick) - 1;
+    memcpy(pick, val, n); pick[n] = '\0';
+    char *end = NULL;
+    long idx = strtol(pick, &end, 10);
+    if (end != pick && idx >= 0 && idx < g_face_count)
+        snprintf(g_face_selected, sizeof(g_face_selected), "%s", g_faces[idx]);
+    else
+        snprintf(g_face_selected, sizeof(g_face_selected), "%s", pick); /* key fallback */
+    return;
+}
+```
+
+If `onchange` is omitted, selection stays in the face — Logic never sees it.
 
 ### Admin Apps
 

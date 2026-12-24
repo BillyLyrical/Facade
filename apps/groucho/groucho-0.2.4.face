@@ -8,12 +8,12 @@ App[ Window[ title("Groucho v0.2.7") width(750) height(600) Box[ orientation("ve
       Box[ orientation("horizontal") margin(4)
         HSpacer[ width(100) expandable(true) ]
         Label[ text("Installed faces") ]
-        ComboBox[ options(Var[ bind("fac_list") default("") ]) tooltip("Select a registered face") ]
+        ComboBox[ options(Var[ bind("fac_list") default("") ]) onchange("fac_pick") tooltip("Select a registered face") ]
         HSpacer[ width(100) expandable(true) ]
       ]
       Box[ orientation("horizontal") margin(4)
         HSpacer[ width(100) expandable(true) ]
-        Button[ text("Scan") onclick("fac_scan") tooltip("Search ~/bin for veneer, rapture, dandy") ]
+        Button[ text("Scan") onclick("fac_scan") tooltip("Search ~/bin for veneer, flintlock, dandy, trinket, pewter") ]
         Button[ text("Refresh") onclick("fac_refresh") tooltip("Reload face list") ]
         Button[ text("Set Default") onclick("fac_default") tooltip("Make selected face the system default") ]
         Button[ text("Remove") onclick("fac_remove") tooltip("Remove selected face") ]
@@ -44,7 +44,7 @@ App[ Window[ title("Groucho v0.2.7") width(750) height(600) Box[ orientation("ve
       Box[ orientation("horizontal") margin(4)
         HSpacer[ width(100) expandable(true) ]
         Label[ text("List Languages") ]
-        ComboBox[ options(Var[ bind("i18n_lang_select") default("") ]) tooltip("Known languages") ]
+        ComboBox[ options(Var[ bind("i18n_lang_select") default("") ]) onchange("lang_pick") tooltip("Known languages") ]
         HSpacer[ width(100) expandable(true) ]
       ]
       Box[ orientation("horizontal") margin(4)
@@ -91,7 +91,7 @@ App[ Window[ title("Groucho v0.2.7") width(750) height(600) Box[ orientation("ve
       Label[ text("Scan for running facade apps or register manually") ]
       Separator[]
       Label[ text("Running apps") heft("large") ]
-      ComboBox[ options(Var[ bind("logic_select") default("") ]) tooltip("Registered app bindings") ]
+      ComboBox[ options(Var[ bind("logic_select") default("") ]) onchange("logic_pick") tooltip("Registered app bindings") ]
       Box[ orientation("horizontal") margin(4)
         Button[ text("Refresh") onclick("logic_refresh") tooltip("Reload app list") ]
         Button[ text("Remove") onclick("logic_remove") tooltip("Remove selected app binding") ]
@@ -115,7 +115,7 @@ App[ Window[ title("Groucho v0.2.7") width(750) height(600) Box[ orientation("ve
       ]
       Separator[]
       Label[ text("Blueprints") heft("large") ]
-      ComboBox[ options(Var[ bind("bp_select") default("") ]) tooltip("Registered blueprints (app/name)") ]
+      ComboBox[ options(Var[ bind("bp_select") default("") ]) onchange("bp_pick") tooltip("Registered blueprints (app/name)") ]
       Box[ orientation("horizontal") margin(4)
         Button[ text("Refresh") onclick("bp_refresh") tooltip("Reload blueprint list") ]
         Button[ text("Remove") onclick("bp_remove") tooltip("Remove selected blueprint") ]
@@ -136,7 +136,7 @@ App[ Window[ title("Groucho v0.2.7") width(750) height(600) Box[ orientation("ve
       Label[ text("App identity") heft("large") ]
       Box[ orientation("horizontal") margin(4)
         HSpacer[ width(100) expandable(true) ]
-        ComboBox[ options(Var[ bind("i18n_app_select") default("") ]) tooltip("App identity (name=hash) to configure") ]
+        ComboBox[ options(Var[ bind("i18n_app_select") default("") ]) onchange("app_pick") tooltip("App identity (name=hash) to configure") ]
         Button[ text("Load Prefs") onclick("app_load_prefs") tooltip("Load current prefs for the selected app") ]
         HSpacer[ width(100) expandable(true) ]
       ]
@@ -183,7 +183,7 @@ App[ Window[ title("Groucho v0.2.7") width(750) height(600) Box[ orientation("ve
       Box[ orientation("horizontal") margin(4)
         HSpacer[ width(50) expandable(true) ]
         Label[ text("Face") ]
-        ComboBox[ options(Var[ bind("fac_list") default("") ]) tooltip("Face to bind the stylesheet to") ]
+        ComboBox[ options(Var[ bind("fac_list") default("") ]) onchange("fac_pick") tooltip("Face to bind the stylesheet to") ]
         Label[ text("Path") ]
         Entry[ onchange("app_style") placeholder("/path/to/style.css") tooltip(".css / .qss / .mkv") ]
         HSpacer[ width(50) expandable(true) ]
@@ -212,7 +212,7 @@ App[ Window[ title("Groucho v0.2.7") width(750) height(600) Box[ orientation("ve
 
     Box[ title("Translations") orientation("vertical") margin(10)
       Label[ text("Translation entries") bold(true) ]
-      ComboBox[ options(Var[ bind("trans_list") default("") ]) tooltip("Existing translations") ]
+      ComboBox[ options(Var[ bind("trans_list") default("") ]) onchange("trans_pick") tooltip("Existing translations") ]
       Separator[]
       Box[ orientation("horizontal") margin(4)
         Button[ text("Refresh") onclick("trans_refresh") tooltip("Reload translations") ]

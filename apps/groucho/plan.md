@@ -25,12 +25,28 @@ groucho handles signals from the face and translates them to admin commands.
 
 groucho guides first-time users through setup on the **Setup tab**:
 
-1. **Scan** — discovers faces in `~/bin/` (veneer, flintlock, dandy), registers them
+1. **Scan** — discovers faces in `~/bin/` (veneer, flintlock, dandy, trinket, pewter), registers them
 2. **Set Default** — picks the default face from the populated ComboBox
 3. **Language & Font** — sets language, fallback chain, font path, font size
 4. **Register app (optional)** — binds an app's blueprint to a face
 
 The description StatusBar at the bottom shows context for what to do next.
+
+## ComboBox picks (veneer contract)
+
+Options var and `onchange` slot are **different names**. Veneer sends the
+selected **index as a decimal string** on `onchange`; resolve against the
+parallel array built when STATE_* pushes options (see
+`facade/doc/writing_apps.md` → ComboBox Selection).
+
+| Options var | Pick signal | Resolves to |
+|-------------|-------------|-------------|
+| `fac_list` | `fac_pick` | `g_fac_selected` |
+| `logic_select` | `logic_pick` | `g_logic_selected` |
+| `bp_select` | `bp_pick` | `g_bp_selected` (`identity/name`) + @key scan |
+| `i18n_lang_select` | `lang_pick` | `g_i18n_lang` |
+| `i18n_app_select` | `app_pick` | `g_i18n_app_select` + sources label |
+| `trans_list` | `trans_pick` | display selection (reserved) |
 
 ## Tab layout (groucho-0.2.4)
 
@@ -131,9 +147,10 @@ facaded only allows admin commands from apps listed here.
 v0.3:
 - ✅ 4-tab blueprint: Setup, Faces, Apps, Translations
 - ✅ Setup wizard: scan faces, set defaults, register apps
-- ✅ fac_scan: discovers veneer/flintlock/dandy in ~/bin/
+- ✅ fac_scan: discovers veneer/flintlock/dandy/trinket/pewter in ~/bin/
 - ✅ STATE_LANGUAGES + STATE_TRANSLATIONS wired
 - ✅ All ComboBoxes populated via var updates
+- ✅ ComboBox onchange picks: index → parallel array (fac/logic/bp/lang/app/trans)
 - ✅ Generic key-value prefs (font, font_size, language, fallback)
 - ✅ Description + status StatusBars
 - ✅ Built by tools/update.sh

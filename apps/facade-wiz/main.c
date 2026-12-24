@@ -36,8 +36,50 @@ static char g_style_pick[256] = "";
 
 /* Same face ids tools/setup.sh seeds from ~/bin. */
 static const char *const KNOWN_FACES[] = {
-	"veneer", "rapture", "cockpit", "dandy", NULL
+	"veneer", "flintlock", "dandy", "trinket", "pewter", NULL
 };
+
+/* Parallel arrays for ComboBox picks (veneer sends index as decimal string). */
+#define WIZ_LIST_MAX 32
+static char g_faces_found[WIZ_LIST_MAX][64];
+static int  g_faces_found_n = 0;
+static char g_styles_found[WIZ_LIST_MAX][128];
+static int  g_styles_found_n = 0;
+
+static int wiz_pick_face(const char *val, char *out, size_t out_cap) {
+	/* g_faces_found rows are 64 wide; adapt via temp when count known */
+	if (!val || !*val || g_faces_found_n <= 0) return -1;
+	char *end = NULL;
+	long idx = strtol(val, &end, 10);
+	if (end && *end == '\0' && idx >= 0 && idx < g_faces_found_n) {
+		snprintf(out, out_cap, "%s", g_faces_found[idx]);
+		return 0;
+	}
+	for (int i = 0; i < g_faces_found_n; i++) {
+		if (strcmp(g_faces_found[i], val) == 0) {
+			snprintf(out, out_cap, "%s", g_faces_found[i]);
+			return 0;
+		}
+	}
+	return -1;
+}
+
+static int wiz_pick_style(const char *val, char *out, size_t out_cap) {
+	if (!val || !*val || g_styles_found_n <= 0) return -1;
+	char *end = NULL;
+	long idx = strtol(val, &end, 10);
+	if (end && *end == '\0' && idx >= 0 && idx < g_styles_found_n) {
+		snprintf(out, out_cap, "%s", g_styles_found[idx]);
+		return 0;
+	}
+	for (int i = 0; i < g_styles_found_n; i++) {
+		if (strcmp(g_styles_found[i], val) == 0) {
+			snprintf(out, out_cap, "%s", g_styles_found[i]);
+			return 0;
+		}
+	}
+	return -1;
+}
 
 static void sighandler(int sig) { (void)sig; g_running = 0; }
 
@@ -153,6 +195,7 @@ static int ensure_setup(void) {
 static void scan_faces(void) {
 	const char *home = getenv("HOME") ? getenv("HOME") : "";
 	g_face_list[0] = '\0';
+	g_faces_found_n = 0;
 	for (int i = 0; KNOWN_FACES[i]; i++) {
 		char path[600];
 		snprintf(path, sizeof(path), "%s/bin/%s", home, KNOWN_FACES[i]);
@@ -161,14 +204,22 @@ static void scan_faces(void) {
 			strncat(g_face_list, ",", sizeof(g_face_list) - strlen(g_face_list) - 1);
 		strncat(g_face_list, KNOWN_FACES[i],
 		        sizeof(g_face_list) - strlen(g_face_list) - 1);
+		if (g_faces_found_n < WIZ_LIST_MAX) {
+			snprintf(g_faces_found[g_faces_found_n], sizeof(g_faces_found[0]),
+			         "%s", KNOWN_FACES[i]);
+			g_faces_found_n++;
+		}
 	}
-	if (!g_face_list[0])
+	if (!g_face_list[0]) {
 		snprintf(g_face_list, sizeof(g_face_list), "veneer");
-	if (!g_face_pick[0]) {
-		snprintf(g_face_pick, sizeof(g_face_pick), "%s", g_face_list);
-		char *comma = strchr(g_face_pick, ',');
-		if (comma) *comma = '\0';
+		if (g_faces_found_n < WIZ_LIST_MAX) {
+			snprintf(g_faces_found[g_faces_found_n], sizeof(g_faces_found[0]),
+			         "veneer");
+			g_faces_found_n++;
+		}
 	}
+	if (!g_face_pick[0] && g_faces_found_n > 0)
+		snprintf(g_face_pick, sizeof(g_face_pick), "%s", g_faces_found[0]);
 }
 
 static void scan_styles(void) {
@@ -176,6 +227,7 @@ static void scan_styles(void) {
 	char dir[600];
 	snprintf(dir, sizeof(dir), "%s/styles/facade-kv", mh);
 	g_style_list[0] = '\0';
+	g_styles_found_n = 0;
 	DIR *d = opendir(dir);
 	if (!d) return;
 	struct dirent *ent;
@@ -189,6 +241,11 @@ static void scan_styles(void) {
 			strncat(g_style_list, ",", sizeof(g_style_list) - strlen(g_style_list) - 1);
 		strncat(g_style_list, ent->d_name,
 		        sizeof(g_style_list) - strlen(g_style_list) - 1);
+		if (g_styles_found_n < WIZ_LIST_MAX) {
+			snprintf(g_styles_found[g_styles_found_n], sizeof(g_styles_found[0]),
+			         "%s", ent->d_name);
+			g_styles_found_n++;
+		}
 	}
 	closedir(d);
 }
@@ -299,7 +356,8 @@ static void on_signal(facade_bind_t *b, uint16_t surface_id, const char *name,
 	if (!name) return;
 
 	if (strcmp(name, "face_pick") == 0) {
-		capture_str(name, type, val, val_len, g_face_pick, sizeof(g_face_pick));
+		if (wiz_pick_face((const char *)val, g_face_pick, sizeof(g_face_pick)) != 0)
+			capture_str(name, type, val, val_len, g_face_pick, sizeof(g_face_pick));
 		return;
 	}
 	if (strcmp(name, "font_size") == 0) {
@@ -307,7 +365,8 @@ static void on_signal(facade_bind_t *b, uint16_t surface_id, const char *name,
 		return;
 	}
 	if (strcmp(name, "style_pick") == 0) {
-		capture_str(name, type, val, val_len, g_style_pick, sizeof(g_style_pick));
+		if (wiz_pick_style((const char *)val, g_style_pick, sizeof(g_style_pick)) != 0)
+			capture_str(name, type, val, val_len, g_style_pick, sizeof(g_style_pick));
 		return;
 	}
 
