@@ -514,9 +514,28 @@ static Fl_Widget *w_textarea(FlintlockWidget *w, FlintlockCtx *ctx) {
 	(void)wrap; /* Fl_Text_Editor wrap via wrap_mode — set if word */
 	if (wrap && strcmp(wrap, "word") == 0)
 		editor->wrap_mode(Fl_Text_Editor::WRAP_AT_BOUNDS, 80);
+
+	/* Same pattern as Markdown editor: buffer text on every change.
+	 * Callback set after buf->text() so birth does not emit onchange. */
+	const char *sig = flintlock_get_str(w, PROP_ONCHANGE, nullptr);
+	if (sig) {
+		auto *cb = make_cb(ctx, w->id, sig);
+		editor->when(FL_WHEN_CHANGED);
+		editor->callback(
+		    [](Fl_Widget *wgt, void *ud) {
+			    auto *c = static_cast<FlintlockCb *>(ud);
+			    auto *ed = static_cast<Fl_Text_Editor *>(wgt);
+			    if (!c || !ed || !ed->buffer()) return;
+			    /* Fl_Text_Buffer::text() is a fresh alloc. */
+			    char *t = ed->buffer()->text();
+			    send_sig(c, t);
+			    free(t);
+		    },
+		    cb, true);
+	}
+
 	scroll->end();
 	scroll->resizable(editor);
-	(void)ctx;
 	apply_common(w, scroll);
 	return scroll;
 }

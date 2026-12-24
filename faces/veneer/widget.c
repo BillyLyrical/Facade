@@ -200,6 +200,21 @@ static void on_spin_changed(GtkSpinButton *spin, gpointer data) {
 	}
 }
 
+/* TextArea: full buffer text on every edit (spec onchange). Wire on the
+ * buffer — the public widget is a GtkScrolledWindow, which has no "changed". */
+static void on_textarea_changed(GtkTextBuffer *buf, gpointer data) {
+	VeneerCtx *ctx = data;
+	const char *sig = g_object_get_data(G_OBJECT(buf), "veneer-onchange");
+	if (sig && ctx->face && ctx->surface_id) {
+		GtkTextIter start, end;
+		gtk_text_buffer_get_bounds(buf, &start, &end);
+		char *text = gtk_text_buffer_get_text(buf, &start, &end, TRUE);
+		facade_face_send_signal_string(ctx->face, ctx->session_id, ctx->surface_id,
+		                               sig, text);
+		g_free(text);
+	}
+}
+
 static void on_combo_changed(GtkComboBox *combo, gpointer data) {
 	VeneerCtx *ctx = data;
 	/* Programmatic OPTIONS rebuild sets active index without notifying. */
@@ -577,15 +592,14 @@ static GtkWidget *w_entry(VeneerWidget *w, VeneerCtx *ctx) {
 }
 
 static GtkWidget *w_textarea(VeneerWidget *w, VeneerCtx *ctx) {
-	(void)ctx;
 	GtkWidget *sw = gtk_scrolled_window_new(NULL, NULL);
 	GtkWidget *tv = gtk_text_view_new();
 	const char *text = veneer_get_str(w, PROP_TEXT, NULL);
 	const char *wrap = veneer_get_str(w, PROP_WRAP, NULL);
 	const char *hint = veneer_get_str(w, PROP_HINT, NULL);
+	GtkTextBuffer *buf = gtk_text_view_get_buffer(GTK_TEXT_VIEW(tv));
 
 	if (text) {
-		GtkTextBuffer *buf = gtk_text_view_get_buffer(GTK_TEXT_VIEW(tv));
 		gtk_text_buffer_set_text(buf, text, -1);
 	}
 
@@ -608,6 +622,20 @@ static GtkWidget *w_textarea(VeneerWidget *w, VeneerCtx *ctx) {
 	/* Give the scroller a chat-sized box so it doesn't collapse to 0. */
 	gtk_widget_set_size_request(sw, -1, 120);
 	gtk_container_add(GTK_CONTAINER(sw), tv);
+
+	/* Connect after set_text so birth does not emit onchange. */
+	const char *sig = veneer_get_str(w, PROP_ONCHANGE, NULL);
+	if (sig && !(hint && strstr(hint, "readonly"))) {
+		g_object_set_data_full(G_OBJECT(buf), "veneer-onchange",
+		                       g_strdup(sig), g_free);
+		/* Heap-copy ctx: rebuild_tree's stack ctx dies with the idle. */
+		VeneerCtx *ctx_copy = g_new(VeneerCtx, 1);
+		*ctx_copy = *ctx;
+		g_object_set_data_full(G_OBJECT(buf), "veneer-ctx", ctx_copy, g_free);
+		g_signal_connect(buf, "changed", G_CALLBACK(on_textarea_changed),
+		                 ctx_copy);
+	}
+
 	apply_properties(w, sw);
 	return sw;
 }
