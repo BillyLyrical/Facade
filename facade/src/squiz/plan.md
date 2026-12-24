@@ -12,6 +12,13 @@ handoff still runs through the mechanism.
 | `squiz.c` | CLI, file-based i18n, spawn policy, socket-path resolution |
 | `Makefile` | links broker + bind + parse objs; rpath `~/.facade/lib` then in-tree |
 
+## Lint / stats
+
+- `--lint` — parse/validate/lint only; exit 1 if any WARN.
+- `--stats` — density report (`stats: widgets=…` + `busiest: …`); works
+  alone with `-b` or combined with `--lint`. Never gates exit by itself.
+- Dense blueprints are fine (no L2 many-children rule).
+
 ## Socket paths (why a flat pair, not a tmpdir)
 
 Two sockets per run: `…-face.sock` (faces dial) and `…-bind.sock` (apps

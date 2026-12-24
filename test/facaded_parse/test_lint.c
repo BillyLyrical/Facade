@@ -80,9 +80,9 @@ static void test_l1_deep_nesting(void) {
     ASSERT(lint_has(src, "deep nesting"), "L1 fires on depth > 8");
 }
 
-static void test_l2_many_children(void) {
-    log_debug("test_l2_many_children...");
-    /* 17 Label children → many-children warning */
+static void test_l2_removed_dense_ok(void) {
+    log_debug("test_l2_removed_dense_ok...");
+    /* Dense GUIs are allowed — no many-children warning (L2 removed). */
     char buf[512];
     const size_t cap = sizeof(buf);
     size_t off = 0;
@@ -102,8 +102,8 @@ static void test_l2_many_children(void) {
         if (n < 0 || (size_t)n >= cap - off)
             ok = 0;
     }
-    ASSERT(ok, "L2 blueprint fits in buffer");
-    ASSERT(ok && lint_has(buf, "many children"), "L2 fires on >16 children");
+    ASSERT(ok, "dense blueprint fits in buffer");
+    ASSERT(ok && !lint_has(buf, "many children"), "no many-children warning (L2 removed)");
 }
 
 static void test_l3_interactive_no_tooltip(void) {
@@ -164,7 +164,7 @@ int main(void) {
     test_l0_eq_outside_string();
     test_l0_eq_inside_string();
     test_l1_deep_nesting();
-    test_l2_many_children();
+    test_l2_removed_dense_ok();
     test_l3_interactive_no_tooltip();
     test_l4_image_no_alt();
     test_l5_at_ref_undefined();

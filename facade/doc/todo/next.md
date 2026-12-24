@@ -41,14 +41,15 @@ editor support — a CLI every editor can already eat, or an LSP?
 
 **Current state.** `squiz --lint` runs the blueprint linter in-process and
 prints `PARSE ERROR|VALIDATE ERROR|WARN line:col: msg`, exiting non-zero if
-anything remains. The linter is the existing L0–L6 set
-(`facade/src/broker/parse/lint.c`):
+anything remains. The linter is the existing L0/L1/L3–L6 set
+(`facade/src/broker/parse/lint.c`); L2 (many children) was removed —
+dense GUIs are a style choice. `squiz --stats` reports density
+(widgets/props/windows/depth + busiest container) without gating.
 
 | Rule | What it catches |
 |------|-----------------|
 | L0 | `=` signs in source (JSON/key=value thinking) |
 | L1 | Deep nesting (depth > 8) |
-| L2 | Many children (> 16) |
 | L3 | Interactive widget without tooltip |
 | L4 | Image without alt_text |
 | L5 | `@key` reference with no matching `Translate[]` |

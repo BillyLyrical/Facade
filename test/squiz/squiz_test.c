@@ -213,6 +213,32 @@ static void test_multiple_errors(void) {
     remove(bp_path);
 }
 
+/* Test: --stats reports density without lint gate */
+static void test_stats(void) {
+    log_debug("test_stats...");
+    char err[4096] = {0};
+    char cmd[1024];
+    snprintf(cmd, sizeof(cmd), "%s --stats -b %s",
+             fpath_squiz(), fpath("valid.face"));
+    int rc = run_cmd(cmd, err, sizeof(err));
+    log_debug("rc=%d err='%s'", rc, err);
+    ASSERT(rc == 0, "--stats exits 0");
+    ASSERT(strstr(err, "stats: widgets=") != NULL, "prints stats line");
+    ASSERT(strstr(err, "busiest:") != NULL, "prints busiest line");
+}
+
+/* Test: --lint --stats combines both */
+static void test_lint_stats(void) {
+    log_debug("test_lint_stats...");
+    char err[4096] = {0};
+    char cmd[1024];
+    snprintf(cmd, sizeof(cmd), "%s --lint --stats -b %s",
+             fpath_squiz(), fpath("valid.face"));
+    int rc = run_cmd(cmd, err, sizeof(err));
+    ASSERT(rc == 0, "--lint --stats exits 0 on valid");
+    ASSERT(strstr(err, "stats: widgets=") != NULL, "stats present with lint");
+}
+
 int main(void) {
     init_fixture_dir();
     log_init(NULL);
@@ -231,6 +257,8 @@ int main(void) {
     test_lint_with_style();
     test_i18n_missing();
     test_multiple_errors();
+    test_stats();
+    test_lint_stats();
 
     log_info("squiz tests: %d/%d passed", tests_passed, tests_run);
     return tests_passed == tests_run ? 0 : 1;

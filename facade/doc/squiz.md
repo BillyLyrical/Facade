@@ -38,10 +38,11 @@ squiz -f /abs/path/faces/veneer/veneer \
 | `-r` | report: note that logs went to stderr |
 | `-v` | verbose (log output is stderr anyway) |
 | `--lint` | parse / validate / lint only. No broker, no window |
+| `--stats` | blueprint density stats (works alone with `-b`, or with `--lint`) |
 | `--show-stylesheets` | list `~/.facade/styles/*.face-kv` and exit |
 
-`-f` and `-b` are required except for `--lint` (which needs only `-b`) and
-the list/help modes.
+`-f` and `-b` are required except for `--lint` / `--stats` (which need only
+`-b`) and the list/help modes.
 
 ---
 
@@ -52,6 +53,8 @@ opens a window — read the file, parse, validate, lint, print, exit.
 
 ```sh
 squiz --lint -b apps/hello/hello.face
+squiz --lint --stats -b apps/groucho/groucho-0.2.4.face   # + density report
+squiz --stats -b apps/hello/hello.face                    # stats only
 ```
 
 Three output kinds, all on stderr:
@@ -61,6 +64,16 @@ Three output kinds, all on stderr:
 | `PARSE ERROR <line>:<col>: <msg>` | syntax | 1 |
 | `VALIDATE ERROR <line>:<col>: <msg>` | type / property legality | 1 |
 | `WARN <line>:<col>: <msg>` (or `WARN: <msg>`) | lint style | **1** under `--lint`, ignored at runtime |
+
+`--stats` adds two informational lines (never affect exit):
+
+```
+stats: widgets=N props=N windows=N depth=N
+busiest: <Widget> <line>:<col> children=N
+```
+
+Dense blueprints are fine — there is no many-children lint rule. Stats is
+how you see which container is carrying the load.
 
 `--lint` exits **1 if any WARN remains** — lint output is treated as a
 failure so it can gate a hook or a test. The runtime path prints the same

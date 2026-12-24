@@ -15,6 +15,7 @@
 #include "../com/wire.h"
 #include "../broker/parse/parser.h"
 #include "../broker/parse/lint.h"
+#include "../broker/parse/reverse_opcodes.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -329,11 +330,13 @@ static pid_t op_spawn_face(void *ud, const char *face_path,
 
 static void usage(const char *prog) {
 	fprintf(stderr,
-		"usage: %s -f <face> -b <blueprint.face> [-l <logic>] [-s <style.face-kv>] [-i <lang>] [-t <timeout_ms>] [-d <dir|path-XXXXXX.sock>] [-r] [-v] [--log-level N] [--log-stdout] [--lint] [--show-stylesheets] [-- <logic-args...>]\n"
+		"usage: %s -f <face> -b <blueprint.face> [-l <logic>] [-s <style.face-kv>] [-i <lang>] [-t <timeout_ms>] [-d <dir|path-XXXXXX.sock>] [-r] [-v] [--log-level N] [--log-stdout] [--lint] [--stats] [--show-stylesheets] [-- <logic-args...>]\n"
 		"  -i <lang>       language for i18n (loads ~/.facade/i18n/<lang>.i18n)\n"
 		"  -d <path>       socket dir or template: -d DIR, or -d PATH-XXXXXX.sock\n"
 		"                  (X's expanded; logs face-uri/bind-uri for ssh -L)\n"
 		"  --show-stylesheets  list available .face-kv stylesheets\n"
+		"  --lint           parse/validate/lint only; exit 1 if any WARN\n"
+		"  --stats          blueprint density stats (with -b; works with --lint)\n"
 		"  -v              verbose: same as --log-level 4\n"
 		"  --log-level N   0=off 1=err 2=warn 3=info 4=debug 5=trace\n"
 		"                  (squiz + spawned children; default 2)\n"
@@ -518,6 +521,7 @@ int main(int argc, char **argv) {
 	const char *i18n_lang = NULL;
 	int timeout_ms = -1;
 	int lint_only = 0;
+	int show_stats = 0;
 	int report = 0;
 	int verbose = 0;
 	int log_level = -1;       /* -1 = unset; -v / --log-level override */
@@ -564,6 +568,8 @@ int main(int argc, char **argv) {
 			log_stdout = 1;
 		} else if (strcmp(argv[i], "--lint") == 0) {
 			lint_only = 1;
+		} else if (strcmp(argv[i], "--stats") == 0) {
+			show_stats = 1;
 		} else if (strcmp(argv[i], "--show-stylesheets") == 0) {
 			show_styles = 1;
 		} else if (strcmp(argv[i], "--") == 0) {
@@ -584,8 +590,8 @@ int main(int argc, char **argv) {
 	}
 
 	if (!face_path || !blueprint_path) {
-		if (lint_only && blueprint_path) {
-			/* lint mode: face not needed */
+		if ((lint_only || show_stats) && blueprint_path) {
+			/* lint/stats mode: face not needed */
 		} else {
 			fprintf(stderr, "error: -f and -b are required\n");
 			usage(argv[0]);
@@ -621,7 +627,7 @@ int main(int argc, char **argv) {
 	 * Parent/shell may have inherited SIG_IGN — force default so we own reaping. */
 	signal(SIGCHLD, SIG_DFL);
 
-	/* Lint path: parse/validate/lint only — no broker. */
+	/* Parse, optional --stats, validate/lint gate — no broker yet. */
 	{
 		uint32_t bp_len = 0;
 		char *bp_text = read_file(blueprint_path, &bp_len);
@@ -638,6 +644,25 @@ int main(int argc, char **argv) {
 			free(bp_text);
 			return 1;
 		}
+
+		if (show_stats) {
+			FacadeBlueprintStats st;
+			facade_blueprint_stats(tree, &st);
+			fprintf(stderr, "stats: widgets=%u props=%u windows=%u depth=%u\n",
+			        st.widgets, st.props, st.windows, st.max_depth);
+			if (st.busiest_children > 0)
+				fprintf(stderr, "busiest: %s %d:%d children=%u\n",
+				        widget_name(st.busiest_opcode), st.busiest_line,
+				        st.busiest_col, st.busiest_children);
+		}
+
+		/* --stats alone: report only, no validate/lint gate */
+		if (show_stats && !lint_only) {
+			facade_tree_free(tree);
+			free(bp_text);
+			return 0;
+		}
+
 		FacadeErrorList errors = facade_validate(tree);
 		if (errors.count > 0) {
 			for (uint32_t i = 0; i < errors.count; i++) {
@@ -666,11 +691,10 @@ int main(int argc, char **argv) {
 		}
 		int warn_count = (int)warnings.count;
 		facade_error_free(warnings);
-		if (lint_only) {
-			facade_tree_free(tree);
-			return warn_count > 0 ? 1 : 0;
-		}
 		facade_tree_free(tree);
+		/* --lint gates on warnings; runtime path continues below */
+		if (lint_only)
+			return warn_count > 0 ? 1 : 0;
 	}
 
 	/* Runtime: host of libfacade-broker. */

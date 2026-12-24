@@ -174,6 +174,14 @@ Value encoding:
 
 `Blueprint` widget is compile-time only — emitter skips it, emits its children directly.
 
+### Lint + stats (`lint.c`)
+
+`facade_lint` returns style warnings (L0 `=`, L1 deep nesting, L3–L6 a11y /
+i18n). **No many-children rule** — dense GUIs are a style choice; any user
+can edit a blueprint. `facade_blueprint_stats` reports density
+(widgets, props, windows, max depth, busiest runtime container) for
+`squiz --stats`; it never fails a lint gate.
+
 ## Public API
 
 ```c

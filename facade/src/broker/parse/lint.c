@@ -98,11 +98,6 @@ static int has_prop(const FacadeTree *tree, uint32_t node_idx, int32_t key) {
 	return 0;
 }
 
-/* Count children of a node */
-static int count_children(const FacadeTree *tree, uint32_t node_idx) {
-	return tree->nodes[node_idx].child_count;
-}
-
 /* Recursive lint walk */
 static void lint_walk(const FacadeTree *tree, uint32_t node_idx, int depth,
                       FacadeErrorList *result, uint32_t *err_cap) {
@@ -117,19 +112,6 @@ static void lint_walk(const FacadeTree *tree, uint32_t node_idx, int depth,
 		result->errors[result->count].line = node->line;
 		result->errors[result->count].col = node->col;
 		result->errors[result->count].msg = strdup("deep nesting (depth > 8), consider refactoring");
-		result->count++;
-	}
-
-	/* L2: Many children (warn at > 16) */
-	int nchild = count_children(tree, node_idx);
-	if (nchild > 16) {
-		if (result->count >= *err_cap) {
-			*err_cap = *err_cap ? *err_cap * 2 : 16;
-			result->errors = realloc(result->errors, *err_cap * sizeof(FacadeError));
-		}
-		result->errors[result->count].line = node->line;
-		result->errors[result->count].col = node->col;
-		result->errors[result->count].msg = strdup("many children (>16), consider splitting");
 		result->count++;
 	}
 
@@ -271,4 +253,38 @@ FacadeErrorList facade_lint(const FacadeTree *tree, const char *source) {
 	keylist_free(&trans_keys);
 	keylist_free(&at_refs);
 	return result;
+}
+
+/* --- Blueprint stats (density report; not a warning) --- */
+
+static void stats_walk(const FacadeTree *tree, uint32_t node_idx, int depth,
+                       FacadeBlueprintStats *out) {
+	const FacadeNode *node = &tree->nodes[node_idx];
+
+	if (node->opcode > 0) {
+		out->widgets++;
+		if (node->opcode == WIDGET_WINDOW || node->opcode == WIDGET_DIALOG)
+			out->windows++;
+		/* Busiest = most direct children among runtime widgets.
+		 * Meta (opcode <= 0) is compile-time and never emitted. */
+		if (node->child_count > out->busiest_children) {
+			out->busiest_children = node->child_count;
+			out->busiest_opcode = node->opcode;
+			out->busiest_line = node->line;
+			out->busiest_col = node->col;
+		}
+	}
+	if (depth > (int)out->max_depth)
+		out->max_depth = (uint32_t)depth;
+
+	for (uint32_t i = 0; i < node->child_count; i++)
+		stats_walk(tree, tree->children[node->child_start + i], depth + 1, out);
+}
+
+void facade_blueprint_stats(const FacadeTree *tree, FacadeBlueprintStats *out) {
+	if (!out) return;
+	memset(out, 0, sizeof(*out));
+	if (!tree) return;
+	out->props = tree->prop_count;
+	stats_walk(tree, tree->root_idx, 1, out);
 }
