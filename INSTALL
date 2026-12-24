@@ -47,6 +47,9 @@ Optional:
                                         # (pkg-config webkit2gtk-4.1;
                                         #  older distros: libwebkit2gtk-4.0-dev
                                         #  and faces/dandy/Makefile 4.0)
+    sudo apt install libnewt-dev libslang2-dev  # pewter — newt TUI face
+                                        # (libnewt-dev ships no newt.pc;
+                                        #  link -lnewt -lslang by name)
     sudo apt install libmagickwand-dev  # fonzie
     sudo apt install libjansson-dev     # facade-ctl + apps/facade-acme
     # sudo apt install python3 golang-go  # Python / Go binding tests (tools/test.sh)
