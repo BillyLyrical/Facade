@@ -1,0 +1,42 @@
+App[ Window[ title("Groucho — Select Font") width(560) height(640) Box[ orientation("vertical") margin(10)
+
+  Box[ orientation("horizontal") margin(2)
+    Label[ text("Type") bold(true) tooltip("Font type key stored in font_types (sans, serif, mono, …)")]
+    ComboBox[ options("sans,serif,mono,display,small,cursive,led,pixel,system") selected(Var[ bind("pick_type_sel") default("0") ]) onchange("pick_type") tooltip("Switch which font type you are assigning") ]
+  ]
+  Label[ text(Var[ bind("pick_title") default("Select a font") ]) bold(true) tooltip("Which font type you are assigning") ]
+  Label[ text(Var[ bind("pick_current") default("(unset)") ]) tooltip("Current assignment for this type") wrap(true) ]
+  Separator[]
+
+  Box[ orientation("horizontal") margin(2)
+    Label[ text("Search") tooltip("Filter the font list — plain substring, or *glob* if it contains * or ?")]
+    Entry[ placeholder("substring or *glob*") Var[ bind("pick_search") ] onchange("pick_search") tooltip("Substring by default; * and ? make it a case-insensitive glob against name and path") ]
+  ]
+  Box[ orientation("horizontal") margin(2)
+    Label[ text("Reject") tooltip("Exclude glob applied to name and path (e.g. *Noto*); persisted")]
+    Entry[ placeholder("*Noto*") Var[ bind("pick_reject") ] onchange("pick_reject") tooltip("Exclude glob (name or path); session only, not saved") ]
+  ]
+  Separator[]
+
+  ComboBox[ options(Var[ bind("pick_opts") default("") ]) rows(12) onchange("pick_select") tooltip("Fonts classified for this type") ]
+
+  Separator[]
+  Label[ text("Selected") tooltip("What Apply will write for the current type")]
+  Label[ text(Var[ bind("pick_selected") default("--") ]) tooltip("Path of the highlighted font") wrap(true) ]
+  Box[ orientation("horizontal") margin(2)
+    Label[ text("Path") tooltip("Paste an absolute .ttf/.otf path from your own collection")]
+    Entry[ placeholder("/path/to/font.ttf") Var[ bind("pick_path") ] onchange("pick_path") tooltip("Paste a font file from your collection") ]
+    Button[ text("Use") onclick("pick_path_use") tooltip("Use the pasted path as the selection") ]
+  ]
+
+  Separator[]
+  Box[ orientation("horizontal") margin(4)
+    HSpacer[ width(20) expandable(true) ]
+    Button[ text("Apply") onclick("pick_apply") tooltip("CMD_SET_FONT for this type; table refreshes") ]
+    Button[ text("Close") onclick("pick_close") tooltip("Close this picker window") ]
+    HSpacer[ width(20) expandable(true) ]
+  ]
+
+  StatusBar[ text(Var[ bind("pick_status") default("Ready") ]) ]
+
+] ] ]

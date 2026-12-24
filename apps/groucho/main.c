@@ -5,10 +5,14 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <signal.h>
 #include <unistd.h>
 #include <poll.h>
 #include <sys/time.h>
+#include <dirent.h>
+#include <fnmatch.h>
+#include <fontconfig/fontconfig.h>
 
 #include <facade/bind.h>
 #include <facade/wire.h>
@@ -16,6 +20,7 @@
 
 static facade_bind_t *bind = NULL;
 static uint16_t g_surface_id = 0;
+static uint16_t g_picker_surface_id = 0;
 
 /* --- Stored entry values (from onchange signals) --- */
 static char g_bp_logic[128] = "";
@@ -87,8 +92,331 @@ static const char *FONT_TYPES[] = {
 static char g_font_type_ids[FONT_TYPE_COUNT][32];
 static char g_font_paths[FONT_TYPE_COUNT][512];
 static char g_font_names[FONT_TYPE_COUNT][256];
-static char g_font_type_selected[32] = "";
-static char g_font_path[512] = "";
+static char g_cfg_font_path[512] = "";          /* [face] font from ~/.facade/config */
+
+/* Picker surface (second Window). Font scan reuses fonzie's font_dirs
+ * file (~/.config/fonzie/font_dirs) so user dirs stay in one place. */
+#define PICK_MAX 128
+static int  g_picking_type = -1;
+static int  g_fonts_scanned = 0;
+static char g_pick_opts[8192];                 /* filtered labels for combo */
+static char g_pick_labels[PICK_MAX][256];
+static char g_pick_paths[PICK_MAX][512];
+static int  g_pick_count = 0;
+static char g_pick_filter[128] = "";
+static char g_pick_reject[128] = "";            /* exclude glob, e.g. *Noto* */
+static char g_pick_path_entry[512] = "";        /* pasted path before Use */
+static char g_pick_selected_path[512] = "";
+static char g_pick_selected_label[256] = "";
+static char g_picker_bp_registered = 0;
+
+/* Defined later; picker open path needs them early. */
+static char *read_file(const char *path);
+static void status(facade_bind_t *b, const char *msg);
+static void bp_path_for_app(char *out, size_t outcap,
+                            const char *facade_home, const char *bp_file);
+
+/* --- Font discovery (groucho-owned; user dirs from fonzie font_dirs) --- */
+
+typedef struct { char path[512]; char family[128]; char style[64]; } gfont_t;
+static gfont_t *g_fonts = NULL;
+static int g_fonts_n = 0;
+static int g_fonts_cap = 0;
+
+static void fonts_grow(void) {
+	if (g_fonts_n < g_fonts_cap) return;
+	int cap = g_fonts_cap ? g_fonts_cap * 2 : 256;
+	gfont_t *p = realloc(g_fonts, cap * sizeof(gfont_t));
+	if (!p) return;
+	g_fonts = p;
+	g_fonts_cap = cap;
+}
+
+static int has_font_ext(const char *name, const char *ext) {
+	size_t n = strlen(name), e = strlen(ext);
+	return n > e && strcasecmp(name + n - e, ext) == 0;
+}
+
+static void fonts_scan_dir(const char *dir) {
+	DIR *d = opendir(dir);
+	if (!d) return;
+	struct dirent *ent;
+	while ((ent = readdir(d)) != NULL) {
+		if (!has_font_ext(ent->d_name, ".ttf") && !has_font_ext(ent->d_name, ".otf"))
+			continue;
+		fonts_grow();
+		if (!g_fonts) break;
+		gfont_t *f = &g_fonts[g_fonts_n];
+		snprintf(f->path, sizeof(f->path), "%s/%s", dir, ent->d_name);
+		snprintf(f->family, sizeof(f->family), "%s", ent->d_name);
+		f->style[0] = '\0';
+		g_fonts_n++;
+	}
+	closedir(d);
+}
+
+static void fonts_scan_system(void) {
+	FcInit();
+	FcPattern *pattern = FcPatternCreate();
+	FcObjectSet *os = FcObjectSetBuild(FC_FILE, FC_FAMILY, FC_STYLE, NULL);
+	FcFontSet *fs = FcFontList(NULL, pattern, os);
+	if (fs) {
+		for (int i = 0; i < fs->nfont; i++) {
+			FcChar8 *file = NULL, *family = NULL, *style = NULL;
+			FcPatternGetString(fs->fonts[i], FC_FILE, 0, &file);
+			FcPatternGetString(fs->fonts[i], FC_FAMILY, 0, &family);
+			FcPatternGetString(fs->fonts[i], FC_STYLE, 0, &style);
+			if (!file) continue;
+			fonts_grow();
+			if (!g_fonts) break;
+			gfont_t *f = &g_fonts[g_fonts_n];
+			snprintf(f->path, sizeof(f->path), "%s", file);
+			snprintf(f->family, sizeof(f->family), "%s", family ? (const char *)family : "Unknown");
+			snprintf(f->style, sizeof(f->style), "%s", style ? (const char *)style : "Regular");
+			g_fonts_n++;
+		}
+		FcFontSetDestroy(fs);
+	}
+	FcPatternDestroy(pattern);
+	FcObjectSetDestroy(os);
+}
+
+/* Same classification heuristic as fonzie / broker font.c */
+static const char *font_classify(const char *family, const char *style) {
+	char buf[256];
+	snprintf(buf, sizeof(buf), "%s %s", family ? family : "", style ? style : "");
+	if (strcasestr(buf, "Mono") || strcasestr(buf, "Console") || strcasestr(buf, "Code"))
+		return "mono";
+	if (strcasestr(buf, "LCD") || strcasestr(buf, "LED") || strcasestr(buf, "Segment"))
+		return "led";
+	if (strcasestr(buf, "Pixel") || strcasestr(buf, "Bitmap") || strcasestr(buf, "8x8"))
+		return "pixel";
+	if (strcasestr(buf, "Display") || strcasestr(buf, "Impact") || strcasestr(buf, "Black") ||
+	    strcasestr(buf, "Heavy") || strcasestr(buf, "Ultra") || strcasestr(buf, "ExtraBold"))
+		return "display";
+	if (strcasestr(buf, "Cursive") || strcasestr(buf, "Handwriting") || strcasestr(buf, "Calligra") ||
+	    strcasestr(buf, "Script"))
+		return "cursive";
+	if (strcasestr(buf, "Small") || strcasestr(buf, "Compact") || strcasestr(buf, "Thin"))
+		return "small";
+	if (strcasestr(buf, "Serif"))
+		return "serif";
+	return "sans";
+}
+
+static void fonts_scan_all(void) {
+	if (g_fonts_scanned) return;
+	fonts_scan_system();
+	/* User dirs: shared with fonzie so one file owns both apps. */
+	const char *cfg = getenv("XDG_CONFIG_HOME");
+	char dirsfile[600];
+	if (cfg && *cfg)
+		snprintf(dirsfile, sizeof(dirsfile), "%s/fonzie/font_dirs", cfg);
+	else {
+		const char *home = getenv("HOME");
+		snprintf(dirsfile, sizeof(dirsfile), "%s/.config/fonzie/font_dirs",
+		         home ? home : "/tmp");
+	}
+	FILE *f = fopen(dirsfile, "r");
+	if (f) {
+		char line[512];
+		while (fgets(line, sizeof(line), f)) {
+			size_t len = strlen(line);
+			while (len > 0 && (line[len - 1] == '\n' || line[len - 1] == '\r'))
+				line[--len] = '\0';
+			if (len) fonts_scan_dir(line);
+		}
+		fclose(f);
+	}
+	g_fonts_scanned = 1;
+	log_info("groucho: scanned %d fonts (dirs=%s)", g_fonts_n, dirsfile);
+}
+
+/* Match: empty pattern = pass; contains * or ? = casefold glob; else substring. */
+static int pick_match_pat(const char *pat, const char *s) {
+	if (!pat || !*pat) return 1;
+	if (!s) s = "";
+	if (strchr(pat, '*') || strchr(pat, '?'))
+		return fnmatch(pat, s, FNM_CASEFOLD) == 0;
+	return strcasestr(s, pat) != NULL;
+}
+
+/* Reject glob hits label or path → hide from the combo. Session-only (memory). */
+static int pick_rejected(const char *label, const char *path) {
+	if (!g_pick_reject[0]) return 0;
+	return pick_match_pat(g_pick_reject, label) || pick_match_pat(g_pick_reject, path);
+}
+
+/* [face] font=… in $FACADE_HOME/config — platform default for type "system". */
+static void config_load_face_font(void) {
+	g_cfg_font_path[0] = '\0';
+	const char *mh = getenv("FACADE_HOME");
+	char path[600];
+	if (mh && *mh)
+		snprintf(path, sizeof(path), "%s/config", mh);
+	else {
+		const char *home = getenv("HOME");
+		snprintf(path, sizeof(path), "%s/.facade/config", home ? home : "/tmp");
+	}
+	FILE *f = fopen(path, "r");
+	if (!f) return;
+	char line[600];
+	int in_face = 0;
+	while (fgets(line, sizeof(line), f)) {
+		char *s = line;
+		while (*s == ' ' || *s == '\t') s++;
+		if (*s == '#' || *s == '\n' || *s == '\r' || *s == '\0') continue;
+		size_t n = strlen(s);
+		while (n > 0 && (s[n - 1] == '\n' || s[n - 1] == '\r' || s[n - 1] == ' '))
+			s[--n] = '\0';
+		if (*s == '[') {
+			in_face = (strncmp(s, "[face]", 6) == 0);
+			continue;
+		}
+		if (!in_face) continue;
+		if (strncmp(s, "font", 4) != 0) continue;
+		char *eq = strchr(s, '=');
+		if (!eq) continue;
+		char *val = eq + 1;
+		while (*val == ' ' || *val == '\t') val++;
+		if (!*val) continue;
+		snprintf(g_cfg_font_path, sizeof(g_cfg_font_path), "%s", val);
+		break;
+	}
+	fclose(f);
+	if (g_cfg_font_path[0])
+		log_info("groucho: config [face] font = %s", g_cfg_font_path);
+}
+
+static void picker_send_opts(void) {
+	if (!g_picker_surface_id || !bind || g_picking_type < 0) return;
+	const char *type = FONT_TYPES[g_picking_type];
+	/* system = platform default: any font may be chosen, not a name class. */
+	int is_system = (strcmp(type, "system") == 0);
+	g_pick_count = 0;
+	g_pick_opts[0] = '\0';
+	int pos = 0;
+	for (int i = 0; i < g_fonts_n && g_pick_count < PICK_MAX; i++) {
+		if (!is_system &&
+		    strcmp(font_classify(g_fonts[i].family, g_fonts[i].style), type) != 0)
+			continue;
+		char label[256];
+		if (g_fonts[i].style[0])
+			snprintf(label, sizeof(label), "%s (%s)", g_fonts[i].family, g_fonts[i].style);
+		else
+			snprintf(label, sizeof(label), "%s", g_fonts[i].family);
+		if (pick_rejected(label, g_fonts[i].path))
+			continue;
+		if (!pick_match_pat(g_pick_filter, label) &&
+		    !pick_match_pat(g_pick_filter, g_fonts[i].path))
+			continue;
+		snprintf(g_pick_labels[g_pick_count], sizeof(g_pick_labels[0]), "%s", label);
+		snprintf(g_pick_paths[g_pick_count], sizeof(g_pick_paths[0]), "%s", g_fonts[i].path);
+		g_pick_count++;
+		if (pos > 0 && pos < (int)sizeof(g_pick_opts) - 1)
+			g_pick_opts[pos++] = ',';
+		int w = snprintf(g_pick_opts + pos, sizeof(g_pick_opts) - pos, "%s", label);
+		if (w > 0 && pos + w < (int)sizeof(g_pick_opts)) pos += w;
+	}
+	facade_bind_send_var_string_to(bind, g_picker_surface_id, "pick_opts", g_pick_opts);
+	char msg[80];
+	if (g_pick_reject[0])
+		snprintf(msg, sizeof(msg), "%d fonts (reject %s)", g_pick_count, g_pick_reject);
+	else
+		snprintf(msg, sizeof(msg), "%d fonts", g_pick_count);
+	facade_bind_send_var_string_to(bind, g_picker_surface_id, "pick_status", msg);
+}
+
+static void picker_push_state(void) {
+	if (!g_picker_surface_id || !bind || g_picking_type < 0) return;
+	const char *type = FONT_TYPES[g_picking_type];
+	char title[80], cur[600];
+	snprintf(title, sizeof(title), "Select a %s font", type);
+	if (g_font_names[g_picking_type][0])
+		snprintf(cur, sizeof(cur), "%s", g_font_names[g_picking_type]);
+	else if (g_font_paths[g_picking_type][0])
+		snprintf(cur, sizeof(cur), "%s", g_font_paths[g_picking_type]);
+	else
+		snprintf(cur, sizeof(cur), "(unset)");
+	facade_bind_send_var_string_to(bind, g_picker_surface_id, "pick_title", title);
+	facade_bind_send_var_string_to(bind, g_picker_surface_id, "pick_current", cur);
+	{
+		char sel[16];
+		snprintf(sel, sizeof(sel), "%d", g_picking_type);
+		facade_bind_send_var_string_to(bind, g_picker_surface_id, "pick_type_sel", sel);
+	}
+	/* Prefill selection from DB assignment if path matches a scanned font */
+	g_pick_selected_path[0] = '\0';
+	g_pick_selected_label[0] = '\0';
+	if (g_font_paths[g_picking_type][0]) {
+		snprintf(g_pick_selected_path, sizeof(g_pick_selected_path), "%s",
+		         g_font_paths[g_picking_type]);
+		if (g_font_names[g_picking_type][0])
+			snprintf(g_pick_selected_label, sizeof(g_pick_selected_label), "%s",
+			         g_font_names[g_picking_type]);
+		else
+			snprintf(g_pick_selected_label, sizeof(g_pick_selected_label), "%s",
+			         g_pick_selected_path);
+	}
+	facade_bind_send_var_string_to(bind, g_picker_surface_id, "pick_selected",
+	                               g_pick_selected_label[0] ? g_pick_selected_label : "--");
+	facade_bind_send_var_string_to(bind, g_picker_surface_id, "pick_reject", g_pick_reject);
+	facade_bind_send_var_string_to(bind, g_picker_surface_id, "pick_path", g_pick_path_entry);
+	picker_send_opts();
+}
+
+static int picker_ensure_surface(void) {
+	if (g_picker_surface_id) return 0;
+	/* Register once; if already registered and waiting for ready, just wait. */
+	if (g_picker_bp_registered && !g_picker_surface_id) {
+		/* Could be first-register-in-flight OR closed-and-needs-reopen.
+		 * closed path clears g_picker_bp_registered in on_surface_closed. */
+	}
+	const char *mh = getenv("FACADE_HOME");
+	char path[512], *text;
+	if (!mh || !*mh) {
+		const char *h = getenv("HOME");
+		static char buf[512];
+		snprintf(buf, sizeof(buf), "%s/.facade", h ? h : "/tmp");
+		mh = buf;
+	}
+	bp_path_for_app(path, sizeof(path), mh, "groucho-font-picker.face");
+	text = read_file(path);
+	if (!text) {
+		log_error("groucho: picker blueprint missing: %s", path);
+		return -1;
+	}
+	int rc = facade_bind_register(bind, text);
+	free(text);
+	if (rc != 0) {
+		log_error("groucho: picker REGISTER failed: %s", facade_bind_error_string(rc));
+		return -1;
+	}
+	g_picker_bp_registered = 1;
+	log_info("groucho: picker surface registered");
+	return 0; /* wait for on_surface_ready */
+}
+
+static void font_pick_open(int type_idx) {
+	if (type_idx < 0 || type_idx >= FONT_TYPE_COUNT) return;
+	g_picking_type = type_idx;
+	g_pick_filter[0] = '\0';
+	g_pick_path_entry[0] = '\0';
+	fonts_scan_all();
+	if (picker_ensure_surface() != 0) {
+		status(bind, "font picker failed to open");
+		return;
+	}
+	if (g_picker_surface_id)
+		picker_push_state();
+	/* else: wait for on_surface_ready → picker_push_state */
+	status(bind, "font picker open");
+}
+
+/* Log policy (CMD_SET_LOG / CMD_STATE_LOG). target = "" | "app:<id>" | "face:<type>". */
+static char g_log_global_level[8] = "2";
+static char g_log_face_level[8] = "inherit";
+static char g_log_app_level[8] = "inherit";
 
 /* Network policy (STATE_NETWORK / CMD_SET_NETWORK).
  * *_eff is the last effective view from facaded; Apply sends only keys
@@ -323,14 +651,11 @@ static void handle_state_sessions(const uint8_t *payload, uint16_t len) {
 		facade_bind_send_var_string_to(bind, g_surface_id, "sess_select", options);
 }
 
-/* STATE_FONTS: str type, str font_path, str font_name */
+/* STATE_FONTS: str type, str font_path, str font_name → table rows */
 static void handle_state_fonts(const uint8_t *payload, uint16_t len) {
 	if (len < 2) return;
 	uint16_t count = (uint16_t)payload[0] | ((uint16_t)payload[1] << 8);
 	uint16_t off = 2;
-	char summary[2048];
-	int spos = 0;
-	summary[0] = '\0';
 	for (int i = 0; i < FONT_TYPE_COUNT; i++) {
 		snprintf(g_font_type_ids[i], sizeof(g_font_type_ids[i]), "%s", FONT_TYPES[i]);
 		g_font_paths[i][0] = '\0';
@@ -348,41 +673,27 @@ static void handle_state_fonts(const uint8_t *payload, uint16_t len) {
 			break;
 		}
 	}
-	/* Summary lines: type = name (path) */
+	/* system with no DB row → default to config [face] font (platform default). */
+	config_load_face_font();
 	for (int t = 0; t < FONT_TYPE_COUNT; t++) {
+		if (strcmp(FONT_TYPES[t], "system") != 0) continue;
+		if (g_font_paths[t][0] || !g_cfg_font_path[0]) continue;
+		snprintf(g_font_paths[t], sizeof(g_font_paths[t]), "%s", g_cfg_font_path);
+		const char *base = strrchr(g_cfg_font_path, '/');
+		snprintf(g_font_names[t], sizeof(g_font_names[t]), "%s",
+		         base ? base + 1 : g_cfg_font_path);
+		break;
+	}
+	if (!g_surface_id || !bind) return;
+	for (int t = 0; t < FONT_TYPE_COUNT; t++) {
+		char vname[64], pkey[64];
 		const char *label = g_font_names[t][0] ? g_font_names[t]
 		                  : (g_font_paths[t][0] ? g_font_paths[t] : "(unset)");
-		int w = snprintf(summary + spos, sizeof(summary) - spos,
-		                 "%s%s = %s", spos > 0 ? "  ·  " : "",
-		                 FONT_TYPES[t], label);
-		if (w > 0 && spos + w < (int)sizeof(summary)) spos += w;
-	}
-	/* Type combo options (parallel to FONT_TYPES order) */
-	char opts[256];
-	int opos = 0;
-	opts[0] = '\0';
-	for (int t = 0; t < FONT_TYPE_COUNT; t++) {
-		int w = snprintf(opts + opos, sizeof(opts) - opos, "%s%s",
-		                 t > 0 ? "," : "", FONT_TYPES[t]);
-		if (w > 0 && opos + w < (int)sizeof(opts)) opos += w;
-	}
-	if (g_surface_id && bind) {
-		facade_bind_send_var_string_to(bind, g_surface_id, "font_summary", summary);
-		facade_bind_send_var_string_to(bind, g_surface_id, "font_type_select", opts);
-	}
-	/* Keep editor in sync with current selection */
-	if (g_font_type_selected[0]) {
-		for (int t = 0; t < FONT_TYPE_COUNT; t++) {
-			if (strcmp(FONT_TYPES[t], g_font_type_selected) != 0) continue;
-			facade_bind_send_var_string_to(bind, g_surface_id, "font_path", g_font_paths[t]);
-			char cur[640];
-			snprintf(cur, sizeof(cur), "%s → %s",
-			         FONT_TYPES[t],
-			         g_font_names[t][0] ? g_font_names[t] :
-			         (g_font_paths[t][0] ? g_font_paths[t] : "(unset)"));
-			facade_bind_send_var_string_to(bind, g_surface_id, "font_current", cur);
-			break;
-		}
+		snprintf(vname, sizeof(vname), "font_%s", FONT_TYPES[t]);
+		snprintf(pkey, sizeof(pkey), "font_%s_path", FONT_TYPES[t]);
+		facade_bind_send_var_string_to(bind, g_surface_id, vname, label);
+		facade_bind_send_var_string_to(bind, g_surface_id, pkey,
+		                               g_font_paths[t][0] ? g_font_paths[t] : "");
 	}
 }
 
@@ -438,6 +749,46 @@ static void handle_state_network(const uint8_t *payload, uint16_t len) {
 		facade_bind_send_var_string_to(bind, g_surface_id, "net_status", status);
 	}
 	log_info("groucho: STATE_NETWORK %s", status);
+}
+
+/* STATE_LOG: [count][{target}{level:u8}{roll:u8}{keep:u16}]+ */
+static void handle_state_log(const uint8_t *payload, uint16_t len) {
+	if (len < 2) return;
+	uint16_t count = (uint16_t)payload[0] | ((uint16_t)payload[1] << 8);
+	uint16_t off = 2;
+	char status[1024];
+	int spos = 0;
+	status[0] = '\0';
+
+	for (uint16_t i = 0; i < count && off < len; i++) {
+		char target[128];
+		if (read_wire_str(payload, len, &off, target, sizeof(target)) < 0) break;
+		if (off + 4 > len) break;
+		int level = payload[off];
+		int roll  = payload[off + 1];
+		int keep  = (int)payload[off + 2] | ((int)payload[off + 3] << 8);
+		off += 4;
+
+		char lv[8];
+		snprintf(lv, sizeof(lv), "%d", level);
+		if (strcmp(target, "global") == 0)
+			snprintf(g_log_global_level, sizeof(g_log_global_level), "%d", level);
+		else if (strncmp(target, "face:", 5) == 0)
+			snprintf(g_log_face_level, sizeof(g_log_face_level), "%d", level);
+		else if (strncmp(target, "app:", 4) == 0)
+			snprintf(g_log_app_level, sizeof(g_log_app_level), "%d", level);
+
+		int w = snprintf(status + spos, sizeof(status) - spos,
+		                 "%s%s=%d (%s, %dd)", spos > 0 ? "  ·  " : "",
+		                 target, level, roll ? "daily" : "off", keep);
+		if (w > 0 && spos + w < (int)sizeof(status)) spos += w;
+	}
+
+	if (g_surface_id && bind) {
+		facade_bind_send_var_string_to(bind, g_surface_id, "log_status",
+		                               status[0] ? status : "log policy: (empty)");
+	}
+	log_info("groucho: STATE_LOG %s", status);
 }
 
 static void handle_state_logics(const uint8_t *payload, uint16_t len) {
@@ -608,6 +959,7 @@ static void on_state(facade_bind_t *b, uint8_t cmd,
 	case CMD_STATE_SESSIONS:     handle_state_sessions(payload, len);     break;
 	case CMD_STATE_FONTS:        handle_state_fonts(payload, len);        break;
 	case CMD_STATE_NETWORK:      handle_state_network(payload, len);      break;
+	case CMD_STATE_LOG:          handle_state_log(payload, len);          break;
 	default: break;
 	}
 }
@@ -627,6 +979,22 @@ static void refresh_translations(void) { if (bind) facade_bind_cmd_query_transla
 static void refresh_sessions(void)     { if (bind) facade_bind_cmd_query_sessions(bind); }
 static void refresh_fonts(void)        { if (bind) facade_bind_cmd_query_fonts(bind); }
 static void refresh_network(void)      { if (bind) facade_bind_cmd_query_network(bind); }
+static void refresh_log(void)          { if (bind) facade_bind_cmd_query_log(bind); }
+
+/* level "inherit" = 0xFF (clear the override row). */
+static int log_apply(facade_bind_t *b, const char *target, const char *level_str) {
+	int lv;
+	if (strcmp(level_str, "inherit") == 0)
+		lv = 0xFF;
+	else {
+		lv = atoi(level_str);
+		if (lv < 0 || lv > 5) { status(b, "level must be 0-5 or inherit"); return -1; }
+	}
+	int rc = facade_bind_cmd_set_log(bind, target, lv, 0, 0);
+	if (rc != 0) { status(b, "CMD_SET_LOG failed"); return -1; }
+	refresh_log();
+	return 0;
+}
 
 static void refresh_all(void) {
 	refresh_blueprints();
@@ -637,6 +1005,7 @@ static void refresh_all(void) {
 	refresh_sessions();
 	refresh_fonts();
 	refresh_network();
+	refresh_log();
 	update_i18n_sources();
 }
 
@@ -644,6 +1013,9 @@ static void refresh_all(void) {
  * be re-published on every seat (fresh face has no history). */
 static void push_settings(void) {
 	if (!g_surface_id || !bind) return;
+	/* Face parser rejects commas in default(); options are pushed here. */
+	facade_bind_send_var_string_to(bind, g_surface_id, "log_level_opts",
+	                               "inherit,0,1,2,3,4,5");
 	facade_bind_send_var_string_to(bind, g_surface_id, "app_lang", g_app_lang);
 	facade_bind_send_var_string_to(bind, g_surface_id, "app_fallback", g_app_fallback);
 	facade_bind_send_var_string_to(bind, g_surface_id, "app_font", g_app_font);
@@ -658,6 +1030,12 @@ static void push_settings(void) {
 static void on_surface_ready(facade_bind_t *b, uint16_t surface_id,
                              uint8_t reason, void *ud) {
 	(void)b; (void)reason; (void)ud;
+	if (g_surface_id && surface_id != g_surface_id) {
+		g_picker_surface_id = surface_id;
+		log_info("groucho: picker surface %u ready", surface_id);
+		picker_push_state();
+		return;
+	}
 	g_surface_id = surface_id;
 	log_info("groucho: surface %u ready", surface_id);
 	push_settings();
@@ -747,26 +1125,8 @@ static void on_signal(facade_bind_t *b, uint16_t surface_id, const char *name,
 		return;
 	}
 
-	if (strcmp(name, "font_type_pick") == 0 && val && type == TAG_STRING) {
-		if (pick_from_list((const char *)val, (const char *)g_font_type_ids,
-		                   FONT_TYPE_COUNT, sizeof(g_font_type_ids[0]),
-		                   g_font_type_selected, sizeof(g_font_type_selected)) != 0) {
-			int n = val_len < (int)sizeof(g_font_type_selected) - 1 ? val_len : (int)sizeof(g_font_type_selected) - 1;
-			memcpy(g_font_type_selected, val, n); g_font_type_selected[n] = '\0';
-		}
-		for (int t = 0; t < FONT_TYPE_COUNT; t++) {
-			if (strcmp(FONT_TYPES[t], g_font_type_selected) != 0) continue;
-			snprintf(g_font_path, sizeof(g_font_path), "%s", g_font_paths[t]);
-			if (g_surface_id && bind) {
-				facade_bind_send_var_string_to(bind, g_surface_id, "font_path", g_font_path);
-				char cur[640];
-				snprintf(cur, sizeof(cur), "%s → %s", FONT_TYPES[t],
-				         g_font_names[t][0] ? g_font_names[t] :
-				         (g_font_paths[t][0] ? g_font_paths[t] : "(unset)"));
-				facade_bind_send_var_string_to(bind, g_surface_id, "font_current", cur);
-			}
-			break;
-		}
+	if (strcmp(name, "font_type_pick") == 0) {
+		/* Legacy combo removed from Fonts tab. */
 		return;
 	}
 
@@ -816,7 +1176,6 @@ static void on_signal(facade_bind_t *b, uint16_t surface_id, const char *name,
 	CAPTURE("app_font",    g_app_font);
 	CAPTURE("app_font_size", g_app_font_size);
 	CAPTURE("app_style",   g_app_style);
-	CAPTURE("font_path",   g_font_path);
 	CAPTURE("net_listen",  g_net_listen);
 	CAPTURE("net_peers",   g_net_peers);
 	CAPTURE("net_share",   g_net_share);
@@ -827,6 +1186,22 @@ static void on_signal(facade_bind_t *b, uint16_t surface_id, const char *name,
 	#undef CAPTURE
 
 	(void)val_len;
+
+	if (strcmp(name, "log_global_pick") == 0 && val && type == TAG_STRING) {
+		int n = val_len < (int)sizeof(g_log_global_level) - 1 ? val_len : (int)sizeof(g_log_global_level) - 1;
+		memcpy(g_log_global_level, val, n); g_log_global_level[n] = '\0';
+		return;
+	}
+	if (strcmp(name, "log_face_pick") == 0 && val && type == TAG_STRING) {
+		int n = val_len < (int)sizeof(g_log_face_level) - 1 ? val_len : (int)sizeof(g_log_face_level) - 1;
+		memcpy(g_log_face_level, val, n); g_log_face_level[n] = '\0';
+		return;
+	}
+	if (strcmp(name, "log_app_pick") == 0 && val && type == TAG_STRING) {
+		int n = val_len < (int)sizeof(g_log_app_level) - 1 ? val_len : (int)sizeof(g_log_app_level) - 1;
+		memcpy(g_log_app_level, val, n); g_log_app_level[n] = '\0';
+		return;
+	}
 
 	/* --- Button clicks --- */
 
@@ -930,19 +1305,118 @@ static void on_signal(facade_bind_t *b, uint16_t surface_id, const char *name,
 	} else if (strcmp(name, "font_reload") == 0) {
 		refresh_fonts();
 		status(b, "font assignments reloaded");
-	} else if (strcmp(name, "font_apply") == 0) {
-		if (!*g_font_type_selected) { status(b, "Select a font type first"); return; }
-		if (!*g_font_path) { status(b, "Enter a font path first"); return; }
-		int rc = facade_bind_cmd_set_font(bind, g_font_type_selected,
-		                                  g_font_path, g_font_path);
+	} else if (strncmp(name, "font_pick_", 10) == 0) {
+		const char *tname = name + 10;
+		for (int t = 0; t < FONT_TYPE_COUNT; t++) {
+			if (strcmp(FONT_TYPES[t], tname) != 0) continue;
+			font_pick_open(t);
+			return;
+		}
+	} else if (strcmp(name, "pick_type") == 0 && val && type == TAG_STRING) {
+		int idx = atoi((const char *)val);
+		if (idx >= 0 && idx < FONT_TYPE_COUNT && idx != g_picking_type) {
+			g_picking_type = idx;
+			g_pick_filter[0] = '\0';
+			g_pick_selected_path[0] = '\0';
+			g_pick_selected_label[0] = '\0';
+			picker_push_state();
+		}
+		return;
+	} else if (strcmp(name, "pick_search") == 0 && val && type == TAG_STRING) {
+		int n = val_len < (int)sizeof(g_pick_filter) - 1 ? val_len : (int)sizeof(g_pick_filter) - 1;
+		memcpy(g_pick_filter, val, n); g_pick_filter[n] = '\0';
+		picker_send_opts();
+		return;
+	} else if (strcmp(name, "pick_reject") == 0 && val && type == TAG_STRING) {
+		int n = val_len < (int)sizeof(g_pick_reject) - 1 ? val_len : (int)sizeof(g_pick_reject) - 1;
+		memcpy(g_pick_reject, val, n); g_pick_reject[n] = '\0';
+		picker_send_opts();
+		return;
+	} else if (strcmp(name, "pick_path") == 0 && val && type == TAG_STRING) {
+		int n = val_len < (int)sizeof(g_pick_path_entry) - 1 ? val_len : (int)sizeof(g_pick_path_entry) - 1;
+		memcpy(g_pick_path_entry, val, n); g_pick_path_entry[n] = '\0';
+		return;
+	} else if (strcmp(name, "pick_path_use") == 0) {
+		if (!*g_pick_path_entry) { status(b, "paste a font path first"); return; }
+		if (access(g_pick_path_entry, R_OK) != 0) {
+			status(b, "path not readable");
+			return;
+		}
+		snprintf(g_pick_selected_path, sizeof(g_pick_selected_path), "%s",
+		         g_pick_path_entry);
+		const char *base = strrchr(g_pick_path_entry, '/');
+		base = base ? base + 1 : g_pick_path_entry;
+		snprintf(g_pick_selected_label, sizeof(g_pick_selected_label), "%s", base);
+		if (g_picker_surface_id && bind)
+			facade_bind_send_var_string_to(bind, g_picker_surface_id,
+			                               "pick_selected", g_pick_selected_label);
+		status(b, "path selected — Apply to assign");
+		return;
+	} else if (strcmp(name, "pick_select") == 0 && val && type == TAG_STRING) {
+		int idx = atoi((const char *)val);
+		if (idx >= 0 && idx < g_pick_count) {
+			snprintf(g_pick_selected_path, sizeof(g_pick_selected_path), "%s",
+			         g_pick_paths[idx]);
+			snprintf(g_pick_selected_label, sizeof(g_pick_selected_label), "%s",
+			         g_pick_labels[idx]);
+			if (g_picker_surface_id && bind)
+				facade_bind_send_var_string_to(bind, g_picker_surface_id,
+				                               "pick_selected", g_pick_selected_label);
+		}
+		return;
+	} else if (strcmp(name, "pick_apply") == 0) {
+		if (g_picking_type < 0) { status(b, "no font type selected"); return; }
+		if (!*g_pick_selected_path) { status(b, "choose a font first"); return; }
+		const char *tname = FONT_TYPES[g_picking_type];
+		int rc = facade_bind_cmd_set_font(bind, tname, g_pick_selected_path,
+		                                  g_pick_selected_label);
 		if (rc != 0) { status(b, "CMD_SET_FONT failed"); return; }
-		char msg[160];
-		snprintf(msg, sizeof(msg), "%s → %s", g_font_type_selected, g_font_path);
+		char msg[320];
+		snprintf(msg, sizeof(msg), "%s → %s", tname, g_pick_selected_label);
 		status(b, msg);
 		refresh_fonts();
+		if (g_picker_surface_id && bind)
+			facade_bind_send_var_string_to(bind, g_picker_surface_id, "pick_status", msg);
+		return;
+	} else if (strcmp(name, "pick_close") == 0) {
+		/* App-initiated close: CMD_CLOSE via bind; clear local picker state
+		 * because facade_bind_close_surface drops the sid before SURFACE_CLOSED. */
+		if (g_picker_surface_id && bind) {
+			facade_bind_close_surface(bind, g_picker_surface_id);
+			g_picker_surface_id = 0;
+			g_picker_bp_registered = 0;
+			g_picking_type = -1;
+			g_pick_filter[0] = '\0';
+			status(b, "picker closed");
+		}
+		return;
 	} else if (strcmp(name, "net_reload") == 0) {
 		refresh_network();
 		status(b, "network policy reloaded");
+	} else if (strcmp(name, "log_reload") == 0) {
+		refresh_log();
+		status(b, "log policy reloaded");
+	} else if (strcmp(name, "log_global_apply") == 0) {
+		if (log_apply(b, "", g_log_global_level) == 0)
+			status(b, "global log level applied");
+	} else if (strcmp(name, "log_face_apply") == 0) {
+		if (!*g_fac_selected) { status(b, "Select a face first"); return; }
+		char target[160];
+		snprintf(target, sizeof(target), "face:%s", g_fac_selected);
+		if (log_apply(b, target, g_log_face_level) == 0) {
+			char msg[192];
+			snprintf(msg, sizeof(msg), "%s → %s", target, g_log_face_level);
+			status(b, msg);
+		}
+	} else if (strcmp(name, "log_app_apply") == 0) {
+		if (!*g_i18n_app_select) { status(b, "Select an app first"); return; }
+		char target[320];
+		snprintf(target, sizeof(target), "app:%s", g_i18n_app_select);
+		if (log_apply(b, target, g_log_app_level) == 0) {
+			char msg[352];
+			snprintf(msg, sizeof(msg), "%s → %s", target, g_log_app_level);
+			status(b, msg);
+		}
 	} else if (strcmp(name, "net_apply") == 0) {
 		/* Only send keys whose buffer differs from the last effective view.
 		 * Empty buffer = clear (delete the DB row, fall back to file). */
@@ -1086,6 +1560,12 @@ static void on_surface_closed(facade_bind_t *b, uint16_t surface_id,
 	(void)b; (void)text; (void)ud;
 	log_info("groucho: SURFACE_CLOSED surface=%u reason=%s remaining=%u",
 	         surface_id, reason_name(reason), remaining);
+	if (surface_id == g_picker_surface_id) {
+		g_picker_surface_id = 0;
+		g_picker_bp_registered = 0;
+		g_picking_type = -1;
+		return; /* main window stays up */
+	}
 	g_remaining = 0;
 }
 
@@ -1180,7 +1660,6 @@ int main(int argc, char **argv) {
 	facade_bind_on_signal(bind, "app_font", on_signal, NULL);
 	facade_bind_on_signal(bind, "app_font_size", on_signal, NULL);
 	facade_bind_on_signal(bind, "app_style", on_signal, NULL);
-	facade_bind_on_signal(bind, "font_path", on_signal, NULL);
 	facade_bind_on_signal(bind, "i18n_src", on_signal, NULL);
 	facade_bind_on_signal(bind, "i18n_dst", on_signal, NULL);
 	facade_bind_on_signal(bind, "i18n_lang", on_signal, NULL);
@@ -1194,7 +1673,6 @@ int main(int argc, char **argv) {
 	facade_bind_on_signal(bind, "app_pick", on_signal, NULL);
 	facade_bind_on_signal(bind, "trans_pick", on_signal, NULL);
 	facade_bind_on_signal(bind, "sess_pick", on_signal, NULL);
-	facade_bind_on_signal(bind, "font_type_pick", on_signal, NULL);
 
 	/* Button click signals */
 	facade_bind_on_signal(bind, "fac_scan", on_signal, NULL);
@@ -1213,10 +1691,29 @@ int main(int argc, char **argv) {
 	facade_bind_on_signal(bind, "pref_apply_lang", on_signal, NULL);
 	facade_bind_on_signal(bind, "pref_apply_font", on_signal, NULL);
 	facade_bind_on_signal(bind, "sess_refresh", on_signal, NULL);
-	facade_bind_on_signal(bind, "font_apply", on_signal, NULL);
 	facade_bind_on_signal(bind, "font_reload", on_signal, NULL);
+	/* Font picker (per-type Select + picker surface) */
+	{
+		static const char *picks[] = {
+			"font_pick_sans", "font_pick_serif", "font_pick_mono",
+			"font_pick_display", "font_pick_small", "font_pick_cursive",
+			"font_pick_led", "font_pick_pixel", "font_pick_system",
+			"pick_search", "pick_select", "pick_apply", "pick_close",
+			"pick_type", "pick_reject", "pick_path", "pick_path_use",
+			NULL
+		};
+		for (int i = 0; picks[i]; i++)
+			facade_bind_on_signal(bind, picks[i], on_signal, NULL);
+	}
 	facade_bind_on_signal(bind, "net_apply", on_signal, NULL);
 	facade_bind_on_signal(bind, "net_reload", on_signal, NULL);
+	facade_bind_on_signal(bind, "log_global_pick", on_signal, NULL);
+	facade_bind_on_signal(bind, "log_face_pick", on_signal, NULL);
+	facade_bind_on_signal(bind, "log_app_pick", on_signal, NULL);
+	facade_bind_on_signal(bind, "log_global_apply", on_signal, NULL);
+	facade_bind_on_signal(bind, "log_face_apply", on_signal, NULL);
+	facade_bind_on_signal(bind, "log_app_apply", on_signal, NULL);
+	facade_bind_on_signal(bind, "log_reload", on_signal, NULL);
 	facade_bind_on_signal(bind, "launch_fonzie", on_signal, NULL);
 	facade_bind_on_signal(bind, "i18n_add", on_signal, NULL);
 	facade_bind_on_signal(bind, "i18n_set_override", on_signal, NULL);
