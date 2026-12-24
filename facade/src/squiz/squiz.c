@@ -329,12 +329,15 @@ static pid_t op_spawn_face(void *ud, const char *face_path,
 
 static void usage(const char *prog) {
 	fprintf(stderr,
-		"usage: %s -f <face> -b <blueprint.face> [-l <logic>] [-s <style.face-kv>] [-i <lang>] [-t <timeout_ms>] [-d <dir|path-XXXXXX.sock>] [-r] [-v] [--lint] [--show-stylesheets] [-- <logic-args...>]\n"
+		"usage: %s -f <face> -b <blueprint.face> [-l <logic>] [-s <style.face-kv>] [-i <lang>] [-t <timeout_ms>] [-d <dir|path-XXXXXX.sock>] [-r] [-v] [--log-level N] [--log-stdout] [--lint] [--show-stylesheets] [-- <logic-args...>]\n"
 		"  -i <lang>       language for i18n (loads ~/.facade/i18n/<lang>.i18n)\n"
 		"  -d <path>       socket dir or template: -d DIR, or -d PATH-XXXXXX.sock\n"
 		"                  (X's expanded; logs face-uri/bind-uri for ssh -L)\n"
 		"  --show-stylesheets  list available .face-kv stylesheets\n"
-		"  -v              verbose: show log output on stderr\n",
+		"  -v              verbose: same as --log-level 4\n"
+		"  --log-level N   0=off 1=err 2=warn 3=info 4=debug 5=trace\n"
+		"                  (squiz + spawned children; default 2)\n"
+		"  --log-stdout    spawned children log to stdout (default: stderr)\n",
 		prog);
 }
 
@@ -517,6 +520,8 @@ int main(int argc, char **argv) {
 	int lint_only = 0;
 	int report = 0;
 	int verbose = 0;
+	int log_level = -1;       /* -1 = unset; -v / --log-level override */
+	int log_stdout = 0;
 	int show_styles = 0;
 	const char *sock_arg = NULL;
 	int logic_argc = 0;
@@ -547,6 +552,16 @@ int main(int argc, char **argv) {
 			report = 1;
 		} else if (strcmp(argv[i], "-v") == 0) {
 			verbose = 1;
+		} else if (strcmp(argv[i], "--log-level") == 0 && i + 1 < argc) {
+			log_level = atoi(argv[++i]);
+			if (log_level < FACADE_LVL_OFF || log_level > FACADE_LVL_TRACE) {
+				fprintf(stderr, "error: --log-level must be 0..5\n");
+				return 1;
+			}
+		} else if (strcmp(argv[i], "--log-stdout") == 0) {
+			/* Children land on stdout instead of stderr (leaf
+			 * FACADE_LOG_PATH). squiz's own lines stay on stderr. */
+			log_stdout = 1;
 		} else if (strcmp(argv[i], "--lint") == 0) {
 			lint_only = 1;
 		} else if (strcmp(argv[i], "--show-stylesheets") == 0) {
@@ -579,8 +594,24 @@ int main(int argc, char **argv) {
 	}
 
 	log_init("/dev/stderr");
+	/* -v is shorthand for --log-level 4; explicit --log-level wins if
+	 * both are given. Default stays 2 (quiet). */
+	if (verbose && log_level < 0)
+		log_level = FACADE_LVL_DEBUG;
+	if (log_level >= 0)
+		log_set_level(log_level);
 	log_info("squiz starting");
-	(void)verbose;
+
+	/* Config+sink host for our children (logging.md §squiz): they still
+	 * call log_init(NULL) into libfacade-log, but the leaf honors these
+	 * env overrides — stream sink, no $FACADE_HOME/log/, no broker/DB.
+	 * Children always match squiz's level (default 2, -v → 4). */
+	setenv("FACADE_LOG_PATH", log_stdout ? "stdout" : "stderr", 1);
+	{
+		char lv[8];
+		snprintf(lv, sizeof(lv), "%d", log_get_level());
+		setenv("FACADE_LOG_LEVEL", lv, 1);
+	}
 
 	signal(SIGINT, sighandler);
 	signal(SIGTERM, sighandler);

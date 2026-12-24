@@ -43,3 +43,28 @@ never has to scrape a hidden tmpdir.
   squiz owns CLI + file policy only.
 - posix_spawn needs absolute paths; blueprint path must be absolute.
 - `--` separates squiz flags from logic argv.
+
+## Logging (logging.md §squiz)
+
+squiz is a CLI tool: its own lines go to stderr via `log_init("/dev/stderr")`.
+It never writes `$FACADE_HOME/log/`. It works with no facaded and no
+`broker.db` — it is the config+sink host for the processes it spawns.
+
+The leaf is hijacked through env, not through a second logging mode.
+Before every `posix_spawn`, squiz exports:
+
+- `FACADE_LOG_PATH` = `stdout`|`stderr` (default stderr; `--log-stdout`
+  flips it). `log_init(NULL)` in the child lands on that inherited stream
+  instead of deriving `$FACADE_HOME/log/<name>.log`. An explicit
+  `log_init(path)` still wins.
+- `FACADE_LOG_LEVEL` = squiz's own level (default 2, `-v`/`--log-level N`
+  override; `-v` == `--log-level 4`).
+
+Apps/faces stay pure leaf callers — they keep `log_init(NULL)` +
+`log_*()` and never `fprintf`. Bytes do not flow *through* squiz; the
+child writes straight to the shared fd. Harnesses read one stream
+(`squiz … 2>run.log` catches squiz and every child). Lines carry
+`[pid] file:line:` so sources stay distinguishable.
+
+Flags: `-v`, `--log-level N` (0..5), `--log-stdout`. No `--log-file` —
+`FACADE_LOG_PATH=<path>` is already that.

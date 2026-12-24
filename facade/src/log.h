@@ -12,6 +12,11 @@
  * (FACADE_HOME, fallback ~/.facade, plus argv[0] basename). Binaries pass
  * NULL. CLI tools never call log_init and get stderr. No hardcoded paths.
  *
+ * Host sink override: FACADE_LOG_PATH=stdout|stderr (or a file path) is
+ * honored by log_init(NULL) only — explicit log_init(path) wins. squiz
+ * exports this so its children still go through this leaf but land on
+ * the inherited stream instead of $FACADE_HOME/log/ (logging.md §squiz).
+ *
  * Level is runtime, DB-controlled, facaded-owned. Built-in default is
  * 2 (warn) — the demo is quiet with zero configuration. FACADE_LOG_TESTING
  * builds default to 4 so unit-test breadcrumbs work with no DB.

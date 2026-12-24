@@ -139,8 +139,8 @@ just never spam the demo user.*
 
 **Deferred** (not v1): policy-admin UI for overrides (v1 = the table + an
 admin/ctl path), per-app/face rows honored at runtime, host granularity, size
-caps, events store, journal, squiz log routing — squiz stays broker- and
-DB-independent (parked).
+caps, events store, journal. squiz log routing is **not** deferred — see
+§squiz below (env sink override, done 2026-12-25).
 
 ## Non-goals
 
@@ -155,40 +155,71 @@ DB-independent (parked).
 
 ---
 
-## Open discussion — squiz (parked, undecided)
+## squiz (resolved 2026-12-25)
 
-> Conversation 2026-12-24, parked mid-thread. **Nothing below is policy yet** —
-> recorded so we can pick it up when squiz itself is next touched.
+The 2026-12-24 thread is settled: **the leaf grows a tiny env sink override;
+squiz stays a CLI tool outside the policy chain.** No IPC, no FIFO, no
+second logging mode, no `$FACADE_HOME/log/squiz/` namespace.
 
-The thread:
+### Contract
 
-- **squiz must work where and when facaded isn't running**, and must not talk
-  to or need facaded at all. It is a linter/preview harness, not a session
-  participant.
-- Therefore **it must not need `broker.db` either**: if applying the level
-  policy required a DB call, squiz would simply do simple logging to
-  stdout/stderr instead of participating in the policy chain.
-- **Harnessability is desired behaviour**: other tools should be able to run
-  squiz and read its output — stdout/stderr as the contract matters (consistent
-  with the CLI rule above, but stronger: it is an API, not just convention).
-- In preview mode **squiz would set its apps' log levels and proxy their logs
-  to its stdout/stderr** — it stands in for facaded as the config+sink host of
-  the processes it spawns.
-- Possibly **squiz's command line takes log options** (`--log-level`,
-  `--log-file`) — direct, local control; no DB row, no push.
-- One structural idea: **the logging lib grows two modes**, if it needs any at
-  all for this to work —
-  1. talk to facaded for config, write to `$FACADE_HOME/log/*.log` (the policy
-     above), or
-  2. talk to the host (squiz) for config and feed lines to that host instead
-     of to disk.
-  An alternative with no mode split: squiz spawns with env overrides
-  (level + sink/path) and the leaf stays single-mode, ignorant of who asked.
+- **squiz is a CLI tool** — its own lines go to stderr (the rule above).
+  It never writes `$FACADE_HOME/log/`.
+- **It must work with no facaded and no `broker.db`.** It is the
+  config+sink host for the processes it spawns, not a session participant.
+- **Harnessability is an API:** other tools run squiz and read its
+  stdout/stderr. Child lines land on an inherited stream, so
+  `squiz … 2>run.log` captures squiz *and* every child in one file.
+- **Apps/faces stay pure leaf callers.** They keep calling
+  `log_init(NULL)` / `log_warn(...)` — never `fprintf`. The hijack is a
+  destination change inside `libfacade-log`, not an app-side special case.
 
-Unresolved: whether `libfacade-log` grows a config/sink indirection for
-hosts like squiz, or squiz stays entirely outside the policy (env or CLI
-defaults, stdout/stderr only, no `$FACADE_HOME/log/squiz/` namespace). Parked
-until squiz is picked up.
-Every app links to `libfacade-log` (correct??) so it would be useful for Squiz
-to use the `libfacade-log`pathway as well.  
+### Mechanism (env overrides, leaf stays single-mode)
+
+Two spawn-time env vars, same shape as facaded's existing
+`FACADE_LOG_LEVEL` push. `log_init(NULL)` honors both; an explicit
+`log_init(path)` always wins (that is squiz's own `log_init("/dev/stderr")`).
+
+| Env | Values | Effect |
+|-----|--------|--------|
+| `FACADE_LOG_PATH` | `stdout` \| `stderr` \| a file path | sink for `log_init(NULL)`. Stream values borrow stdio (never `fclose`d, no rollover). Any other value is a file path (falls back to the derive rule only when unset). |
+| `FACADE_LOG_LEVEL` | `0`..`5` | level, as before. |
+
+squiz exports both before every `posix_spawn`:
+
+```
+squiz --log-level N [--log-stdout]
+  setenv FACADE_LOG_PATH = stdout|stderr   (default stderr)
+  setenv FACADE_LOG_LEVEL = N              (default 2; -v == --log-level 4)
+  └─ child: log_init(NULL) → facade_log_write → inherited fd 1 or 2
+```
+
+What this is **not:** bytes flowing *through* squiz. There is no reader
+loop, no partial-line buffering, no interleaving hazard with squiz's own
+logs. squiz configures the destination; the leaf writes straight to the
+shared fd. Lines already carry `[pid] file:line:`, so a harness can tell
+sources apart. Move to a real relay only if squiz ever needs to rewrite
+lines in flight (it does not today).
+
+### squiz flags
+
+| Flag | Meaning |
+|------|---------|
+| `-v` | same as `--log-level 4` |
+| `--log-level N` | `0`off `1`err `2`warn `3`info `4`debug `5`trace. Applies to squiz and to spawned children. Explicit `--log-level` beats `-v`. |
+| `--log-stdout` | children log to stdout (default stderr). squiz's own lines stay on stderr either way. |
+
+`--log-file` is unnecessary: `FACADE_LOG_PATH=<path>` already covers it
+(children append the same file via `O_APPEND`). Expose a flag only if a
+caller asks.
+
+### Why not the alternatives
+
+- **Two logging modes / host IPC in the leaf** — the parked idea (2).
+  Rejected: squiz must not need facaded, and a relay adds deadlock and
+  buffering failure modes for zero current gain.
+- **squiz outside `libfacade-log` entirely** — apps would `fprintf` or
+  skip `log_init`. Rejected: apps already link the leaf; one path for
+  every emitter is the whole point of the shared library.
+
 

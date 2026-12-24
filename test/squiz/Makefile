@@ -4,14 +4,11 @@ CFLAGS = -std=c99 -Wall -Wextra -pedantic -O2 -I../../facade/src -I../../facade/
 include ../../config.mk
 all: squiz_test
 
-squiz_test: squiz_test.o ../../facade/src/com/log.o
-	$(CC) $(CFLAGS) -o $@ $^
+squiz_test: squiz_test.o
+	$(CC) $(CFLAGS) -o $@ $^ -L../../facade/lib -lfacade-log -Wl,-rpath,$(FACADE_ROOT)/facade/lib
 
 squiz_test.o: squiz_test.c ../test_helpers.h ../../facade/src/log.h
 	$(CC) $(CFLAGS) -c $< -o $@
-
-../../facade/src/com/log.o:
-	$(MAKE) -C ../../facade/src/com log.o
 
 test: squiz_test
 	./squiz_test

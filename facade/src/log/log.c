@@ -36,6 +36,7 @@ enum { MODE_UNINIT = 0, MODE_FILE, MODE_DEAD };
 #define LOG_PATH_MAX 1024
 
 static FILE *g_fp = NULL;
+static int g_fp_stdio = 0;        /* 1 = stdout/stderr borrowed, never fclose */
 static int g_mode = MODE_UNINIT;
 static int g_level =
 #ifdef FACADE_LOG_TESTING
@@ -51,6 +52,15 @@ static int g_roll_mode = 0;       /* 0 off, 1 daily */
 static int g_roll_keep = 0;       /* days; 0 = forever */
 static int g_roll_yday = -1;      /* yday the current file belongs to */
 static int g_roll_year = -1;
+
+/* Close the sink without ever fclose'ing a borrowed stdio stream. */
+static void close_fp(void)
+{
+	if (g_fp && !g_fp_stdio)
+		fclose(g_fp);
+	g_fp = NULL;
+	g_fp_stdio = 0;
+}
 
 void facade_log_set_session(unsigned session_id)
 {
@@ -142,13 +152,39 @@ void facade_log_open(const char *path)
 		}
 	}
 
+	/* Host sink override (logging.md §squiz): squiz exports
+	 * FACADE_LOG_PATH=stdout|stderr so children still go through this
+	 * leaf but land on the inherited stream — no $FACADE_HOME/log/
+	 * namespace, no broker. Any other value is taken as a file path.
+	 * An explicit log_init(path) always wins (checked only when !path). */
 	char derived[LOG_PATH_MAX];
 	if (!path) {
-		derive_path(derived, sizeof(derived));
-		path = derived;
+		const char *env = getenv("FACADE_LOG_PATH");
+		if (env && *env && strcmp(env, "stdout") == 0) {
+			g_fp = stdout;
+			g_fp_stdio = 1;
+			g_mode = MODE_FILE;
+			g_path[0] = '\0';   /* stream sink: no rollover path */
+			setvbuf(g_fp, NULL, _IOLBF, 0);
+			return;
+		}
+		if (env && *env && strcmp(env, "stderr") == 0) {
+			g_fp = stderr;
+			g_fp_stdio = 1;
+			g_mode = MODE_FILE;
+			g_path[0] = '\0';
+			setvbuf(g_fp, NULL, _IOLBF, 0);
+			return;
+		}
+		if (env && *env)
+			path = env;
+		else {
+			derive_path(derived, sizeof(derived));
+			path = derived;
+		}
 	}
-	snprintf(g_path, sizeof(g_path), "%s", path);
 
+	snprintf(g_path, sizeof(g_path), "%s", path);
 	g_fp = fopen(g_path, "a");
 	if (!g_fp) {
 		/* One notice, then silent drop — never stderr-spam an app. */
@@ -169,10 +205,7 @@ void facade_log_open(const char *path)
 
 void facade_log_close(void)
 {
-	if (g_fp) {
-		fclose(g_fp);
-		g_fp = NULL;
-	}
+	close_fp();
 	g_mode = MODE_UNINIT;
 	g_path[0] = '\0';
 }
@@ -340,10 +373,7 @@ static void emit(FILE *fp, int level, const char *file, int line,
 	return;
 fail:
 	/* Circuit breaker: one failed write, then stop. Never abort. */
-	if (g_fp) {
-		fclose(g_fp);
-		g_fp = NULL;
-	}
+	close_fp();
 	g_mode = MODE_DEAD;
 }
 
