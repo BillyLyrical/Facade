@@ -67,6 +67,7 @@ static FlintlockSurface *create_surface(uint16_t session_id, uint16_t sid) {
 	s->id = sid;
 	s->face = face;
 	s->zoom = 1.0f;
+	s->applied_zoom = 1.0f;
 	s->base_font_size = 14;
 	return s;
 }

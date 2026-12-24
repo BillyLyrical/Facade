@@ -130,18 +130,31 @@ void flintlock_zoom_step(FlintlockSurface *surf, int dir) {
 	flintlock_zoom_apply(surf);
 }
 
-static void scale_fonts(Fl_Widget *w, double ratio) {
-	if (!w) return;
-	if (w->labelsize() > 0)
-		w->labelsize((Fl_Fontsize)(w->labelsize() * ratio));
+/* Integer font sizes truncate; round so each 1.1 step still moves. */
+static Fl_Fontsize scale_size(Fl_Fontsize sz, double ratio) {
+	int v = (int)((double)sz * ratio + (ratio >= 1.0 ? 0.5 : -0.5));
+	if (v < 1) v = 1;
+	return (Fl_Fontsize)v;
+}
+
+static int scale_fonts(Fl_Widget *w, double ratio) {
+	if (!w) return 0;
+	int n = 0;
+	if (w->labelsize() > 0) {
+		w->labelsize(scale_size(w->labelsize(), ratio));
+		n++;
+	}
 	if (auto *in = dynamic_cast<Fl_Input_ *>(w)) {
-		if (in->textsize() > 0)
-			in->textsize((Fl_Fontsize)(in->textsize() * ratio));
+		if (in->textsize() > 0) {
+			in->textsize(scale_size(in->textsize(), ratio));
+			n++;
+		}
 	}
 	if (auto *g = w->as_group()) {
 		for (int i = 0; i < g->children(); i++)
-			scale_fonts(g->child(i), ratio);
+			n += scale_fonts(g->child(i), ratio);
 	}
+	return n;
 }
 
 void flintlock_zoom_apply(FlintlockSurface *surf) {
@@ -153,9 +166,14 @@ void flintlock_zoom_apply(FlintlockSurface *surf) {
 	if (ratio == 1.0) return;
 	surf->applied_zoom = surf->zoom;
 
+	int n = 0;
 	for (int i = 0; i < surf->window_count; i++) {
 		auto *win = static_cast<Fl_Window *>(surf->windows[i]);
-		if (win) scale_fonts(win, ratio);
+		if (!win) continue;
+		n += scale_fonts(win, ratio);
+		/* labelsize() is a plain field — FLTK will not repaint without this. */
+		win->redraw();
 	}
-	log_info("flintlock: zoom %.2f (x%.3f)", surf->zoom, ratio);
+	log_info("flintlock: zoom %.2f (x%.3f) n=%d win=%d",
+	         surf->zoom, ratio, n, surf->window_count);
 }
