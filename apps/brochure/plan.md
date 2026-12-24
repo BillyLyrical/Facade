@@ -80,8 +80,8 @@ Env: `FACADE_BROKER_URI`, `FACADE_DOC_DIR`.
 ## Network beat (one box)
 
 Two brokers, real QUIC + PSK. See `apps/demonstrator/script.md` Phase C
-and `facade/doc/demo_peer.md`. The human starts broker B from printed
-commands; brochure is started the same way. The window appears on B's
+and `facade/doc/demo_peer.md`. The human starts broker A (face listener)
+from printed commands; brochure runs on B the same way. The window appears on A's
 face. Honest non-claim: co-located, same desktop, two brokers.
 
 ## Design rule

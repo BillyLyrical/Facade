@@ -28,7 +28,7 @@ Needs `DISPLAY` set and the repo built (see [`../../INSTALL`](../../INSTALL);
 |-------|-------|---------------|
 | **A — squiz** | A1–A9 | No daemon: blueprint as text, veneer face, live CSS hot-reload (skin flick), handoff into sandbox `facaded` |
 | **B — facaded** | B1–B6 | Real session: hands-on [`countdown`](../countdown/) (1↔2 window toggle), live face swap in [`visage`](../visage/) (veneer / flintlock), live i18n flip (en → fr → ru → Disney Villain `Onward!`), network door |
-| **C — network** | C1–C3 | Two brokers on one box over real QUIC + PSK (human-started), then **you choose** how to test for real: Tier 1 copy payload (user copies — guide never does), Tier 2 clone, Tier 3 agent — full recipes in [`StageC.md`](../../facade/doc/StageC.md) |
+| **C — network** | C1–C3 | Two brokers on one box over real QUIC + PSK (human-started), then **you choose** how to test for real: Tier 1 copy payload (user copies — guide never does), Tier 2 clone, Tier 3 agent — full recipes in [`StageC.md`](StageC.md) |
 
 ## Files & sandbox
 
@@ -41,5 +41,5 @@ Needs `DISPLAY` set and the repo built (see [`../../INSTALL`](../../INSTALL);
 ## Related
 
 - Companion network app: [`../brochure/README.md`](../brochure/README.md)
-- Peer demo one-pager: [`../../facade/doc/demo_peer.md`](../../facade/doc/demo_peer.md)
+- Peer demo one-pager: [`demo_peer.md`](../../facade/doc/demo_peer.md)
 - Design notes for agents: [`plan.md`](plan.md)

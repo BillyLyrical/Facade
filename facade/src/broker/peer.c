@@ -69,6 +69,10 @@ int  peer_forward_app_data(facaded_t *m, facade_session_t *s, uint8_t c,
 int  peer_send_tree(facaded_t *m, facade_session_t *s, const void *d, size_t n) {
 	(void)m; (void)s; (void)d; (void)n; return -1;
 }
+void peer_notify_close(facaded_t *m, facade_session_t *s, uint8_t surfid,
+                       uint8_t reason) {
+	(void)m; (void)s; (void)surfid; (void)reason;
+}
 #else /* HAVE_QUIC */
 
 #include <stdio.h>
@@ -382,6 +386,20 @@ int peer_forward_app_data(facaded_t *m, facade_session_t *s, uint8_t cmd,
 int peer_send_tree(facaded_t *m, facade_session_t *s, const void *data, size_t len) {
 	if (!m || !s || s->peer_role != 1) return -1;
 	return peer_send_any(m, data, len);
+}
+
+/* role=1: local app died — remote face must drop the window.
+ * Wire session id = local s->id (same convention as peer_forward_app_data);
+ * the far side adopted that id when NEW_SURFACE landed. */
+void peer_notify_close(facaded_t *m, facade_session_t *s, uint8_t surfid,
+                       uint8_t reason) {
+	if (!m || !s || s->peer_role != 1) return;
+	msg_buf_t msg = msg_begin(CMD_CLOSE, (uint16_t)s->id, surfid);
+	msg_append_u8(&msg, reason);
+	int rc = peer_send_any(m, msg.data, msg.len);
+	log_info("PEER: CMD_CLOSE s%u/%u reason=%u → peer rc=%d",
+	         s->id, surfid, reason, rc);
+	free(msg.data);
 }
 
 /* A: local surface waiting on remote face — send FACE_READY marker no-op;

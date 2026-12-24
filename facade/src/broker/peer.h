@@ -71,4 +71,10 @@ int  peer_forward_app_data(facaded_t *m, facade_session_t *s, uint8_t cmd,
 /* role=1: send built NEW_SURFACE frame to peer (replaces face_srv send). */
 int  peer_send_tree(facaded_t *m, facade_session_t *s, const void *data, size_t len);
 
+/* role=1: app-side surface dying — ship CMD_CLOSE so the peer (role=2)
+ * can drop its local face window. Without this the remote veneer stays
+ * up after quit (face_send_close is a no-op: stub face_pid=0). */
+void peer_notify_close(facaded_t *m, facade_session_t *s, uint8_t surfid,
+                       uint8_t reason);
+
 #endif /* FACADE_PEER_H */

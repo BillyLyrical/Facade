@@ -129,16 +129,16 @@ config, never peers. But its BIND socket is ordinary Facade wire, and
 OpenSSH can forward a Unix socket to a Unix socket (OpenSSH 6.7+):
 
 ```sh
-# host B (has the display): run squiz, pin the socket names
+# host A (has the display): run squiz, pin the socket names
 squiz -f /abs/path/faces/veneer/veneer \
       -b /abs/path/apps/hello/hello.face \
       -d /tmp/squiz-demo.sock \
       -l /bin/sleep -- 3600 &
 
-# host A: forward the bind socket only
-ssh -N -L /tmp/remote-bind.sock:/tmp/squiz-demo-bind.sock you@host-b &
+# host B: forward the bind socket only
+ssh -N -L /tmp/remote-bind.sock:/tmp/squiz-demo-bind.sock you@host-a &
 
-# host A: talk Facade wire to a window on B
+# host B: talk Facade wire to a window on A
 FACADE_BROKER_URI=unix:///tmp/remote-bind.sock facade-ctl sessions
 ```
 
@@ -146,7 +146,8 @@ Notes that matter:
 
 - **Tunnel `…-bind.sock` only.** The face dials `…-face.sock` on its own
   host — it needs a display, so it stays next to squiz. You are controlling
-  a remote window, not relocating one.
+  a remote window, not relocating one. Letters here match StageC /
+  `demo_peer.md`: **A = face/display**, **B = app/remote client**.
 - **`-d` is for this.** Pinning the name means the `ssh -L` line is known
   before squiz starts. If you prefer random names, scrape `bind-uri:` from
   squiz's stderr and substitute it.

@@ -941,7 +941,7 @@ def beat_c_real(ctx, tour):
     term("  # The guide never copies, never ssh's, never starts your second host.")
     term("  # Tier 1 (start here): YOU copy the payload — new account on this box,")
     term("  #   or another machine with the same architecture and OS.")
-    term("  #   facade/doc/StageC.md → \"Tier 1: copy payload\"")
+    term("  #   apps/demonstrator/StageC.md → \"Tier 1: copy payload\"")
     term("  # Tier 2: YOU clone + build on the second host → StageC.md")
     term("  # Tier 3: point YOUR agent at apps/demonstrator/ai-setup-network-demo.md")
     term("  #   (also open now in the second brochure window)")

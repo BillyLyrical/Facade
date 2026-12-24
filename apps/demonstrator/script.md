@@ -307,7 +307,7 @@ Cool.                                                 [Start]
 ## Phase C — network
 
 One box, two brokers, real QUIC + PSK. The guide prints commands and
-narrates. **The human starts broker B and brochure — or skips.** The
+narrates. **The human starts broker A (face listener) and brochure on B — or skips.** The
 guide never starts, stops, or drives either one. For the real test the
 guide also **never copies files and never ssh's** — it only points at
 `StageC.md` (Tier 1 copy / Tier 2 clone / Tier 3 agent). You decide how
@@ -329,9 +329,9 @@ another machine.”
 | | is still real. |
 | **Terminal** | `You start these. I never do.` |
 | | `$ test/demonstrator/tmp/start_peer.sh` |
-| | *(or the two commands the script prints: facaded B, then brochure)* |
+| | *(or the two commands the script prints: facaded A, then brochure on B)* |
 | | `  peer = quic://<lan-ip>:4433   psk = …` |
-| | `  share = brochure   →  B spawns veneer  →  window via B` |
+| | `  share = brochure   →  A spawns veneer  →  window via A` |
 | | `Prove the topology, not a second screen:` |
 | | `  facade-ctl … sessions` *(once per broker)* |
 | **Human** | Run the commands in another terminal (or skip). Browse the docs. Next when done. |
@@ -356,7 +356,7 @@ is a test, not the LAN proof.
 | | Honest limits — no mesh, no NAT traversal. PSK + deny-by-default |
 | | is demo scaffold, and we say so. Full recipe: `StageC.md`. |
 | **Terminal** | `# Tier 1 (recommended) — YOU copy payload, same arch/OS:` |
-| | `#   facade/doc/StageC.md → "Tier 1: copy payload"` |
+| | `#   apps/demonstrator/StageC.md → "Tier 1: copy payload"` |
 | | `#   (new account on this box, or a second machine)` |
 | | `# Tier 2: YOU clone + make — StageC.md → "Tier 2: clone + build"` |
 | | `# Tier 3: YOUR agent → apps/demonstrator/ai-setup-network-demo.md` |
@@ -431,7 +431,7 @@ networks fast. Put back only if we miss them.
 ## Open script questions
 
 1. ~~C1 hands-on vs scripted~~ — **decided:** hands-on. Guide prints
-   commands; human starts broker B + brochure, or skips. Guide never
+   commands; human starts broker A (face listener) + brochure on B, or skips. Guide never
    controls brochure (the companion app).
 2. ~~Network beat flavor~~ — **decided:** printed commands + short copy.
    Companion = `apps/brochure` (Go markdown, doc tree + landing).

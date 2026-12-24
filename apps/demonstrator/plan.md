@@ -59,9 +59,9 @@ on screen is either us showing structure or their own hands proving it.
 
 | # | Beat | Kind | What happens |
 |---|------|------|--------------|
-| 14 | Network, simulated | hands-on | Printed commands start broker B (or skip): app on A, window via B — real QUIC+PSK, one box. |
+| 14 | Network, simulated | hands-on | Printed commands start broker A (face listener, or skip): app on B, window via A — real QUIC+PSK, one box. |
 | 15 | You choose how to test it | page | Confidence line + Tier 1 (copy payload: new account or same-arch machine — **user copies**), Tier 2 clone, Tier 3 agent. Guide only prints paths. |
-| 16 | Close | page | Claim ladder + one terminal command: brochure `--landing facade/doc/StageC.md` — Tier 1/2/3 recipes, proof, non-claims. |
+| 16 | Close | page | Claim ladder + one terminal command: brochure `--landing apps/demonstrator/StageC.md` — Tier 1/2/3 recipes, proof, non-claims. |
 
 ## Two-host network demo — audience deployment (discussion)
 
@@ -116,12 +116,12 @@ Copy-path notes:
   work. The one sharp edge: `_facade_bind.so` is pinned to a CPython
   minor version — tier 1 assumes their python matches; tier 2 doesn't
   care.
-- Script app on A means the app logic is text: copyable, diffable,
-  live-editable on stage. The face side must ship a binary anyway (it's
-  the renderer), so nothing is saved by scripting B.
+- Script app on B means the app logic is text: copyable, diffable,
+  live-editable on stage. The face side (A) must ship a binary anyway (it's
+  the renderer), so nothing is saved by scripting A.
 - Certs + peer config are tiny files; `demo_peer.md` already carries
   the exact INI for both sides.
-- Concrete Tier 1 file list lives in `facade/doc/StageC.md` →
+- Concrete Tier 1 file list lives in `apps/demonstrator/StageC.md` →
   "Tier 1: copy payload" (audience runs the `cp`/`install` themselves).
 
 ### Open questions
@@ -186,15 +186,15 @@ Copy-path notes:
   - **B (facaded)** B1 countdown, B2 toggle (human), B3 visage, B4 i18n,
     B5 i18n files, B6 network door.
   - **C (network)** C1 hands-on: guide writes B sandbox + certs +
-    `start_peer.sh` and **prints** the commands. Human starts broker B +
-    `apps/brochure` (or skips). Guide never starts/stops/drives either.
+    `start_peer.sh` and **prints** the commands. Human starts broker A +
+    `apps/brochure` on B (or skips). Guide never starts/stops/drives either.
     C2 deploy two-host. C3 close + your-turn.
 - **countdown / visage / brochure stay in `apps/*`** — the guide starts
   countdown/visage; brochure is **human-started** (network beat). They
   are product, not demo toys.
 - No live-edit beat. No screenshots.
-- **Peer redial** (`facade/src/broker/peer.c`): A arms `[peers]` at A9
-  and redials every 2s so B can start mid-tour. LAN IP detected;
+- **Peer redial** (`facade/src/broker/peer.c`): app host (B) arms `[peers]`
+  at A9 and redials every 2s so face host A can start mid-tour. LAN IP detected;
   honest skip if loopback-only.
 
 ## Decided (this slice)
@@ -234,7 +234,7 @@ Copy-path notes:
    browser prefs unreliable). Keep veneer/flintlock only.
 9. **i18n flip mechanism** — settings UI (groucho) vs CLI/import vs
    sandbox pack swap; which second language?
-10. **Network beat flavor** — hands-on "you start broker B" (prints
+10. **Network beat flavor** — hands-on "you start broker A" (prints
     commands; earlier preference) vs fully scripted by the guide.
 11. **squiz beat scope** — countdown only, or also hello (shortest
     `.face`) in the read-a-blueprint page?

@@ -3,6 +3,7 @@
 #include "teardown.h"
 #include "surface_sm.h"
 #include "../internal.h"
+#include "../peer.h"
 #include "../../log.h"
 #include <string.h>
 #include <time.h>
@@ -141,6 +142,15 @@ void lifecycle_effects_die(facade_surface_t *surf, teardown_cause_t cause)
 		face_send_close_ack(m, f, session_id, sid);
 	else
 		face_send_close(m, f, session_id, sid, teardown_reason(cause));
+
+	/* N2 role=1 (app local, face remote): face_send_close is a no-op
+	 * (stub face_pid=0). Ship CMD_CLOSE on the peer so the far-side
+	 * broker closes its local window — otherwise quit leaves a zombie. */
+	if (surf->session && surf->session->peer_role == 1 &&
+	    from != SURFACE_CLOSING && from != SURFACE_REOPEN_PROMPT &&
+	    cause != TEARDOWN_TIMEOUT)
+		peer_notify_close(m, surf->session, (uint8_t)sid,
+		                  teardown_reason(cause));
 
 	face_release(m, f, cause);
 	surface_free(surf);

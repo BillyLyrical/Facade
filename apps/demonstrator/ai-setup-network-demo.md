@@ -1,11 +1,13 @@
 # AI setup: Facade two-host network demo
 
 > **Tier 3 option.** The audience default is **Tier 1: copy payload**
-> yourself (see `facade/doc/StageC.md`). Use this file when you want an
+> yourself (see `apps/demonstrator/StageC.md`). Use this file when you want an
 > agent to run Tier 1 or Tier 2 for you. The demonstrator guide never
 > copies or ssh's — you (or this agent) do the work.
 
-You are setting up a Facade network demo on two machines. The goal: an app runs on **host A**, its window renders on **host B** via QUIC. Each host runs its own `facaded`; the brokers talk to each other over QUIC + PSK. Apps and faces never cross the network directly — only broker-to-broker.
+You are setting up a Facade network demo on two machines. The goal: an app runs on **host B**, its window renders on **host A** via QUIC. Each host runs its own `facaded`; the brokers talk to each other over QUIC + PSK. Apps and faces never cross the network directly — only broker-to-broker.
+
+**Letters** (same as `StageC.md`): **A = face side** (window here), **B = app side** (`hello` here).
 
 ## Facade's AI controls
 
@@ -24,7 +26,7 @@ Before starting, ask:
 2. **Which host are you on right now?** (A or B)
 3. **Do both hosts have the Facade repo cloned and built?** If not, which one do you want to set up first?
 
-If the user says "just do it" — assume they are on host A, ask for B's IP, and proceed.
+If the user says "just do it" — assume they are on host A (face side), ask for B's IP, and proceed.
 
 ## Single-host variant (two users, one machine)
 
@@ -50,7 +52,7 @@ This proves the peer code works end-to-end (real QUIC handshake, real wire, real
 
 - Both hosts: same architecture (x86_64), same OS version (or close enough that dynamically linked binaries work).
 - Both hosts can reach each other on the LAN (no firewall blocking UDP 4433).
-- Host B has a display (X11 or Wayland) — it will render the window.
+- Host A has a display (X11 or Wayland) — it will render the window.
 - A shared secret (PSK) will be used for QUIC auth. Generate one or use `change-me-demo-psk` for a demo.
 
 ## Step 1: Build on both hosts (if needed)
@@ -84,13 +86,13 @@ cp /tmp/facade-certs/certs/*.pem ~/.facade/certs/
 
 (If the certs are already at `~/.facade/certs/` from a previous setup, skip this.)
 
-## Step 3: Configure host B (face side — listens)
+## Step 3: Configure host A (face side — listens)
 
-Edit `~/.facade/config` on **host B**:
+Edit `~/.facade/config` on **host A**:
 
 ```ini
 [transport]
-quic_listen = quic://<HOST_B_IP>:4433
+quic_listen = quic://<HOST_A_IP>:4433
 quic_cert   = /home/<user>/.facade/certs/cert.pem
 quic_key    = /home/<user>/.facade/certs/key.pem
 quic_psk    = <SHARED_PSK>
@@ -99,26 +101,26 @@ quic_psk    = <SHARED_PSK>
 share = *
 ```
 
-Replace `<HOST_B_IP>` with host B's LAN IP, `<user>` with the actual username, `<SHARED_PSK>` with your chosen secret.
+Replace `<HOST_A_IP>` with host A's LAN IP, `<user>` with the actual username, `<SHARED_PSK>` with your chosen secret.
 
-## Step 4: Configure host A (app side — dials)
+## Step 4: Configure host B (app side — dials)
 
-Edit `~/.facade/config` on **host A**:
+Edit `~/.facade/config` on **host B**:
 
 ```ini
 [transport]
 quic_psk = <SHARED_PSK>
 
 [peers]
-peer  = quic://<HOST_B_IP>:4433
+peer  = quic://<HOST_A_IP>:4433
 share = hello
 ```
 
-The PSK must match host B's. `share = hello` means only the `hello` app crosses the wire (use `*` to allow all).
+The PSK must match host A's. `share = hello` means only the `hello` app crosses the wire (use `*` to allow all).
 
 ## Step 5: Start facaded on both hosts
 
-On **host B** first (it listens):
+On **host A** first (it listens):
 
 ```bash
 systemctl --user restart facaded
@@ -132,7 +134,7 @@ tools/logs.sh facaded | tail -5
 # Should show "quic_listen" or similar peer line
 ```
 
-On **host A**:
+On **host B**:
 
 ```bash
 systemctl --user restart facaded
@@ -140,25 +142,25 @@ systemctl --user restart facaded
 
 ## Step 6: Run the demo
 
-On **host A**, start the hello app:
+On **host B**, start the hello app:
 
 ```bash
 apps/hello/hello --blueprint apps/hello/hello.face
 ```
 
-The window should appear on **host B's** display, rendered by veneer. Host A's terminal will show the wire activity (var/signal messages crossing the peer link).
+The window should appear on **host A's** display, rendered by veneer. Host B's terminal will show the wire activity (var/signal messages crossing the peer link).
 
 ## Verification
 
-On host A, check the log for peer activity:
+On host B, check the log for peer activity:
 
 ```bash
 grep "share→peer" ~/.facade/log/facaded.log | tail -3
 ```
 
-You should see lines confirming the hello app's surface crossed to host B.
+You should see lines confirming the hello app's surface crossed to host A.
 
-On host B, check that veneer spawned:
+On host A, check that veneer spawned:
 
 ```bash
 pgrep -a veneer
@@ -168,14 +170,14 @@ pgrep -a veneer
 
 | Symptom | Fix |
 |---------|-----|
-| facaded refuses to start on B | `quic_psk` is empty — set it in `[transport]` |
-| "connection refused" from A | B's facaded isn't running, or firewall blocks UDP 4433 |
-| Window doesn't appear on B | Check `~/.facade/log/facaded.log` on B for spawn errors; ensure veneer is in `~/bin/` and registered (`sqlite3 ~/.facade/db/facade.db 'SELECT id,path FROM faces;'`) |
+| facaded refuses to start on A | `quic_psk` is empty — set it in `[transport]` |
+| "connection refused" from B | A's facaded isn't running, or firewall blocks UDP 4433 |
+| Window doesn't appear on A | Check `~/.facade/log/facaded.log` on A for spawn errors; ensure veneer is in `~/bin/` and registered (`sqlite3 ~/.facade/db/facade.db 'SELECT id,path FROM faces;'`) |
 | "no non-loopback address" | Both hosts must have a real LAN IP (not just 127.0.0.1) |
 
 ## What this proves
 
-- App on A, window on B — same Facade wire as local.
+- App on B, window on A — same Facade wire as local.
 - Broker-to-broker QUIC with TLS 1.3 + PSK.
 - Deny-by-default: only `share`d apps cross; empty share = nothing crosses.
 - Each side talks only to its own facaded over local UDS.

@@ -5,7 +5,7 @@ Go markdown reader/display for the Facade doc tree: one window with a
 `Label`, and a `Markdown` pane.
 
 Built as the companion app for the demonstrator's network beat (Phase C):
-app on broker A, window via broker B over QUIC + PSK.
+app on broker B, window via broker A over QUIC + PSK.
 
 ## Build / run
 
@@ -42,7 +42,7 @@ Env: `FACADE_BROKER_URI` (or `FACADE_BIND_URI`), `FACADE_DOC_DIR`.
 ## Network beat
 
 In [`../demonstrator/`](../demonstrator/) Phase C, the guide prints
-commands to start broker B and `brochure` (or runs
+commands to start broker A (face listener) and `brochure` on B (or runs
 `test/demonstrator/tmp/start_peer.sh`). The guide never starts or drives
 `brochure` — you pick the docs.
 

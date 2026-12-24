@@ -2,7 +2,7 @@
 
 **Goal:** A Hacker News-worthy demo of Facade in ~2 days. Two beats:
 1. **Demonstrator rock solid** — the local self-guided tour (A/B/C) runs flawlessly, every time.
-2. **Network demo magic** — app on host A, window appears on host B over QUIC. The "wait, that's native UI over the network?" moment.
+2. **Network demo magic** — app on host B, window appears on host A over QUIC. The "wait, that's native UI over the network?" moment.
 
 **Constraints:** no `facade/spec/**` edits; C99; temp/logs under `test/NAME/`; scratch `~/dev/Facade/tmp/`; lifecycle 20/20 stays green. Install/build docs: **`INSTALL` only**.
 
@@ -15,7 +15,7 @@
 - Session/surface model, multi-surface, thread-safe bind library
 - QUIC transport + PSK auth in facaded (`HAVE_QUIC`)
 - LAN peer golden path green (`test/quic/test_net.sh` ALL PASS)
-- Peer redial (2s cadence) — A outlives B's start time
+- Peer redial (2s cadence) — app host outlives face host's start time
 - Face swap local: veneer ↔ flintlock ↔ dandy gated run 16/16
 - facade-ctl + facade-acme in tree; advice docs present
 - i18n end-to-end + stylesheet hot-reload
@@ -60,12 +60,12 @@ The "app on one host, window on my desktop" moment. Must feel instant and native
 | Item | Status | Notes |
 |------|--------|-------|
 | Two-host (or two-VM) QUIC path verified | open | `PEER=` + `N4_REMOTE=1` ready; needs deploy target |
-| Brochure on A → window via B, zero config beyond PSK | partial | LAN proven; two-host untested |
+| Brochure on B → window via A, zero config beyond PSK | partial | LAN proven; two-host untested |
 | Latency acceptable (< 50ms perceived) | open | Measure once on real hosts |
-| Peer redial survives B starting mid-tour | done | `peer.c` 2s cadence |
+| Peer redial survives face host starting mid-tour | done | `peer.c` 2s cadence |
 | Fallback if network fails: degrade gracefully to local | open | Demo must not die on wifi hiccup |
 
-**Done when:** stranger watches app on A, window appears on B, and says "how?"
+**Done when:** stranger watches app on B, window appears on A, and says "how?"
 
 ---
 

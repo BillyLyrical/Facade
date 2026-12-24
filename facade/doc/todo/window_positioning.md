@@ -333,6 +333,27 @@ Ordered so nothing lands before the vote:
    `store/plan.md` table row.
 8. Lifecycle: keep **20/20** green; no `facade/spec/` without explicit OK.
 
+## 2026-12-24 desk check (not decided — after the demo)
+
+User: forgetting position is an **annoyance, not a disaster**. Do not
+over-engineer. **Leave implementation until after the demo (2026-12-25).**
+
+Lean from the chat (still Committee’s to pin):
+
+- Key stays `(app_identity, surface_key)`. App name+hash
+  (`tools/identity.c`, `identity_hash.h`) is already the durable app id —
+  do **not** put blueprint content-hash in the geometry key (edits would
+  orphan the rect). Content checksum stays on the file pin.
+- `surface_key` = `bp_name` or `"primary"` for inline text is enough for
+  v1. Multi-window roles can wait — last-close-wins on `"primary"` is an
+  annoyance, not a disaster.
+- Store in the user DB (`window_geometry` beside `style_prefs`).
+- No `facade/spec/**` if we avoid new opcodes/properties: optional trailing
+  rect on `CMD_CLOSE` (report) and `NEW_SURFACE` (apply). Face clamps.
+- Close-only timing is fine for v1. Live debounce optional later.
+- Default policy (on/off) still open; user’s “we want remember” leans ON
+  with a global kill-switch, not opt-in-only.
+
 ## Related
 
 - `window_sizing.md` — SqueezeBox, multi-window model, min_width

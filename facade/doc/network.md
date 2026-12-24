@@ -15,7 +15,7 @@ It also freezes the **multi-host topology** so we stop re-litigating it: **one b
 
 **Demo bar (non-negotiable):**
 
-1. App on host A, face on host B — **same wire as local**, each side talking only to **its own** facaded.
+1. App on host B, face on host A — **same wire as local**, each side talking only to **its own** facaded.
 2. Two inter-broker paths in the plan: **QUIC** (headline when UDP works) and **SSH** (firewall / trust-by-sshd). **Either may carry the network proof** — see [Demo strategy](#demo-strategy-enough-to-prove-network).
 3. Auth for demo = **TLS in transit + one shared secret on the peer link** (QUIC path) **or trust sshd on the tunnel** + **deny-by-default** remote admin/ctl. Not multi-user. Not mTLS CA. Not new wire opcodes for auth.
 4. Written **non-claims** in the demo one-pager (what it does / does not do / what the committee decides later).
@@ -58,26 +58,28 @@ Transport between brokers      →  quic:// (preferred) or ssh-tunneled tcp (fal
 ```
   Host A (user@A)                         Host B (user@B)
   ┌─────────────────────────┐             ┌─────────────────────────┐
-  │ app (hello/acme)        │             │ face (veneer/flintlock)     │
-  │ facade-ctl / acme       │             │ facade-ctl (local only) │
+  │ face (veneer/flintlock) │             │ app (hello/acme)        │
+  │ facade-ctl (local only) │             │ facade-ctl / acme       │
   └───────────┬─────────────┘             └───────────┬─────────────┘
-              │ unix://…/facaded.sock                 │ unix://…/face.sock
+              │ unix://…/face.sock                    │ unix://…/facaded.sock
               ▼                                       ▼
         ┌───────────┐     quic://A:4433 (or ssh) ┌───────────┐
         │ facaded A │ ══════════════════════════ │ facaded B │
-        │ peers: B  │     user config prefs      │ peers: A  │
+        │ share=*   │     user config prefs      │ peer: A   │
         └───────────┘   (allow / share / deny)   └───────────┘
 ```
 
-Preferred demo beat: **A** = app + facaded (QUIC listen + peer B); **B** = face + facaded (peer A). ctl/acme run **on the host that owns the session they drive**, or over the peer link via **local** ctl → local broker → peer (never ctl→foreign UDS/QUIC as a client bypass).
+**Letters** (same as [`demo_peer.md`](demo_peer.md), [`StageC.md`](../../apps/demonstrator/StageC.md)): **A = face side** (window, `quic_listen`), **B = app side** (`hello`, dials `peer=`).
+
+Preferred demo beat: **A** = face + facaded (QUIC listen + `share`); **B** = app + facaded (`peer = quic://A:4433`). ctl/acme run **on the host that owns the session they drive**, or over the peer link via **local** ctl → local broker → peer (never ctl→foreign UDS/QUIC as a client bypass).
 
 ### Why not “face dials remote broker”?
 
-| | Face dials `quic://A` | Broker B ↔ broker A |
-|--|----------------------|----------------------|
-| Client control | Face chooses remote | **User config on B chooses peers** |
-| Local story | B may have no real facaded role | B is always a full citizen |
-| Auth edge | Every remote client authenticates to A | **One peer edge**, policy at each broker |
+| | Face dials foreign `quic://` | Broker A ↔ broker B |
+|--|-----------------------------|----------------------|
+| Client control | Face chooses remote | **User config on each broker chooses peers** |
+| Local story | Host may have no real facaded role | Each host is always a full citizen |
+| Auth edge | Every remote client authenticates | **One peer edge**, policy at each broker |
 | Matches “everything is user prefs” | No | **Yes** |
 
 Face-dial remains a **transport-level** capability (used by brokers and tests). It is **not** the multi-host product topology.
@@ -86,19 +88,19 @@ Face-dial remains a **transport-level** capability (used by brokers and tests). 
 
 At the transport layer, a direct App ↔ Face connection over `quic://` (or NNG `tcp://`) is possible without wire-protocol changes: `facade_transport_t` abstracts all transports behind the same `server_init` / `client_connect` ops, and faces already accept a `listen_uri` in `FACE_HELLO` and hand it back to the app in `OK_SURFACE`.
 
-**Latency reality:** In the broker ↔ broker path (`src/broker/peer.c`), frames still cross the network only **once** (`app → facaded A → single QUIC stream → facaded B → local UDS face`). Direct handoff eliminates only the two local UDS bounces and userspace frame copies on each broker (tens of microseconds on LAN), not a network round-trip.
+**Latency reality:** In the broker ↔ broker path (`src/broker/peer.c`), frames still cross the network only **once** (`app → facaded B → single QUIC stream → facaded A → local UDS face`). Direct handoff eliminates only the two local UDS bounces and userspace frame copies on each broker (tens of microseconds on LAN), not a network round-trip.
 
 **Tradeoffs vs broker ↔ broker:**
 
 | Concern | Broker ↔ broker (current) | Direct App ↔ Face handoff (possible, not built) |
 |---------|---------------------------|-------------------------------------------------|
-| Network RTTs per frame | 1 (A → B over peer QUIC) | 1 (App → Face over QUIC/NNG) |
+| Network RTTs per frame | 1 (B → A over peer QUIC) | 1 (App → Face over QUIC/NNG) |
 | Local UDS hops | 2 (one per host) | 0 |
-| Policy & auth edge | **One edge** per host (`facaded B`: `quic_psk`, `share`, deny-by-default) | Every exposed face needs its own network listener & auth boundary |
+| Policy & auth edge | **One edge** per host (`facaded A`: `quic_psk`, `share`, deny-by-default) | Every exposed face needs its own network listener & auth boundary |
 | Firewall / SSH tunnel | Single configured peer port or `ssh -L` at `facaded` | Requires per-face ports / firewall rules |
 | Session lifecycle & `ctl` | Centralized in both brokers (`facade-ctl`, takeover, redial) | Broker loses inline visibility on data-channel traffic |
 
-**When it would make sense (opt-in only):** If profiling ever shows the local UDS broker hops mattering (e.g. high-frequency var streams) or if the committee revisits peer topology in [`todo/scale.md`](todo/scale.md), an opt-in handoff could let `facaded B` mint a one-time, session-scoped token in `OK_SURFACE` alongside a face endpoint URI while keeping policy, `share` checks, and admin control at the brokers. Not built today; broker ↔ broker remains the shipped topology.
+**When it would make sense (opt-in only):** If profiling ever shows the local UDS broker hops mattering (e.g. high-frequency var streams) or if the committee revisits peer topology in [`todo/scale.md`](todo/scale.md), an opt-in handoff could let `facaded A` mint a one-time, session-scoped token in `OK_SURFACE` alongside a face endpoint URI while keeping policy, `share` checks, and admin control at the brokers. Not built today; broker ↔ broker remains the shipped topology.
 
 ---
 
@@ -428,7 +430,7 @@ peer broker ──QUIC/TLS──► [optional: bytes inside ssh -L over TCP/22] 
 ### Demo beat (client-only tunnel; no SSH server inside facaded)
 
 ```bash
-# On host B — forward local port to host A's peer listener (QUIC or tcp on loopback on A)
+# On host B (app) — forward local port to host A's (face) peer listener (QUIC or tcp on loopback on A)
 ssh -L 127.0.0.1:14433:127.0.0.1:4433 user@host-a
 # facaded B peer config: quic://127.0.0.1:14433  (QUIC still ends on A's facaded)
 ```
@@ -579,11 +581,11 @@ Order: **picoquic green → facaded HAVE_QUIC → peer link → config/deny → 
 1. Config: `[peers] peer = quic://host:port` (+ `quic_psk`).
 2. facaded **dials** configured peers (and/or accepts inbound peer on `quic_listen`) using `transport_client_ops` / server ops.
 3. **Peer HELLO** (or reused FACE_HELLO with peer role — pick simplest that does not fork auth): send/verify PSK; establish bridge session.
-4. **Minimal bridge semantics for demo:** opt-in sessions/vars/signals marked shareable in config flow A↔B so a **local** face on B can render an **app** on A; ctl on either host drives via **its local** broker.
+4. **Minimal bridge semantics for demo:** opt-in sessions/vars/signals marked shareable in config flow A↔B so a **local** face on A can render an **app** on B; ctl on either host drives via **its local** broker.
 5. App/face/ctl **stay on UDS** — no client `quic://` multi-host path required for the beat.
 6. Lifecycle **20/20 on pure local UDS** still green (bridge off = no behavior change).
 
-**Done when:** two processes (two netns later) : app+facaded A, face+facaded B, peer up over QUIC, tree+var+signal round-trip; local-only config unchanged. **Green 2026-12-17** — `test/quic/test_peer.sh` (two homes on one host; same wire as two-ns).
+**Done when:** two processes (two netns later) : app+facaded B, face+facaded A, peer up over QUIC, tree+var+signal round-trip; local-only config unchanged. **Green 2026-12-17** — `test/quic/test_peer.sh` (two homes on one host; same wire as two-ns).
 
 ### N3 — Config prefs + deny-by-default auth
 
@@ -603,9 +605,9 @@ Order: **picoquic green → facaded HAVE_QUIC → peer link → config/deny → 
 
 1. Script: `test/quic/test_net.sh` — two-home layout; **peer URI configurable** (`PEER=quic://host:4433`, `FACADE_PEER_IP`).
 2. Default peer = **non-loopback host LAN IP** + PSK (proves QUIC leaves `127.0.0.1`, no privileges). Override for a real second machine. If only loopback: honest DEFERRED — **never fake two-ns**.
-3. Beats: app+facaded A, face+facaded B, peer QUIC; `facade-ctl` `sessions` on A (owns app session) and `sessions`/`take`/`set`/`signal`/`release` on B (face host / drive seat); acme load/reload **only if applicable** (hello demo: not applicable).
+3. Beats: app+facaded B, face+facaded A, peer QUIC; `facade-ctl` `sessions` on B (owns app session) and `sessions`/`take`/`set`/`signal`/`release` on A (face host / drive seat); acme load/reload **only if applicable** (hello demo: not applicable).
 4. Two-host: same script against a `deploy.sh` target with `PEER=quic://<host>:4433 N4_REMOTE=1` when one exists; **record pass/fail OR “deferred — no second host”** here.
-5. Open point recorded: `take` on A for `peer://` (role=1) → tree timeout (not inventing ctl-over-QUIC); sessions-only on A. Full ctl drive sequence runs on B.
+5. Open point recorded: `take` on B for `peer://` (role=1) → tree timeout (not inventing ctl-over-QUIC); sessions-only on B. Full ctl drive sequence runs on A.
 
 **Done when:** green on best available network path without mid-run debug; two-host result recorded (incl. deferral).
 
@@ -628,7 +630,7 @@ Order: **picoquic green → facaded HAVE_QUIC → peer link → config/deny → 
 SSH does **not** parse Facade, ALPN, or PSK. It only **forwards TCP** (and optionally answers “who may open the tunnel”):
 
 ```text
-# Host B (client)                         # Host A (already running facaded)
+# Host B (app / client)                   # Host A (face — already running facaded)
 ssh -L 127.0.0.1:14433:127.0.0.1:4433 user@host-a
 # B config: peer = quic://127.0.0.1:14433
 # A config: quic_listen = quic://127.0.0.1:4433 + quic_psk
@@ -733,7 +735,7 @@ N5 was ordered as “parallel; can be the network proof.” **N4 became the netw
 
 - [x] N0: picoquic verified (`b561872`); `test/quic` green with `../picoquic`
 - [x] N1: facaded listens `quic://` when configured (exe-only HAVE_QUIC; `test/quic client` accepts)
-- [x] N2: **two brokers** peer over QUIC; local face on B shows app on A (`test/quic/test_peer.sh` ALL PASS; lifecycle 20/20)
+- [x] N2: **two brokers** peer over QUIC; local face on A shows app on B (`test/quic/test_peer.sh` ALL PASS; lifecycle 20/20)
 - [x] N3: wrong PSK fails; share/deny + remote admin deny by default (`test/quic/test_auth.sh` ALL PASS; lifecycle 20/20)
 - [x] N4: LAN-peer golden path green without netns/root (`test/quic/test_net.sh` ALL PASS on `192.168.1.11`); two-host **deferred — no second host**
 - [x] N5: SSH **not built** — deferral + committee decision brief (options S0–S5) recorded under N5; QUIC LAN remains the network proof

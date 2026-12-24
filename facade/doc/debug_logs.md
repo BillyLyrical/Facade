@@ -204,7 +204,6 @@ They can coexist: debug logs stay for development; journal is an opt-in artifact
 |------|------|
 | `facade/src/log.h` | Levels, macros, line format |
 | `facade/src/com/log.c` | Implementation (`facade_log_open`, etc.) |
-| `facade/src/log-plan.md` | Historical logging notes |
 | Component Makefiles | Forced `-DFACADE_LOG_*` |
 | `tools/logs.sh` | Tail / clear |
 | `facade/doc/writing_apps.md` | App author logging CFLAGS |

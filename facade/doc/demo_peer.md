@@ -7,17 +7,20 @@
 
 ## What this proves
 
-App on **host A**, face on **host B**, same Facade wire as local. Each side talks **only to its own** facaded over local UDS. Brokers talk to each other over **configured QUIC** (TLS 1.3 + shared PSK).
+App on **host B**, face on **host A**, same Facade wire as local. Each side talks **only to its own** facaded over local UDS. Brokers talk to each other over **configured QUIC** (TLS 1.3 + shared PSK).
+
+**Letters** (same as [`StageC.md`](../../apps/demonstrator/StageC.md)):
+**A = face side** (window here), **B = app side** (`hello` here).
 
 ```text
   host A                              host B
   ┌─────────────────────┐             ┌─────────────────────┐
-  │ app (hello)         │             │        face (mock / │
-  │   │ UDS bind        │             │        veneer)      │
-  │   ▼                 │             │        ▲ UDS face   │
+  │        face (mock / │             │ app (hello)         │
+  │        veneer)      │             │   │ UDS bind        │
+  │        ▲ UDS face   │             │   ▼                 │
   │ facaded A ──────────┼── QUIC ─────┼── facaded B         │
-  │   peer=quic://B:4433│  + PSK      │   quic_listen=…:4433│
-  │   share = hello     │             │   share = *         │
+  │   quic_listen=…:4433│  + PSK      │   peer=quic://A:4433│
+  │   share = *         │             │   share = hello     │
   └─────────────────────┘             └─────────────────────┘
 ```
 
@@ -27,8 +30,8 @@ App on **host A**, face on **host B**, same Facade wire as local. Each side talk
 
 | Thing | Default | Notes |
 |-------|---------|--------|
-| QUIC peer listen (B) | `quic://<lan-ip>:4433` | UDP; non-loopback **requires** `quic_psk` or facaded **refuses to start** |
-| QUIC dial (A) | `peer = quic://<lan-ip>:4433` | Only these URIs; no discovery |
+| QUIC peer listen (A) | `quic://<lan-ip>:4433` | UDP; non-loopback **requires** `quic_psk` or facaded **refuses to start** |
+| QUIC dial (B) | `peer = quic://<lan-ip>:4433` | Only these URIs; no discovery |
 | Local BIND | `unix://$FACADE_HOME/sock/facaded.sock` | Apps |
 | Local FACE | `unix://$FACADE_HOME/sock/face.sock` | Faces / `facade-ctl` |
 | Demo certs | `$FACADE_HOME/certs/{cert,key}.pem` | `tools/quic_certs.sh` — **self-signed, demo only** |
@@ -37,7 +40,7 @@ Loopback-only peer (`127.0.0.1`) is fine for N2 tests; the **LAN golden path** u
 
 ## Peer config (minimal)
 
-**Host B — listen + accept (face side):**
+**Host A — listen + accept (face side):**
 
 ```ini
 [transport]
@@ -50,11 +53,11 @@ quic_psk    = change-me-demo-psk
 share = *
 ```
 
-**Host A — dial + share allowlist (app side):**
+**Host B — dial + share allowlist (app side):**
 
 ```ini
 [transport]
-quic_psk = change-me-demo-psk          ; must match B
+quic_psk = change-me-demo-psk          ; must match A
 
 [peers]
 peer  = quic://192.168.1.11:4433
@@ -65,7 +68,7 @@ Rules (deny-by-default):
 
 - Empty `quic_psk` → inbound HELLO rejected; outbound peer dial refused.
 - Non-loopback `quic_listen` + empty `quic_psk` → **listener refused**.
-- Empty `share` on B → inbound `NEW_SURFACE` rejected.
+- Empty `share` on A → inbound `NEW_SURFACE` rejected.
 - Empty `[prefs] admin` → all admin / remote admin denied.
 - Peer sessions are never `is_admin`.
 
@@ -82,7 +85,7 @@ Full key tables: [`config.md`](config.md). Certs: `FACADE_HOME=… tools/quic_ce
 
 Expected end line: `N4 E2E: ALL PASS (mode=local peer=quic://…)` and `TWO_HOST: deferred — no second host` (or a real target if you set `PEER=` / `N4_REMOTE=1`).
 
-**Two-host:** you choose the path — **Tier 1 copy payload** (same arch/OS; new account or second machine), **Tier 2 clone + build**, or **Tier 3 agent** (`apps/demonstrator/ai-setup-network-demo.md`). Full recipes: [`StageC.md`](StageC.md). Optional internal helper: `tools/deploy.sh user@host`. Peer INI as above with each host’s own IP; A-side test: `PEER=quic://other:4433 N4_REMOTE=1`.
+**Two-host:** you choose the path — **Tier 1 copy payload** (same arch/OS; new account or second machine), **Tier 2 clone + build**, or **Tier 3 agent** (`apps/demonstrator/ai-setup-network-demo.md`). Full recipes: [`StageC.md`](../../apps/demonstrator/StageC.md). Optional internal helper: `tools/deploy.sh user@host`. Peer INI as above with each host’s own IP; B-side test: `PEER=quic://<A-ip>:4433 N4_REMOTE=1`.
 
 ## What this demo does **not** show
 

@@ -36,7 +36,9 @@ Config:  [peers] peer = quic://host:port   (repeatable)
 Outbound: facaded dials each peer (transport_client_ops).
 Inbound:  quic_listen accepts; first frame PEER HELLO + PSK.
 Bridge:   shareable NEW_SURFACE → peer → local face on far side;
-          FACE_READY / FACE_VAR / FACE_SIGNAL reverse over peer.
+          FACE_READY / FACE_VAR / FACE_SIGNAL reverse over peer;
+          app quit/disconnect on role=1 → CMD_CLOSE over peer
+          (else remote window is a zombie after Quit — teardown.c).
 Clients stay on UDS. Bridge off = no behavior change (lifecycle 20/20).
 ```
 
