@@ -19,7 +19,9 @@
 #include <FL/Fl_Text_Editor.H>
 #include <FL/Fl_Toggle_Button.H>
 #include <FL/Fl_Window.H>
+#include <FL/Fl_PNG_Image.H>
 #include <FL/fl_ask.H>
+#include <FL/fl_draw.H>
 
 #include <csignal>
 #include <cstdio>
@@ -204,11 +206,88 @@ static void on_hide(uint16_t session_id, uint16_t sid, uint8_t reason, void *ud)
 			static_cast<Fl_Window *>(surf->windows[i])->hide();
 }
 
+/* Window pixels (same as veneer). Text unsupported — face lib replies
+ * empty automatically when on_capture_text is unregistered. */
+static uint8_t *slurp_file(const char *path, uint32_t *out_len)
+{
+	FILE *f = fopen(path, "rb");
+	if (!f) return nullptr;
+	if (fseek(f, 0, SEEK_END) != 0) { fclose(f); return nullptr; }
+	long n = ftell(f);
+	if (n <= 0 || fseek(f, 0, SEEK_SET) != 0) { fclose(f); return nullptr; }
+	uint8_t *buf = (uint8_t *)malloc((size_t)n);
+	if (!buf) { fclose(f); return nullptr; }
+	if (fread(buf, 1, (size_t)n, f) != (size_t)n) {
+		free(buf);
+		fclose(f);
+		return nullptr;
+	}
+	fclose(f);
+	*out_len = (uint32_t)n;
+	return buf;
+}
+
 static void on_capture(uint16_t session_id, uint16_t sid, void *ud) {
 	(void)ud;
-	/* X11 capture not yet implemented — reply empty so the broker does not hang. */
-	log_warn("on_capture: surface %u — capture not implemented, sending empty", sid);
-	facade_face_send_capture_image(face, session_id, sid, nullptr, 0);
+	FlintSurface *surf = find_surface(session_id, sid);
+	if (!surf || !surf->windows[0]) {
+		log_warn("flint: on_capture s%u/%u — no window", session_id, sid);
+		facade_face_send_capture_image(face, session_id, sid, nullptr, 0);
+		return;
+	}
+	auto *win = static_cast<Fl_Window *>(surf->windows[0]);
+	if (!win->shown()) {
+		log_warn("flint: on_capture s%u/%u — window not shown", session_id, sid);
+		facade_face_send_capture_image(face, session_id, sid, nullptr, 0);
+		return;
+	}
+
+	int w = win->w(), h = win->h();
+	if (w <= 0 || h <= 0) {
+		log_warn("flint: on_capture s%u/%u — empty drawable (%dx%d)",
+		         session_id, sid, w, h);
+		facade_face_send_capture_image(face, session_id, sid, nullptr, 0);
+		return;
+	}
+
+	/* Land the last draw before reading pixels (trinket XSync lesson). */
+	win->make_current();
+	Fl::flush();
+
+	/* fl_read_image returns new[] RGBRGB… (3 bytes/pixel). */
+	uchar *rgb = fl_read_image(nullptr, 0, 0, w, h, 0);
+	if (!rgb) {
+		log_warn("flint: on_capture s%u/%u — fl_read_image failed", session_id, sid);
+		facade_face_send_capture_image(face, session_id, sid, nullptr, 0);
+		return;
+	}
+
+	/* fl_write_png is file-only (FLTK 1.4). Temp beside the face's socket
+	 * path; capture is synchronous per request so the name cannot collide. */
+	char path[128];
+	snprintf(path, sizeof path, "/tmp/flint-cap-%u-%u.png", session_id, sid);
+	if (fl_write_png(path, rgb, w, h, 3) != 0) {
+		log_warn("flint: on_capture s%u/%u — fl_write_png failed", session_id, sid);
+		delete[] rgb;
+		unlink(path);
+		facade_face_send_capture_image(face, session_id, sid, nullptr, 0);
+		return;
+	}
+	delete[] rgb;
+
+	uint32_t len = 0;
+	uint8_t *png = slurp_file(path, &len);
+	unlink(path);
+	if (!png || len == 0) {
+		log_warn("flint: on_capture s%u/%u — read-back failed", session_id, sid);
+		free(png);
+		facade_face_send_capture_image(face, session_id, sid, nullptr, 0);
+		return;
+	}
+
+	log_info("flint: on_capture s%u/%u — %u bytes PNG", session_id, sid, len);
+	facade_face_send_capture_image(face, session_id, sid, png, len);
+	free(png);
 }
 
 static void on_var(uint16_t session_id, uint16_t sid, uint32_t nid, int32_t pkey,

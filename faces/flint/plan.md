@@ -166,3 +166,15 @@ Lifecycle 20/20 remains the demo gate; flint must not regress close/hide.
 even over Fl_Scroll. `flint_zoom_step` ratio-walks labels/textsizes so
 heft and PROP_SIZE stay proportional. Stylesheet writes `base*zoom`.
 In-process only.
+
+## Surface capture
+
+`CMD_CAPTURE_REQUEST` → `on_capture` → `fl_read_image` on the first
+`Fl_Double_Window` (after `make_current` + `Fl::flush`) → RGB →
+`fl_write_png` → read the temp file back → `facade_face_send_capture_image`.
+Same shape as veneer (window pixels, not a widget dump). Failures reply
+`len = 0`.
+
+FLTK 1.4 `fl_write_png` is **file-only** — no in-memory writer. Capture is
+synchronous per request, so a fixed `/tmp/flint-cap-<session>-<sid>.png`
+cannot collide. Text capture is unsupported (face lib auto-replies empty).
