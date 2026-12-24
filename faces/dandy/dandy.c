@@ -876,6 +876,64 @@ static void on_hide(uint16_t session_id, uint16_t sid, uint8_t reason, void *ud)
 	}
 }
 
+/* Window pixels (same as veneer). Text is unsupported — face lib replies
+ * empty automatically when on_capture_text is unregistered. */
+static void on_capture(uint16_t session_id, uint16_t sid, void *ud)
+{
+	(void)ud;
+	DandySurface *s = find_surface(session_id, sid);
+	if (!s || !s->win) {
+		log_warn("dandy: on_capture s%u/%u — no window", session_id, sid);
+		facade_face_send_capture_image(g_face, session_id, sid, NULL, 0);
+		return;
+	}
+
+	GdkWindow *gdk_win = gtk_widget_get_window(s->win);
+	if (!gdk_win) {
+		log_warn("dandy: on_capture s%u/%u — no GdkWindow", session_id, sid);
+		facade_face_send_capture_image(g_face, session_id, sid, NULL, 0);
+		return;
+	}
+
+	/* GTK 3.24.49: -1 (full window) trips a gdk_pixbuf_get_from_surface
+	 * width/height assertion — resolve the size explicitly (veneer trap). */
+	int gw = gdk_window_get_width(gdk_win);
+	int gh = gdk_window_get_height(gdk_win);
+	if (gw <= 0 || gh <= 0) {
+		log_warn("dandy: on_capture s%u/%u — empty drawable (%dx%d)",
+		         session_id, sid, gw, gh);
+		facade_face_send_capture_image(g_face, session_id, sid, NULL, 0);
+		return;
+	}
+
+	GdkPixbuf *pix = gdk_pixbuf_get_from_window(gdk_win, 0, 0, gw, gh);
+	if (!pix) {
+		log_warn("dandy: on_capture s%u/%u — gdk_pixbuf_get_from_window failed",
+		         session_id, sid);
+		facade_face_send_capture_image(g_face, session_id, sid, NULL, 0);
+		return;
+	}
+
+	gchar *buf = NULL;
+	gsize len = 0;
+	GError *err = NULL;
+	gdk_pixbuf_save_to_buffer(pix, &buf, &len, "png", &err, NULL);
+	g_object_unref(pix);
+
+	if (err) {
+		log_warn("dandy: on_capture s%u/%u — PNG encode: %s",
+		         session_id, sid, err->message);
+		g_error_free(err);
+		facade_face_send_capture_image(g_face, session_id, sid, NULL, 0);
+		return;
+	}
+
+	log_info("dandy: on_capture s%u/%u — %zu bytes PNG", session_id, sid, len);
+	facade_face_send_capture_image(g_face, session_id, sid,
+	                               (const uint8_t *)buf, (uint32_t)len);
+	g_free(buf);
+}
+
 static void on_config(uint16_t session_id, uint16_t sid, uint8_t dialect,
                       const char *content, uint32_t len, void *ud)
 {
@@ -1415,6 +1473,7 @@ int main(int argc, char **argv)
 	facade_face_on_close(g_face, on_close, NULL);
 	facade_face_on_close_ack(g_face, on_close_ack, NULL);
 	facade_face_on_hide(g_face, on_hide, NULL);
+	facade_face_on_capture(g_face, on_capture, NULL);
 	facade_face_set_log(g_face, on_log, NULL);
 	send_capabilities();
 

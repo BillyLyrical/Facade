@@ -159,8 +159,9 @@ existing direct-channel infrastructure.
   rasterised (embedded font + stylesheet RGB). See `faces/pewter/plan.md`.
 - **trinket (Tk)**: `XGetImage` on the first toplevel → RGB → libpng.
   Text: `len = 0`.
-- **flint / dandy**: PNG as their toolkit allows; text `len = 0`
-  until a use case appears.
+- **flint**: PNG not implemented (sends `len = 0`). Text `len = 0`.
+- **dandy (WebKitGTK)**: `gdk_pixbuf_get_from_window` on the surface's
+  GtkWindow → PNG. Text `len = 0`.
 
 Gate: `test/screenshot/test_capture.sh` (acme ↔ veneer PNG),
 `test/pewter/test_capture.sh` (pewter text + PNG),

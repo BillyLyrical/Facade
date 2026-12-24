@@ -236,3 +236,18 @@ the WebKit face's own type size. In-process only; no Var, no spec.
 JS does **not** handle zoom (Shift+wheel / `:root` font-size was a
 dead path — WebKit never delivered a useful gesture). One mechanism:
 C-side zoom level.
+
+## Surface capture
+
+`CMD_CAPTURE_REQUEST` → `on_capture` → `gdk_pixbuf_get_from_window` on
+the surface's GtkWindow → PNG → `facade_face_send_capture_image`.
+Same shape as veneer. Failures (no window / no GdkWindow / empty
+drawable / encode error) reply `len = 0`.
+
+AI trap (copied from veneer): GTK 3.24.49 rejects `-1` full-window size
+in `gdk_pixbuf_get_from_surface` — always resolve `gdk_window_get_width/
+height` explicitly first.
+
+Text capture is unsupported; the face lib auto-replies empty when
+`on_capture_text` is unregistered. No capture test gate (user asked
+implement-only).
