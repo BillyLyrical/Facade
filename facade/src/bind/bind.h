@@ -173,6 +173,11 @@ FACADE_API int facade_bind_cmd_switch_face(facade_bind_t *b, const char *face_ty
 FACADE_API int facade_bind_cmd_reload_blueprint(facade_bind_t *b, const char *app_filter);
 FACADE_API int facade_bind_cmd_query_fonts(facade_bind_t *b);
 FACADE_API int facade_bind_cmd_query_network(facade_bind_t *b);
+/* Log policy (log_policy). target ""=global, "app:<id>", "face:<type>";
+ * level 0-5, or 0xFF to clear the override row. Admin only. */
+FACADE_API int facade_bind_cmd_set_log(facade_bind_t *b, const char *target,
+                                       int level, int rollover, int retention);
+FACADE_API int facade_bind_cmd_query_log(facade_bind_t *b);
 FACADE_API int facade_bind_cmd_close_surface(facade_bind_t *b, uint16_t surface_id);
 
 /* --- Admin state queries --- */

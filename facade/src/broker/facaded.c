@@ -195,12 +195,14 @@ static int handle_bind_face_signal(facaded_t *m, int handle,
 
 static inline int is_admin_cmd(uint8_t cmd) {
 	return (cmd >= CMD_ADD_BLUEPRINT && cmd <= CMD_SET_I18N)
-	    || cmd == CMD_SET_NETWORK;
+	    || cmd == CMD_SET_NETWORK
+	    || cmd == CMD_SET_LOG;
 }
 
 static inline int is_state_cmd(uint8_t cmd) {
 	return (cmd >= CMD_STATE_ACK && cmd <= CMD_STATE_VARS)
-	    || cmd == CMD_STATE_NETWORK;
+	    || cmd == CMD_STATE_NETWORK
+	    || cmd == CMD_STATE_LOG;
 }
 
 /* N3: loopback host in a quic:// URI (peer auth policy for non-open listen). */

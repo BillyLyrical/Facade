@@ -396,9 +396,12 @@ int facaded_handle_hello(facaded_t *m, int handle,
 	log_info("HELLO: session %u app='%s' identity='%s' admin=%d pid=%d",
 	         s->id, s->app_name, s->app_identity, s->is_admin, s->app_pid);
 
-	/* Push log policy (logging.md §Level). v1: the global row, cached in
-	 * the log leaf — mechanism must not reach into the store. */
+	/* Push log policy (logging.md §Level). Per-app level comes from the
+	 * host (log_level_for → store: app:N > global). Mechanism must not
+	 * reach into the store; no hook = leaf level (squiz). */
 	int log_level = facade_log_get_level();
+	if (m->log_level_for)
+		log_level = m->log_level_for(m, s->app_identity, NULL);
 	int log_roll = 0, log_keep = 0;
 	facade_log_get_rollover(&log_roll, &log_keep);
 

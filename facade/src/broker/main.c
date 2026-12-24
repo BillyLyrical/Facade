@@ -129,6 +129,14 @@ static const char *op_resolve_app_face(void *ud, const char *app_name) {
 	return NULL;
 }
 
+/* Per-target log level from the store (face:N > app:N > global).
+ * Mechanism calls this; the store lives here in the host. */
+static int op_log_level_for(facaded_t *m, const char *app_identity,
+                            const char *face_type) {
+	if (!m->store) return facade_log_get_level();
+	return store_log_policy_resolve(m->store, app_identity, face_type);
+}
+
 static pid_t op_spawn_face(void *ud, const char *face_path,
                            char *const argv[]) {
 	(void)ud;
@@ -275,6 +283,7 @@ int main(int argc, char **argv) {
 
 	/* Host scratch for admin + policy hooks (mechanism never reads these) */
 	m->config = cfg;
+	m->log_level_for = op_log_level_for;
 
 	/* Apply CLI overrides for QUIC */
 	if (cli_quic_listen) { free(cfg->quic_listen); cfg->quic_listen = strdup(cli_quic_listen); }

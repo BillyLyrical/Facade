@@ -664,47 +664,100 @@ static int handle_set_network(facaded_t *m, int handle,
 }
 
 /* --- CMD_SET_LOG --- */
-/* payload: [u8 level][u8 rollover][u16 retention].
- * Logging policy (logging.md §Level). v1 writes only the 'global' row.
- * facaded applies it to itself and live-pushes to connected apps; faces
- * pick it up at next spawn. DB is truth, push is the live channel. */
+/* payload: [target:u16str][u8 level][u8 rollover][u16 retention].
+ * Logging policy (logging.md §Level). target empty='global',
+ * 'app:<identity>', 'face:<face_type>'. level 0xFF deletes the override
+ * row (inherit). facaded applies global to itself and live-pushes to
+ * matching connected apps; faces pick it up at next spawn. DB is truth,
+ * push is the live channel. */
+
+static int log_target_matches(const facade_session_t *s, const char *target)
+{
+	if (!target || !target[0] || strcmp(target, "global") == 0)
+		return 1;
+	if (strncmp(target, "app:", 4) == 0)
+		return s->app_identity && strcmp(s->app_identity, target + 4) == 0;
+	if (strncmp(target, "face:", 5) == 0) {
+		if (s->face_type && strcmp(s->face_type, target + 5) == 0)
+			return 1;
+		for (uint32_t j = 0; j < s->surface_count; j++) {
+			const char *ft = s->surfaces[j].face_type;
+			if (ft && strcmp(ft, target + 5) == 0)
+				return 1;
+		}
+	}
+	return 0;
+}
 
 static int handle_set_log(facaded_t *m, int handle,
                           const uint8_t *payload, uint16_t len) {
-	if (len < 4) {
-		send_ack(m, handle, 0, "expected [u8 level][u8 rollover][u16 retention]");
+	uint16_t off = 0;
+	const char *target = read_str(payload, len, &off);
+	if (!target || off + 4 > len) {
+		free((char *)target);
+		send_ack(m, handle, 0, "expected [target:u16str][u8 level][u8 rollover][u16 retention]");
 		return -1;
 	}
-	int level = payload[0];
-	int roll  = payload[1] ? 1 : 0;
-	int keep  = (int)payload[2] | ((int)payload[3] << 8);
-	if (level < 0 || level > 5) {
-		send_ack(m, handle, 0, "level out of range (0-5)");
+	int level = payload[off];
+	int roll  = payload[off + 1] ? 1 : 0;
+	int keep  = (int)payload[off + 2] | ((int)payload[off + 3] << 8);
+	int clear = (level == 0xFF);
+
+	if (!clear && (level < 0 || level > 5)) {
+		free((char *)target);
+		send_ack(m, handle, 0, "level out of range (0-5, or 0xFF to clear)");
 		return -1;
 	}
 
-	if (store_log_policy_set(m->store, "global", level,
-	                         roll ? "daily" : "off", keep) != 0) {
+	if (clear) {
+		if (store_log_policy_delete(m->store, target) != 0) {
+			free((char *)target);
+			send_ack(m, handle, 0, "failed to clear log policy");
+			return -1;
+		}
+	} else if (store_log_policy_set(m->store, target[0] ? target : "global",
+	                                level, roll ? "daily" : "off", keep) != 0) {
+		free((char *)target);
 		send_ack(m, handle, 0, "failed to store log policy");
 		return -1;
 	}
 
-	facade_log_set_level(level);
-	facade_log_set_rollover(roll, keep);
-
-	/* Live-push to connected apps. Faces get it at next spawn. */
-	for (uint32_t i = 0; i < m->session_count; i++) {
-		int ah = m->sessions[i].app_handle;
-		if (ah <= 0) continue;
-		msg_buf_t push = msg_begin(CMD_LOG_LEVEL, 0, 0);
-		msg_append_u8(&push, (uint8_t)level);
-		msg_append_u8(&push, (uint8_t)roll);
-		msg_append_u16(&push, (uint16_t)keep);
-		admin_send(m, ah, &push);
+	/* Global row is also facaded's own level. */
+	int is_global = (!target[0] || strcmp(target, "global") == 0);
+	if (is_global) {
+		int lv = clear ? 2 : level;
+		facade_log_set_level(lv);
+		facade_log_set_rollover(clear ? 0 : roll, clear ? 0 : keep);
 	}
 
-	log_info("CMD_SET_LOG: level=%d rollover=%s retention=%d → pushed to %u app(s)",
-	         level, roll ? "daily" : "off", keep, m->session_count);
+	/* Live-push to matching connected apps. Faces get it at next spawn. */
+	int pushed = 0;
+	for (uint32_t i = 0; i < m->session_count; i++) {
+		facade_session_t *s = &m->sessions[i];
+		if (s->app_handle <= 0) continue;
+		if (!log_target_matches(s, target)) continue;
+		int lv = clear ? 2 : level;
+		int rk = clear ? 0 : roll;
+		int kp = clear ? 0 : keep;
+		if (clear && !is_global) {
+			/* Inherit: resolve the winner now that the row is gone. */
+			lv = m->log_level_for
+			     ? m->log_level_for(m, s->app_identity, s->face_type)
+			     : facade_log_get_level();
+		}
+		msg_buf_t push = msg_begin(CMD_LOG_LEVEL, 0, 0);
+		msg_append_u8(&push, (uint8_t)lv);
+		msg_append_u8(&push, (uint8_t)rk);
+		msg_append_u16(&push, (uint16_t)kp);
+		admin_send(m, s->app_handle, &push);
+		pushed++;
+	}
+
+	log_info("CMD_SET_LOG: %s '%s' level=%d rollover=%s retention=%d → pushed to %d app(s)",
+	         clear ? "cleared" : "set",
+	         target[0] ? target : "global",
+	         clear ? -1 : level, roll ? "daily" : "off", keep, pushed);
+	free((char *)target);
 	send_ack(m, handle, 1, "applied");
 	return 0;
 }
@@ -956,9 +1009,10 @@ int admin_handle(facaded_t *m, int handle, uint8_t cmd,
 		return -1;
 	}
 
-	/* Route to state handlers. CMD_STATE_NETWORK (0x6E) sits past the
-	 * BIND_* observer opcodes, so it cannot ride the contiguous range. */
-	if (cmd == CMD_STATE_NETWORK ||
+	/* Route to state handlers. CMD_STATE_NETWORK (0x6E) and CMD_STATE_LOG
+	 * (0x6F) sit past the BIND_* observer opcodes, so they cannot ride
+	 * the contiguous range. */
+	if (cmd == CMD_STATE_NETWORK || cmd == CMD_STATE_LOG ||
 	    (cmd >= CMD_STATE_ACK && cmd <= CMD_STATE_VARS)) {
 		return admin_state_handle(m, handle, cmd, payload, len);
 	}

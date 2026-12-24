@@ -125,11 +125,15 @@ int facade_spawn_face(facaded_t *m, facade_session_t *session,
 
 	/* Push log policy at spawn (logging.md §Level). The face's log leaf
 	 * reads FACADE_LOG_LEVEL on open. Single-threaded pump — setenv is safe.
-	 * Level comes from the leaf (main/admin cache the DB row there);
-	 * mechanism must not reach into the store. */
+	 * Per-target level comes from the host (log_level_for → store:
+	 * face:N > app:N > global). Mechanism must not reach into the store;
+	 * no hook = leaf level (squiz exports its own env instead). */
 	{
+		int lv = facade_log_get_level();
+		if (m->log_level_for)
+			lv = m->log_level_for(m, session->app_identity, face_type);
 		char buf[8];
-		snprintf(buf, sizeof(buf), "%d", facade_log_get_level());
+		snprintf(buf, sizeof(buf), "%d", lv);
 		setenv("FACADE_LOG_LEVEL", buf, 1);
 	}
 

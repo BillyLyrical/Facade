@@ -180,9 +180,10 @@
 /* Network policy (broker_config net.* — never secrets) */
 #define CMD_SET_NETWORK        0x5B   /* [key:u16str][value:u16str]; empty value = delete */
 
-/* Log policy (log_policy table — logging.md §Level). Admin sets, facaded
- * pushes to apps/faces. v1: target is always 'global'. */
-#define CMD_SET_LOG            0x5C   /* admin→facaded: [u8 level][u8 rollover][u16 retention] */
+/* Log policy (log_policy table — logging.md §Level / §squiz). Admin sets,
+ * facaded pushes to apps. Targets: empty='global', 'app:<identity>',
+ * 'face:<face_type>'. 0xFF level on SET = delete the override row. */
+#define CMD_SET_LOG            0x5C   /* admin→facaded: [target:u16str][u8 level][u8 rollover][u16 retention] */
 #define CMD_LOG_LEVEL          0x5D   /* facaded→app: [u8 level][u8 rollover][u16 retention] */
 
 /* Config: configuration */
@@ -208,6 +209,7 @@
 #define CMD_BIND_OBSERVERS     0x6C   /* facaded→app: [u8 count][u8 replay][u16 dest_handle] */
 #define CMD_BIND_SNAPSHOT      0x6D   /* app→facaded: [u16 dest_handle][u16 n] + n×FACE_VAR */
 #define CMD_STATE_NETWORK      0x6E   /* [count][{key}{value}{hot:u8}{source:u8}]… source: 0 unset, 1 DB, 2 file */
+#define CMD_STATE_LOG          0x6F   /* [count][{target}{level:u8}{roll:u8}{keep:u16}]+ */
 
 /* Blueprint: blueprint text delivery */
 #define CMD_SEND_BLUEPRINT     0x70

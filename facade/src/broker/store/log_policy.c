@@ -77,3 +77,59 @@ int store_log_policy_set(facade_store_t *s, const char *target,
 	sqlite3_finalize(stmt);
 	return rc == SQLITE_DONE ? 0 : -1;
 }
+
+/* Clear an override so the next-most-specific row (or global) wins. */
+int store_log_policy_delete(facade_store_t *s, const char *target)
+{
+	if (!target || !target[0] || strcmp(target, "global") == 0) return -1;
+	sqlite3_stmt *stmt;
+	int rc = sqlite3_prepare_v2(store_db(s),
+		"DELETE FROM log_policy WHERE target = ?",
+		-1, &stmt, NULL);
+	if (rc != SQLITE_OK) return -1;
+	sqlite3_bind_text(stmt, 1, target, -1, SQLITE_STATIC);
+	rc = sqlite3_step(stmt);
+	sqlite3_finalize(stmt);
+	return rc == SQLITE_DONE ? 0 : -1;
+}
+
+void store_log_policy_foreach(facade_store_t *s, log_policy_foreach_fn fn, void *ud)
+{
+	sqlite3_stmt *stmt;
+	int rc = sqlite3_prepare_v2(store_db(s),
+		"SELECT target, level, rollover, retention FROM log_policy "
+		"ORDER BY target",
+		-1, &stmt, NULL);
+	if (rc != SQLITE_OK) return;
+	while (sqlite3_step(stmt) == SQLITE_ROW) {
+		const char *target = (const char *)sqlite3_column_text(stmt, 0);
+		int level = sqlite3_column_int(stmt, 1);
+		const char *roll = (const char *)sqlite3_column_text(stmt, 2);
+		int keep = sqlite3_column_int(stmt, 3);
+		fn(target ? target : "", level, roll ? roll : "off", keep, ud);
+	}
+	sqlite3_finalize(stmt);
+}
+
+/* face:<type> > app:<identity> > global. Each step is a row lookup;
+ * missing row falls through. Always returns 0-5. */
+int store_log_policy_resolve(facade_store_t *s, const char *app_identity,
+                             const char *face_type)
+{
+	char target[256];
+	int level = 2;
+
+	if (face_type && face_type[0]) {
+		snprintf(target, sizeof(target), "face:%s", face_type);
+		if (store_log_policy_get(s, target, &level, NULL, 0, NULL) == 1)
+			return level;
+	}
+	if (app_identity && app_identity[0]) {
+		snprintf(target, sizeof(target), "app:%s", app_identity);
+		if (store_log_policy_get(s, target, &level, NULL, 0, NULL) == 1)
+			return level;
+	}
+	if (store_log_policy_get(s, "global", &level, NULL, 0, NULL) == 1)
+		return level;
+	return 2;
+}

@@ -337,6 +337,36 @@ static void handle_state_network(facaded_t *m, int handle) {
 	admin_send(m, handle, &reply);
 }
 
+/* --- STATE_LOG --- */
+
+struct log_resp {
+	msg_buf_t *msg;
+	uint16_t   count;
+};
+
+static void log_collect(const char *target, int level,
+                        const char *rollover, int retention, void *ud) {
+	struct log_resp *r = ud;
+	msg_append_str(r->msg, target ? target : "");
+	msg_append_u8(r->msg, (uint8_t)level);
+	msg_append_u8(r->msg, (rollover && strcmp(rollover, "daily") == 0) ? 1 : 0);
+	msg_append_u16(r->msg, (uint16_t)(retention > 65535 ? 65535 : retention));
+	r->count++;
+}
+
+static void handle_state_log(facaded_t *m, int handle) {
+	msg_buf_t reply = msg_begin(CMD_STATE_LOG, 0, 0);
+	uint16_t count_pos = reply.len;
+	msg_append_u16(&reply, 0);
+
+	struct log_resp resp = { .msg = &reply, .count = 0 };
+	store_log_policy_foreach(m->store, log_collect, &resp);
+
+	*(uint16_t *)(reply.data + count_pos) = resp.count;
+	log_db("STATE_LOG: %u entries", resp.count);
+	admin_send(m, handle, &reply);
+}
+
 /* --- Dispatch --- */
 
 /* State handler type (unified signature) */
@@ -413,6 +443,13 @@ static int wrap_network(facaded_t *m, int handle,
 	return 0;
 }
 
+static int wrap_log(facaded_t *m, int handle,
+                    const uint8_t *payload, uint16_t len) {
+	(void)payload; (void)len;
+	handle_state_log(m, handle);
+	return 0;
+}
+
 /* State command jump table */
 static state_handler_t state_handlers[CMD_COUNT] = {
 	[CMD_STATE_BLUEPRINTS]   = wrap_blueprints,
@@ -425,6 +462,7 @@ static state_handler_t state_handlers[CMD_COUNT] = {
 	[CMD_STATE_FONTS]        = wrap_fonts,
 	[CMD_STATE_SESSIONS]     = wrap_sessions,
 	[CMD_STATE_NETWORK]      = wrap_network,
+	[CMD_STATE_LOG]          = wrap_log,
 };
 
 int admin_state_handle(facaded_t *m, int handle, uint8_t cmd,

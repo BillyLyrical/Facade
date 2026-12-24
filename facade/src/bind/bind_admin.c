@@ -243,6 +243,37 @@ int facade_bind_cmd_set_network(facade_bind_t *b, const char *key,
 	return rc;
 }
 
+/* --- CMD_SET_LOG --- */
+
+int facade_bind_cmd_set_log(facade_bind_t *b, const char *target,
+                            int level, int rollover, int retention) {
+	uint32_t len = 0;
+	uint8_t *extra = NULL;
+	if (bind_append_str(&extra, &len, target ? target : "") < 0) {
+		free(extra); return FACADE_BIND_ERR_NOMEM;
+	}
+	if (bind_append_u8(&extra, &len, (uint8_t)level) < 0 ||
+	    bind_append_u8(&extra, &len, rollover ? 1 : 0) < 0) {
+		free(extra); return FACADE_BIND_ERR_NOMEM;
+	}
+	/* retention is u16 LE after the two u8s */
+	uint8_t keep[2] = {
+		(uint8_t)(retention & 0xFF),
+		(uint8_t)((retention >> 8) & 0xFF)
+	};
+	if (bind_append_u8(&extra, &len, keep[0]) < 0 ||
+	    bind_append_u8(&extra, &len, keep[1]) < 0) {
+		free(extra); return FACADE_BIND_ERR_NOMEM;
+	}
+	int rc = send_admin_cmd(b, CMD_SET_LOG, extra, len);
+	free(extra);
+	return rc;
+}
+
+int facade_bind_cmd_query_log(facade_bind_t *b) {
+	return send_admin_cmd(b, CMD_STATE_LOG, NULL, 0);
+}
+
 /* --- CMD_SET_STYLE --- */
 
 int facade_bind_cmd_set_style(facade_bind_t *b, const char *face_id,

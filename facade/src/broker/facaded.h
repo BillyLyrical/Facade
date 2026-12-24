@@ -200,6 +200,13 @@ struct facade_broker {
 	facade_store_t *store;
 	facade_config_t *config;
 
+	/* Host log-policy lookup (store lives in the host; mechanism must not
+	 * reach into it — logging.md §Level). NULL = use the leaf level.
+	 * Returns 0-5. facaded fills this; squiz leaves it NULL. */
+	int (*log_level_for)(struct facade_broker *m,
+	                     const char *app_identity,
+	                     const char *face_type);
+
 	/* Policy hooks + grace timings from facade_broker_config_t
 	 * (consumed as the carve completes — see broker/plan.md). */
 	facade_broker_ops_t ops;

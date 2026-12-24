@@ -158,13 +158,25 @@ typedef void (*font_foreach_fn)(const char *type, const char *font_path,
                                 const char *font_name, void *ud);
 void store_font_foreach(facade_store_t *s, font_foreach_fn fn, void *ud);
 
-/* Log policy (log_policy table — logging.md §Level). v1 writes 'global' only;
- * `target` column exists so per-app/face rows can land without a migration. */
+/* Log policy (log_policy table — logging.md §Level). Targets:
+ * 'global', 'app:<identity>', 'face:<face_type>'. Resolution at spawn/HELLO
+ * is face:N > app:N > global (store_log_policy_resolve). */
 int store_log_policy_ensure_global(facade_store_t *s, int level);
 int store_log_policy_get(facade_store_t *s, const char *target,
                          int *level, char *rollover, int rollover_cap,
                          int *retention);
 int store_log_policy_set(facade_store_t *s, const char *target,
                          int level, const char *rollover, int retention);
+int store_log_policy_delete(facade_store_t *s, const char *target);
+
+typedef void (*log_policy_foreach_fn)(const char *target, int level,
+                                      const char *rollover, int retention,
+                                      void *ud);
+void store_log_policy_foreach(facade_store_t *s, log_policy_foreach_fn fn, void *ud);
+
+/* Effective level for a process: face:<face_type>, else app:<app_identity>,
+ * else 'global'. face_type/app_identity may be NULL. Returns 0-5. */
+int store_log_policy_resolve(facade_store_t *s, const char *app_identity,
+                             const char *face_type);
 
 #endif /* FACADE_STORE_H */
