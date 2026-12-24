@@ -127,3 +127,115 @@ Status: files moved; no resolver consumes the convention yet.
 
 Post-demo: committee canvasses face vendors on the semantic-style registry and
 naming scheme; texturize.md carries the material layer's design.
+
+## Storage map — four places people call "styles" (2026-12-24)
+
+Wire delivery, DB binding, user files, and face-local skins are different
+roles. Mixing them is the confusion.
+
+| Place | What it holds | User-editable? | Who reads it |
+|-------|----------------|----------------|--------------|
+| **Wire** (`NEW_SURFACE` / `CMD_CONFIG`) | Resolved stylesheet **text** | no (delivery) | face `on_config` |
+| **`style_prefs` DB** | `(face_id, app_identity) → **path**` | no (binding) | `bp_resolve_stylesheet()` |
+| **`$FACADE_HOME/config` `[face]`** | facade-kv **text** (global fallback) | yes | broker, as global style |
+| **`faces/*/styles/`** | Face-local **skin library** (source tree / next to binary) | only via repo edit | the **face itself**, inconsistently |
+| **`$FACADE_HOME/styles/{facade-kv,gtk3}/`** | Intended **user library** | yes | almost nobody (see below) |
+
+Wire is not storage — it is the **delivery** of whatever
+`bp_resolve_stylesheet()` just read. The only durable *binding* is the path
+in `style_prefs`. Content lives in files on disk.
+
+### What the DB actually stores
+
+`store_style_set()` writes `stylesheet_path` only — never content. Empty
+`app_identity` is a global-for-this-face row (NULL, not `''`). Lookup
+(`store_style_get`) accepts face id or basename of a path so groucho's short
+id matches a surface `face_type` that is a full path.
+
+### How groucho learns about styles
+
+It doesn't. App Config is a free-typed path Entry + Apply
+(`CMD_SET_STYLE`). No skin list, no `readdir`, no read-back of `style_prefs`
+(groucho/plan.md: "No STATE for style_prefs — stylesheet path not loaded
+back into UI"). facade-wiz is the only tool that lists
+`$FACADE_HOME/styles/facade-kv` basenames. `squiz --show-stylesheets` lists
+files under `~/.facade/styles/*/` (each entry treated as a subdir).
+
+### Do faces know their own styles?
+
+Only if they implement a name resolver. There is no shared "this face
+offers skins X,Y,Z" contract.
+
+| Face | `styles/` | Name resolution |
+|------|-----------|-----------------|
+| **dandy** | `*.css` themes | yes — `--theme NAME` → `styles/NAME.css`; update.sh copies to `$FACADE_HOME/lib/dandy/styles/` |
+| **trinket** | `*.tcl` themes | yes — facade-kv `theme=NAME` → source `styles/NAME.tcl` beside the binary |
+| **veneer** | `gtk-*.css` | **no name resolver** — explicit path only (`CMD_SET_STYLE` / squiz `-s`) |
+| **pewter** | `pewter-default.css` | sample / local dialect, not a picker |
+| **flintlock** | **none** | built-in light bluesteel + facade-kv role overrides on the wire |
+
+### How files get copied (they mostly don't)
+
+- `CMD_SET_STYLE` stores a **path**; the file is not copied into the DB or
+  `$FACADE_HOME`.
+- `tools/update.sh` special-cases **dandy only** → `lib/dandy/styles/`.
+- veneer/trinket/pewter `styles/` stay wherever the binary lives (in-tree
+  or `~/bin` with no styles beside it).
+- Nobody seeds `$FACADE_HOME/styles/` from face packs. `setup.sh` only
+  `mkdir -p` the two empty dialect dirs.
+
+### Topology
+
+```
+  face pack styles/          user $FACADE_HOME/styles/       config [face]
+  (skins, dialect-owned)     (overrides, user-owned)         (global kv fallback)
+           │                          │                            │
+           │   explicit path only     │                            │
+           └──────────┬───────────────┴────────────┬───────────────┘
+                      ▼                           ▼
+              style_prefs (path)  ──►  bp_resolve_stylesheet()
+                                              │
+                                              ▼  text on wire
+                                         face on_config
+```
+
+Per-face dialects (CSS / facade-kv / tcl) stay — settled in
+`writing_facades.md`. No committee needed for that.
+
+## Committee vs pin now (2026-12-24)
+
+Matches the division already stated above: semantics go to the committee;
+file mechanics do not.
+
+**Leave to the committee (semantic / ecosystem):**
+
+- Named semantic styles ("Cyber", "Dark"), mood boards
+- Naming / collision policy
+- Cross-face style portability (explicitly **no Facade guarantees**)
+- Texturize material layer
+- Whether official **style packs** (name + mood + `style.kv`) replace ad hoc
+  files
+
+**Not committee — mechanics to pin (groucho / visage need these):**
+
+1. **Two roles, two homes**
+   - **Library (shipped skins):** face-owned `styles/`; install copies beside
+     the binary or `$FACADE_HOME/lib/<face>/styles/` (dandy already does this).
+   - **User (editable):** `$FACADE_HOME/styles/` is the one place users edit.
+     Groucho/visage *discover* here by scan.
+2. **`style_prefs` stays a path binding.** Do not stuff content into the DB.
+3. **Discovery is local `readdir`**, not a new STATE — admin apps are on-box.
+   Scan `$FACADE_HOME/styles/**` and `dirname(face_binary)/styles/*` when
+   known.
+4. **Optional later:** `CMD_STATE_STYLES` if broker-owned read-back of
+   *bindings* is wanted (groucho's "can't reload the path field" is the real
+   pain). Not a library catalog.
+5. **Install story:** `make install` / `update.sh` should copy
+   `faces/*/styles/` for every face that has them — not only dandy.
+
+That gives groucho a combo of *discovered* skins + free path override,
+without inventing a style registry.
+
+**For visage's Style pane:** bind + light browse, not a second library —
+list skins (same scan as groucho), Apply → `CMD_SET_STYLE(face,
+app_identity, path)`. Content editing is not required for that design.
