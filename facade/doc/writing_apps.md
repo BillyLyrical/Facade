@@ -98,7 +98,7 @@ but makes debugging in production harder.
 
 ```
 ┌─────────────┐     ┌─────────────┐     ┌─────────────┐
-│   App       │────▶│   facaded   │────▶│   Face    │
+│   App       │────▶│   facaded   │────▶│   Face      │
 │  (logic)    │     │  (broker)   │     │  (render)   │
 │  libbind    │     │             │     │  libface    │
 └─────────────┘     └─────────────┘     └─────────────┘
@@ -598,6 +598,85 @@ Variable interpolation uses `@UPPERCASE` placeholders:
 The framework replaces `@USERNAME` with the runtime value. Your app does
 not concatenate strings. It does not format locale-aware messages. It
 pushes variables; the framework handles display.
+
+## Tooltips
+
+Every interactive widget should carry a `tooltip(...)`. Faces use hover
+text for accessibility (screen readers map `tooltip` / `alt_text` to the
+widget description), and `squiz --lint` flags interactive controls that
+are missing one (L3).
+
+```c
+Button[ text(@save) onclick("save") tooltip(@save_tip) ]
+Entry[ placeholder("en-GB") onchange("lang") tooltip(@lang_tip) ]
+ComboBox[ options(Var[ bind("levels") default("") ]) onchange("pick")
+          tooltip(@level_tip) ]
+```
+
+Tooltips are ordinary string properties. They go through the same
+Translate pass as `text(...)`, so **yes — tooltips can do i18n**. Prefer
+a translation key over a hard-coded English string whenever the control
+is user-facing:
+
+```text
+Translate[
+  language("fr")
+  save_tip("Enregistrer les préférences")
+  lang_tip("Code de langue principal, par exemple fr ou en-GB")
+]
+```
+
+Literal tooltips (`tooltip("Reload face list")`) are fine for
+developer-facing admin UIs, but they will not switch with the user's
+locale. Mixed form works too: `tooltip("Reload — @reload_hint")` where
+only `@reload_hint` is translated.
+
+Field labels next to a control can stay short; put the explanation on
+the control's tooltip (or on the label itself if the label is the only
+hit target).
+
+## Help Windows (Markdown)
+
+Tooltips are one line. For longer help — setup guides, key bindings,
+schema notes — open a **second Window** whose body is a `Markdown`
+widget. Markdown renders CommonMark (headings, lists, code, bold/italic)
+via Pango; no HTML, no browser.
+
+```
+App[
+  Window[ title("MyApp") width(720) height(520) Box[ orientation("vertical")
+    Box[ orientation("horizontal")
+      Button[ text("Help") onclick("help_open") tooltip("Open the help window") ]
+    ]
+    Label[ text(Var[ bind("body") default("Main UI") ]) ]
+  ] ]
+
+  Window[ title("MyApp — Help") width(640) height(560) Box[ orientation("vertical")
+    Markdown[ text(Var[ bind("help_md") default("# Help\n\n…") ]) ]
+    Box[ orientation("horizontal")
+      HSpacer[ expandable(true) ]
+      Button[ text("Close") onclick("help_close") tooltip("Close only this help window") ]
+    ]
+  ] ]
+]
+```
+
+Logic pattern (same as groucho's font picker surface):
+
+1. First `on_surface_ready` → main window; later different id → help window.
+2. `help_open` → `facade_bind_register` the same blueprint (or a help-only
+   one) if the help surface is not up; push `help_md` once it is ready.
+3. `help_close` → `facade_bind_close_surface(bind, help_sid)` and clear
+   only the help surface id — do not quit the app when `remaining` still
+   includes the main window.
+
+Static help text can live in the blueprint as a literal `Markdown[ text("…") ]`
+(or a macro). Dynamic help (context-sensitive, from the DB) should be
+pushed as a var: `facade_bind_send_var_string_to(bind, help_sid, "help_md", md)`.
+
+See `apps/brochure/brochure.face` for a single-window Markdown body
+driven by a catalog var, and `apps/groucho` for multi-surface
+open/close without exiting.
 
 ## Building
 
