@@ -221,6 +221,8 @@ facade/doc/install.md
     tools/about.md               setup/update/logs/test scripts
     facade/doc/install.md        config, FACADE_HOME, face registry
     facade/doc/network.md        QUIC / picoquic / peer notes
+    facade/doc/demo_peer.md      peer / QUIC LAN one-pager (topology, ports)
+    apps/demonstrator/StageC.md  two-host remote demo runbook
     facade/doc/ai_intro.md       architecture
 
 License: Apache 2.0 — see LICENSE and NOTICE.

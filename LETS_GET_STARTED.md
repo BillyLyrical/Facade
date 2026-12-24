@@ -149,7 +149,7 @@ Faces (veneer, flintlock, dandy, …) are **not** under
 sqlite3 ~/.facade/db/facade.db 'SELECT id, path, is_default FROM faces;'
 
 # seed missing rows from ~/bin (also runs on first tools/setup.sh):
-#   veneer flintlock dandy → INSERT OR IGNORE
+#   veneer flintlock dandy trinket pewter → INSERT OR IGNORE
 tools/setup.sh
 ```
 
@@ -167,6 +167,7 @@ Full write-up: [`facade/doc/install.md`](facade/doc/install.md) → **Face regis
 | Goal | Where |
 |------|--------|
 | **See it all (self-guided tour)** | **[`apps/demonstrator/run.sh`](apps/demonstrator/)** · script [`apps/demonstrator/script.md`](apps/demonstrator/script.md) |
+| **Two-host remote demo** (app on B, window on A) | [`apps/demonstrator/StageC.md`](apps/demonstrator/StageC.md) · one-pager [`facade/doc/demo_peer.md`](facade/doc/demo_peer.md) |
 | Install / build / rebuild | **[INSTALL](INSTALL)** · daily driver `tools/update.sh` |
 | Full broker + multi-app | `tools/update.sh`, then `hello` (no squiz) |
 | First-run wizard (optional) | [INSTALL](INSTALL) §6 · [`apps/facade-wiz/plan.md`](apps/facade-wiz/plan.md) · split in [`tools/about.md`](tools/about.md) |

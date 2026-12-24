@@ -13,7 +13,7 @@ Facade is a declarative GUI protocol that makes this possible.
 ## HOW IT WORKS
 
 A **Face** is a Facade Renderer, which means it is a wrapper around a GUI Framework,
-**any** Gui Framework (currently GTK3, FLTK, HTML), and linked to libfacade-face.so
+**any** Gui Framework (currently GTK3, FLTK, HTML, Tk, newt TUI), and linked to libfacade-face.so
 
 You write your app in any language (currently C, Perl, Go, Python) and describe
 your interface with a simple Blueprint (.face). No JavaScript, no CSS, no layout math,
@@ -54,7 +54,7 @@ currently Facade is a working protocol with:
 - A reference **Broker** (your UI control panel)
 - A grammar parser that parses a **Blueprint** and includes i18n
 - A network aware transport library
-- Facades for GTK, FLTK and HTML
+- Facades for GTK, FLTK, HTML, Tk and newt TUI
 - A showcase that hot-swaps renderers mid-countdown
 
 ### The problem with GUI Frameworks, from an App Devs perspective
@@ -120,6 +120,8 @@ app ──bind──▶ facaded ──face──▶ face (GTK3 / FLTK / WebKitGT
 | `faces/veneer` | GTK3 face |
 | `faces/flintlock` | FLTK face |
 | `faces/dandy` | WebKitGTK HTML face |
+| `faces/trinket` | Tk face |
+| `faces/pewter` | newt TUI face |
 | `faces/facade-ctl` | headless JSON-lines seat/observer |
 | `apps/` | hello, countdown, demonstrator (self-guided tour), brochure — example apps |
 | `facade/spec/` | source of truth for widgets and properties |
@@ -146,6 +148,8 @@ apps/demonstrator/run.sh
 | [INSTALL](INSTALL) | **install and build** (packages, siblings, setup/update, verify) |
 | [LETS_GET_STARTED.md](LETS_GET_STARTED.md) | first window walkthrough, identity / blueprints / i18n |
 | [apps/demonstrator/script.md](apps/demonstrator/script.md) | **self-guided tour** run-of-show (squiz → facaded → network) |
+| [apps/demonstrator/StageC.md](apps/demonstrator/StageC.md) | **two-host remote demo** runbook (app on B, window on A) |
+| [facade/doc/demo_peer.md](facade/doc/demo_peer.md) | peer / QUIC LAN one-pager (letters, ports, topology) |
 | [facade/doc/ai_intro.md](facade/doc/ai_intro.md) | architecture, IPC flow, where to read what |
 | [facade/doc/hot_reload.md](facade/doc/hot_reload.md) | hot reload and face swapping |
 | [facade/doc/blueprint.md](facade/doc/blueprint.md) | blueprint format, widget catalog, i18n |
