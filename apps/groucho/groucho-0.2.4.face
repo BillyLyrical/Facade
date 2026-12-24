@@ -1,4 +1,4 @@
-App[ Window[ title("Groucho v0.2.7") width(750) height(600) Box[ orientation("vertical")
+App[ Window[ title("Groucho v0.3") width(780) height(680) Box[ orientation("vertical")
 
   Notebook[
 
@@ -22,11 +22,12 @@ App[ Window[ title("Groucho v0.2.7") width(750) height(600) Box[ orientation("ve
       Separator[]
       Label[ text("Register new face") bold(true) ]
       Box[ orientation("horizontal") margin(4)
-        HSpacer[ width(100) expandable(true) ]
+        HSpacer[ width(40) expandable(true) ]
         Entry[ onchange("fac_id") placeholder("id") tooltip("Unique identifier (e.g. veneer)") ]
+        Entry[ onchange("fac_name") placeholder("display name") tooltip("Human-readable name (defaults to id)") ]
         Entry[ onchange("fac_path") placeholder("/path/to/binary") tooltip("Absolute path to the face executable") ]
         Button[ text("Add") onclick("fac_add") tooltip("Register new face") ]
-        HSpacer[ width(100) expandable(true) ]
+        HSpacer[ width(40) expandable(true) ]
       ]
       Separator[]
       Label[ text("Hot reload — switch all running apps") ]
@@ -39,29 +40,31 @@ App[ Window[ title("Groucho v0.2.7") width(750) height(600) Box[ orientation("ve
     ]
 
     Box[ title("Language") orientation("vertical") margin(10)
-      Label[ text("Language and font settings") bold(true) ]
+      Label[ text("Language and font settings (scoped to selected face)") bold(true) ]
       Separator[]
       Box[ orientation("horizontal") margin(4)
-        HSpacer[ width(100) expandable(true) ]
-        Label[ text("List Languages") ]
+        HSpacer[ width(60) expandable(true) ]
+        Label[ text("Face") ]
+        ComboBox[ options(Var[ bind("pref_fac_list") default("") ]) onchange("pref_fac_pick") tooltip("Face that owns these language/font prefs") ]
+        Label[ text("Languages") ]
         ComboBox[ options(Var[ bind("i18n_lang_select") default("") ]) onchange("lang_pick") tooltip("Known languages") ]
-        HSpacer[ width(100) expandable(true) ]
+        HSpacer[ width(60) expandable(true) ]
       ]
       Box[ orientation("horizontal") margin(4)
         HSpacer[ width(100) expandable(true) ]
         Label[ text("Set your Language") ]
-        Entry[ onchange("i18n_lang") placeholder("en-GB") tooltip("Primary display language (e.g. en-GB, fr, de)") ]
+        Entry[ text("") Var[ bind("i18n_lang") ] onchange("i18n_lang") placeholder("en-GB") tooltip("Primary display language (e.g. en-GB, fr, de)") ]
         HSpacer[ width(100) expandable(true) ]
       ]
       Box[ orientation("horizontal") margin(4)
         HSpacer[ width(100) expandable(true) ]
         Label[ text("Set your Fallbacks") ]
-        Entry[ onchange("pref_fallback") placeholder("en-GB, en, en-US") tooltip("Comma-separated fallback chain") ]
+        Entry[ text("") Var[ bind("pref_fallback") ] onchange("pref_fallback") placeholder("en-GB, en, en-US") tooltip("Comma-separated fallback chain") ]
         HSpacer[ width(100) expandable(true) ]
       ]
       Box[ orientation("horizontal") margin(4)
         HSpacer[ width(100) expandable(true) ]
-        Button[ text("Apply Language") onclick("pref_apply_lang") tooltip("Save language and fallback settings") ]
+        Button[ text("Apply Language") onclick("pref_apply_lang") tooltip("Save language and fallback for the selected face") ]
         HSpacer[ width(100) expandable(true) ]
       ]
       Separator[]
@@ -69,35 +72,108 @@ App[ Window[ title("Groucho v0.2.7") width(750) height(600) Box[ orientation("ve
       Box[ orientation("horizontal") margin(4)
         HSpacer[ width(100) expandable(true) ]
         Label[ text("Font path") ]
-        Entry[ onchange("pref_font") placeholder("/usr/share/fonts/...") tooltip("Absolute path to a TTF or OTF font file") ]
+        Entry[ text("") Var[ bind("pref_font") ] onchange("pref_font") placeholder("/usr/share/fonts/...") tooltip("Absolute path to a TTF or OTF font file") ]
         HSpacer[ width(100) expandable(true) ]
       ]
       Box[ orientation("horizontal") margin(4)
         HSpacer[ width(100) expandable(true) ]
         Label[ text("Font size") ]
-        Entry[ onchange("pref_font_size") placeholder("14") tooltip("Font size in points (default: 14)") ]
+        Entry[ text("") Var[ bind("pref_font_size") ] onchange("pref_font_size") placeholder("14") tooltip("Font size in points (default: 14)") ]
         HSpacer[ width(100) expandable(true) ]
       ]
       Box[ orientation("horizontal") margin(4)
         HSpacer[ width(100) expandable(true) ]
-        Button[ text("Apply Font") onclick("pref_apply_font") tooltip("Save font settings") ]
+        Button[ text("Apply Font") onclick("pref_apply_font") tooltip("Save font path/size for the selected face") ]
         Button[ text("Fonzie") onclick("launch_fonzie") tooltip("Open Fonzie font manager") ]
         HSpacer[ width(100) expandable(true) ]
       ]
     ]
 
-    Box[ title("Apps") orientation("vertical") margin(10)
-      Label[ text("Discover and register apps") bold(true) ]
-      Label[ text("Scan for running facade apps or register manually") ]
+    Box[ title("Fonts") orientation("vertical") margin(10)
+      Label[ text("Global Font Types (font_types table)") bold(true) ]
+      Label[ text("Assign a path per type; open Fonzie to browse, preview, and rescan.") ]
       Separator[]
-      Label[ text("Running apps") heft("large") ]
-      ComboBox[ options(Var[ bind("logic_select") default("") ]) onchange("logic_pick") tooltip("Registered app bindings") ]
+      Label[ text(Var[ bind("font_summary") default("(loading…)") ]) tooltip("Current type → font_name/path assignments from STATE_FONTS") ]
+      Separator[]
       Box[ orientation("horizontal") margin(4)
-        Button[ text("Refresh") onclick("logic_refresh") tooltip("Reload app list") ]
-        Button[ text("Remove") onclick("logic_remove") tooltip("Remove selected app binding") ]
+        HSpacer[ width(40) expandable(true) ]
+        Label[ text("Type") ]
+        ComboBox[ options(Var[ bind("font_type_select") default("") ]) onchange("font_type_pick") tooltip("One of the nine standard Font Types") ]
+        Label[ text("Path") ]
+        Entry[ text("") Var[ bind("font_path") ] onchange("font_path") placeholder("/usr/share/fonts/...") tooltip("Absolute path to .ttf/.otf for this type") ]
+        HSpacer[ width(40) expandable(true) ]
+      ]
+      Box[ orientation("horizontal") margin(4)
+        HSpacer[ width(100) expandable(true) ]
+        Button[ text("Apply") onclick("font_apply") tooltip("CMD_SET_FONT for the selected type") ]
+        Button[ text("Reload") onclick("font_reload") tooltip("Re-query STATE_FONTS from the database") ]
+        Button[ text("Fonzie") onclick("launch_fonzie") tooltip("Full font browser / preview / directory scan") ]
+        HSpacer[ width(100) expandable(true) ]
       ]
       Separator[]
-      Label[ text("Register new app") heft("large") ]
+      Label[ text(Var[ bind("font_current") default("Select a type to see its assignment") ]) tooltip("Assignment for the selected type") ]
+    ]
+
+    Box[ title("Network") orientation("vertical") margin(10)
+      Label[ text("Network policy (broker_config)") bold(true) ]
+      Label[ text("Share is hot. Listen and peers need a facaded restart.") ]
+      Separator[]
+      Label[ text(Var[ bind("net_status") default("(loading…)") ]) tooltip("Effective values with hot/cold + source") ]
+      Separator[]
+      Box[ orientation("horizontal") margin(4)
+        HSpacer[ width(40) expandable(true) ]
+        Label[ text("Listen") ]
+        Entry[ text("") Var[ bind("net_listen") ] onchange("net_listen") placeholder("quic://0.0.0.0:4433") tooltip("Inbound peer listener (restart to apply)") ]
+        HSpacer[ width(40) expandable(true) ]
+      ]
+      Box[ orientation("horizontal") margin(4)
+        HSpacer[ width(40) expandable(true) ]
+        Label[ text("Peers") ]
+        Entry[ text("") Var[ bind("net_peers") ] onchange("net_peers") placeholder("quic://host:port,…") tooltip("Outbound peer list (restart to apply)") ]
+        HSpacer[ width(40) expandable(true) ]
+      ]
+      Box[ orientation("horizontal") margin(4)
+        HSpacer[ width(40) expandable(true) ]
+        Label[ text("Share") ]
+        Entry[ text("") Var[ bind("net_share") ] onchange("net_share") placeholder("* | app1,app2") tooltip("Apps allowed to cross hosts (hot)") ]
+        HSpacer[ width(40) expandable(true) ]
+      ]
+      Box[ orientation("horizontal") margin(4)
+        HSpacer[ width(40) expandable(true) ]
+        Label[ text("PSK") ]
+        Label[ text(Var[ bind("net_psk") default("unset") ]) tooltip("Pre-shared key presence (file only; value never on the wire)") ]
+        HSpacer[ width(40) expandable(true) ]
+      ]
+      Box[ orientation("horizontal") margin(4)
+        HSpacer[ width(100) expandable(true) ]
+        Button[ text("Apply") onclick("net_apply") tooltip="Write changed keys via CMD_SET_NETWORK (empty = clear)") ]
+        Button[ text("Reload") onclick("net_reload") tooltip="Re-query STATE_NETWORK from facaded") ]
+        HSpacer[ width(100) expandable(true) ]
+      ]
+      Separator[]
+      Label[ text(Var[ bind("net_hint") default("Empty entry clears that key (falls back to config file)") ]) tooltip("Restart hint for cold keys") ]
+    ]
+
+    Box[ title("Apps") orientation("vertical") margin(10)
+      Label[ text("Live sessions, logic registrations, blueprints") bold(true) ]
+      Separator[]
+      Label[ text("Running sessions") heft("large") ]
+      Box[ orientation("horizontal") margin(4)
+        HSpacer[ width(40) expandable(true) ]
+        ComboBox[ options(Var[ bind("sess_select") default("") ]) onchange("sess_pick") tooltip("Active facaded sessions (HELLO name + identity)") ]
+        Button[ text("Refresh") onclick("sess_refresh") tooltip("Reload live session list") ]
+        Label[ text(Var[ bind("sess_info") default("") ]) tooltip("Session id, admin flag, active surfaces") ]
+        HSpacer[ width(40) expandable(true) ]
+      ]
+      Separator[]
+      Label[ text("Logic registrations") heft("large") ]
+      ComboBox[ options(Var[ bind("logic_select") default("") ]) onchange("logic_pick") tooltip("Registered app → blueprint → face bindings") ]
+      Box[ orientation("horizontal") margin(4)
+        Button[ text("Refresh") onclick("logic_refresh") tooltip("Reload logic list") ]
+        Button[ text("Remove") onclick("logic_remove") tooltip("Remove selected logic registration") ]
+      ]
+      Separator[]
+      Label[ text("Register new logic") heft("large") ]
       Box[ orientation("horizontal") margin(4)
         Label[ text("App name") ]
         Entry[ onchange("logic_name") placeholder("app name") tooltip("Must match the app's HELLO name") ]
@@ -185,7 +261,7 @@ App[ Window[ title("Groucho v0.2.7") width(750) height(600) Box[ orientation("ve
         Label[ text("Face") ]
         ComboBox[ options(Var[ bind("fac_list") default("") ]) onchange("fac_pick") tooltip("Face to bind the stylesheet to") ]
         Label[ text("Path") ]
-        Entry[ onchange("app_style") placeholder("/path/to/style.css") tooltip(".css / .qss / .mkv") ]
+        Entry[ onchange("app_style") placeholder("/path/to/style.css") tooltip("Stylesheet path (.css or .qss)") ]
         HSpacer[ width(50) expandable(true) ]
       ]
       Box[ orientation("horizontal") margin(4)

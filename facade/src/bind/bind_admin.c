@@ -230,6 +230,19 @@ int facade_bind_cmd_set_font(facade_bind_t *b, const char *type,
 	return rc;
 }
 
+/* --- CMD_SET_NETWORK --- */
+
+int facade_bind_cmd_set_network(facade_bind_t *b, const char *key,
+                                const char *value) {
+	uint32_t len = 0;
+	uint8_t *extra = NULL;
+	if (bind_append_str(&extra, &len, key) < 0) { free(extra); return FACADE_BIND_ERR_NOMEM; }
+	if (bind_append_str(&extra, &len, value) < 0) { free(extra); return FACADE_BIND_ERR_NOMEM; }
+	int rc = send_admin_cmd(b, CMD_SET_NETWORK, extra, len);
+	free(extra);
+	return rc;
+}
+
 /* --- CMD_SET_STYLE --- */
 
 int facade_bind_cmd_set_style(facade_bind_t *b, const char *face_id,
@@ -264,6 +277,10 @@ int facade_bind_cmd_set_i18n(facade_bind_t *b, const char *app_identity,
 
 int facade_bind_cmd_query_fonts(facade_bind_t *b) {
 	return send_admin_cmd(b, CMD_STATE_FONTS, NULL, 0);
+}
+
+int facade_bind_cmd_query_network(facade_bind_t *b) {
+	return send_admin_cmd(b, CMD_STATE_NETWORK, NULL, 0);
 }
 
 int facade_bind_cmd_query_blueprints(facade_bind_t *b) {

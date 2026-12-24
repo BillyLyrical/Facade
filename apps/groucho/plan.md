@@ -41,20 +41,25 @@ parallel array built when STATE_* pushes options (see
 
 | Options var | Pick signal | Resolves to |
 |-------------|-------------|-------------|
-| `fac_list` | `fac_pick` | `g_fac_selected` |
+| `fac_list` | `fac_pick` | `g_fac_selected` (Faces + App Config stylesheet) |
+| `pref_fac_list` | `pref_fac_pick` | `g_pref_fac_selected` (Language tab only) |
 | `logic_select` | `logic_pick` | `g_logic_selected` |
 | `bp_select` | `bp_pick` | `g_bp_selected` (`identity/name`) + @key scan |
 | `i18n_lang_select` | `lang_pick` | `g_i18n_lang` |
 | `i18n_app_select` | `app_pick` | `g_i18n_app_select` + sources label |
 | `trans_list` | `trans_pick` | display selection (reserved) |
+| `sess_select` | `sess_pick` | `g_sess_selected` + `sess_info` label |
+| `font_type_select` | `font_type_pick` | `g_font_type_selected` + path/current labels |
 
-## Tab layout (groucho-0.2.4)
+## Tab layout (groucho-0.2.4 / title v0.3)
 
 | Tab | Purpose |
 |-----|---------|
-| Faces | List/add/remove faces, set default, hot-reload switch |
-| Language | Global language/fallback/font (face-keyed prefs) |
-| Apps | Blueprints + logic registrations (app → blueprint → face) |
+| Faces | List/add/remove faces (id + display name + path), set default, hot-reload |
+| Language | **Own face scope** (`pref_fac_list`) — language/fallback/font prefs |
+| Fonts | Global `font_types` view/assign/reload (`STATE_FONTS` / `CMD_SET_FONT`); Fonzie for browse/preview |
+| Network | Policy admin (`STATE_NETWORK` / `CMD_SET_NETWORK`): listen, peers, share + PSK hint; share hot, listen/peers restart |
+| Apps | Live **sessions** (STATE_SESSIONS) + logic registrations + blueprints |
 | App Config | Per-app identity: language, font, stylesheet, i18n sources, reimport |
 | Translations | View/add translation entries |
 
@@ -128,6 +133,8 @@ facaded only allows admin commands from apps listed here.
 | CMD_STATE_TRANSLATIONS (0x68) | Query translations | List of (src_lang, dst_lang, src, dst) |
 | CMD_SET_STYLE (0x57) | Bind stylesheet to face+app | ACK |
 | CMD_SET_I18N (0x58) | Personal i18n override (level 3); empty value = clear | ACK + surface re-emit |
+| CMD_SET_NETWORK (0x5B) | `net.share`/`net.peers`/`net.quic_listen`; empty = clear | ACK (share hot; listen/peers restart) |
+| CMD_STATE_NETWORK (0x6E) | Effective net.* + hot/source + `net.psk_set` hint | key/value rows |
 | CMD_IMPORT_I18N (0x50) | Reimport i18n for identity | ACK |
 | CMD_CLEAR_CACHE (0x4F) | Clear cache for identity | ACK |
 | CMD_SET_PREF (0x4A) | Set face/identity key-value | ACK |
@@ -144,20 +151,33 @@ facaded only allows admin commands from apps listed here.
 
 ## Status
 
-v0.3:
+v0.3 hygiene + layout (current):
+- ✅ Title/main version unified to **v0.3** (filename stays `groucho-0.2.4.face` for pins)
+- ✅ Language tab own face scope: `pref_fac_list` / `pref_fac_pick` (no cross-tab leak)
+- ✅ Apps tab live sessions via `CMD_STATE_SESSIONS` (0x6A) + `sess_info` label
+- ✅ Apps tab labels: Running sessions vs Logic registrations (was mislabeled)
+- ✅ Faces register: display-name Entry; `fac_add` defaults name → id
+- ✅ Stylesheet tooltip `.mkv` → `.css / .qss`
+- ✅ Language entries have Var binds; push_settings seeds pref_* on seat
+- ✅ Dropped dead pushes/regs: `fac_select`, `i18n_lang_select2`, `pref_apply`
+- ✅ ComboBox onchange picks: index → parallel array (fac/pref_fac/logic/bp/lang/app/trans/sess/font)
+- ✅ test_harness installs groucho blueprints into isolated home
+- ✅ Fonts tab: summary + type combo + path Entry; Apply → `CMD_SET_FONT`, Reload → `STATE_FONTS`
+- ✅ Network tab (after Fonts): listen/peers/share Entries + PSK set/unset hint; Apply sends only dirty keys; empty = clear; share hot, listen/peers "restart facaded"
+
+Earlier v0.3:
 - ✅ 4-tab blueprint: Setup, Faces, Apps, Translations
 - ✅ Setup wizard: scan faces, set defaults, register apps
 - ✅ fac_scan: discovers veneer/flintlock/dandy/trinket/pewter in ~/bin/
 - ✅ STATE_LANGUAGES + STATE_TRANSLATIONS wired
 - ✅ All ComboBoxes populated via var updates
-- ✅ ComboBox onchange picks: index → parallel array (fac/logic/bp/lang/app/trans)
 - ✅ Generic key-value prefs (font, font_size, language, fallback)
 - ✅ Description + status StatusBars
 - ✅ Built by tools/update.sh
 - ✅ Blueprint versioning: pin blueprints to specific files
 - ✅ Per-app face mapping via logic_registrations
 
-v0.2.4 + i18n Phase 5 (current):
+v0.2.4 + i18n Phase 5:
 - ✅ App Config tab: per-app language/font/stylesheet by identity
 - ✅ CMD_SET_STYLE 0x57 → store_style_set
 - ✅ bp_pref_get identity-first DB lookup (import/apply agree)
@@ -166,11 +186,9 @@ v0.2.4 + i18n Phase 5 (current):
 - ✅ Blueprint @key scan display (client-side .face read)
 
 v0.4 (planned):
-- [ ] Fonts tab: browse, preview, assign fonts to 9 Font Types
-- [ ] Font scanning: fontconfig + user directories
-- [ ] Preview rendering: ImageMagick "AaBbCc.." to PNG
-- [ ] Font directory management: add/remove dirs
-- [ ] DB schema: font_types table
+- [x] Network tab: view quic_listen/peers/share; edit share (hot) — also listen/peers (cold, restart hint)
+- [ ] Font scanning / preview — stays in **fonzie** (specialist)
+- [ ] Font directory management — stays in **fonzie**
 
 Hot reload (done):
 - [x] Switch Face button on Faces tab — sends CMD_SWITCH_FACE to facaded

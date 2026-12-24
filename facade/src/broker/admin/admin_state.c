@@ -135,9 +135,11 @@ static void handle_state_prefs(facaded_t *m, int handle,
 /* --- STATE_REFRESH --- */
 
 static void handle_state_refresh(facaded_t *m, int handle) {
-	log_db("STATE_REFRESH: re-read config");
+	log_db("STATE_REFRESH: re-read config + merge net.* from DB");
 	if (m->config) config_free(m->config);
 	m->config = config_load(NULL);
+	/* DB over file — otherwise a share edit is clobbered by the next refresh. */
+	net_policy_apply(m);
 	msg_buf_t reply = msg_begin(CMD_STATE_ACK, 0, 0);
 	msg_append_u8(&reply, 1);
 	msg_append_str(&reply, "ok");
@@ -262,6 +264,79 @@ static void handle_state_sessions(facaded_t *m, int handle) {
 	admin_send(m, handle, &reply);
 }
 
+/* --- STATE_NETWORK --- */
+/* Effective view: value + hot + source. source 0=unset, 1=DB, 2=file.
+ * net.psk_set is a file-backed hint only — the secret never leaves facaded. */
+
+#define NET_SRC_UNSET 0
+#define NET_SRC_DB    1
+#define NET_SRC_FILE  2
+
+static void net_emit(msg_buf_t *reply, const char *key, const char *val,
+                     int hot, int source) {
+	msg_append_str(reply, key);
+	msg_append_str(reply, val);
+	msg_append_u8(reply, hot ? 1 : 0);
+	msg_append_u8(reply, (uint8_t)source);
+}
+
+/* Pick effective value + source for one policy key.
+ * m->config already holds the post-merge value; source is which layer won. */
+static void net_lookup(facaded_t *m, const char *key, const char *field_val,
+                       char *out, int out_cap, int *source) {
+	char dbval[1024];
+	int found = store_config_get(m->store, key, dbval, sizeof(dbval));
+	if (found > 0) {
+		snprintf(out, out_cap, "%s", dbval);
+		*source = NET_SRC_DB;
+	} else if (field_val && field_val[0]) {
+		snprintf(out, out_cap, "%s", field_val);
+		*source = NET_SRC_FILE;
+	} else {
+		out[0] = '\0';
+		*source = NET_SRC_UNSET;
+	}
+}
+
+static void handle_state_network(facaded_t *m, int handle) {
+	msg_buf_t reply = msg_begin(CMD_STATE_NETWORK, 0, 0);
+	uint16_t count_pos = reply.len;
+	msg_append_u16(&reply, 0);
+
+	char val[1024];
+	int src = NET_SRC_UNSET;
+	uint16_t count = 0;
+
+	net_lookup(m, "net.share",
+	           m->config ? m->config->share : NULL,
+	           val, sizeof(val), &src);
+	net_emit(&reply, "net.share", val, 1, src);
+	count++;
+
+	net_lookup(m, "net.peers",
+	           m->config ? m->config->peers : NULL,
+	           val, sizeof(val), &src);
+	net_emit(&reply, "net.peers", val, 0, src);
+	count++;
+
+	net_lookup(m, "net.quic_listen",
+	           m->config ? m->config->quic_listen : NULL,
+	           val, sizeof(val), &src);
+	net_emit(&reply, "net.quic_listen", val, 0, src);
+	count++;
+
+	/* psk_set: presence hint from file. Never the secret. */
+	{
+		int set = m->config && m->config->quic_psk && m->config->quic_psk[0];
+		net_emit(&reply, "net.psk_set", set ? "1" : "0", 0, NET_SRC_FILE);
+		count++;
+	}
+
+	*(uint16_t *)(reply.data + count_pos) = count;
+	log_db("STATE_NETWORK: %u entries", count);
+	admin_send(m, handle, &reply);
+}
+
 /* --- Dispatch --- */
 
 /* State handler type (unified signature) */
@@ -331,6 +406,13 @@ static int wrap_sessions(facaded_t *m, int handle,
 	return 0;
 }
 
+static int wrap_network(facaded_t *m, int handle,
+                        const uint8_t *payload, uint16_t len) {
+	(void)payload; (void)len;
+	handle_state_network(m, handle);
+	return 0;
+}
+
 /* State command jump table */
 static state_handler_t state_handlers[CMD_COUNT] = {
 	[CMD_STATE_BLUEPRINTS]   = wrap_blueprints,
@@ -342,6 +424,7 @@ static state_handler_t state_handlers[CMD_COUNT] = {
 	[CMD_STATE_TRANSLATIONS] = wrap_translations,
 	[CMD_STATE_FONTS]        = wrap_fonts,
 	[CMD_STATE_SESSIONS]     = wrap_sessions,
+	[CMD_STATE_NETWORK]      = wrap_network,
 };
 
 int admin_state_handle(facaded_t *m, int handle, uint8_t cmd,

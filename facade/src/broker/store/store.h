@@ -82,9 +82,10 @@ int store_i18n_set_override(facade_store_t *s, const char *symbol,
 int store_i18n_clear_override(facade_store_t *s, const char *symbol,
                               const char *lang, const char *app_identity);
 
-/* Config (broker_config table) */
+/* Config (broker_config table). Empty value on set == delete row. */
 int store_config_get(facade_store_t *s, const char *key, char *val_out, int val_cap);
 int store_config_set(facade_store_t *s, const char *key, const char *val);
+int store_config_delete(facade_store_t *s, const char *key);
 
 /* Recent apps */
 int store_recent_add(facade_store_t *s, const char *logic_name,

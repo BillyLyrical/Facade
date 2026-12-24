@@ -56,6 +56,7 @@ Each command is a flat byte. Jump table dispatch via `admin_handlers[CMD_COUNT]`
 | DECLARE_ACCEPTED | 0x56 | `[var_name]` | STATE_ACK |
 | SET_STYLE | 0x57 | `[face_id][app_identity][path]` | STATE_ACK (+ live CMD_CONFIG push) |
 | SET_I18N | 0x58 | `[app_identity][lang][key][value]` | STATE_ACK (+ surface re-emit; empty value = clear level-3 override) |
+| SET_NETWORK | 0x5B | `[key][value]` (`net.share`/`net.peers`/`net.quic_listen`; empty value = delete) | STATE_ACK (share hot; peers/listen "restart facaded") |
 
 ### Read queries (STATE_*)
 
@@ -70,6 +71,7 @@ Each command is a flat byte. Jump table dispatch via `admin_handlers[CMD_COUNT]`
 | STATE_TRANSLATIONS | 0x68 | empty | `[count][{src_lang}{dst_lang}{src}{dst}]...` |
 | STATE_FONTS | 0x69 | empty | `[count][{type}{path}{name}]...` |
 | STATE_SESSIONS | 0x6A | empty | `[count][{session_id}{name}{identity}{admin}{surface_count}]...` |
+| STATE_NETWORK | 0x6E | empty | `[count][{key}{value}{hot:u8}{source:u8}]...` (source 0=unset 1=DB 2=file; includes `net.psk_set` hint) |
 
 ## Files
 

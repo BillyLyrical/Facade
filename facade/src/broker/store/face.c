@@ -418,6 +418,17 @@ int store_config_set(facade_store_t *s, const char *key, const char *val) {
 	return rc == SQLITE_DONE ? 0 : -1;
 }
 
+int store_config_delete(facade_store_t *s, const char *key) {
+	sqlite3_stmt *stmt;
+	int rc = sqlite3_prepare_v2(store_db(s),
+		"DELETE FROM broker_config WHERE key = ?", -1, &stmt, NULL);
+	if (rc != SQLITE_OK) return -1;
+	sqlite3_bind_text(stmt, 1, key, -1, SQLITE_STATIC);
+	rc = sqlite3_step(stmt);
+	sqlite3_finalize(stmt);
+	return rc == SQLITE_DONE ? 0 : -1;
+}
+
 /* --- Recent apps --- */
 
 int store_recent_add(facade_store_t *s, const char *logic_name,

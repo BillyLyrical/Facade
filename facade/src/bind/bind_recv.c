@@ -273,6 +273,7 @@ int bind_recv_one(facade_bind_t *b, ipc_client_t *src) {
 		case CMD_STATE_TRANSLATIONS:
 		case CMD_STATE_FONTS:
 		case CMD_STATE_SESSIONS:
+		case CMD_STATE_NETWORK:
 		case CMD_STATE_VARS:
 			if (b->on_state)
 				b->on_state(b, cmd, payload, (uint16_t)payload_len, b->state_ud);

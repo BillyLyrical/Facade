@@ -37,6 +37,10 @@ setup() {
     cp "$REPO/facade/lib/libfacade-broker.so."* "$HARNESS/lib/" 2>/dev/null || true
     cp "$REPO/facade/lib/libnng.so"*          "$HARNESS/lib/" 2>/dev/null || true
 
+    # groucho loads its blueprint from $FACADE_HOME/apps/groucho/ (no FACADE_SRC in harness)
+    mkdir -p "$HARNESS/apps/groucho"
+    cp "$REPO/apps/groucho/"*.face "$HARNESS/apps/groucho/" 2>/dev/null || true
+
     cat > "$HARNESS/config" <<EOF
 [broker]
 listen = unix://$HARNESS/sock/facaded.sock

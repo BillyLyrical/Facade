@@ -1,6 +1,7 @@
 /* admin_cmd.c */
 /* CMD_* write handlers — admin sessions only */
 
+#define _POSIX_C_SOURCE 200809L
 #include "admin.h"
 #include "../internal.h"
 #include "../i18n/i18n.h"
@@ -44,6 +45,8 @@ static int handle_set_i18n(facaded_t *m, int handle,
                            const uint8_t *payload, uint16_t len);
 static int handle_set_font(facaded_t *m, int handle,
                            const uint8_t *payload, uint16_t len);
+static int handle_set_network(facaded_t *m, int handle,
+                              const uint8_t *payload, uint16_t len);
 static int handle_switch_face(facaded_t *m, int handle,
                                 const uint8_t *payload, uint16_t len);
 static int handle_reload_blueprint(facaded_t *m, int handle,
@@ -496,6 +499,170 @@ static int handle_set_font(facaded_t *m, int handle,
 	return 0;
 }
 
+/* --- net.* policy (broker_config) --- */
+/* DB row wins over file; missing row keeps the file value. share is hot
+ * (peer_share_allowed reads m->config->share on every check). peers and
+ * quic_listen are cold — they bind/dial once at process start. */
+
+void net_policy_apply(facaded_t *m) {
+	if (!m || !m->store || !m->config) return;
+
+	/* Rebuild effective = file base, then DB overlay. Reloading the file
+	 * first is what makes "clear = delete row" restore the file default
+	 * instead of leaving the last applied value stuck in m->config. */
+	facade_config_t *file = config_load(NULL);
+	if (file) {
+		free(m->config->share);
+		m->config->share = file->share ? file->share : strdup("");
+		file->share = NULL;
+		free(m->config->peers);
+		m->config->peers = file->peers ? file->peers : strdup("");
+		file->peers = NULL;
+		free(m->config->quic_listen);
+		m->config->quic_listen = file->quic_listen ? file->quic_listen : strdup("");
+		file->quic_listen = NULL;
+		config_free(file);
+	}
+
+	char val[1024];
+	if (store_config_get(m->store, "net.share", val, sizeof(val)) > 0) {
+		free(m->config->share);
+		m->config->share = strdup(val);
+	}
+	if (store_config_get(m->store, "net.peers", val, sizeof(val)) > 0) {
+		free(m->config->peers);
+		m->config->peers = strdup(val);
+	}
+	if (store_config_get(m->store, "net.quic_listen", val, sizeof(val)) > 0) {
+		free(m->config->quic_listen);
+		m->config->quic_listen = strdup(val);
+	}
+}
+
+/* Pure validators. Empty = clear (always legal). */
+
+static int tok_share_ok(const char *s, size_t n) {
+	if (n == 0) return 0;
+	for (size_t i = 0; i < n; i++) {
+		char c = s[i];
+		int ok = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
+		         (c >= '0' && c <= '9') ||
+		         c == '_' || c == '@' || c == '=' || c == '.' || c == '-';
+		if (!ok) return 0;
+	}
+	return 1;
+}
+
+static int net_share_valid(const char *v) {
+	if (!v) return 0;
+	if (!v[0]) return 1;
+	if (strcmp(v, "*") == 0) return 1;
+	const char *p = v;
+	while (*p) {
+		while (*p == ' ' || *p == '\t') p++;
+		if (!*p) break;
+		const char *start = p;
+		while (*p && *p != ',') p++;
+		const char *end = p;
+		while (end > start && (end[-1] == ' ' || end[-1] == '\t')) end--;
+		if (!tok_share_ok(start, (size_t)(end - start))) return 0;
+		if (*p == ',') p++;
+	}
+	return 1;
+}
+
+/* Light URI check: quic://host:port with a numeric port. */
+static int net_uri_valid(const char *v) {
+	if (!v || strncmp(v, "quic://", 7) != 0) return 0;
+	const char *host = v + 7;
+	const char *colon = strrchr(host, ':');
+	if (!colon || colon == host || !colon[1]) return 0;
+	for (const char *p = colon + 1; *p; p++)
+		if (*p < '0' || *p > '9') return 0;
+	return 1;
+}
+
+static int net_peers_valid(const char *v) {
+	if (!v) return 0;
+	if (!v[0]) return 1;
+	const char *p = v;
+	while (*p) {
+		while (*p == ' ' || *p == '\t') p++;
+		if (!*p) break;
+		char tok[256];
+		size_t n = 0;
+		while (*p && *p != ',' && n < sizeof(tok) - 1) tok[n++] = *p++;
+		tok[n] = '\0';
+		/* trim trailing space inside the token buffer */
+		while (n > 0 && (tok[n - 1] == ' ' || tok[n - 1] == '\t')) tok[--n] = '\0';
+		if (!net_uri_valid(tok)) return 0;
+		if (*p == ',') p++;
+	}
+	return 1;
+}
+
+static int net_listen_valid(const char *v) {
+	if (!v) return 0;
+	if (!v[0]) return 1;
+	return net_uri_valid(v);
+}
+
+/* --- CMD_SET_NETWORK --- */
+/* payload: [key:u16str][value:u16str]. Empty value = delete row.
+ * Only net.share / net.peers / net.quic_listen are writable. net.psk_set
+ * is a file-backed hint and secrets never cross the wire. */
+
+static int handle_set_network(facaded_t *m, int handle,
+                              const uint8_t *payload, uint16_t len) {
+	uint16_t off = 0;
+	const char *key = read_str(payload, len, &off);
+	const char *val = read_str(payload, len, &off);
+	if (!key || !val) {
+		free((char *)key); free((char *)val);
+		send_ack(m, handle, 0, "missing arguments");
+		return -1;
+	}
+
+	int is_share  = strcmp(key, "net.share") == 0;
+	int is_peers  = strcmp(key, "net.peers") == 0;
+	int is_listen = strcmp(key, "net.quic_listen") == 0;
+	if (!is_share && !is_peers && !is_listen) {
+		log_warn("CMD_SET_NETWORK: rejected key '%s'", key);
+		free((char *)key); free((char *)val);
+		send_ack(m, handle, 0, "unknown network key");
+		return -1;
+	}
+
+	int valid = is_share  ? net_share_valid(val)
+	          : is_peers  ? net_peers_valid(val)
+	          :             net_listen_valid(val);
+	if (!valid) {
+		log_warn("CMD_SET_NETWORK: invalid value for '%s'", key);
+		free((char *)key); free((char *)val);
+		send_ack(m, handle, 0, "invalid value");
+		return -1;
+	}
+
+	/* Empty = clear → drop the row so the file default applies again. */
+	int rc = val[0] ? store_config_set(m->store, key, val)
+	                : store_config_delete(m->store, key);
+	if (rc != 0) {
+		free((char *)key); free((char *)val);
+		send_ack(m, handle, 0, "failed to store network key");
+		return -1;
+	}
+
+	net_policy_apply(m);
+
+	int cold = is_peers || is_listen;
+	log_info("CMD_SET_NETWORK: %s=%s%s", key, val[0] ? val : "(clear)",
+	         cold ? " [cold]" : " [hot]");
+	free((char *)key); free((char *)val);
+	send_ack(m, handle, 1,
+	         cold ? "saved — restart facaded to apply" : "applied");
+	return 0;
+}
+
 /* --- CMD_SET_STYLE --- */
 /* payload: face_id, app_identity, stylesheet_path
  * empty app_identity = global style for this face */
@@ -723,6 +890,7 @@ static admin_handler_t admin_handlers[CMD_COUNT] = {
 	[CMD_CLEAR_CACHE]        = handle_clear_cache,
 	[CMD_IMPORT_I18N]        = handle_import_i18n,
 	[CMD_SET_FONT]           = handle_set_font,
+	[CMD_SET_NETWORK]        = handle_set_network,
 	[CMD_SET_STYLE]          = handle_set_style,
 	[CMD_SET_I18N]          = handle_set_i18n,
 	[CMD_SWITCH_FACE]      = handle_switch_face,
@@ -741,8 +909,10 @@ int admin_handle(facaded_t *m, int handle, uint8_t cmd,
 		return -1;
 	}
 
-	/* Route to state handlers for CMD_STATE_* commands */
-	if (cmd >= CMD_STATE_ACK && cmd <= CMD_STATE_VARS) {
+	/* Route to state handlers. CMD_STATE_NETWORK (0x6E) sits past the
+	 * BIND_* observer opcodes, so it cannot ride the contiguous range. */
+	if (cmd == CMD_STATE_NETWORK ||
+	    (cmd >= CMD_STATE_ACK && cmd <= CMD_STATE_VARS)) {
 		return admin_state_handle(m, handle, cmd, payload, len);
 	}
 

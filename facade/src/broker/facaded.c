@@ -189,13 +189,18 @@ static int handle_bind_face_signal(facaded_t *m, int handle,
 }
 
 /* --- Admin/state command range check --- */
+/* Ranges are not contiguous: SIGNAL 0x59–0x5A and BIND_* 0x6C–0x6D sit
+ * between the write and STATE blocks, so the new network opcodes are
+ * named here rather than widening the range over foreign commands. */
 
 static inline int is_admin_cmd(uint8_t cmd) {
-	return cmd >= CMD_ADD_BLUEPRINT && cmd <= CMD_SET_I18N;
+	return (cmd >= CMD_ADD_BLUEPRINT && cmd <= CMD_SET_I18N)
+	    || cmd == CMD_SET_NETWORK;
 }
 
 static inline int is_state_cmd(uint8_t cmd) {
-	return cmd >= CMD_STATE_ACK && cmd <= CMD_STATE_VARS;
+	return (cmd >= CMD_STATE_ACK && cmd <= CMD_STATE_VARS)
+	    || cmd == CMD_STATE_NETWORK;
 }
 
 /* N3: loopback host in a quic:// URI (peer auth policy for non-open listen). */

@@ -177,6 +177,9 @@
 #define CMD_SIGNAL_SEND        0x59
 #define CMD_SIGNAL             0x5A
 
+/* Network policy (broker_config net.* — never secrets) */
+#define CMD_SET_NETWORK        0x5B   /* [key:u16str][value:u16str]; empty value = delete */
+
 /* Config: configuration */
 #define CMD_CONFIG             0x60
 
@@ -199,6 +202,7 @@
  * bind socket are late-join state for ONE observer (not a live fan-out). */
 #define CMD_BIND_OBSERVERS     0x6C   /* facaded→app: [u8 count][u8 replay][u16 dest_handle] */
 #define CMD_BIND_SNAPSHOT      0x6D   /* app→facaded: [u16 dest_handle][u16 n] + n×FACE_VAR */
+#define CMD_STATE_NETWORK      0x6E   /* [count][{key}{value}{hot:u8}{source:u8}]… source: 0 unset, 1 DB, 2 file */
 
 /* Blueprint: blueprint text delivery */
 #define CMD_SEND_BLUEPRINT     0x70
