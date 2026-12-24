@@ -304,6 +304,16 @@ int bind_recv_one(facade_bind_t *b, ipc_client_t *src) {
 				b->on_capture(b, (uint16_t)wire_surface, png, png_len, b->capture_ud);
 			break;
 		}
+		case CMD_CAPTURE_TEXT: {
+			if (payload_len < 4) break;
+			uint32_t text_len = bind_unpack_u32(payload);
+			const char *text = (text_len > 0 && 4 + text_len <= payload_len)
+			                   ? (const char *)(payload + 4) : NULL;
+			if (b->on_capture_text)
+				b->on_capture_text(b, (uint16_t)wire_surface, text, text_len,
+				                   b->capture_text_ud);
+			break;
+		}
 		default:
 			log_debug("bind: unknown cmd %d from face", cmd);
 			break;

@@ -371,15 +371,60 @@ void on_var(uint16_t sid, uint32_t node_id, int32_t pkey,
 
 ## Handling Capture Requests
 
-Apps can request a PNG image of any surface via `facade_bind_capture_surface()`.
-The request arrives as `CMD_CAPTURE_REQUEST` on the command channel.
+Apps can request a picture of a surface (`facade_bind_capture_surface()`)
+or a text snapshot (`facade_bind_capture_text()`). Both are optional:
+a face that registers no handler gets an automatic `len = 0` reply
+("unsupported") — do not add a no-op just to satisfy the protocol.
+
+### Image capture (PNG)
+
+Request: `CMD_CAPTURE_REQUEST` on the command/data channel.
 
 The face must:
 1. Look up the surface by `surface_id` from the header
-2. Capture using its native API (GDK, FLTK, wxWidgets)
+2. Capture what the user sees (native pixels, or text→PNG for TUIs)
 3. Encode to PNG
 4. Send `CMD_CAPTURE_IMAGE` with `[u32 len][bytes]` payload
 5. On failure or unsupported: send `CMD_CAPTURE_IMAGE` with `len = 0`
+
+PNG stays an image. Tools that expect a picture always get a picture.
+
+### Text capture (plain grid)
+
+Request: `CMD_CAPTURE_TEXT_REQUEST`. Reply: `CMD_CAPTURE_TEXT` with
+`[u32 len][bytes]` — UTF-8, no NUL required, `len = 0` means unsupported.
+
+Payload is a **plain character grid** of the rendered surface:
+- UTF-8 lines, one per screen row, `'\n'` separated (no trailing colour codes)
+- **Includes chrome** — tab strip, help line, decorations. Capture is
+  "what the user sees", not a widget-tree dump. Mismatch here produces
+  heisenbugs in agent loops that screenshot then click.
+- **No ANSI / no colours.** Colour and style live in the PNG path. A
+  caller who needs colour asks for an image.
+
+TUI faces (pewter) snapshot the terminal grid. Pixel faces may reply
+`len = 0`, or later offer a text projection of the widget tree if a
+use case appears.
+
+### Face API
+
+```c
+/* Image: existing */
+facade_face_on_capture(f, on_capture, ud);
+facade_face_send_capture_image(f, session_id, surface_id, png, png_len);
+
+/* Text: parallel */
+facade_face_on_capture_text(f, on_capture_text, ud);
+facade_face_send_capture_text(f, session_id, surface_id, text, text_len);
+```
+
+App side: `facade_bind_capture_surface()` (PNG) and
+`facade_bind_capture_text()` (UTF-8 grid). Both callbacks deliver
+`len = 0` on failure.
+
+pewter implements both: the text grid is the terminal contents; the PNG
+is that same grid rasterised (embedded font + stylesheet colours) so
+image-only tools still see a faithful, coloured screen.
 
 See `capture.md` for wire format and per-face implementation details.
 

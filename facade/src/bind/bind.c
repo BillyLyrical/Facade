@@ -838,12 +838,37 @@ int facade_bind_on_capture(facade_bind_t *b, facade_capture_fn fn, void *ud) {
 	return 0;
 }
 
+int facade_bind_on_capture_text(facade_bind_t *b, facade_capture_text_fn fn, void *ud) {
+	if (!b) return FACADE_BIND_ERR_CONN;
+	pthread_mutex_lock(&b->recv_lock);
+	b->on_capture_text = fn;
+	b->capture_text_ud = ud;
+	pthread_mutex_unlock(&b->recv_lock);
+	return 0;
+}
+
 int facade_bind_capture_surface(facade_bind_t *b, uint16_t surface_id) {
 	bind_surface_t *s = b ? bind_surface_find(b, surface_id) : NULL;
 	if (!s || !s->face_conn) return FACADE_BIND_ERR_CONN;
 
 	uint32_t msg_len = 0;
 	uint8_t *msg = bind_build_msg(CMD_CAPTURE_REQUEST, b->session_id, (uint8_t)surface_id,
+	                             NULL, 0, &msg_len);
+	if (!msg) return FACADE_BIND_ERR_NOMEM;
+
+	if (b) pthread_mutex_lock(&b->send_lock);
+	int rc = ipc_client_send(s->face_conn, msg, msg_len);
+	if (b) pthread_mutex_unlock(&b->send_lock);
+	free(msg);
+	return rc == 0 ? 0 : FACADE_BIND_ERR_SEND;
+}
+
+int facade_bind_capture_text(facade_bind_t *b, uint16_t surface_id) {
+	bind_surface_t *s = b ? bind_surface_find(b, surface_id) : NULL;
+	if (!s || !s->face_conn) return FACADE_BIND_ERR_CONN;
+
+	uint32_t msg_len = 0;
+	uint8_t *msg = bind_build_msg(CMD_CAPTURE_TEXT_REQUEST, b->session_id, (uint8_t)surface_id,
 	                             NULL, 0, &msg_len);
 	if (!msg) return FACADE_BIND_ERR_NOMEM;
 

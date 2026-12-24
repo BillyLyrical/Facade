@@ -1,40 +1,56 @@
-# Window Image Capture
+# Window Capture (image + text)
 
 ## Overview
 
-Apps can request a PNG image of any rendered surface. The capture flows
-**directly app↔face** over the data channel — no facaded relay, same path
-as signals and vars.
+Apps can request a PNG image or a plain UTF-8 text grid of any rendered
+surface. The capture flows **directly app↔face** over the data channel —
+no facaded relay, same path as signals and vars.
 
 ```
-App ──CAPTURE_REQUEST──▶ face
-App ◀──CAPTURE_IMAGE──── face
+App ──CAPTURE_REQUEST──────────▶ face
+App ◀──CAPTURE_IMAGE──────────── face
+App ──CAPTURE_TEXT_REQUEST─────▶ face
+App ◀──CAPTURE_TEXT───────────── face
 ```
 
-Use cases: thumbnails, previews, accessibility snapshots, debugging.
+Use cases: thumbnails, previews, accessibility snapshots, LLM look-loops
+(text is cheaper than pixels), debugging.
 
 ## Wire Protocol
 
-Two commands in the Face set (0x26–0x27):
+Image (Face set 0x26–0x27) and text (0x2D–0x2E):
 
 | Constant | Value | Direction | Payload |
 |----------|-------|-----------|---------|
 | `CMD_CAPTURE_REQUEST` | 0x26 | app → face | (none) |
 | `CMD_CAPTURE_IMAGE` | 0x27 | face → app | `[u32 png_len][u8 png_data...]` |
+| `CMD_CAPTURE_TEXT_REQUEST` | 0x2D | app → face | (none) |
+| `CMD_CAPTURE_TEXT` | 0x2E | face → app | `[u32 text_len][u8 utf8...]` |
 
 Session and surface are in the 4-byte header. No extra request fields needed.
 
-Response `png_len = 0` means: face does not support capture, or capture
-failed. No separate error command — zero-length is the error.
+Response `len = 0` means: face does not support that capture kind, or
+capture failed. No separate error command — zero-length is the error.
+A face that registers no handler gets an automatic `len = 0` reply.
+
+### Text payload
+
+- UTF-8 lines, one per screen row, `'\n'` separated
+- **Includes chrome** — tab strip, help line, decorations ("what the
+  user sees", not a widget-tree dump)
+- **No ANSI / no colours.** Colour lives in the PNG path.
 
 ### Sequence
 
 1. App registers callback via `facade_bind_on_capture(b, fn, ud)`
-2. App calls `facade_bind_capture_surface(b, surface_id)`
-3. Bind library sends `CMD_CAPTURE_REQUEST` directly to the face's app server
-4. Face captures its window into PNG
-5. Face sends `CMD_CAPTURE_IMAGE` with PNG payload back to the app
-6. Bind library invokes the app's callback with the PNG buffer
+   (and/or `facade_bind_on_capture_text`)
+2. App calls `facade_bind_capture_surface(b, surface_id)` or
+   `facade_bind_capture_text(b, surface_id)`
+3. Bind library sends `CMD_CAPTURE_REQUEST` / `CMD_CAPTURE_TEXT_REQUEST`
+   directly to the face's app server
+4. Face captures its window (PNG and/or UTF-8 grid)
+5. Face sends `CMD_CAPTURE_IMAGE` / `CMD_CAPTURE_TEXT` back to the app
+6. Bind library invokes the app's callback with the buffer
 
 ## App API
 
@@ -122,6 +138,9 @@ existing direct-channel infrastructure.
 - **PNG not raw pixels**: avoids pixel format negotiation between faces.
   Each face uses its native PNG encoder. Decoding is trivial on the
   app side (stb_image, GdkPixbuf, etc.).
+- **Text is a parallel path, not a PNG mode**: agent loops that only
+  need characters pay nothing for pixels. `len = 0` is the "unsupported"
+  answer on either path independently.
 - **Async not blocking**: IPC round-trip is hundreds of microseconds at
   best. Callback avoids blocking the app's event loop.
 - **No caching**: each request captures current state. Caching is the
@@ -132,3 +151,14 @@ existing direct-channel infrastructure.
   `session` in the header — not a global id). Facaded knows which face
   currently renders that `(session, surface)`,
   no need for the request to name the face explicitly.
+
+## Per-face
+
+- **veneer (GTK3)**: `gdk_pixbuf_get_from_window` → PNG. Text: `len = 0`.
+- **pewter (TUI)**: SLsmg grid → UTF-8 text (chrome on). PNG is that grid
+  rasterised (embedded font + stylesheet RGB). See `faces/pewter/plan.md`.
+- **trinket / flint / dandy**: PNG as their toolkit allows; text `len = 0`
+  until a use case appears.
+
+Gate: `test/screenshot/test_capture.sh` (acme ↔ veneer PNG),
+`test/pewter/test_capture.sh` (pewter text + PNG).

@@ -618,6 +618,15 @@ int facade_face_on_capture(facade_face_conn_t *f, face_capture_fn fn, void *ud) 
 	return 0;
 }
 
+int facade_face_on_capture_text(facade_face_conn_t *f, face_capture_fn fn, void *ud) {
+	if (!f) return FACADE_FACE_ERR_CONN;
+	pthread_mutex_lock(&f->recv_lock);
+	f->on_capture_text = fn;
+	f->capture_text_ud = ud;
+	pthread_mutex_unlock(&f->recv_lock);
+	return 0;
+}
+
 /* CAPTURE_REQUEST arrives on the direct app channel (dispatch_app) and may
  * also come via the broker channel; both land here. No callback → empty
  * PNG reply so the requester learns "unsupported" instead of timing out. */
@@ -627,6 +636,14 @@ void face_handle_capture_request(facade_face_conn_t *f, uint16_t session_id, uin
 		f->on_capture(session_id, surface_id, f->capture_ud);
 	else
 		facade_face_send_capture_image(f, session_id, surface_id, NULL, 0);
+}
+
+void face_handle_capture_text_request(facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id) {
+	log_info("face: CAPTURE_TEXT_REQUEST for s%u/%u", session_id, surface_id);
+	if (f->on_capture_text)
+		f->on_capture_text(session_id, surface_id, f->capture_text_ud);
+	else
+		facade_face_send_capture_text(f, session_id, surface_id, NULL, 0);
 }
 
 /* --- Send --- */
@@ -765,6 +782,29 @@ int facade_face_send_capture_image(facade_face_conn_t *f, uint16_t session_id, u
 	if (!msg) return FACADE_FACE_ERR_NOMEM;
 
 	/* Reply on the direct app channel — bind_recv expects it there. */
+	int rc = send_raw_to_apps(f, msg, msg_len);
+	free(msg);
+	return rc == 0 ? 0 : FACADE_FACE_ERR_SEND;
+}
+
+int facade_face_send_capture_text(facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id,
+                                  const char *text, uint32_t text_len) {
+	if (!f) return FACADE_FACE_ERR_CONN;
+
+	uint32_t extra_len = 4 + text_len;
+	uint8_t *extra = malloc(extra_len);
+	if (!extra) return FACADE_FACE_ERR_NOMEM;
+	pack_u32(extra, text_len);
+	if (text && text_len > 0)
+		memcpy(extra + 4, text, text_len);
+
+	uint32_t msg_len = 0;
+	uint8_t *msg = build_msg(CMD_CAPTURE_TEXT, session_id, (uint8_t)surface_id,
+	                         extra, extra_len, &msg_len);
+	free(extra);
+	if (!msg) return FACADE_FACE_ERR_NOMEM;
+
+	/* Same channel as CAPTURE_IMAGE — bind_recv expects replies there. */
 	int rc = send_raw_to_apps(f, msg, msg_len);
 	free(msg);
 	return rc == 0 ? 0 : FACADE_FACE_ERR_SEND;

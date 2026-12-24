@@ -461,6 +461,9 @@ static void dispatch_cmd(facade_face_conn_t *f, uint8_t cmd,
 	case CMD_CAPTURE_REQUEST:
 		face_handle_capture_request(f, session_id, surface_id);
 		break;
+	case CMD_CAPTURE_TEXT_REQUEST:
+		face_handle_capture_text_request(f, session_id, surface_id);
+		break;
 
 	default:
 		log_debug("face: unknown cmd %d", cmd);

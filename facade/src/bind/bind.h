@@ -47,6 +47,9 @@ typedef void (*facade_surface_ready_fn)(facade_bind_t *b, uint16_t surface_id,
                                         uint8_t reason, void *ud);
 typedef void (*facade_capture_fn)(facade_bind_t *b, uint16_t surface_id,
                                   const uint8_t *png, uint32_t png_len, void *ud);
+/* Text capture: UTF-8 grid, no ANSI. text_len=0 means unsupported/failed. */
+typedef void (*facade_capture_text_fn)(facade_bind_t *b, uint16_t surface_id,
+                                       const char *text, uint32_t text_len, void *ud);
 
 /* --- Connection --- */
 FACADE_API facade_bind_t *facade_bind_connect(const char *facaded_uri);
@@ -88,9 +91,11 @@ FACADE_API int facade_bind_on_surface_closed(facade_bind_t *b, facade_surface_cl
 /* Fires after the surface is in the list and reloading is clear. */
 FACADE_API int facade_bind_on_surface_ready(facade_bind_t *b, facade_surface_ready_fn fn, void *ud);
 FACADE_API int facade_bind_on_capture(facade_bind_t *b, facade_capture_fn fn, void *ud);
+FACADE_API int facade_bind_on_capture_text(facade_bind_t *b, facade_capture_text_fn fn, void *ud);
 
 /* --- Capture --- */
 FACADE_API int facade_bind_capture_surface(facade_bind_t *b, uint16_t surface_id);
+FACADE_API int facade_bind_capture_text(facade_bind_t *b, uint16_t surface_id);
 
 /* --- Send to specific surface --- */
 FACADE_API int facade_bind_send_signal_to(facade_bind_t *b, uint16_t surface_id,

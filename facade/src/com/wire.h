@@ -59,7 +59,7 @@
  * ─────────────────────────────────
  * System       0x00    0x02      3
  * OK           0x10    0x1A     11
- * Face         0x20    0x2A     11
+ * Face         0x20    0x2E     15
  * Surface      0x30    0x3B     12
  * Var          0x40    0x43      4
  * Admin        0x44    0x58     21
@@ -68,7 +68,7 @@
  * State        0x61    0x6B     11
  * Blueprint    0x70    0x71      2
  * ─────────────────────────────────
- * Total                     78
+ * Total                     80
  *
  * Unassigned history (do not reuse without cause):
  *   0x03–0x06  were CROSSAPP_*, removed
@@ -112,6 +112,12 @@
  * WHEEL_TAKE requires an existing OBSERVE attach on the surface. */
 #define CMD_WHEEL_TAKE         0x2B
 #define CMD_WHEEL_RELEASE      0x2C
+
+/* Text capture — parallel to CAPTURE_REQUEST/IMAGE. Payload:
+ * request: none; reply: [u32 len][u8 utf8...] where len=0 means unsupported.
+ * Plain character grid (chrome on, no ANSI). See writing_facades.md. */
+#define CMD_CAPTURE_TEXT_REQUEST 0x2D
+#define CMD_CAPTURE_TEXT         0x2E
 
 /* CMD_FACE_ATTACH mode (payload u8) */
 #define FACE_ATTACH_TAKE       1

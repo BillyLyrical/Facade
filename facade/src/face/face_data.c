@@ -78,6 +78,10 @@ static void dispatch_app(facade_face_conn_t *f, int client_handle,
 		/* App asks its face for pixels (acme screenshot / LLM look loop). */
 		face_handle_capture_request(f, session_id, surface_id);
 		break;
+	case CMD_CAPTURE_TEXT_REQUEST:
+		/* Same loop, text side — plain grid, no ANSI. */
+		face_handle_capture_text_request(f, session_id, surface_id);
+		break;
 	default:
 		log_debug("face: unknown cmd %d from client %d", cmd, client_handle);
 		break;

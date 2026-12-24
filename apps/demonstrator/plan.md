@@ -126,6 +126,15 @@ Copy-path notes:
 
 ### Open questions
 
+- **pewter as the Stage C face (possibility, not confirmed).** A TUI
+  face would make the remote half work on headless SSH hosts — no
+  GUI toolkit on B, no X11 forwarding, window is a terminal pane.
+  That fits the Tier 1/2 audience (often a bare server or second
+  account) better than veneer/flint. **Live vars now land** after
+  `FACE_READY` (pewter watches the app socket; the old broker-only
+  fd left `on_var` dead). Brochure paints `docs`/`title`/`body`.
+  Host B’s payload shrinks to facaded + `libfacade-face.so` + pewter
+  (no GTK/FLTK).
 - Fixed Tier-1 install locations: sandbox `FACADE_HOME` or real
   `~/.facade/`? (Sandbox keeps their machine clean; real home makes a
   later tier-2 install reusable.) StageC currently assumes `~/bin` +

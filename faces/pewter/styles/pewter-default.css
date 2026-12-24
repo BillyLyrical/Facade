@@ -1,0 +1,66 @@
+/* pewter default colours — pewter's own CSS-like dialect.
+ * Delivered as STYLE_DIALECT_CSS; hot-reload via on_config.
+ * Only colours map onto newt coloursets; bold/dim are logged, not drawn.
+ */
+
+:root {
+    fg: white;
+    bg: black;
+}
+
+Title {
+    fg: bright-cyan;
+}
+
+Label {
+    fg: gray;
+}
+
+Button {
+    fg: white;
+    bg: blue;
+}
+
+Button:active {
+    fg: black;
+    bg: bright-cyan;
+}
+
+Checkbox {
+    fg: green;
+}
+
+Entry {
+    fg: white;
+    bg: black;
+}
+
+Entry:focus {
+    fg: black;
+    bg: cyan;
+}
+
+Listbox {
+    fg: white;
+    bg: black;
+}
+
+Listbox:selected {
+    fg: black;
+    bg: white;
+}
+
+TextArea {
+    fg: white;
+    bg: black;
+}
+
+Slider {
+    fg: yellow;
+    bg: black;
+}
+
+StatusBar {
+    fg: gray;
+    bg: black;
+}

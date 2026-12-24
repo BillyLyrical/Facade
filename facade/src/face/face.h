@@ -102,6 +102,8 @@ FACADE_API int facade_face_on_hide(facade_face_conn_t *f, face_hide_fn fn, void 
 FACADE_API int facade_face_on_close_ack(facade_face_conn_t *f,
                                          void (*fn)(uint16_t session_id, uint16_t surface_id, void *ud), void *ud);
 FACADE_API int facade_face_on_capture(facade_face_conn_t *f, face_capture_fn fn, void *ud);
+/* Text capture — same shape as image capture. Missing handler → len=0 reply. */
+FACADE_API int facade_face_on_capture_text(facade_face_conn_t *f, face_capture_fn fn, void *ud);
 
 /* --- Stylesheet parser (default facade-kv format) --- */
 typedef struct facade_stylesheet facade_stylesheet_t;
@@ -137,6 +139,9 @@ FACADE_API int facade_face_send_signal_none(facade_face_conn_t *f, uint16_t sess
 /* --- Capture --- */
 FACADE_API int facade_face_send_capture_image(facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id,
                                    const uint8_t *png, uint32_t png_len);
+/* UTF-8 grid, no ANSI. text_len=0 means unsupported/failed. */
+FACADE_API int facade_face_send_capture_text(facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id,
+                                  const char *text, uint32_t text_len);
 
 /* --- Attach API (option B) — face-socket discover / take / release ---
  * Works before FACE_HELLO (and without being seat). Same wire codes as

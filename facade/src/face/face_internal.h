@@ -169,6 +169,7 @@ struct facade_face_client {
 	face_prompt_reopen_fn on_prompt_reopen; void *prompt_reopen_ud;
 	face_hide_fn      on_hide;      void *hide_ud;
 	face_capture_fn on_capture;    void *capture_ud;
+	face_capture_fn on_capture_text; void *capture_text_ud;
 
 	/* Startup helper — set by on_done during tree parse */
 	int tree_received;
@@ -231,6 +232,7 @@ void face_var_stash_drop(facade_face_conn_t *f, uint32_t session_id,
 
 /* Capture request dispatch (face.c) — app channel and broker channel */
 void face_handle_capture_request(facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id);
+void face_handle_capture_text_request(facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id);
 
 /* Tree parser (face_tree.c) */
 int face_parse_tree(facade_face_conn_t *f, uint32_t session_id, uint32_t surface_id,

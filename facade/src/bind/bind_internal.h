@@ -126,6 +126,8 @@ struct facade_bind {
 
 	facade_capture_fn on_capture;
 	void *capture_ud;
+	facade_capture_text_fn on_capture_text;
+	void *capture_text_ud;
 
 	/* Multi-surface tracking */
 	bind_surface_t surfaces[BIND_MAX_SURFACES];
