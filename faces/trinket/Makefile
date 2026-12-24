@@ -7,7 +7,7 @@ export PKG_CONFIG_PATH := $(FACADE_HOME)/lib/pkgconfig:$(PKG_CONFIG_PATH)
 include ../../config.mk
 ifneq ($(shell pkg-config --exists facade-face 2>/dev/null && echo yes),yes)
   FACADE_CFLAGS :=
-  FACADE_LIBS   := -L$(FACADE_ROOT)/facade/lib -lfacade-face \
+  FACADE_LIBS   := -L$(FACADE_ROOT)/facade/lib -lfacade-face -lfacade-log \
                    -L$(FACADE_ROOT)/facade/src/com -lipc \
                    -Wl,-rpath,$(FACADE_HOME)/lib \
                    -Wl,-rpath,$(FACADE_ROOT)/facade/lib

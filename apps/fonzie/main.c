@@ -1,7 +1,6 @@
 /* main.c */
 /* fonzie — font selection app */
 
-#define FACADE_LOG_FILE
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -1028,16 +1027,7 @@ int main(int argc, char **argv) {
 		uri = buf;
 	}
 
-	char log_path[1024];
-	const char *mh2 = getenv("FACADE_HOME");
-	if (!mh2 || !*mh2) {
-		const char *h = getenv("HOME");
-		static char mbuf[512];
-		snprintf(mbuf, sizeof(mbuf), "%s/.facade", h ? h : "/tmp");
-		mh2 = mbuf;
-	}
-	snprintf(log_path, sizeof(log_path), "%s/log/fonzie.log", mh2);
-	log_init(log_path);
+	log_init(NULL);
 
 	signal(SIGINT, sighandler);
 	signal(SIGTERM, sighandler);

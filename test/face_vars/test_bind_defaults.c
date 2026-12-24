@@ -2,7 +2,6 @@
 /* Var-default value-space semantics: default seeds cache, live wins,
  * default does not fire on_var. See facade/doc/todo/defaults.md. */
 
-#define FACADE_LOG_FILE
 #include "../../facade/src/bind/bind_internal.h"
 #include "../../facade/src/log.h"
 #include <stdio.h>

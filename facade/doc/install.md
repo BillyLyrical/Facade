@@ -241,13 +241,15 @@ do not read the config file directly. Formats: `.ttf`, `.otf`.
 
 ## Logging
 
-Binaries with `FACADE_LOG_FILE` log to file only (no stderr).
+Apps and faces write `$FACADE_HOME/log/<name>.log` — one file per process.
+CLI tools log to stderr. Level is runtime (default warn); policy:
+[`logging.md`](logging.md).
 
 | Component | Log |
 |-----------|-----|
 | facaded | `~/.facade/log/facaded.log` |
 | groucho | `~/.facade/log/groucho.log` |
-| veneer | **Hardcoded** developer path in source (see [`logging.md`](logging.md) migration) |
+| veneer | `~/.facade/log/veneer.log` |
 
 ```bash
 tools/logs.sh              # all logs

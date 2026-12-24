@@ -158,4 +158,13 @@ typedef void (*font_foreach_fn)(const char *type, const char *font_path,
                                 const char *font_name, void *ud);
 void store_font_foreach(facade_store_t *s, font_foreach_fn fn, void *ud);
 
+/* Log policy (log_policy table — logging.md §Level). v1 writes 'global' only;
+ * `target` column exists so per-app/face rows can land without a migration. */
+int store_log_policy_ensure_global(facade_store_t *s, int level);
+int store_log_policy_get(facade_store_t *s, const char *target,
+                         int *level, char *rollover, int rollover_cap,
+                         int *retention);
+int store_log_policy_set(facade_store_t *s, const char *target,
+                         int level, const char *rollover, int retention);
+
 #endif /* FACADE_STORE_H */

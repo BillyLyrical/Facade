@@ -214,7 +214,7 @@ facade/src/squiz/squiz -f $PWD/faces/pewter/pewter \
     -b apps/countdown/countdown.face -l apps/countdown/countdown
 ```
 
-Logs: `~/dev/tmp/pewter-<session>.log`.
+Logs: `$FACADE_HOME/log/pewter.log`.
 
 ## Capture (text + PNG)
 

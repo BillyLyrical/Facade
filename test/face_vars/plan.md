@@ -50,10 +50,10 @@ restarts), and zero blank `on_var` texts on either face.
   disturbing live faces (`observe` is read-only).
 - **Face `on_var` debug lines:** both `veneer` and `flintlock` emit
   `on_var: surface=%u node=%u label text='%s'` for text/label widget
-  updates. The gate records byte offsets into `~/dev/tmp/{veneer,flintlock}-<sid>.log`
-  before each transition and archives each slice under `test/face_vars/log/`.
-  When the logging migration moves face logs to `stderr`, only the reader
-  helper in `test_face_vars.py` changes.
+  updates. The gate records byte offsets into `$FACADE_HOME/log/{veneer,flintlock}.log`
+  (under the test's own home) before each transition and archives each
+  slice under `test/face_vars/log/`. The reader helper in `test_face_vars.py`
+  is the only place the path appears.
 
 ## Run
 

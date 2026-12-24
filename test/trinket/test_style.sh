@@ -89,13 +89,13 @@ PNG="$WORK/style.png"
 	> "$LOGD/acme.json" 2>"$LOGD/acme.err"
 ACME_PID=
 
-# Face log is session-scoped; find whichever trinket wrote.
-TLOG=$(ls -1t /home/clam/dev/tmp/trinket-*.log 2>/dev/null | head -1 || true)
-if [ -n "$TLOG" ] && [ -f "$TLOG" ]; then
+# Face log: $FACADE_HOME/log/trinket.log (FACADE_HOME=$WORK).
+TLOG="$WORK/log/trinket.log"
+if [ -f "$TLOG" ]; then
 	cp "$TLOG" "$LOGD/trinket.log"
-	ok "trinket log present ($(basename "$TLOG"))"
+	ok "trinket log present"
 else
-	bad "no trinket log in /home/clam/dev/tmp"
+	bad "no trinket log in $WORK/log"
 fi
 
 LOGF="$LOGD/trinket.log"

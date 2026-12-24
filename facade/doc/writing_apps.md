@@ -647,58 +647,46 @@ See [`concurrency.md`](concurrency.md) (C1–C3). Short form for apps:
 
 ## Debug Logs
 
-Facade uses compile-time logging. Control verbosity with `-D` flags
-in your Makefile:
+Logging is **runtime**, not compile-time. See [`logging.md`](logging.md)
+for policy and [`debug_logs.md`](debug_logs.md) for the how-to.
 
-```makefile
-CFLAGS += -DFACADE_LOG_LEVEL=5    # 0=off 1=error 2=warn 3=info 4=debug 5=trace
-CFLAGS += -DFACADE_LOG_FILE       # log to file only (no stderr)
-CFLAGS += -DFACADE_LOG_IPC=1      # enable IPC send/recv messages
-CFLAGS += -DFACADE_LOG_OPS=1      # enable opcode emit/parse messages
-CFLAGS += -DFACADE_LOG_TIME=1     # prepend microsecond timestamps
+```c
+log_init(NULL);   /* opens $FACADE_HOME/log/<app>.log */
+log_info("app started");
 ```
+
+`log_init(NULL)` derives the path. Never build a log path yourself and
+never log to stderr — that is reserved for CLI tools.
 
 ### Log Levels
 
 | Level | Macro | Tag | What it logs |
 |-------|-------|-----|--------------|
 | 1 | `log_error(...)` | ERR | Fatal errors |
-| 2 | `log_warn(...)` | WRN | Unexpected conditions |
+| 2 | `log_warn(...)` | WRN | Unexpected conditions (default) |
 | 3 | `log_info(...)` | INF | Lifecycle events |
 | 4 | `log_debug(...)` | DBG | Diagnostic detail |
 | 5 | `log_trace(...)` | TRC | Entry/exit, data dumps |
 
-### Special Channels
+Channels `log_ipc` / `log_ops` / `log_db` tag lines `IPC`/`OPS`/`DB`
+and only emit at level ≥ 4.
 
-| Flag | Tag | What it logs |
-|------|-----|--------------|
-| `FACADE_LOG_IPC` | IPC | Every message send/recv/drain |
-| `FACADE_LOG_OPS` | OPS | Opcode emit/parse during tree building |
-| `FACADE_LOG_DB` | DB | Database queries |
+### Level control
+
+The level lives in `broker.db` and is pushed to you on HELLO. The
+built-in default is **2 (warn)** — a demo app is quiet with zero
+configuration. To debug, raise the `global` row in `log_policy` (see
+[`debug_logs.md`](debug_logs.md)) and reconnect.
 
 ### Where Logs Go
 
-With `FACADE_LOG_FILE` defined: `~/.facade/log/{app-name}.log`
-Without: stderr (useful for test binaries, development).
+`$FACADE_HOME/log/<app>.log` — one file per process name.
 
 ```bash
 tools/logs.sh              # show all logs
 tools/logs.sh facaded      # tail -f facaded
 tools/logs.sh --clear      # wipe all
 ```
-
-### Enabling Debug in Production
-
-To debug a running app without recompiling everything, rebuild just
-your binary with higher log level:
-
-```bash
-# Temporary: rebuild with trace logging
-make CFLAGS="-DFACADE_LOG_LEVEL=5 -DFACADE_LOG_IPC=1"
-```
-
-For facaded itself, logs are already at debug level (see
-`facade/src/broker/Makefile`). Check `~/.facade/log/facaded.log`.
 
 ## Minimal Example
 
@@ -783,16 +771,12 @@ if (!uri) {
 
 ### File Logging
 
-Admin apps log to file, not stderr:
+Apps log to file, not stderr (logging.md):
 
 ```c
-#define FACADE_LOG_FILE
 #include <facade/log.h>
 
-char log_path[256];
-const char *mh = getenv("FACADE_HOME");
-snprintf(log_path, sizeof(log_path), "%s/log/myapp.log", mh);
-log_init(log_path);
+log_init(NULL);   /* $FACADE_HOME/log/<argv0-basename>.log */
 
 // ... app runs ...
 

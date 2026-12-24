@@ -11,7 +11,10 @@
 Thumbs.db
 tmp/
 _tmp/
+# Log output dirs (test/<name>/log/, etc). Not facade/src/log/ — that is
+# the shared log leaf source.
 log/
+!facade/src/log/
 protocol/
 lookups.c
 opcodes.h

@@ -1,5 +1,5 @@
 CC      ?= gcc
-CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2 -DFACADE_LOG_FILE -DFACADE_LOG_TESTING
+CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2 -DFACADE_LOG_TESTING
 I18N_DIR ?= ../../facade/src/broker/i18n
 STORE_DIR ?= ../../facade/src/broker/store
 PARSE_DIR ?= ../../facade/src/broker/parse

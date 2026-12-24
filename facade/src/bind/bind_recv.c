@@ -214,6 +214,18 @@ int bind_recv_one(facade_bind_t *b, ipc_client_t *src) {
 			             payload, (uint16_t)payload_len, BIND_SM_EV_FACE_CRASHED);
 			break;
 
+		case CMD_LOG_LEVEL:
+			/* Live relevel push (logging.md §Level). */
+			if (payload_len >= 1) {
+				int lv = payload[0];
+				if (lv > 5) lv = 5;
+				facade_log_set_level(lv);
+				if (payload_len >= 4)
+					facade_log_set_rollover(payload[1] ? 1 : 0,
+					                        (int)payload[2] | ((int)payload[3] << 8));
+			}
+			break;
+
 		case CMD_ERROR:
 			if (payload_len >= 2) {
 				uint16_t msg_len = bind_unpack_u16(payload);

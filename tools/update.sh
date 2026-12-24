@@ -22,6 +22,7 @@ if [ "${FACADE_NO_RESTART:-0}" != "1" ]; then
 	timeout 2 kill -TERM $(pgrep -u "$(id -u)" -x rapture) 2>/dev/null || true
 	timeout 2 kill -TERM $(pgrep -u "$(id -u)" -x cockpit) 2>/dev/null || true
 	timeout 2 kill -TERM $(pgrep -u "$(id -u)" -x dandy) 2>/dev/null || true
+	timeout 2 kill -TERM $(pgrep -u "$(id -u)" -x trinket) 2>/dev/null || true
 	timeout 2 kill -TERM $(pgrep -u "$(id -u)" -x squiz) 2>/dev/null || true
 	sleep 1
 	echo "stopped"
@@ -34,6 +35,10 @@ cd "$REPO"
 make -C tools clean 2>/dev/null >/dev/null
 make -C tools >/dev/null 2>&1 || { echo "BUILD FAILED: tools" >&2; exit 1; }
 echo "  tools/facade-identity"
+
+make -C facade/src/log clean 2>/dev/null >/dev/null
+make -C facade/src/log >/dev/null 2>&1 || { echo "BUILD FAILED: facade/src/log" >&2; exit 1; }
+echo "  log"
 
 make -C facade/src/com clean 2>/dev/null >/dev/null
 make -C facade/src/com >/dev/null 2>&1 || { echo "BUILD FAILED: facade/src/com" >&2; exit 1; }
@@ -62,11 +67,13 @@ echo "  polyglot"
 # --- install libs (versioned SONAMEs only; unversioned .so symlinks stay in facade/lib/) ---
 echo "installing libs..."
 mkdir -p "$FACADE_HOME/lib"
+cp facade/lib/libfacade-log.so.* "$FACADE_HOME/lib/"
 cp facade/lib/libfacade-bind.so.* "$FACADE_HOME/lib/"
 cp facade/lib/libfacade-face.so.* "$FACADE_HOME/lib/"
 cp facade/lib/libfacade-broker.so.* "$FACADE_HOME/lib/"
 cp facade/lib/libnng.so* "$FACADE_HOME/lib/"
-rm -f "$FACADE_HOME/lib/libfacade-bind.so" \
+rm -f "$FACADE_HOME/lib/libfacade-log.so" \
+      "$FACADE_HOME/lib/libfacade-bind.so" \
       "$FACADE_HOME/lib/libfacade-face.so" \
       "$FACADE_HOME/lib/libfacade-broker.so"
 echo "  libs -> $FACADE_HOME/lib/"
@@ -105,6 +112,14 @@ if [ -d faces/dandy ]; then
     echo "  dandy"
 else
     echo "  dandy (skipped — not at faces/dandy)"
+fi
+
+if [ -d faces/trinket ]; then
+    make -C faces/trinket clean 2>/dev/null >/dev/null
+    make -C faces/trinket >/dev/null 2>&1 || { echo "BUILD FAILED: faces/trinket" >&2; exit 1; }
+    echo "  trinket"
+else
+    echo "  trinket (skipped — not at faces/trinket)"
 fi
 
 if pkg-config --exists jansson 2>/dev/null; then
@@ -163,6 +178,9 @@ cp faces/veneer/veneer         "$BIN_DIR/"
 if [ -f faces/flintlock/flintlock ]; then
 	cp faces/flintlock/flintlock "$BIN_DIR/"
 fi
+if [ -f faces/trinket/trinket ]; then
+	cp faces/trinket/trinket "$BIN_DIR/"
+fi
 [ -f "$FACES_EXT/rapture/rapture" ] && cp "$FACES_EXT/rapture/rapture" "$BIN_DIR/" || true
 [ -f "$FACES_EXT/cockpit/cockpit" ] && cp "$FACES_EXT/cockpit/cockpit" "$BIN_DIR/" || true
 if [ -f faces/facade-ctl/facade-ctl ]; then
@@ -220,12 +238,6 @@ fi
 # --- clean logs ---
 echo "cleaning logs..."
 rm -f "$FACADE_HOME"/log/*.log
-rm -f "$REPO"/test/tmp/veneer-*.log 2>/dev/null || true
-rm -f ~/dev/tmp/veneer-*.log 2>/dev/null || true
-rm -f ~/dev/tmp/rapture-*.log 2>/dev/null || true
-rm -f ~/dev/tmp/cockpit-*.log 2>/dev/null || true
-rm -f ~/dev/tmp/dandy-*.log 2>/dev/null || true
-rm -f ~/dev/tmp/groucho.log 2>/dev/null || true
 echo "  logs cleaned"
 
 # --- restart ---

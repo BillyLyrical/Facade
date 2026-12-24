@@ -208,14 +208,9 @@ int main(int argc, char **argv) {
 
 	const char *home = facade_home();
 
-	char log_dir[512];
-	snprintf(log_dir, sizeof(log_dir), "%s/log", home);
-	mkdir_p(log_dir, 0755);
-
-	char log_path[512];
-	snprintf(log_path, sizeof(log_path), "%s/log/facaded.log", home);
-	log_init(log_path);
-	facade_broker_log_open(log_path); /* mechanism .so has its own log.c */
+	/* Path policy lives only in log_init(NULL): $FACADE_HOME/log/facaded.log.
+	 * The log leaf is shared with the mechanism .so — no bridge copy. */
+	log_init(NULL);
 
 	char sock_dir[512];
 	snprintf(sock_dir, sizeof(sock_dir), "%s/sock", home);
@@ -319,6 +314,19 @@ int main(int argc, char **argv) {
 		config_free(cfg);
 		facade_broker_free((facade_broker_t *)m);
 		return 1;
+	}
+
+	/* Log policy (logging.md §Level): materialize the global row, apply
+	 * it to ourselves. v1 writes only 'global'; target column is ready
+	 * for per-app/face rows. DB is truth — push is the live channel. */
+	store_log_policy_ensure_global(m->store, 2);
+	{
+		int lv = 2, keep = 0;
+		char roll[16] = "off";
+		if (store_log_policy_get(m->store, "global", &lv, roll, sizeof(roll), &keep) == 1) {
+			facade_log_set_level(lv);
+			facade_log_set_rollover(roll[0] == 'd' ? 1 : 0, keep);
+		}
 	}
 
 	if (facade_broker_start((facade_broker_t *)m) != 0) {

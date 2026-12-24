@@ -8,7 +8,7 @@ FACADED="$ROOT_DIR/bin/facaded"
 GROUPCHO="$ROOT_DIR/apps/groucho/groucho"
 FACE="$ROOT_DIR/faces/veneer/veneer"
 
-TMP_DIR="$HOME/dev/tmp/groucho-test"
+TMP_DIR="$SCRIPT_DIR/tmp"
 mkdir -p "$TMP_DIR"/{sock,db,log,blueprints}
 
 BIND_URI="unix://$TMP_DIR/sock/facaded.sock"

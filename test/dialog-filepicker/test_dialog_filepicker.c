@@ -1,7 +1,6 @@
 /* test_dialog_filepicker.c */
 /* Test Dialog and FilePicker parse + validation */
 
-#define FACADE_LOG_FILE
 #include "../../facade/src/log.h"
 
 #include "../../facade/src/broker/parse/parser.h"
@@ -29,9 +28,7 @@ int main(int argc, char **argv) {
 	const char *bp_path = argc > 1 ? argv[1] :
 		"tests/dialog-filepicker/test_dialog_filepicker.blueprint";
 
-	char log_path[256];
-	snprintf(log_path, sizeof(log_path), "%s/dev/tmp/test_dialog_fp.log", getenv("HOME"));
-	log_init(log_path);
+	log_init(NULL);
 
 	const char *text = read_file(bp_path);
 	if (!text) {

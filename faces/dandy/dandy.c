@@ -1424,10 +1424,7 @@ int main(int argc, char **argv)
 		return 2;
 	}
 
-	char log_path[256];
-	snprintf(log_path, sizeof(log_path), "%s/dev/tmp/dandy-%u.log",
-	         getenv("HOME") ? getenv("HOME") : "/tmp", session_id);
-	log_init(log_path);
+	log_init(NULL);
 	log_set_session(session_id);
 	log_info("dandy starting: uri=%s session=%u theme=%s",
 	         socket_uri, session_id, g_theme_name ? g_theme_name : "(none)");

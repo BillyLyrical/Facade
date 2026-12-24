@@ -1,8 +1,8 @@
 CC      ?= gcc
-CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2 -DFACADE_LOG_FILE -DFACADE_LOG_TESTING
+CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2 -DFACADE_LOG_TESTING
 
 CFLAGS  += -I../../facade/src -I$(NNG_DIR)/include
-LDFLAGS += -L../../facade/src/com -lipc -L$(NNG_DIR)/build -lnng -lpthread
+LDFLAGS += -L../../facade/src/com -lipc -lfacade-log -L$(NNG_DIR)/build -lnng -lpthread
 
 include ../../config.mk
 .PHONY: all clean test

@@ -13,7 +13,6 @@
  */
 
 #define _GNU_SOURCE
-#define FACADE_LOG_FILE
 #include "../../facade/src/face/face.h"
 #include "../../facade/src/log.h"
 #include <stdio.h>

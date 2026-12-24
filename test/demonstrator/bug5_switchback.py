@@ -30,7 +30,7 @@ REPO = ROOT
 FACADED = REPO / "facade/src/broker/facaded"
 SWITCH = REPO / "test/face_swap/switch_face"
 GUIDE = REPO / "apps/demonstrator/demonstrator.py"
-VEN_LOG = Path("/home/clam/dev/tmp/veneer-1.log")
+VEN_LOG = WORK / "log" / "veneer.log"
 
 TEXTAREA_RE = re.compile(
     r"on_var:\s+surface=\d+\s+node=\d+\s+textarea text='(?P<text>.*)'",

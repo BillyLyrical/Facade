@@ -7,7 +7,7 @@ PICOQUIC_BUILD   ?= $(PICOQUIC_DIR)/build
 PICOTLS_SRC      ?= $(PICOQUIC_BUILD)/_deps/picotls-src
 PICOTLS_BUILD    ?= $(PICOQUIC_BUILD)/_deps/picotls-build
 
-CFLAGS  += -I$(NNG_DIR)/include -DFACADE_LOG_IPC=1 -DFACADE_LOG_FILE -D_POSIX_C_SOURCE=199309L
+CFLAGS  += -I$(NNG_DIR)/include -D_POSIX_C_SOURCE=199309L
 LDFLAGS += -L$(NNG_DIR)/build -lnng -lpthread
 
 # QUIC support — auto-detect if picoquic is built
@@ -31,8 +31,10 @@ endif
 
 .PHONY: all clean nng
 
-# Core objects (always built)
-CORE_OBJS := ipc.o ipc_server.o ipc_client.o log.o message.o sm.o socket.o
+# Core objects (always built).
+# log.o lives in libfacade-log.so — one shared leaf, never in libipc.a
+# (see ../log/plan.md). Consumers link -lfacade-log.
+CORE_OBJS := ipc.o ipc_server.o ipc_client.o message.o sm.o socket.o
 
 # Transport abstraction (always built)
 TRANSPORT_OBJS := transport.o nng_transport.o
@@ -56,9 +58,6 @@ ipc_server.o: ipc_server.c ipc_server.h ipc.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 ipc_client.o: ipc_client.c ipc_client.h ipc.h
-	$(CC) $(CFLAGS) -c $< -o $@
-
-log.o: log.c ../log.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 message.o: message.c message.h wire.h

@@ -23,10 +23,6 @@ find . -name "*.o" -delete 2>/dev/null || true
 echo "  done"
 
 echo "cleaning test logs..."
-rm -f test/tmp/veneer-*.log 2>/dev/null || true
-rm -f ~/dev/tmp/veneer-*.log 2>/dev/null || true
-rm -f ~/dev/tmp/groucho.log 2>/dev/null || true
-
 FACADE_HOME="${FACADE_HOME:-$HOME/.facade}"
 rm -f "$FACADE_HOME"/log/*.log 2>/dev/null || true
 echo "  done"

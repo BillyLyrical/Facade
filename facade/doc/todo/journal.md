@@ -7,7 +7,7 @@
 
 ## Why this exists
 
-Facade already separates **apps** (bind), **faces** (render), and **facaded** (broker). When something goes wrong — blank label after `FACE_SWAP`, a click that “did nothing,” an agent-driven acme session that drifted — we currently reconstruct the story from **three separate log files** (`~/.facade/log/*.log`, face logs under `/home/clam/dev/tmp/`, and whatever the agent printed). That is archaeology, not playback.
+Facade already separates **apps** (bind), **faces** (render), and **facaded** (broker). When something goes wrong — blank label after `FACE_SWAP`, a click that “did nothing,” an agent-driven acme session that drifted — we currently reconstruct the story from **separate per-process log files** (`$FACADE_HOME/log/*.log`, one per process) and whatever the agent printed. That is archaeology, not playback.
 
 A **journal** is a deliberate, greppable, replayable record of a UI session: what the system was asked to show, what the human/agent did, and what state moved. It is not a replacement for structured daemon logs; it is a **first-class artifact** for:
 

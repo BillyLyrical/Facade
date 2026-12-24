@@ -9,7 +9,7 @@ VENEER="$ROOT_DIR/faces/veneer/veneer"
 COUNTDOWN="$ROOT_DIR/apps/countdown/countdown"
 BLUEPRINT="$ROOT_DIR/apps/countdown/countdown.blueprint"
 
-TMP_DIR="$HOME/dev/tmp/countdown-test"
+TMP_DIR="$SCRIPT_DIR/tmp"
 rm -rf "$TMP_DIR"
 mkdir -p "$TMP_DIR/sock" "$TMP_DIR/db" "$TMP_DIR/log" "$TMP_DIR/blueprints"
 

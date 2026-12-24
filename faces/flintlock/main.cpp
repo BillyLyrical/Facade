@@ -544,10 +544,7 @@ int main(int argc, char **argv) {
 	 * fight the flat light-blue-steel paint in widget.cpp. */
 	Fl::scheme("base");
 
-	char log_path[256];
-	snprintf(log_path, sizeof(log_path), "%s/dev/tmp/flintlock-%u.log",
-	         getenv("HOME") ? getenv("HOME") : "/tmp", session_id);
-	log_init(log_path);
+	log_init(NULL);
 	log_set_session(session_id);
 	log_info("flintlock starting: uri=%s session=%u", uri, session_id);
 

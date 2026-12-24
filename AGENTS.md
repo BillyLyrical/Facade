@@ -32,7 +32,6 @@ and test/NAME/log/ for a tests' log files
 use test/.facade/ as a test facade home dir
 
 use ~/.facade/ as your facade home dir
-clear ~/.facade/log/ before every test
 use systemctl to manage facaded
 put binaries in ~/bin/
 

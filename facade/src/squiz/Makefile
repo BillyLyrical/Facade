@@ -1,8 +1,8 @@
 CC      ?= gcc
 CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2
 
-CFLAGS  += -I.. -I$(NNG_DIR)/include -DFACADE_LOG_FILE -D_DEFAULT_SOURCE
-LDFLAGS += -L../../lib -lfacade-broker -lfacade-bind \
+CFLAGS  += -I.. -I$(NNG_DIR)/include -D_DEFAULT_SOURCE
+LDFLAGS += -L../../lib -lfacade-broker -lfacade-bind -lfacade-log \
            -L../com -lipc -L$(NNG_DIR)/build -lnng -lpthread
 FACADE_HOME ?= $(HOME)/.facade
 # rpath: installed home first, in-tree second (libnng.so ships in both).

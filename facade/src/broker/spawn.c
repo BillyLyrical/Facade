@@ -123,6 +123,16 @@ int facade_spawn_face(facaded_t *m, facade_session_t *session,
 
 	log_info("SPAWN: launching FACE '%s' for session %u surface %u", argv[0], session->id, surf->id);
 
+	/* Push log policy at spawn (logging.md §Level). The face's log leaf
+	 * reads FACADE_LOG_LEVEL on open. Single-threaded pump — setenv is safe.
+	 * Level comes from the leaf (main/admin cache the DB row there);
+	 * mechanism must not reach into the store. */
+	{
+		char buf[8];
+		snprintf(buf, sizeof(buf), "%d", facade_log_get_level());
+		setenv("FACADE_LOG_LEVEL", buf, 1);
+	}
+
 	/* Host spawns — it owns env (LD_LIBRARY_PATH etc.) and how to run. */
 	pid_t pid = -1;
 	if (m->ops.spawn_face)

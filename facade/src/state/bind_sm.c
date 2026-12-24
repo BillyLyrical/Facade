@@ -114,7 +114,9 @@ static void auto_connect_face(facade_bind_t *b, uint16_t surface_id,
 
 /* --- Entry actions --- */
 
-/* OK_HELLO: stash session id from the payload. */
+/* OK_HELLO: stash session id from the payload, apply the pushed log
+ * policy (logging.md §Level — facaded owns it, push is the live channel).
+ * Payload: [u32 session][u8 level][u8 rollover][u16 retention]. */
 static int bind_sm_on_ok_hello(void *ctx, uint8_t event) {
 	(void)event;
 	facade_bind_t *b = ctx;
@@ -122,6 +124,16 @@ static int bind_sm_on_ok_hello(void *ctx, uint8_t event) {
 	if (m->payload_len >= 4) {
 		b->session_id = bind_unpack_u32(m->payload);
 		facade_log_set_session(b->session_id);
+		if (m->payload_len >= 5) {
+			int lv = m->payload[4];
+			if (lv > 5) lv = 5;
+			facade_log_set_level(lv);
+		}
+		if (m->payload_len >= 8) {
+			int roll = m->payload[5] ? 1 : 0;
+			int keep = bind_unpack_u16(m->payload + 6);
+			facade_log_set_rollover(roll, keep);
+		}
 		log_debug("bind: OK_HELLO, session=%u", b->session_id);
 	}
 	return 0;

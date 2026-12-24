@@ -1,5 +1,5 @@
 CC      ?= gcc
-CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2 -D_DEFAULT_SOURCE -DFACADE_LOG_FILE -DFACADE_LOG_TESTING
+CFLAGS  ?= -std=c99 -Wall -Wextra -pedantic -O2 -D_DEFAULT_SOURCE -DFACADE_LOG_TESTING
 COM_DIR  = ../../facade/src/com
 
 # PICOQUIC_DIR comes from config.mk (../picoquic preferred).
@@ -18,7 +18,7 @@ PICOTLS_LIBS = -Wl,--start-group -lpicotls-minicrypto -lpicotls-openssl -lpicotl
 endif
 
 # libipc.a pulls in nng + picoquic + picotls + openssl
-LDFLAGS = -L$(COM_DIR) -lipc \
+LDFLAGS = -L$(COM_DIR) -lipc -L../../facade/lib -lfacade-log -Wl,-rpath,$(FACADE_ROOT)/facade/lib \
           -L$(NNG_LIB) -lnng \
           -L$(PICOQUIC_BUILD) -L$(PICOTLS_BUILD) \
           -Wl,--start-group -lpicoquic-log -lpicoquic-core -Wl,--end-group \
@@ -33,7 +33,7 @@ test_quic: test_quic.c $(COM_DIR)/libipc.a
 	$(CC) $(CFLAGS) -o $@ $< $(LDFLAGS)
 
 admin_probe: admin_probe.c $(COM_DIR)/libipc.a
-	$(CC) $(CFLAGS) -I$(COM_DIR) -o $@ $< -L$(COM_DIR) -lipc \
+	$(CC) $(CFLAGS) -I$(COM_DIR) -o $@ $< -L$(COM_DIR) -lipc -L../../facade/lib -lfacade-log -Wl,-rpath,$(FACADE_ROOT)/facade/lib \
 	      -L$(NNG_LIB) -lnng -lpthread
 
 run: test_quic

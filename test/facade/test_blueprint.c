@@ -1,7 +1,6 @@
 /* test_blueprint.c */
 /* Test parser → emitter → face_tree round-trip without GUI */
 
-#define FACADE_LOG_FILE
 #include "../../facade/src/log.h"
 
 #include "../../facade/src/broker/parse/parser.h"

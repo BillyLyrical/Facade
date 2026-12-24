@@ -1518,9 +1518,7 @@ int main(int argc, char **argv) {
 	if (!uri) uri = default_face_uri();
 	snprintf(g_face_uri, sizeof(g_face_uri), "%s", uri);
 
-	char log_path[640];
-	snprintf(log_path, sizeof(log_path), "%s/log/facade-ctl.log", facade_home());
-	log_init(log_path);
+	/* CLI tool: no log_init — stderr only (logging.md). */
 
 	signal(SIGINT, sighandler);
 	signal(SIGTERM, sighandler);

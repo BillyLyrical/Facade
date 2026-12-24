@@ -163,7 +163,7 @@ shared veneer face process). Keep `--name` distinct for log grepping.
 
 - Acme: `~/.facade/log/facade-acme.log`
 - Broker: `~/.facade/log/facaded.log` (`HELLO`, `REGISTER`, `OK_SURFACE`, parse errors)
-- Face: `~/dev/tmp/veneer-*.log` (or `$HOME/dev/tmp`)
+- Face: `$FACADE_HOME/log/veneer.log` (same rule as apps)
 
 Clear logs before a clean test if you’re grepping for new sessions only.
 

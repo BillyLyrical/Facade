@@ -23,6 +23,8 @@ Both carry the same wire protocol: `[cmd:u8][session:u16][surface:u8][payload...
 | `quic_transport.h/c` | picoquic wrapper |
 | `wire.h` | All opcodes — single source of truth |
 
+Logging is **not** here — it is `libfacade-log.so` in [`../log/`](../log/plan.md).
+
 ## Design Principles
 
 - **No blocking in consumer thread.** Self-pipe event dispatch.

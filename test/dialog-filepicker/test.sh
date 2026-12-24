@@ -4,10 +4,11 @@ set -e
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT_DIR="$SCRIPT_DIR/../.."
+cd "$SCRIPT_DIR"
 FACADED="$ROOT_DIR/bin/facaded"
 FACE="$ROOT_DIR/faces/veneer/veneer"
 
-TMP_DIR="$HOME/dev/tmp/dialog-fp-test"
+TMP_DIR="$SCRIPT_DIR/tmp"
 rm -rf "$TMP_DIR"
 mkdir -p "$TMP_DIR"/{sock,db,log,blueprints}
 
@@ -82,14 +83,14 @@ if [ -f "$FACADED_LOG" ]; then
     cat "$FACADED_LOG"
 fi
 
-RENDER_LOG="$HOME/dev/tmp/test_dialog_render.log"
+RENDER_LOG="$SCRIPT_DIR/log/facade.log"
 if [ -f "$RENDER_LOG" ]; then
     echo "--- test_dialog_render.log ---"
     cat "$RENDER_LOG"
 fi
 
-VENEER_LOG=$(ls "$HOME/dev/tmp/veneer-"*.log 2>/dev/null | head -1)
-if [ -n "$VENEER_LOG" ]; then
+VENEER_LOG="$TMP_DIR/log/veneer.log"
+if [ -f "$VENEER_LOG" ]; then
     echo "--- veneer log: $VENEER_LOG ---"
     cat "$VENEER_LOG"
 fi

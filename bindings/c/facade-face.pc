@@ -7,7 +7,8 @@ Name: facade-face
 Description: Face-facing IPC library for the Facade framework
 Version: @SDK_YEAR@
 Cflags: -I${includedir}
-# -lipc: public log.h symbols live in libipc.a (not re-exported by the .so).
-# Link exact SONAME so $FACADE_HOME/lib needs no unversioned dev symlinks.
-Libs: -L${libdir} -Wl,-rpath,${libdir} -l:libfacade-face.so.@SDK_YEAR@ -lipc -lnng -lpthread
-Libs.private: -lipc -lnng -lpthread
+# -lfacade-log: the shared log leaf. Every exe and every .so links it so
+# there is one facade_log_fp per process (see facade/src/log/plan.md).
+# Link exact SONAMEs so $FACADE_HOME/lib needs no unversioned dev symlinks.
+Libs: -L${libdir} -Wl,-rpath,${libdir} -l:libfacade-face.so.@SDK_YEAR@ -l:libfacade-log.so.@SDK_YEAR@ -lnng -lpthread
+Libs.private: -lnng -lpthread

@@ -2,7 +2,6 @@
 /* Send Dialog/FilePicker blueprint to facaded, verify veneer builds both windows */
 
 #define _GNU_SOURCE
-#define FACADE_LOG_FILE
 #include "../../facade/src/log.h"
 #include "../../facade/src/com/ipc_client.h"
 #include "../../facade/src/com/wire.h"
@@ -125,10 +124,7 @@ int main(int argc, char **argv) {
 		bp = default_bp;
 	}
 
-	char log_path[256];
-	const char *home = getenv("HOME");
-	snprintf(log_path, sizeof(log_path), "%s/dev/tmp/test_dialog_render.log", home);
-	log_init(log_path);
+	log_init(NULL);
 
 	log_info("connecting to %s", bind_uri);
 	ipc_client_t *app = ipc_client_connect(bind_uri);

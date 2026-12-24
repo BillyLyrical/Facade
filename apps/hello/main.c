@@ -2,7 +2,6 @@
 /* hello — minimal Facade app: show a label, greet on button click */
 
 #define _DEFAULT_SOURCE
-#define FACADE_LOG_FILE
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -111,9 +110,7 @@ int main(int argc, char **argv) {
 		uri = buf;
 	}
 
-	char log_path[256];
-	snprintf(log_path, sizeof(log_path), "%s/log/hello.log", mh);
-	log_init(log_path);
+	log_init(NULL);
 
 	signal(SIGINT, sighandler);
 	signal(SIGTERM, sighandler);

@@ -50,7 +50,7 @@ Optional deps not in core build: `libjansson-dev` (facade-acme) — see INSTALL 
 ### clean.sh — artifacts and logs
 
 Removes `.o`, built binaries in-tree, and log files
-(`$FACADE_HOME/log/*.log`, `test/tmp/veneer-*.log`, `~/dev/tmp/veneer-*.log`).
+(`$FACADE_HOME/log/*.log`).
 
 ```bash
 tools/clean.sh
@@ -60,14 +60,12 @@ tools/clean.sh
 
 ```bash
 tools/logs.sh              # last 20 lines of all logs
-tools/logs.sh facaded      # tail -f facaded
-tools/logs.sh groucho
+tools/logs.sh facaded      # tail -f $FACADE_HOME/log/facaded.log
 tools/logs.sh veneer
 tools/logs.sh --clear      # delete all log files
 ```
 
-Locations: `$FACADE_HOME/log/{facaded,groucho}.log`,
-`~/dev/tmp/veneer-*.log`. Also
+Locations: `$FACADE_HOME/log/<name>.log` — one file per process. Also
 [`facade/doc/install.md`](../facade/doc/install.md) → Logging.
 
 ### i18n.sh — translations via polyglot

@@ -34,6 +34,7 @@ void schema_faces(sqlite3 *db);
 void schema_i18n(sqlite3 *db);
 void schema_cache(sqlite3 *db);
 void schema_font(sqlite3 *db);
+void schema_log_policy(sqlite3 *db);
 
 facade_store_t *store_open(const char *db_path) {
 	facade_store_t *s = calloc(1, sizeof(*s));
@@ -55,6 +56,7 @@ facade_store_t *store_open(const char *db_path) {
 	schema_i18n(s->db);
 	schema_cache(s->db);
 	schema_font(s->db);
+	schema_log_policy(s->db);
 
 	log_info("store: opened %s", db_path);
 	return s;

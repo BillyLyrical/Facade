@@ -33,16 +33,20 @@ fonzie ──BIND──▶ facaded ──admin/──▶ store (DB: font_types)
 
 ```
 apps/fonzie/
-  plan.md
+  plan.md             # this
+  README.md           # human build/run
   main.c              # Entry: connect, register, poll, handle signals
-  fonzie.blueprint    # UI layout
-  Makefile
+  fonzie.face         # main UI layout
+  fonzie-info.face    # second surface (font detail)
+  en.i18n             # strings
+  Makefile            # build + install → ~/bin/fonzie
 ```
 
 ## XDG
 
 - Config: `~/.config/fonzie/font_dirs` — user font directories (one per line)
-- Cache: `~/.cache/fonzie/font_previews/` — preview PNGs (future)
+- Cache: `~/.cache/fonzie/fonts.cache` (font list, 24h TTL)
+- Cache: `~/.cache/fonzie/font_previews/` — preview PNGs (sanitized filenames)
 
 ## Status
 
@@ -60,3 +64,7 @@ v0.2:
 - [x] XDG cache (`~/.cache/fonzie/fonts.cache`, 24h TTL)
 - [x] 128 fonts/type cap (prevents X11 flood over ssh -X)
 - [x] Preview image cache (`~/.cache/fonzie/font_previews/`, sanitized filenames)
+
+Open (not blocking):
+- [ ] per-face / per-app font overrides (store schema ready; fonzie writes globals only)
+- [ ] wire `test/fonzie/` into `tools/test.sh`

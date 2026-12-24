@@ -12,8 +12,9 @@ all: polyglot
 polyglot: main.o $(SRC_DIR)/i18n/import.o $(SRC_DIR)/store/store.o \
           $(SRC_DIR)/store/blueprint.o $(SRC_DIR)/store/face.o \
           $(SRC_DIR)/store/i18n.o $(SRC_DIR)/store/cache.o $(SRC_DIR)/store/font.o \
-          ../com/log.o
-	$(CC) $(CFLAGS) -o $@ $^ -lsqlite3
+          $(SRC_DIR)/store/log_policy.o \
+          | ../../lib/libfacade-log.so.$(FACADE_SDK_YEAR)
+	$(CC) $(CFLAGS) -o $@ $^ -L../../lib -lfacade-log -lsqlite3 -Wl,-rpath,'$$ORIGIN/../../lib'
 
 main.o: main.c $(SRC_DIR)/store/store.h $(SRC_DIR)/i18n/import.h
 	$(CC) $(CFLAGS) -c $< -o $@
@@ -39,8 +40,8 @@ $(SRC_DIR)/store/cache.o: $(SRC_DIR)/store/cache.c $(SRC_DIR)/store/store.h
 $(SRC_DIR)/store/font.o: $(SRC_DIR)/store/font.c $(SRC_DIR)/store/store.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
-../com/log.o: ../com/log.c ../log.h
-	$(CC) $(CFLAGS) -c $< -o $@
+../../lib/libfacade-log.so.$(FACADE_SDK_YEAR):
+	$(MAKE) -C ../log
 
 clean:
 	rm -f polyglot main.o

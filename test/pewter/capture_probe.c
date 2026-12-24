@@ -5,7 +5,6 @@
  * requests and writes the replies under test/pewter/tmp/.
  */
 #define _DEFAULT_SOURCE
-#define FACADE_LOG_FILE
 #include <facade/bind.h>
 #include <facade/log.h>
 

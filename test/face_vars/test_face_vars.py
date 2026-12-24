@@ -29,11 +29,10 @@ COUNTDOWN = ROOT / "apps/countdown/countdown"
 VEN = ROOT / "faces/veneer/veneer"
 FLINT = ROOT / "faces/flintlock/flintlock"
 
-# Pre-logging-migration face log locations (append mode).
-HOME = Path(os.environ.get("HOME", "/home/clam"))
+# Face logs land in $FACADE_HOME/log/<face>.log (logging.md); FACADE_HOME=WORK.
 FACE_LOG_PATH = {
-    "veneer": lambda sid: Path("/home/clam/dev/tmp") / f"veneer-{sid}.log",
-    "flintlock": lambda sid: HOME / "dev/tmp" / f"flintlock-{sid}.log",
+    "veneer": lambda sid: WORK / "log" / "veneer.log",
+    "flintlock": lambda sid: WORK / "log" / "flintlock.log",
 }
 
 ON_VAR_RE = re.compile(

@@ -25,7 +25,7 @@ CFLAGS  += -fPIC
 # NEVER remove FACADE_API from a public func or the linker will strip it.
 CFLAGS  += -fvisibility=hidden
 
-CFLAGS  += -I.. -I$(NNG_DIR)/include -DFACADE_LOG_IPC=1 -DFACADE_LOG_OPS=1 -DFACADE_LOG_DB=1 -DFACADE_LOG_FILE -D_POSIX_C_SOURCE=199309L
+CFLAGS  += -I.. -I$(NNG_DIR)/include -D_POSIX_C_SOURCE=199309L
 
 # picoquic paths (optional — same discovery as com/)
 PICOQUIC_BUILD   ?= $(PICOQUIC_DIR)/build
@@ -49,19 +49,19 @@ MECH_OBJS = broker.o facaded.o spawn.o peer.o \
             lifecycle/teardown.o lifecycle/surface_sm.o lifecycle/replace.o lifecycle/crash.o \
             parse/parser.o parse/validate.o parse/emitter.o parse/translate.o parse/lookups.o \
             parse/macro_serialize.o parse/macro_registry.o parse/macro_expand.o parse/macro_expand_pass.o \
-            blueprint/identity.o log_bridge.o transport_bridge.o
+            blueprint/identity.o transport_bridge.o
 
 # Policy → the facaded executable
 # message_host.o: stateless wire builders, also in libipc (hidden in the .so).
 # Host copy so admin can build frames without reaching into lib internals.
-# log_host.o: same reason — facade_log_* is hidden behind the visibility gate.
+# Logging is libfacade-log.so — one shared leaf, no host/bridge copy needed.
 # socket_host.o: event_pipe_* for quic_transport.o (also hidden in the .so).
 POLICY_OBJS = main.o \
               admin/admin_cmd.o admin/admin_state.o \
-              message_host.o log_host.o translate_host.o socket_host.o \
+              message_host.o translate_host.o socket_host.o \
               blueprint/blueprint.o blueprint/cache.o \
               i18n/i18n.o i18n/import.o \
-              store/store.o store/blueprint.o store/face.o store/i18n.o store/cache.o store/font.o \
+              store/store.o store/blueprint.o store/face.o store/i18n.o store/cache.o store/font.o store/log_policy.o \
               ../admin/config/config.o
 
 # QUIC: picoquic statics are not PIC → exe only, never the .so.
@@ -85,15 +85,16 @@ endif
 BIN  = facaded
 
 # Same shape as bind/face: embed libipc, need nng at runtime.
-# --exclude-libs keeps the embedded libipc.a symbols (msg_*, ipc_*, log_*,
-# sm_*) out of the dynsym so nm -D shows only facade_broker_*.
-SO_LDFLAGS  = -L../com -lipc -L$(NNG_DIR)/build -lnng -lpthread
+# --exclude-libs keeps the embedded libipc.a symbols (msg_*, ipc_*, sm_*)
+# out of the dynsym so nm -D shows only facade_broker_*.
+# Logging is libfacade-log.so (shared leaf — one facade_log_fp per process).
+SO_LDFLAGS  = -L../com -lipc -L$(LIB_DIR) -lfacade-log -L$(NNG_DIR)/build -lnng -lpthread
 SO_LDFLAGS += -Wl,-soname,$(SONAME) -Wl,-rpath,'$$ORIGIN'
 SO_LDFLAGS += -Wl,--exclude-libs,libipc.a
 
-# The exe: mechanism .so + sqlite. IPC symbols come from the .so.
+# The exe: mechanism .so + sqlite + the log leaf. IPC symbols come from the .so.
 FACADE_HOME ?= $(HOME)/.facade
-BIN_LDFLAGS  = -L$(LIB_DIR) -lfacade-broker -lsqlite3
+BIN_LDFLAGS  = -L$(LIB_DIR) -lfacade-broker -lfacade-log -lsqlite3
 BIN_LDFLAGS += -Wl,-rpath,$(FACADE_HOME)/lib -Wl,-rpath,$(abspath $(LIB_DIR))
 BIN_LDFLAGS += $(QUIC_LDLIBS)
 
@@ -163,9 +164,6 @@ admin/admin_state.o: admin/admin_state.c admin/admin.h facaded.h internal.h ../l
 message_host.o: ../com/message.c ../com/message.h ../com/wire.h
 	$(CC) $(CFLAGS) -fvisibility=hidden -DFACADE_MESSAGE_NO_SEND -c ../com/message.c -o $@
 
-log_host.o: ../com/log.c ../log.h
-	$(CC) $(CFLAGS) -fvisibility=hidden -c ../com/log.c -o $@
-
 # Host-side translate (i18n policy walks the tree). Hidden in the .so.
 translate_host.o: parse/translate.c parse/parser.h
 	$(CC) $(CFLAGS) -fvisibility=hidden -c parse/translate.c -o $@
@@ -174,9 +172,6 @@ spawn.o: spawn.c spawn.h facaded.h internal.h ../log.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 peer.o: peer.c peer.h facaded.h session/session.h
-	$(CC) $(CFLAGS) -c $< -o $@
-
-log_bridge.o: log_bridge.c broker.h ../log.h
 	$(CC) $(CFLAGS) -c $< -o $@
 
 # .so-side export of transport_register for hosts that link QUIC (main.c).

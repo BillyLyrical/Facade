@@ -179,4 +179,4 @@ facade/src/squiz/squiz -f $PWD/faces/trinket/trinket \
     -b apps/countdown/countdown.face -l apps/countdown/countdown
 ```
 
-Logs: `~/dev/tmp/trinket-<session>.log`.
+Logs: `$FACADE_HOME/log/trinket.log`.

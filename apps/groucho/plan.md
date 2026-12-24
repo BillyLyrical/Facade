@@ -100,7 +100,6 @@ apps/groucho/
 
 Single .c file. groucho is a thin signal↔command bridge.
 Blueprint lives in a separate file so it can be edited without recompiling.
-Older `groucho-admin-v0.1.face` kept for reference (not loaded).
 
 ## Build
 

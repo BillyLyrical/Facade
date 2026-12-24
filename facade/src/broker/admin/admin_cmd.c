@@ -663,6 +663,52 @@ static int handle_set_network(facaded_t *m, int handle,
 	return 0;
 }
 
+/* --- CMD_SET_LOG --- */
+/* payload: [u8 level][u8 rollover][u16 retention].
+ * Logging policy (logging.md §Level). v1 writes only the 'global' row.
+ * facaded applies it to itself and live-pushes to connected apps; faces
+ * pick it up at next spawn. DB is truth, push is the live channel. */
+
+static int handle_set_log(facaded_t *m, int handle,
+                          const uint8_t *payload, uint16_t len) {
+	if (len < 4) {
+		send_ack(m, handle, 0, "expected [u8 level][u8 rollover][u16 retention]");
+		return -1;
+	}
+	int level = payload[0];
+	int roll  = payload[1] ? 1 : 0;
+	int keep  = (int)payload[2] | ((int)payload[3] << 8);
+	if (level < 0 || level > 5) {
+		send_ack(m, handle, 0, "level out of range (0-5)");
+		return -1;
+	}
+
+	if (store_log_policy_set(m->store, "global", level,
+	                         roll ? "daily" : "off", keep) != 0) {
+		send_ack(m, handle, 0, "failed to store log policy");
+		return -1;
+	}
+
+	facade_log_set_level(level);
+	facade_log_set_rollover(roll, keep);
+
+	/* Live-push to connected apps. Faces get it at next spawn. */
+	for (uint32_t i = 0; i < m->session_count; i++) {
+		int ah = m->sessions[i].app_handle;
+		if (ah <= 0) continue;
+		msg_buf_t push = msg_begin(CMD_LOG_LEVEL, 0, 0);
+		msg_append_u8(&push, (uint8_t)level);
+		msg_append_u8(&push, (uint8_t)roll);
+		msg_append_u16(&push, (uint16_t)keep);
+		admin_send(m, ah, &push);
+	}
+
+	log_info("CMD_SET_LOG: level=%d rollover=%s retention=%d → pushed to %u app(s)",
+	         level, roll ? "daily" : "off", keep, m->session_count);
+	send_ack(m, handle, 1, "applied");
+	return 0;
+}
+
 /* --- CMD_SET_STYLE --- */
 /* payload: face_id, app_identity, stylesheet_path
  * empty app_identity = global style for this face */
@@ -891,6 +937,7 @@ static admin_handler_t admin_handlers[CMD_COUNT] = {
 	[CMD_IMPORT_I18N]        = handle_import_i18n,
 	[CMD_SET_FONT]           = handle_set_font,
 	[CMD_SET_NETWORK]        = handle_set_network,
+	[CMD_SET_LOG]            = handle_set_log,
 	[CMD_SET_STYLE]          = handle_set_style,
 	[CMD_SET_I18N]          = handle_set_i18n,
 	[CMD_SWITCH_FACE]      = handle_switch_face,

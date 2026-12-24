@@ -396,8 +396,17 @@ int facaded_handle_hello(facaded_t *m, int handle,
 	log_info("HELLO: session %u app='%s' identity='%s' admin=%d pid=%d",
 	         s->id, s->app_name, s->app_identity, s->is_admin, s->app_pid);
 
+	/* Push log policy (logging.md §Level). v1: the global row, cached in
+	 * the log leaf — mechanism must not reach into the store. */
+	int log_level = facade_log_get_level();
+	int log_roll = 0, log_keep = 0;
+	facade_log_get_rollover(&log_roll, &log_keep);
+
 	msg_buf_t msg = msg_begin(CMD_OK_HELLO, 0, 0);
 	msg_append_u32(&msg, s->id);
+	msg_append_u8(&msg, (uint8_t)log_level);
+	msg_append_u8(&msg, (uint8_t)log_roll);
+	msg_append_u16(&msg, (uint16_t)(log_keep > 65535 ? 65535 : log_keep));
 	return msg_send(m->bind_srv, handle, &msg);
 }
 

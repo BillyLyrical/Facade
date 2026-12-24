@@ -2,7 +2,6 @@
 /* Connect to running facaded, register blueprint, test face lifecycle */
 
 #define _GNU_SOURCE
-#define FACADE_LOG_FILE
 #include "../../facade/src/log.h"
 #include "../../facade/src/com/ipc_client.h"
 #include "../../facade/src/com/wire.h"
@@ -79,10 +78,7 @@ int main(int argc, char **argv) {
 		return 1;
 	}
 
-	char log_path[256];
-	const char *home = getenv("HOME");
-	snprintf(log_path, sizeof(log_path), "%s/dev/tmp/test_face.log", home);
-	log_init(log_path);
+	log_init(NULL);
 
 	log_info("connecting to %s", bind_uri);
 

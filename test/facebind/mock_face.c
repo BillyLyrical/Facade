@@ -2,7 +2,6 @@
 /* Minimal face process for integration testing */
 
 #define _GNU_SOURCE
-#define FACADE_LOG_FILE
 #include "../../facade/src/log.h"
 #include "../../facade/src/com/ipc.h"
 #include "../../facade/src/com/ipc_client.h"

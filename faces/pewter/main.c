@@ -8,7 +8,6 @@
  */
 
 #define _DEFAULT_SOURCE
-#define FACADE_LOG_FILE
 #include "pewter.h"
 #include "widget.h"
 #include "style.h"
@@ -436,11 +435,7 @@ int main(int argc, char **argv)
 
 	g_session_id = session_id;
 
-	const char *home = getenv("HOME");
-	char logpath[256];
-	snprintf(logpath, sizeof logpath, "%s/dev/tmp/pewter-%u.log",
-	         home ? home : "/tmp", (unsigned)g_session_id);
-	log_init(logpath);
+	log_init(NULL);
 	log_set_session(g_session_id);
 	log_info("pewter starting: uri=%s session=%u", uri, (unsigned)g_session_id);
 

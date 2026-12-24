@@ -11,6 +11,7 @@ export PKG_CONFIG_PATH := $(FACADE_HOME)/lib/pkgconfig:$(PKG_CONFIG_PATH)
 
 ifeq ($(shell pkg-config --exists facade-bind facade-face 2>/dev/null && echo yes),yes)
   CFLAGS += $(shell pkg-config --cflags facade-bind facade-face)
+  CFLAGS += -DFACADE_LOG_TESTING
   LDLIBS += $(shell pkg-config --libs facade-bind facade-face)
 else
   $(error facade-bind.pc / facade-face.pc not found — run: make -C bindings/c install)

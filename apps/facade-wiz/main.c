@@ -8,7 +8,7 @@
  *   4) exits so the user can enable facaded.
  * Ongoing admin stays in groucho. Do not grow a second setup stack here.
  *
- * FACADE_LOG_FILE / _DEFAULT_SOURCE come from the Makefile (-D).
+
  */
 
 #include <stdio.h>
@@ -430,9 +430,7 @@ int main(int argc, char **argv) {
 	}
 
 	const char *mh = facade_home();
-	char log_path[600];
-	snprintf(log_path, sizeof(log_path), "%s/log/facade-wiz.log", mh);
-	log_init(log_path);
+	log_init(NULL);
 
 	signal(SIGINT, sighandler);
 	signal(SIGTERM, sighandler);

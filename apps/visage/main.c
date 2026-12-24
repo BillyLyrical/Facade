@@ -502,13 +502,7 @@ int main(int argc, char **argv) {
 		uri = buf;
 	}
 
-	char log_path[256];
-	int lrc = snprintf(log_path, sizeof(log_path), "%s/log/visage.log", mh);
-	if (lrc < 0 || (size_t)lrc >= sizeof(log_path)) {
-		fprintf(stderr, "FACADE_HOME path too long for log\n");
-		return 1;
-	}
-	log_init(log_path);
+	log_init(NULL);
 
 	signal(SIGINT, sighandler);
 	signal(SIGTERM, sighandler);

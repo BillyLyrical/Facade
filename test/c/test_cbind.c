@@ -11,7 +11,6 @@
  */
 
 #define _GNU_SOURCE
-#define FACADE_LOG_FILE
 #include <facade/facade-bind.h>
 #include <facade/facade-face.h>
 #include <facade/log.h>

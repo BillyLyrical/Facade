@@ -4,7 +4,7 @@ CFLAGS  ?= -std=c99 -Wall -Wextra -O2 -D_POSIX_C_SOURCE=200809L
 include ../../config.mk
 CFLAGS  += -I$(FACADE_SDK_INC)
 LDFLAGS += -L../../facade/lib -lfacade-face \
-           -L../../facade/src/com -lipc \
+           -L../../facade/src/com -lipc -lfacade-log \
            -L$(NNG_LIB) -lnng -lpthread \
            -Wl,-rpath,$(abspath ../../facade/lib) -Wl,-rpath,$(NNG_LIB)
 

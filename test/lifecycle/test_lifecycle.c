@@ -9,7 +9,6 @@
  */
 
 #define _GNU_SOURCE
-#define FACADE_LOG_FILE
 #include "../../facade/src/bind/bind.h"
 #include "../../facade/src/com/wire.h"
 #include "../../facade/src/log.h"

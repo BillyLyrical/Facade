@@ -2,7 +2,6 @@
 /* veneer — GTK3 face for Facade */
 
 #define _DEFAULT_SOURCE
-#define FACADE_LOG_FILE
 #include "veneer.h"
 #include "widget.h"
 #include <facade/log.h>
@@ -562,13 +561,19 @@ static void sighandler(int sig) { (void)sig; g_running = 0; }
 
 /* Ctrl+wheel zoom: intercept at GDK so GtkScrolledWindow does not
  * swallow the gesture. Lookup surface from the event's widget tree.
- * gdk_event_handler_set replaces gtk_main_do_event (void return). */
+ * gdk_event_handler_set replaces gtk_main_do_event (void return).
+ * gtk_get_event_widget first — gdk_window_get_user_data is NULL for
+ * many child GdkWindows (scrollers, event boxes) and then the walk
+ * would start at NULL and silently miss the surface tag on the Window. */
 static VeneerSurface *surface_for_event(GdkEvent *event) {
-	GdkWindow *gw = gdk_event_get_window(event);
-	if (!gw) return NULL;
-	gpointer user_data = NULL;
-	gdk_window_get_user_data(gw, &user_data);
-	GtkWidget *widget = GTK_WIDGET(user_data);
+	GtkWidget *widget = gtk_get_event_widget(event);
+	if (!widget) {
+		GdkWindow *gw = gdk_event_get_window(event);
+		gpointer user_data = NULL;
+		if (gw)
+			gdk_window_get_user_data(gw, &user_data);
+		widget = GTK_WIDGET(user_data);
+	}
 	while (widget) {
 		VeneerSurface *surf = g_object_get_data(G_OBJECT(widget), "veneer-surface");
 		if (surf) return surf;
@@ -581,19 +586,18 @@ static void zoom_event_handler(GdkEvent *event, gpointer data) {
 	(void)data;
 	if (event->type == GDK_SCROLL) {
 		GdkEventScroll *s = (GdkEventScroll *)event;
-		if (s->state & GDK_CONTROL_MASK) {
-			int dir = 0;
-			if (s->direction == GDK_SCROLL_UP) dir = 1;
-			else if (s->direction == GDK_SCROLL_DOWN) dir = -1;
-			else if (s->direction == GDK_SCROLL_SMOOTH)
-				dir = (s->delta_y < 0) ? 1 : (s->delta_y > 0) ? -1 : 0;
-			if (dir != 0) {
-				VeneerSurface *surf = surface_for_event(event);
-				if (surf) {
-					veneer_zoom_step(surf, dir);
-					return;
-				}
-			}
+		int dir = 0;
+		if (s->direction == GDK_SCROLL_UP) dir = 1;
+		else if (s->direction == GDK_SCROLL_DOWN) dir = -1;
+		else if (s->direction == GDK_SCROLL_SMOOTH)
+			dir = (s->delta_y < 0) ? 1 : (s->delta_y > 0) ? -1 : 0;
+		VeneerSurface *surf = surface_for_event(event);
+		log_info("scroll: state=0x%x dir=%d ctrl=%d surf=%p",
+		         (unsigned)s->state, dir,
+		         (s->state & GDK_CONTROL_MASK) ? 1 : 0, (void *)surf);
+		if ((s->state & GDK_CONTROL_MASK) && dir != 0 && surf) {
+			veneer_zoom_step(surf, dir);
+			return;
 		}
 	}
 	gtk_main_do_event(event);
@@ -619,9 +623,7 @@ int main(int argc, char **argv) {
 		return 1;
 	}
 
-	char log_path[128];
-	snprintf(log_path, sizeof(log_path), "/home/clam/dev/tmp/veneer-%u.log", session_id);
-	log_init(log_path);
+	log_init(NULL);
 	log_set_session(session_id);
 	log_info("veneer starting: uri=%s session=%u", uri, session_id);
 

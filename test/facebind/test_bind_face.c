@@ -2,7 +2,6 @@
 /* Integration test: facaded ↔ mock_face ↔ app */
 
 #define _GNU_SOURCE
-#define FACADE_LOG_FILE
 #include "../../facade/src/log.h"
 #include "../../facade/src/com/ipc_client.h"
 #include "../../facade/src/com/wire.h"

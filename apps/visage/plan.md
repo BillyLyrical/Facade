@@ -44,6 +44,7 @@ HELLO as `visage` with `is_admin=1`; list in `~/.facade/config`
 
 - `main.c` — lists, try/commit, STATE parsers  
 - `visage.face` — two combos + Try/Commit/Refresh  
+- `README.md` — human build/run  
 - `Makefile` — `make install` → `~/bin/` + `~/.facade/apps/{identity}/`
 
 ## Signals
@@ -67,6 +68,6 @@ make -C apps/visage install
 
 1. `countdown` + `visage`
 2. App=countdown, Face=flintlock → Try — countdown window becomes flintlock
-3. Face=cockpit → Try — swaps again
-4. Commit — status `saved: countdown → cockpit`
-5. Restart countdown — opens on cockpit (registry), not the old default
+3. Face=dandy → Try — swaps again
+4. Commit — status `saved: countdown → dandy`
+5. Restart countdown — opens on dandy (registry), not the old default

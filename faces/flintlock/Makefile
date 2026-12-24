@@ -31,7 +31,7 @@ include $(FACADE_ROOT)/config.mk
 
 ifneq ($(shell pkg-config --exists facade-face 2>/dev/null && echo yes),yes)
   FACADE_CFLAGS :=
-  FACADE_LIBS   := -L$(FACADE_ROOT)/facade/lib -lfacade-face \
+  FACADE_LIBS   := -L$(FACADE_ROOT)/facade/lib -lfacade-face -lfacade-log \
                    -L$(FACADE_ROOT)/facade/src/com -lipc \
                    -Wl,-rpath,$(FACADE_HOME)/lib \
                    -Wl,-rpath,$(FACADE_ROOT)/facade/lib
@@ -43,7 +43,7 @@ endif
 # FACADE_SDK_INC comes from config.mk (year-versioned <facade/…> headers)
 CXXFLAGS += $(FACADE_CFLAGS) -I$(FACADE_SDK_INC) $(FLTK_CXXFLAGS) \
             $(shell pkg-config --cflags libcmark) \
-            -DFACADE_LOG_FILE -D_POSIX_C_SOURCE=200809L -D_GNU_SOURCE
+            -D_POSIX_C_SOURCE=200809L -D_GNU_SOURCE
 LDLIBS   += $(FACADE_LIBS) $(FLTK_LDLIBS) \
             $(shell pkg-config --libs libcmark) -lpthread
 

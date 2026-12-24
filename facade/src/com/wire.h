@@ -180,6 +180,11 @@
 /* Network policy (broker_config net.* — never secrets) */
 #define CMD_SET_NETWORK        0x5B   /* [key:u16str][value:u16str]; empty value = delete */
 
+/* Log policy (log_policy table — logging.md §Level). Admin sets, facaded
+ * pushes to apps/faces. v1: target is always 'global'. */
+#define CMD_SET_LOG            0x5C   /* admin→facaded: [u8 level][u8 rollover][u16 retention] */
+#define CMD_LOG_LEVEL          0x5D   /* facaded→app: [u8 level][u8 rollover][u16 retention] */
+
 /* Config: configuration */
 #define CMD_CONFIG             0x60
 

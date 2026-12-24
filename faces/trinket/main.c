@@ -7,7 +7,6 @@
  */
 
 #define _DEFAULT_SOURCE
-#define FACADE_LOG_FILE
 #include "trinket.h"
 #include "widget.h"
 #include "capture.h"
@@ -470,10 +469,7 @@ int main(int argc, char **argv) {
 		return 1;
 	}
 
-	char log_path[128];
-	snprintf(log_path, sizeof log_path,
-	         "/home/clam/dev/tmp/trinket-%u.log", session_id);
-	log_init(log_path);
+	log_init(NULL);
 	log_set_session(session_id);
 	log_info("trinket starting: uri=%s session=%u", uri, session_id);
 	trinket_style_init(argv[0]);
