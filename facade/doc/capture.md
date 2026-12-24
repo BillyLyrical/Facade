@@ -157,8 +157,11 @@ existing direct-channel infrastructure.
 - **veneer (GTK3)**: `gdk_pixbuf_get_from_window` → PNG. Text: `len = 0`.
 - **pewter (TUI)**: SLsmg grid → UTF-8 text (chrome on). PNG is that grid
   rasterised (embedded font + stylesheet RGB). See `faces/pewter/plan.md`.
-- **trinket / flint / dandy**: PNG as their toolkit allows; text `len = 0`
+- **trinket (Tk)**: `XGetImage` on the first toplevel → RGB → libpng.
+  Text: `len = 0`.
+- **flint / dandy**: PNG as their toolkit allows; text `len = 0`
   until a use case appears.
 
 Gate: `test/screenshot/test_capture.sh` (acme ↔ veneer PNG),
-`test/pewter/test_capture.sh` (pewter text + PNG).
+`test/pewter/test_capture.sh` (pewter text + PNG),
+`test/trinket/test_capture.sh` (trinket XGetImage PNG).

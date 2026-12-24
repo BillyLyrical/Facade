@@ -50,6 +50,12 @@ Optional:
     sudo apt install libnewt-dev libslang2-dev  # pewter — newt TUI face
                                         # (libnewt-dev ships no newt.pc;
                                         #  link -lnewt -lslang by name)
+    sudo apt install tcl8.6-dev tk8.6-dev libcmark-gfm-dev \
+                    libcmark-gfm-extensions-dev libpng-dev libx11-dev
+                                        # trinket — Tk face (tk.pc from
+                                        #  tk8.6-dev; md extensions linked
+                                        #  by name; PNG via libpng;
+                                        #  XGetImage via libX11)
     sudo apt install libmagickwand-dev  # fonzie
     sudo apt install libjansson-dev     # facade-ctl + apps/facade-acme
     # sudo apt install python3 golang-go  # Python / Go binding tests (tools/test.sh)
