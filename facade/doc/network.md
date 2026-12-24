@@ -58,7 +58,7 @@ Transport between brokers      →  quic:// (preferred) or ssh-tunneled tcp (fal
 ```
   Host A (user@A)                         Host B (user@B)
   ┌─────────────────────────┐             ┌─────────────────────────┐
-  │ app (hello/acme)        │             │ face (veneer/flint)     │
+  │ app (hello/acme)        │             │ face (veneer/flintlock)     │
   │ facade-ctl / acme       │             │ facade-ctl (local only) │
   └───────────┬─────────────┘             └───────────┬─────────────┘
               │ unix://…/facaded.sock                 │ unix://…/face.sock

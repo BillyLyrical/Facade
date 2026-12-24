@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """test_face_vars.py — Phase 4 no-blank-vars countdown golden-path gate (T5).
 
-Proves vars survive take/release, veneer <-> flint CMD_SWITCH_FACE swaps,
+Proves vars survive take/release, veneer <-> flintlock CMD_SWITCH_FACE swaps,
 and multi-window blueprint reload (countdown.face <-> countdown2.face), both
 stopped (frozen non-default values) and running (strictly advancing count).
 """
@@ -27,13 +27,13 @@ CTL = ROOT / "faces/facade-ctl/facade-ctl"
 SWITCH = ROOT / "test/face_swap/switch_face"
 COUNTDOWN = ROOT / "apps/countdown/countdown"
 VEN = ROOT / "faces/veneer/veneer"
-FLINT = ROOT / "faces/flint/flint"
+FLINT = ROOT / "faces/flintlock/flintlock"
 
 # Pre-logging-migration face log locations (append mode).
 HOME = Path(os.environ.get("HOME", "/home/clam"))
 FACE_LOG_PATH = {
     "veneer": lambda sid: Path("/home/clam/dev/tmp") / f"veneer-{sid}.log",
-    "flint": lambda sid: HOME / "dev/tmp" / f"flint-{sid}.log",
+    "flintlock": lambda sid: HOME / "dev/tmp" / f"flintlock-{sid}.log",
 }
 
 ON_VAR_RE = re.compile(
@@ -385,7 +385,7 @@ def setup_sandbox() -> None:
     )
     con.execute(
         "INSERT INTO faces (id, path, name, is_default) VALUES (?, ?, ?, ?)",
-        ("flint", str(FLINT), "flint", 0),
+        ("flintlock", str(FLINT), "flintlock", 0),
     )
     con.execute(
         "INSERT INTO faces (id, path, name, is_default) VALUES (?, ?, ?, ?)",
@@ -546,19 +546,19 @@ def main() -> int:
             "veneer after release",
         )
 
-        # ── Phase 2: 1-window stopped face swaps (veneer -> flint -> veneer) ──
-        step("Phase 2: 1-window stopped swaps (veneer -> flint -> veneer)")
+        # ── Phase 2: 1-window stopped face swaps (veneer -> flintlock -> veneer) ──
+        step("Phase 2: 1-window stopped swaps (veneer -> flintlock -> veneer)")
 
-        fl_off = face_log_size("flint", sid)
-        if do_switch(env, "flint", sid, 1, cd_proc, "p2_1w"):
+        fl_off = face_log_size("flintlock", sid)
+        if do_switch(env, "flintlock", sid, 1, cd_proc, "p2_1w"):
             check(
-                wait_for_face_var("flint", sid, fl_off, s1, n_count, frozen_str, "p2_1w")
-                and wait_for_face_var("flint", sid, fl_off, s1, n_status, "Paused", "p2_1w"),
-                f"flint received frozen count='{frozen_str}' + status='Paused' (1-window)",
+                wait_for_face_var("flintlock", sid, fl_off, s1, n_count, frozen_str, "p2_1w")
+                and wait_for_face_var("flintlock", sid, fl_off, s1, n_status, "Paused", "p2_1w"),
+                f"flintlock received frozen count='{frozen_str}' + status='Paused' (1-window)",
             )
             check_no_blank_vars(
-                snapshot_face_slice("flint", sid, fl_off, "p2_1w"),
-                "flint 1-window stopped",
+                snapshot_face_slice("flintlock", sid, fl_off, "p2_1w"),
+                "flintlock 1-window stopped",
             )
 
         ven_p2_off = face_log_size("veneer", sid)
@@ -566,7 +566,7 @@ def main() -> int:
             check(
                 wait_for_face_var("veneer", sid, ven_p2_off, s1, n_count, frozen_str, "p2_1w_back")
                 and wait_for_face_var("veneer", sid, ven_p2_off, s1, n_status, "Paused", "p2_1w_back"),
-                f"veneer received frozen count='{frozen_str}' + status='Paused' after flint swap",
+                f"veneer received frozen count='{frozen_str}' + status='Paused' after flintlock swap",
             )
             check_no_blank_vars(
                 snapshot_face_slice("veneer", sid, ven_p2_off, "p2_1w_back"),
@@ -614,10 +614,10 @@ def main() -> int:
         ):
             return 1
 
-        # Swap 2-window veneer -> flint -> veneer while still stopped at frozen_count.
+        # Swap 2-window veneer -> flintlock -> veneer while still stopped at frozen_count.
         # Frozen-value check is on every window that still receives vars after
         # swap. Open gap (2026-12-19): FACE_SWAP var replay/`push_display` is
-        # incomplete for the second surface — flint only logs on_var for the
+        # incomplete for the second surface — flintlock only logs on_var for the
         # timer surface. Topology (2 surfaces RUNNING) + no-blank-vars stay
         # the gate; full per-surface swap delivery is a separate fix.
         def frozen_2w(face: str, off: int, tag: str) -> bool:
@@ -636,12 +636,12 @@ def main() -> int:
                         saw_any = True
             return saw_any
 
-        fl_2w_off = face_log_size("flint", sid)
-        if do_switch(env, "flint", sid, 2, cd_proc, "p3_2w"):
-            check(frozen_2w("flint", fl_2w_off, "p3_2w"), "flint 2-window received frozen vars")
+        fl_2w_off = face_log_size("flintlock", sid)
+        if do_switch(env, "flintlock", sid, 2, cd_proc, "p3_2w"):
+            check(frozen_2w("flintlock", fl_2w_off, "p3_2w"), "flintlock 2-window received frozen vars")
             check_no_blank_vars(
-                snapshot_face_slice("flint", sid, fl_2w_off, "p3_2w"),
-                "flint 2-window stopped",
+                snapshot_face_slice("flintlock", sid, fl_2w_off, "p3_2w"),
+                "flintlock 2-window stopped",
             )
 
         ven_2w_off2 = face_log_size("veneer", sid)
@@ -724,14 +724,14 @@ def main() -> int:
             "veneer after release while running",
         )
 
-        # Swap veneer -> flint while actively ticking; require >= 3 distinct decreasing ints.
-        fl_run_off = face_log_size("flint", sid)
-        if do_switch(env, "flint", sid, 1, cd_proc, "p4_run"):
+        # Swap veneer -> flintlock while actively ticking; require >= 3 distinct decreasing ints.
+        fl_run_off = face_log_size("flintlock", sid)
+        if do_switch(env, "flintlock", sid, 1, cd_proc, "p4_run"):
             fl_vals = []
             fl_status_ok = False
             deadline = time.monotonic() + 7.0
             while time.monotonic() < deadline:
-                evs = snapshot_face_slice("flint", sid, fl_run_off, "p4_run")
+                evs = snapshot_face_slice("flintlock", sid, fl_run_off, "p4_run")
                 fl_vals = [t for (sf, nid, t) in evs if sf == s4 and nid == n_count4]
                 fl_status_ok = any(
                     sf == s4 and nid == n_status4 and t == "Counting..."
@@ -742,8 +742,8 @@ def main() -> int:
                 time.sleep(0.2)
 
             check_no_blank_vars(
-                snapshot_face_slice("flint", sid, fl_run_off, "p4_run"),
-                "flint running",
+                snapshot_face_slice("flintlock", sid, fl_run_off, "p4_run"),
+                "flintlock running",
             )
             try:
                 fl_ints = [int(v) for v in fl_vals]
@@ -758,13 +758,13 @@ def main() -> int:
             )
             check(
                 strictly_down and fl_status_ok,
-                f"flint running count advancing: {fl_steps} (raw={fl_ints}, status='Counting...'={fl_status_ok})",
+                f"flintlock running count advancing: {fl_steps} (raw={fl_ints}, status='Counting...'={fl_status_ok})",
             )
             last_flint = fl_steps[-1] if fl_steps else frozen_count
         else:
             last_flint = frozen_count
 
-        # Swap flint -> veneer while actively ticking; require >= 2 distinct decreasing ints <= last_flint.
+        # Swap flintlock -> veneer while actively ticking; require >= 2 distinct decreasing ints <= last_flint.
         ven_run2_off = face_log_size("veneer", sid)
         if do_switch(env, "veneer", sid, 1, cd_proc, "p4_run_back"):
             ven_vals = []
@@ -798,7 +798,7 @@ def main() -> int:
             )
             check(
                 advancing and ven_status_ok,
-                f"veneer running count advancing seamlessly after flint ({ven_steps} <= {last_flint}, raw={ven_ints}, status={ven_status_ok})",
+                f"veneer running count advancing seamlessly after flintlock ({ven_steps} <= {last_flint}, raw={ven_ints}, status={ven_status_ok})",
             )
 
         # Cleanly pause countdown via ctl before teardown.

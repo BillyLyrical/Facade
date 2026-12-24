@@ -176,7 +176,7 @@ Properties specific to new widgets (Emoji, Title, Expander, ComboBox).
 
 ### Markdown Widget
 
-Renders CommonMark via cmark library + Pango text buffer tags (bold, italic, code, headings, links, blockquotes). When `editable(true)`, a toggle button switches between rendered view and plain-text source editor. Veneer (GTK3) uses GtkOverlay + GtkStack. flint displays plain text (no CommonMark parsing).
+Renders CommonMark via cmark library + Pango text buffer tags (bold, italic, code, headings, links, blockquotes). When `editable(true)`, a toggle button switches between rendered view and plain-text source editor. Veneer (GTK3) uses GtkOverlay + GtkStack. flintlock displays plain text (no CommonMark parsing).
 
 | Property | Type | Description |
 |----------|------|-------------|

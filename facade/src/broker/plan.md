@@ -113,5 +113,5 @@ Gate: `test/window_surfaces/` (fan-out + close-one + last-close).
 `test/face_vars/` Phase 3 now expects 2 surfaces on countdown2.
 
 Open: FACE_SWAP var replay/`push_display` incomplete for the second
-surface (flint only logs on_var for the timer window). Separate from
+surface (flintlock only logs on_var for the timer window). Separate from
 topology.

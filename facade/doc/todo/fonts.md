@@ -45,7 +45,7 @@ control as the escape hatch. A type picks a *family*; the user scales globally.
 
 ```sql
 CREATE TABLE font_types (
-    face TEXT,       -- NULL = global default, or "flint", "veneer", etc.
+    face TEXT,       -- NULL = global default, or "flintlock", "veneer", etc.
     theme TEXT,      -- NULL = no theme override, or theme name
     app TEXT,        -- NULL = no app override, or app identity
     type TEXT,       -- "led", "mono", "sans", etc. (Font Type)
@@ -181,7 +181,7 @@ face's business:
 
 | Face kind | Honors types via |
 |-----------|------------------|
-| Bitmap faces (flint, veneer...) | libfacade_font — load resolved path, else local fallback |
+| Bitmap faces (flintlock, veneer...) | libfacade_font — load resolved path, else local fallback |
 | Dandy / web faces | CSS font stacks (`mono` → `monospace`, ...); user's browser config wins |
 | TUI faces | Terminal's own fonts; type is a hint at most |
 

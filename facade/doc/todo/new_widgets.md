@@ -389,7 +389,7 @@ Face parses the comma-separated values and updates the tree model.
 | Face | Widget | Lines (est.) |
 |--------|--------|-------------|
 | veneer | GtkTreeView + GtkTreeStore | 300-400 |
-| flint | Custom tree render | 400-600 |
+| flintlock | Custom tree render | 400-600 |
 | waxeye | wxDataViewCtrl | 300-400 |
 
 ### Implementation order
@@ -397,7 +397,7 @@ Face parses the comma-separated values and updates the tree model.
 1. Design data protocol (this proposal)
 2. Implement in veneer first (reference)
 3. Test with groucho translations list
-4. Port to flint/waxeye
+4. Port to flintlock/waxeye
 5. Add advanced features (editing, lazy load) in v2
 
 ### Use cases

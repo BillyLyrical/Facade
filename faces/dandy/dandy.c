@@ -16,7 +16,7 @@
  *   JS→C  {"type":"signal","name":"on_click","value":"..."}
  *         {"type":"var","key":"name","value":...}
  *
- * Close lifecycle follows the veneer/flint table:
+ * Close lifecycle follows the veneer/flintlock table:
  *   user close request → hide window first, then CMD_CLOSE
  *   on_close           → tear the surface widgets down
  *   on_close_ack       → stop
@@ -1215,7 +1215,7 @@ static gboolean on_run_file_chooser(WebKitWebView *view,
 }
 
 /* ────────────────────────────────────────────────────────────────────
- *  Window close — veneer/flint lifecycle table
+ *  Window close — veneer/flintlock lifecycle table
  * ──────────────────────────────────────────────────────────────────── */
 
 static gboolean on_delete(GtkWidget *w, GdkEvent *ev, gpointer ud)

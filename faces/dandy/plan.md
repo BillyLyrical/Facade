@@ -10,7 +10,7 @@ facaded ←→ dandy (C, GMainLoop) ←→ WebKitWebView (same process)
 ```
 
 dandy is one of the standard-debian-package faces:
-veneer (GTK3), flint (FLTK), dandy (WebKitGTK), tk (soon), newt TUI (soon).
+veneer (GTK3), flintlock (FLTK), dandy (WebKitGTK), tk (soon), newt TUI (soon).
 
 ## Why embedded WebKit (decision record)
 
@@ -172,7 +172,7 @@ JS → C (`postMessage`):
 ## Close / hide lifecycle
 
 v1 had no window — a closed tab only dropped the WS client. Embedded
-means a real window, so follow the veneer/flint table:
+means a real window, so follow the veneer/flintlock table:
 
 | Event | Behavior |
 |-------|----------|
@@ -222,7 +222,7 @@ port and no browser to open.
 4. dandy.c: GMainLoop + 10ms drain; replay tree+css on load-finish
 5. client.js: transport shim (postMessage send / `__dandy_recv` recv)
 6. decide-policy + permission lockdown (Security policy section)
-7. close-request lifecycle (veneer/flint table above)
+7. close-request lifecycle (veneer/flintlock table above)
 8. Integration TODO: update.sh/clean.sh/face_swap/docs
 9. Build + smoke: `squiz -f faces/dandy/dandy …` hello window,
    Greet updates label, Quit tears down

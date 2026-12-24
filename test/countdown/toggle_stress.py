@@ -24,7 +24,7 @@ FACADED = ROOT / "facade/src/broker/facaded"
 CTL = ROOT / "faces/facade-ctl/facade-ctl"
 COUNTDOWN = ROOT / "apps/countdown/countdown"
 VEN = ROOT / "faces/veneer/veneer"
-FLINT = ROOT / "faces/flint/flint"
+FLINT = ROOT / "faces/flintlock/flintlock"
 
 N_ROUNDS = int(os.environ.get("TOGGLE_ROUNDS", "8"))
 DISPLAY = os.environ.get("DISPLAY", "localhost:11.0")
@@ -63,7 +63,7 @@ def setup_sandbox() -> None:
     )
     for fid, path, name, dflt in (
         ("veneer", str(VEN), "veneer", 1),
-        ("flint", str(FLINT), "flint", 0),
+        ("flintlock", str(FLINT), "flintlock", 0),
         ("facade-ctl", str(CTL), "facade-ctl", 0),
     ):
         con.execute(

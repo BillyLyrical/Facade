@@ -66,7 +66,7 @@ make -C apps/visage install
 ## Demo
 
 1. `countdown` + `visage`
-2. App=countdown, Face=flint → Try — countdown window becomes flint
+2. App=countdown, Face=flintlock → Try — countdown window becomes flintlock
 3. Face=cockpit → Try — swaps again
 4. Commit — status `saved: countdown → cockpit`
 5. Restart countdown — opens on cockpit (registry), not the old default

@@ -30,7 +30,7 @@ libfacade-texture.so  ← this library
   Renders named bitmaps, caches them
         │
         ▼
-Face (veneer, flint, dandy, etc.)
+Face (veneer, flintlock, dandy, etc.)
   Blits bitmaps via: draw_texture(x, y, texture_id)
 ```
 
@@ -304,7 +304,7 @@ What's open:
 
 ### Phase 4: Face integration
 
-11. Integration with flint and veneer
+11. Integration with flintlock and veneer
 12. Capability adaptation (GPU vs terminal)
 
 ### Phase 5: Offline tool

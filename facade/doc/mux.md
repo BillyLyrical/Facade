@@ -201,7 +201,7 @@ Two complementary layers live here:
   One app process serving multiple users/devices directly with O(N) App↔Face
   streams and zero broker data bottleneck.
 - **Multi-device & co-pilot driving:** Same surface visible on laptop
-  (`veneer`), phone (`flint`), and driven by an agent (`facade-ctl`), with
+  (`veneer`), phone (`flintlock`), and driven by an agent (`facade-ctl`), with
   authoritative write ordering at the App.
 - **Preserving Vision #3 at scale:** Broker handles only setup, auth, and
   tree delivery; high-rate discrete var streams (timers, meters, live plots)

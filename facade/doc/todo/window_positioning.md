@@ -30,7 +30,7 @@
 
 | Fact | Where |
 |------|--------|
-| Blueprint `width`/`height` → `gtk_window_set_default_size` | veneer/flint `w_window` (defaults **400×300**) |
+| Blueprint `width`/`height` → `gtk_window_set_default_size` | veneer/flintlock `w_window` (defaults **400×300**) |
 | No move/resize persistence, no face→broker rect | no `PROP_X`/`geometry` in broker |
 | Identity pattern for prefs | `style_prefs (face_id, app_identity)` |
 | Durable app identity | `app_identity` (`name=hash8` from `/proc/pid/exe`) |
@@ -95,7 +95,7 @@ Three axes compose; pick one option per axis (or a named package).
 - **Pros:** kill -9 / reboot still lands roughly where you left it; table
   can be current truth; faces that skip live report still work via close.
 - **Cons:** one new face→broker message; debounce logic per face
-  (veneer, flint, dandy, …); graceful degradation if older faces only
+  (veneer, flintlock, dandy, …); graceful degradation if older faces only
   report on close.
 
 #### Wire sketch (either timing)
@@ -201,7 +201,7 @@ this screen’s work area (GDK). Do not teach facaded about displays.
 
 | Input | Behavior (proposed) |
 |-------|---------------------|
-| Blueprint `width`/`height` set | Use them (current veneer/flint behavior) |
+| Blueprint `width`/`height` set | Use them (current veneer/flintlock behavior) |
 | Neither set | Default **400×300** (current code default) |
 | Position | OS default (GTK roughly centers); optional light **cascade** so two apps don’t stack exactly — *Committee: cascade or leave to toolkit?* |
 

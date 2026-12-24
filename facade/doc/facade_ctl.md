@@ -33,7 +33,7 @@ app (countdown) ──tree──► facade-ctl (face) ◄── CLI ── LLM /
 | Seat | Face | Bind (app) |
 | Job | Inspect / drive sessions we don’t “own” as logic | Host LLM-authored blueprints as a real app |
 | Tree | Wire-faithful (`on_widget` / `on_prop`) | Registers bp text; sees its own app callbacks |
-| Who picks Face | ctl *is* the face when attached | User/visage picks veneer/flint/etc. |
+| Who picks Face | ctl *is* the face when attached | User/visage picks veneer/flintlock/etc. |
 
 ## Security model — Option B (own-and-drive + observe)
 

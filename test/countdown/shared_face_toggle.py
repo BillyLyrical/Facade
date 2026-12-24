@@ -74,7 +74,7 @@ def setup_sandbox() -> None:
     )
     for fid, path, name, dflt in (
         ("veneer", str(VEN_ASAN), "veneer", 1),
-        ("flint", str(ROOT / "faces/flint/flint"), "flint", 0),
+        ("flintlock", str(ROOT / "faces/flintlock/flintlock"), "flintlock", 0),
         ("facade-ctl", str(CTL), "facade-ctl", 0),
     ):
         con.execute(

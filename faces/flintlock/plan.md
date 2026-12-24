@@ -1,14 +1,14 @@
-# flint — FLTK Face for Facade
+# flintlock — FLTK Face for Facade
 
 ## Overview
 
-flint is a Facade face that renders widget trees using FLTK (C++). It links
+flintlock is a Facade face that renders widget trees using FLTK (C++). It links
 against `libfacade-face` (installed SDK or tree) and FLTK 1.4+. One process
 per session; serves multiple surfaces. Target: **veneer parity** (all ~34
 opcodes, multi-surface, hide/close lifecycle, stylesheet dialects).
 
 ```
-facaded ──FACE──▶ flint ──FLTK──▶ window(s)
+facaded ──FACE──▶ flintlock ──FLTK──▶ window(s)
                    ▲
                    │ app connects directly (after handoff)
 App A ────────────▶│
@@ -30,11 +30,11 @@ installed supplies the flags. FLTK ≥ 1.4 is a code floor (`Fl_Flex`,
 ## Files
 
 ```
-faces/flint/
+faces/flintlock/
 ├── plan.md           # This file
 ├── Makefile          # fltk-config + facade-face pkg-config / FACADE_ROOT
-├── flint.h           # FlintWidget / FlintTree / FlintSurface / FlintCtx
-├── flint.cpp         # Tree storage (add/find/set/get) — no FLTK
+├── flintlock.h           # FlintlockWidget / FlintlockTree / FlintlockSurface / FlintlockCtx
+├── flintlock.cpp         # Tree storage (add/find/set/get) — no FLTK
 ├── main.cpp          # Entry: connect, callbacks, Fl::run, lifecycle
 ├── widget.h          # widget_build_tree declaration
 ├── widget.cpp        # Opcode → Fl_* dispatch, signals, on_var updates
@@ -60,9 +60,9 @@ Do **not** hand-roll the first-tree wait (same warning as veneer).
 
 ## Two-phase tree build
 
-1. **Populate** (`on_widget` / `on_prop`): fill flat `FlintTree` — no FLTK.
+1. **Populate** (`on_widget` / `on_prop`): fill flat `FlintlockTree` — no FLTK.
 2. **Build** (`on_done` → idle): walk from root, create `Fl_Double_Window`
-   → children. Each `FlintWidget` stores `Fl_Widget *fl` for later vars.
+   → children. Each `FlintlockWidget` stores `Fl_Widget *fl` for later vars.
 
 ## Widget mapping
 
@@ -104,11 +104,11 @@ Do **not** hand-roll the first-tree wait (same warning as veneer).
 
 - Button/emoji click → `facade_face_send_signal_string(…, sig, NULL)`
 - Entry/slider/spinner/checkbox/combo → string value (`"true"`/`"false"`, `"%g"`, index)
-- Callback data: `FlintCb : Fl_Callback_User_Data` with `auto_free` so
+- Callback data: `FlintlockCb : Fl_Callback_User_Data` with `auto_free` so
   widget destruction frees the heap context (no dangling stack copies —
   the trap veneer hit with `g_new` + rebuild).
 
-## Close lifecycle (same as veneer / flint)
+## Close lifecycle (same as veneer / flintlock)
 
 | Event | Behavior |
 |-------|----------|
@@ -119,7 +119,7 @@ Do **not** hand-roll the first-tree wait (same warning as veneer).
 | `HIDE_SURFACE` | hide only — process stays (swap) |
 | PROMPT_REOPEN | `fl_choice` OK → show + reopen_ok; Force Close → destroy + force_close |
 
-State enum: `FLINT_NORMAL | FLINT_CLOSING | FLINT_DEAD`.
+State enum: `FLINTLOCK_NORMAL | FLINTLOCK_CLOSING | FLINTLOCK_DEAD`.
 Key surfaces by `(session_id, surface_id)` — Topology A.
 
 ## Stylesheet
@@ -137,23 +137,23 @@ Key surfaces by `(session_id, surface_id)` — Topology A.
 | libcmark | pkg-config `libcmark` (Markdown) |
 | libfacade-face + libipc + libnng | pkg-config `facade-face` or `FACADE_ROOT` tree |
 
-Install: `make install` → `~/bin/flint`.
-facaded spawns by path (`face.default = /…/flint`) or registry name.
+Install: `make install` → `~/bin/flintlock`.
+facaded spawns by path (`face.default = /…/flintlock`) or registry name.
 
 ## Testing
 
 ```bash
-cd faces/flint && make          # builds against system fltk-config
-make install                    # ~/bin/flint
-# swap demo: set ~/.facade [face] default to ~/bin/flint, restart facaded
+cd faces/flintlock && make          # builds against system fltk-config
+make install                    # ~/bin/flintlock
+# swap demo: set ~/.facade [face] default to ~/bin/flintlock, restart facaded
 # or facade-ctl / blueprint face= path
 ```
 
-Lifecycle 20/20 remains the demo gate; flint must not regress close/hide.
+Lifecycle 20/20 remains the demo gate; flintlock must not regress close/hide.
 
 ## Implementation steps
 
-1. Scaffold: `flint.h`, `flint.cpp`, `Makefile` — compile empty main
+1. Scaffold: `flintlock.h`, `flintlock.cpp`, `Makefile` — compile empty main
 2. `main.cpp`: connect, callbacks, wait_for_tree, Fl::run, lifecycle flags
 3. `widget.cpp`: dispatch all opcodes, pack/layout, signal wiring
 4. `on_var` live updates + stylesheet
@@ -163,7 +163,7 @@ Lifecycle 20/20 remains the demo gate; flint must not regress close/hide.
 ## User Zoom (Ctrl+Wheel)
 
 `ZoomWindow` (Fl_Double_Window subclass) sees `FL_MOUSEWHEEL`+`FL_CTRL`
-even over Fl_Scroll. `flint_zoom_step` ratio-walks labels/textsizes so
+even over Fl_Scroll. `flintlock_zoom_step` ratio-walks labels/textsizes so
 heft and PROP_SIZE stay proportional. Stylesheet writes `base*zoom`.
 In-process only.
 
@@ -176,5 +176,29 @@ Same shape as veneer (window pixels, not a widget dump). Failures reply
 `len = 0`.
 
 FLTK 1.4 `fl_write_png` is **file-only** — no in-memory writer. Capture is
-synchronous per request, so a fixed `/tmp/flint-cap-<session>-<sid>.png`
+synchronous per request, so a fixed `/tmp/flintlock-cap-<session>-<sid>.png`
 cannot collide. Text capture is unsupported (face lib auto-replies empty).
+
+## Bluesteel (built-in look)
+
+The face is named for the rifle; the paint is **light**, not tactical-dark:
+bright blue-steel, honey walnut, brass furniture on a parchment ground.
+
+Roles live as `FLINTLOCK_COL_*` in `flintlock.h` and are painted **where
+widgets are born** (`widget.cpp`). `Fl::scheme("base")` — plastic/gleam
+gloss fights the flat steel. No `styles/` pack.
+
+| Role | Hex | Use |
+|------|-----|-----|
+| bg | `#e4e0d6` | parchment ground (window, content) |
+| surface | `#f2eee6` | raised panels, fields |
+| steel | `#8a9bab` | chrome, separators, progress fill |
+| steel_hi | `#b0c0cc` | raised buttons |
+| walnut | `#a67c52` | status bar |
+| brass | `#b8860b` | links, selection |
+| text | `#2a3540` | ink |
+| text_dim | `#6b7c8a` | muted |
+
+Title defaults to `FL_TIMES` (period engraving). Stock `FL_WHITE` /
+`FL_DARK3` / `FL_BLUE` / `FL_UP_BOX` are gone. facade-kv may still
+override `text`, `bg`, `surface`, `fieldbg`, `selectbg` on the same roles.

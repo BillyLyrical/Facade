@@ -10,7 +10,7 @@
 #
 # Usage:
 #   apps/demonstrator/run.sh                # veneer face (default)
-#   apps/demonstrator/run.sh --face flint   # FLTK face
+#   apps/demonstrator/run.sh --face flintlock   # FLTK face
 #
 # Requires: system deps + sibling nng (see INSTALL).
 
@@ -35,8 +35,8 @@ LOGD="$REPO/test/demonstrator/log"
 
 case "$FACE_TYPE" in
 	veneer) FACE_BIN="$REPO/faces/veneer/veneer" ;;
-	flint)  FACE_BIN="$REPO/faces/flint/flint" ;;
-	*) echo "unknown face: $FACE_TYPE (use veneer|flint)" >&2; exit 1 ;;
+	flintlock)  FACE_BIN="$REPO/faces/flintlock/flintlock" ;;
+	*) echo "unknown face: $FACE_TYPE (use veneer|flintlock)" >&2; exit 1 ;;
 esac
 
 # Stale binaries die at runtime; make is incremental and cheap.
@@ -47,11 +47,11 @@ need facade/src/face
 need facade/src/squiz
 need facade/src/broker
 need faces/veneer
-need faces/flint
+need faces/flintlock
 need apps/countdown
 need apps/visage
 need apps/brochure
-[ "$FACE_TYPE" = flint ] && need faces/flint
+[ "$FACE_TYPE" = flintlock ] && need faces/flintlock
 need bindings/python
 
 SQUIZ="$REPO/facade/src/squiz/squiz"

@@ -8,7 +8,7 @@ messages during setup. After handoff, it steps aside.
 
 ```
 App A ──BIND──▶ facaded ──FACE──▶ veneer
-App B ──BIND──▶ facaded ──FACE──▶ flint
+App B ──BIND──▶ facaded ──FACE──▶ flintlock
 Admin ──BIND──▶ facaded ──store──▶ DB
 ```
 
@@ -102,7 +102,7 @@ share the same FACE process. `ref_count` tracks usage.
 ```
 App A (session 1) ──→ veneer (ref_count=2)
 App B (session 2) ──→ veneer (ref_count=2)
-App C (session 3) ──→ flint (ref_count=1)
+App C (session 3) ──→ flintlock (ref_count=1)
 ```
 
 When the last app disconnects from a FACE, ref_count hits 0, and
@@ -112,7 +112,7 @@ This means:
 - **Efficient** — one veneer process for 10 apps, not 10 processes
 - **Isolated** — different face types are separate processes
 - **Clean shutdown** — FACE dies when no one needs it
-- **Crash isolation** — veneer crash doesn't affect flint
+- **Crash isolation** — veneer crash doesn't affect flintlock
 
 ## The blueprint pipeline
 

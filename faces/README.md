@@ -5,7 +5,7 @@ A **face** draws the widget tree an app declares. Apps never draw.
 | Face | Toolkit | Notes |
 |------|---------|--------|
 | [veneer](veneer/) | GTK3 | Default reference face |
-| [flint](flint/) | FLTK 1.4 | C++; veneer parity target |
+| [flintlock](flintlock/) | FLTK 1.4 | C++; veneer parity target |
 | [dandy](dandy/) | WebKitGTK | HTML face, embedded in-process |
 | [facade-ctl](facade-ctl/) | headless CLI | JSON-lines seat/observer |
 

@@ -256,11 +256,11 @@ def main() -> int:
     # Also ensure a distinctive narration is current: guide already said welcome.
     # Optionally advance one beat via signal? Keep welcome — it's the open say.
 
-    step("switch veneer → flint")
-    check(do_switch("flint"), "switch_face flint send rc=0")
-    check(wait_face_state("flint", 10.0), "session RUNNING on flint")
+    step("switch veneer → flintlock")
+    check(do_switch("flintlock"), "switch_face flintlock send rc=0")
+    check(wait_face_state("flintlock", 10.0), "session RUNNING on flintlock")
 
-    step("switch flint → veneer (the Bug 5 repro)")
+    step("switch flintlock → veneer (the Bug 5 repro)")
     off2 = veneer_log_offset()
     check(do_switch("veneer"), "switch_face veneer send rc=0")
     check(wait_face_state("veneer", 10.0), "session RUNNING on veneer")

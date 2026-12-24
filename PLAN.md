@@ -16,7 +16,7 @@
 - QUIC transport + PSK auth in facaded (`HAVE_QUIC`)
 - LAN peer golden path green (`test/quic/test_net.sh` ALL PASS)
 - Peer redial (2s cadence) — A outlives B's start time
-- Face swap local: veneer ↔ flint ↔ dandy gated run 16/16
+- Face swap local: veneer ↔ flintlock ↔ dandy gated run 16/16
 - facade-ctl + facade-acme in tree; advice docs present
 - i18n end-to-end + stylesheet hot-reload
 - lifecycle 20/20; `tools/test.sh` 13/13 green
@@ -117,7 +117,7 @@ The "app on one host, window on my desktop" moment. Must feel instant and native
 - Local self-guided tour (`apps/demonstrator/`) — script A/B/C, human clicks Next
 - `apps/brochure` — Go markdown companion, network-beat object
 - veneer Markdown + box fill; GLib criticals gone
-- Peer redial; flint in tree; dandy late-join improvements
+- Peer redial; flintlock in tree; dandy late-join improvements
 - facade-ctl + facade-acme + face attach API; advice docs
 - lifecycle 20/20; test.sh 13/13; face_swap 16/16
 - i18n end-to-end; stylesheet hot-reload; Layer 4 DB overrides

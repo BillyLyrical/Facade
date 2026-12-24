@@ -6,7 +6,7 @@ A practical guide for developers building apps on the Facade framework.
 
 Facade separates your app's logic from its presentation. You write blueprints
 (describing what the UI looks like) and logic (describing what it does). A
-face — veneer (GTK3), flint (FLTK), dandy (WebKitGTK), or something yet unwritten — renders the actual pixels.
+face — veneer (GTK3), flintlock (FLTK), dandy (WebKitGTK), or something yet unwritten — renders the actual pixels.
 
 You never touch a widget toolkit. You never lay out a button. You never
 position a label. You describe structure and meaning; the face handles
@@ -18,7 +18,7 @@ This is not a restriction. It is a liberation from decades of GUI fiddling.
 
 **Clean separation.** Logic, UI structure, and rendering live in separate
 processes. Changes to one don't affect the others. You can swap veneer for
-flint without touching your app.
+flintlock without touching your app.
 
 **No toolkit dependency.** Your app links against `libfacade-bind.so`, not
 GTK or Qt. You don't pull in a widget library, an event loop, or a
@@ -32,7 +32,7 @@ code. The face handles the rest.
 receives the translated string — you never concatenate, format, or
 locale-aware anything. The framework handles fallback chains and pluralisation.
 
-**Renderer-agnostic.** One blueprint works with veneer, flint, dandy, or any future
+**Renderer-agnostic.** One blueprint works with veneer, flintlock, dandy, or any future
 face. Your app doesn't know or care which renderer is active.
 
 **Hot reload.** Stylesheets can be updated without restarting the app.

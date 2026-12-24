@@ -18,7 +18,7 @@ if [ "${FACADE_NO_RESTART:-0}" != "1" ]; then
 	timeout 2 kill -TERM $(pgrep -u "$(id -u)" -x facaded) 2>/dev/null || true
 	timeout 2 kill -TERM $(pgrep -u "$(id -u)" -x groucho) 2>/dev/null || true
 	timeout 2 kill -TERM $(pgrep -u "$(id -u)" -x veneer) 2>/dev/null || true
-	timeout 2 kill -TERM $(pgrep -u "$(id -u)" -x flint) 2>/dev/null || true
+	timeout 2 kill -TERM $(pgrep -u "$(id -u)" -x flintlock) 2>/dev/null || true
 	timeout 2 kill -TERM $(pgrep -u "$(id -u)" -x rapture) 2>/dev/null || true
 	timeout 2 kill -TERM $(pgrep -u "$(id -u)" -x cockpit) 2>/dev/null || true
 	timeout 2 kill -TERM $(pgrep -u "$(id -u)" -x dandy) 2>/dev/null || true
@@ -80,11 +80,11 @@ make -C faces/veneer >/dev/null 2>&1 || { echo "BUILD FAILED: faces/veneer" >&2;
 echo "  veneer"
 
 if command -v fltk-config >/dev/null 2>&1; then
-	make -C faces/flint clean 2>/dev/null >/dev/null
-	make -C faces/flint >/dev/null 2>&1 || { echo "BUILD FAILED: faces/flint" >&2; exit 1; }
-	echo "  flint"
+	make -C faces/flintlock clean 2>/dev/null >/dev/null
+	make -C faces/flintlock >/dev/null 2>&1 || { echo "BUILD FAILED: faces/flintlock" >&2; exit 1; }
+	echo "  flintlock"
 else
-	echo "  flint (skipped — optional FLTK not found)"
+	echo "  flintlock (skipped — optional FLTK not found)"
 fi
 
 if [ -d "$FACES_EXT/rapture" ]; then
@@ -160,8 +160,8 @@ cp facade/src/broker/facaded      "$BIN_DIR/"
 cp facade/src/squiz/squiz        "$BIN_DIR/"
 cp facade/src/polyglot/polyglot  "$BIN_DIR/"
 cp faces/veneer/veneer         "$BIN_DIR/"
-if [ -f faces/flint/flint ]; then
-	cp faces/flint/flint "$BIN_DIR/"
+if [ -f faces/flintlock/flintlock ]; then
+	cp faces/flintlock/flintlock "$BIN_DIR/"
 fi
 [ -f "$FACES_EXT/rapture/rapture" ] && cp "$FACES_EXT/rapture/rapture" "$BIN_DIR/" || true
 [ -f "$FACES_EXT/cockpit/cockpit" ] && cp "$FACES_EXT/cockpit/cockpit" "$BIN_DIR/" || true

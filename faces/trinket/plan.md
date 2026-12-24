@@ -145,7 +145,7 @@ font_size=14
   `bg`/`fg`/`selectbg`/`selectfg`/`disabledfg`/`fieldbg`/`trough`.
 - Toplevels are classic Tk: after theme/colour apply we set
   `$win configure -background` from `ttk::style lookup . -background`.
-- CSS is logged and ignored (flint precedent — Tk has no CSS engine).
+- CSS is logged and ignored (flintlock precedent — Tk has no CSS engine).
 - Hot-reload: `on_config` re-runs the same path.
 
 `styles/` is **trinket's** pack (`{name}.tcl`, not tk's `{name}Theme.tcl`).

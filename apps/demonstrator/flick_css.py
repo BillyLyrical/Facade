@@ -3,7 +3,7 @@
 
 Opens countdown under squiz (Phase A, no daemon) with a live .css file,
 then overwrites that file with each skin once per interval. The broker's
-mtime watch pushes CMD_CONFIG; veneer swaps its GtkCssProvider. flint
+mtime watch pushes CMD_CONFIG; veneer swaps its GtkCssProvider. flintlock
 ignores CSS — that asymmetry is the point (skin is face policy).
 
   apps/demonstrator/flick_css.py              # 4 skins, 1s each, loop

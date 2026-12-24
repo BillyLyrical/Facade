@@ -50,7 +50,7 @@ visage is `(s2,1)`.
 | Case | Shape | What the face holds |
 |------|--------|---------------------|
 | **Monoculture** | One face type for most/all apps; busy desktop | One process, **many sessions**, many windows — table keyed `(session,surface)` can be large (dozens of apps × several windows) |
-| **Plethora of faces** | User installs and runs many face types (veneer, flint, dandy, third-party) | **Many face processes**, each with a **sparse** set of `(session,surface)` pairs it currently renders |
+| **Plethora of faces** | User installs and runs many face types (veneer, flintlock, dandy, third-party) | **Many face processes**, each with a **sparse** set of `(session,surface)` pairs it currently renders |
 
 Implications:
 
@@ -450,7 +450,7 @@ APP                                                 FACE
  │                                                    │
  │── CMD_CAPTURE_REQUEST(surface_id, no payload) ────→│
  │                                                    │ on_capture callback
- │                                                    │ (veneer: gdk_pixbuf, flint: FLTK)
+ │                                                    │ (veneer: gdk_pixbuf, flintlock: FLTK)
  │←── CMD_CAPTURE_IMAGE(u32 png_len, u8[] png) ──────│
  │   (png_len=0 = unsupported/error)                  │
 ```

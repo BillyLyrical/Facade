@@ -10,7 +10,7 @@
 #
 # Usage:
 #   tools/demo_golden.sh                # veneer face (default)
-#   tools/demo_golden.sh --face flint   # FLTK face
+#   tools/demo_golden.sh --face flintlock   # FLTK face
 #   tools/demo_golden.sh --face mock    # mock_face (headless / CI)
 #   tools/demo_golden.sh --timeout 30   # auto-exit after N seconds
 #
@@ -43,9 +43,9 @@ done
 
 case "$FACE_TYPE" in
 	veneer) FACE_BIN="$REPO/faces/veneer/veneer" ;;
-	flint)  FACE_BIN="$REPO/faces/flint/flint" ;;
+	flintlock)  FACE_BIN="$REPO/faces/flintlock/flintlock" ;;
 	mock)   FACE_BIN="$REPO/test/lifecycle/mock_face" ;;
-	*) echo "unknown face: $FACE_TYPE (use veneer|flint|mock)" >&2; exit 1 ;;
+	*) echo "unknown face: $FACE_TYPE (use veneer|flintlock|mock)" >&2; exit 1 ;;
 esac
 [ -x "$FACE_BIN" ] || { echo "ERROR: face binary: $FACE_BIN" >&2; exit 1; }
 

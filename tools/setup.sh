@@ -145,7 +145,7 @@ fi
 # the user's existing default choice.
 if [ -d "$BIN_DIR" ]; then
 	EXISTING=$(sqlite3 "$DB" "SELECT COUNT(*) FROM faces;" 2>/dev/null || echo "0")
-	for fac in veneer flint dandy; do
+	for fac in veneer flintlock dandy; do
 		if [ -x "$BIN_DIR/$fac" ]; then
 			sqlite3 "$DB" "INSERT OR IGNORE INTO faces (id, path, name, is_default) VALUES ('$fac', '$BIN_DIR/$fac', '$fac', 0);"
 		fi
@@ -153,7 +153,7 @@ if [ -d "$BIN_DIR" ]; then
 	# Pick a default only on the first seed, so later runs keep the user's pick.
 	if [ "$EXISTING" = "0" ]; then
 		DEFAULT_FAC=""
-		for fac in veneer flint dandy; do
+		for fac in veneer flintlock dandy; do
 			if [ -x "$BIN_DIR/$fac" ]; then
 				DEFAULT_FAC="$BIN_DIR/$fac"
 				break

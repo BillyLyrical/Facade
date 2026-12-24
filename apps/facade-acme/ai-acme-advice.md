@@ -88,7 +88,7 @@ quit
 - **Var names are yours** (`bind("score")`). Push with `set`; display via
   `Var[bind("…")]` in the tree.
 - Multi-window: multiple `Window[]` under one `App`/root — same as countdown2.
-- User picks the Face (veneer/flint/…). Do not expect acme to switch it.
+- User picks the Face (veneer/flintlock/…). Do not expect acme to switch it.
 
 ## Limits observed
 

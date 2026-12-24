@@ -159,7 +159,7 @@ existing direct-channel infrastructure.
   rasterised (embedded font + stylesheet RGB). See `faces/pewter/plan.md`.
 - **trinket (Tk)**: `XGetImage` on the first toplevel → RGB → libpng.
   Text: `len = 0`.
-- **flint (FLTK)**: `fl_read_image` on the first `Fl_Double_Window` → RGB →
+- **flintlock (FLTK)**: `fl_read_image` on the first `Fl_Double_Window` → RGB →
   `fl_write_png` (temp file read-back). Text: `len = 0`.
 - **dandy (WebKitGTK)**: `gdk_pixbuf_get_from_window` on the surface's
   GtkWindow → PNG. Text `len = 0`.

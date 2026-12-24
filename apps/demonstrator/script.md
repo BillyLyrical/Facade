@@ -279,14 +279,14 @@ Cool.                                                 [Start]
 | **Window** | This is Visage — a Face explorer. |
 | | Pick a running app, pick a Face, hot-swap the renderer. |
 | | A Face is a renderer — it reads the blueprint and draws it. |
-| | veneer is GTK. flint is FLTK. |
+| | veneer is GTK. flintlock is FLTK. |
 | | Swap Countdown's Face and the count keeps running. |
 | | The app never knew which Face you attached, and it never will. |
-| **Terminal** | `  veneer (GTK3) · flint (FLTK)` |
+| **Terminal** | `  veneer (GTK3) · flintlock (FLTK)` |
 | | `  CMD_SWITCH_FACE  —  count keeps running through the swap` |
-| | `CMD_SWITCH_FACE  veneer → flint   (count=42)` |
-| | `CMD_SWITCH_FACE  flint → veneer   (count=41)` |
-| **Human** | Pick veneer / flint. Count keeps running. |
+| | `CMD_SWITCH_FACE  veneer → flintlock   (count=42)` |
+| | `CMD_SWITCH_FACE  flintlock → veneer   (count=41)` |
+| **Human** | Pick veneer / flintlock. Count keeps running. |
 | **Guide** | Bring up visage. Human chooses the face. Never the countdown seat. |
 
 ### B6 · networked Facade

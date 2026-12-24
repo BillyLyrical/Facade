@@ -1,4 +1,4 @@
-# flint — FLTK face for Facade
+# flintlock — FLTK face for Facade
 # FLTK discovery: FLTK_CONFIG > FLTK_DIR/{,bin/}fltk-config > PATH
 
 CXX      ?= g++
@@ -49,25 +49,25 @@ LDLIBS   += $(FACADE_LIBS) $(FLTK_LDLIBS) \
 
 .PHONY: all clean install
 
-all: flint
+all: flintlock
 
-flint: main.o flint.o widget.o stylesheet.o
+flintlock: main.o flintlock.o widget.o stylesheet.o
 	$(CXX) -o $@ $^ $(LDLIBS)
 
-main.o: main.cpp flint.h widget.h
+main.o: main.cpp flintlock.h widget.h
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-flint.o: flint.cpp flint.h
+flintlock.o: flintlock.cpp flintlock.h
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-widget.o: widget.cpp widget.h flint.h
+widget.o: widget.cpp widget.h flintlock.h
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-stylesheet.o: stylesheet.cpp flint.h
+stylesheet.o: stylesheet.cpp flintlock.h
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-install: flint
-	cp flint $(HOME)/bin/
+install: flintlock
+	cp flintlock $(HOME)/bin/
 
 clean:
-	rm -f *.o flint
+	rm -f *.o flintlock

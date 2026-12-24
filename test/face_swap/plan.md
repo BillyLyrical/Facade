@@ -1,4 +1,4 @@
-# test/face_swap — veneer ↔ flint swap gate (+ dandy smoke)
+# test/face_swap — veneer ↔ flintlock swap gate (+ dandy smoke)
 
 Proves PLAN Phase 3's local line: swapping a live surface between two
 renderer faces works end-to-end. This is the wire path visage's *Try*
@@ -9,8 +9,8 @@ button drives (`CMD_SWITCH_FACE` admin → broker REPLACE → new face
 
 acme holds a session on veneer; then, via `CMD_SWITCH_FACE`:
 
-1. veneer → **flint**   — session shows `flint`, `RUNNING`
-2. flint → **veneer**   — back to `veneer`, `RUNNING`
+1. veneer → **flintlock**   — session shows `flintlock`, `RUNNING`
+2. flintlock → **veneer**   — back to `veneer`, `RUNNING`
 3. veneer → **dandy**   — smoke: `dandy`, `RUNNING` (process alive — no HTTP port)
 4. dandy → **veneer**   — home on the default face
 
@@ -34,7 +34,7 @@ not from the driver's send status — send success only proves the wire.
   (broker is fail-closed: unlisted admin names are demoted and the swap
   silently does nothing — if swaps time out, check this first).
 - faces DB rows must name the same ids the swap targets (`veneer`,
-  `flint`, `dandy`) or REPLACE can't find a path.
+  `flintlock`, `dandy`) or REPLACE can't find a path.
 
 ## Gotcha: switch only lands on RUNNING
 
@@ -48,7 +48,7 @@ make -C test/face_swap
 ~/bin/suck -T 90 ./test/face_swap/test_face_swap.sh
 ```
 
-Needs a display (veneer/flint are GUI faces). Opens windows on your
+Needs a display (veneer/flintlock are GUI faces). Opens windows on your
 desktop. Logs land in `test/face_swap/log/` — that directory is the
 recorded run.
 

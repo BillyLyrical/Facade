@@ -2,7 +2,7 @@
 
 Proves PLAN Phase 4's no-blank-vars / var-replay requirement on the real
 golden path: `apps/countdown/countdown` running across `facade-ctl`
-`take`/`signal`/`release`, `CMD_SWITCH_FACE` (`veneer` ↔ `flint`), and
+`take`/`signal`/`release`, `CMD_SWITCH_FACE` (`veneer` ↔ `flintlock`), and
 multi-window blueprint `toggle` reload (`countdown.face` ↔ `countdown2.face`).
 
 ## What one run proves
@@ -13,22 +13,22 @@ multi-window blueprint `toggle` reload (`countdown.face` ↔ `countdown2.face`).
    With the timer frozen (no ticks repainting over missing vars):
    - **take → start → stop → release:** respawned `veneer` renders `N` and
      `"Paused"` (the historical *"empty Title after release"* case).
-   - **veneer → flint → veneer:** both faces receive the frozen `N` and
+   - **veneer → flintlock → veneer:** both faces receive the frozen `N` and
      `"Paused"`.
 2. **Multi-window blueprint reload (`toggle`, still stopped at `N`):**
    - **1-window → 2-window (`countdown2.face`):** registers as one
      multi-window surface; receives frozen `N`, `status="Paused"`, and
      `log="Switched to two-window"`.
-   - **2-window veneer → flint → veneer:** both faces receive all three
+   - **2-window veneer → flintlock → veneer:** both faces receive all three
      frozen vars across the two-window surface.
    - **2-window → 1-window (`countdown.face`):** the restored single veneer
      surface still holds frozen `N` and `"Paused"`.
 3. **Running phase (live countdown across swaps):**
    - `start` → `release` → `veneer` shows `"Counting..."` and ticking values.
-   - `veneer → flint` while ticking: `flint` receives at least 3 strictly
+   - `veneer → flintlock` while ticking: `flintlock` receives at least 3 strictly
      decreasing non-blank integer counts and `"Counting..."`.
-   - `flint → veneer` while ticking: `veneer` resumes seamlessly (`<=`
-     flint's last value) with strictly decreasing non-blank counts.
+   - `flintlock → veneer` while ticking: `veneer` resumes seamlessly (`<=`
+     flintlock's last value) with strictly decreasing non-blank counts.
 
 Throughout all phases: same session id, same `countdown` pid (never
 restarts), and zero blank `on_var` texts on either face.
@@ -41,16 +41,16 @@ restarts), and zero blank `on_var` texts on either face.
 | `test_face_vars.py` | sandbox (`tmp/`), `facade-ctl` driver, `switch_face` driver, value assertions |
 | `test/face_swap/switch_face` | shared one-shot `CMD_SWITCH_FACE` admin driver |
 | `apps/countdown` | real app under test (staged blueprints in `tmp/apps/countdown/`) |
-| `faces/veneer`, `faces/flint` | real GUI faces (`on_var` debug parity logs actual widget updates) |
+| `faces/veneer`, `faces/flintlock` | real GUI faces (`on_var` debug parity logs actual widget updates) |
 
 ## Evidence sources (pre-logging-migration)
 
 - **`facade-ctl` (`take` / `vars` / `observe` + `tree`):** interactive
   wire-level vars and exact `(surface, node_id) → bind_var` map without
   disturbing live faces (`observe` is read-only).
-- **Face `on_var` debug lines:** both `veneer` and `flint` emit
+- **Face `on_var` debug lines:** both `veneer` and `flintlock` emit
   `on_var: surface=%u node=%u label text='%s'` for text/label widget
-  updates. The gate records byte offsets into `~/dev/tmp/{veneer,flint}-<sid>.log`
+  updates. The gate records byte offsets into `~/dev/tmp/{veneer,flintlock}-<sid>.log`
   before each transition and archives each slice under `test/face_vars/log/`.
   When the logging migration moves face logs to `stderr`, only the reader
   helper in `test_face_vars.py` changes.

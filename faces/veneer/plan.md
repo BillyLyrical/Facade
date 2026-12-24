@@ -92,7 +92,7 @@ gtk_widget_show_all(window);
 gtk_main();
 ```
 
-This is simpler than flint's manual loop and avoids blocking GTK.
+This is simpler than flintlock's manual loop and avoids blocking GTK.
 
 ### Packing policy (`pack_child`)
 
@@ -104,7 +104,7 @@ or Box forces it (the old margin-only heuristic left Markdown tiny).
 
 ### Two-phase tree build
 
-1. **Populate phase** (during callbacks): `on_widget` and `on_prop` fill the flat `VeneerTree` array — same pattern as flint. No GTK widgets created yet.
+1. **Populate phase** (during callbacks): `on_widget` and `on_prop` fill the flat `VeneerTree` array — same pattern as flintlock. No GTK widgets created yet.
 
 2. **Build phase** (`on_done`): Walk tree top-down from `root_id`, create `GtkWindow` → children recursively. Each `VeneerWidget` gets a `GtkWidget *gtk` pointer for later var/signal updates.
 
@@ -302,7 +302,7 @@ clean:
 11. Menu/toolbar hierarchy
 12. Grid child placement
 13. Multi-surface management
-14. Test with flint's test_blueprint
+14. Test with flintlock's test_blueprint
 
 ## Build Dependencies
 

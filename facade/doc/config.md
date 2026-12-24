@@ -97,7 +97,7 @@ Admin apps can send `CMD_*` messages to modify database state. Regular apps are 
 
 ### `[face]`
 
-Settings for face renderers (veneer, flint, dandy, etc.).
+Settings for face renderers (veneer, flintlock, dandy, etc.).
 
 | Key | Type | Default | Description |
 |-----|------|---------|-------------|

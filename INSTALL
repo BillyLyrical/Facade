@@ -33,7 +33,7 @@ Required (hello + veneer + facaded core):
   libsqlite3-dev                       facaded SQLite DB (sqlite3.h)
   libssl-dev                           TLS/QUIC (libssl, libcrypto)
   libgtk-3-dev                         veneer (GTK3 face)
-  libcmark-dev                         flint Markdown (plain CommonMark)
+  libcmark-dev                         flintlock Markdown (plain CommonMark)
   libcmark-gfm-dev                     veneer Markdown widget (GFM parsing)
   libcmark-gfm-extensions-dev          veneer Markdown widget (tables,
                                        strikethrough — second dependency
@@ -41,7 +41,7 @@ Required (hello + veneer + facaded core):
 
 Optional:
 
-    sudo apt install libfltk1.4-dev     # flint — any FLTK dev package that
+    sudo apt install libfltk1.4-dev     # flintlock — any FLTK dev package that
                                         # provides fltk-config (FLTK ≥ 1.4)
     sudo apt install libwebkit2gtk-4.1-dev  # dandy — WebKitGTK face
                                         # (pkg-config webkit2gtk-4.1;
@@ -112,9 +112,9 @@ picoquic (QUIC; pulls picotls into its build tree):
     #   ../picoquic/build/_deps/picotls-build/   (libpicotls-*.a)
     # Do not silent-delete once facaded is linked with QUIC.
 
-flint (FLTK): fltk-config on PATH — supplied by any installed FLTK dev
+flintlock (FLTK): fltk-config on PATH — supplied by any installed FLTK dev
 package (Debian: libfltk1.4-dev); no sibling source tree. See
-faces/flint/plan.md.
+faces/flintlock/plan.md.
 
 
 5. Build Facade
@@ -144,7 +144,7 @@ to seed the face registry and set the default face):
     cp facade/src/broker/facaded facade/src/squiz/squiz ~/bin/
 
     make -C faces/veneer          # veneer (GTK3)
-    make -C faces/flint           # optional (FLTK)
+    make -C faces/flintlock           # optional (FLTK)
     make -C apps/hello            # hello
     make -C apps/countdown        # optional demo
     cp faces/veneer/veneer apps/hello/hello ~/bin/

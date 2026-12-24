@@ -209,10 +209,10 @@ replay session.log --face veneer --fast
 replay session.log --face veneer --step
 ```
 
-**Cross-face:** Record on veneer, replay on flint.
+**Cross-face:** Record on veneer, replay on flintlock.
 
 ```
-replay session.log --face flint
+replay session.log --face flintlock
 ```
 
 This tests whether different faces render the same state correctly.
@@ -394,7 +394,7 @@ replay /tmp/prod_session.log --face veneer --speed 10
 
 ```
 # Record expert user session
-replay /tmp/expert_session.log --face flint --speed 1.0
+replay /tmp/expert_session.log --face flintlock --speed 1.0
 
 # Play at trade show, no live app needed
 ```

@@ -15,11 +15,11 @@ on screen is either us showing structure or their own hands proving it.
 
 - Star app: **countdown** — drive it (Start/Stop/Reset), toggle 1↔2
   windows while it counts (`facade_bind_reload`).
-- Faces: **veneer (GTK3) · flint (FLTK)** — two toolkits, one
+- Faces: **veneer (GTK3) · flintlock (FLTK)** — two toolkits, one
   blueprint. **visage** hot-swaps them live. dandy is out of the demo
   (slow; browser prefs unreliable).
 - **CSS is a selling point**: dedicated skins for veneer
-  (flint ignores CSS — that asymmetry IS the point: skin is face
+  (flintlock ignores CSS — that asymmetry IS the point: skin is face
   policy, structure is contract).
 - i18n: live language-change beat — labels flip, code doesn't.
 - **squiz opens** (no daemon/DB/config), **facaded takes over** for
@@ -47,13 +47,13 @@ on screen is either us showing structure or their own hands proving it.
 | # | Beat | Kind | What happens |
 |---|------|------|--------------|
 | 6 | Transition | page | squiz is Notepad for blueprints; facaded is the OS they live in. |
-| 7 | Swap the renderer | hands-on | visage: pick countdown, Try veneer/flint — count continues. |
-| 8 | Skin | hands-on | CSS flip: veneer recolors live (broker mtime hot-reload); flint refuses. |
+| 7 | Swap the renderer | hands-on | visage: pick countdown, Try veneer/flintlock — count continues. |
+| 8 | Skin | hands-on | CSS flip: veneer recolors live (broker mtime hot-reload); flintlock refuses. |
 | 9 | i18n language change | page + live | Flip language; labels change, code doesn't. |
-| 10 | LLMs can write a Face | page | `face.h` + a widget switch; mock_face/flint/veneer draw the same tree. |
+| 10 | LLMs can write a Face | page | `face.h` + a widget switch; mock_face/flintlock/veneer draw the same tree. |
 | 11 | acme & ctl | page | *If* you have an agent these are the safe handles (JSON lines, named vars/signals). `facade-ctl sessions` runs live, read-only. NOT driven here. |
 | 12 | Your language + the wire is tiny | page | C/Perl/Go/Python bindings; `wire.h` message types; no DOM, no framebuffer tunnel. |
-| 13 | Honest limits | page | One seat per surface; local UDS has no peer-cred; flint ignores CSS; acme is local bind. |
+| 13 | Honest limits | page | One seat per surface; local UDS has no peer-cred; flintlock ignores CSS; acme is local bind. |
 
 ### Phase C — network
 
@@ -130,7 +130,7 @@ Copy-path notes:
   face would make the remote half work on headless SSH hosts — no
   GUI toolkit on B, no X11 forwarding, window is a terminal pane.
   That fits the Tier 1/2 audience (often a bare server or second
-  account) better than veneer/flint. **Live vars now land** after
+  account) better than veneer/flintlock. **Live vars now land** after
   `FACE_READY` (pewter watches the app socket; the old broker-only
   fd left `on_var` dead). Brochure paints `docs`/`title`/`body`.
   Host B’s payload shrinks to facaded + `libfacade-face.so` + pewter
@@ -231,7 +231,7 @@ Copy-path notes:
 7. **Real hex dump** — one actual VAR message's bytes in the terminal:
    "this is the entire cost of changing a label."
 8. ~~**dandy scope**~~ — dropped: dandy is out of the demo (slow;
-   browser prefs unreliable). Keep veneer/flint only.
+   browser prefs unreliable). Keep veneer/flintlock only.
 9. **i18n flip mechanism** — settings UI (groucho) vs CLI/import vs
    sandbox pack swap; which second language?
 10. **Network beat flavor** — hands-on "you start broker B" (prints
@@ -241,11 +241,11 @@ Copy-path notes:
 
 ## Open items (needed by the run-of-show regardless)
 
-- Sandbox faces DB: veneer + flint + facade-ctl (no dandy — out of
+- Sandbox faces DB: veneer + flintlock + facade-ctl (no dandy — out of
   the demo).
 - visage admin list in the sandbox config (`CMD_SWITCH_FACE` path).
 - CSS skins: veneer sheet that reads well (GtkCssProvider).
-  `faces/veneer/styles/gtk-aqua.css` is material. flint unaffected
+  `faces/veneer/styles/gtk-aqua.css` is material. flintlock unaffected
   by design.
 - i18n: one second-language pack for countdown (keys are already
   `@`-style).

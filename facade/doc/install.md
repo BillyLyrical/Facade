@@ -125,7 +125,7 @@ Installed **renderers** live in the SQLite `faces` table — not a filesystem sc
 
 | Column | Meaning |
 |--------|---------|
-| `id` | Short name on the wire (`veneer`, `flint`, …) |
+| `id` | Short name on the wire (`veneer`, `flintlock`, …) |
 | `path` | Absolute path to the face binary |
 | `name` | Display name (often same as `id`) |
 | `is_default` | 0/1 — one default row |
@@ -136,7 +136,7 @@ sqlite3 ~/.facade/db/facade.db 'SELECT id, path, is_default FROM faces;'
 
 ### Add a face
 
-1. **`tools/setup.sh`** — seeds `~/bin/{veneer,flint,dandy}` with
+1. **`tools/setup.sh`** — seeds `~/bin/{veneer,flintlock,dandy}` with
    `INSERT OR IGNORE` when the binary exists (dandy is optional/out-of-tree).
    Default set only on first seed.
 2. **Admin wire** — `CMD_ADD_FACE` / `facade_bind_cmd_add_face` (admin only).

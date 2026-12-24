@@ -123,7 +123,7 @@ app's own data, not ops data.
 
 | Who | debug (§1) | events (§2) | journal (§3) |
 |---|---|---|---|
-| face (vener/flint/dandy) | **stderr only, never a file** | never | never |
+| face (vener/flintlock/dandy) | **stderr only, never a file** | never | never |
 | app (countdown, acme, …) | `$FACADE_HOME/log/<app>.log` | never | own identity dir |
 | broker (facaded) | `$FACADE_HOME/log/facaded.log` | **only writer** | never |
 | CLI tools (facade-ctl, …) | stderr only | never | never |
@@ -131,7 +131,7 @@ app's own data, not ops data.
 ## Migration from today's regime
 
 - [ ] Faces stop writing log files — kill `~/dev/tmp/veneer-%u.log` (hardcoded),
-      `$HOME/dev/tmp/flint-%u.log`, dandy's ad-hoc path → stderr.
+      `$HOME/dev/tmp/flintlock-%u.log`, dandy's ad-hoc path → stderr.
 - [ ] One log state per process (fix `log.o` / `--exclude-libs` split).
 - [ ] `log_init(NULL)` derives the path; kill per-binary `snprintf` blocks.
 - [ ] Broker: `events.db` + one table + emit points at the kinds above.

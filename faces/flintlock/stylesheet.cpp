@@ -1,5 +1,5 @@
 /* stylesheet.cpp — facade-kv fonts/colours; CSS is not supported on FLTK */
-#include "flint.h"
+#include "flintlock.h"
 
 #include <FL/Fl.H>
 #include <FL/Fl_Group.H>
@@ -34,14 +34,27 @@ static void walk_labels(Fl_Widget *w, Fl_Font face, Fl_Fontsize size,
 	}
 }
 
-void flint_stylesheet_apply(FlintSurface *surf, uint8_t dialect,
+static void walk_fields(Fl_Widget *w, Fl_Color field, Fl_Color sel,
+                        bool set_field, bool set_sel)
+{
+	if (!w) return;
+	if (auto *in = dynamic_cast<Fl_Input_ *>(w)) {
+		if (set_field) in->color(field);
+		if (set_sel) in->selection_color(sel);
+	}
+	if (auto *g = w->as_group())
+		for (int i = 0; i < g->children(); i++)
+			walk_fields(g->child(i), field, sel, set_field, set_sel);
+}
+
+void flintlock_stylesheet_apply(FlintlockSurface *surf, uint8_t dialect,
                             const char *content, uint32_t len) {
 	if (!surf || !surf->windows[0] || !content || len == 0) return;
 	auto *win = static_cast<Fl_Window *>(surf->windows[0]);
 
 	if (dialect == STYLE_DIALECT_CSS) {
 		/* FLTK has no CSS engine — facade-kv is the preferred dialect. */
-		log_info("flint: CSS stylesheet ignored (%u bytes) — "
+		log_info("flintlock: CSS stylesheet ignored (%u bytes) — "
 		         "set dialect priority to FACADE_KV", len);
 		return;
 	}
@@ -77,6 +90,8 @@ void flint_stylesheet_apply(FlintSurface *surf, uint8_t dialect,
 	uint32_t text_rgb = facade_stylesheet_color(style, "text", 0);
 	uint32_t bg_rgb = facade_stylesheet_color(style, "bg", 0);
 	uint32_t surface_rgb = facade_stylesheet_color(style, "surface", 0);
+	uint32_t field_rgb = facade_stylesheet_color(style, "fieldbg", 0);
+	uint32_t select_rgb = facade_stylesheet_color(style, "selectbg", 0);
 
 	bool apply_fg = text_rgb != 0;
 	Fl_Color fg = hex_color(text_rgb, 0);
@@ -93,20 +108,26 @@ void flint_stylesheet_apply(FlintSurface *surf, uint8_t dialect,
 		}
 	}
 
+	/* Role overrides on live widgets (fields / selection). */
+	if (field_rgb || select_rgb)
+		walk_fields(win, hex_color(field_rgb, FLINTLOCK_COL_SURFACE),
+		            hex_color(select_rgb, FLINTLOCK_COL_STEEL_HI),
+		            field_rgb != 0, select_rgb != 0);
+
 	facade_stylesheet_free(style);
-	log_info("flint: facade-kv stylesheet applied (font=%d size=%d zoom=%.2f)",
+	log_info("flintlock: facade-kv stylesheet applied (font=%d size=%d zoom=%.2f)",
 	         (int)face, (int)size, surf->zoom);
 }
 
 /* User zoom (Ctrl+wheel). Pure step + per-surface apply.
  * Scales every label/text size by zoom — preserves heft and PROP_SIZE. */
-void flint_zoom_step(FlintSurface *surf, int dir) {
+void flintlock_zoom_step(FlintlockSurface *surf, int dir) {
 	if (!surf) return;
 	float z = surf->zoom * (dir > 0 ? 1.1f : 1.0f / 1.1f);
 	if (z < 0.5f) z = 0.5f;
 	if (z > 3.0f) z = 3.0f;
 	surf->zoom = z;
-	flint_zoom_apply(surf);
+	flintlock_zoom_apply(surf);
 }
 
 static void scale_fonts(Fl_Widget *w, double ratio) {
@@ -123,7 +144,7 @@ static void scale_fonts(Fl_Widget *w, double ratio) {
 	}
 }
 
-void flint_zoom_apply(FlintSurface *surf) {
+void flintlock_zoom_apply(FlintlockSurface *surf) {
 	if (!surf) return;
 	/* stylesheet_apply writes base*zoom. A later zoom change needs a
 	 * ratio walk so heft / PROP_SIZE stay proportional. */
@@ -136,5 +157,5 @@ void flint_zoom_apply(FlintSurface *surf) {
 		auto *win = static_cast<Fl_Window *>(surf->windows[i]);
 		if (win) scale_fonts(win, ratio);
 	}
-	log_info("flint: zoom %.2f (x%.3f)", surf->zoom, ratio);
+	log_info("flintlock: zoom %.2f (x%.3f)", surf->zoom, ratio);
 }

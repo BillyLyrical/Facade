@@ -118,7 +118,7 @@ app ──bind──▶ facaded ──face──▶ face (GTK3 / FLTK / WebKitGT
 | `facade/src/squiz` | single-app broker for quick demos — no config, no DB |
 | `facade/src/bind` | `libfacade-bind` — app-side library (C, with Go/Python/Perl bindings) |
 | `faces/veneer` | GTK3 face |
-| `faces/flint` | FLTK face |
+| `faces/flintlock` | FLTK face |
 | `faces/dandy` | WebKitGTK HTML face |
 | `faces/facade-ctl` | headless JSON-lines seat/observer |
 | `apps/` | hello, countdown, demonstrator (self-guided tour), brochure — example apps |

@@ -69,7 +69,7 @@ Rules of thumb that cost audit time to re-derive:
 - Surface ids are **session-local** (u8) — a window is `(session, surface)`, never surface alone.
 - Property keys use **underscores**, no hyphen normalization (`send_mode`, not `send-mode`).
 - Blueprint extension is `.face`. Perl tools live in `facade/tools/`, parse code in `facade/src/broker/parse/`.
-- In-tree faces: veneer (GTK3), flint (FLTK), dandy (WebKitGTK). Out-of-tree: rapture/cockpit/waxeye under sibling trees.
+- In-tree faces: veneer (GTK3), flintlock (FLTK), dandy (WebKitGTK). Out-of-tree: rapture/cockpit/waxeye under sibling trees.
 - There is no `MSG_*` opcode — the flat-command restructure killed them; everything is `CMD_*`.
 
 ## Architecture in 30 Seconds
@@ -82,7 +82,7 @@ Rules of thumb that cost audit time to re-derive:
    NEW_SURFACE with widget tree, parses it, fires on_widget/on_prop/on_bind/on_done
    callbacks. Also hosts the attach API: `facade_face_query_sessions` /
    `facade_face_attach` / `facade_face_release` (opcodes 0x28–0x2A).
-4. **Faces** — veneer (GTK3), flint (FLTK), dandy (WebKitGTK). Render
+4. **Faces** — veneer (GTK3), flintlock (FLTK), dandy (WebKitGTK). Render
    widgets, send signals back to apps, receive var updates.
 5. **squiz** — cut-down facaded for single-app dev. Handles full bind protocol
    for one session. No DB, no config.
@@ -206,7 +206,7 @@ make -C src/face         # libfacade-face.so
 make -C src/broker       # facaded binary + libfacade-broker.so
 make -C src/squiz        # squiz binary
 make -C ../faces/veneer   # veneer (GTK3)
-make -C ../faces/flint    # flint (FLTK)
+make -C ../faces/flintlock    # flintlock (FLTK)
 
 # Install C SDK (headers + .pc) into $FACADE_HOME
 make -C bindings/c install

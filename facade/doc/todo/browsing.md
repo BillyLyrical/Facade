@@ -42,7 +42,7 @@ different from the web (which mixes data + presentation in HTML+CSS+JS).
 ### 1. URI connect flow
 
 ```bash
-flint --connect face://alice@server.example.com:54321/lights
+flintlock --connect face://alice@server.example.com:54321/lights
 ```
 
 Replaces "connect to local facaded, wait for spawn" with:
@@ -145,7 +145,7 @@ other error; UI protocol doesn't change.
 
 ## Use cases (when built)
 
-- **Home automation:** `flint face://user@hub.local:54321/lights` — one hub, many services
+- **Home automation:** `flintlock face://user@hub.local:54321/lights` — one hub, many services
 - **Remote build monitor:** close laptop, go home, reconnect — same state
 - **Shared dashboard:** no auth, team sees same screen
 - **Hardware as a service:** `face://synth.local:54321/panel` — the synth IS the server

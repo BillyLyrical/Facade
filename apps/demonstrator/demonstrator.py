@@ -555,7 +555,7 @@ def write_facaded_sandbox():
 
     faces = {
         "veneer": os.path.join(REPO, "faces", "veneer", "veneer"),
-        "flint": os.path.join(REPO, "faces", "flint", "flint"),
+        "flintlock": os.path.join(REPO, "faces", "flintlock", "flintlock"),
     }
     db = sqlite3.connect(p["db"])
     db.executescript(
@@ -893,7 +893,7 @@ def beat_b_countdown(ctx, tour):
 def beat_b_visage(ctx, tour):
     ctx.visage.ensure()
     term("")
-    term("  veneer (GTK3) · flint (FLTK)")
+    term("  veneer (GTK3) · flintlock (FLTK)")
     term("  CMD_SWITCH_FACE  —  count keeps running through the swap")
 
 
@@ -1041,7 +1041,7 @@ BEATS_B = [
     ("Visage / Faces",
      "This is Visage — a Face explorer.\n"
      "Pick a running App, pick a Face, hot-swap the renderer.\n"
-     "Veneer is GTK. Flint is FLTK.\n"
+     "Veneer is GTK. Flintlock is FLTK.\n"
      "Swap Countdown's Face as the count keeps running.",
      beat_b_visage),
     ("networked Facade",

@@ -113,11 +113,11 @@ apps/demonstrator/run.sh
 
 Optional follow-up passes:
 - `DEMO_WALK=1 apps/demonstrator/run.sh` — verify debug walk mode
-- `apps/demonstrator/run.sh --face flint` — verify FLTK face
+- `apps/demonstrator/run.sh --face flintlock` — verify FLTK face
 
 Walk every beat:
 - **A1–A9 (`squiz`):** Welcome → Blueprint → `squiz` → `veneer` → CSS → Skin flick (2s flick, holds last skin) → rebirth onto sandbox `facaded`.
-- **B1–B6 (`facaded`):** Play **Countdown** (Start/Stop/Reset/Toggle), swap **Faces** in **visage** (`veneer` ↔ `flint` ↔ `dandy`), step through **i18n** (English → French → Russian → Pirate `Dead Ahead`).
+- **B1–B6 (`facaded`):** Play **Countdown** (Start/Stop/Reset/Toggle), swap **Faces** in **visage** (`veneer` ↔ `flintlock` ↔ `dandy`), step through **i18n** (English → French → Russian → Pirate `Dead Ahead`).
 - **C1–C3:** At **C1**, run the printed `test/demonstrator/tmp/start_peer.sh` + `brochure` command in a second `facedemoA` terminal and verify `facade-ctl sessions` on both brokers, then Next → Quit.
 
 ---

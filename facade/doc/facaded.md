@@ -26,7 +26,7 @@ reads/writes them directly.
                     ▼              ▼              ▼
               ┌─────────┐   ┌─────────┐   ┌─────────┐
               │ FACE 1  │   │ FACE 2  │   │ FACE 3  │
-              │ (veneer)│   │(flint) │   │(veneer) │
+              │ (veneer)│   │(flintlock) │   │(veneer) │
               └────┬────┘   └────┬────┘   └────┬────┘
                    │             │             │
               App A connects  App B connects  App C connects

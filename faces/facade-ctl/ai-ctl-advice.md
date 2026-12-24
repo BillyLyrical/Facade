@@ -146,7 +146,7 @@ a bit longer and retry — do not take again.
    → `state` to confirm; only release if `seated:true`.
 
 8. **Human still has the old window**  
-   After release, previous face (veneer/flint) is spawned again — that’s
+   After release, previous face (veneer/flintlock) is spawned again — that’s
    correct. During take, the old face got HIDE; the user sees ctl’s
    “window” only if something renders (ctl is headless — the *app* talks
    to ctl’s listen URI; there may be **no visible window** while seated).
@@ -244,7 +244,7 @@ One-shot discover (no seat):
 - [ ] `take` + `release` restore previous face without app restart  
 - [x] Refuses `set`/`signal` when not seat  
 - [x] No bind link, no admin on default help  
-- [ ] Works against countdown + veneer/flint with **no app code changes**
+- [ ] Works against countdown + veneer/flintlock with **no app code changes**
 
 If a live run fails one of the open boxes, capture `state`, the error
 line, and `facaded.log` around `FACE_ATTACH` / `REPLACE` / `OK_SURFACE`.

@@ -1,12 +1,12 @@
 #!/bin/sh
-# test_face_swap.sh — veneer ↔ flint swap gate (+ dandy smoke)
+# test_face_swap.sh — veneer ↔ flintlock swap gate (+ dandy smoke)
 #
 # Proves the local face-swap path end-to-end: the same CMD_SWITCH_FACE
 # visage's Try button sends (switch_face one-shot admin driver) must
 # move a live session between renderer faces while the app keeps
 # running, session id unchanged. Sequence:
 #
-#   veneer → flint → veneer → dandy → veneer
+#   veneer → flintlock → veneer → dandy → veneer
 #
 # Effect is asserted from `facade-ctl sessions` values, not from the
 # driver's send status. See plan.md for layering and gotchas.
@@ -19,7 +19,7 @@ REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$REPO"
 
 if [ -z "${DISPLAY:-}" ]; then
-	echo "ERROR: no DISPLAY — veneer/flint are GUI faces" >&2
+	echo "ERROR: no DISPLAY — veneer/flintlock are GUI faces" >&2
 	exit 1
 fi
 
@@ -30,7 +30,7 @@ ACME="$REPO/apps/facade-acme/facade-acme"
 CTL="$REPO/faces/facade-ctl/facade-ctl"
 SWITCH="$REPO/test/face_swap/switch_face"
 VEN="$REPO/faces/veneer/veneer"
-FLINT="$REPO/faces/flint/flint"
+FLINT="$REPO/faces/flintlock/flintlock"
 # dandy is in-tree (WebKit face); smoke is optional if not built.
 DANDY="${DANDY:-$REPO/faces/dandy/dandy}"
 
@@ -64,7 +64,7 @@ CREATE TABLE faces (
 INSERT INTO faces (id, path, name, is_default)
   VALUES ('veneer', '$VEN', 'veneer', 1);
 INSERT INTO faces (id, path, name, is_default)
-  VALUES ('flint', '$FLINT', 'flint', 0);
+  VALUES ('flintlock', '$FLINT', 'flintlock', 0);
 INSERT INTO faces (id, path, name, is_default)
   VALUES ('facade-ctl', '$CTL', 'facade-ctl', 0);
 SQL
@@ -162,7 +162,7 @@ do_swap() {
 
 # ── start facaded ──────────────────────────────────────────────
 
-echo "=== face-swap gate: veneer ↔ flint (+ dandy smoke) ==="
+echo "=== face-swap gate: veneer ↔ flintlock (+ dandy smoke) ==="
 echo "  workdir: $WORK"
 
 FACADE_HOME="$WORK" "$FACED" --config "$WORK/config" \
@@ -234,10 +234,10 @@ fi
 
 # ── the swaps ──────────────────────────────────────────────────
 
-step "swap veneer → flint"
-do_swap flint
+step "swap veneer → flintlock"
+do_swap flintlock
 
-step "swap flint → veneer"
+step "swap flintlock → veneer"
 do_swap veneer
 
 if [ "$HAVE_DANDY" = 1 ]; then

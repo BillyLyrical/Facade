@@ -2,7 +2,7 @@
 
 Practical guide for building Facade faces. Read `face.md` for the
 `libfacade-face` API reference. This document covers architecture,
-patterns, and lessons learned from veneer (GTK3) and flint (FLTK).
+patterns, and lessons learned from veneer (GTK3) and flintlock (FLTK).
 
 ## What a Face Does
 
@@ -129,7 +129,7 @@ OK_SURFACE). u8 is the per-session index size, not a face-wide id.
 
 Your face must work in both production shapes: **one shared face** for a
 whole busy desktop (many sessions at once), and **one of many faces**
-(the user may run veneer + flint + dandy + third-party concurrently).
+(the user may run veneer + flintlock + dandy + third-party concurrently).
 Either way the table key is `(session, surface)`. Face type is not part
 of the window id — the same pair can move to another face on switch.
 
@@ -159,7 +159,7 @@ GtkWidget *widget_build(VeneerWidget *w, VeneerCtx *ctx) {
 **Keep the array size in sync with opcodes.h.** When new widgets are
 added (check `WIDGET_*` constants), expand the dispatch table and
 update the bounds check. Same pattern for render tables in other
-faces (flint uses `RenderFn`).
+faces (flintlock uses `RenderFn`).
 
 Adding a new widget: write the function, add one table entry. No
 scanning, no string comparison.
@@ -697,4 +697,4 @@ Use for quick iteration on widget/property implementation.
 - `all_widgets.md` — Widget catalog, property tables
 - `spec/plan.md` — Spec pipeline, adding widgets/properties
 - `faces/veneer/` — GTK3 reference implementation (retained mode)
-- `faces/flint/` — FLTK implementation (immediate mode)
+- `faces/flintlock/` — FLTK implementation (immediate mode)

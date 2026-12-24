@@ -78,7 +78,7 @@ systemctl --user start groucho
 
 - **Blueprint changes** (edit `.face` file): Just restart the app service.
   The new blueprint is loaded from disk on startup.
-- **Face code changes** (edit veneer/flint C code): Rebuild the face,
+- **Face code changes** (edit veneer/flintlock C code): Rebuild the face,
   then restart the app service. Facaded spawns a fresh face process.
 - **facaded code changes**: `systemctl --user restart facaded` (stops apps too).
 

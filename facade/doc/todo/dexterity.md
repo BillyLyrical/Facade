@@ -474,7 +474,7 @@ Dexterity provides a user interface for driving and monitoring.
 │                                                      │
 │  Active Routes:                                      │
 │    App "lights" → home-pi → veneer     [relay]       │
-│    App "dash"   → tokyo.dex → flint  [relay]       │
+│    App "dash"   → tokyo.dex → flintlock  [relay]       │
 │    App "monitor" → direct              [handoff]     │
 │                                                      │
 │  Policy:                                             │
@@ -756,7 +756,7 @@ Mesh routes between regions.
 | Handoff to direct connection | Medium | Negotiate direct path |
 | WebSocket fallback | Medium | NNG WebSocket support |
 | TUI (terminal interface) | Medium | ncurses or similar |
-| GUI (facade face) | Medium | Blueprint + veneer/flint |
+| GUI (facade face) | Medium | Blueprint + veneer/flintlock |
 | Audit log | Small | SQLite logging |
 
 ## Phases

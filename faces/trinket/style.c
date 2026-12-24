@@ -16,7 +16,7 @@
  *
  * Colours map onto `ttk::style configure`/`map` — ttk widgets refuse
  * -fg/-bg; that is the whole reason this file exists as a table and
- * not a pile of per-widget option writes. CSS stays ignored (flint).
+ * not a pile of per-widget option writes. CSS stays ignored (flintlock).
  */
 
 #define _DEFAULT_SOURCE

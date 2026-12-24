@@ -9,7 +9,7 @@ Track what needs implementing in each face after spec pipeline runs.
 - [ ] `editable`: Switch between GtkComboBoxText (non-editable) and GtkComboBox with GtkEntry (editable)
 - [ ] `placeholder`: Call `gtk_combo_box_set_placeholder_text()` (GTK 3.6+)
 
-### flint (FLTK)
+### flintlock (FLTK)
 - [ ] `rows`: Limit visible items in custom dropdown render
 - [ ] `editable`: Custom text input overlay on dropdown
 - [ ] `placeholder`: Render placeholder text when nothing selected
@@ -38,7 +38,7 @@ toolkit-native mnemonic format.
 - [ ] Checkbox/Radio: use `_with_mnemonic()` variants
 - [ ] Label: use `gtk_label_new_with_mnemonic()` + `gtk_label_set_mnemonic_widget()` for Entry
 
-### flint (FLTK)
+### flintlock (FLTK)
 - [ ] Parse `{X}` in text, render mnemonic with underline
 
 ---
@@ -57,7 +57,7 @@ Lightweight Button that renders a Unicode glyph. Properties: char, size, colour,
 - [ ] Handle `alt_text` — `gtk_widget_set_name()` for accessibility
 - [ ] Add to dispatch table: `[WIDGET_EMOJI] = w_emoji`
 
-### flint (FLTK)
+### flintlock (FLTK)
 - [ ] Render emoji glyph using FLTK text functions
 - [ ] Handle size, colour, click detection
 
@@ -72,7 +72,7 @@ Bool. Same pattern as bold. Added to: Label, Button, Checkbox, Radio, MenuItem, 
 - [ ] Add `ph_underline()` handler — apply PANGO_UNDERLINE_SINGLE attribute
 - [ ] Add to `prop_handlers[]`: `[PROP_UNDERLINE] = ph_underline`
 
-### flint (FLTK)
+### flintlock (FLTK)
 - [ ] Render underlined text
 
 ---
@@ -85,7 +85,7 @@ Bool. Opposite of muted — emphasises background. Same 10 widgets as muted: Lab
 - [ ] Add `ph_highlight()` handler — lighten background via Pango attribute or CSS
 - [ ] Add to `prop_handlers[]`: `[PROP_HIGHLIGHT] = ph_highlight`
 
-### flint (FLTK)
+### flintlock (FLTK)
 - [ ] Draw highlighted background behind widget
 
 ---
@@ -106,7 +106,7 @@ Prominent text display for headers, countdowns, clocks. Properties: text, font, 
 - [ ] Handle `speed` — control animation timing
 - [ ] Add to dispatch table: `[WIDGET_TITLE] = w_title`
 
-### flint (FLTK)
+### flintlock (FLTK)
 - [ ] Map font types to FLTK font loading
 - [ ] Implement effects: flashing via alpha toggle, marquee via offset animation, drop shadow via offset text draw
 
@@ -122,7 +122,7 @@ Collapsible section. Click header to show/hide content. Properties: text, expand
 - [ ] Handle `onchange` — connect `notify::expanded` signal
 - [ ] Add to dispatch table: `[WIDGET_EXPANDER] = w_expander`
 
-### flint (FLTK)
+### flintlock (FLTK)
 - [ ] Custom collapsible panel with toggle button
 
 

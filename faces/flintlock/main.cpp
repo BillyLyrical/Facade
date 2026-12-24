@@ -1,7 +1,7 @@
-/* main.cpp — flint: FLTK face for Facade */
+/* main.cpp — flintlock: FLTK face for Facade */
 #define _DEFAULT_SOURCE
 
-#include "flint.h"
+#include "flintlock.h"
 #include "widget.h"
 
 #include <FL/Fl.H>
@@ -34,23 +34,23 @@ extern "C" {
 #include <facade/log.h>
 }
 
-enum FlintState {
-	FLINT_NORMAL,
-	FLINT_CLOSING,
-	FLINT_DEAD
+enum FlintlockState {
+	FLINTLOCK_NORMAL,
+	FLINTLOCK_CLOSING,
+	FLINTLOCK_DEAD
 };
 
 static facade_face_conn_t *face = nullptr;
-static FlintSurface surfaces[FLINT_MAX_SURFACES];
+static FlintlockSurface surfaces[FLINTLOCK_MAX_SURFACES];
 static int surface_count = 0;
-static FlintState flint_state = FLINT_NORMAL;
+static FlintlockState flintlock_state = FLINTLOCK_NORMAL;
 static int fltk_running = 0;
 static volatile sig_atomic_t g_running = 1;
 static int last_activity = 0;
 static int close_wait_ticks = 0;
 
 /* Topology A: key by (session_id, surface_id) — never surface alone. */
-static FlintSurface *find_surface(uint16_t session_id, uint16_t sid) {
+static FlintlockSurface *find_surface(uint16_t session_id, uint16_t sid) {
 	for (int i = 0; i < surface_count; i++) {
 		if (surfaces[i].session_id == session_id && surfaces[i].id == sid)
 			return &surfaces[i];
@@ -58,11 +58,11 @@ static FlintSurface *find_surface(uint16_t session_id, uint16_t sid) {
 	return nullptr;
 }
 
-static FlintSurface *create_surface(uint16_t session_id, uint16_t sid) {
-	if (surface_count >= FLINT_MAX_SURFACES) return nullptr;
-	FlintSurface *s = &surfaces[surface_count++];
+static FlintlockSurface *create_surface(uint16_t session_id, uint16_t sid) {
+	if (surface_count >= FLINTLOCK_MAX_SURFACES) return nullptr;
+	FlintlockSurface *s = &surfaces[surface_count++];
 	memset(s, 0, sizeof(*s));
-	flint_tree_init(&s->tree);
+	flintlock_tree_init(&s->tree);
 	s->session_id = session_id;
 	s->id = sid;
 	s->face = face;
@@ -72,11 +72,11 @@ static FlintSurface *create_surface(uint16_t session_id, uint16_t sid) {
 }
 
 /* Called from widget.cpp when the user hits the window close box. */
-void flint_note_user_close(uint16_t session_id, uint16_t sid) {
+void flintlock_note_user_close(uint16_t session_id, uint16_t sid) {
 	(void)session_id;
 	(void)sid;
-	if (flint_state == FLINT_NORMAL)
-		flint_state = FLINT_CLOSING;
+	if (flintlock_state == FLINTLOCK_NORMAL)
+		flintlock_state = FLINTLOCK_CLOSING;
 	close_wait_ticks = 0;
 }
 
@@ -84,14 +84,14 @@ static void on_widget(uint16_t session_id, uint16_t sid, int32_t wtype,
                       uint32_t nid, uint8_t child_count,
                       const uint32_t *child_ids, void *ud) {
 	(void)ud;
-	FlintSurface *surf = find_surface(session_id, sid);
+	FlintlockSurface *surf = find_surface(session_id, sid);
 	if (!surf) surf = create_surface(session_id, sid);
 	if (!surf) return;
-	FlintTree *tree = &surf->tree;
-	FlintWidget *w = flint_add(tree, nid, wtype);
+	FlintlockTree *tree = &surf->tree;
+	FlintlockWidget *w = flintlock_add(tree, nid, wtype);
 	if (tree->count == 1) tree->root_id = nid;
 	if (w && child_ids && child_count > 0) {
-		int n = child_count < FLINT_MAX_CHILDREN ? child_count : FLINT_MAX_CHILDREN;
+		int n = child_count < FLINTLOCK_MAX_CHILDREN ? child_count : FLINTLOCK_MAX_CHILDREN;
 		memcpy(w->children, child_ids, n * sizeof(uint32_t));
 		w->child_count = n;
 	}
@@ -100,23 +100,23 @@ static void on_widget(uint16_t session_id, uint16_t sid, int32_t wtype,
 static void on_prop(uint16_t session_id, uint16_t sid, uint32_t nid, int32_t pkey,
                     uint8_t type, const void *val, uint16_t len, void *ud) {
 	(void)ud;
-	FlintSurface *surf = find_surface(session_id, sid);
+	FlintlockSurface *surf = find_surface(session_id, sid);
 	if (!surf) return;
-	FlintWidget *w = flint_find(&surf->tree, nid);
+	FlintlockWidget *w = flintlock_find(&surf->tree, nid);
 	if (!w) return;
 	switch (type) {
 	case TAG_STRING:
-		flint_set_str(w, pkey, val ? static_cast<const char *>(val) : "");
+		flintlock_set_str(w, pkey, val ? static_cast<const char *>(val) : "");
 		break;
 	case TAG_INT:
-		if (val && len >= 8) flint_set_int(w, pkey, *static_cast<const int64_t *>(val));
+		if (val && len >= 8) flintlock_set_int(w, pkey, *static_cast<const int64_t *>(val));
 		break;
 	case TAG_FLOAT:
 		if (val && len >= 8)
-			flint_set_int(w, pkey, static_cast<int64_t>(*static_cast<const double *>(val)));
+			flintlock_set_int(w, pkey, static_cast<int64_t>(*static_cast<const double *>(val)));
 		break;
 	case TAG_BOOL:
-		if (val) flint_set_bool(w, pkey, *static_cast<const uint8_t *>(val));
+		if (val) flintlock_set_bool(w, pkey, *static_cast<const uint8_t *>(val));
 		break;
 	default:
 		break;
@@ -126,45 +126,45 @@ static void on_prop(uint16_t session_id, uint16_t sid, uint32_t nid, int32_t pke
 static void on_bind(uint16_t, uint16_t, uint32_t, int32_t, uint8_t,
                     const char *, void *) {}
 
-static void rebuild_tree(FlintSurface *surf);
+static void rebuild_tree(FlintlockSurface *surf);
 
 static void on_done(uint16_t session_id, uint16_t sid, void *ud) {
 	(void)ud;
-	FlintSurface *surf = find_surface(session_id, sid);
+	FlintlockSurface *surf = find_surface(session_id, sid);
 	if (!surf) return;
 	surf->tree_ready = 1;
-	log_info("flint: surface %u tree done", sid);
+	log_info("flintlock: surface %u tree done", sid);
 
 	if (surf->rebuilding || (fltk_running && surf->window_count == 0)) {
 		surf->rebuilding = 1;
 		/* H1: stash vars until widgets exist (attach-live REPLACE). */
 		facade_face_surface_mark_unbuilt(face, session_id, sid);
 		Fl::add_timeout(0.0, [](void *data) {
-			rebuild_tree(static_cast<FlintSurface *>(data));
+			rebuild_tree(static_cast<FlintlockSurface *>(data));
 		}, surf);
 	}
 }
 
 static void on_close(uint16_t session_id, uint16_t sid, void *ud) {
 	(void)ud;
-	FlintSurface *surf = find_surface(session_id, sid);
-	log_info("flint: on_close sid=%u surf=%p state=%d windows=%d",
-	         sid, static_cast<void *>(surf), flint_state,
+	FlintlockSurface *surf = find_surface(session_id, sid);
+	log_info("flintlock: on_close sid=%u surf=%p state=%d windows=%d",
+	         sid, static_cast<void *>(surf), flintlock_state,
 	         surf ? surf->window_count : -1);
 	if (!surf) return;
 
-	flint_destroy_windows(surf);
-	flint_tree_init(&surf->tree);
+	flintlock_destroy_windows(surf);
+	flintlock_tree_init(&surf->tree);
 	surf->tree_ready = 0;
 	surf->rebuilding = 1;
-	log_info("flint: surface %u ready for new tree", sid);
+	log_info("flintlock: surface %u ready for new tree", sid);
 }
 
 static void on_prompt_reopen(uint16_t session_id, uint16_t sid, uint8_t reason,
                              uint32_t remaining, const char *text, void *ud) {
 	(void)ud;
-	FlintSurface *surf = find_surface(session_id, sid);
-	log_info("flint: PROMPT_REOPEN sid=%u reason=%u remaining=%u text='%s'",
+	FlintlockSurface *surf = find_surface(session_id, sid);
+	log_info("flintlock: PROMPT_REOPEN sid=%u reason=%u remaining=%u text='%s'",
 	         sid, reason, remaining, text ? text : "");
 
 	const char *msg = (text && text[0]) ? text : "Keep this window open?";
@@ -180,26 +180,26 @@ static void on_prompt_reopen(uint16_t session_id, uint16_t sid, uint8_t reason,
 	int r = fl_choice(buf, "OK", "Force Close", nullptr);
 
 	if (r == 0) {
-		log_info("flint: reopen OK sid=%u — unhide", sid);
+		log_info("flintlock: reopen OK sid=%u — unhide", sid);
 		if (surf) {
 			for (int i = 0; i < surf->window_count; i++)
 				if (surf->windows[i])
 					static_cast<Fl_Window *>(surf->windows[i])->show();
 		}
 		facade_face_reopen_ok(face, session_id, sid);
-		flint_state = FLINT_NORMAL;
+		flintlock_state = FLINTLOCK_NORMAL;
 	} else {
-		log_info("flint: force close sid=%u", sid);
-		if (surf) flint_destroy_windows(surf);
+		log_info("flintlock: force close sid=%u", sid);
+		if (surf) flintlock_destroy_windows(surf);
 		facade_face_force_close(face, session_id, sid);
-		flint_state = FLINT_DEAD;
+		flintlock_state = FLINTLOCK_DEAD;
 	}
 }
 
 static void on_hide(uint16_t session_id, uint16_t sid, uint8_t reason, void *ud) {
 	(void)ud;
-	FlintSurface *surf = find_surface(session_id, sid);
-	log_info("flint: HIDE_SURFACE sid=%u reason=%u", sid, reason);
+	FlintlockSurface *surf = find_surface(session_id, sid);
+	log_info("flintlock: HIDE_SURFACE sid=%u reason=%u", sid, reason);
 	if (!surf) return;
 	for (int i = 0; i < surf->window_count; i++)
 		if (surf->windows[i])
@@ -229,22 +229,22 @@ static uint8_t *slurp_file(const char *path, uint32_t *out_len)
 
 static void on_capture(uint16_t session_id, uint16_t sid, void *ud) {
 	(void)ud;
-	FlintSurface *surf = find_surface(session_id, sid);
+	FlintlockSurface *surf = find_surface(session_id, sid);
 	if (!surf || !surf->windows[0]) {
-		log_warn("flint: on_capture s%u/%u — no window", session_id, sid);
+		log_warn("flintlock: on_capture s%u/%u — no window", session_id, sid);
 		facade_face_send_capture_image(face, session_id, sid, nullptr, 0);
 		return;
 	}
 	auto *win = static_cast<Fl_Window *>(surf->windows[0]);
 	if (!win->shown()) {
-		log_warn("flint: on_capture s%u/%u — window not shown", session_id, sid);
+		log_warn("flintlock: on_capture s%u/%u — window not shown", session_id, sid);
 		facade_face_send_capture_image(face, session_id, sid, nullptr, 0);
 		return;
 	}
 
 	int w = win->w(), h = win->h();
 	if (w <= 0 || h <= 0) {
-		log_warn("flint: on_capture s%u/%u — empty drawable (%dx%d)",
+		log_warn("flintlock: on_capture s%u/%u — empty drawable (%dx%d)",
 		         session_id, sid, w, h);
 		facade_face_send_capture_image(face, session_id, sid, nullptr, 0);
 		return;
@@ -257,7 +257,7 @@ static void on_capture(uint16_t session_id, uint16_t sid, void *ud) {
 	/* fl_read_image returns new[] RGBRGB… (3 bytes/pixel). */
 	uchar *rgb = fl_read_image(nullptr, 0, 0, w, h, 0);
 	if (!rgb) {
-		log_warn("flint: on_capture s%u/%u — fl_read_image failed", session_id, sid);
+		log_warn("flintlock: on_capture s%u/%u — fl_read_image failed", session_id, sid);
 		facade_face_send_capture_image(face, session_id, sid, nullptr, 0);
 		return;
 	}
@@ -265,9 +265,9 @@ static void on_capture(uint16_t session_id, uint16_t sid, void *ud) {
 	/* fl_write_png is file-only (FLTK 1.4). Temp beside the face's socket
 	 * path; capture is synchronous per request so the name cannot collide. */
 	char path[128];
-	snprintf(path, sizeof path, "/tmp/flint-cap-%u-%u.png", session_id, sid);
+	snprintf(path, sizeof path, "/tmp/flintlock-cap-%u-%u.png", session_id, sid);
 	if (fl_write_png(path, rgb, w, h, 3) != 0) {
-		log_warn("flint: on_capture s%u/%u — fl_write_png failed", session_id, sid);
+		log_warn("flintlock: on_capture s%u/%u — fl_write_png failed", session_id, sid);
 		delete[] rgb;
 		unlink(path);
 		facade_face_send_capture_image(face, session_id, sid, nullptr, 0);
@@ -279,13 +279,13 @@ static void on_capture(uint16_t session_id, uint16_t sid, void *ud) {
 	uint8_t *png = slurp_file(path, &len);
 	unlink(path);
 	if (!png || len == 0) {
-		log_warn("flint: on_capture s%u/%u — read-back failed", session_id, sid);
+		log_warn("flintlock: on_capture s%u/%u — read-back failed", session_id, sid);
 		free(png);
 		facade_face_send_capture_image(face, session_id, sid, nullptr, 0);
 		return;
 	}
 
-	log_info("flint: on_capture s%u/%u — %u bytes PNG", session_id, sid, len);
+	log_info("flintlock: on_capture s%u/%u — %u bytes PNG", session_id, sid, len);
 	facade_face_send_capture_image(face, session_id, sid, png, len);
 	free(png);
 }
@@ -294,12 +294,12 @@ static void on_var(uint16_t session_id, uint16_t sid, uint32_t nid, int32_t pkey
                    uint8_t type, const void *val, uint16_t len, void *ud) {
 	(void)len;
 	(void)ud;
-	FlintSurface *surf = find_surface(session_id, sid);
+	FlintlockSurface *surf = find_surface(session_id, sid);
 	if (!surf) {
 		log_warn("on_var: no surface %u", sid);
 		return;
 	}
-	FlintWidget *w = flint_find(&surf->tree, nid);
+	FlintlockWidget *w = flintlock_find(&surf->tree, nid);
 	if (!w || !w->fl) {
 		log_warn("on_var: no widget for node %u", nid);
 		return;
@@ -357,7 +357,7 @@ static void on_var(uint16_t session_id, uint16_t sid, uint32_t nid, int32_t pkey
 			void *raw = ch->user_data();
 			bool restoring = ch->size() > 0;
 			int prev = ch->value();
-			flint_choice_suppress(ch, 1);
+			flintlock_choice_suppress(ch, 1);
 			ch->clear();
 			std::string s(str);
 			size_t start = 0;
@@ -378,7 +378,7 @@ static void on_var(uint16_t session_id, uint16_t sid, uint32_t nid, int32_t pkey
 			}
 			int sel = (restoring && prev >= 0 && prev < n) ? prev : 0;
 			if (n > 0) ch->value(sel);
-			flint_choice_suppress(ch, 0);
+			flintlock_choice_suppress(ch, 0);
 			(void)raw;
 			ch->redraw();
 		}
@@ -386,9 +386,9 @@ static void on_var(uint16_t session_id, uint16_t sid, uint32_t nid, int32_t pkey
 		int idx = atoi(str);
 		if (auto *ch = dynamic_cast<Fl_Choice *>(fl)) {
 			if (idx >= 0 && idx < ch->size()) {
-				flint_choice_suppress(ch, 1);
+				flintlock_choice_suppress(ch, 1);
 				ch->value(idx);
-				flint_choice_suppress(ch, 0);
+				flintlock_choice_suppress(ch, 0);
 			}
 		} else if (auto *tabs = dynamic_cast<Fl_Tabs *>(fl)) {
 			if (idx >= 0 && idx < tabs->children())
@@ -399,16 +399,16 @@ static void on_var(uint16_t session_id, uint16_t sid, uint32_t nid, int32_t pkey
 
 static void on_signal(uint16_t, uint16_t, const char *name, uint8_t,
                       const void *, uint16_t, void *) {
-	log_info("flint: signal '%s'", name);
+	log_info("flintlock: signal '%s'", name);
 }
 
 static void on_config(uint16_t session_id, uint16_t sid, uint8_t dialect,
                       const char *content, uint32_t len, void *ud) {
 	(void)ud;
-	FlintSurface *surf = find_surface(session_id, sid);
+	FlintlockSurface *surf = find_surface(session_id, sid);
 	if (!surf) return;
 	if (surf->window_count > 0 && surf->windows[0]) {
-		flint_stylesheet_apply(surf, dialect, content, len);
+		flintlock_stylesheet_apply(surf, dialect, content, len);
 	} else {
 		surf->pending_dialect = dialect;
 		free(surf->pending_style);
@@ -423,30 +423,30 @@ static void on_config(uint16_t session_id, uint16_t sid, uint8_t dialect,
 static void on_log(int level, const char *msg, void *) {
 	const char *lvl[] = { "DEBUG", "INFO", "WARN", "ERROR" };
 	if (level >= 0 && level <= 3)
-		fprintf(stderr, "[flint %s] %s\n", lvl[level], msg);
+		fprintf(stderr, "[flintlock %s] %s\n", lvl[level], msg);
 }
 
 static void on_close_ack(uint16_t session_id, uint16_t sid, void *ud) {
 	(void)ud;
-	FlintSurface *surf = find_surface(session_id, sid);
-	log_info("flint: on_close_ack sid=%u state=%d", sid, flint_state);
-	if (surf) flint_destroy_windows(surf);
-	flint_state = FLINT_DEAD;
+	FlintlockSurface *surf = find_surface(session_id, sid);
+	log_info("flintlock: on_close_ack sid=%u state=%d", sid, flintlock_state);
+	if (surf) flintlock_destroy_windows(surf);
+	flintlock_state = FLINTLOCK_DEAD;
 	Fl::program_should_quit(1);
 }
 
-static void rebuild_tree(FlintSurface *surf) {
+static void rebuild_tree(FlintlockSurface *surf) {
 	if (!surf || !surf->tree_ready || !surf->rebuilding) return;
 
-	log_info("flint: rebuilding tree for surface %u", surf->id);
-	flint_destroy_windows(surf);
+	log_info("flintlock: rebuilding tree for surface %u", surf->id);
+	flintlock_destroy_windows(surf);
 
-	FlintCtx ctx = { face, surf->session_id, surf->id, surf };
+	FlintlockCtx ctx = { face, surf->session_id, surf->id, surf };
 	widget_build_tree(&ctx);
 
 	if (surf->pending_style && surf->pending_style_len > 0) {
 		if (surf->windows[0])
-			flint_stylesheet_apply(surf, surf->pending_dialect,
+			flintlock_stylesheet_apply(surf, surf->pending_dialect,
 			                       surf->pending_style,
 			                       surf->pending_style_len);
 		free(surf->pending_style);
@@ -467,24 +467,24 @@ static void rebuild_tree(FlintSurface *surf) {
 }
 
 static void ipc_poll(void *) {
-	/* Re-arm while alive — main loop watches g_running / FLINT_DEAD.
+	/* Re-arm while alive — main loop watches g_running / FLINTLOCK_DEAD.
 	 * program_should_quit alone does NOT leave Fl::run() on X11 (FLTK 1.4);
 	 * main.cpp uses Fl::wait(0.01) + flag checks instead. */
 	if (!g_running) {
-		log_info("flint: received signal, exiting");
-		flint_state = FLINT_DEAD;
+		log_info("flintlock: received signal, exiting");
+		flintlock_state = FLINTLOCK_DEAD;
 		Fl::program_should_quit(1);
 		return;
 	}
-	if (flint_state == FLINT_DEAD) {
+	if (flintlock_state == FLINTLOCK_DEAD) {
 		Fl::program_should_quit(1);
 		return;
 	}
-	if (flint_state == FLINT_CLOSING) {
+	if (flintlock_state == FLINTLOCK_CLOSING) {
 		/* ACK timeout fallback — exit after ~5s at 10ms ticks */
 		if (++close_wait_ticks > 500) {
-			log_warn("flint: close ACK timeout, forcing exit");
-			flint_state = FLINT_DEAD;
+			log_warn("flintlock: close ACK timeout, forcing exit");
+			flintlock_state = FLINTLOCK_DEAD;
 			Fl::program_should_quit(1);
 			return;
 		}
@@ -492,8 +492,8 @@ static void ipc_poll(void *) {
 
 	int rc = facade_face_drain(face);
 	if (rc < 0) {
-		log_warn("flint: face drain error %d, exiting", rc);
-		flint_state = FLINT_DEAD;
+		log_warn("flintlock: face drain error %d, exiting", rc);
+		flintlock_state = FLINTLOCK_DEAD;
 		Fl::program_should_quit(1);
 		return;
 	}
@@ -506,14 +506,14 @@ static void ipc_poll(void *) {
 		for (int i = 0; i < surface_count; i++)
 			total += surfaces[i].window_count;
 		if (total == 0) {
-			log_warn("flint: idle 60s with no windows, exiting");
-			flint_state = FLINT_DEAD;
+			log_warn("flintlock: idle 60s with no windows, exiting");
+			flintlock_state = FLINTLOCK_DEAD;
 			Fl::program_should_quit(1);
 			return;
 		}
 	}
 
-	if (g_running && flint_state != FLINT_DEAD)
+	if (g_running && flintlock_state != FLINTLOCK_DEAD)
 		Fl::repeat_timeout(0.01, ipc_poll);
 }
 
@@ -536,20 +536,20 @@ int main(int argc, char **argv) {
 
 	if (!uri || !session_id) {
 		fprintf(stderr,
-		        "usage: flint --facaded-socket <uri> --session-id <id>\n");
+		        "usage: flintlock --facaded-socket <uri> --session-id <id>\n");
 		return 1;
 	}
 
-	/* Built-in FLTK look — before any widgets are created.
-	 * Forks can swap this for their own scheme / hard-coded style. */
-	Fl::scheme("plastic");
+	/* Bluesteel: FLTK "base" is the non-glossy scheme. Plastic/gleam
+	 * fight the flat light-blue-steel paint in widget.cpp. */
+	Fl::scheme("base");
 
 	char log_path[256];
-	snprintf(log_path, sizeof(log_path), "%s/dev/tmp/flint-%u.log",
+	snprintf(log_path, sizeof(log_path), "%s/dev/tmp/flintlock-%u.log",
 	         getenv("HOME") ? getenv("HOME") : "/tmp", session_id);
 	log_init(log_path);
 	log_set_session(session_id);
-	log_info("flint starting: uri=%s session=%u", uri, session_id);
+	log_info("flintlock starting: uri=%s session=%u", uri, session_id);
 
 	signal(SIGINT, sighandler);
 	signal(SIGTERM, sighandler);
@@ -584,7 +584,7 @@ int main(int argc, char **argv) {
 	facade_face_set_log(face, on_log, nullptr);
 
 	char listen_path[128];
-	snprintf(listen_path, sizeof(listen_path), "unix:///tmp/flint-%u.sock",
+	snprintf(listen_path, sizeof(listen_path), "unix:///tmp/flintlock-%u.sock",
 	         session_id);
 	log_info("sending FACE_HELLO uri=%s", listen_path);
 	facade_face_hello(face, listen_path);
@@ -598,7 +598,7 @@ int main(int argc, char **argv) {
 	}
 
 	for (int i = 0; i < surface_count; i++) {
-		FlintSurface *surf = &surfaces[i];
+		FlintlockSurface *surf = &surfaces[i];
 		if (!surf->tree_ready) continue;
 
 		log_info("building surface %u...", surf->id);
@@ -615,14 +615,14 @@ int main(int argc, char **argv) {
 	fltk_running = 1;
 	/* Fl::run() ignores program_should_quit on X11 — poll flags instead.
 	 * Fl::wait(0.01) still fires ipc_poll timeouts and window events. */
-	while (g_running && flint_state != FLINT_DEAD &&
+	while (g_running && flintlock_state != FLINTLOCK_DEAD &&
 	       !Fl::program_should_quit())
 		Fl::wait(0.01);
 
 	for (int i = 0; i < surface_count; i++)
-		flint_destroy_windows(&surfaces[i]);
+		flintlock_destroy_windows(&surfaces[i]);
 	facade_face_disconnect(face);
-	log_info("flint exiting");
+	log_info("flintlock exiting");
 	log_close();
 	return 0;
 }

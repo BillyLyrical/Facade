@@ -89,7 +89,7 @@ Docs worth reading from the list above:
 
 - One seat per surface.
 - Local UDS has no peer-cred — any local client can TAKE.
-- flint ignores CSS. That asymmetry is the point.
+- flintlock ignores CSS. That asymmetry is the point.
 - acme is a local bind app, not a remote control protocol.
 - Peer auth is demo PSK + deny-by-default. Multi-user identity is a
   committee problem, not a demo claim.
