@@ -423,6 +423,40 @@ static GtkWidget *w_app(VeneerWidget *w, VeneerCtx *ctx) {
 	return NULL;
 }
 
+/* Ctrl+wheel zoom — window-local, surface is user_data (dandy pattern). */
+static gboolean on_window_scroll(GtkWidget *gw, GdkEventScroll *e, gpointer ud) {
+	VeneerSurface *surf = ud;
+	(void)gw;
+	log_info("veneer: scroll-event state=0x%x dir=%d ctrl=%d surf=%p",
+	         (unsigned)e->state, (int)e->direction,
+	         (e->state & GDK_CONTROL_MASK) ? 1 : 0, (void *)surf);
+	if (!surf || !(e->state & GDK_CONTROL_MASK)) return FALSE;
+	int dir = 0;
+	if (e->direction == GDK_SCROLL_UP) dir = 1;
+	else if (e->direction == GDK_SCROLL_DOWN) dir = -1;
+	else if (e->direction == GDK_SCROLL_SMOOTH)
+		dir = (e->delta_y < 0) ? 1 : (e->delta_y > 0) ? -1 : 0;
+	if (dir == 0) return FALSE;
+	log_info("veneer: window scroll ctrl dir=%d -> zoom %.2f", dir, surf->zoom);
+	veneer_zoom_step(surf, dir);
+	return TRUE; /* consume — no scroll */
+}
+
+/* Some X paths deliver the wheel as buttons 4/5, never GDK_SCROLL. */
+static gboolean on_window_button(GtkWidget *gw, GdkEventButton *e, gpointer ud) {
+	VeneerSurface *surf = ud;
+	(void)gw;
+	if (!surf || e->type != GDK_BUTTON_PRESS) return FALSE;
+	if (!(e->state & GDK_CONTROL_MASK)) return FALSE;
+	int dir = 0;
+	if (e->button == 4) dir = 1;
+	else if (e->button == 5) dir = -1;
+	if (dir == 0) return FALSE;
+	log_info("veneer: window button4/5 ctrl dir=%d -> zoom", dir);
+	veneer_zoom_step(surf, dir);
+	return TRUE;
+}
+
 static GtkWidget *w_window(VeneerWidget *w, VeneerCtx *ctx) {
 	GtkWidget *win = gtk_window_new(GTK_WINDOW_TOPLEVEL);
 	const char *title = veneer_get_str(w, PROP_TITLE, "veneer");
@@ -447,6 +481,12 @@ static GtkWidget *w_window(VeneerWidget *w, VeneerCtx *ctx) {
 
 	/* Ctrl+wheel zoom finds the surface via this tag. */
 	g_object_set_data(G_OBJECT(win), "veneer-surface", ctx->surface);
+	/* Wheel is X buttons 4/5. Without these masks GTK may never
+	 * synthesise GDK_SCROLL, so zoom goes deaf (the regression). */
+	gtk_widget_add_events(win, GDK_SCROLL_MASK | GDK_SMOOTH_SCROLL_MASK |
+	                         GDK_BUTTON_PRESS_MASK | GDK_BUTTON_RELEASE_MASK);
+	g_signal_connect(win, "scroll-event", G_CALLBACK(on_window_scroll), ctx->surface);
+	g_signal_connect(win, "button-press-event", G_CALLBACK(on_window_button), ctx->surface);
 
 	build_children(w, win, ctx);
 	apply_properties(w, win);

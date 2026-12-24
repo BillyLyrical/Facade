@@ -560,20 +560,12 @@ static gboolean rebuild_tree(gpointer data) {
 static void sighandler(int sig) { (void)sig; g_running = 0; }
 
 /* Ctrl+wheel zoom: intercept at GDK so GtkScrolledWindow does not
- * swallow the gesture. Lookup surface from the event's widget tree.
- * gdk_event_handler_set replaces gtk_main_do_event (void return).
- * gtk_get_event_widget first — gdk_window_get_user_data is NULL for
- * many child GdkWindows (scrollers, event boxes) and then the walk
- * would start at NULL and silently miss the surface tag on the Window. */
-static VeneerSurface *surface_for_event(GdkEvent *event) {
-	GtkWidget *widget = gtk_get_event_widget(event);
-	if (!widget) {
-		GdkWindow *gw = gdk_event_get_window(event);
-		gpointer user_data = NULL;
-		if (gw)
-			gdk_window_get_user_data(gw, &user_data);
-		widget = GTK_WIDGET(user_data);
-	}
+ * swallow the gesture. Lookup must be generous: gtk_get_event_widget
+ * can return a stray node whose parent chain never hits the tagged
+ * Window (the 6e33979 "fix" that silently missed zoom). Try both
+ * walks, then match the event's toplevel GdkWindow against ours,
+ * then fall back to a lone surface. */
+static VeneerSurface *surface_from_widget(GtkWidget *widget) {
 	while (widget) {
 		VeneerSurface *surf = g_object_get_data(G_OBJECT(widget), "veneer-surface");
 		if (surf) return surf;
@@ -582,23 +574,66 @@ static VeneerSurface *surface_for_event(GdkEvent *event) {
 	return NULL;
 }
 
+static VeneerSurface *surface_for_event(GdkEvent *event) {
+	VeneerSurface *surf = surface_from_widget(gtk_get_event_widget(event));
+	if (surf) return surf;
+
+	GdkWindow *gw = gdk_event_get_window(event);
+	if (gw) {
+		gpointer user_data = NULL;
+		gdk_window_get_user_data(gw, &user_data);
+		surf = surface_from_widget(GTK_WIDGET(user_data));
+		if (surf) return surf;
+
+		/* Event windows often have NULL user_data. Match toplevel. */
+		GdkWindow *top = gw;
+		while (gdk_window_get_parent(top))
+			top = gdk_window_get_parent(top);
+		for (int i = 0; i < surface_count; i++) {
+			for (int w = 0; w < surfaces[i].window_count; w++) {
+				GtkWidget *win = surfaces[i].windows[w];
+				if (win && gtk_widget_get_window(win) == top)
+					return &surfaces[i];
+			}
+		}
+	}
+	/* One surface on screen: no ambiguity. */
+	if (surface_count == 1 && surfaces[0].window_count > 0)
+		return &surfaces[0];
+	return NULL;
+}
+
 static void zoom_event_handler(GdkEvent *event, gpointer data) {
 	(void)data;
+	int dir = 0;
+	unsigned state = 0;
+	int ctrl = 0;
 	if (event->type == GDK_SCROLL) {
 		GdkEventScroll *s = (GdkEventScroll *)event;
-		int dir = 0;
+		state = (unsigned)s->state;
+		ctrl = (s->state & GDK_CONTROL_MASK) ? 1 : 0;
 		if (s->direction == GDK_SCROLL_UP) dir = 1;
 		else if (s->direction == GDK_SCROLL_DOWN) dir = -1;
 		else if (s->direction == GDK_SCROLL_SMOOTH)
 			dir = (s->delta_y < 0) ? 1 : (s->delta_y > 0) ? -1 : 0;
+	} else if (event->type == GDK_BUTTON_PRESS) {
+		GdkEventButton *b = (GdkEventButton *)event;
+		state = (unsigned)b->state;
+		ctrl = (b->state & GDK_CONTROL_MASK) ? 1 : 0;
+		if (b->button == 4) dir = 1;
+		else if (b->button == 5) dir = -1;
+	}
+	if (dir != 0) {
 		VeneerSurface *surf = surface_for_event(event);
-		log_info("scroll: state=0x%x dir=%d ctrl=%d surf=%p",
-		         (unsigned)s->state, dir,
-		         (s->state & GDK_CONTROL_MASK) ? 1 : 0, (void *)surf);
-		if ((s->state & GDK_CONTROL_MASK) && dir != 0 && surf) {
+		log_info("scroll: type=%d state=0x%x dir=%d ctrl=%d surf=%p",
+		         (int)event->type, state, dir, ctrl, (void *)surf);
+		if (ctrl && surf) {
 			veneer_zoom_step(surf, dir);
 			return;
 		}
+	} else if (event->type == GDK_SCROLL || event->type == GDK_BUTTON_PRESS) {
+		log_info("scroll: type=%d state=0x%x dir=0 (ignored)",
+		         (int)event->type, state);
 	}
 	gtk_main_do_event(event);
 }
