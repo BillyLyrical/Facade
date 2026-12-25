@@ -71,18 +71,15 @@ and maybe fontconfig
 2. Clone
 --------
 
-From $REPO (parent of facade/):
+Our makefile assumes nng/ and picoquic/ are sibling dirs to Facade/
 
-    # Facade
-    git clone git@psycho:~/facade.git facade
-    # or: git clone https://github.com/BillyLyrical/Facade.git facade
-    # GitHub path case Facade/facade is the same repo.
+To install nng dev env...
+  git clone https://github.com/nanomsg/nng.git nng
+  git -C nng checkout 60fd357dbe51302a41b48dcb259cdea851ef2294
 
-    # Required — NNG (private on psycho; needs SSH to psycho)
-    git clone git@psycho:~/nng.git nng
-
-    # Optional — QUIC
-    git clone https://github.com/private-octopus/picoquic.git picoquic
+To install picoquic dev env...
+  git clone https://github.com/private-octopus/picoquic.git picoquic
+  git -C picoquic checkout b561872c602bdef4533407b3303b3479d6c6c
 
 
 3. Build NNG (required)
