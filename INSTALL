@@ -71,15 +71,21 @@ and maybe fontconfig
 2. Clone
 --------
 
+These are the git dependencies needed to build the Facade framework.
+They are needed for the IPC and QUIC layers. 
+
+NNG - needed for IPC transport (unix://, tcp://)
+ * Git URL: https://github.com/nanomsg/nng.git
+ * Git commit: 60fd357dbe51302a41b48dcb259cdea851ef2294
+ * Version: 2.0.0-dev
+
+picoquic - needed for QUIC transport (quic://)
+ * Git URL: https://github.com/private-octopus/picoquic.git
+ * Git commit: b561872c602bdef4533407b3303b3479d6c6c
+ * Version: v2026.12.15 / 1.1.54.0
+
+
 Our makefile assumes nng/ and picoquic/ are sibling dirs to Facade/
-
-To install nng dev env...
-  git clone https://github.com/nanomsg/nng.git nng
-  git -C nng checkout 60fd357dbe51302a41b48dcb259cdea851ef2294
-
-To install picoquic dev env...
-  git clone https://github.com/private-octopus/picoquic.git picoquic
-  git -C picoquic checkout b561872c602bdef4533407b3303b3479d6c6c
 
 
 3. Build NNG (required)
