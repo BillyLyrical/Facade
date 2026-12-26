@@ -188,6 +188,8 @@ if [ -f faces/facade-ctl/facade-ctl ]; then
 fi
 if [ -f apps/groucho/groucho ]; then
     cp apps/groucho/groucho      "$BIN_DIR/"
+    mkdir -p "$FACADE_HOME/apps/groucho"
+    cp apps/groucho/*.face        "$FACADE_HOME/apps/groucho/"
 fi
 if [ -f apps/hello/hello ]; then
     cp apps/hello/hello          "$BIN_DIR/"

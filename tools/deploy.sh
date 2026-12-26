@@ -62,6 +62,24 @@ rsync -az ~/tmp/facade-deploy/ "$TARGET":~/bin/
 rm -rf ~/tmp/facade-deploy
 echo "  binaries -> $TARGET:~/bin/"
 
+# sync app blueprints (.face files) to $FACADE_HOME/apps/
+echo "syncing app blueprints..."
+ssh "$TARGET" "mkdir -p $FACADE_HOME/apps/groucho $FACADE_HOME/apps/facade-wiz"
+[ -f "$REPO"/apps/groucho/groucho-0.2.4.face ] && \
+    rsync -az "$REPO"/apps/groucho/*.face "$TARGET":"$FACADE_HOME"/apps/groucho/ || true
+[ -f "$REPO"/apps/facade-wiz/facade-wiz.face ] && \
+    rsync -az "$REPO"/apps/facade-wiz/facade-wiz.face "$TARGET":"$FACADE_HOME"/apps/facade-wiz/ || true
+echo "  .face -> $TARGET:$FACADE_HOME/apps/"
+
+# sync face style skins to $FACADE_HOME/lib/<face>/styles/
+echo "syncing face styles..."
+for d in "$REPO"/faces/*/styles; do
+	[ -d "$d" ] || continue
+	face=${d##*/faces/}; face=${face%/styles}
+	rsync -az "$d/" "$TARGET":"$FACADE_HOME"/lib/"$face"/styles/ 2>/dev/null || true
+done
+echo "  styles -> $TARGET:$FACADE_HOME/lib/<face>/styles/"
+
 # Verify every shipped binary resolves its libs on the target (rpath +
 # distro deps like GTK/sqlite3/libcrypto). Fails loudly on "not found" —
 # a silent missing .so only shows up as a mystery crash mid-demo.

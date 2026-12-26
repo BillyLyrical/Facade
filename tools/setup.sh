@@ -16,6 +16,8 @@ mkdir -p "$FACADE_HOME"/apps
 # Styles are organized per Face ($FACADE_HOME/styles/<FACE>/), not per
 # GUI toolkit. Faces pane "Discover Styles" creates the per-face dirs.
 mkdir -p "$FACADE_HOME"/styles
+mkdir -p "$FACADE_HOME"/certs
+mkdir -p "$FACADE_HOME"/i18n
 
 # Only write config if it doesn't already exist
 if [ ! -f "$FACADE_HOME/config" ]; then
@@ -104,6 +106,10 @@ CREATE TABLE IF NOT EXISTS font_types (
   face TEXT, theme TEXT, app TEXT,
   type TEXT NOT NULL, font_path TEXT NOT NULL, font_name TEXT,
   PRIMARY KEY (face, theme, app, type)
+);
+CREATE TABLE IF NOT EXISTS styles (
+  face_id TEXT NOT NULL, name TEXT NOT NULL, path TEXT NOT NULL,
+  PRIMARY KEY (face_id, name)
 );
 SQL
 	echo "initialized $DB"
