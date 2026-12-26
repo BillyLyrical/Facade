@@ -1,6 +1,8 @@
 #!/bin/sh
 # facaderade — start, stop, restart facaded with pid file management
-# Installed to ~/.facade/facaderade
+# Installed to ~/bin/facaderade (tools/update.sh). Prefer systemd when
+# facaded.service exists — this is the no-systemd / SSH-X11 fallback only.
+# Only ONE facaded may run; start refuses if any other instance is live.
 
 FACADE_HOME="${FACADE_HOME:-$HOME/.facade}"
 PID_FILE="$FACADE_HOME/facaded.pid"
@@ -23,14 +25,43 @@ is_running() {
     return 1
 }
 
+# Live facaded PIDs not tracked by our pid file (systemd, manual, strays).
+stray_pids() {
+    mine=
+    if [ -f "$PID_FILE" ]; then
+        mine=$(cat "$PID_FILE" 2>/dev/null)
+    fi
+    for p in $(pgrep -x facaded 2>/dev/null); do
+        [ -n "$mine" ] && [ "$p" = "$mine" ] && continue
+        echo "$p"
+    done
+}
+
+owner_hint() {
+    pid=$1
+    if [ -r "/proc/$pid/cgroup" ] && grep -q 'facaded\.service' "/proc/$pid/cgroup" 2>/dev/null; then
+        echo "systemd unit facaded.service — stop: systemctl --user stop facaded"
+    else
+        echo "not owned by this script — stop: kill $pid"
+    fi
+}
+
 do_start() {
     if is_running; then
         echo "facaded already running (pid $(cat "$PID_FILE"))"
         return 0
     fi
 
+    stray=$(stray_pids)
+    if [ -n "$stray" ]; then
+        echo "ERROR: refusing to start — another facaded is already running (pid $stray)." >&2
+        echo "       Only ONE facaded may run (shared $FACADE_HOME sockets / DB)." >&2
+        echo "       $(owner_hint "$stray")" >&2
+        return 1
+    fi
+
     if [ ! -x "$BIN" ]; then
-        echo "error: $BIN not found"
+        echo "error: $BIN not found" >&2
         return 1
     fi
 
@@ -43,6 +74,13 @@ do_start() {
 
 do_stop() {
     if ! is_running; then
+        stray=$(stray_pids)
+        if [ -n "$stray" ]; then
+            echo "WARNING: facaded pid $stray is running but not in $PID_FILE" >&2
+            echo "         $(owner_hint "$stray")" >&2
+            echo "         facaderade did not stop it (no pid-file ownership)." >&2
+            return 1
+        fi
         echo "facaded not running"
         rm -f "$PID_FILE"
         return 0
@@ -69,16 +107,22 @@ do_stop() {
 
 do_status() {
     if is_running; then
-        echo "facaded running (pid $(cat "$PID_FILE"))"
-    else
-        echo "facaded not running"
+        echo "facaded running (pid $(cat "$PID_FILE")) [facaderade]"
+        return 0
     fi
+    stray=$(stray_pids)
+    if [ -n "$stray" ]; then
+        echo "facaded running (pid $stray) [not facaderade]"
+        echo "  $(owner_hint "$stray")"
+        return 0
+    fi
+    echo "facaded not running"
 }
 
 case "${1:-}" in
     start)   do_start ;;
     stop)    do_stop ;;
-    restart) do_stop; sleep 0.3; do_start ;;
+    restart) do_stop || exit 1; sleep 0.3; do_start ;;
     status)  do_status ;;
     *)       usage ;;
 esac
