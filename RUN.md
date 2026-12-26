@@ -50,6 +50,49 @@ Full policy: `facade/doc/install.md` → *Socket home policy*.
 
 ---
 
+## Remote: app on one host, window on another
+
+One broker per host. **Remote = broker↔broker only** (QUIC + PSK); apps
+and faces never cross the network — each side still talks to its own
+facaded over local UDS.
+
+**Host A** (face/window side — listens), `~/.facade/config`:
+
+```ini
+[transport]
+quic_listen = quic://<A_IP>:4433
+quic_cert   = /home/<user>/.facade/certs/cert.pem
+quic_key    = /home/<user>/.facade/certs/key.pem
+quic_psk    = <SHARED_PSK>          ; required for non-loopback
+
+[peers]
+share = *                            ; or a comma list, e.g. hello
+```
+
+Certs: `FACADE_HOME=/tmp/facade-certs tools/quic_certs.sh`, then copy
+`cert.pem` / `key.pem` to `~/.facade/certs/` on **both** hosts.
+
+**Host B** (app side — dials):
+
+```ini
+[transport]
+quic_psk    = <SHARED_PSK>          ; must match A
+
+[peers]
+peer  = quic://<A_IP>:4433
+share = hello                        ; only this app crosses; empty = nothing
+```
+
+Start **A** first, then **B**; run `hello` on B — the window renders on
+A’s display. Verify with `facade-ctl sessions` (peer surfaces show
+`peer://`) or `share→peer` lines in B’s `facaded.log`.
+
+Two-host walkthrough (copy/clone tiers, agent setup, troubleshooting):
+`apps/demonstrator/ai-setup-network-demo.md`. Wire/config reference:
+`facade/doc/demo_peer.md`. Design and open questions: `facade/doc/network.md`.
+
+---
+
 ## Failure modes
 
 | Symptom | Cause | Check |
