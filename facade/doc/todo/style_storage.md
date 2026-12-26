@@ -16,8 +16,8 @@ Current style support is a demo hack and needs a real design:
   emit it and the demo can point at a `.css` file — nothing consumes it.
 - **Storage is ad hoc.** `bp_resolve_stylesheet()` checks DB style_prefs
   (app-specific, then global) → falls back to global facade-kv config text.
-  `$FACADE_HOME/styles/{facade-kv,gtk3}/` directories are created by setup.sh
-  but no code reads them.
+  The then-created `$FACADE_HOME/styles/{facade-kv,gtk3}/` directories were
+  never read by any code (both retired with the face package layout).
 
 ## Settled direction (2026-07-19)
 
@@ -96,35 +96,29 @@ Facade Committee to thrash out, post-demo. What we DO know:
 | facade-kv parser in libfacade-face | working (font, font_size, ≤32 named colors — a palette+font floor) |
 | CSS parser | does not exist (veneer hands .css bytes to GTK screen-global) |
 | `bp_resolve_stylesheet()` | DB style_prefs → global config text |
-| `$FACADE_HOME/styles/<face>/` | **user library** — populated by groucho Discover Styles; read by Control sheet style combo |
-| `styles` DB table | `(face_id, name, path)` — catalog of discovered skins (T7) |
+| `$FACADE_HOME/faces/<face>/styles/` | **the** styles dir — shipped on install, user-edited in place (no copy step) |
+| `styles` DB table | `(face_id, name, path)` — catalog of registered skins (T7) |
 
 ## Face-local style directory — adopted, needs formalizing (2026-12-23)
 
 Convention taken up: a face that ships **selectable** style files keeps
-them in `{face}/styles/` (plural — it's a collection of skins, and it
-matches the existing `~/.facade/styles/` user library). veneer's five
-`gtk-*.css` skins moved from the flat face dir to
+them in `{face}/styles/` (plural — it's a collection of skins). veneer's
+five `gtk-*.css` skins moved from the flat face dir to
 `faces/veneer/styles/`.
 
 What the convention does NOT settle — formalize later:
 
-- **Who resolves it.** Nothing scans that dir today; every style path
-  is explicit (squiz `-s`, CMD_SET_STYLE → style_prefs DB, `[face]`
-  config fallback). Should squiz/broker offer a resolution step
-  (`--style gtk-aqua` → the face's `styles/gtk-aqua.css`), or is the
-  dir purely a source-tree convention for callers to hardcode against?
+- **Who resolves it.** Only faces with a name resolver scan that dir
+  (`--theme NAME`, `theme=NAME`); every other style path is explicit
+  (squiz `-s`, CMD_SET_STYLE → style_prefs DB, `[face]` config fallback).
 - **Scope.** Selectable skins only — a face's *internal* assets (e.g.
   dandy's served `style.css`) stay at the face root.
-- **Relation to the other two stores**: user library
-  `~/.facade/styles/` (read by `squiz --show-stylesheets`) and the
-  unread `$FACADE_HOME/styles/{facade-kv,gtk3}/` from setup.sh.
-- **Install/packaging**: does `make install` / a face distribution
-  copy `styles/` along with the binary?
 
-Status: files moved; `update.sh` copies to `$FACADE_HOME/lib/<face>/styles/`;
-groucho Discover Styles copies to `$FACADE_HOME/styles/<face>/` + registers
-in `styles` table. Control sheet style combo reads the table.
+Status (2026-12-28, face package layout): `{face}/styles/` ships with the
+package and **is** the runtime styles dir — `update.sh` installs the face
+wholesale to `$FACADE_HOME/faces/<face>/` (binary + assets + `styles/`,
+no-clobber on skins so user edits survive). The old user library and the
+`lib/<face>/styles/` install dir are retired; see the storage map below.
 
 ## Next step when picked up
 
@@ -140,11 +134,10 @@ roles. Mixing them is the confusion.
 |-------|----------------|----------------|--------------|
 | **Wire** (`NEW_SURFACE` / `CMD_CONFIG`) | Resolved stylesheet **text** | no (delivery) | face `on_config` |
 | **`style_prefs` DB** | `(face_id, app_identity) → **path**` | no (binding) | `bp_resolve_stylesheet()` |
-| **`styles` DB table** | `(face_id, name, path)` — discovered skin catalog | no (auto-registered) | groucho Control sheet style combo |
+| **`styles` DB table** | `(face_id, name, path)` — registered skin catalog | no (auto-registered) | groucho Control sheet style combo |
 | **`$FACADE_HOME/config` `[face]`** | facade-kv **text** (global fallback) | yes | broker, as global style |
-| **`faces/*/styles/`** | Face-pack **skin library** (source tree) | only via repo edit | `update.sh` (copies to lib) |
-| **`$FACADE_HOME/lib/<face>/styles/`** | Installed **shipped skins** | no (managed) | Discover Styles (copies to user library) |
-| **`$FACADE_HOME/styles/<face>/`** | **User library** (per-face skins) | yes | Discover Styles registers; Control sheet combo reads `styles` table |
+| **`faces/*/styles/`** | Face-pack **skin library** (source tree) | only via repo edit | `update.sh` (installs with the package) |
+| **`$FACADE_HOME/faces/<face>/styles/`** | Installed **package skins** — **the** styles dir | yes (edited in place) | face name resolvers; Discover Styles registers; Control sheet combo reads `styles` table |
 
 Wire is not storage — it is the **delivery** of whatever
 `bp_resolve_stylesheet()` just read. The only durable *binding* is the path
@@ -159,14 +152,13 @@ id matches a surface `face_type` that is a full path.
 
 ### How groucho learns about styles
 
-**Discover Styles** button (Faces pane) scans `$FACADE_HOME/lib/<face>/styles/`
-and the face binary's `styles/` dir, copies skins into
-`$FACADE_HOME/styles/<face>/` (user library), and registers them in the
-`styles` DB table `(face_id, name, path)`. The Control sheet's per-row
-style combo queries this table for the row's current face. `—` = no
-override; `Custom…` = free-typed path. App Config remains a free-typed
-path Entry + Apply (`CMD_SET_STYLE`). `squiz --show-stylesheets` lists
-files under `~/.facade/styles/*/`.
+**Discover Styles** button (Faces pane) registers every skin sitting in
+`$FACADE_HOME/faces/<face>/styles/` in the `styles` DB table
+`(face_id, name, path)` — no copying, the package dir is the catalog.
+The Control sheet's per-row style combo queries this table for the row's
+current face. `—` = no override; `Custom…` = free-typed path. App Config
+remains a free-typed path Entry + Apply (`CMD_SET_STYLE`).
+`squiz --show-stylesheets` lists files under `~/.facade/faces/<face>/styles/`.
 
 ### Do faces know their own styles?
 
@@ -175,7 +167,7 @@ offers skins X,Y,Z" contract.
 
 | Face | `styles/` | Name resolution |
 |------|-----------|-----------------|
-| **dandy** | `*.css` themes | yes — `--theme NAME` → `styles/NAME.css`; update.sh copies to `$FACADE_HOME/lib/dandy/styles/` |
+| **dandy** | `*.css` themes | yes — `--theme NAME` → package `styles/NAME.css` (resolved via `dirname(/proc/self/exe)`) |
 | **trinket** | `*.tcl` themes | yes — facade-kv `theme=NAME` → source `styles/NAME.tcl` beside the binary |
 | **veneer** | `gtk-*.css` | **no name resolver** — explicit path only (`CMD_SET_STYLE` / squiz `-s`) |
 | **pewter** | `pewter-default.css` | sample / local dialect, not a picker |
@@ -183,34 +175,37 @@ offers skins X,Y,Z" contract.
 
 ### How files get copied
 
+They don't — runtime copying is gone (2026-12-28):
+
 - `CMD_SET_STYLE` stores a **path**; the file is not copied into the DB or
   `$FACADE_HOME`.
-- `tools/update.sh` installs `faces/*/styles/` → `$FACADE_HOME/lib/<face>/styles/`
-  for **every** face (not just dandy).
-- groucho **Discover Styles** copies from `$FACADE_HOME/lib/<face>/styles/`
-  (and `dirname(face_binary)/styles/`) into `$FACADE_HOME/styles/<face>/`
-  and registers in the `styles` table.
-- `setup.sh` still `mkdir -p` the dialect dirs as a fallback.
+- `tools/update.sh` installs each face as a **package** to
+  `$FACADE_HOME/faces/<face>/` (binary + assets + `styles/`); skins install
+  no-clobber so user edits survive.
+- groucho **Discover Styles** only registers the skins already sitting in
+  `$FACADE_HOME/faces/<face>/styles/` in the `styles` table.
+- `setup.sh` `mkdir -p`s `$FACADE_HOME/faces/` (the retired `styles/` root
+  is no longer created).
 
 ### Topology
 
 ```
-  face pack styles/       $FACADE_HOME/lib/<face>/styles/    $FACADE_HOME/styles/<face>/
-  (source tree)           (shipped, update.sh)               (user library, Discover Styles)
-         │                         │                                │
-         │    update.sh copies     │    Discover Styles copies      │
-         └──────────┬──────────────┴───────────────┬────────────────┘
-                    ▼                              ▼
-                    │                     styles DB table (face_id,name,path)
-                    │                              │
-                    │                              ▼
-                    │                    Control sheet style combo
-                    │                              │
-                    ▼                              ▼
-             style_prefs (path)  ──►  bp_resolve_stylesheet()
-                                              │
-                                              ▼  text on wire
-                                         face on_config
+  face pack styles/            $FACADE_HOME/faces/<face>/styles/
+  (source tree)                (THE styles dir — user-edited in place)
+         │                               │
+         │    update.sh installs         │  Discover Styles registers
+         └──────────────┬────────────────┤  (no copy)
+                        ▼                ▼
+                        │       styles DB table (face_id,name,path)
+                        │                │
+                        │                ▼
+                        │       Control sheet style combo
+                        │                │
+                        ▼                ▼
+                 style_prefs (path)  ──►  bp_resolve_stylesheet()
+                                                │
+                                                ▼  text on wire
+                                           face on_config
 ```
 
 Per-face dialects (CSS / facade-kv / tcl) stay — settled in
@@ -232,12 +227,12 @@ file mechanics do not.
 
 **Not committee — mechanics to pin (groucho / visage need these):**
 
-1. ✅ **Two roles, two homes**
-   - **Library (shipped skins):** face-owned `styles/`; `update.sh` copies to
-     `$FACADE_HOME/lib/<face>/styles/` for every face.
-   - **User (editable):** `$FACADE_HOME/styles/<face>/` is the one place users
-     edit. Groucho Discover Styles populates here; Control sheet reads the
-     `styles` table.
+1. ✅ **One styles dir** (2026-12-28 face package layout)
+   - `$FACADE_HOME/faces/<face>/styles/` is **the** styles dir: shipped on
+     install, user-edited in place. No copy step, no separate user library —
+     `update.sh` installs skins no-clobber (ship new skins as new filenames).
+   - Groucho Discover Styles registers names in the `styles` table; Control
+     sheet reads the table.
 2. ✅ **`style_prefs` stays a path binding.** Do not stuff content into the DB.
 3. ✅ **Discovery** — groucho Discover Styles scans + registers in `styles` DB
    table (`face_id, name, path`). Not a new STATE; admin apps are on-box and
@@ -245,7 +240,9 @@ file mechanics do not.
 4. **Optional later:** `CMD_STATE_STYLES` if broker-owned read-back of
    *bindings* is wanted (groucho's "can't reload the path field" is the real
    pain). Not a library catalog.
-5. ✅ **Install story:** `update.sh` copies `faces/*/styles/` for every face.
+5. ✅ **Install story:** `update.sh` installs each face as a package
+   (binary + assets + `styles/` → `$FACADE_HOME/faces/<face>/`,
+   `~/bin/<face>` symlink).
 
 That gives groucho a combo of *discovered* skins + free path override,
 without inventing a style registry.

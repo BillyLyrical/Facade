@@ -225,7 +225,8 @@ static void scan_faces(void) {
 static void scan_styles(void) {
 	const char *mh = facade_home();
 	char dir[600];
-	snprintf(dir, sizeof(dir), "%s/styles/facade-kv", mh);
+	/* Face package styles dir — the one styles dir, user-edited in place. */
+	snprintf(dir, sizeof(dir), "%s/faces/%s/styles", mh, g_face_pick);
 	g_style_list[0] = '\0';
 	g_styles_found_n = 0;
 	DIR *d = opendir(dir);
@@ -330,10 +331,10 @@ static int import_i18n(void) {
 static void apply_style_note(void) {
 	/* style_prefs binding is CMD_SET_STYLE under facaded (groucho).
 	 * Wizard only verifies the file so the user knows what to pick later. */
-	if (!g_style_pick[0]) return;
+	if (!g_style_pick[0] || !g_face_pick[0]) return;
 	const char *mh = facade_home();
 	char path[768];
-	snprintf(path, sizeof(path), "%s/styles/facade-kv/%s", mh, g_style_pick);
+	snprintf(path, sizeof(path), "%s/faces/%s/styles/%s", mh, g_face_pick, g_style_pick);
 	if (access(path, R_OK) != 0) {
 		set_status("Style file missing — left unchanged.");
 		return;
@@ -358,6 +359,8 @@ static void on_signal(facade_bind_t *b, uint16_t surface_id, const char *name,
 	if (strcmp(name, "face_pick") == 0) {
 		if (wiz_pick_face((const char *)val, g_face_pick, sizeof(g_face_pick)) != 0)
 			capture_str(name, type, val, val_len, g_face_pick, sizeof(g_face_pick));
+		scan_styles();	/* skins are per-face (package styles/) */
+		push_lists();
 		return;
 	}
 	if (strcmp(name, "font_size") == 0) {

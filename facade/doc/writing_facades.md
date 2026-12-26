@@ -21,6 +21,41 @@ facaded ──NEW_SURFACE──▶ face ──builds──▶ native widgets
 The face never knows what the app does. It renders structure and
 forwards events. This separation is the core of Facade.
 
+## Face Packages
+
+A face is a **package**, not a bare binary. `tools/update.sh` installs
+each face whole to `$FACADE_HOME/faces/<face>/`:
+
+```
+$FACADE_HOME/faces/<face>/
+├── <face>          the binary
+├── styles/         selectable skins (shipped on install, user-edited in place)
+└── …               any runtime assets (dandy: index.html, style.css, client.js)
+```
+
+`~/bin/<face>` is only a symlink into the package (a PATH shim). Resolve
+assets from the **real** executable path — `dirname(/proc/self/exe)` follows
+the symlink to the package dir:
+
+```c
+char exe[512];
+ssize_t n = readlink("/proc/self/exe", exe, sizeof exe - 1);
+exe[n] = '\0';
+char *slash = strrchr(exe, '/');
+if (slash) *slash = '\0';          /* exe is now the package dir */
+```
+
+A bare binary dropped in `~/bin` cannot find its assets (docroot would be
+`~/bin`) — that is why the install is a package + symlink.
+
+`styles/` is **the** styles dir: there is no separate user library.
+Skinned names live there from install; users edit those files in place
+(and `update.sh` installs with no-clobber, so edits survive — ship new
+skins as **new filenames** rather than mutating existing ones). Faces with
+a name resolver (`--theme NAME`, `theme=NAME`) read their skins from the
+package `styles/` dir; everything else takes explicit style paths
+(`CMD_SET_STYLE`).
+
 ## Architecture
 
 ```

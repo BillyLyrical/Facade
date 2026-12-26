@@ -19,7 +19,7 @@ preferences.
 The user overrides styles the same way they override language:
 
 ```ini
-; ~/.facade/styles/home.example.com/lights.css
+; ~/.facade/faces/<face>/styles/lights.css
 Window { background: #1a1a1a; }
 Label { color: #e0e0e0; font-size: 18px; }
 ```

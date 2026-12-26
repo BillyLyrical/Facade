@@ -461,20 +461,29 @@ static void font_pick_open(int type_idx) {
 
 /* --- App Control sheet + editor --- */
 
+/* Face-default skin label for style combos (no override). Same sentinel
+ * style as the log combo's "default" — not the generic "—" empty marker.
+ * Must precede g_sheet_def_style_opts's static initializer. */
+#define STYLE_DEFAULT "default"
+
 /* Per-row combo option lists. Blueprints are scoped to the row's app
  * identity; styles to the row's face (styles table). Face combo is shared.
  * Leading "—" is the empty/unset choice so blank rows do not fake a value. */
 static char g_sheet_bp_opts[SHEET_ROWS][2048];
 static char g_sheet_style_opts[SHEET_ROWS][2048];
-static char g_sheet_def_style_opts[2048] = "—";
+static char g_sheet_def_style_opts[2048] = STYLE_DEFAULT;
 static char g_sheet_fac_opts[4096] = "—";
 /* Control-pane log combo label. "default" clears the exception row
  * (same sentinel as Logs pane); keep legacy "follow global" accepted in log_apply. */
-#define SHEET_LOG_OPTS "default,0,1,2,3,4,5"
+/* Leading "—" is the unassigned-row marker (no app). "default" = follow
+ * global / clear exception — only meaningful on an assigned row. */
+#define SHEET_LOG_OPTS "—,default,0,1,2,3,4,5"
 
 /* Index of val in a comma-separated option list; 0 if absent. */
 static int csv_index(const char *opts, const char *val) {
 	if (!opts || !val || !*val || strcmp(val, "—") == 0) return 0;
+	/* STYLE_DEFAULT is a real option at index 0 of style lists — let the
+	 * scan find it. Only the generic empty marker short-circuits here. */
 	int idx = 0;
 	const char *p = opts;
 	while (*p) {
@@ -497,12 +506,12 @@ static void sheet_push_sel(const char *vname, const char *opts, const char *val)
 }
 
 /* --- Style catalog (local sqlite3; Faces pane "Discover Styles") ---
- * Styles are organized by Face, not by GUI toolkit. Discovery copies
- * skins from the face's install/binary styles/ dirs into
- * $FACADE_HOME/styles/<FACE>/ and registers (face, name, path) in the
- * `styles` table. style_prefs stays the (face, app)→path binding — this
- * table is only the catalog combo lists read. sqlite3 CLI keeps us off
- * the broker schema (admin apps are on-box). */
+ * Styles are organized by Face, not by GUI toolkit. A face is a package;
+ * $FACADE_HOME/faces/<face>/styles/ is THE styles dir (shipped on install,
+ * user-edited in place — no copy step). Discovery just registers
+ * (face, name, path) in the `styles` table. style_prefs stays the
+ * (face, app)→path binding — this table is only the catalog combo lists
+ * read. sqlite3 CLI keeps us off the broker schema (admin apps are on-box). */
 
 static void facade_home(char *out, size_t cap) {
 	const char *mh = getenv("FACADE_HOME");
@@ -543,28 +552,6 @@ static int style_name_ok(const char *n) {
 	if (!dot) return 0;
 	return strcmp(dot, ".css") == 0 || strcmp(dot, ".tcl") == 0 ||
 	       strcmp(dot, ".face-kv") == 0 || strcmp(dot, ".qss") == 0;
-}
-
-static int copy_file(const char *src, const char *dst) {
-	FILE *in = fopen(src, "rb");
-	if (!in) return -1;
-	FILE *out = fopen(dst, "wb");
-	if (!out) { fclose(in); return -1; }
-	char buf[4096];
-	size_t n;
-	int rc = 0;
-	while ((n = fread(buf, 1, sizeof buf, in)) > 0)
-		if (fwrite(buf, 1, n, out) != n) { rc = -1; break; }
-	fclose(in);
-	fclose(out);
-	return rc;
-}
-
-static void path_dir(const char *path, char *out, size_t cap) {
-	snprintf(out, cap, "%s", path);
-	char *slash = strrchr(out, '/');
-	if (slash && slash != out) *slash = '\0';
-	else snprintf(out, cap, ".");
 }
 
 static int styles_sql(const char *db, const char *sql) {
@@ -623,30 +610,12 @@ static void styles_ensure_table(const char *db) {
 		");");
 }
 
-/* Copy skins from srcdir into destdir (basename is the catalog name). */
-static int styles_copy_dir(const char *srcdir, const char *destdir) {
-	DIR *d = opendir(srcdir);
-	if (!d) return 0;
-	int n = 0;
-	struct dirent *ent;
-	while ((ent = readdir(d)) != NULL) {
-		if (ent->d_name[0] == '.') continue;
-		if (!style_name_ok(ent->d_name)) continue;
-		char src[768], dst[768];
-		snprintf(src, sizeof(src), "%s/%s", srcdir, ent->d_name);
-		snprintf(dst, sizeof(dst), "%s/%s", destdir, ent->d_name);
-		if (copy_file(src, dst) == 0) n++;
-	}
-	closedir(d);
-	return n;
-}
-
-/* Catalog every skin currently sitting in ~/.facade/styles/<FACE>/.
+/* Catalog every skin sitting in the face package's styles/ dir.
  * Full replace for that face so a removed skin drops out of the combo. */
 static int styles_register_face(const char *db, const char *face_id) {
 	char mh[512], dest[640];
 	facade_home(mh, sizeof(mh));
-	snprintf(dest, sizeof(dest), "%s/styles/%s", mh, face_id);
+	snprintf(dest, sizeof(dest), "%s/faces/%s/styles", mh, face_id);
 	DIR *d = opendir(dest);
 	if (!d) return 0;
 
@@ -679,36 +648,17 @@ static int styles_register_face(const char *db, const char *face_id) {
 	return n;
 }
 
-/* One face: copy from install dir + binary-adjacent styles/, then register. */
-static int styles_discover_face(const char *face_id, const char *face_path) {
-	char mh[512], db[600], root[600], dest[640];
-	facade_home(mh, sizeof(mh));
-	snprintf(db, sizeof(db), "%s/db/facade.db", mh);
-	snprintf(root, sizeof(root), "%s/styles", mh);
-	mkdir(root, 0755);
-	snprintf(dest, sizeof(dest), "%s/%s", root, face_id);
-	mkdir(dest, 0755);
-
-	char src[600];
-	snprintf(src, sizeof(src), "%s/lib/%s/styles", mh, face_id);
-	styles_copy_dir(src, dest);
-
-	if (face_path && face_path[0]) {
-		char real[512], bindir[512];
-		if (realpath(face_path, real) == NULL)
-			snprintf(real, sizeof(real), "%s", face_path);
-		path_dir(real, bindir, sizeof(bindir));
-		snprintf(src, sizeof(src), "%s/styles", bindir);
-		styles_copy_dir(src, dest);
-	}
-	return styles_register_face(db, face_id);
-}
-
-/* Stylesheet options for one face: "—" + styles table names + "Custom…".
- * Catalog lives at $FACADE_HOME/styles/<FACE>/ — never the lib/ install dir. */
+/* Stylesheet options for one face: "default" + styles table names + "Custom…".
+ * Catalog lives at $FACADE_HOME/faces/<FACE>/styles/ — the package dir. */
 #define STYLE_CUSTOM "Custom…"
 static void sheet_build_style_opts(const char *face_id, char *buf, size_t cap) {
-	int pos = snprintf(buf, cap, "—");
+	/* Unassigned rows have no face — show the empty marker, never "default"
+	 * (that label means "this face's built-in skin", which needs a face). */
+	if (!face_id || !*face_id) {
+		snprintf(buf, cap, "—");
+		return;
+	}
+	int pos = snprintf(buf, cap, STYLE_DEFAULT);
 	if (face_id && *face_id) {
 		char mh[512], db[600], qf[300], sql[512];
 		char names[32][256];
@@ -803,7 +753,11 @@ static void sheet_push_row(int i) {
 		sheet_push_sel(vn, g_sheet_style_opts[i], base);
 	}
 	snprintf(vn, sizeof(vn), "sh%d_log_sel", i);
-	sheet_push_sel(vn, SHEET_LOG_OPTS, have ? g_sheet_log[i] : "—");
+	/* Assigned row with no exception reads as "default"; unassigned stays "—". */
+	sheet_push_sel(vn, SHEET_LOG_OPTS,
+	               !have ? "—"
+	                     : (strcmp(g_sheet_log[i], "—") == 0 ? "default"
+	                                                       : g_sheet_log[i]));
 }
 
 /* Identity used by CMD_SET_LOG / CMD_SET_STYLE: basename=hash when known. */
@@ -838,12 +792,12 @@ static void sheet_fill_log(int i) {
 
 static const char *sheet_style_for(const char *ident) {
 	/* ident "*" is the pinned Default row (global style for the default face). */
-	if (!ident || !*ident) return "—";
+	if (!ident || !*ident) return STYLE_DEFAULT;
 	for (int t = 0; t < SHEET_ROWS; t++) {
 		if (g_style_id[t][0] && strcmp(g_style_id[t], ident) == 0)
 			return g_style_path[t];
 	}
-	return "—";
+	return STYLE_DEFAULT;
 }
 
 static void sheet_style_set(const char *ident, const char *path) {
@@ -878,7 +832,7 @@ static void sheet_push_default(void) {
 		sheet_push_sel("def_style_sel", g_sheet_def_style_opts, base);
 	}
 	/* "*" = global style for the default face (set_style with empty identity). */
-	const char *lv = "—";
+	const char *lv = "default"; /* no global exception */
 	for (int t = 0; t < g_log_t_count; t++) {
 		if (strcmp(g_log_targets[t], "global") == 0) {
 			static char buf[8];
@@ -1013,7 +967,7 @@ static void sheet_open_editor(int row, const char *field) {
 		if (strcmp(field, "style") == 0) {
 			const char *st = sheet_style_for("*");
 			snprintf(g_edit_value, sizeof(g_edit_value), "%s",
-			         strcmp(st, "—") == 0 ? "" : st);
+			         strcmp(st, STYLE_DEFAULT) == 0 ? "" : st);
 		} else if (strcmp(field, "log") == 0) {
 			snprintf(g_edit_value, sizeof(g_edit_value), "%s", "2");
 			for (int t = 0; t < g_log_t_count; t++) {
@@ -1028,7 +982,7 @@ static void sheet_open_editor(int row, const char *field) {
 		}
 	} else if (strcmp(field, "style") == 0)
 		snprintf(g_edit_value, sizeof(g_edit_value), "%s",
-		         strcmp(g_sheet_style[row], "—") == 0 ? "" : g_sheet_style[row]);
+		         strcmp(g_sheet_style[row], STYLE_DEFAULT) == 0 ? "" : g_sheet_style[row]);
 	else if (strcmp(field, "log") == 0)
 		snprintf(g_edit_value, sizeof(g_edit_value), "%s",
 		         strcmp(g_sheet_log[row], "—") == 0 ? "default" : g_sheet_log[row]);
@@ -1093,6 +1047,11 @@ static void sheet_apply(facade_bind_t *b, int row, const char *field,
 	if (strcmp(field, "log") == 0) {
 		if (csv_nth(SHEET_LOG_OPTS, idx, val, sizeof(val)) != 0)
 			return;
+		if (strcmp(val, "—") == 0) {
+			status(b, "select a log level");
+			if (is_def) sheet_push_default(); else sheet_push_row(row);
+			return;
+		}
 		if (is_def) {
 			if (log_apply(b, "", val) == 0) {
 				char m[160];
@@ -1160,13 +1119,13 @@ static void sheet_apply(facade_bind_t *b, int row, const char *field,
 			sheet_open_editor(row, "style");
 			return;
 		}
-		if (strcmp(val, "—") == 0) {
+		if (strcmp(val, STYLE_DEFAULT) == 0) {
 			status(b, "style clear not wired — pick a path or Custom…");
 			sheet_push_opts();
 			if (is_def) sheet_push_default(); else sheet_push_row(row);
 			return;
 		}
-		/* Options carry basenames from $FACADE_HOME/styles/<FACE>/; Custom… is a full path. */
+		/* Options carry basenames from the face package's styles/ dir; Custom… is a full path. */
 		char path[512];
 		if (strchr(val, '/'))
 			snprintf(path, sizeof(path), "%s", val);
@@ -1174,7 +1133,7 @@ static void sheet_apply(facade_bind_t *b, int row, const char *field,
 			const char *fac = is_def ? g_default_face : g_sheet_fac[row];
 			char mh[512];
 			facade_home(mh, sizeof(mh));
-			snprintf(path, sizeof(path), "%s/styles/%s/%s", mh, fac, val);
+			snprintf(path, sizeof(path), "%s/faces/%s/styles/%s", mh, fac, val);
 		}
 		const char *fac = is_def ? g_default_face : g_sheet_fac[row];
 		const char *ident = is_def ? "" :
@@ -2226,7 +2185,7 @@ static void on_signal(facade_bind_t *b, uint16_t surface_id, const char *name,
 	} else if (strcmp(name, "fac_refresh") == 0) {
 		refresh_faces();
 	} else if (strcmp(name, "fac_styles") == 0) {
-		/* Per-face skins → ~/.facade/styles/<FACE>/ + styles table rows. */
+		/* Register each face's package skins (faces/<face>/styles/) in the styles table. */
 		char mh[512], db[600];
 		facade_home(mh, sizeof(mh));
 		snprintf(db, sizeof(db), "%s/db/facade.db", mh);
@@ -2237,7 +2196,7 @@ static void on_signal(facade_bind_t *b, uint16_t surface_id, const char *name,
 		}
 		int n = 0;
 		for (int i = 0; i < g_fac_count; i++)
-			n += styles_discover_face(g_fac_ids[i], g_fac_paths[i]);
+			n += styles_register_face(db, g_fac_ids[i]);
 		char msg[128];
 		snprintf(msg, sizeof(msg), "discovered %d style%s", n, n != 1 ? "s" : "");
 		status(b, msg);
@@ -2785,7 +2744,7 @@ int main(int argc, char **argv) {
 	}
 
 	char bp_path[512];
-	const char *bp_file = "groucho-0.2.4.face";
+	const char *bp_file = "groucho.face";
 	const char *mh = getenv("FACADE_HOME");
 	if (!mh || !*mh) {
 		const char *h = getenv("HOME");

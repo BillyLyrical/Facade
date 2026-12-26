@@ -8,22 +8,25 @@ BIN_DIR="${BIN_DIR:-$HOME/bin}"
 # Third-party faces live outside the facade tree (sibling faces/)
 FACES_EXT="${FACES_EXT:-$REPO/../faces}"
 
+# Long-running processes whose binaries/libs we overwrite. Must be dead
+# before install: writing a mapped executable is ETXTBSY.
+PROCS="facaded squiz polyglot facade-ctl facaderade groucho hello countdown visage fonzie facade-wiz facade-acme veneer flintlock dandy trinket pewter rapture cockpit"
+
+kill_procs() {  # $1 = signal name (TERM or KILL)
+	for p in $PROCS; do
+		pkill "-$1" -u "$(id -u)" -x "$p" 2>/dev/null || true
+	done
+}
+
 echo "=== facade update ==="
 
 # --- stop running processes ---
+# TERM is enough once facaded honors g_running (facaded_poll returns -1).
+# The later hard KILL is the belt-and-suspenders for a still-old binary.
 if [ "${FACADE_NO_RESTART:-0}" != "1" ]; then
 	echo "stopping services..."
 	systemctl --user stop facaded 2>/dev/null || true
-	# also kill any stray processes
-	timeout 2 kill -TERM $(pgrep -u "$(id -u)" -x facaded) 2>/dev/null || true
-	timeout 2 kill -TERM $(pgrep -u "$(id -u)" -x groucho) 2>/dev/null || true
-	timeout 2 kill -TERM $(pgrep -u "$(id -u)" -x veneer) 2>/dev/null || true
-	timeout 2 kill -TERM $(pgrep -u "$(id -u)" -x flintlock) 2>/dev/null || true
-	timeout 2 kill -TERM $(pgrep -u "$(id -u)" -x rapture) 2>/dev/null || true
-	timeout 2 kill -TERM $(pgrep -u "$(id -u)" -x cockpit) 2>/dev/null || true
-	timeout 2 kill -TERM $(pgrep -u "$(id -u)" -x dandy) 2>/dev/null || true
-	timeout 2 kill -TERM $(pgrep -u "$(id -u)" -x trinket) 2>/dev/null || true
-	timeout 2 kill -TERM $(pgrep -u "$(id -u)" -x squiz) 2>/dev/null || true
+	kill_procs TERM
 	sleep 1
 	echo "stopped"
 fi
@@ -63,24 +66,6 @@ echo "  squiz"
 make -C facade/src/polyglot clean 2>/dev/null >/dev/null
 make -C facade/src/polyglot >/dev/null 2>&1 || { echo "BUILD FAILED: facade/src/polyglot" >&2; exit 1; } 
 echo "  polyglot"
-
-# --- install libs (versioned SONAMEs only; unversioned .so symlinks stay in facade/lib/) ---
-echo "installing libs..."
-mkdir -p "$FACADE_HOME/lib"
-cp facade/lib/libfacade-log.so.* "$FACADE_HOME/lib/"
-cp facade/lib/libfacade-bind.so.* "$FACADE_HOME/lib/"
-cp facade/lib/libfacade-face.so.* "$FACADE_HOME/lib/"
-cp facade/lib/libfacade-broker.so.* "$FACADE_HOME/lib/"
-cp facade/lib/libnng.so* "$FACADE_HOME/lib/"
-rm -f "$FACADE_HOME/lib/libfacade-log.so" \
-      "$FACADE_HOME/lib/libfacade-bind.so" \
-      "$FACADE_HOME/lib/libfacade-face.so" \
-      "$FACADE_HOME/lib/libfacade-broker.so"
-echo "  libs -> $FACADE_HOME/lib/"
-
-if make -C bindings/c install PREFIX="$FACADE_HOME" >/dev/null 2>&1; then
-    echo "  C SDK -> $FACADE_HOME/{include,lib/pkgconfig}"
-fi
 
 make -C faces/veneer clean 2>/dev/null >/dev/null
 make -C faces/veneer >/dev/null 2>&1 || { echo "BUILD FAILED: faces/veneer" >&2; exit 1; } 
@@ -168,50 +153,86 @@ else
 	echo "  facade-acme (skipped — optional libjansson-dev not found)"
 fi
 
+# --- install ---
+# One kill→install window. Builds above took minutes; anything still alive
+# now is an old binary that ignored TERM (or a stray setsid facaded). Force
+# it down so every cp below is ETXTBSY-free. Skipped when the caller asked
+# not to touch live processes (they keep the old mapped inode; rm+cp still
+# replaces the file safely).
+if [ "${FACADE_NO_RESTART:-0}" != "1" ]; then
+	echo "hard-stopping leftovers..."
+	kill_procs KILL
+fi
+
+# rm-then-cp: a new inode, so a process that still maps the old file
+# never causes ETXTBSY (unlink + create beats overwrite-a-mapped-text).
+install_rm() {
+	rm -f "$2"
+	cp "$1" "$2"
+}
+
+# --- install libs (versioned SONAMEs only; unversioned .so symlinks stay in facade/lib/) ---
+echo "installing libs..."
+mkdir -p "$FACADE_HOME/lib"
+rm -f "$FACADE_HOME"/lib/libfacade-log.so.* \
+      "$FACADE_HOME"/lib/libfacade-bind.so.* \
+      "$FACADE_HOME"/lib/libfacade-face.so.* \
+      "$FACADE_HOME"/lib/libfacade-broker.so.* \
+      "$FACADE_HOME"/lib/libnng.so*
+cp facade/lib/libfacade-log.so.* "$FACADE_HOME/lib/"
+cp facade/lib/libfacade-bind.so.* "$FACADE_HOME/lib/"
+cp facade/lib/libfacade-face.so.* "$FACADE_HOME/lib/"
+cp facade/lib/libfacade-broker.so.* "$FACADE_HOME/lib/"
+cp facade/lib/libnng.so* "$FACADE_HOME/lib/"
+rm -f "$FACADE_HOME/lib/libfacade-log.so" \
+      "$FACADE_HOME/lib/libfacade-bind.so" \
+      "$FACADE_HOME/lib/libfacade-face.so" \
+      "$FACADE_HOME/lib/libfacade-broker.so"
+echo "  libs -> $FACADE_HOME/lib/"
+
+if make -C bindings/c install PREFIX="$FACADE_HOME" >/dev/null 2>&1; then
+    echo "  C SDK -> $FACADE_HOME/{include,lib/pkgconfig}"
+fi
+
 # --- install binaries ---
 echo "installing binaries..."
 mkdir -p "$BIN_DIR"
-cp facade/src/broker/facaded      "$BIN_DIR/"
-cp facade/src/squiz/squiz        "$BIN_DIR/"
-cp facade/src/polyglot/polyglot  "$BIN_DIR/"
-cp faces/veneer/veneer         "$BIN_DIR/"
-if [ -f faces/flintlock/flintlock ]; then
-	cp faces/flintlock/flintlock "$BIN_DIR/"
-fi
-if [ -f faces/trinket/trinket ]; then
-	cp faces/trinket/trinket "$BIN_DIR/"
-fi
-[ -f "$FACES_EXT/rapture/rapture" ] && cp "$FACES_EXT/rapture/rapture" "$BIN_DIR/" || true
-[ -f "$FACES_EXT/cockpit/cockpit" ] && cp "$FACES_EXT/cockpit/cockpit" "$BIN_DIR/" || true
+install_rm facade/src/broker/facaded      "$BIN_DIR/facaded"
+install_rm facade/src/squiz/squiz        "$BIN_DIR/squiz"
+install_rm facade/src/polyglot/polyglot  "$BIN_DIR/polyglot"
+# face binaries are installed as packages below (not bare copies)
 if [ -f faces/facade-ctl/facade-ctl ]; then
-    cp faces/facade-ctl/facade-ctl "$BIN_DIR/"
+    install_rm faces/facade-ctl/facade-ctl "$BIN_DIR/facade-ctl"
 fi
 if [ -f apps/groucho/groucho ]; then
-    cp apps/groucho/groucho      "$BIN_DIR/"
+    install_rm apps/groucho/groucho      "$BIN_DIR/groucho"
     mkdir -p "$FACADE_HOME/apps/groucho"
+    # Live app path is $FACADE_HOME/apps/groucho/groucho (blueprint dir +
+    # binary). A stale copy here silently keeps old style-path strings.
+    install_rm apps/groucho/groucho      "$FACADE_HOME/apps/groucho/groucho"
     cp apps/groucho/*.face        "$FACADE_HOME/apps/groucho/"
 fi
 if [ -f apps/hello/hello ]; then
-    cp apps/hello/hello          "$BIN_DIR/"
+    install_rm apps/hello/hello          "$BIN_DIR/hello"
 fi
 if [ -f apps/countdown/countdown ]; then
-    cp apps/countdown/countdown  "$BIN_DIR/"
+    install_rm apps/countdown/countdown  "$BIN_DIR/countdown"
 fi
 if [ -f apps/visage/visage ]; then
-    cp apps/visage/visage "$BIN_DIR/"
+    install_rm apps/visage/visage "$BIN_DIR/visage"
 fi
 if [ -f apps/fonzie/fonzie ]; then
-    cp apps/fonzie/fonzie "$BIN_DIR/"
+    install_rm apps/fonzie/fonzie "$BIN_DIR/fonzie"
 fi
 if [ -f apps/facade-wiz/facade-wiz ]; then
-    cp apps/facade-wiz/facade-wiz "$BIN_DIR/"
+    install_rm apps/facade-wiz/facade-wiz "$BIN_DIR/facade-wiz"
     mkdir -p "$FACADE_HOME/apps/facade-wiz"
     cp apps/facade-wiz/facade-wiz.face "$FACADE_HOME/apps/facade-wiz/"
 fi
 if [ -f apps/facade-acme/facade-acme ]; then
-    cp apps/facade-acme/facade-acme "$BIN_DIR/"
+    install_rm apps/facade-acme/facade-acme "$BIN_DIR/facade-acme"
 fi
-cp apps/facaderade/facaderade "$BIN_DIR/"
+install_rm apps/facaderade/facaderade "$BIN_DIR/facaderade"
 echo "  bins -> $BIN_DIR/"
 
 # Seed face registry / default face / SDK (and groucho) now that $BIN_DIR is populated.
@@ -220,33 +241,77 @@ NO_SYS="${FACADE_NO_SYSTEMD:-0}"
 [ "${FACADE_NO_RESTART:-0}" = "1" ] && NO_SYS=1
 BIN_DIR="$BIN_DIR" FACADE_HOME="$FACADE_HOME" FACADE_NO_SYSTEMD="$NO_SYS" sh "$REPO/tools/setup.sh"
 
-# dandy serves index.html/style.css/client.js from the directory of its
-# real executable (/proc/self/exe resolves symlinks), so the assets live
-# in a real dir and ~/bin/dandy is only a symlink into it. Dropping a bare
-# dandy binary into ~/bin gives a blank page — docroot would be ~/bin.
-# In-tree: faces/dandy (WebKit face).
-if [ -x faces/dandy/dandy ]; then
-	DANDY_DIR="$FACADE_HOME/lib/dandy"
-	mkdir -p "$DANDY_DIR"
-	cp faces/dandy/dandy faces/dandy/index.html \
-	   faces/dandy/style.css faces/dandy/client.js "$DANDY_DIR/"
-	ln -sf "$DANDY_DIR/dandy" "$BIN_DIR/dandy"
-	echo "  dandy -> $DANDY_DIR (symlink $BIN_DIR/dandy)"
-else
-	echo "  dandy assets skipped — faces/dandy/dandy not built"
-fi
-
-# Style skins are per-Face (not per toolkit). Install every face's styles/
-# into $FACADE_HOME/lib/<face>/styles/ so groucho Faces / Discover Styles
-# can copy+register them into $FACADE_HOME/styles/<FACE>/.
-for d in faces/*/styles; do
+# --- migrate old face install dirs (one-time, idempotent) ---
+# Pre-package layout scattered a face over three places: the package in
+# $FACADE_HOME/lib/<face>/ (dandy only), shipped skins in lib/<face>/styles/,
+# and Discover Styles' user copy in $FACADE_HOME/styles/<face>/. All fold
+# into $FACADE_HOME/faces/<face>/ — the one styles dir the package owns.
+# User-library files overlay last, but only when newer (user edits win;
+# a newer shipped file is a package update and must not be clobbered).
+echo "migrating old face dirs..."
+for d in "$FACADE_HOME"/lib/*/; do
 	[ -d "$d" ] || continue
-	face=${d#faces/}
-	face=${face%/styles}
-	dest="$FACADE_HOME/lib/$face/styles"
+	face=${d%/}; face=${face##*/}
+	[ -d "$d/styles" ] || [ -f "$d/$face" ] || continue
+	dest="$FACADE_HOME/faces/$face"
 	mkdir -p "$dest"
-	cp -r "$d/." "$dest/"
-	echo "  styles/$face -> $dest"
+	for f in "$d"/*; do
+		[ -e "$f" ] || continue
+		if [ "${f##*/}" = "styles" ]; then
+			mkdir -p "$dest/styles"
+			cp -rn "$f/." "$dest/styles/"
+		else
+			cp -rn "$f" "$dest/"
+		fi
+	done
+	rm -rf "$d"
+	echo "  lib/$face -> faces/$face"
+done
+for d in "$FACADE_HOME"/styles/*/; do
+	[ -d "$d" ] || continue
+	face=${d%/}; face=${face##*/}
+	dest="$FACADE_HOME/faces/$face/styles"
+	mkdir -p "$dest"
+	cp -ru "$d/." "$dest/"
+	rm -rf "$d"
+	echo "  styles/$face -> faces/$face/styles"
+done
+rmdir "$FACADE_HOME/styles" 2>/dev/null || true
+
+# --- install face packages ---
+# A face is a package: binary + runtime assets + styles/, installed whole to
+# $FACADE_HOME/faces/<face>/. ~/bin/<face> is only a symlink (PATH shim) —
+# faces resolve assets via dirname(/proc/self/exe), which follows the symlink
+# to the package dir. Dropping a bare binary into ~/bin gives a blank page
+# (docroot would be ~/bin) and no styles/. styles/ installs no-clobber so
+# user skin edits survive; ship new skins as new filenames.
+echo "installing face packages..."
+install_face() {
+	src="$1"
+	face=$(basename "$src")
+	[ -x "$src/$face" ] || return 0
+	dest="$FACADE_HOME/faces/$face"
+	mkdir -p "$dest"
+	for f in "$src"/*; do
+		[ -f "$f" ] || continue
+		case "${f##*/}" in
+			*.c|*.cpp|*.h|*.o|*.md|Makefile) continue ;;
+		esac
+		rm -f "$dest/${f##*/}"
+		cp "$f" "$dest/"
+	done
+	if [ -d "$src/styles" ]; then
+		mkdir -p "$dest/styles"
+		cp -rn "$src/styles/." "$dest/styles/"
+	fi
+	ln -sf "$dest/$face" "$BIN_DIR/$face"
+	echo "  $face -> $dest (symlink $BIN_DIR/$face)"
+}
+for d in faces/*/ "$FACES_EXT"/*/; do
+	[ -d "$d" ] || continue
+	# facade-ctl is a CLI tool that lives in faces/, not a face package
+	case "${d%/}" in *facade-ctl) continue ;; esac
+	install_face "${d%/}"
 done
 
 # --- clean logs ---
@@ -255,20 +320,31 @@ rm -f "$FACADE_HOME"/log/*.log
 echo "  logs cleaned"
 
 # --- restart ---
+# Never create a second facaded. systemctl --user often has no bus in agent
+# shells (so start fails) but systemd's Restart=on-failure may already have
+# brought one back — and `systemctl start` can return non-zero while still
+# starting the unit, so `|| setsid` is how we used to double-spawn. Sequence:
+# start via systemd if asked, wait, only setsid if still none, and keep
+# whichever single instance showed up (prefer the one already running).
 if [ "${FACADE_NO_RESTART:-0}" != "1" ]; then
-	echo "starting facaded..."
-	systemctl --user import-environment DISPLAY WAYLAND_DISPLAY 2>/dev/null || true
-	systemctl --user start facaded 2>/dev/null || {
-	    LD_LIBRARY_PATH="$FACADE_HOME/lib" setsid "$BIN_DIR/facaded" </dev/null >/dev/null 2>&1 &
-	    sleep 1
-	}
-	sleep 1
 	if pgrep -u "$(id -u)" -x facaded >/dev/null 2>&1; then
-	    echo "  facaded running (pid $(pgrep -u "$(id -u)" -x facaded))"
+		echo "  facaded running (pid $(pgrep -u "$(id -u)" -x facaded))"
 	else
-	    echo "  WARNING: facaded failed to start"
-	    echo "  check: $FACADE_HOME/log/facaded.log"
-	    exit 1
+		echo "starting facaded..."
+		systemctl --user import-environment DISPLAY WAYLAND_DISPLAY 2>/dev/null || true
+		systemctl --user start facaded 2>/dev/null || true
+		sleep 1
+		if ! pgrep -u "$(id -u)" -x facaded >/dev/null 2>&1; then
+			LD_LIBRARY_PATH="$FACADE_HOME/lib" setsid "$BIN_DIR/facaded" </dev/null >/dev/null 2>&1 &
+			sleep 1
+		fi
+		if pgrep -u "$(id -u)" -x facaded >/dev/null 2>&1; then
+			echo "  facaded running (pid $(pgrep -u "$(id -u)" -x facaded))"
+		else
+			echo "  WARNING: facaded failed to start"
+			echo "  check: $FACADE_HOME/log/facaded.log"
+			exit 1
+		fi
 	fi
 fi
 

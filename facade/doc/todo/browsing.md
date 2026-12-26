@@ -83,7 +83,7 @@ override = Label[ text("My Custom Label") ]
 
 [style]
 dialect = CSS
-file = ~/.facade/styles/dark.css
+file = ~/.facade/faces/<face>/styles/dark.css
 ```
 
 Face applies overrides after receiving the remote tree. Server never knows.

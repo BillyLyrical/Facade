@@ -150,7 +150,11 @@ to seed the face registry and set the default face):
     make -C faces/flintlock           # optional (FLTK)
     make -C apps/hello            # hello
     make -C apps/countdown        # optional demo
-    cp faces/veneer/veneer apps/hello/hello ~/bin/
+    # faces install as packages (binary + styles/ + assets) + ~/bin symlink
+    mkdir -p ~/.facade/faces/veneer
+    cp -r faces/veneer/veneer faces/veneer/styles ~/.facade/faces/veneer/
+    ln -sf ~/.facade/faces/veneer/veneer ~/bin/veneer
+    cp apps/hello/hello ~/bin/
 
     tools/setup.sh
 
@@ -207,9 +211,10 @@ Tests (from repo root; long jobs can pipe through `suck` if installed):
 8. Layout after install
 -----------------------
 
-    ~/.facade/     FACADE_HOME — config, db, lib, log, sock, styles, apps,
+    ~/.facade/     FACADE_HOME — config, db, lib, faces, log, sock, apps,
                    i18n (config + DB preserved by update.sh)
-    ~/bin/         facaded, squiz, veneer, apps (refreshed by update.sh)
+    ~/bin/         facaded, squiz, apps + <face> symlinks into
+                   ~/.facade/faces/<face>/ (refreshed by update.sh)
     facade/lib/    staged shared libs (libfacade-*.so, libnng.so*)
 
 Runtime/config reference (INI keys, face registry, FACADE_HOME):

@@ -22,7 +22,8 @@ Commands: [`INSTALL`](../../../INSTALL) §5–6.
 | **`apps/facade-wiz/`** (under **squiz**) | Optional, new users | Walks default face, font size, optional style, optional i18n. **No facaded, no systemd, no `[prefs] admin`.** Writes same config/DB, exits. |
 | **groucho** / **fonzie** | After facaded is up | Ongoing admin (faces, prefs, `CMD_SET_STYLE`, font types). Never first-boot-only. |
 
-**CSS / styles:** `$FACADE_HOME/styles/{facade-kv,gtk3}/`. Wizard only *picks*
+**CSS / styles:** `$FACADE_HOME/faces/<face>/styles/` (per-face package skins,
+shipped on install, user-edited in place). Wizard only *picks*
 a file name; binding path → (face, app) is `style_prefs` via groucho
 `CMD_SET_STYLE` once facaded runs. Global colors stay in config `[face]`.
 

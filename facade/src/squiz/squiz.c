@@ -197,17 +197,18 @@ static void i18n_load_lang(i18n_map_t *m, const char *lang) {
 		log_info("i18n: no entries from %s", path);
 }
 
-/* Scan ~/.facade/styles/ for .face-kv files and print to stderr */
+/* Scan ~/.facade/faces/<face>/styles/ (face package style dirs) for
+ * style files and print to stderr */
 static void show_stylesheets(void) {
 	const char *home = getenv("HOME");
 	if (!home) { fprintf(stderr, "no HOME set\n"); return; }
 
-	char styles_dir[1024];
-	snprintf(styles_dir, sizeof(styles_dir), "%s/.facade/styles", home);
+	char faces_dir[1024];
+	snprintf(faces_dir, sizeof(faces_dir), "%s/.facade/faces", home);
 
-	DIR *d = opendir(styles_dir);
+	DIR *d = opendir(faces_dir);
 	if (!d) {
-		fprintf(stderr, "no stylesheets found at %s/\n", styles_dir);
+		fprintf(stderr, "no stylesheets found at %s/\n", faces_dir);
 		return;
 	}
 
@@ -217,7 +218,7 @@ static void show_stylesheets(void) {
 
 	while ((ent = readdir(d)) != NULL) {
 		if (ent->d_name[0] == '.') continue;
-		snprintf(path, sizeof(path), "%s/%s", styles_dir, ent->d_name);
+		snprintf(path, sizeof(path), "%s/%s/styles", faces_dir, ent->d_name);
 		struct stat st;
 		if (stat(path, &st) != 0 || !S_ISDIR(st.st_mode)) continue;
 
@@ -227,7 +228,7 @@ static void show_stylesheets(void) {
 		struct dirent *file;
 		while ((file = readdir(dd)) != NULL) {
 			if (file->d_name[0] == '.') continue;
-			fprintf(stderr, "  %s/%s/%s\n", styles_dir, ent->d_name, file->d_name);
+			fprintf(stderr, "  %s/%s/styles/%s\n", faces_dir, ent->d_name, file->d_name);
 			found++;
 		}
 		closedir(dd);
@@ -235,7 +236,7 @@ static void show_stylesheets(void) {
 	closedir(d);
 
 	if (!found)
-		fprintf(stderr, "no .face-kv files found in %s/\n", styles_dir);
+		fprintf(stderr, "no stylesheets found in %s/*/styles/\n", faces_dir);
 }
 
 /* --- Policy inputs, re-read on SIGHUP --- */

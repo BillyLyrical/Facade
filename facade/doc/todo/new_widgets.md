@@ -221,7 +221,7 @@ translation list, settings tree, process monitor.
 ▸ Applications
   ▸ groucho
     v0.2.7    groucho-admin-v0.2.7.face    [pinned]
-    v0.2.4    groucho-0.2.4.face
+    v0.2.4    groucho.face (was groucho-0.2.4.face)
   ▸ fonzie
     v0.2.2    fonzie.face                   [pinned]
   ▸ countdown

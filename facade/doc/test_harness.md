@@ -129,15 +129,19 @@ Walk every beat:
 Either repeat Part 1's clone + `tools/update.sh` inside `facedemoB` (Terminal 2) for a second full install test, **or** copy the installed artifacts from `facedemoA` as root:
 
 ```bash
-# From admin shell — copy binaries, versioned libs, dandy assets, seeded DB/apps, and systemd unit:
+# From admin shell — copy binaries, versioned libs, face packages, seeded DB/apps, and systemd unit:
 sudo -u facedemoB mkdir -p \
     /home/facedemoB/bin \
     /home/facedemoB/.facade/lib \
+    /home/facedemoB/.facade/faces \
     /home/facedemoB/.config/systemd/user
 sudo cp -a /home/facedemoA/bin/* /home/facedemoB/bin/
 sudo cp -a /home/facedemoA/.facade/lib/* /home/facedemoB/.facade/lib/
 sudo cp -a /home/facedemoA/.facade/apps /home/facedemoA/.facade/db \
-           /home/facedemoA/.facade/styles /home/facedemoB/.facade/
+           /home/facedemoA/.facade/faces /home/facedemoB/.facade/
+# ~/bin/<face> is a symlink into the package dir — repoint at B's copy
+sudo -u facedemoB sh -c 'for d in /home/facedemoB/.facade/faces/*/; do
+    f=${d%/}; n=${f##*/}; ln -sf "$f/$n" /home/facedemoB/bin/"$n"; done'
 sudo cp -a /home/clam/dev/Facade/Facade/facade/facaded.service \
            /home/facedemoB/.config/systemd/user/
 sudo chown -R facedemoB:facedemoB \

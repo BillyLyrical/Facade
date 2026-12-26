@@ -39,7 +39,7 @@ squiz -f /abs/path/faces/veneer/veneer \
 | `-v` | verbose (log output is stderr anyway) |
 | `--lint` | parse / validate / lint only. No broker, no window |
 | `--stats` | blueprint density stats (works alone with `-b`, or with `--lint`) |
-| `--show-stylesheets` | list `~/.facade/styles/*.face-kv` and exit |
+| `--show-stylesheets` | list `~/.facade/faces/<face>/styles/` and exit |
 
 `-f` and `-b` are required except for `--lint` / `--stats` (which need only
 `-b`) and the list/help modes.
@@ -53,7 +53,7 @@ opens a window — read the file, parse, validate, lint, print, exit.
 
 ```sh
 squiz --lint -b apps/hello/hello.face
-squiz --lint --stats -b apps/groucho/groucho-0.2.4.face   # + density report
+squiz --lint --stats -b apps/groucho/groucho.face          # + density report
 squiz --stats -b apps/hello/hello.face                    # stats only
 ```
 

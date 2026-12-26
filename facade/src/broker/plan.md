@@ -67,6 +67,13 @@ Committee owns identity; this is demo scaffold only (`network.md` N3).
 `facade-ctl sessions` on A; full `take`/`set`/`signal`/`release` on B (face host).
 `take` on A for `peer://` (role=1) → tree timeout (open point; sessions-only).
 
+**Tricky:** `g_running` (TERM/INT/SHUTDOWN/facaded_stop) used to be write-only —
+nothing read it, so facaded ignored SIGTERM. `tools/update.sh` then hit ETXTBSY
+on `cp` of the still-mapped binary and its setsid fallback spawned a second
+broker. Fix: `facaded_poll` returns -1 when `!g_running` (main's loop exits 0,
+so systemd `Restart=on-failure` does not respawn). Gate: `pkill -x facaded`
+must actually make `pgrep -x facaded` go empty within a second.
+
 **Tricky:** role=2 `peer_proxy_connect` used to no-op when a proxy already
 existed for the session. After face replace (mock_face → facade-ctl TAKE),
 the proxy stayed on the dead URI — new face never saw `app_count>0`

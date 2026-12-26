@@ -466,6 +466,13 @@ void facaded_free(facaded_t *m) {
 
 int facaded_poll(facaded_t *m, int timeout_ms) {
 	if (!m) return -1;
+	/* Honor TERM/INT/SHUTDOWN/facaded_stop. Tricky: g_running used to be
+	 * write-only — the signal handler set it and nothing read it, so
+	 * facaded ignored SIGTERM. update.sh then hit ETXTBSY on `cp` of the
+	 * still-mapped binary and its setsid fallback spawned a second broker.
+	 * Returning -1 ends main's poll loop cleanly (exit 0, so systemd
+	 * Restart=on-failure does not respawn). */
+	if (!g_running) return -1;
 
 	/* Poll BIND, FACE, and optionally QUIC event fds */
 	struct pollfd fds[3];

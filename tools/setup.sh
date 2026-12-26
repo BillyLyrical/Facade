@@ -13,9 +13,9 @@ mkdir -p "$FACADE_HOME"/db
 mkdir -p "$FACADE_HOME"/log
 mkdir -p "$FACADE_HOME"/lib
 mkdir -p "$FACADE_HOME"/apps
-# Styles are organized per Face ($FACADE_HOME/styles/<FACE>/), not per
-# GUI toolkit. Faces pane "Discover Styles" creates the per-face dirs.
-mkdir -p "$FACADE_HOME"/styles
+# A face is a package: $FACADE_HOME/faces/<face>/ holds the binary, its
+# assets, and styles/ (shipped on install, user-edited in place).
+mkdir -p "$FACADE_HOME"/faces
 mkdir -p "$FACADE_HOME"/certs
 mkdir -p "$FACADE_HOME"/i18n
 
@@ -191,7 +191,9 @@ fi
 
 # Bootstrap groucho in DB if not registered
 if [ -d "$FACADE_HOME/apps/groucho" ]; then
-	GROUCHO_BP=$(ls "$FACADE_HOME/apps/groucho/"*.face 2>/dev/null | head -1)
+	# Prefer groucho.face — `ls *.face` sorts groucho-app-edit.face first.
+	GROUCHO_BP="$FACADE_HOME/apps/groucho/groucho.face"
+	[ -f "$GROUCHO_BP" ] || GROUCHO_BP=$(ls "$FACADE_HOME/apps/groucho/"*.face 2>/dev/null | head -1)
 	if [ -n "$GROUCHO_BP" ]; then
 		EXISTING_G=$(sqlite3 "$DB" "SELECT COUNT(*) FROM logic_registrations WHERE logic_name='groucho';" 2>/dev/null || echo "0")
 		if [ "$EXISTING_G" = "0" ]; then

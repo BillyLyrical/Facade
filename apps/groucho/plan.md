@@ -51,7 +51,7 @@ parallel array built when STATE_* pushes options (see
 | `sess_select` | `sess_pick` | `g_sess_selected` + `sess_info` label |
 | `font_type_select` | `font_type_pick` | `g_font_type_selected` + path/current labels |
 
-## Tab layout (groucho-0.2.4 / title v0.3)
+## Tab layout (groucho.face / title v0.3)
 
 | Tab | Purpose |
 |-----|---------|
@@ -96,7 +96,7 @@ apps/groucho/
 ├── plan.md
 ├── main.c                      # Entry: connect, register, poll, handle signals
 ├── Makefile
-└── groucho-0.2.4.face          # UI layout (loaded at runtime; main.c hardcodes name)
+└── groucho.face                # UI layout (loaded at runtime; main.c hardcodes name)
 ```
 
 Single .c file. groucho is a thin signal↔command bridge.
@@ -154,15 +154,16 @@ facaded only allows admin commands from apps listed here.
 T6–T8 Control sheet (current):
 - ✅ Control tab Grid layout: aligned columns (Name / Blueprint / Face / Style / Log)
 - ✅ Per-app blueprint combo: `sh%d_bp_opts` filtered by `app_identity`, deduped
-- ✅ Per-face style combo: `sh%d_style_opts` from `styles` DB table (`$FACADE_HOME/styles/<face>/`)
+- ✅ Per-face style combo: `sh%d_style_opts` from `styles` DB table (`$FACADE_HOME/faces/<face>/styles/`)
 - ✅ `—` placeholder guard in `sheet_apply` (no longer writes `—` to logic_registrations)
 - ✅ `sheet_refresh` auto-fills `—` bp slots from identity match
 - ✅ Log label "default" in all panes (Control + Logs); legacy "follow global" accepted in `log_apply`
 - ✅ T7: `styles(face_id,name,path)` table + Faces pane Discover Styles (15 skins cataloged)
-- ✅ T7: `update.sh` installs `faces/*/styles/` → `$FACADE_HOME/lib/<face>/styles/` for every face
+- ✅ Face package layout: `update.sh` installs each face → `$FACADE_HOME/faces/<face>/` (binary + `styles/` + assets), `~/bin/<face>` symlink
 
 v0.3 hygiene + layout:
-- ✅ Title/main version unified to **v0.3** (filename stays `groucho-0.2.4.face` for pins)
+- ✅ Title/main version unified to **v0.3**
+- ✅ Blueprint renamed `groucho-0.2.4.face` → `groucho.face` (versioned filename was stale)
 - ✅ Language tab own face scope: `pref_fac_list` / `pref_fac_pick` (no cross-tab leak)
 - ✅ Apps tab live sessions via `CMD_STATE_SESSIONS` (0x6A) + `sess_info` label
 - ✅ Apps tab labels: Running sessions vs Logic registrations (was mislabeled)
@@ -214,7 +215,7 @@ One-stop **Control** notebook tab: one row per registered app
 | Name | Label | — (logic name) |
 | Blueprint | ComboBox | `sh%d_bp_opts` — blueprints matching that row's `app_identity` |
 | Face | ComboBox | `sh%d_fac_opts` — registered faces |
-| Style | ComboBox | `sh%d_style_opts` — `styles` table rows for that row's face (`$FACADE_HOME/styles/<face>/`) |
+| Style | ComboBox | `sh%d_style_opts` — `styles` table rows for that row's face (`$FACADE_HOME/faces/<face>/styles/`) |
 | Log | ComboBox | `sheet_log_opts` = `"default,0,1,2,3,4,5"` |
 
 Header row 0, Default row 1 (global face/style/log), app rows 2–9
@@ -227,9 +228,9 @@ by `app_identity` match, deduped. Placeholder `—` is rejected in `sheet_apply`
 `—` bp slots from the identity match.
 
 Per-face style list: `sheet_build_style_opts(face_id)` queries the `styles`
-table (sqlite3 CLI). Options: `—` + names + `Custom…`. Sourced from
-`$FACADE_HOME/styles/<face>/` (the user library), **not**
-`$FACADE_HOME/lib/<face>/styles/` (the shipped library).
+table (sqlite3 CLI). Options: `—` + names + `Custom…`. Sourced from the face
+package's `styles/` dir — `$FACADE_HOME/faces/<face>/styles/`, the one styles
+dir (shipped on install, user-edited in place).
 
 Log column label: `"default"` (clears the exception row). Logs pane also
 uses `"default"` — legacy `"follow global"` accepted in `log_apply` for

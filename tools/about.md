@@ -37,7 +37,8 @@ Commands: [`INSTALL`](../INSTALL) §6.
 
 ### update.sh — rebuild and restart (daily driver)
 
-Stop processes, rebuild, install libs → `$FACADE_HOME/lib/`, bins → `~/bin/`,
+Stop processes, rebuild, install libs → `$FACADE_HOME/lib/`, face packages →
+`$FACADE_HOME/faces/` (+ `~/bin/<face>` symlinks), bins → `~/bin/`,
 clean logs, restart facaded. Build order and manual steps:
 [`INSTALL`](../INSTALL) §5.
 

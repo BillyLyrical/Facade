@@ -3,7 +3,7 @@
 #   deploy.sh user@host         deploy to remote via rsync
 #   deploy.sh user@host --dev   deploy repo + build on remote
 #
-# Deploys: ~/bin/*, ~/.facade/lib/*, tools/setup.sh
+# Deploys: ~/bin/*, ~/.facade/lib/*, ~/.facade/faces/*, tools/setup.sh
 # Preserves: remote config, db, i18n, blueprints
 #
 # Peer / multi-host demo (N6 note):
@@ -54,9 +54,6 @@ mkdir -p ~/tmp/facade-deploy
 cp "$REPO"/facade/src/broker/facaded      ~/tmp/facade-deploy/
 cp "$REPO"/facade/src/squiz/squiz        ~/tmp/facade-deploy/
 cp "$REPO"/facade/src/polyglot/polyglot  ~/tmp/facade-deploy/
-cp "$REPO"/faces/veneer/veneer         ~/tmp/facade-deploy/
-[ -f "$FACES_EXT/rapture/rapture" ] && cp "$FACES_EXT/rapture/rapture" ~/tmp/facade-deploy/ || true
-[ -f "$FACES_EXT/cockpit/cockpit" ] && cp "$FACES_EXT/cockpit/cockpit" ~/tmp/facade-deploy/ || true
 [ -f "$REPO"/apps/groucho/groucho ] && cp "$REPO"/apps/groucho/groucho ~/tmp/facade-deploy/
 rsync -az ~/tmp/facade-deploy/ "$TARGET":~/bin/
 rm -rf ~/tmp/facade-deploy
@@ -65,20 +62,48 @@ echo "  binaries -> $TARGET:~/bin/"
 # sync app blueprints (.face files) to $FACADE_HOME/apps/
 echo "syncing app blueprints..."
 ssh "$TARGET" "mkdir -p $FACADE_HOME/apps/groucho $FACADE_HOME/apps/facade-wiz"
-[ -f "$REPO"/apps/groucho/groucho-0.2.4.face ] && \
+[ -f "$REPO"/apps/groucho/groucho.face ] && \
     rsync -az "$REPO"/apps/groucho/*.face "$TARGET":"$FACADE_HOME"/apps/groucho/ || true
 [ -f "$REPO"/apps/facade-wiz/facade-wiz.face ] && \
     rsync -az "$REPO"/apps/facade-wiz/facade-wiz.face "$TARGET":"$FACADE_HOME"/apps/facade-wiz/ || true
 echo "  .face -> $TARGET:$FACADE_HOME/apps/"
 
-# sync face style skins to $FACADE_HOME/lib/<face>/styles/
-echo "syncing face styles..."
-for d in "$REPO"/faces/*/styles; do
+# sync face packages to $FACADE_HOME/faces/<face>/ + ~/bin/<face> symlinks.
+# A face is a package (binary + assets + styles/); the face resolves assets
+# via dirname(/proc/self/exe), so ~/bin/<face> must be a symlink into the
+# package. styles/ is no-clobber — user skin edits survive a deploy.
+echo "syncing face packages..."
+ssh "$TARGET" "mkdir -p $FACADE_HOME/faces ~/bin"
+for d in "$REPO"/faces/*/ "$FACES_EXT"/*/; do
 	[ -d "$d" ] || continue
-	face=${d##*/faces/}; face=${face%/styles}
-	rsync -az "$d/" "$TARGET":"$FACADE_HOME"/lib/"$face"/styles/ 2>/dev/null || true
+	src=${d%/}
+	face=${src##*/}
+	case "$face" in facade-ctl) continue ;; esac
+	[ -x "$src/$face" ] || continue
+	rsync -az --exclude='*.c' --exclude='*.cpp' --exclude='*.h' \
+	    --exclude='*.o' --exclude='*.md' --exclude='Makefile' \
+	    --exclude='styles' \
+	    "$src" "$TARGET":"$FACADE_HOME"/faces/ 2>/dev/null || true
+	if [ -d "$src/styles" ]; then
+		rsync -az --ignore-existing "$src/styles/" \
+		    "$TARGET":"$FACADE_HOME"/faces/"$face"/styles/ 2>/dev/null || true
+	fi
+	ssh "$TARGET" "ln -sf $FACADE_HOME/faces/$face/$face ~/bin/$face"
+	echo "  $face -> $TARGET:$FACADE_HOME/faces/$face"
 done
-echo "  styles -> $TARGET:$FACADE_HOME/lib/<face>/styles/"
+
+# fold the retired user library ($FACADE_HOME/styles/<face>/) into the
+# package styles dir; newer files win (they are the user's edits)
+ssh "$TARGET" 'for d in "$HOME"/.facade/styles/*/; do
+	[ -d "$d" ] || continue
+	face=${d%/}; face=${face##*/}
+	dest="$HOME/.facade/faces/$face/styles"; mkdir -p "$dest"
+	cp -ru "$d"/. "$dest"/ 2>/dev/null
+	rm -rf "$d"
+done
+rmdir "$HOME/.facade/styles" 2>/dev/null
+true'
+echo "  faces -> $TARGET:$FACADE_HOME/faces/"
 
 # Verify every shipped binary resolves its libs on the target (rpath +
 # distro deps like GTK/sqlite3/libcrypto). Fails loudly on "not found" —
