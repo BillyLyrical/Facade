@@ -1474,10 +1474,9 @@ int main(int argc, char **argv)
 	facade_face_set_log(g_face, on_log, NULL);
 	send_capabilities();
 
-	char listen_path[128];
-	snprintf(listen_path, sizeof(listen_path), "unix:///tmp/dandy-%u.sock", session_id);
-	log_info("sending FACE_HELLO uri=%s", listen_path);
-	if (facade_face_hello(g_face, listen_path) != 0) {
+	/* App-channel URI composed by the face lib under $FACADE_HOME/sock/ */
+	log_info("sending FACE_HELLO stem=dandy session=%u", session_id);
+	if (facade_face_hello(g_face, "dandy") != 0) {
 		log_error("facade_face_hello failed");
 		return 1;
 	}

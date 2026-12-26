@@ -536,11 +536,9 @@ int main(int argc, char **argv) {
 		facade_face_set_style_dialects(g_face, dialects, 2);
 	}
 
-	char listen_path[128];
-	snprintf(listen_path, sizeof listen_path,
-	         "unix:///tmp/trinket-%u.sock", session_id);
-	log_info("trinket: sending FACE_HELLO uri=%s", listen_path);
-	facade_face_hello(g_face, listen_path);
+	/* App-channel URI composed by the face lib under $FACADE_HOME/sock/ */
+	log_info("trinket: sending FACE_HELLO stem=trinket session=%u", session_id);
+	facade_face_hello(g_face, "trinket");
 
 	log_info("trinket: waiting for tree...");
 	int got_tree = facade_face_wait_for_tree(g_face, 2000);

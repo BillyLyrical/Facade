@@ -14,7 +14,7 @@ Complete the i18n system with three additions:
 - `i18n_import_file()` — unscoped import, parses `[locale]`/`[translations]` sections
 - `i18n_import_file_scoped()` — scoped import with `app_identity` + `override_level`
 - `i18n_import_dir()` — scans directory, imports all `.i18n` files with language from filename
-- `i18n_import_zip()` — extracts `.i18nz` to `/tmp`, imports each `.i18n` file
+- `i18n_import_zip()` — extracts `.i18nz` to `$FACADE_HOME/i18n/.extract-XXXXXX` (mkdtemp scratch; never `/tmp`, never clobbers user `.i18n` files), imports each `.i18n` file, then `rm -rf` the extract dir
 - `i18n_import_app_sources()` — orchestrates: app.i18n → app personal → global personal
 - `i18n_lang_from_filename()` — derives language code from filename (`fr.i18n` → `fr`)
 - `MSG_CMD_IMPORT_I18N` (opcode 62) — admin command triggers reimport for an app identity

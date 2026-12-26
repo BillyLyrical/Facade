@@ -4,9 +4,16 @@
 #define _POSIX_C_SOURCE 200809L
 #include "face_internal.h"
 #include "../log.h"
+#include <errno.h>
+#include <fcntl.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <poll.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <unistd.h>
 
 static size_t value_size(uint8_t type, const void *val) {
 	switch (type) {
@@ -143,12 +150,87 @@ int facade_face_fd(const facade_face_conn_t *f) {
 
 /* --- Lifecycle --- */
 
-int facade_face_hello(facade_face_conn_t *f, const char *listen_uri) {
-	if (!f || !f->conn || !listen_uri) return FACADE_FACE_ERR_CONN;
+/* --- Socket home policy (P1-P6): $FACADE_HOME/sock/ --- */
+/* Local copy of the home rule (face lib does not link admin/config). */
+static const char *face_home(void) {
+	const char *h = getenv("FACADE_HOME");
+	if (h && *h) return h;
+	const char *home = getenv("HOME");
+	static char buf[512];
+	snprintf(buf, sizeof(buf), "%s/.facade", home ? home : "/tmp");
+	return buf;
+}
+
+static unsigned face_nonce(void) {
+	unsigned n = 0;
+	int fd = open("/dev/urandom", O_RDONLY);
+	if (fd >= 0) {
+		unsigned char b[2];
+		if (read(fd, b, 2) == 2)
+			n = ((unsigned)b[0] << 8) | b[1];
+		close(fd);
+	}
+	if (!n) {
+		static unsigned seq;
+		n = (unsigned)getpid() ^ (unsigned)time(NULL) ^ (seq += 0x9E37u);
+	}
+	return n & 0xFFFFu;
+}
+
+/* Last app-channel path (fs, no scheme). Tied to process lifetime so a
+ * normal exit (atexit) still unlinks even if disconnect was skipped.
+ * SIGKILL cannot run this — facaded sweeps stale socks on startup. */
+static char face_listen_fs[512];
+
+static void face_listen_atexit(void) {
+	if (face_listen_fs[0]) {
+		unlink(face_listen_fs);
+		face_listen_fs[0] = '\0';
+	}
+}
+
+int facade_face_listen_uri(char *buf, size_t cap,
+                           const char *stem, uint32_t session_id) {
+	if (!buf || cap < 16) return -1;
+	if (!stem || !*stem) stem = "face";
+
+	char sockdir[512];
+	snprintf(sockdir, sizeof(sockdir), "%s/sock", face_home());
+	/* P5: sock dir is user-only. Create if needed; do not widen. */
+	if (mkdir(sockdir, 0700) != 0 && errno != EEXIST) {
+		log_error("face: cannot mkdir %s: %s", sockdir, strerror(errno));
+		return -1;
+	}
+
+	int n = snprintf(buf, cap, "unix://%s/%s-%u-%04x.sock",
+	                 sockdir, stem, (unsigned)session_id, face_nonce());
+	if (n < 0 || (size_t)n >= cap) return -1;
+	return 0;
+}
+
+int facade_face_hello(facade_face_conn_t *f, const char *listen_uri_or_stem) {
+	if (!f || !f->conn) return FACADE_FACE_ERR_CONN;
+
+	char composed[512];
+	const char *listen_uri = listen_uri_or_stem;
+	if (!listen_uri || !strchr(listen_uri, ':')) {
+		/* Bare stem (or NULL) — compose under $FACADE_HOME/sock/. */
+		if (facade_face_listen_uri(composed, sizeof(composed),
+		                           listen_uri_or_stem, f->session_id) != 0)
+			return FACADE_FACE_ERR_CONN;
+		listen_uri = composed;
+	}
 
 	/* Create app listener */
 	f->app_srv = ipc_server_init(listen_uri, 0);
 	if (!f->app_srv) return FACADE_FACE_ERR_CONN;
+
+	/* Track fs path for atexit tidy-up (covers exit without disconnect). */
+	if (!strncmp(listen_uri, "unix://", 7))
+		snprintf(face_listen_fs, sizeof(face_listen_fs), "%s", listen_uri + 7);
+	else
+		face_listen_fs[0] = '\0';
+	atexit(face_listen_atexit);
 
 	f->listen_uri = strdup(listen_uri);
 

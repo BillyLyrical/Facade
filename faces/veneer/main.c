@@ -693,11 +693,9 @@ int main(int argc, char **argv) {
 	facade_face_on_capture(face, on_capture, NULL);
 	facade_face_set_log(face, on_log, NULL);
 
-	char listen_path[128];
-	snprintf(listen_path, sizeof(listen_path),
-	         "unix:///tmp/veneer-%u.sock", session_id);
-	log_info("sending FACE_HELLO uri=%s", listen_path);
-	facade_face_hello(face, listen_path);
+	/* App-channel URI composed by the face lib under $FACADE_HOME/sock/ */
+	log_info("sending FACE_HELLO stem=veneer session=%u", session_id);
+	facade_face_hello(face, "veneer");
 
 	/* Wait for first surface tree */
 	log_info("waiting for tree...");

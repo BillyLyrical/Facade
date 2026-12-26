@@ -84,9 +84,8 @@ int main(int argc, char **argv) {
 	facade_face_on_var(f, on_var, NULL);
 	facade_face_on_signal(f, on_signal, f);
 
-	/* Tell facaded we're ready */
-	const char *listen_uri = "unix:///tmp/example-face.sock";
-	facade_face_hello(f, listen_uri);
+	/* Stem composes under $FACADE_HOME/sock/ (policy P1-P6) */
+	facade_face_hello(f, "example-face");
 
 	printf("face connected, processing events...\n");
 

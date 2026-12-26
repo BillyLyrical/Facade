@@ -39,7 +39,7 @@ Two IPC channels:
 
 ```
 1. facade_face_connect(uri, session_id)
-2. facade_face_hello(listen_uri)
+2. facade_face_hello(stem_or_uri)  /* "veneer" → $FACADE_HOME/sock/; or full URI */
 3. facade_face_on_widget(f, on_widget, ud)
 4. facade_face_on_prop(f, on_prop, ud)
 5. facade_face_on_done(f, on_done, ud)

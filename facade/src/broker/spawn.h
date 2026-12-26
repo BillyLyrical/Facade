@@ -11,5 +11,7 @@ int facade_spawn_face(facaded_t *m, facade_session_t *session,
 
 /* Kill a FACE process */
 void facade_kill_face(facade_face_t *f);
+/* Unlink a local app-channel sock from FACE_HELLO uri (tidy-up). */
+void facade_sock_unlink(const char *face_uri);
 
 #endif /* FACADED_SPAWN_H */

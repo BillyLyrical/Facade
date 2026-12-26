@@ -143,9 +143,8 @@ int main(int argc, char **argv) {
     facade_face_on_close(face, on_close, NULL);
     facade_face_on_signal(face, on_signal, NULL);
 
-    char listen[128];
-    snprintf(listen, sizeof(listen), "unix:///tmp/myface-%u.sock", session_id);
-    facade_face_hello(face, listen);
+    /* Stem or full URI. Stem (or NULL) composes under $FACADE_HOME/sock/. */
+    facade_face_hello(face, "myface");
 
     // Wait for tree, then render loop
     while (!done) {

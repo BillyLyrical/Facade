@@ -43,7 +43,7 @@ not replace that path.
   db/facade.db            # SQLite database (preserved)
   lib/                    # shared libs — refreshed by update.sh
   log/                    # log files — cleaned by update.sh
-  sock/                   # IPC sockets (created at runtime)
+  sock/                   # ALL Facade UDS (P1 — see Socket home policy below)
   styles/                 # GTK3/CSS stylesheets for faces
     facade-kv/
     gtk3/
@@ -54,6 +54,49 @@ not replace that path.
     countdown/
   i18n/                   # personal translation overrides (preserved)
 ```
+
+## Socket home policy
+
+**P1 — One socket root.** Every Facade UDS lives under `$FACADE_HOME/sock/`
+(hence under `--home` / `FACADE_HOME`). Never `/tmp`, `$TMPDIR`, or cwd.
+
+| Socket | Name | Owner |
+|--------|------|--------|
+| BIND (apps → broker) | `facaded.sock` | facaded |
+| FACE (faces → broker) | `face.sock` | facaded |
+| App channel (app ↔ face) | `<stem>-<session>-<nonce>.sock` | the face |
+| squiz pair | `squiz-XXXXXX-{bind,face}.sock` | squiz |
+
+**P2 — Root is the relocatable knob.** `FACADE_HOME` / `facaded --home`
+moves sock/ with it. Long-lived pair may be re-pointed
+(`[broker] listen` / `face_listen`, `--bind`). No per-face path flag.
+
+**P3 — Faces don't invent paths.** `facade_face_hello(f, "stem")` (or NULL)
+composes `unix://$FACADE_HOME/sock/<stem>-<sid>-<nonce>.sock`.
+A full URI (`unix://…`, `peer://…`) is used as-is (peer/remote).
+
+**P4 — Unpredictable names + tidy-up.** Nonce is random. **facaded owns
+stale-sock cleanup** (3rd-party faces may SIGKILL or skip shutdown):
+unlink on face kill (`kill_deadline`), on `FACE_DISCONNECT`, and a startup
+sweep of leftover `stem-sid-nonce.sock`. Binder also unlinks a stale path
+before bind and on destroy (belt-and-suspenders). Never delete the shared
+`sock/` directory.
+
+**P5 — User-only.** `sock/` is mode `0700`. Created 0700 if missing.
+
+**P6 — Tiny override surface.**
+
+| Knob | Moves |
+|------|--------|
+| `FACADE_HOME` / `--home` | everything incl. sock root |
+| `[broker] listen` / `face_listen` / `--bind` | the two broker sockets |
+| squiz `-d` | squiz's pair only (default already under sock/) |
+
+Faces are spawned, not user-configured — they get no path override.
+
+squiz already conforms (see `facade/src/squiz/squiz.c`). API:
+`facade_face_listen_uri()` / `facade_face_hello()` in
+`facade/src/face/face.h`.
 
 **update.sh refreshes:** `~/bin/*`, `~/.facade/lib/*`
 **update.sh preserves:** config, DB, blueprints, i18n

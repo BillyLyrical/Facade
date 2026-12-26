@@ -50,7 +50,7 @@ One-shot: `facade-ctl sessions`
 
 1. Reconnect bound to target session
 2. `facade_face_attach(TAKE, …, "facade-ctl")`
-3. `facade_face_hello(unix:///tmp/facade-ctl-<pid>-<sid>.sock)`
+3. `facade_face_hello` stem `facade-ctl` → `$FACADE_HOME/sock/facade-ctl-<sid>-<nonce>.sock`
 4. `facade_face_wait_for_tree` → `on_done` sends `FACE_READY`
 5. Pump for app reconnect to listen URI
 6. `set` / `signal` / `tree`

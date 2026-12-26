@@ -84,12 +84,16 @@ to find things.
 ```
 ~/.facade/sock/facaded.sock  — the broker socket
 ~/.facade/sock/face.sock     — the face socket
+~/.facade/sock/<stem>-<sid>-<nonce>.sock — app↔face channel (per session)
 ~/.facade/db/facade.db       — the database
 ~/.facade/apps/              — blueprints live here
 ```
 
 Apps know where the broker is: `unix://{home}/sock/facaded.sock`.
-Faces know where the face socket is: `unix://{home}/sock/face.sock.
+Faces know where the face socket is: `unix://{home}/sock/face.sock`.
+The face library composes the app-channel path under `{home}/sock/`; **facaded**
+unlinks it when the face dies (kill / disconnect / startup sweep) — face
+destroy is belt-and-suspenders (see install.md *Socket home policy*).
 No lookup, no negotiation, no configuration parsing.
 
 This means:
@@ -149,7 +153,7 @@ SQLite for the database. Sockets for IPC.
 | Blueprints | `.face` text | `{home}/apps/{identity}/blueprints/` |
 | Translations | `.i18n` text | `{home}/apps/{identity}/i18n/` |
 | Database | SQLite | `{home}/db/facade.db` |
-| Sockets | UDS | `{home}/sock/` |
+| Sockets | UDS | `{home}/sock/` (broker + app-channel; never `/tmp`) |
 | Logs | Text | `{home}/log/` |
 | Libraries | `.so` | `{home}/lib/` |
 

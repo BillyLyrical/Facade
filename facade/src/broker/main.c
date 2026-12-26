@@ -16,6 +16,7 @@
 #include <signal.h>
 #include <spawn.h>
 #include <sys/stat.h>
+#include <dirent.h>
 #include <errno.h>
 
 extern char **environ;
@@ -223,6 +224,41 @@ int main(int argc, char **argv) {
 	char sock_dir[512];
 	snprintf(sock_dir, sizeof(sock_dir), "%s/sock", home);
 	mkdir_p(sock_dir, 0755);
+
+	/* Tidy-up: sweep stale app-channel socks (stem-sid-nonce.sock).
+	 * Keeps facaded.sock / face.sock / squiz-* — only the per-session
+	 * face pattern. Covers SIGKILL'd faces that never unlinked. */
+	{
+		DIR *d = opendir(sock_dir);
+		if (d) {
+			struct dirent *de;
+			while ((de = readdir(d)) != NULL) {
+				const char *n = de->d_name;
+				size_t len = strlen(n);
+				if (len < 12 || strcmp(n + len - 5, ".sock") != 0)
+					continue;
+				if (!strcmp(n, "facaded.sock") || !strncmp(n, "squiz-", 6))
+					continue;
+				/* app-channel: <stem>-<digits>-<hex>.sock */
+				const char *p = n;
+				int hyphens = 0, ok = 1;
+				for (; *p && p < n + len - 5; p++) {
+					if (*p == '-') hyphens++;
+					else if (!((*p >= 'a' && *p <= 'z') ||
+					           (*p >= '0' && *p <= '9') ||
+					           *p == '_'))
+						ok = 0;
+				}
+				if (!ok || hyphens < 2)
+					continue;
+				char path[600];
+				snprintf(path, sizeof(path), "%s/%s", sock_dir, n);
+				if (unlink(path) == 0)
+					log_info("SWEEP: removed stale sock %s", path);
+			}
+			closedir(d);
+		}
+	}
 
 	char db_dir[512];
 	snprintf(db_dir, sizeof(db_dir), "%s/db", home);

@@ -6,6 +6,7 @@
 #include "peer.h"
 #include "session/session.h"
 #include "lifecycle/teardown.h"
+#include "spawn.h"
 #include "admin/admin.h"
 #include "../log.h"
 #include <stdlib.h>
@@ -527,6 +528,9 @@ int facaded_poll(facaded_t *m, int timeout_ms) {
 				kill(f->face_pid, SIGKILL);
 				waitpid(f->face_pid, NULL, WNOHANG);
 			}
+			/* Face is gone: unlink here. FACE_DISCONNECT will see a
+			 * zeroed entry ("unknown handle") and cannot clean up. */
+			facade_sock_unlink(f->face_uri);
 			free(f->face_type);
 			free(f->face_uri);
 			memset(f, 0, sizeof(*f));

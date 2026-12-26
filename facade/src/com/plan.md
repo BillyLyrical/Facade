@@ -60,6 +60,10 @@ int           ipc_server_get_peer_pid(ipc_server_t *srv, int handle, int *pid_ou
 void          ipc_server_destroy(ipc_server_t *srv);
 ```
 
+`ipc_server_init` unlinks a stale unix path before bind. `ipc_server_destroy`
+unlinks again (tidy-up — binder owns the file). Socket home policy P1–P6:
+paths live under `$FACADE_HOME/sock/` — see `facade/doc/install.md`.
+
 ## Client API
 
 ```c

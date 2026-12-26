@@ -478,10 +478,8 @@ int main(int argc, char **argv)
 		facade_face_set_style_dialects(g_face, dialects, 2);
 	}
 
-	char listen[128];
-	snprintf(listen, sizeof listen, "unix:///tmp/pewter-%u.sock",
-	         (unsigned)g_session_id);
-	if (facade_face_hello(g_face, listen) != 0) {
+	/* App-channel URI composed by the face lib under $FACADE_HOME/sock/ */
+	if (facade_face_hello(g_face, "pewter") != 0) {
 		log_error("pewter: hello failed");
 		facade_face_disconnect(g_face);
 		newtFinished();

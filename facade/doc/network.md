@@ -153,7 +153,7 @@ Even with remote sessions mediated broker ↔ broker, both shipped URI schemes h
 
 - **`unix://` (local addressing & isolation):**
   - **Multi-broker / multi-home isolation on one host:** Separate `facaded` instances for dev, tests, `squiz`, or two-home demos (`test/quic/test_net.sh`) avoid socket collisions by setting distinct `unix://` URIs on `[broker] listen`, `face_listen`, `--bind`, and `--facaded-socket`.
-  - **Self-describing data-channel handoff:** `FACE_HELLO` and `OK_SURFACE` carry `listen_uri` (`unix:///tmp/<face>-<sid>.sock`), keeping the wire field transport-qualified rather than a bare path.
+  - **Self-describing data-channel handoff:** `FACE_HELLO` and `OK_SURFACE` carry `listen_uri` (`unix://$FACADE_HOME/sock/<face>-<sid>-<nonce>.sock`), keeping the wire field transport-qualified rather than a bare path.
 - **`quic://` (operator-configured broker peering):**
   - **Headless app / container / remote VM → local desktop UI:** Run `facaded` + app on a headless host with `peer = quic://<desktop-ip>:4433` so the native window renders on a workstation with zero app/face changes.
   - **Multi-desktop fan-out from one host:** `[peers] peer` is repeatable (comma-joined), so one app host can dial multiple users' `quic://` desktops while each desktop's `[peers] share` allowlist decides what appears.

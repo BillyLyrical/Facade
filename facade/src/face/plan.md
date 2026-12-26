@@ -49,7 +49,10 @@ facade_face_conn_t *facade_face_connect(const char *facaded_uri, uint32_t sessio
 void                facade_face_disconnect(facade_face_conn_t *f);
 
 /* Lifecycle */
-int facade_face_hello(facade_face_conn_t *f, const char *listen_uri);
+int facade_face_listen_uri(char *buf, size_t cap, const char *stem, uint32_t session_id);
+int facade_face_hello(facade_face_conn_t *f, const char *listen_uri_or_stem);
+/* stem or NULL → unix://$FACADE_HOME/sock/<stem>-<sid>-<nonce>.sock (policy P1-P6).
+ * Full URI ("unix://…", "peer://…") used as-is. Unlinked on disconnect. */
 int facade_face_ready(facade_face_conn_t *f, uint16_t surface_id);
 int facade_face_close(facade_face_conn_t *f, uint16_t surface_id);
 

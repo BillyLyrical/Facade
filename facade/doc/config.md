@@ -235,6 +235,13 @@ Socket URIs use the `unix://` scheme for local IPC:
 unix:///path/to/socket.sock
 ```
 
+**Socket home policy:** all Facade UDS default under `$FACADE_HOME/sock/`
+(`facaded.sock`, `face.sock`, app-channel `<stem>-<sid>-<nonce>.sock`).
+See [`install.md`](install.md) → *Socket home policy*. Do not point local
+listen URIs at `/tmp` — namespace- and squat-prone. `--bind` /
+`[broker] listen` may relocate the broker pair; the app-channel path is
+composed by the face library.
+
 The IPC layer strips `unix://` before passing to NNG (which prepends `ipc://` internally).
 
 Peer QUIC URIs use `quic://host:port` (see `[transport]` / `[peers]` above).  

@@ -301,7 +301,7 @@ int main(int argc, char **argv) {
     facade_face_on_widget(face, on_widget, NULL);
     facade_face_on_done(face, on_done, NULL);
 
-    facade_face_hello(face, "unix:///tmp/my-face.sock");
+    facade_face_hello(face, "myface");  /* → $FACADE_HOME/sock/ */
 
     while (1) {
         facade_face_drain(face);

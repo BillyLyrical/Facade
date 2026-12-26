@@ -66,6 +66,7 @@ comment blocks) over defines. These are the authoritative lookups:
 | Bind/Face public API | the two headers above | Everything not marked `FACADE_API` is internal |
 
 Rules of thumb that cost audit time to re-derive:
+- **All Facade UDS live under `$FACADE_HOME/sock/`** (P1–P6) — never `/tmp`. Face app-channel: `facade_face_hello(f, "stem")` composes the path. **facaded** unlinks stale app-channel socks (kill + disconnect + startup sweep); face destroy/atexit is belt-and-suspenders only. Policy: `facade/doc/install.md`.
 - Surface ids are **session-local** (u8) — a window is `(session, surface)`, never surface alone.
 - Property keys use **underscores**, no hyphen normalization (`send_mode`, not `send-mode`).
 - Blueprint extension is `.face`. Perl tools live in `facade/tools/`, parse code in `facade/src/broker/parse/`.

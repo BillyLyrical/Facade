@@ -6,6 +6,7 @@
 #include "internal.h"
 #include "session/session.h"
 #include "../log.h"
+#include <errno.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
@@ -157,11 +158,31 @@ int facade_spawn_face(facaded_t *m, facade_session_t *session,
 
 /* --- Kill --- */
 
+/* Stale sock tidy-up is facaded's job (P4). Third-party faces may SIGKILL,
+ * crash, or skip disconnect — never rely on the face to unlink.
+ * Log every attempt + failure: this is the policy guarantee, not noise. */
+void facade_sock_unlink(const char *face_uri) {
+	if (!face_uri) {
+		log_warn("SOCK_UNLINK: skip (no face_uri)");
+		return;
+	}
+	const char *p = face_uri;
+	if (!strncmp(p, "unix://", 7)) p += 7;
+	if (strchr(p, ':')) {
+		log_info("SOCK_UNLINK: skip non-fs uri '%s'", face_uri);
+		return;
+	}
+	log_warn("SOCK_UNLINK: unlink %s", p);
+	if (unlink(p) != 0 && errno != ENOENT)
+		log_warn("SOCK_UNLINK: unlink %s failed: %s", p, strerror(errno));
+}
+
 void facade_kill_face(facade_face_t *f) {
 	if (!f || f->face_pid <= 0) return;
 
 	log_info("KILL: FACE pid=%d type='%s'", f->face_pid, f->face_type);
 	kill(f->face_pid, SIGTERM);
+	facade_sock_unlink(f->face_uri);
 
 	/* Reap zombie (non-blocking) */
 	int status;

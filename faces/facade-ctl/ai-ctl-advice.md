@@ -190,7 +190,7 @@ you intend to steal its face.
 - ctl: `~/.facade/log/facade-ctl.log`
 - broker: `~/.facade/log/facaded.log` (`FACE_ATTACH`, `FACE_RELEASE`,
   `REPLACE`, `FACE_HELLO`, `OK_SURFACE`)
-- listen sockets: `/tmp/facade-ctl-<pid>-<session>.sock`
+- listen sockets: `$FACADE_HOME/sock/facade-ctl-<session>-<nonce>.sock`
 
 Clear `~/.facade/log` before a clean test if grepping for one run.
 

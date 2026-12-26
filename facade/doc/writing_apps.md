@@ -1134,8 +1134,8 @@ if (n < 0) {
 ### Veneer starts twice (test scripts)
 
 Test scripts that manually start veneer AND let facaded spawn one end up
-with two veneer processes fighting over the same socket path
-(`/tmp/veneer-{id}.sock`).
+with two veneer processes fighting over the same app-channel socket
+(`$FACADE_HOME/sock/veneer-<sid>-<nonce>.sock`).
 
 **Symptom**: First veneer gets `FACE_HELLO: unknown session`, second
 veneer connects but the first one disrupts session state.

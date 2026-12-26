@@ -4,6 +4,7 @@
 #define _POSIX_C_SOURCE 200809L
 #include "import.h"
 #include "../../log.h"
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -284,12 +285,34 @@ int i18n_import_dir(facade_store_t *store, const char *dir,
 
 /* --- Import zip --- */
 
+/* Scratch home: $FACADE_HOME/i18n/.extract-XXXXXX
+ * (P1 spirit for non-socket scratch — never /tmp; mkdtemp subdirectory
+ *  so we never clobber real .i18n files sitting in i18n/). */
+static int i18n_extract_dir(char *tmpl, size_t cap) {
+	const char *home = getenv("FACADE_HOME");
+	if (!home || !*home) {
+		const char *h = getenv("HOME");
+		static char buf[512];
+		snprintf(buf, sizeof(buf), "%s/.facade", h ? h : "/tmp");
+		home = buf;
+	}
+	char dir[768];
+	int n = snprintf(dir, sizeof(dir), "%s/i18n", home);
+	if (n < 0 || (size_t)n >= sizeof(dir))
+		return -1;
+	if (mkdir(dir, 0700) != 0 && errno != EEXIST)
+		return -1;
+	/* Hidden prefix — not a .i18n file, not confused with user packs. */
+	if (snprintf(tmpl, cap, "%s/.extract-XXXXXX", dir) >= (int)cap)
+		return -1;
+	return mkdtemp(tmpl) ? 0 : -1;
+}
+
 int i18n_import_zip(facade_store_t *store, const char *zip_path,
                     const char *app_identity, int override_level) {
-	char tmpdir[] = "/tmp/facade-i18n-XXXXXX";
-	char *result = mkdtemp(tmpdir);
-	if (!result) {
-		log_error("i18n_import_zip: cannot create temp dir");
+	char tmpdir[512];
+	if (i18n_extract_dir(tmpdir, sizeof tmpdir) != 0) {
+		log_error("i18n_import_zip: cannot create extract dir under i18n/");
 		return -1;
 	}
 
@@ -304,7 +327,7 @@ int i18n_import_zip(facade_store_t *store, const char *zip_path,
 
 	int total = i18n_import_dir(store, tmpdir, app_identity, override_level);
 
-	/* Clean up temp files */
+	/* Tidy-up: extract is soon-to-be-deleted scratch — remove it. */
 	snprintf(cmd, sizeof(cmd), "rm -rf '%s'", tmpdir);
 	system(cmd);
 

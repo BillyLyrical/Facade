@@ -673,9 +673,12 @@ static void cmd_take(json_t *obj) {
 		return;
 	}
 
-	snprintf(g_listen_uri, sizeof(g_listen_uri),
-	         "unix:///tmp/facade-ctl-%d-%u.sock", (int)getpid(), sid);
-	unlink(g_listen_uri + 7);
+	/* Compose policy URI under $FACADE_HOME/sock/ (keep path for JSON). */
+	if (facade_face_listen_uri(g_listen_uri, sizeof(g_listen_uri),
+	                           "facade-ctl", sid) != 0) {
+		reply_err("take", "listen uri failed");
+		return;
+	}
 
 	int rc = facade_face_hello(g_face, g_listen_uri);
 	if (rc != 0) {

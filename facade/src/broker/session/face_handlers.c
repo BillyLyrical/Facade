@@ -180,6 +180,8 @@ int facaded_handle_face_disconnect(facaded_t *m, int handle) {
 	 * spawn.c:face_find() must NOT find this stale entry,
 	 * or it gets reused then immediately zeroed — killing
 	 * the new face_pid and causing an infinite respawn loop. */
+	/* Tidy-up is facaded's: unlink even if the face died hard. */
+	facade_sock_unlink(f->face_uri);
 	free(f->face_type);
 	free(f->face_uri);
 	memset(f, 0, sizeof(*f));

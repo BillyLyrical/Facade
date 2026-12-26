@@ -20,6 +20,9 @@ struct ipc_server {
 	nng_socket   sock;
 	nng_listener listener;
 	char         url[IPC_URL_MAX];
+	/* Filesystem path of a unix:// listen (for unlink-on-destroy).
+	 * Tidy-up: binder owns the file — created at init, removed at destroy. */
+	char         fs_path[IPC_URL_MAX];
 	event_pipe_t event_pipe;
 	pthread_t    recv_thread;
 	int          running;
@@ -155,6 +158,8 @@ ipc_server_t *ipc_server_init(const char *path, int flags)
 	if (!srv)
 		return NULL;
 
+	/* Remember the fs path so destroy can unlink (socket tidy-up). */
+	snprintf(srv->fs_path, sizeof(srv->fs_path), "%s", p);
 	snprintf(srv->url, sizeof(srv->url), "ipc://%s", p);
 
 	if (event_pipe_init(&srv->event_pipe) != 0) {
@@ -356,6 +361,9 @@ void ipc_server_destroy(ipc_server_t *srv)
 	srv->running = 0;
 	nng_socket_close(srv->sock);
 	pthread_join(srv->recv_thread, NULL);
+	/* Tidy-up: binder owns the unix path — leave no stale sock file. */
+	if (srv->fs_path[0])
+		unlink(srv->fs_path);
 	nng_mtx_free(srv->map_lock);
 	event_pipe_close(&srv->event_pipe);
 	free(srv);

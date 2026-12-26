@@ -1,6 +1,7 @@
 #ifndef FACADE_FACE_H
 #define FACADE_FACE_H
 
+#include <stddef.h>
 #include <stdint.h>
 
 #define FACADE_API __attribute__((visibility("default")))
@@ -51,7 +52,15 @@ FACADE_API void                facade_face_disconnect(facade_face_conn_t *f);
 FACADE_API int                 facade_face_fd(const facade_face_conn_t *f);
 
 /* --- Lifecycle --- */
-FACADE_API int facade_face_hello(facade_face_conn_t *f, const char *listen_uri);
+/* Compose the policy app-channel URI: unix://$FACADE_HOME/sock/<stem>-<sid>-<nonce>.sock
+ * Socket home policy (P1-P6): every Facade UDS lives under $FACADE_HOME/sock/
+ * unless the caller passes a full URI to facade_face_hello. Tidy-up: the
+ * face lib unlinks this file on facade_face_disconnect. */
+FACADE_API int facade_face_listen_uri(char *buf, size_t cap,
+                                      const char *stem, uint32_t session_id);
+/* listen_uri_or_stem: a full URI ("unix://…", "peer://…") is used as-is;
+ * a bare stem ("veneer") or NULL is composed under $FACADE_HOME/sock/. */
+FACADE_API int facade_face_hello(facade_face_conn_t *f, const char *listen_uri_or_stem);
 FACADE_API int facade_face_ready(facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id);
 FACADE_API int facade_face_close(facade_face_conn_t *f, uint16_t session_id, uint16_t surface_id);
 /* H1: buffer bound vars while the face rebuilds widgets asynchronously.
