@@ -288,7 +288,8 @@ static void on_var(uint16_t session_id, uint16_t sid, uint32_t nid, int32_t pkey
 	if (!surf) { log_warn("on_var: no surface %u", sid); return; }
 	VeneerWidget *w = veneer_find(&surf->tree, nid);
 	if (!w || !w->gtk) {
-		log_warn("on_var: no widget for node %u (gtk=%p)", nid, w ? (void*)w->gtk : NULL);
+		/* Early-tree var before widgets exist — expected, not a fault. */
+		log_debug("on_var: no widget for node %u (gtk=%p)", nid, w ? (void*)w->gtk : NULL);
 		return;
 	}
 

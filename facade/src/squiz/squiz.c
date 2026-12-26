@@ -679,7 +679,11 @@ int main(int argc, char **argv) {
 
 		FacadeErrorList warnings = facade_lint(tree, bp_text);
 		free(bp_text);
-		if (warnings.count > 0) {
+		/* Lint is a gate (--lint) or an opt-in (-v / --log-level ≥4).
+		 * Default runtime preview stays quiet — a11y style WARNs are
+		 * not session failures. Still count for --lint exit. */
+		int show_lint = lint_only || log_level >= FACADE_LVL_DEBUG;
+		if (warnings.count > 0 && show_lint) {
 			for (uint32_t i = 0; i < warnings.count; i++) {
 				if (warnings.errors[i].line > 0)
 					fprintf(stderr, "WARN %d:%d: %s\n",

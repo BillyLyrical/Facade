@@ -102,7 +102,8 @@ static void pipe_notify_cb(nng_pipe pipe, nng_pipe_ev ev, void *arg)
 	} else if (ev == NNG_PIPE_EV_REM_POST) {
 		int h = handle_map_find(srv, pipe);
 		handle_map_remove(srv, pipe);
-		log_warn("server pipe_remove: handle=%d pipe=%d (mapped=%d)", h, pipe.id, h);
+		/* Normal peer disconnect (quit, timeout, teardown) — not a fault. */
+		log_debug("server pipe_remove: handle=%d pipe=%d (mapped=%d)", h, pipe.id, h);
 		if (h > 0) {
 			event_write(srv, IPC_EVENT_DISCONNECT, h, NULL, 0);
 		}
