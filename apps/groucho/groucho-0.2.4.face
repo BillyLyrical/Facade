@@ -264,37 +264,6 @@ App[ Window[ title("Groucho v0.3") width(780) height(680) Box[ orientation("vert
       Label[ text(Var[ bind("net_hint") default("Empty entry clears that key (falls back to config file)") ]) tooltip("Restart hint for cold keys") ]
     ]
 
-    Box[ title("Logs") orientation("vertical") margin(10)
-      Label[ text("Log policy (CMD_SET_LOG / STATE_LOG)") bold(true) tooltip("Global default log level; face and app rows are exceptions") ]
-      Label[ text("Global default. Face/App rows are exceptions. default = clear the exception.") wrap(true) tooltip("Exceptions apply only to that face or app. default deletes the exception row so the global default applies again") ]
-      Separator[]
-      Box[ orientation("horizontal") margin(4)
-        Label[ text("Default") tooltip("Baseline log level for facaded and any app without an exception")]
-        ComboBox[ options(Var[ bind("log_level_opts") default("") ]) onchange("log_global_pick") tooltip("Global default log level") ]
-        Button[ text("Set Default") onclick("log_global_apply") tooltip("CMD_SET_LOG target global") ]
-      ]
-      Box[ orientation("horizontal") margin(4)
-        Label[ text("Face") tooltip("Face exception target")]
-        Label[ text(Var[ bind("log_face_target") default("(select a face)") ]) tooltip("Face target for the exception below") ]
-        ComboBox[ options(Var[ bind("log_level_exc_opts") default("") ]) onchange("log_face_pick") tooltip("Exception level for the selected face; default clears it") ]
-        Button[ text("Set Exception") onclick("log_face_apply") tooltip("CMD_SET_LOG target face") ]
-        Button[ text("Clear") onclick("log_face_clear") tooltip("Delete the face exception (default)") ]
-      ]
-      Box[ orientation("horizontal") margin(4)
-        Label[ text("App") tooltip("App exception target")]
-        Label[ text(Var[ bind("log_app_target") default("(select an app)") ]) tooltip("App target for the exception below") ]
-        ComboBox[ options(Var[ bind("log_level_exc_opts") default("") ]) onchange("log_app_pick") tooltip("Exception level for the selected app; default clears it") ]
-        Button[ text("Set Exception") onclick("log_app_apply") tooltip("CMD_SET_LOG target app") ]
-        Button[ text("Clear") onclick("log_app_clear") tooltip("Delete the app exception (default)") ]
-      ]
-      Box[ orientation("horizontal") margin(4)
-        HSpacer[ width(100) expandable(true) ]
-        Button[ text("Reload Log Policy") onclick("log_reload") tooltip("CMD_STATE_LOG re-read log_policy rows") ]
-        HSpacer[ width(100) expandable(true) ]
-      ]
-      Label[ text(Var[ bind("log_status") default("log policy: ready") ]) wrap(true) tooltip("Current log_policy rows; ! = exception") ]
-    ]
-
     Box[ title("Apps") orientation("vertical") margin(10)
       Label[ text("Live sessions, logic registrations, blueprints") bold(true) tooltip("Inspect and edit what facaded is currently running")]
       Separator[]
