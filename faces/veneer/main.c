@@ -281,6 +281,39 @@ static void on_capture(uint16_t session_id, uint16_t sid, void *ud) {
 	g_free(buf);
 }
 
+/* Numeric read for range widgets. Faces push ints/floats/strings alike —
+ * groucho's sheet vars are strings to match every other sheet column — so
+ * accept all four tags rather than dropping the typed ones. */
+static int val_as_double(uint8_t type, const void *val, double *out) {
+	if (!val) return 0;
+	switch (type) {
+	case TAG_STRING: {
+		const char *s = (const char *)val;
+		if (!s[0]) return 0;
+		*out = atof(s);
+		return 1;
+	}
+	case TAG_BOOL:
+		*out = *(const uint8_t *)val ? 1.0 : 0.0;
+		return 1;
+	case TAG_INT: {
+		/* Wire int is int32 (facade_face_send_var_int / pack_value). */
+		int32_t i32;
+		memcpy(&i32, val, sizeof i32);
+		*out = (double)i32;
+		return 1;
+	}
+	case TAG_FLOAT: {
+		double d;
+		memcpy(&d, val, sizeof d);
+		*out = d;
+		return 1;
+	}
+	default:
+		return 0;
+	}
+}
+
 static void on_var(uint16_t session_id, uint16_t sid, uint32_t nid, int32_t pkey,
                    uint8_t type, const void *val, uint16_t len, void *ud) {
 	(void)len; (void)ud;
@@ -293,8 +326,54 @@ static void on_var(uint16_t session_id, uint16_t sid, uint32_t nid, int32_t pkey
 		return;
 	}
 
-	if (type != TAG_STRING || !val) return;
-	const char *str = (const char *)val;
+	/* Bool bindings arrive as TAG_BOOL (default(false) / send_var_bool)
+	 * and as TAG_STRING ("true"/"false") from string pushes — normalize
+	 * so one handler serves both, instead of dropping the bools. */
+	char nbuf[16];
+	const char *str = NULL;
+	if (type == TAG_STRING && val) str = (const char *)val;
+	else if (type == TAG_BOOL && val) {
+		snprintf(nbuf, sizeof(nbuf), "%s",
+		         (*(const uint8_t *)val) ? "true" : "false");
+		str = nbuf;
+	}
+
+	/* Range widgets take the numeric reading — value/min/max may arrive
+	 * typed (int/float) or as a string (groucho sheet vars). */
+	if (GTK_IS_RANGE(w->gtk) &&
+	    (pkey == PROP_VALUE || pkey == PROP_MIN || pkey == PROP_MAX)) {
+		double d;
+		if (!val_as_double(type, val, &d)) return;
+		GtkRange *range = GTK_RANGE(w->gtk);
+		if (pkey == PROP_VALUE) {
+			/* App-driven position: suppress the write-back echo. */
+			g_object_set_data(G_OBJECT(w->gtk), "veneer-suppress-onchange",
+			                  GINT_TO_POINTER(1));
+			gtk_range_set_value(range, d);
+			g_object_set_data(G_OBJECT(w->gtk), "veneer-suppress-onchange",
+			                  NULL);
+		} else if (pkey == PROP_MAX) {
+			/* Keep the lower bound; only the track end moves. */
+			GtkAdjustment *adj = gtk_range_get_adjustment(range);
+			gtk_adjustment_set_upper(adj, d);
+			/* A shorter list can leave the value past the new max. */
+			if (gtk_range_get_value(range) > d) {
+				g_object_set_data(G_OBJECT(w->gtk), "veneer-suppress-onchange",
+				                  GINT_TO_POINTER(1));
+				gtk_range_set_value(range, d);
+				g_object_set_data(G_OBJECT(w->gtk), "veneer-suppress-onchange",
+				                  NULL);
+			}
+		} else {
+			GtkAdjustment *adj = gtk_range_get_adjustment(range);
+			gtk_adjustment_set_lower(adj, d);
+		}
+		log_debug("on_var: surface=%u node=%u range pkey=%d -> %g",
+		          sid, nid, pkey, d);
+		return;
+	}
+
+	if (!str) return;
 
 	if (pkey == PROP_TEXT) {
 		if (w->type == WIDGET_MARKDOWN) {
@@ -342,6 +421,13 @@ static void on_var(uint16_t session_id, uint16_t sid, uint32_t nid, int32_t pkey
 	} else if (pkey == PROP_CHECKED && GTK_IS_TOGGLE_BUTTON(w->gtk)) {
 		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(w->gtk),
 		                             strcmp(str, "true") == 0);
+	} else if (pkey == PROP_MUTED) {
+		/* Style, not content — store it so the rebuild sees it, then
+		 * re-render (muted shares the label attr list with bold/heft). */
+		int muted = strcmp(str, "true") == 0;
+		veneer_set_bool(w, PROP_MUTED, muted);
+		widget_apply_muted(w, w->gtk);
+		log_debug("on_var: surface=%u node=%u muted=%d", sid, nid, muted);
 	} else if (pkey == PROP_URI && GTK_IS_IMAGE(w->gtk)) {
 		if (str && str[0]) {
 			struct stat st;

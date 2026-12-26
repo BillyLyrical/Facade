@@ -251,3 +251,17 @@ height` explicitly first.
 Text capture is unsupported; the face lib auto-replies empty when
 `on_capture_text` is unregistered. No capture test gate (user asked
 implement-only).
+
+## Live `muted` (Var push)
+
+One look, one mechanism: the `muted` class, owned by `style.css`.
+`apply_muted` is shared by the builders and live `apply_var` so build and
+update cannot drift. Label/combobox dim via `.muted` rules; the MenuItem
+inline colour became `.mw-menuitem.muted` to keep the same single route.
+
+`truthy()` exists because vars arrive both as JSON bools
+(`default(false)`, `send_var_bool`) and as the strings "true"/"false" — a
+non-empty `"false"` is truthy in JS, so `!!val` would mute on an unmute.
+`muted` is cross-cutting (any widget), so `apply_var` handles it before the
+per-type switch. The C side needs no change: `on_var` already forwards any
+prop by name.

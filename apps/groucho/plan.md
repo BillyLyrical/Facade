@@ -248,3 +248,56 @@ Apply dispatches immediately on combo change:
 Identity resolves `name=hash` from STATE_BLUEPRINTS app list; fallback is
 the bare logic name. Style combo is populated from the `styles` DB table
 (T7 Discover Styles registers skins there); `—` = no style override.
+
+### Control rows are a window over the app list
+
+`SHEET_ROWS` (8) is fixed; the app list is what moves. Slot `i` shows app
+`g_sheet_off + i`, so `g_sheet_*[]` always describes *what is on screen* —
+every existing `row` index (apply, edit, open-editor) stays valid with no
+offset arithmetic. `sheet_fill_window()` refills the slots,
+`sheet_rewindow()` fills → pushes opts → pushes rows (options must land
+before the selected indices that index them).
+
+Prev/Next scroll by one row, **explicitly only** — the window never moves on
+its own. `sheet_shift` refuses while `g_edit_surface_id` is set: a slot maps
+to `g_sheet_off + slot`, so shifting under a live Custom… editor would apply
+the edit to the wrong app.
+
+Empty slots (past the end of the list) grey out. One bool var per row,
+`shN_muted`, is bound to all five of that row's widgets (the broker fans a
+var out to every node bound to it). **The var carries is-muted, not "used"** —
+the binding *is* the `muted` prop and the language has no negation, so the
+app pushes `!have`. Pushing `have` here greys the live rows (the bug this
+rename makes hard to repeat). `default(false)` so an unpushed row starts
+un-muted.
+
+Empty slots are also **inert**: `sheet_push_opts` pushes `""` for all four of
+that row's option lists and `sheet_push_row` sends only name + muted (no
+selections). An unused combo therefore has zero items — no "—" sentinel, no
+face/log catalogue to pick from. This needs per-row lists: `shN_fac_opts` /
+`shN_log_opts` mirror the already per-row `shN_bp_opts` / `shN_style_opts`,
+while `sheet_fac_opts` / `sheet_log_opts` stay shared but serve **only the
+Default row**. Blanking the shared vars would have emptied the Default row
+too.
+
+### Right-edge scroller (Slider, not a new widget)
+
+A standard `Slider[ orientation("vertical") hint("discrete") ]` sits in the
+grid's last column (`col(5)`, `rowspan(10)`) so it spans the header, Default
+row, and all 8 app rows — same height as the grid. The spec has **no
+`onchange` on Slider** (and the spec is not to be edited), so a drag cannot
+travel as a signal. It travels as a **var write-back** on the value binding:
+
+- `value(Var[ bind("sheet_off") ])` — thumb position = `g_sheet_off`.
+  veneer's `on_scale_changed` writes the bound var back to Logic on drag
+  (same channel dandy uses for Slider; docs call it "variable updates").
+  `on_sheet_off_var` clamps + `sheet_rewindow()`s. Same edit-open gate as
+  `sheet_shift`.
+- `max(Var[ bind("sheet_max") ])` — track length = `sheet_max_off()`, so the
+  thumb shrinks as the list fits. `min(0)`.
+
+veneer side: `w_slider` honours `orientation`, snaps `hint("discrete")` to
+integer steps, and `vexpand`s a vertical scale to fill its grid cell.
+`on_var` grew a numeric path (`val_as_double`) and `PROP_VALUE`/`PROP_MIN`/
+`PROP_MAX` on `GtkRange`, with `veneer-suppress-onchange` so app-driven
+paints do not echo back as writes.

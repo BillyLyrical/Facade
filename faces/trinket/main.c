@@ -280,7 +280,17 @@ static void on_var(uint16_t session_id, uint16_t sid, uint32_t nid,
 		return;
 	}
 	const char *path = w->tk;
-	const char *str = (type == TAG_STRING && val) ? (const char *)val : NULL;
+	/* Bool bindings arrive as TAG_BOOL (default(false) / send_var_bool)
+	 * as well as TAG_STRING ("true"/"false") — normalize so one handler
+	 * serves both instead of dropping the bools. */
+	char nbuf[16];
+	const char *str = NULL;
+	if (type == TAG_STRING && val) str = (const char *)val;
+	else if (type == TAG_BOOL && val) {
+		snprintf(nbuf, sizeof(nbuf), "%s",
+		         (*(const uint8_t *)val) ? "true" : "false");
+		str = nbuf;
+	}
 	log_info("trinket: on_var node=%u pkey=%d type=%u path='%s' val='%s'",
 	         nid, pkey, type, path, str ? str : "(null)");
 	if (!str) return;
@@ -347,6 +357,15 @@ static void on_var(uint16_t session_id, uint16_t sid, uint32_t nid,
 		snprintf(var, sizeof var, "trinket_ck_%u_%u",
 		         (unsigned)sid, (unsigned)nid);
 		trinket_evalf("set %s %d", var, strcmp(str, "true") == 0 ? 1 : 0);
+	} else if (pkey == PROP_MUTED) {
+		/* Style, not content — store it so a rebuild keeps the dim. */
+		int muted = strcmp(str, "true") == 0;
+		trinket_set_bool(w, PROP_MUTED, muted);
+		TrinkSb sb;
+		trinket_sb_init(&sb);
+		trinket_emit_muted(w, path, muted, &sb);
+		trinket_eval(sb.buf);
+		trinket_sb_free(&sb);
 	} else if (pkey == PROP_URI && w->type == WIDGET_IMAGE) {
 		char photo[64];
 		snprintf(photo, sizeof photo, "ip%u_%u", (unsigned)sid, (unsigned)nid);

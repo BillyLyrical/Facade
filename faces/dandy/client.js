@@ -62,6 +62,18 @@
         return props.onclick || props.onchange || props.signal;
     }
 
+    /* muted is one look, shared by the builders and live apply_var so the
+     * two cannot drift. style.css owns the colour via the .muted classes.
+     * Vars arrive as JSON bools (default(false), send_var_bool) or as the
+     * strings "true"/"false" — a non-empty "false" is truthy in JS. */
+    function truthy(val) {
+        return val === true || val === "true" || val === 1 || val === "1";
+    }
+
+    function apply_muted(el, val) {
+        el.classList.toggle("muted", truthy(val));
+    }
+
     function close_all_menus() {
         var open = document.querySelectorAll(".mw-menu.open");
         for (var i = 0; i < open.length; i++) open[i].classList.remove("open");
@@ -266,6 +278,7 @@
             if (props.text) el.textContent = props.text;
             if (props.align === "center") el.style.textAlign = "center";
             else if (props.align === "right") el.style.textAlign = "right";
+            apply_muted(el, props.muted);
             return el;
         },
         Button: function(props) {
@@ -388,6 +401,7 @@
                     el.appendChild(opt);
                 }
             }
+            apply_muted(el, props.muted);
             el.addEventListener("change", function() {
                 send_var("value", el.value);
                 var sig = signal_name(props);
@@ -486,7 +500,7 @@
             if (props.text) el.textContent = props.text;
             if (props.icon && !props.text) el.textContent = props.icon;
             if (props.bold) el.style.fontWeight = "bold";
-            if (props.muted) el.style.color = "var(--text-3)";
+            apply_muted(el, props.muted);
             if (props.checked) el.setAttribute("aria-checked", "true");
             var sig = signal_name(props);
             if (sig) {
@@ -731,6 +745,13 @@
         var key = msg.key;
         var val = msg.value;
         node.props[key] = val;
+
+        /* muted is cross-cutting — any widget can carry it — so it is
+         * handled here rather than in the per-type switch below. */
+        if (key === "muted") {
+            apply_muted(node.el, val);
+            return;
+        }
 
         switch (node.type) {
             case "Window":

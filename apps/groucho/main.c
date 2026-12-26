@@ -129,6 +129,9 @@ static char g_sheet_style[SHEET_ROWS][256];
 static char g_sheet_log[SHEET_ROWS][16];
 static char g_sheet_ident[SHEET_ROWS][128];
 static int  g_sheet_count = 0;
+/* Rows are a sliding window over the registered apps: slot i shows app
+ * g_sheet_off + i. SHEET_ROWS stays fixed — the app list is what moves. */
+static int  g_sheet_off = 0;
 
 /* Editor surface (third window, picker pattern). g_edit_row = -1 is the
  * pinned Default row (global face / style / log), not an app. */
@@ -711,20 +714,40 @@ static void sheet_build_fac_opts(void) {
 static void sheet_push_opts(void) {
 	if (!bind || !g_surface_id) return;
 	sheet_build_fac_opts();
+	/* sheet_fac_opts / def_style_opts / sheet_log_opts serve the Default
+	 * row only — the app rows own per-row lists so a blank slot can be
+	 * pushed empty. */
 	facade_bind_send_var_string_to(bind, g_surface_id, "sheet_fac_opts", g_sheet_fac_opts);
 	sheet_build_style_opts(g_default_face, g_sheet_def_style_opts, sizeof(g_sheet_def_style_opts));
 	facade_bind_send_var_string_to(bind, g_surface_id, "def_style_opts", g_sheet_def_style_opts);
 	for (int i = 0; i < SHEET_ROWS; i++) {
 		char vn[32];
-		const char *ident = (i < g_sheet_count) ?
-			(g_sheet_ident[i][0] ? g_sheet_ident[i] : g_sheet_name[i]) : "";
-		const char *fac  = (i < g_sheet_count) ? g_sheet_fac[i] : "";
+		if (i >= g_sheet_count) {
+			/* Unused slot: no items at all. A dropdown offering "—" and
+			 * every face/log level on a blank row is noise the user has
+			 * to dismiss — an empty combo is simply inert. */
+			snprintf(vn, sizeof(vn), "sh%d_bp_opts", i);
+			facade_bind_send_var_string_to(bind, g_surface_id, vn, "");
+			snprintf(vn, sizeof(vn), "sh%d_fac_opts", i);
+			facade_bind_send_var_string_to(bind, g_surface_id, vn, "");
+			snprintf(vn, sizeof(vn), "sh%d_style_opts", i);
+			facade_bind_send_var_string_to(bind, g_surface_id, vn, "");
+			snprintf(vn, sizeof(vn), "sh%d_log_opts", i);
+			facade_bind_send_var_string_to(bind, g_surface_id, vn, "");
+			continue;
+		}
+		const char *ident = g_sheet_ident[i][0] ? g_sheet_ident[i] : g_sheet_name[i];
 		sheet_build_bp_opts(ident, g_sheet_bp_opts[i], sizeof(g_sheet_bp_opts[i]));
 		snprintf(vn, sizeof(vn), "sh%d_bp_opts", i);
 		facade_bind_send_var_string_to(bind, g_surface_id, vn, g_sheet_bp_opts[i]);
-		sheet_build_style_opts(fac, g_sheet_style_opts[i], sizeof(g_sheet_style_opts[i]));
+		sheet_build_style_opts(g_sheet_fac[i], g_sheet_style_opts[i],
+		                      sizeof(g_sheet_style_opts[i]));
 		snprintf(vn, sizeof(vn), "sh%d_style_opts", i);
 		facade_bind_send_var_string_to(bind, g_surface_id, vn, g_sheet_style_opts[i]);
+		snprintf(vn, sizeof(vn), "sh%d_fac_opts", i);
+		facade_bind_send_var_string_to(bind, g_surface_id, vn, g_sheet_fac_opts);
+		snprintf(vn, sizeof(vn), "sh%d_log_opts", i);
+		facade_bind_send_var_string_to(bind, g_surface_id, vn, SHEET_LOG_OPTS);
 	}
 }
 
@@ -732,32 +755,42 @@ static void sheet_push_row(int i) {
 	if (!bind || !g_surface_id || i < 0 || i >= SHEET_ROWS) return;
 	char vn[32];
 	int have = (i < g_sheet_count);
+	/* Empty slots show a blank name, not "—" — a dash reads as an app
+	 * literally named "—". Spaces keep the row height so the grid does
+	 * not collapse as slots empty out. */
 	snprintf(vn, sizeof(vn), "sh%d_name", i);
 	facade_bind_send_var_string_to(bind, g_surface_id, vn,
-	                               have ? g_sheet_name[i] : "—");
+	                               have ? g_sheet_name[i] : "   ");
+	/* Empty slots grey out — one bool per row, bound to all five widgets.
+	 * The binding is the muted prop, so the var carries *is-muted*, not
+	 * "used": muted = empty. (Polarity here was inverted once already —
+	 * pushing `have` greyed the live rows.) */
+	snprintf(vn, sizeof(vn), "sh%d_muted", i);
+	facade_bind_send_var_bool_to(bind, g_surface_id, vn, !have);
+	/* Unused slot: its combos hold no items (see sheet_push_opts), so
+	 * there is no selection to send. Keeps the row inert and blank. */
+	if (!have) return;
+
 	snprintf(vn, sizeof(vn), "sh%d_bp_sel", i);
-	sheet_push_sel(vn, g_sheet_bp_opts[i], have ? g_sheet_bp[i] : "—");
+	sheet_push_sel(vn, g_sheet_bp_opts[i], g_sheet_bp[i]);
 	{
 		char idx[16];
-		snprintf(idx, sizeof(idx), "%d", csv_index(g_sheet_fac_opts,
-		                                           have ? g_sheet_fac[i] : "—"));
+		snprintf(idx, sizeof(idx), "%d", csv_index(g_sheet_fac_opts, g_sheet_fac[i]));
 		snprintf(vn, sizeof(vn), "sh%d_fac_sel", i);
 		facade_bind_send_var_string_to(bind, g_surface_id, vn, idx);
 	}
 	snprintf(vn, sizeof(vn), "sh%d_style_sel", i);
 	{
-		const char *st = have ? g_sheet_style[i] : "—";
-		const char *base = st;
-		const char *slash = strrchr(st, '/');
+		const char *base = g_sheet_style[i];
+		const char *slash = strrchr(base, '/');
 		if (slash && slash[1]) base = slash + 1;
 		sheet_push_sel(vn, g_sheet_style_opts[i], base);
 	}
 	snprintf(vn, sizeof(vn), "sh%d_log_sel", i);
-	/* Assigned row with no exception reads as "default"; unassigned stays "—". */
+	/* Assigned row with no exception reads as "default". */
 	sheet_push_sel(vn, SHEET_LOG_OPTS,
-	               !have ? "—"
-	                     : (strcmp(g_sheet_log[i], "—") == 0 ? "default"
-	                                                       : g_sheet_log[i]));
+	               strcmp(g_sheet_log[i], "—") == 0 ? "default"
+	                                                 : g_sheet_log[i]);
 }
 
 /* Identity used by CMD_SET_LOG / CMD_SET_STYLE: basename=hash when known. */
@@ -853,18 +886,24 @@ static void sheet_push_all(void) {
 		sheet_push_row(i);
 }
 
-static void sheet_refresh(void) {
-	if (!bind || !g_surface_id) return;
-	sheet_push_opts();
-	sheet_push_default();
-	int n = g_logic_count < SHEET_ROWS ? g_logic_count : SHEET_ROWS;
+static int sheet_max_off(void) {
+	return g_logic_count > SHEET_ROWS ? g_logic_count - SHEET_ROWS : 0;
+}
+
+/* Fill the SHEET_ROWS slots from g_logic_* starting at g_sheet_off.
+ * Slots past the end of the list stay empty (g_sheet_count < SHEET_ROWS). */
+static void sheet_fill_window(void) {
+	int n = g_logic_count - g_sheet_off;
+	if (n > SHEET_ROWS) n = SHEET_ROWS;
+	if (n < 0) n = 0;
 	g_sheet_count = n;
 	for (int i = 0; i < n; i++) {
-		snprintf(g_sheet_name[i], sizeof(g_sheet_name[i]), "%s", g_logic_names[i]);
-		snprintf(g_sheet_bp[i], sizeof(g_sheet_bp[i]), "%s", g_logic_bps[i]);
-		snprintf(g_sheet_fac[i], sizeof(g_sheet_fac[i]), "%s", g_logic_facs[i]);
+		int src = g_sheet_off + i;
+		snprintf(g_sheet_name[i], sizeof(g_sheet_name[i]), "%s", g_logic_names[src]);
+		snprintf(g_sheet_bp[i], sizeof(g_sheet_bp[i]), "%s", g_logic_bps[src]);
+		snprintf(g_sheet_fac[i], sizeof(g_sheet_fac[i]), "%s", g_logic_facs[src]);
 		snprintf(g_sheet_ident[i], sizeof(g_sheet_ident[i]), "%s",
-		         sheet_ident_for(g_logic_names[i]));
+		         sheet_ident_for(g_logic_names[src]));
 		/* Placeholder bp means the store never got a real name — pick the
 		 * first blueprint registered to this identity so the combo isn't
 		 * stuck on "—".  Persist it so the next STATE_LOGICS agrees. */
@@ -886,11 +925,65 @@ static void sheet_refresh(void) {
 		}
 		sheet_fill_log(i);
 	}
-	sheet_push_all();
+}
+
+/* Status reports the window, not just a count — the rows are a viewport. */
+static void sheet_push_status(void) {
+	if (!bind || !g_surface_id) return;
 	char msg[128];
-	snprintf(msg, sizeof(msg), "showing %d of %d registered app%s",
-	         n, g_logic_count, g_logic_count == 1 ? "" : "s");
+	if (g_logic_count == 0)
+		snprintf(msg, sizeof(msg), "no registered apps");
+	else
+		snprintf(msg, sizeof(msg), "showing %d–%d of %d app%s",
+		         g_sheet_off + 1, g_sheet_off + g_sheet_count,
+		         g_logic_count, g_logic_count == 1 ? "" : "s");
 	facade_bind_send_var_string_to(bind, g_surface_id, "sheet_status", msg);
+}
+
+/* Slider thumb: window offset and how far it can still travel. Both as
+ * strings — the sheet vars are strings and the slider bindings default("0")
+ * so they arrive as string bindings. */
+static void sheet_push_off(void) {
+	if (!bind || !g_surface_id) return;
+	char buf[16];
+	snprintf(buf, sizeof(buf), "%d", g_sheet_off);
+	facade_bind_send_var_string_to(bind, g_surface_id, "sheet_off", buf);
+	snprintf(buf, sizeof(buf), "%d", sheet_max_off());
+	facade_bind_send_var_string_to(bind, g_surface_id, "sheet_max", buf);
+}
+
+/* Rebuild the visible slots and push everything they show. Order matters:
+ * option lists are built from the window's rows, and options must land
+ * before the selected indices that index them (veneer drops out-of-range
+ * SELECTED). */
+static void sheet_rewindow(void) {
+	if (!bind || !g_surface_id) return;
+	sheet_fill_window();
+	sheet_push_opts();
+	sheet_push_all();
+	sheet_push_status();
+	sheet_push_off();
+}
+
+/* Scroll the fixed rows over the app list. Explicit only — the window
+ * never moves on its own. Refused while an editor is open: a slot maps to
+ * g_sheet_off + slot, so shifting under a live edit would apply it to the
+ * wrong app. */
+static void sheet_shift(int delta) {
+	if (g_edit_surface_id) return;
+	int off = g_sheet_off + delta;
+	if (off < 0) off = 0;
+	if (off > sheet_max_off()) off = sheet_max_off();
+	if (off == g_sheet_off) return;
+	g_sheet_off = off;
+	sheet_rewindow();
+}
+
+static void sheet_refresh(void) {
+	/* Keep the window on-screen when the app list shrinks. */
+	int max_off = sheet_max_off();
+	if (g_sheet_off > max_off) g_sheet_off = max_off;
+	sheet_rewindow();
 }
 
 static void edit_push_state(void) {
@@ -1973,6 +2066,39 @@ static void on_surface_ready(facade_bind_t *b, uint16_t surface_id,
 	g_reg_pending = REG_NONE;
 }
 
+/* --- Var handler (face → Logic) ---
+ * Slider has no onchange in the spec, so a drag reaches us as a var
+ * write-back on the value binding (veneer's on_scale_changed). */
+static void on_sheet_off_var(facade_bind_t *b, uint16_t surface_id,
+                             const char *name, uint8_t type,
+                             const void *val, uint16_t val_len, void *ud) {
+	(void)b; (void)name; (void)ud;
+	if (surface_id != g_surface_id) return;
+	/* Same gate as sheet_shift: a slot maps to off+slot, so moving the
+	 * window under an open Custom… editor would edit the wrong app. */
+	if (g_edit_surface_id) return;
+	double d = 0;
+	if (type == TAG_STRING && val) {
+		d = atof((const char *)val);
+	} else if (type == TAG_INT && val && val_len >= 4) {
+		int32_t i32;
+		memcpy(&i32, val, 4);
+		d = i32;
+	} else if (type == TAG_FLOAT && val && val_len >= 8) {
+		memcpy(&d, val, 8);
+	} else {
+		return;
+	}
+	/* hint("discrete") snaps the thumb to whole rows; round, don't truncate. */
+	int off = (int)(d < 0 ? d - 0.5 : d + 0.5);
+	if (off < 0) off = 0;
+	int max_off = sheet_max_off();
+	if (off > max_off) off = max_off;
+	if (off == g_sheet_off) return;
+	g_sheet_off = off;
+	sheet_rewindow();
+}
+
 /* --- Signal handler --- */
 
 static void on_signal(facade_bind_t *b, uint16_t surface_id, const char *name,
@@ -2004,6 +2130,14 @@ static void on_signal(facade_bind_t *b, uint16_t surface_id, const char *name,
 		refresh_log();
 		sheet_refresh();
 		status(b, "sheet refreshed");
+		return;
+	}
+	if (strcmp(name, "sheet_prev") == 0) {
+		sheet_shift(-1);
+		return;
+	}
+	if (strcmp(name, "sheet_next") == 0) {
+		sheet_shift(1);
 		return;
 	}
 	if (strcmp(name, "edit_apply") == 0) {
@@ -2724,6 +2858,10 @@ int main(int argc, char **argv) {
 			}
 		}
 		facade_bind_on_signal(bind, "sheet_refresh", on_signal, NULL);
+		facade_bind_on_signal(bind, "sheet_prev", on_signal, NULL);
+		facade_bind_on_signal(bind, "sheet_next", on_signal, NULL);
+		/* Slider write-back (no onchange on Slider in the spec). */
+		facade_bind_on_var(bind, "sheet_off", on_sheet_off_var, NULL);
 		facade_bind_on_signal(bind, "def_fac", on_signal, NULL);
 		facade_bind_on_signal(bind, "def_style", on_signal, NULL);
 		facade_bind_on_signal(bind, "def_log", on_signal, NULL);

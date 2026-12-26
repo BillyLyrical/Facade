@@ -178,14 +178,42 @@ static void on_toggle_changed(GtkToggleButton *toggle, gpointer data) {
 	}
 }
 
+/* Bound var name for (node, prop), or NULL. The face library already keeps
+ * one face_binding per (node, prop_key) — look it up rather than keeping a
+ * second table here. Returns a pointer into the face's binding slot. */
+static const char *bind_var_name(facade_face_conn_t *f, uint16_t session_id,
+                                 uint16_t surface_id, uint32_t nid, int32_t pkey) {
+	uint32_t n = face_binding_count(f, session_id, surface_id);
+	for (uint32_t i = 0; i < n; i++) {
+		face_binding_t *b = face_binding_at(f, session_id, surface_id, i);
+		if (b && face_binding_node_id(b) == nid && face_binding_prop_key(b) == pkey)
+			return face_binding_var_name(b);
+	}
+	return NULL;
+}
+
 static void on_scale_changed(GtkRange *range, gpointer data) {
 	VeneerCtx *ctx = data;
+	if (g_object_get_data(G_OBJECT(range), "veneer-suppress-onchange"))
+		return;
+	gdouble val = gtk_range_get_value(range);
+	char buf[64];
+	snprintf(buf, sizeof(buf), "%g", val);
 	const char *sig = g_object_get_data(G_OBJECT(range), "veneer-onchange");
-	if (sig && ctx->face && ctx->surface_id) {
-		gdouble val = gtk_range_get_value(range);
-		char buf[64];
-		snprintf(buf, sizeof(buf), "%g", val);
+	if (sig && ctx->face && ctx->surface_id)
 		facade_face_send_signal_string(ctx->face, ctx->session_id, ctx->surface_id, sig, buf);
+	/* Slider/Stepper carry no onchange in the spec, so a drag would be
+	 * silent. The value binding is the documented face→Logic channel
+	 * ("Receiving" in writing_apps.md — signals or variable updates);
+	 * dandy already writes Slider edits back the same way. */
+	if (ctx->face && ctx->surface_id) {
+		uint32_t nid = GPOINTER_TO_UINT(
+			g_object_get_data(G_OBJECT(range), "veneer-node-id"));
+		const char *vn = bind_var_name(ctx->face, ctx->session_id,
+		                              ctx->surface_id, nid, PROP_VALUE);
+		if (vn)
+			facade_face_send_var_string(ctx->face, ctx->session_id,
+			                           ctx->surface_id, vn, buf);
 	}
 }
 
@@ -307,8 +335,11 @@ static void ph_strikethrough(VeneerWidget *w, GtkWidget *gtk) {
 }
 
 static void ph_muted(VeneerWidget *w, GtkWidget *gtk) {
-	if (!veneer_get_bool(w, PROP_MUTED, 0)) return;
+	int muted = veneer_get_bool(w, PROP_MUTED, 0);
 	if (GTK_IS_LABEL(gtk)) {
+		/* Insert-only: the label's attr list is rebuilt wholesale by
+		 * widget_apply_muted, which is what makes an unmute reversible. */
+		if (!muted) return;
 		PangoAttrList *attrs = label_attrs_own(GTK_LABEL(gtk));
 		PangoAttribute *a = pango_attr_foreground_new(0x8888, 0x8888, 0x8888);
 		a->start_index = 0; a->end_index = G_MAXUINT;
@@ -316,9 +347,11 @@ static void ph_muted(VeneerWidget *w, GtkWidget *gtk) {
 		gtk_label_set_attributes(GTK_LABEL(gtk), attrs);
 		pango_attr_list_unref(attrs);
 	} else {
-		GtkWidget *dl = gtk_bin_get_child(GTK_BIN(gtk));
-		if (dl && GTK_IS_LABEL(dl))
-			gtk_widget_set_opacity(dl, 0.5);
+		/* Dim the widget itself. A ComboBox's bin child is a GtkCellView,
+		 * not a label, so the inner-label trick never reached the cells we
+		 * need to grey out; opacity covers combo, button and entry alike.
+		 * Two-way: a live unmute has to put the opacity back. */
+		gtk_widget_set_opacity(gtk, muted ? 0.5 : 1.0);
 	}
 }
 
@@ -416,6 +449,23 @@ static void apply_properties(VeneerWidget *w, GtkWidget *gtk) {
 		if (key >= 0 && key < PROP_TABLE_SIZE && prop_handlers[key])
 			prop_handlers[key](w, gtk);
 	}
+}
+
+/* Live muted (Var push). Bold/italic/heft share one PangoAttrList with
+ * muted and their handlers only ever insert, so a mute→unmute cycle would
+ * stack grey on grey — and a naive clear would wipe the other styles.
+ * Tricky: drop the list, then replay every attr handler from current
+ * props. Keep this list in step with the attr handlers above. */
+void widget_apply_muted(VeneerWidget *w, GtkWidget *gtk) {
+	if (GTK_IS_LABEL(gtk)) {
+		gtk_label_set_attributes(GTK_LABEL(gtk), NULL);
+		ph_bold(w, gtk);
+		ph_italic(w, gtk);
+		ph_strikethrough(w, gtk);
+		ph_underline(w, gtk);
+		ph_heft(w, gtk);
+	}
+	ph_muted(w, gtk);
 }
 
 static GtkWidget *w_app(VeneerWidget *w, VeneerCtx *ctx) {
@@ -697,7 +747,10 @@ static GtkWidget *w_stepper(VeneerWidget *w, VeneerCtx *ctx) {
 }
 
 static GtkWidget *w_slider(VeneerWidget *w, VeneerCtx *ctx) {
-	GtkWidget *scale = gtk_scale_new_with_range(GTK_ORIENTATION_HORIZONTAL, 0, 100, 1);
+	const char *orient = veneer_get_str(w, PROP_ORIENTATION, NULL);
+	GtkOrientation dir = (orient && strcmp(orient, "vertical") == 0)
+		? GTK_ORIENTATION_VERTICAL : GTK_ORIENTATION_HORIZONTAL;
+	GtkWidget *scale = gtk_scale_new_with_range(dir, 0, 100, 1);
 	double min = (double)veneer_get_int(w, PROP_MIN, 0);
 	double max = (double)veneer_get_int(w, PROP_MAX, 100);
 	double val = (double)veneer_get_int(w, PROP_VALUE, 0);
@@ -705,9 +758,33 @@ static GtkWidget *w_slider(VeneerWidget *w, VeneerCtx *ctx) {
 	gtk_range_set_range(GTK_RANGE(scale), min, max);
 	gtk_range_set_value(GTK_RANGE(scale), val);
 	gtk_scale_set_draw_value(GTK_SCALE(scale), TRUE);
+	if (dir == GTK_ORIENTATION_VERTICAL) {
+		/* Vertical scale is a track (scrollbar-like): fill the parent
+		 * column so the thumb range matches the pane it scrolls. */
+		gtk_widget_set_vexpand(scale, TRUE);
+		gtk_widget_set_valign(scale, GTK_ALIGN_FILL);
+	}
+	const char *hint = veneer_get_str(w, PROP_HINT, NULL);
+	if (hint && strstr(hint, "discrete")) {
+		gtk_scale_set_digits(GTK_SCALE(scale), 0);
+		gtk_range_set_increments(GTK_RANGE(scale), 1, 1);
+	}
 
 	apply_properties(w, scale);
-	wire_signal(w, scale, ctx, "onchange");
+
+	/* Always wire value-changed — the spec has no onchange on Slider, so
+	 * the var write-back in on_scale_changed is the only way a drag
+	 * reaches Logic. Store the onchange name too in case a future spec
+	 * adds it; one handler serves both. */
+	const char *sig = veneer_get_str(w, PROP_ONCHANGE, NULL);
+	if (sig)
+		g_object_set_data_full(G_OBJECT(scale), "veneer-onchange",
+		                       g_strdup(sig), g_free);
+	g_object_set_data(G_OBJECT(scale), "veneer-node-id", GUINT_TO_POINTER(w->id));
+	VeneerCtx *ctx_copy = g_new(VeneerCtx, 1);
+	*ctx_copy = *ctx;
+	g_object_set_data_full(G_OBJECT(scale), "veneer-ctx", ctx_copy, g_free);
+	g_signal_connect(scale, "value-changed", G_CALLBACK(on_scale_changed), ctx_copy);
 	return scale;
 }
 

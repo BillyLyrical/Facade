@@ -122,9 +122,20 @@ static void ph_tooltip(TrinkWidget *w, const char *path, TrinkSb *sb) {
 	trinket_sb_append(sb, "\n");
 }
 
+/* Muted look — one place for the colour so the build handler and live
+ * on_var cannot drift. {} restores the theme default: a live unmute must
+ * be reversible, unlike the one-shot build path. */
+void trinket_emit_muted(TrinkWidget *w, const char *path, int muted, TrinkSb *sb) {
+	if (!accepts_font(w->type)) return;
+	trinket_sb_appendf(sb, "%s configure -foreground %s\n", path,
+	                   muted ? "#888888" : "{}");
+}
+
 static void ph_muted(TrinkWidget *w, const char *path, TrinkSb *sb) {
-	if (!trinket_get_bool(w, PROP_MUTED, 0) || !accepts_font(w->type)) return;
-	trinket_sb_appendf(sb, "%s configure -foreground #888888\n", path);
+	/* Build-time the theme colour is already the default, so configure
+	 * only when actually muting — no {} noise on every widget. */
+	if (!trinket_get_bool(w, PROP_MUTED, 0)) return;
+	trinket_emit_muted(w, path, 1, sb);
 }
 
 static void ph_highlight(TrinkWidget *w, const char *path, TrinkSb *sb) {

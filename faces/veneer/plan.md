@@ -344,3 +344,34 @@ can swallow it. `veneer_zoom_step` → `veneer_zoom_apply` injects
 facade-kv `font_size` (default 14). Hot-reload re-applies at current
 zoom. Surface tags windows with `veneer-surface` so the event finds
 the right surface. In-process only.
+
+## Live `muted` (Var push)
+
+`muted` is a style prop, so a Var push has to *re-render* rather than set a
+value. Labels are the tricky case: bold/italic/heft/muted all insert into
+one `PangoAttrList` that only ever grows, so a mute→unmute cycle would stack
+grey on grey — and a naive clear would wipe the other styles.
+`widget_apply_muted` drops the list and replays the attr handlers from
+current props. Keep that replay list in step with the attr handlers.
+
+Non-labels (combo/button) dim the widget itself via opacity. The older
+inner-label trick never worked for `GtkComboBoxText` — its bin child is a
+`GtkCellView`, not a label. Opacity is two-way so an unmute restores it.
+
+`on_var` also accepts `TAG_BOOL` now, not just `TAG_STRING`: a binding's
+`default(false)` is delivered typed, and string pushes carry "true"/"false".
+Both normalize to one string form the handlers compare against.
+
+### Slider: orientation, discrete, var write-back
+
+`w_slider` now honours `orientation("vertical")` and `hint("discrete")`
+(integer steps). A vertical scale `vexpand`s to fill its grid cell — it is a
+track, not a fixed-height thumb.
+
+Slider has no `onchange` in the spec, so user edits cannot be a signal.
+`on_scale_changed` writes the **bound value var** back to Logic
+(`face_binding_*` lookup of (node, PROP_VALUE) → var name) — the documented
+"variable updates" receive path, same as dandy's Slider. `on_var` grew a
+numeric reader (`val_as_double`, all four tags) and `PROP_VALUE`/`PROP_MIN`/
+`PROP_MAX` on `GtkRange`, gated by `veneer-suppress-onchange` so a paint
+never echoes back as a write.

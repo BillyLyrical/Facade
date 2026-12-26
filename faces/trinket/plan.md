@@ -180,3 +180,16 @@ facade/src/squiz/squiz -f $PWD/faces/trinket/trinket \
 ```
 
 Logs: `$FACADE_HOME/log/trinket.log`.
+
+## Live `muted` (Var push)
+
+`trinket_emit_muted` is the one place for the look, shared by the build
+handler and live `on_var`, so the two cannot drift. Unmute emits
+`configure -foreground {}` — the empty value restores the theme default;
+without it a live unmute would stick. Build time still emits nothing when
+unmuted, so the generated Tcl stays quiet.
+
+Gate is `accepts_font` (the label family): ttk::entry/button/combobox refuse
+`-foreground`, so a muted row greys its Name label but not the combo cells.
+`on_var` accepts `TAG_BOOL` as well as `TAG_STRING` — a binding's
+`default(false)` arrives typed.

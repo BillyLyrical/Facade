@@ -177,6 +177,10 @@ select.mw-entry {
 .mw-label.bold       { font-weight: 650; }
 .mw-label.italic     { font-style: italic; }
 .mw-label.muted      { color: var(--text-2); }
+/* Same dim for the other cells of a row — a muted row must read as one
+ * unit, label and combo alike. */
+.mw-combobox.muted   { color: var(--text-2); }
+.mw-menuitem.muted   { color: var(--text-3); }
 
 .mw-title {
     font-size: 1.15em;
