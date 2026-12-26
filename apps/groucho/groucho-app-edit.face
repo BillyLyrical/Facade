@@ -1,0 +1,18 @@
+App[ Window[ title(Var[ bind("edit_title") default("Edit") ]) width(520) height(240)
+  Box[ orientation("vertical") margin(10)
+    Label[ text(Var[ bind("edit_heading") default("Edit value") ]) bold(true) tooltip("What you are editing") ]
+    Label[ text(Var[ bind("edit_hint") default("") ]) wrap(true) tooltip("How this value is applied") ]
+    Separator[]
+    Box[ orientation("horizontal") margin(4)
+      Label[ text("Value") tooltip("New value for this cell") ]
+      Entry[ text(Var[ bind("edit_value") default("") ]) onchange("edit_value") placeholder("new value") tooltip("Type the new value, then Apply") ]
+    ]
+    Box[ orientation("horizontal") margin(4)
+      HSpacer[ width(20) expandable(true) ]
+      Button[ text("Apply") onclick("edit_apply") tooltip("Write this value for the selected app") ]
+      Button[ text("Close") onclick("edit_close") tooltip("Close this editor") ]
+      HSpacer[ width(20) expandable(true) ]
+    ]
+    StatusBar[ text(Var[ bind("edit_status") default("Ready") ]) ]
+  ]
+] ]

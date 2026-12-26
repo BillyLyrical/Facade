@@ -1,7 +1,7 @@
 Widget(
 	id(24)
 	name(Menu)
-	properties(text hint alt_text)
+	properties(text hint alt_text row col rowspan colspan)
 )
 ------------------------------------------------------------------------
 

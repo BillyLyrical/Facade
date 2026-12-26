@@ -1,7 +1,7 @@
 Widget(
 	id(30)
 	name(FilePicker)
-	properties(name text filter mode onchange tooltip hint alt_text)
+	properties(name text filter mode onchange tooltip hint alt_text row col rowspan colspan)
 )
 ------------------------------------------------------------------------
 

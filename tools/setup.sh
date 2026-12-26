@@ -13,8 +13,9 @@ mkdir -p "$FACADE_HOME"/db
 mkdir -p "$FACADE_HOME"/log
 mkdir -p "$FACADE_HOME"/lib
 mkdir -p "$FACADE_HOME"/apps
-mkdir -p "$FACADE_HOME"/styles/facade-kv
-mkdir -p "$FACADE_HOME"/styles/gtk3
+# Styles are organized per Face ($FACADE_HOME/styles/<FACE>/), not per
+# GUI toolkit. Faces pane "Discover Styles" creates the per-face dirs.
+mkdir -p "$FACADE_HOME"/styles
 
 # Only write config if it doesn't already exist
 if [ ! -f "$FACADE_HOME/config" ]; then

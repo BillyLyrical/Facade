@@ -1,7 +1,7 @@
 Widget(
 	id(8)
 	name(Notebook)
-	properties(tab_position selected tooltip hint alt_text)
+	properties(tab_position selected tooltip hint alt_text row col rowspan colspan)
 )
 ------------------------------------------------------------------------
 

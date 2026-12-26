@@ -1,7 +1,7 @@
 Widget(
 	id(29)
 	name(Grid)
-	properties(row_spacing col_spacing hint alt_text)
+	properties(row_spacing col_spacing hint alt_text row col rowspan colspan)
 )
 ------------------------------------------------------------------------
 

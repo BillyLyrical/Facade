@@ -1,7 +1,7 @@
 Widget(
 	id(20)
 	name(Radio)
-	properties(text value checked align onchange bold italic strikethrough underline muted highlight heft tooltip hint alt_text)
+	properties(text value checked align onchange bold italic strikethrough underline muted highlight heft tooltip hint alt_text row col rowspan colspan)
 )
 ------------------------------------------------------------------------
 

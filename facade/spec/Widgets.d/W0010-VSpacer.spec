@@ -1,7 +1,7 @@
 Widget(
 	id(10)
 	name(VSpacer)
-	properties(height expandable hint)
+	properties(height expandable hint row col rowspan colspan)
 )
 ------------------------------------------------------------------------
 

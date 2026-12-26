@@ -1,7 +1,7 @@
 Widget(
 	id(18)
 	name(Button)
-	properties(text onclick bold italic strikethrough underline muted highlight heft tooltip hint alt_text)
+	properties(text onclick bold italic strikethrough underline muted highlight heft tooltip hint alt_text row col rowspan colspan)
 )
 ------------------------------------------------------------------------
 

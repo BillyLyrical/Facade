@@ -307,6 +307,14 @@ Zoom does not survive `CMD_SWITCH_FACE`.
 | Persist | optional; `[face] zoom` in `~/.facade/config` is the factory default only |
 | Apply | multiply the stylesheet base size (GTK CSS, WebKit zoom level, …) |
 
+**Window size follows zoom, both ways.** Toolkits grow a toplevel
+when content outgrows it, but they do not shrink it — leave the
+frame alone and zoom-out husks the window at its previous extent.
+After the type is rescaled, snap the window to its new natural
+size: zoom-in grows, zoom-out shrinks. Skip the snap when the
+window is maximized or fullscreen, and never exceed the work
+area.
+
 **Not a widget or property.** Do not add `zoom` to the spec or send
 it as a Var. If it were a Var, the app could lock or fight the
 user's reading size — that violates "the user is sovereign."

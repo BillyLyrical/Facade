@@ -1,7 +1,7 @@
 Widget(
 	id(6)
 	name(Label)
-	properties(name text align wrap bold italic strikethrough underline muted highlight heft tooltip hint alt_text)
+	properties(name text align wrap bold italic strikethrough underline muted highlight heft tooltip hint alt_text row col rowspan colspan)
 )
 ------------------------------------------------------------------------
 

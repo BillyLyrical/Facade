@@ -228,12 +228,24 @@ if [ -x faces/dandy/dandy ]; then
 	mkdir -p "$DANDY_DIR"
 	cp faces/dandy/dandy faces/dandy/index.html \
 	   faces/dandy/style.css faces/dandy/client.js "$DANDY_DIR/"
-	cp -r faces/dandy/styles "$DANDY_DIR/" 2>/dev/null || true
 	ln -sf "$DANDY_DIR/dandy" "$BIN_DIR/dandy"
 	echo "  dandy -> $DANDY_DIR (symlink $BIN_DIR/dandy)"
 else
 	echo "  dandy assets skipped — faces/dandy/dandy not built"
 fi
+
+# Style skins are per-Face (not per toolkit). Install every face's styles/
+# into $FACADE_HOME/lib/<face>/styles/ so groucho Faces / Discover Styles
+# can copy+register them into $FACADE_HOME/styles/<FACE>/.
+for d in faces/*/styles; do
+	[ -d "$d" ] || continue
+	face=${d#faces/}
+	face=${face%/styles}
+	dest="$FACADE_HOME/lib/$face/styles"
+	mkdir -p "$dest"
+	cp -r "$d/." "$dest/"
+	echo "  styles/$face -> $dest"
+done
 
 # --- clean logs ---
 echo "cleaning logs..."

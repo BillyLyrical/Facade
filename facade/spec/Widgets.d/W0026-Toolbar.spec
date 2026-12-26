@@ -1,7 +1,7 @@
 Widget(
 	id(26)
 	name(Toolbar)
-properties(hint alt_text)
+properties(hint alt_text row col rowspan colspan)
 )
 ------------------------------------------------------------------------
 

@@ -1,7 +1,7 @@
 Widget(
 	id(27)
 	name(ToolItem)
-	properties(text signal icon bold italic strikethrough underline muted highlight heft hint alt_text)
+	properties(text signal icon bold italic strikethrough underline muted highlight heft hint alt_text row col rowspan colspan)
 )
 ------------------------------------------------------------------------
 

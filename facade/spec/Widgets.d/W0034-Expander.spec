@@ -1,7 +1,7 @@
 Widget(
 	id(34)
 	name(Expander)
-	properties(text expanded onchange tooltip alt_text)
+	properties(text expanded onchange tooltip alt_text row col rowspan colspan)
 )
 ------------------------------------------------------------------------
 

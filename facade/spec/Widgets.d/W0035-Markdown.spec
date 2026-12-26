@@ -1,7 +1,7 @@
 Widget(
 	id(35)
 	name(Markdown)
-	properties(name text editable onchange)
+	properties(name text editable onchange row col rowspan colspan)
 )
 ------------------------------------------------------------------------
 

@@ -1,7 +1,7 @@
 Widget(
 	id(11)
 	name(Image)
-	properties(name uri scaling mode alt_text onclick hint)
+	properties(name uri scaling mode alt_text onclick hint row col rowspan colspan)
 )
 ------------------------------------------------------------------------
 

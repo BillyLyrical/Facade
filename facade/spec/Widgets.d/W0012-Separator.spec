@@ -1,7 +1,7 @@
 Widget(
 	id(12)
 	name(Separator)
-	properties(orientation hint alt_text)
+	properties(orientation hint alt_text row col rowspan colspan)
 )
 ------------------------------------------------------------------------
 

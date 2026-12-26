@@ -81,6 +81,35 @@ void veneer_stylesheet_apply(VeneerSurface *surf, uint8_t dialect,
 	veneer_zoom_apply(surf);
 }
 
+/* GTK grows a toplevel when content outgrows it, but never shrinks.
+ * After a font-size change, snap to the new natural size — otherwise
+ * zoom-out leaves the window husked at the previous extent. */
+static void window_fit_natural(GtkWidget *win) {
+	if (!win || !GTK_IS_WINDOW(win)) return;
+	/* GTK3 has gtk_window_is_maximized but not is_fullscreen. */
+	if (gtk_window_is_maximized(GTK_WINDOW(win))) return;
+	GdkWindow *gw = gtk_widget_get_window(win);
+	if (gw) {
+		GdkWindowState st = gdk_window_get_state(gw);
+		if (st & (GDK_WINDOW_STATE_FULLSCREEN | GDK_WINDOW_STATE_MAXIMIZED))
+			return;
+	}
+
+	gtk_widget_queue_resize(win);
+	GtkRequisition min, nat;
+	gtk_widget_get_preferred_size(win, &min, &nat);
+	if (nat.width < 1 || nat.height < 1) return;
+
+	GdkScreen *screen = gtk_window_get_screen(GTK_WINDOW(win));
+	if (!screen) return;
+	int max_w = (int)(gdk_screen_get_width(screen) * 9 / 10);
+	int max_h = (int)(gdk_screen_get_height(screen) * 9 / 10);
+	int w = nat.width < max_w ? nat.width : max_w;
+	int h = nat.height < max_h ? nat.height : max_h;
+
+	gtk_window_resize(GTK_WINDOW(win), w, h);
+}
+
 /* User zoom (Ctrl+wheel). Pure step + per-surface apply.
  * Applies * { font-size: base*zoom } at high priority so theme
  * and stylesheet font sizes track the human's reading scale. */
@@ -114,4 +143,12 @@ void veneer_zoom_apply(VeneerSurface *surf) {
 	                   GTK_STYLE_PROVIDER(surf->zoom_provider),
 	                   GTK_STYLE_PROVIDER_PRIORITY_APPLICATION + 1);
 	log_info("veneer: zoom %.2f → font-size %dpt", surf->zoom, sz);
+
+	/* Style caches must drop before preferred-size is trusted. */
+	for (int i = 0; i < surf->window_count; i++) {
+		if (surf->windows[i])
+			gtk_widget_reset_style(surf->windows[i]);
+	}
+	for (int i = 0; i < surf->window_count; i++)
+		window_fit_natural(surf->windows[i]);
 }

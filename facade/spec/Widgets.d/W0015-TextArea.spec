@@ -1,7 +1,7 @@
 Widget(
 	id(15)
 	name(TextArea)
-	properties(text placeholder align wrap onchange muted highlight tooltip hint alt_text)
+	properties(text placeholder align wrap onchange muted highlight tooltip hint alt_text row col rowspan colspan)
 )
 ------------------------------------------------------------------------
 

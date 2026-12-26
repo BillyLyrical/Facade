@@ -1,7 +1,7 @@
 Widget(
 	id(5)
 	name(Box)
-	properties(orientation title align margin hint alt_text)
+	properties(orientation title align margin hint alt_text row col rowspan colspan)
 )
 ------------------------------------------------------------------------
 

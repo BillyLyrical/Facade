@@ -10,6 +10,8 @@
 #include <unistd.h>
 #include <poll.h>
 #include <sys/time.h>
+#include <sys/wait.h>
+#include <sys/stat.h>
 #include <dirent.h>
 #include <fnmatch.h>
 #include <fontconfig/fontconfig.h>
@@ -66,8 +68,11 @@ static int  g_bp_count = 0;
  * (veneer on_combo_changed sends "0","1",…); resolve against these. */
 #define LIST_MAX 64
 static char g_fac_ids[LIST_MAX][128];
+static char g_fac_paths[LIST_MAX][512];
 static int  g_fac_count = 0;
 static char g_logic_names[LIST_MAX][128];
+static char g_logic_bps[LIST_MAX][128];
+static char g_logic_facs[LIST_MAX][128];
 static int  g_logic_count = 0;
 static char g_langs[LIST_MAX][64];
 static int  g_lang_count = 0;
@@ -109,11 +114,51 @@ static char g_pick_selected_path[512] = "";
 static char g_pick_selected_label[256] = "";
 static char g_picker_bp_registered = 0;
 
+/* Which extra REGISTER is in flight — on_surface_ready routes by this.
+ * Both picker and editor can be open at once; "first non-main wins" is wrong. */
+enum { REG_NONE = 0, REG_MAIN, REG_PICKER, REG_EDIT };
+static int g_reg_pending = REG_NONE;
+
+/* App Control sheet (trial): one row per registered app.
+ * Cells are buttons; click opens the editor surface for that field. */
+#define SHEET_ROWS 8
+static char g_sheet_name[SHEET_ROWS][128];
+static char g_sheet_bp[SHEET_ROWS][128];
+static char g_sheet_fac[SHEET_ROWS][128];
+static char g_sheet_style[SHEET_ROWS][256];
+static char g_sheet_log[SHEET_ROWS][16];
+static char g_sheet_ident[SHEET_ROWS][128];
+static int  g_sheet_count = 0;
+
+/* Editor surface (third window, picker pattern). g_edit_row = -1 is the
+ * pinned Default row (global face / style / log), not an app. */
+static uint16_t g_edit_surface_id = 0;
+static char g_edit_bp_registered = 0;
+static int  g_edit_row = -1;
+static char g_edit_field[16] = "";
+static char g_edit_value[512] = "";
+static char g_default_face[128] = "";
+
+/* Per-app log exceptions from STATE_LOG (target already includes app:/face:). */
+#define LOG_T_MAX 64
+static char g_log_targets[LOG_T_MAX][128];
+static int  g_log_levels[LOG_T_MAX];
+static int  g_log_t_count = 0;
+
+/* Style paths we set this session, keyed by identity. No STATE_STYLE query
+ * exists — never invent a value we did not write. */
+static char g_style_id[SHEET_ROWS][128];
+static char g_style_path[SHEET_ROWS][512];
+
 /* Defined later; picker open path needs them early. */
 static char *read_file(const char *path);
 static void status(facade_bind_t *b, const char *msg);
 static void bp_path_for_app(char *out, size_t outcap,
                             const char *facade_home, const char *bp_file);
+static int  log_apply(facade_bind_t *b, const char *target, const char *level_str);
+static void refresh_logics(void);
+static void refresh_log(void);
+static void refresh_faces(void);
 
 /* --- Font discovery (groucho-owned; user dirs from fonzie font_dirs) --- */
 
@@ -385,9 +430,11 @@ static int picker_ensure_surface(void) {
 		log_error("groucho: picker blueprint missing: %s", path);
 		return -1;
 	}
+	g_reg_pending = REG_PICKER;
 	int rc = facade_bind_register(bind, text);
 	free(text);
 	if (rc != 0) {
+		g_reg_pending = REG_NONE;
 		log_error("groucho: picker REGISTER failed: %s", facade_bind_error_string(rc));
 		return -1;
 	}
@@ -412,10 +459,853 @@ static void font_pick_open(int type_idx) {
 	status(bind, "font picker open");
 }
 
-/* Log policy (CMD_SET_LOG / CMD_STATE_LOG). target = "" | "app:<id>" | "face:<type>". */
+/* --- App Control sheet + editor --- */
+
+/* Per-row combo option lists. Blueprints are scoped to the row's app
+ * identity; styles to the row's face (styles table). Face combo is shared.
+ * Leading "—" is the empty/unset choice so blank rows do not fake a value. */
+static char g_sheet_bp_opts[SHEET_ROWS][2048];
+static char g_sheet_style_opts[SHEET_ROWS][2048];
+static char g_sheet_def_style_opts[2048] = "—";
+static char g_sheet_fac_opts[4096] = "—";
+/* Control-pane log combo label. "default" clears the exception row
+ * (same sentinel as Logs pane); keep legacy "follow global" accepted in log_apply. */
+#define SHEET_LOG_OPTS "default,0,1,2,3,4,5"
+
+/* Index of val in a comma-separated option list; 0 if absent. */
+static int csv_index(const char *opts, const char *val) {
+	if (!opts || !val || !*val || strcmp(val, "—") == 0) return 0;
+	int idx = 0;
+	const char *p = opts;
+	while (*p) {
+		const char *c = strchr(p, ',');
+		int len = c ? (int)(c - p) : (int)strlen(p);
+		while (len > 0 && p[len - 1] == ' ') len--;
+		if ((int)strlen(val) == len && strncmp(p, val, len) == 0)
+			return idx;
+		idx++;
+		if (!c) break;
+		p = c + 1;
+	}
+	return 0;
+}
+
+static void sheet_push_sel(const char *vname, const char *opts, const char *val) {
+	char idx[16];
+	snprintf(idx, sizeof(idx), "%d", csv_index(opts, val));
+	facade_bind_send_var_string_to(bind, g_surface_id, vname, idx);
+}
+
+/* --- Style catalog (local sqlite3; Faces pane "Discover Styles") ---
+ * Styles are organized by Face, not by GUI toolkit. Discovery copies
+ * skins from the face's install/binary styles/ dirs into
+ * $FACADE_HOME/styles/<FACE>/ and registers (face, name, path) in the
+ * `styles` table. style_prefs stays the (face, app)→path binding — this
+ * table is only the catalog combo lists read. sqlite3 CLI keeps us off
+ * the broker schema (admin apps are on-box). */
+
+static void facade_home(char *out, size_t cap) {
+	const char *mh = getenv("FACADE_HOME");
+	if (mh && *mh) { snprintf(out, cap, "%s", mh); return; }
+	const char *h = getenv("HOME");
+	snprintf(out, cap, "%s/.facade", h ? h : "/tmp");
+}
+
+/* fork+execvp — no shell, no injection surface. */
+static int run_exec(char *const argv[]) {
+	pid_t pid = fork();
+	if (pid < 0) return -1;
+	if (pid == 0) {
+		execvp(argv[0], argv);
+		_exit(127);
+	}
+	int st;
+	if (waitpid(pid, &st, 0) < 0) return -1;
+	return WIFEXITED(st) ? WEXITSTATUS(st) : -1;
+}
+
+/* SQL string literal; names/paths come from readdir and must not break out. */
+static void sql_quote(char *out, size_t cap, const char *s) {
+	size_t o = 0;
+	if (cap < 3) { if (cap) out[0] = '\0'; return; }
+	out[o++] = '\'';
+	for (; *s && o + 3 < cap; s++) {
+		if (*s == '\'') out[o++] = '\''; /* doubled */
+		out[o++] = *s;
+	}
+	out[o++] = '\'';
+	out[o] = '\0';
+}
+
+/* Skin extensions the catalog accepts (css / tcl / kv / qss dialects). */
+static int style_name_ok(const char *n) {
+	const char *dot = strrchr(n, '.');
+	if (!dot) return 0;
+	return strcmp(dot, ".css") == 0 || strcmp(dot, ".tcl") == 0 ||
+	       strcmp(dot, ".face-kv") == 0 || strcmp(dot, ".qss") == 0;
+}
+
+static int copy_file(const char *src, const char *dst) {
+	FILE *in = fopen(src, "rb");
+	if (!in) return -1;
+	FILE *out = fopen(dst, "wb");
+	if (!out) { fclose(in); return -1; }
+	char buf[4096];
+	size_t n;
+	int rc = 0;
+	while ((n = fread(buf, 1, sizeof buf, in)) > 0)
+		if (fwrite(buf, 1, n, out) != n) { rc = -1; break; }
+	fclose(in);
+	fclose(out);
+	return rc;
+}
+
+static void path_dir(const char *path, char *out, size_t cap) {
+	snprintf(out, cap, "%s", path);
+	char *slash = strrchr(out, '/');
+	if (slash && slash != out) *slash = '\0';
+	else snprintf(out, cap, ".");
+}
+
+static int styles_sql(const char *db, const char *sql) {
+	char *args[] = { "sqlite3", (char *)db, (char *)sql, NULL };
+	return run_exec(args);
+}
+
+/* Capture sqlite3 stdout (one column, newline-separated). Returns row count. */
+static int styles_query(const char *db, const char *sql,
+                        char out[][256], int max) {
+	int pipefd[2];
+	if (pipe(pipefd) != 0) return 0;
+	pid_t pid = fork();
+	if (pid < 0) { close(pipefd[0]); close(pipefd[1]); return 0; }
+	if (pid == 0) {
+		close(pipefd[0]);
+		dup2(pipefd[1], 1);
+		close(pipefd[1]);
+		char *args[] = { "sqlite3", (char *)db, (char *)sql, NULL };
+		execvp(args[0], args);
+		_exit(127);
+	}
+	close(pipefd[1]);
+	char buf[8192];
+	size_t n = 0;
+	for (;;) {
+		ssize_t r = read(pipefd[0], buf + n, sizeof(buf) - 1 - n);
+		if (r <= 0) break;
+		n += (size_t)r;
+		if (n >= sizeof(buf) - 1) break;
+	}
+	close(pipefd[0]);
+	waitpid(pid, NULL, 0);
+	buf[n] = '\0';
+	int rows = 0;
+	for (char *p = buf; *p && rows < max; ) {
+		char *nl = strchr(p, '\n');
+		if (nl) *nl = '\0';
+		if (*p) {
+			snprintf(out[rows], sizeof(out[0]), "%s", p);
+			rows++;
+		}
+		if (!nl) break;
+		p = nl + 1;
+	}
+	return rows;
+}
+
+static void styles_ensure_table(const char *db) {
+	styles_sql(db,
+		"CREATE TABLE IF NOT EXISTS styles ("
+		"  face_id TEXT NOT NULL,"
+		"  name TEXT NOT NULL,"
+		"  path TEXT NOT NULL,"
+		"  PRIMARY KEY (face_id, name)"
+		");");
+}
+
+/* Copy skins from srcdir into destdir (basename is the catalog name). */
+static int styles_copy_dir(const char *srcdir, const char *destdir) {
+	DIR *d = opendir(srcdir);
+	if (!d) return 0;
+	int n = 0;
+	struct dirent *ent;
+	while ((ent = readdir(d)) != NULL) {
+		if (ent->d_name[0] == '.') continue;
+		if (!style_name_ok(ent->d_name)) continue;
+		char src[768], dst[768];
+		snprintf(src, sizeof(src), "%s/%s", srcdir, ent->d_name);
+		snprintf(dst, sizeof(dst), "%s/%s", destdir, ent->d_name);
+		if (copy_file(src, dst) == 0) n++;
+	}
+	closedir(d);
+	return n;
+}
+
+/* Catalog every skin currently sitting in ~/.facade/styles/<FACE>/.
+ * Full replace for that face so a removed skin drops out of the combo. */
+static int styles_register_face(const char *db, const char *face_id) {
+	char mh[512], dest[640];
+	facade_home(mh, sizeof(mh));
+	snprintf(dest, sizeof(dest), "%s/styles/%s", mh, face_id);
+	DIR *d = opendir(dest);
+	if (!d) return 0;
+
+	char fq[300];
+	sql_quote(fq, sizeof(fq), face_id);
+	char sql[16384];
+	int pos = snprintf(sql, sizeof(sql),
+		"BEGIN; DELETE FROM styles WHERE face_id=%s;", fq);
+	int n = 0;
+	struct dirent *ent;
+	while ((ent = readdir(d)) != NULL && pos > 0 && pos < (int)sizeof(sql) - 400) {
+		if (ent->d_name[0] == '.') continue;
+		if (!style_name_ok(ent->d_name)) continue;
+		char path[768], qn[300], qp[600];
+		snprintf(path, sizeof(path), "%s/%s", dest, ent->d_name);
+		sql_quote(qn, sizeof(qn), ent->d_name);
+		sql_quote(qp, sizeof(qp), path);
+		int w = snprintf(sql + pos, sizeof(sql) - pos,
+			"INSERT OR REPLACE INTO styles(face_id,name,path) VALUES(%s,%s,%s);",
+			fq, qn, qp);
+		if (w < 0) break;
+		pos += w;
+		n++;
+	}
+	closedir(d);
+	if (pos > 0 && pos < (int)sizeof(sql) - 8) {
+		memcpy(sql + pos, "COMMIT;", 8); /* includes NUL */
+		styles_sql(db, sql);
+	}
+	return n;
+}
+
+/* One face: copy from install dir + binary-adjacent styles/, then register. */
+static int styles_discover_face(const char *face_id, const char *face_path) {
+	char mh[512], db[600], root[600], dest[640];
+	facade_home(mh, sizeof(mh));
+	snprintf(db, sizeof(db), "%s/db/facade.db", mh);
+	snprintf(root, sizeof(root), "%s/styles", mh);
+	mkdir(root, 0755);
+	snprintf(dest, sizeof(dest), "%s/%s", root, face_id);
+	mkdir(dest, 0755);
+
+	char src[600];
+	snprintf(src, sizeof(src), "%s/lib/%s/styles", mh, face_id);
+	styles_copy_dir(src, dest);
+
+	if (face_path && face_path[0]) {
+		char real[512], bindir[512];
+		if (realpath(face_path, real) == NULL)
+			snprintf(real, sizeof(real), "%s", face_path);
+		path_dir(real, bindir, sizeof(bindir));
+		snprintf(src, sizeof(src), "%s/styles", bindir);
+		styles_copy_dir(src, dest);
+	}
+	return styles_register_face(db, face_id);
+}
+
+/* Stylesheet options for one face: "—" + styles table names + "Custom…".
+ * Catalog lives at $FACADE_HOME/styles/<FACE>/ — never the lib/ install dir. */
+#define STYLE_CUSTOM "Custom…"
+static void sheet_build_style_opts(const char *face_id, char *buf, size_t cap) {
+	int pos = snprintf(buf, cap, "—");
+	if (face_id && *face_id) {
+		char mh[512], db[600], qf[300], sql[512];
+		char names[32][256];
+		facade_home(mh, sizeof(mh));
+		snprintf(db, sizeof(db), "%s/db/facade.db", mh);
+		sql_quote(qf, sizeof(qf), face_id);
+		snprintf(sql, sizeof(sql),
+		         "SELECT name FROM styles WHERE face_id=%s ORDER BY name;", qf);
+		int n = styles_query(db, sql, names, 32);
+		for (int i = 0; i < n && pos > 0 && pos < (int)cap - 1; i++) {
+			int w = snprintf(buf + pos, cap - pos, ",%s", names[i]);
+			if (w > 0 && pos + w < (int)cap) pos += w;
+		}
+	}
+	if (pos > 0 && pos < (int)cap - 1) {
+		int w = snprintf(buf + pos, cap - pos, ",%s", STYLE_CUSTOM);
+		if (w > 0 && pos + w < (int)cap) pos += w;
+	}
+}
+
+/* Blueprint names registered to this row's app identity only. */
+static void sheet_build_bp_opts(const char *ident, char *buf, size_t cap) {
+	int pos = snprintf(buf, cap, "—");
+	for (int i = 0; i < g_bp_count && pos > 0 && pos < (int)cap - 1; i++) {
+		if (!ident[0] || strcmp(g_bp_ids[i], ident) != 0) continue;
+		int seen = 0;
+		for (int j = 0; j < i; j++)
+			if (strcmp(g_bp_ids[j], g_bp_ids[i]) == 0 &&
+			    strcmp(g_bp_names[j], g_bp_names[i]) == 0) { seen = 1; break; }
+		if (seen) continue;
+		int w = snprintf(buf + pos, cap - pos, ",%s", g_bp_names[i]);
+		if (w > 0 && pos + w < (int)cap) pos += w;
+	}
+}
+
+static void sheet_build_fac_opts(void) {
+	char buf[4096];
+	int pos = 0;
+	int w = snprintf(buf, sizeof(buf), "—");
+	if (w > 0) pos = w;
+	for (int i = 0; i < g_fac_count; i++) {
+		w = snprintf(buf + pos, sizeof(buf) - pos, ",%s", g_fac_ids[i]);
+		if (w > 0 && pos + w < (int)sizeof(buf)) pos += w;
+	}
+	snprintf(g_sheet_fac_opts, sizeof(g_sheet_fac_opts), "%s", buf);
+}
+
+/* Build every option list, push options first, then selected indices.
+ * Options must land before selected — veneer drops out-of-range SELECTED. */
+static void sheet_push_opts(void) {
+	if (!bind || !g_surface_id) return;
+	sheet_build_fac_opts();
+	facade_bind_send_var_string_to(bind, g_surface_id, "sheet_fac_opts", g_sheet_fac_opts);
+	sheet_build_style_opts(g_default_face, g_sheet_def_style_opts, sizeof(g_sheet_def_style_opts));
+	facade_bind_send_var_string_to(bind, g_surface_id, "def_style_opts", g_sheet_def_style_opts);
+	for (int i = 0; i < SHEET_ROWS; i++) {
+		char vn[32];
+		const char *ident = (i < g_sheet_count) ?
+			(g_sheet_ident[i][0] ? g_sheet_ident[i] : g_sheet_name[i]) : "";
+		const char *fac  = (i < g_sheet_count) ? g_sheet_fac[i] : "";
+		sheet_build_bp_opts(ident, g_sheet_bp_opts[i], sizeof(g_sheet_bp_opts[i]));
+		snprintf(vn, sizeof(vn), "sh%d_bp_opts", i);
+		facade_bind_send_var_string_to(bind, g_surface_id, vn, g_sheet_bp_opts[i]);
+		sheet_build_style_opts(fac, g_sheet_style_opts[i], sizeof(g_sheet_style_opts[i]));
+		snprintf(vn, sizeof(vn), "sh%d_style_opts", i);
+		facade_bind_send_var_string_to(bind, g_surface_id, vn, g_sheet_style_opts[i]);
+	}
+}
+
+static void sheet_push_row(int i) {
+	if (!bind || !g_surface_id || i < 0 || i >= SHEET_ROWS) return;
+	char vn[32];
+	int have = (i < g_sheet_count);
+	snprintf(vn, sizeof(vn), "sh%d_name", i);
+	facade_bind_send_var_string_to(bind, g_surface_id, vn,
+	                               have ? g_sheet_name[i] : "—");
+	snprintf(vn, sizeof(vn), "sh%d_bp_sel", i);
+	sheet_push_sel(vn, g_sheet_bp_opts[i], have ? g_sheet_bp[i] : "—");
+	{
+		char idx[16];
+		snprintf(idx, sizeof(idx), "%d", csv_index(g_sheet_fac_opts,
+		                                           have ? g_sheet_fac[i] : "—"));
+		snprintf(vn, sizeof(vn), "sh%d_fac_sel", i);
+		facade_bind_send_var_string_to(bind, g_surface_id, vn, idx);
+	}
+	snprintf(vn, sizeof(vn), "sh%d_style_sel", i);
+	{
+		const char *st = have ? g_sheet_style[i] : "—";
+		const char *base = st;
+		const char *slash = strrchr(st, '/');
+		if (slash && slash[1]) base = slash + 1;
+		sheet_push_sel(vn, g_sheet_style_opts[i], base);
+	}
+	snprintf(vn, sizeof(vn), "sh%d_log_sel", i);
+	sheet_push_sel(vn, SHEET_LOG_OPTS, have ? g_sheet_log[i] : "—");
+}
+
+/* Identity used by CMD_SET_LOG / CMD_SET_STYLE: basename=hash when known. */
+static const char *sheet_ident_for(const char *logic_name) {
+	if (!logic_name || !*logic_name) return "";
+	for (int i = 0; i < g_app_count; i++) {
+		size_t n = strlen(logic_name);
+		if (strncmp(g_app_ids[i], logic_name, n) == 0 && g_app_ids[i][n] == '=')
+			return g_app_ids[i];
+		if (strcmp(g_app_ids[i], logic_name) == 0)
+			return g_app_ids[i];
+	}
+	return logic_name;
+}
+
+static void sheet_fill_log(int i) {
+	snprintf(g_sheet_log[i], sizeof(g_sheet_log[i]), "—");
+	if (i >= g_sheet_count) return;
+	const char *ident = g_sheet_ident[i];
+	const char *name = g_sheet_name[i];
+	for (int t = 0; t < g_log_t_count; t++) {
+		const char *tgt = g_log_targets[t];
+		if (strncmp(tgt, "app:", 4) != 0) continue;
+		const char *app = tgt + 4;
+		if ((ident[0] && strcmp(app, ident) == 0) ||
+		    (name[0] && strcmp(app, name) == 0)) {
+			snprintf(g_sheet_log[i], sizeof(g_sheet_log[i]), "%d", g_log_levels[t]);
+			return;
+		}
+	}
+}
+
+static const char *sheet_style_for(const char *ident) {
+	/* ident "*" is the pinned Default row (global style for the default face). */
+	if (!ident || !*ident) return "—";
+	for (int t = 0; t < SHEET_ROWS; t++) {
+		if (g_style_id[t][0] && strcmp(g_style_id[t], ident) == 0)
+			return g_style_path[t];
+	}
+	return "—";
+}
+
+static void sheet_style_set(const char *ident, const char *path) {
+	if (!ident || !*ident) return;
+	for (int t = 0; t < SHEET_ROWS; t++) {
+		if (g_style_id[t][0] && strcmp(g_style_id[t], ident) == 0) {
+			snprintf(g_style_path[t], sizeof(g_style_path[0]), "%s", path);
+			return;
+		}
+	}
+	for (int t = 0; t < SHEET_ROWS; t++) {
+		if (g_style_id[t][0]) continue;
+		snprintf(g_style_id[t], sizeof(g_style_id[0]), "%s", ident);
+		snprintf(g_style_path[t], sizeof(g_style_path[0]), "%s", path);
+		return;
+	}
+}
+
+static void sheet_push_default(void) {
+	if (!bind || !g_surface_id) return;
+	{
+		char idx[16];
+		snprintf(idx, sizeof(idx), "%d",
+		         csv_index(g_sheet_fac_opts, g_default_face[0] ? g_default_face : "—"));
+		facade_bind_send_var_string_to(bind, g_surface_id, "def_fac_sel", idx);
+	}
+	{
+		const char *st = sheet_style_for("*");
+		const char *base = st;
+		const char *slash = strrchr(st, '/');
+		if (slash && slash[1]) base = slash + 1;
+		sheet_push_sel("def_style_sel", g_sheet_def_style_opts, base);
+	}
+	/* "*" = global style for the default face (set_style with empty identity). */
+	const char *lv = "—";
+	for (int t = 0; t < g_log_t_count; t++) {
+		if (strcmp(g_log_targets[t], "global") == 0) {
+			static char buf[8];
+			snprintf(buf, sizeof(buf), "%d", g_log_levels[t]);
+			lv = buf;
+			break;
+		}
+	}
+	sheet_push_sel("def_log_sel", SHEET_LOG_OPTS, lv);
+}
+
+/* Re-push every selected index. Option lists can be rebuilt after the
+ * values they index (blueprints arrive after logics) — never leave stale. */
+static void sheet_push_all(void) {
+	if (!bind || !g_surface_id) return;
+	sheet_push_default();
+	for (int i = 0; i < SHEET_ROWS; i++)
+		sheet_push_row(i);
+}
+
+static void sheet_refresh(void) {
+	if (!bind || !g_surface_id) return;
+	sheet_push_opts();
+	sheet_push_default();
+	int n = g_logic_count < SHEET_ROWS ? g_logic_count : SHEET_ROWS;
+	g_sheet_count = n;
+	for (int i = 0; i < n; i++) {
+		snprintf(g_sheet_name[i], sizeof(g_sheet_name[i]), "%s", g_logic_names[i]);
+		snprintf(g_sheet_bp[i], sizeof(g_sheet_bp[i]), "%s", g_logic_bps[i]);
+		snprintf(g_sheet_fac[i], sizeof(g_sheet_fac[i]), "%s", g_logic_facs[i]);
+		snprintf(g_sheet_ident[i], sizeof(g_sheet_ident[i]), "%s",
+		         sheet_ident_for(g_logic_names[i]));
+		/* Placeholder bp means the store never got a real name — pick the
+		 * first blueprint registered to this identity so the combo isn't
+		 * stuck on "—".  Persist it so the next STATE_LOGICS agrees. */
+		if (strcmp(g_sheet_bp[i], "—") == 0) {
+			for (int j = 0; j < g_bp_count; j++) {
+				if (strcmp(g_bp_ids[j], g_sheet_ident[i]) != 0) continue;
+				snprintf(g_sheet_bp[i], sizeof(g_sheet_bp[i]), "%s", g_bp_names[j]);
+				if (bind && g_sheet_name[i][0])
+					facade_bind_cmd_register_logic(bind, g_sheet_name[i],
+					                              g_sheet_bp[i], g_sheet_fac[i], 0);
+				break;
+			}
+		}
+		{
+			char key[288];
+			snprintf(key, sizeof(key), "%s|%s", g_sheet_fac[i], g_sheet_ident[i]);
+			snprintf(g_sheet_style[i], sizeof(g_sheet_style[i]), "%s",
+			         sheet_style_for(key));
+		}
+		sheet_fill_log(i);
+	}
+	sheet_push_all();
+	char msg[128];
+	snprintf(msg, sizeof(msg), "showing %d of %d registered app%s",
+	         n, g_logic_count, g_logic_count == 1 ? "" : "s");
+	facade_bind_send_var_string_to(bind, g_surface_id, "sheet_status", msg);
+}
+
+static void edit_push_state(void) {
+	if (!g_edit_surface_id || !bind) return;
+	int is_def = (g_edit_row < 0);
+	const char *name = is_def ? "Default" : g_sheet_name[g_edit_row];
+	const char *field = g_edit_field;
+	char title[160], heading[160], hint[256];
+	snprintf(title, sizeof(title), "%s — %s", name, field);
+	snprintf(heading, sizeof(heading), "Edit %s for %s", field, name);
+	if (is_def)
+		snprintf(hint, sizeof(hint),
+		         "Global default. Log is the baseline for every app; style is for the default face.");
+	else if (strcmp(field, "log") == 0)
+		snprintf(hint, sizeof(hint),
+		         "0-5 or default. default deletes the exception.");
+	else if (strcmp(field, "style") == 0)
+		snprintf(hint, sizeof(hint),
+		         "Stylesheet path for face + app. Empty is not saved.");
+	else if (strcmp(field, "name") == 0)
+		snprintf(hint, sizeof(hint),
+		         "Rename = remove + re-register the logic binding.");
+	else if (strcmp(field, "bp") == 0)
+		snprintf(hint, sizeof(hint),
+		         "Blueprint name for this logic registration.");
+	else
+		snprintf(hint, sizeof(hint),
+		         "Face that renders this app.");
+	facade_bind_send_var_string_to(bind, g_edit_surface_id, "edit_title", title);
+	facade_bind_send_var_string_to(bind, g_edit_surface_id, "edit_heading", heading);
+	facade_bind_send_var_string_to(bind, g_edit_surface_id, "edit_hint", hint);
+	facade_bind_send_var_string_to(bind, g_edit_surface_id, "edit_value", g_edit_value);
+	facade_bind_send_var_string_to(bind, g_edit_surface_id, "edit_status", "Ready");
+}
+
+static int edit_ensure_surface(void) {
+	if (g_edit_surface_id) return 0;
+	const char *mh = getenv("FACADE_HOME");
+	char path[512], *text;
+	if (!mh || !*mh) {
+		const char *h = getenv("HOME");
+		static char buf[512];
+		snprintf(buf, sizeof(buf), "%s/.facade", h ? h : "/tmp");
+		mh = buf;
+	}
+	bp_path_for_app(path, sizeof(path), mh, "groucho-app-edit.face");
+	text = read_file(path);
+	if (!text) {
+		log_error("groucho: edit blueprint missing: %s", path);
+		return -1;
+	}
+	g_reg_pending = REG_EDIT;
+	int rc = facade_bind_register(bind, text);
+	free(text);
+	if (rc != 0) {
+		log_error("groucho: edit REGISTER failed: %s", facade_bind_error_string(rc));
+		g_reg_pending = REG_NONE;
+		return -1;
+	}
+	g_edit_bp_registered = 1;
+	log_info("groucho: edit surface registered");
+	return 0;
+}
+
+static void sheet_open_editor(int row, const char *field) {
+	/* row < 0 = pinned Default row (global face / style / log). */
+	if (row >= SHEET_ROWS || (row >= 0 && row >= g_sheet_count)) {
+		status(bind, "empty row");
+		return;
+	}
+	g_edit_row = row;
+	snprintf(g_edit_field, sizeof(g_edit_field), "%s", field);
+	if (row < 0) {
+		if (strcmp(field, "style") == 0) {
+			const char *st = sheet_style_for("*");
+			snprintf(g_edit_value, sizeof(g_edit_value), "%s",
+			         strcmp(st, "—") == 0 ? "" : st);
+		} else if (strcmp(field, "log") == 0) {
+			snprintf(g_edit_value, sizeof(g_edit_value), "%s", "2");
+			for (int t = 0; t < g_log_t_count; t++) {
+				if (strcmp(g_log_targets[t], "global") == 0) {
+					snprintf(g_edit_value, sizeof(g_edit_value), "%d",
+					         g_log_levels[t]);
+					break;
+				}
+			}
+		} else {
+			snprintf(g_edit_value, sizeof(g_edit_value), "%s", g_default_face);
+		}
+	} else if (strcmp(field, "style") == 0)
+		snprintf(g_edit_value, sizeof(g_edit_value), "%s",
+		         strcmp(g_sheet_style[row], "—") == 0 ? "" : g_sheet_style[row]);
+	else if (strcmp(field, "log") == 0)
+		snprintf(g_edit_value, sizeof(g_edit_value), "%s",
+		         strcmp(g_sheet_log[row], "—") == 0 ? "default" : g_sheet_log[row]);
+	else if (strcmp(field, "name") == 0)
+		snprintf(g_edit_value, sizeof(g_edit_value), "%s", g_sheet_name[row]);
+	else if (strcmp(field, "bp") == 0)
+		snprintf(g_edit_value, sizeof(g_edit_value), "%s", g_sheet_bp[row]);
+	else
+		snprintf(g_edit_value, sizeof(g_edit_value), "%s", g_sheet_fac[row]);
+	if (edit_ensure_surface() != 0) {
+		status(bind, "editor failed to open");
+		return;
+	}
+	if (g_edit_surface_id)
+		edit_push_state();
+	status(bind, "editor open");
+}
+
+static int sheet_parse_sig(const char *name, int *row, char *field, size_t fieldcap) {
+	if (strncmp(name, "sh", 2) != 0) return -1;
+	const char *p = name + 2;
+	if (*p < '0' || *p > '9') return -1;
+	int r = 0;
+	while (*p >= '0' && *p <= '9') { r = r * 10 + (*p - '0'); p++; }
+	if (*p != '_' || r < 0 || r >= SHEET_ROWS) return -1;
+	snprintf(field, fieldcap, "%s", p + 1);
+	*row = r;
+	return 0;
+}
+
+/* Nth item of a comma-separated option list. Returns 0 on success. */
+static int csv_nth(const char *opts, int idx, char *out, size_t cap) {
+	if (!opts || idx < 0) return -1;
+	const char *p = opts;
+	int n = 0;
+	while (*p) {
+		const char *c = strchr(p, ',');
+		int len = c ? (int)(c - p) : (int)strlen(p);
+		while (len > 0 && p[len - 1] == ' ') len--;
+		if (n == idx) {
+			if ((size_t)len >= cap) len = (int)cap - 1;
+			memcpy(out, p, len);
+			out[len] = '\0';
+			return 0;
+		}
+		n++;
+		if (!c) break;
+		p = c + 1;
+	}
+	return -1;
+}
+
+/* Combo onchange payload is the option index as a decimal string.
+ * Apply immediately. Face changes also reload the style option list. */
+static void sheet_apply(facade_bind_t *b, int row, const char *field,
+                        const char *idx_str) {
+	int idx = idx_str ? atoi(idx_str) : 0;
+	char val[512];
+	int is_def = (row < 0);
+	if (!is_def && (row >= SHEET_ROWS || row >= g_sheet_count)) return;
+
+	if (strcmp(field, "log") == 0) {
+		if (csv_nth(SHEET_LOG_OPTS, idx, val, sizeof(val)) != 0)
+			return;
+		if (is_def) {
+			if (log_apply(b, "", val) == 0) {
+				char m[160];
+				snprintf(m, sizeof(m), "Default log → %s", val);
+				status(b, m);
+			}
+		} else {
+			const char *ident = g_sheet_ident[row][0] ? g_sheet_ident[row]
+			                                          : g_sheet_name[row];
+			char target[160];
+			snprintf(target, sizeof(target), "app:%s", ident);
+			if (log_apply(b, target, val) == 0) {
+				snprintf(g_sheet_log[row], sizeof(g_sheet_log[row]), "%s", val);
+				char m[192];
+				snprintf(m, sizeof(m), "%s log → %s", g_sheet_name[row], val);
+				status(b, m);
+			}
+		}
+	} else if (strcmp(field, "fac") == 0) {
+		if (csv_nth(g_sheet_fac_opts, idx, val, sizeof(val)) != 0) return;
+		if (strcmp(val, "—") == 0) {
+			status(b, "select a face");
+			if (is_def) sheet_push_default(); else sheet_push_row(row);
+			return;
+		}
+		if (is_def) {
+			if (facade_bind_cmd_set_default_face(bind, val) != 0) {
+				status(b, "CMD_SET_DEFAULT_FACE failed");
+				return;
+			}
+			snprintf(g_default_face, sizeof(g_default_face), "%s", val);
+			status(b, "default face set");
+		} else {
+			facade_bind_cmd_register_logic(bind, g_sheet_name[row],
+			                              g_sheet_bp[row], val, 0);
+			snprintf(g_sheet_fac[row], sizeof(g_sheet_fac[row]), "%s", val);
+			char m[192];
+			snprintf(m, sizeof(m), "%s face → %s", g_sheet_name[row], val);
+			status(b, m);
+		}
+		/* Style keys are (face, app) — reload possible styles after a face change. */
+		sheet_push_opts();
+		refresh_faces();
+		refresh_logics();
+	} else if (strcmp(field, "bp") == 0) {
+		if (is_def) return;
+		if (csv_nth(g_sheet_bp_opts[row], idx, val, sizeof(val)) != 0) return;
+		if (strcmp(val, "—") == 0) {
+			status(b, "select a blueprint");
+			sheet_push_row(row);
+			return;
+		}
+		facade_bind_cmd_register_logic(bind, g_sheet_name[row], val,
+		                              g_sheet_fac[row], 0);
+		snprintf(g_sheet_bp[row], sizeof(g_sheet_bp[row]), "%s", val);
+		char m[192];
+		snprintf(m, sizeof(m), "%s blueprint → %s", g_sheet_name[row], val);
+		status(b, m);
+		refresh_logics();
+	} else if (strcmp(field, "style") == 0) {
+		if (csv_nth(is_def ? g_sheet_def_style_opts : g_sheet_style_opts[row],
+		            idx, val, sizeof(val)) != 0)
+			return;
+		if (strcmp(val, STYLE_CUSTOM) == 0) {
+			sheet_open_editor(row, "style");
+			return;
+		}
+		if (strcmp(val, "—") == 0) {
+			status(b, "style clear not wired — pick a path or Custom…");
+			sheet_push_opts();
+			if (is_def) sheet_push_default(); else sheet_push_row(row);
+			return;
+		}
+		/* Options carry basenames from $FACADE_HOME/styles/<FACE>/; Custom… is a full path. */
+		char path[512];
+		if (strchr(val, '/'))
+			snprintf(path, sizeof(path), "%s", val);
+		else {
+			const char *fac = is_def ? g_default_face : g_sheet_fac[row];
+			char mh[512];
+			facade_home(mh, sizeof(mh));
+			snprintf(path, sizeof(path), "%s/styles/%s/%s", mh, fac, val);
+		}
+		const char *fac = is_def ? g_default_face : g_sheet_fac[row];
+		const char *ident = is_def ? "" :
+			(g_sheet_ident[row][0] ? g_sheet_ident[row] : g_sheet_name[row]);
+		if (facade_bind_cmd_set_style(bind, fac, ident, path) != 0) {
+			status(b, "CMD_SET_STYLE failed");
+			return;
+		}
+		{
+			char key[288];
+			if (is_def)
+				snprintf(key, sizeof(key), "*");
+			else
+				snprintf(key, sizeof(key), "%s|%s", fac, ident);
+			sheet_style_set(key, path);
+		}
+		char m[320];
+		snprintf(m, sizeof(m), "%s style → %s", is_def ? "Default" : g_sheet_name[row], val);
+		status(b, m);
+	} else {
+		return;
+	}
+	sheet_push_default();
+	for (int i = 0; i < SHEET_ROWS; i++)
+		sheet_push_row(i);
+}
+
+static void edit_apply(facade_bind_t *b) {
+	if (!*g_edit_field) {
+		status(b, "nothing to apply");
+		return;
+	}
+	const char *val = g_edit_value;
+	if (!*val && strcmp(g_edit_field, "style") != 0) {
+		status(b, "enter a value first");
+		return;
+	}
+	if (g_edit_row < 0) {
+		/* Pinned Default row: global face / style / log. */
+		if (strcmp(g_edit_field, "log") == 0) {
+			if (log_apply(b, "", val) != 0) return;
+		} else if (strcmp(g_edit_field, "fac") == 0) {
+			if (facade_bind_cmd_set_default_face(bind, val) != 0) {
+				status(b, "CMD_SET_DEFAULT_FACE failed");
+				return;
+			}
+			snprintf(g_default_face, sizeof(g_default_face), "%s", val);
+		} else if (strcmp(g_edit_field, "style") == 0) {
+			if (!*val) {
+				status(b, "style path required (clear not wired)");
+				return;
+			}
+			if (facade_bind_cmd_set_style(bind, g_default_face, "", val) != 0) {
+				status(b, "CMD_SET_STYLE failed");
+				return;
+			}
+			sheet_style_set("*", val);
+		} else {
+			status(b, "Default row edits face, style, or log only");
+			return;
+		}
+		char dmsg[640];
+		snprintf(dmsg, sizeof(dmsg), "Default %s → %s", g_edit_field, val);
+		status(b, dmsg);
+		if (g_edit_surface_id)
+			facade_bind_send_var_string_to(bind, g_edit_surface_id, "edit_status", dmsg);
+		refresh_faces();
+		refresh_log();
+		sheet_refresh();
+		return;
+	}
+	const char *name = g_sheet_name[g_edit_row];
+	const char *ident = g_sheet_ident[g_edit_row][0] ? g_sheet_ident[g_edit_row] : name;
+	if (strcmp(g_edit_field, "log") == 0) {
+		char target[160];
+		snprintf(target, sizeof(target), "app:%s", ident);
+		if (log_apply(b, target, val) != 0) return;
+	} else if (strcmp(g_edit_field, "style") == 0) {
+		if (!*val) {
+			status(b, "style path required (clear not wired)");
+			return;
+		}
+		if (facade_bind_cmd_set_style(bind, g_sheet_fac[g_edit_row], ident, val) != 0) {
+			status(b, "CMD_SET_STYLE failed");
+			return;
+		}
+		{
+			char key[288];
+			snprintf(key, sizeof(key), "%s|%s", g_sheet_fac[g_edit_row], ident);
+			sheet_style_set(key, val);
+		}
+	} else if (strcmp(g_edit_field, "name") == 0) {
+		if (strcmp(val, name) == 0) {
+			status(b, "name unchanged");
+			return;
+		}
+		facade_bind_cmd_remove_logic(bind, name);
+		facade_bind_cmd_register_logic(bind, val, g_sheet_bp[g_edit_row],
+		                              g_sheet_fac[g_edit_row], 0);
+	} else if (strcmp(g_edit_field, "bp") == 0) {
+		facade_bind_cmd_register_logic(bind, name, val, g_sheet_fac[g_edit_row], 0);
+	} else if (strcmp(g_edit_field, "fac") == 0) {
+		facade_bind_cmd_register_logic(bind, name, g_sheet_bp[g_edit_row], val, 0);
+	} else {
+		status(b, "unknown field");
+		return;
+	}
+	char msg[640];
+	snprintf(msg, sizeof(msg), "%s %s → %s", name, g_edit_field, val);
+	status(b, msg);
+	if (g_edit_surface_id)
+		facade_bind_send_var_string_to(bind, g_edit_surface_id, "edit_status", msg);
+	refresh_logics();
+	refresh_log();
+	sheet_refresh();
+}
+
+static void edit_close(facade_bind_t *b) {
+	if (g_edit_surface_id) {
+		facade_bind_close_surface(b, g_edit_surface_id);
+		g_edit_surface_id = 0;
+		g_edit_bp_registered = 0;
+	}
+	g_edit_row = -1;
+}
+
+/* Log policy (CMD_SET_LOG / CMD_STATE_LOG). target = "" | "app:<id>" | "face:<type>".
+ * Face/app rows are exceptions to the global default; "default" clears them. */
 static char g_log_global_level[8] = "2";
-static char g_log_face_level[8] = "inherit";
-static char g_log_app_level[8] = "inherit";
+static char g_log_face_level[16] = "default";
+static char g_log_app_level[16] = "default";
 
 /* Network policy (STATE_NETWORK / CMD_SET_NETWORK).
  * *_eff is the last effective view from facaded; Apply sends only keys
@@ -612,6 +1502,8 @@ static void handle_state_blueprints(const uint8_t *payload, uint16_t len) {
 		facade_bind_send_var_string_to(bind, g_surface_id, "bp_select", options);
 		facade_bind_send_var_string_to(bind, g_surface_id, "i18n_app_select", ids);
 	}
+	sheet_push_opts();
+	sheet_push_all();
 }
 
 static void handle_state_faces(const uint8_t *payload, uint16_t len) {
@@ -625,17 +1517,23 @@ static void handle_state_faces(const uint8_t *payload, uint16_t len) {
 		if (read_wire_str(payload, len, &off, path, sizeof(path)) < 0) break;
 		if (read_wire_str(payload, len, &off, name, sizeof(name)) < 0) break;
 		if (off + 1 > len) break;
+		int is_def = payload[off];
 		off += 1;
 		int w = snprintf(options + pos, sizeof(options) - pos, "%s,", id);
 		if (w > 0 && pos + w < (int)sizeof(options)) pos += w;
 		if (g_fac_count < LIST_MAX) {
 			snprintf(g_fac_ids[g_fac_count], sizeof(g_fac_ids[0]), "%s", id);
+			snprintf(g_fac_paths[g_fac_count], sizeof(g_fac_paths[0]), "%s", path);
 			g_fac_count++;
 		}
+		if (is_def && id[0])
+			snprintf(g_default_face, sizeof(g_default_face), "%s", id);
 	}
 	if (pos > 0) options[--pos] = '\0';
 	if (g_surface_id && bind)
 		facade_bind_send_var_string_to(bind, g_surface_id, "fac_list", options);
+	sheet_push_opts();
+	sheet_push_all();
 }
 
 /* STATE_SESSIONS: u32 id, str name, str identity, u8 admin, u8 active */
@@ -762,7 +1660,7 @@ static void handle_state_network(const uint8_t *payload, uint16_t len) {
 		}
 
 		int w = snprintf(status + spos, sizeof(status) - spos,
-		                 "%s%s=%s (%s, %s)", spos > 0 ? "  ·  " : "",
+		                 "%s%s=%s (%s, %s)", spos > 0 ? "\n" : "",
 		                 key + 4, val[0] ? val : "(empty)", src,
 		                 hot ? "hot" : "restart");
 		if (w > 0 && spos + w < (int)sizeof(status)) spos += w;
@@ -786,6 +1684,10 @@ static void handle_state_log(const uint8_t *payload, uint16_t len) {
 	char status[1024];
 	int spos = 0;
 	status[0] = '\0';
+	/* Absent face/app rows mean "default" — reset before the scan. */
+	snprintf(g_log_face_level, sizeof(g_log_face_level), "default");
+	snprintf(g_log_app_level, sizeof(g_log_app_level), "default");
+	g_log_t_count = 0;
 
 	for (uint16_t i = 0; i < count && off < len; i++) {
 		char target[128];
@@ -795,6 +1697,12 @@ static void handle_state_log(const uint8_t *payload, uint16_t len) {
 		int roll  = payload[off + 1];
 		int keep  = (int)payload[off + 2] | ((int)payload[off + 3] << 8);
 		off += 4;
+
+		if (g_log_t_count < LOG_T_MAX) {
+			snprintf(g_log_targets[g_log_t_count], sizeof(g_log_targets[0]), "%s", target);
+			g_log_levels[g_log_t_count] = level;
+			g_log_t_count++;
+		}
 
 		char lv[8];
 		snprintf(lv, sizeof(lv), "%d", level);
@@ -806,7 +1714,8 @@ static void handle_state_log(const uint8_t *payload, uint16_t len) {
 			snprintf(g_log_app_level, sizeof(g_log_app_level), "%d", level);
 
 		int w = snprintf(status + spos, sizeof(status) - spos,
-		                 "%s%s=%d (%s, %dd)", spos > 0 ? "  ·  " : "",
+		                 "%s%s%s=%d (%s, %dd)", spos > 0 ? "\n" : "",
+		                 strcmp(target, "global") == 0 ? "" : "!",
 		                 target, level, roll ? "daily" : "off", keep);
 		if (w > 0 && spos + w < (int)sizeof(status)) spos += w;
 	}
@@ -816,6 +1725,7 @@ static void handle_state_log(const uint8_t *payload, uint16_t len) {
 		                               status[0] ? status : "log policy: (empty)");
 	}
 	log_info("groucho: STATE_LOG %s", status);
+	sheet_refresh();
 }
 
 static void handle_state_logics(const uint8_t *payload, uint16_t len) {
@@ -834,11 +1744,14 @@ static void handle_state_logics(const uint8_t *payload, uint16_t len) {
 		if (w > 0 && pos + w < (int)sizeof(options)) pos += w;
 		if (g_logic_count < LIST_MAX) {
 			snprintf(g_logic_names[g_logic_count], sizeof(g_logic_names[0]), "%s", logic);
+			snprintf(g_logic_bps[g_logic_count], sizeof(g_logic_bps[0]), "%s", bp);
+			snprintf(g_logic_facs[g_logic_count], sizeof(g_logic_facs[0]), "%s", fac);
 			g_logic_count++;
 		}
 	}
 	if (pos > 0) options[--pos] = '\0';
 	if (g_surface_id && bind) facade_bind_send_var_string_to(bind, g_surface_id, "logic_select", options);
+	sheet_refresh();
 }
 
 static void handle_state_languages(const uint8_t *payload, uint16_t len) {
@@ -920,7 +1833,7 @@ static void update_i18n_sources(void) {
 	char buf[1024];
 	if (*g_i18n_app_select)
 		snprintf(buf, sizeof(buf),
-		         "%s/.facade/i18n/{lang}.i18n  ·  %s/.facade/apps/%s/i18n/{lang}.i18n  ·  %s/.facade/my_very_own.i18n",
+		         "%s/.facade/i18n/{lang}.i18n\n%s/.facade/apps/%s/i18n/{lang}.i18n\n%s/.facade/my_very_own.i18n",
 		         home ? home : "~", home ? home : "~",
 		         g_i18n_app_select, home ? home : "~");
 	else
@@ -1023,14 +1936,15 @@ static void refresh_user_prefs(void) {
 	facade_bind_cmd_query_prefs(bind, "*");
 }
 
-/* level "inherit" = 0xFF (clear the override row). */
+/* level "default" / "follow global" / "inherit" = 0xFF (clear the exception row). */
 static int log_apply(facade_bind_t *b, const char *target, const char *level_str) {
 	int lv;
-	if (strcmp(level_str, "inherit") == 0)
+	if (strcmp(level_str, "inherit") == 0 || strcmp(level_str, "follow global") == 0 ||
+	    strcmp(level_str, "default") == 0)
 		lv = 0xFF;
 	else {
 		lv = atoi(level_str);
-		if (lv < 0 || lv > 5) { status(b, "level must be 0-5 or inherit"); return -1; }
+		if (lv < 0 || lv > 5) { status(b, "level must be 0-5 or default"); return -1; }
 	}
 	int rc = facade_bind_cmd_set_log(bind, target, lv, 0, 0);
 	if (rc != 0) { status(b, "CMD_SET_LOG failed"); return -1; }
@@ -1056,9 +1970,15 @@ static void refresh_all(void) {
  * be re-published on every seat (fresh face has no history). */
 static void push_settings(void) {
 	if (!g_surface_id || !bind) return;
-	/* Face parser rejects commas in default(); options are pushed here. */
+	/* Face parser rejects commas in default(); options are pushed here.
+	 * Global has no "default" — that is only a clear-exception action. */
 	facade_bind_send_var_string_to(bind, g_surface_id, "log_level_opts",
-	                               "inherit,0,1,2,3,4,5");
+	                               "0,1,2,3,4,5");
+	facade_bind_send_var_string_to(bind, g_surface_id, "log_level_exc_opts",
+	                               "default,0,1,2,3,4,5");
+	/* Control-pane log combo uses "default" as the clear label. */
+	facade_bind_send_var_string_to(bind, g_surface_id, "sheet_log_opts",
+	                               SHEET_LOG_OPTS);
 	facade_bind_send_var_string_to(bind, g_surface_id, "app_font", g_app_font);
 	facade_bind_send_var_string_to(bind, g_surface_id, "app_font_size", g_app_font_size);
 	/* i18n_lang is the Translations pane code field; pref_language is the user chain. */
@@ -1072,16 +1992,26 @@ static void push_settings(void) {
 static void on_surface_ready(facade_bind_t *b, uint16_t surface_id,
                              uint8_t reason, void *ud) {
 	(void)b; (void)reason; (void)ud;
-	if (g_surface_id && surface_id != g_surface_id) {
+	if (!g_surface_id) {
+		g_surface_id = surface_id;
+		g_reg_pending = REG_MAIN;
+		log_info("groucho: surface %u ready", surface_id);
+		push_settings();
+		refresh_all();
+		return;
+	}
+	/* Extra surfaces: route by the REGISTER that was in flight. Picker and
+	 * editor can both be open — never assume "first non-main is the picker". */
+	if (g_reg_pending == REG_EDIT) {
+		g_edit_surface_id = surface_id;
+		log_info("groucho: edit surface %u ready", surface_id);
+		edit_push_state();
+	} else {
 		g_picker_surface_id = surface_id;
 		log_info("groucho: picker surface %u ready", surface_id);
 		picker_push_state();
-		return;
 	}
-	g_surface_id = surface_id;
-	log_info("groucho: surface %u ready", surface_id);
-	push_settings();
-	refresh_all();
+	g_reg_pending = REG_NONE;
 }
 
 /* --- Signal handler --- */
@@ -1090,6 +2020,41 @@ static void on_signal(facade_bind_t *b, uint16_t surface_id, const char *name,
                        uint8_t type, const void *val,
                        uint16_t val_len, void *ud) {
 	(void)surface_id; (void)type; (void)ud;
+
+	/* --- App Control sheet: combos apply on change (payload = option index) --- */
+	{
+		const char *idx = (val && type == TAG_STRING) ? (const char *)val : "0";
+		if (strcmp(name, "def_fac") == 0) { sheet_apply(b, -1, "fac", idx); return; }
+		if (strcmp(name, "def_style") == 0) { sheet_apply(b, -1, "style", idx); return; }
+		if (strcmp(name, "def_log") == 0) { sheet_apply(b, -1, "log", idx); return; }
+		int row = -1;
+		char field[16];
+		if (sheet_parse_sig(name, &row, field, sizeof(field)) == 0) {
+			sheet_apply(b, row, field, idx);
+			return;
+		}
+	}
+	if (strcmp(name, "edit_value") == 0 && val && type == TAG_STRING) {
+		int n = val_len < (int)sizeof(g_edit_value) - 1 ? val_len : (int)sizeof(g_edit_value) - 1;
+		memcpy(g_edit_value, val, n);
+		g_edit_value[n] = '\0';
+		return;
+	}
+	if (strcmp(name, "sheet_refresh") == 0) {
+		refresh_logics();
+		refresh_log();
+		sheet_refresh();
+		status(b, "sheet refreshed");
+		return;
+	}
+	if (strcmp(name, "edit_apply") == 0) {
+		edit_apply(b);
+		return;
+	}
+	if (strcmp(name, "edit_close") == 0) {
+		edit_close(b);
+		return;
+	}
 
 	/* --- Entry onchange: capture values --- */
 
@@ -1260,6 +2225,22 @@ static void on_signal(facade_bind_t *b, uint16_t surface_id, const char *name,
 		refresh_blueprints();
 	} else if (strcmp(name, "fac_refresh") == 0) {
 		refresh_faces();
+	} else if (strcmp(name, "fac_styles") == 0) {
+		/* Per-face skins → ~/.facade/styles/<FACE>/ + styles table rows. */
+		char mh[512], db[600];
+		facade_home(mh, sizeof(mh));
+		snprintf(db, sizeof(db), "%s/db/facade.db", mh);
+		styles_ensure_table(db);
+		if (g_fac_count == 0) {
+			status(b, "no faces registered — Scan first");
+			return;
+		}
+		int n = 0;
+		for (int i = 0; i < g_fac_count; i++)
+			n += styles_discover_face(g_fac_ids[i], g_fac_paths[i]);
+		char msg[128];
+		snprintf(msg, sizeof(msg), "discovered %d style%s", n, n != 1 ? "s" : "");
+		status(b, msg);
 	} else if (strcmp(name, "fac_scan") == 0) {
 		const char *home = getenv("HOME");
 		if (!home) { status(b, "HOME not set"); return; }
@@ -1443,6 +2424,12 @@ static void on_signal(facade_bind_t *b, uint16_t surface_id, const char *name,
 			snprintf(msg, sizeof(msg), "%s → %s", target, g_log_face_level);
 			status(b, msg);
 		}
+	} else if (strcmp(name, "log_face_clear") == 0) {
+		if (!*g_fac_selected) { status(b, "Select a face first"); return; }
+		char target[160];
+		snprintf(target, sizeof(target), "face:%s", g_fac_selected);
+		if (log_apply(b, target, "default") == 0)
+			status(b, "face exception cleared");
 	} else if (strcmp(name, "log_app_apply") == 0) {
 		if (!*g_i18n_app_select) { status(b, "Select an app first"); return; }
 		char target[320];
@@ -1452,6 +2439,12 @@ static void on_signal(facade_bind_t *b, uint16_t surface_id, const char *name,
 			snprintf(msg, sizeof(msg), "%s → %s", target, g_log_app_level);
 			status(b, msg);
 		}
+	} else if (strcmp(name, "log_app_clear") == 0) {
+		if (!*g_i18n_app_select) { status(b, "Select an app first"); return; }
+		char target[320];
+		snprintf(target, sizeof(target), "app:%s", g_i18n_app_select);
+		if (log_apply(b, target, "default") == 0)
+			status(b, "app exception cleared");
 	} else if (strcmp(name, "net_apply") == 0) {
 		/* Only send keys whose buffer differs from the last effective view.
 		 * Empty buffer = clear (delete the DB row, fall back to file). */
@@ -1592,6 +2585,12 @@ static void on_surface_closed(facade_bind_t *b, uint16_t surface_id,
 		g_picking_type = -1;
 		return; /* main window stays up */
 	}
+	if (surface_id == g_edit_surface_id) {
+		g_edit_surface_id = 0;
+		g_edit_bp_registered = 0;
+		g_edit_row = -1;
+		return; /* main window stays up */
+	}
 	g_remaining = 0;
 }
 
@@ -1699,6 +2698,7 @@ int main(int argc, char **argv) {
 
 	/* Button click signals */
 	facade_bind_on_signal(bind, "fac_scan", on_signal, NULL);
+	facade_bind_on_signal(bind, "fac_styles", on_signal, NULL);
 	facade_bind_on_signal(bind, "bp_refresh", on_signal, NULL);
 	facade_bind_on_signal(bind, "bp_add", on_signal, NULL);
 	facade_bind_on_signal(bind, "bp_remove", on_signal, NULL);
@@ -1738,7 +2738,9 @@ int main(int argc, char **argv) {
 	facade_bind_on_signal(bind, "log_app_pick", on_signal, NULL);
 	facade_bind_on_signal(bind, "log_global_apply", on_signal, NULL);
 	facade_bind_on_signal(bind, "log_face_apply", on_signal, NULL);
+	facade_bind_on_signal(bind, "log_face_clear", on_signal, NULL);
 	facade_bind_on_signal(bind, "log_app_apply", on_signal, NULL);
+	facade_bind_on_signal(bind, "log_app_clear", on_signal, NULL);
 	facade_bind_on_signal(bind, "log_reload", on_signal, NULL);
 	facade_bind_on_signal(bind, "launch_fonzie", on_signal, NULL);
 	facade_bind_on_signal(bind, "i18n_add", on_signal, NULL);
@@ -1751,6 +2753,25 @@ int main(int argc, char **argv) {
 	facade_bind_on_signal(bind, "app_apply_style", on_signal, NULL);
 	facade_bind_on_signal(bind, "trans_refresh", on_signal, NULL);
 	facade_bind_on_signal(bind, "exit", on_signal, NULL);
+
+	/* App Control sheet cells + editor */
+	{
+		static const char *fields[] = { "name", "bp", "fac", "style", "log", NULL };
+		for (int r = 0; r < SHEET_ROWS; r++) {
+			for (int f = 0; fields[f]; f++) {
+				char n[32];
+				snprintf(n, sizeof(n), "sh%d_%s", r, fields[f]);
+				facade_bind_on_signal(bind, n, on_signal, NULL);
+			}
+		}
+		facade_bind_on_signal(bind, "sheet_refresh", on_signal, NULL);
+		facade_bind_on_signal(bind, "def_fac", on_signal, NULL);
+		facade_bind_on_signal(bind, "def_style", on_signal, NULL);
+		facade_bind_on_signal(bind, "def_log", on_signal, NULL);
+		facade_bind_on_signal(bind, "edit_value", on_signal, NULL);
+		facade_bind_on_signal(bind, "edit_apply", on_signal, NULL);
+		facade_bind_on_signal(bind, "edit_close", on_signal, NULL);
+	}
 
 	facade_bind_on_face_crashed(bind, on_face_crashed, NULL);
 	facade_bind_on_surface_closed(bind, on_surface_closed, NULL);

@@ -1,6 +1,81 @@
 App[ Window[ title("Groucho v0.3") width(780) height(680) Box[ orientation("vertical")
 
-  Notebook[ tooltip("Switch between Faces, Language, Fonts, Network, Logs, Apps, App Config, Translations")
+  Notebook[ tooltip("Control is the one-stop app sheet; other tabs are the older feature panes")
+
+    Box[ title("Control") orientation("vertical") margin(10)
+      Label[ text("One row per registered app — pick from a dropdown to change") bold(true) tooltip("Name, blueprint, face, style, log level") ]
+      Label[ text("Default row sets global face / style / log. Style Custom… opens the path editor.") wrap(true) tooltip("Combos apply on change") ]
+      Separator[]
+      ScrolledViewport[ v_scroll(true) h_scroll(true)
+        Grid[ row_spacing(2) col_spacing(6)
+          Label[ text("Name") bold(true) row(0) col(0) tooltip("Logic / HELLO name") ]
+          Label[ text("Blueprint") bold(true) row(0) col(1) tooltip("Blueprints registered to this app") ]
+          Label[ text("Face") bold(true) row(0) col(2) tooltip("Rendering face") ]
+          Label[ text("Style") bold(true) row(0) col(3) tooltip("Stylesheet for this face") ]
+          Label[ text("Log") bold(true) row(0) col(4) tooltip("Log level") ]
+
+          Label[ text("Default") bold(true) row(1) col(0) tooltip("Global defaults — not an app row") ]
+          Label[ text("—") row(1) col(1) tooltip("Defaults are not a blueprint binding") ]
+          ComboBox[ options(Var[ bind("sheet_fac_opts") default("—") ]) selected(Var[ bind("def_fac_sel") default("0") ]) onchange("def_fac") row(1) col(2) align("left") tooltip("Default face") ]
+          ComboBox[ options(Var[ bind("def_style_opts") default("—") ]) selected(Var[ bind("def_style_sel") default("0") ]) onchange("def_style") row(1) col(3) align("left") tooltip("Global style for the default face") ]
+          ComboBox[ options(Var[ bind("sheet_log_opts") default("") ]) selected(Var[ bind("def_log_sel") default("0") ]) onchange("def_log") row(1) col(4) align("left") tooltip("Global log level") ]
+
+          Label[ text(Var[ bind("sh0_name") default("—") ]) row(2) col(0) tooltip("App name") ]
+          ComboBox[ options(Var[ bind("sh0_bp_opts") default("") ]) selected(Var[ bind("sh0_bp_sel") default("0") ]) onchange("sh0_bp") row(2) col(1) align("left") tooltip("Blueprint") ]
+          ComboBox[ options(Var[ bind("sheet_fac_opts") default("—") ]) selected(Var[ bind("sh0_fac_sel") default("0") ]) onchange("sh0_fac") row(2) col(2) align("left") tooltip("Face") ]
+          ComboBox[ options(Var[ bind("sh0_style_opts") default("—") ]) selected(Var[ bind("sh0_style_sel") default("0") ]) onchange("sh0_style") row(2) col(3) align("left") tooltip("Stylesheet") ]
+          ComboBox[ options(Var[ bind("sheet_log_opts") default("") ]) selected(Var[ bind("sh0_log_sel") default("0") ]) onchange("sh0_log") row(2) col(4) align("left") tooltip("Log level") ]
+
+          Label[ text(Var[ bind("sh1_name") default("—") ]) row(3) col(0) tooltip("App name") ]
+          ComboBox[ options(Var[ bind("sh1_bp_opts") default("") ]) selected(Var[ bind("sh1_bp_sel") default("0") ]) onchange("sh1_bp") row(3) col(1) align("left") tooltip("Blueprint") ]
+          ComboBox[ options(Var[ bind("sheet_fac_opts") default("—") ]) selected(Var[ bind("sh1_fac_sel") default("0") ]) onchange("sh1_fac") row(3) col(2) align("left") tooltip("Face") ]
+          ComboBox[ options(Var[ bind("sh1_style_opts") default("—") ]) selected(Var[ bind("sh1_style_sel") default("0") ]) onchange("sh1_style") row(3) col(3) align("left") tooltip("Stylesheet") ]
+          ComboBox[ options(Var[ bind("sheet_log_opts") default("") ]) selected(Var[ bind("sh1_log_sel") default("0") ]) onchange("sh1_log") row(3) col(4) align("left") tooltip("Log level") ]
+
+          Label[ text(Var[ bind("sh2_name") default("—") ]) row(4) col(0) tooltip("App name") ]
+          ComboBox[ options(Var[ bind("sh2_bp_opts") default("") ]) selected(Var[ bind("sh2_bp_sel") default("0") ]) onchange("sh2_bp") row(4) col(1) align("left") tooltip("Blueprint") ]
+          ComboBox[ options(Var[ bind("sheet_fac_opts") default("—") ]) selected(Var[ bind("sh2_fac_sel") default("0") ]) onchange("sh2_fac") row(4) col(2) align("left") tooltip("Face") ]
+          ComboBox[ options(Var[ bind("sh2_style_opts") default("—") ]) selected(Var[ bind("sh2_style_sel") default("0") ]) onchange("sh2_style") row(4) col(3) align("left") tooltip("Stylesheet") ]
+          ComboBox[ options(Var[ bind("sheet_log_opts") default("") ]) selected(Var[ bind("sh2_log_sel") default("0") ]) onchange("sh2_log") row(4) col(4) align("left") tooltip("Log level") ]
+
+          Label[ text(Var[ bind("sh3_name") default("—") ]) row(5) col(0) tooltip("App name") ]
+          ComboBox[ options(Var[ bind("sh3_bp_opts") default("") ]) selected(Var[ bind("sh3_bp_sel") default("0") ]) onchange("sh3_bp") row(5) col(1) align("left") tooltip("Blueprint") ]
+          ComboBox[ options(Var[ bind("sheet_fac_opts") default("—") ]) selected(Var[ bind("sh3_fac_sel") default("0") ]) onchange("sh3_fac") row(5) col(2) align("left") tooltip("Face") ]
+          ComboBox[ options(Var[ bind("sh3_style_opts") default("—") ]) selected(Var[ bind("sh3_style_sel") default("0") ]) onchange("sh3_style") row(5) col(3) align("left") tooltip("Stylesheet") ]
+          ComboBox[ options(Var[ bind("sheet_log_opts") default("") ]) selected(Var[ bind("sh3_log_sel") default("0") ]) onchange("sh3_log") row(5) col(4) align("left") tooltip("Log level") ]
+
+          Label[ text(Var[ bind("sh4_name") default("—") ]) row(6) col(0) tooltip("App name") ]
+          ComboBox[ options(Var[ bind("sh4_bp_opts") default("") ]) selected(Var[ bind("sh4_bp_sel") default("0") ]) onchange("sh4_bp") row(6) col(1) align("left") tooltip("Blueprint") ]
+          ComboBox[ options(Var[ bind("sheet_fac_opts") default("—") ]) selected(Var[ bind("sh4_fac_sel") default("0") ]) onchange("sh4_fac") row(6) col(2) align("left") tooltip("Face") ]
+          ComboBox[ options(Var[ bind("sh4_style_opts") default("—") ]) selected(Var[ bind("sh4_style_sel") default("0") ]) onchange("sh4_style") row(6) col(3) align("left") tooltip("Stylesheet") ]
+          ComboBox[ options(Var[ bind("sheet_log_opts") default("") ]) selected(Var[ bind("sh4_log_sel") default("0") ]) onchange("sh4_log") row(6) col(4) align("left") tooltip("Log level") ]
+
+          Label[ text(Var[ bind("sh5_name") default("—") ]) row(7) col(0) tooltip("App name") ]
+          ComboBox[ options(Var[ bind("sh5_bp_opts") default("") ]) selected(Var[ bind("sh5_bp_sel") default("0") ]) onchange("sh5_bp") row(7) col(1) align("left") tooltip("Blueprint") ]
+          ComboBox[ options(Var[ bind("sheet_fac_opts") default("—") ]) selected(Var[ bind("sh5_fac_sel") default("0") ]) onchange("sh5_fac") row(7) col(2) align("left") tooltip("Face") ]
+          ComboBox[ options(Var[ bind("sh5_style_opts") default("—") ]) selected(Var[ bind("sh5_style_sel") default("0") ]) onchange("sh5_style") row(7) col(3) align("left") tooltip("Stylesheet") ]
+          ComboBox[ options(Var[ bind("sheet_log_opts") default("") ]) selected(Var[ bind("sh5_log_sel") default("0") ]) onchange("sh5_log") row(7) col(4) align("left") tooltip("Log level") ]
+
+          Label[ text(Var[ bind("sh6_name") default("—") ]) row(8) col(0) tooltip("App name") ]
+          ComboBox[ options(Var[ bind("sh6_bp_opts") default("") ]) selected(Var[ bind("sh6_bp_sel") default("0") ]) onchange("sh6_bp") row(8) col(1) align("left") tooltip("Blueprint") ]
+          ComboBox[ options(Var[ bind("sheet_fac_opts") default("—") ]) selected(Var[ bind("sh6_fac_sel") default("0") ]) onchange("sh6_fac") row(8) col(2) align("left") tooltip("Face") ]
+          ComboBox[ options(Var[ bind("sh6_style_opts") default("—") ]) selected(Var[ bind("sh6_style_sel") default("0") ]) onchange("sh6_style") row(8) col(3) align("left") tooltip("Stylesheet") ]
+          ComboBox[ options(Var[ bind("sheet_log_opts") default("") ]) selected(Var[ bind("sh6_log_sel") default("0") ]) onchange("sh6_log") row(8) col(4) align("left") tooltip("Log level") ]
+
+          Label[ text(Var[ bind("sh7_name") default("—") ]) row(9) col(0) tooltip("App name") ]
+          ComboBox[ options(Var[ bind("sh7_bp_opts") default("") ]) selected(Var[ bind("sh7_bp_sel") default("0") ]) onchange("sh7_bp") row(9) col(1) align("left") tooltip("Blueprint") ]
+          ComboBox[ options(Var[ bind("sheet_fac_opts") default("—") ]) selected(Var[ bind("sh7_fac_sel") default("0") ]) onchange("sh7_fac") row(9) col(2) align("left") tooltip("Face") ]
+          ComboBox[ options(Var[ bind("sh7_style_opts") default("—") ]) selected(Var[ bind("sh7_style_sel") default("0") ]) onchange("sh7_style") row(9) col(3) align("left") tooltip("Stylesheet") ]
+          ComboBox[ options(Var[ bind("sheet_log_opts") default("") ]) selected(Var[ bind("sh7_log_sel") default("0") ]) onchange("sh7_log") row(9) col(4) align("left") tooltip("Log level") ]
+        ]
+      ]
+      Separator[]
+      Box[ orientation("horizontal") margin(4)
+        Button[ text("Refresh") onclick("sheet_refresh") tooltip("Reload registered apps into the sheet") ]
+        HSpacer[ width(20) expandable(true) ]
+      ]
+      Label[ text(Var[ bind("sheet_status") default("showing 0 apps") ]) wrap(true) tooltip("How many registered apps are shown") ]
+    ]
 
     Box[ title("Faces") orientation("vertical") margin(10)
       Label[ text("Discover and manage faces") bold(true) tooltip("Register faces, switch the active face, and hot-reload blueprints")]
@@ -16,6 +91,7 @@ App[ Window[ title("Groucho v0.3") width(780) height(680) Box[ orientation("vert
       Box[ orientation("horizontal") margin(4)
         HSpacer[ width(100) expandable(true) ]
         Button[ text("Scan") onclick("fac_scan") tooltip("Search ~/bin for veneer, flintlock, dandy, trinket, pewter") ]
+        Button[ text("Discover Styles") onclick("fac_styles") tooltip("Copy each face's skins into ~/.facade/styles/<FACE>/ and register them") ]
         Button[ text("Refresh") onclick("fac_refresh") tooltip("Reload face list") ]
         HSpacer[ width(100) expandable(true) ]
       ]
@@ -69,22 +145,14 @@ App[ Window[ title("Groucho v0.3") width(780) height(680) Box[ orientation("vert
       Separator[]
       Label[ text("Default font (global)") bold(true) tooltip("Global default font path/size — not per face or app")]
       Box[ orientation("horizontal") margin(4)
-        HSpacer[ width(100) expandable(true) ]
-        Label[ text("Font path") tooltip("Absolute path to a TTF/OTF used as the global default font")]
+        HSpacer[ width(20) expandable(true) ]
+        Label[ text("Path") tooltip("Absolute path to a TTF/OTF used as the global default font")]
         Entry[ text("") Var[ bind("pref_font") ] onchange("pref_font") placeholder("/usr/share/fonts/...") tooltip("Absolute path to a TTF or OTF font file") ]
-        HSpacer[ width(100) expandable(true) ]
-      ]
-      Box[ orientation("horizontal") margin(4)
-        HSpacer[ width(100) expandable(true) ]
-        Label[ text("Font size") tooltip("Point size for the global default font (config default is 14)")]
+        Label[ text("Size") tooltip("Point size for the global default font (config default is 14)")]
         Entry[ text("") Var[ bind("pref_font_size") ] onchange("pref_font_size") placeholder("14") tooltip("Font size in points (default: 14)") ]
-        HSpacer[ width(100) expandable(true) ]
-      ]
-      Box[ orientation("horizontal") margin(4)
-        HSpacer[ width(100) expandable(true) ]
         Button[ text("Apply Font") onclick("pref_apply_font") tooltip("Save global default font path/size") ]
         Button[ text("Fonzie") onclick("launch_fonzie") tooltip("Open Fonzie font manager") ]
-        HSpacer[ width(100) expandable(true) ]
+        HSpacer[ width(20) expandable(true) ]
       ]
       Separator[]
       Box[ orientation("vertical") margin(4)
@@ -160,7 +228,7 @@ App[ Window[ title("Groucho v0.3") width(780) height(680) Box[ orientation("vert
       Label[ text("Network policy (broker_config)") bold(true) tooltip("Peer listen, share, and PSK — some keys need a facaded restart")]
       Label[ text("Share is hot. Listen and peers need a facaded restart.") tooltip("share applies immediately; listen/peers apply on next facaded start")]
       Separator[]
-      Label[ text(Var[ bind("net_status") default("(loading…)") ]) tooltip("Effective values with hot/cold + source") ]
+      Label[ text(Var[ bind("net_status") default("(loading…)") ]) wrap(true) tooltip("Effective values with hot/cold + source") ]
       Separator[]
       Box[ orientation("horizontal") margin(4)
         HSpacer[ width(40) expandable(true) ]
@@ -197,32 +265,34 @@ App[ Window[ title("Groucho v0.3") width(780) height(680) Box[ orientation("vert
     ]
 
     Box[ title("Logs") orientation("vertical") margin(10)
-      Label[ text("Log policy (CMD_SET_LOG / STATE_LOG)") bold(true) tooltip("Global default log level; face and app rows override it") ]
-      Label[ text("Global is the default. Face/app rows override it. inherit = remove the override.") tooltip("inherit clears a face/app override so the global level applies again") ]
+      Label[ text("Log policy (CMD_SET_LOG / STATE_LOG)") bold(true) tooltip("Global default log level; face and app rows are exceptions") ]
+      Label[ text("Global default. Face/App rows are exceptions. default = clear the exception.") wrap(true) tooltip("Exceptions apply only to that face or app. default deletes the exception row so the global default applies again") ]
       Separator[]
       Box[ orientation("horizontal") margin(4)
-        Label[ text("Global") tooltip("Baseline log level for facaded and any app without an override")]
-        ComboBox[ options(Var[ bind("log_level_opts") default("") ]) onchange("log_global_pick") tooltip("Global log level for facaded and apps without an override") ]
-        Button[ text("Apply Global") onclick("log_global_apply") tooltip("CMD_SET_LOG target global") ]
+        Label[ text("Default") tooltip("Baseline log level for facaded and any app without an exception")]
+        ComboBox[ options(Var[ bind("log_level_opts") default("") ]) onchange("log_global_pick") tooltip("Global default log level") ]
+        Button[ text("Set Default") onclick("log_global_apply") tooltip("CMD_SET_LOG target global") ]
       ]
       Box[ orientation("horizontal") margin(4)
-        Label[ text("Face") tooltip("Face target for the log-level override below")]
-        Label[ text(Var[ bind("log_face_target") default("(select a face)") ]) tooltip("Face target for the selected face") ]
-        ComboBox[ options(Var[ bind("log_level_opts") default("") ]) onchange("log_face_pick") tooltip("Log level override for the selected face") ]
-        Button[ text("Apply Face") onclick("log_face_apply") tooltip("CMD_SET_LOG target face") ]
+        Label[ text("Face") tooltip("Face exception target")]
+        Label[ text(Var[ bind("log_face_target") default("(select a face)") ]) tooltip("Face target for the exception below") ]
+        ComboBox[ options(Var[ bind("log_level_exc_opts") default("") ]) onchange("log_face_pick") tooltip("Exception level for the selected face; default clears it") ]
+        Button[ text("Set Exception") onclick("log_face_apply") tooltip("CMD_SET_LOG target face") ]
+        Button[ text("Clear") onclick("log_face_clear") tooltip("Delete the face exception (default)") ]
       ]
       Box[ orientation("horizontal") margin(4)
-        Label[ text("App") tooltip("App target for the log-level override below")]
-        Label[ text(Var[ bind("log_app_target") default("(select an app)") ]) tooltip("App target for the selected app") ]
-        ComboBox[ options(Var[ bind("log_level_opts") default("") ]) onchange("log_app_pick") tooltip("Log level override for the selected app") ]
-        Button[ text("Apply App") onclick("log_app_apply") tooltip("CMD_SET_LOG target app") ]
+        Label[ text("App") tooltip("App exception target")]
+        Label[ text(Var[ bind("log_app_target") default("(select an app)") ]) tooltip("App target for the exception below") ]
+        ComboBox[ options(Var[ bind("log_level_exc_opts") default("") ]) onchange("log_app_pick") tooltip("Exception level for the selected app; default clears it") ]
+        Button[ text("Set Exception") onclick("log_app_apply") tooltip("CMD_SET_LOG target app") ]
+        Button[ text("Clear") onclick("log_app_clear") tooltip("Delete the app exception (default)") ]
       ]
       Box[ orientation("horizontal") margin(4)
         HSpacer[ width(100) expandable(true) ]
         Button[ text("Reload Log Policy") onclick("log_reload") tooltip("CMD_STATE_LOG re-read log_policy rows") ]
         HSpacer[ width(100) expandable(true) ]
       ]
-      Label[ text(Var[ bind("log_status") default("log policy: ready") ]) tooltip("Current log_policy rows") ]
+      Label[ text(Var[ bind("log_status") default("log policy: ready") ]) wrap(true) tooltip("Current log_policy rows; ! = exception") ]
     ]
 
     Box[ title("Apps") orientation("vertical") margin(10)
@@ -238,7 +308,7 @@ App[ Window[ title("Groucho v0.3") width(780) height(680) Box[ orientation("vert
       ]
       Separator[]
       Label[ text("Logic registrations") heft("large") tooltip("app → blueprint → face bindings known to facaded")]
-      ComboBox[ options(Var[ bind("logic_select") default("") ]) onchange("logic_pick") tooltip("Registered app → blueprint → face bindings") ]
+      ComboBox[ options(Var[ bind("logic_select") default("") ]) onchange("logic_pick") align("left") tooltip("Registered app → blueprint → face bindings") ]
       Box[ orientation("horizontal") margin(4)
         Button[ text("Refresh") onclick("logic_refresh") tooltip("Reload logic list") ]
         Button[ text("Remove") onclick("logic_remove") tooltip("Remove selected logic registration") ]
@@ -250,6 +320,8 @@ App[ Window[ title("Groucho v0.3") width(780) height(680) Box[ orientation("vert
         Entry[ onchange("logic_name") placeholder("app name") tooltip("Must match the app's HELLO name") ]
         Label[ text("Blueprint") tooltip("Blueprint id or path the app loads at startup")]
         Entry[ onchange("logic_bp") placeholder("blueprint name or path") tooltip("Blueprint identifier or file path") ]
+      ]
+      Box[ orientation("horizontal") margin(4)
         Label[ text("Face") tooltip("Face that owns the stylesheet binding")]
         Entry[ onchange("logic_fac") placeholder("veneer") tooltip("Face to render this app") ]
         Button[ text("Register") onclick("logic_register") tooltip("Bind app to blueprint and face") ]
@@ -257,7 +329,7 @@ App[ Window[ title("Groucho v0.3") width(780) height(680) Box[ orientation("vert
       Box[ orientation("vertical") margin(4)
         Separator[]
         Label[ text("Blueprints") heft("large") tooltip("Pinned blueprint name → file path mappings")]
-        ComboBox[ options(Var[ bind("bp_select") default("") ]) onchange("bp_pick") tooltip("Registered blueprints (app/name)") ]
+        ComboBox[ options(Var[ bind("bp_select") default("") ]) onchange("bp_pick") align("left") tooltip("Registered blueprints (app/name)") ]
         Box[ orientation("horizontal") margin(4)
           Button[ text("Refresh") onclick("bp_refresh") tooltip("Reload blueprint list") ]
           Button[ text("Remove") onclick("bp_remove") tooltip("Remove selected blueprint") ]
@@ -298,7 +370,7 @@ App[ Window[ title("Groucho v0.3") width(780) height(680) Box[ orientation("vert
         Button[ text("Apply CSS") onclick("app_apply_style") tooltip("Bind stylesheet to face + app; live surfaces hot-reload via CMD_CONFIG") ]
       ]
       Separator[]
-      Label[ text(Var[ bind("i18n_sources") default("i18n sources: select an app") ]) tooltip("Where translations are loaded from on reimport") ]
+      Label[ text(Var[ bind("i18n_sources") default("i18n sources: select an app") ]) wrap(true) tooltip("Where translations are loaded from on reimport") ]
       Label[ text(Var[ bind("bp_i18n_keys") default("keys: select a blueprint") ]) tooltip("Shows at-keys found in the selected blueprint Translate blocks") ]
       Box[ orientation("horizontal") margin(4)
         Button[ text("Reimport → DB") onclick("i18n_reimport") tooltip("Reimport i18n sources for the selected app into the database") ]

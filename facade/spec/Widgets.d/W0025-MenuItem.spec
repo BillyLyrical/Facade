@@ -1,7 +1,7 @@
 Widget(
 	id(25)
 	name(MenuItem)
-	properties(text signal icon checked bold italic strikethrough underline muted highlight heft hint alt_text)
+	properties(text signal icon checked bold italic strikethrough underline muted highlight heft hint alt_text row col rowspan colspan)
 )
 ------------------------------------------------------------------------
 

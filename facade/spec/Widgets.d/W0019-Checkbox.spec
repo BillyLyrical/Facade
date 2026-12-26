@@ -1,7 +1,7 @@
 Widget(
 	id(19)
 	name(Checkbox)
-	properties(text checked align onchange bold italic strikethrough underline muted highlight heft tooltip hint alt_text)
+	properties(text checked align onchange bold italic strikethrough underline muted highlight heft tooltip hint alt_text row col rowspan colspan)
 )
 ------------------------------------------------------------------------
 

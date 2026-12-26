@@ -1,7 +1,7 @@
 Widget(
 	id(21)
 	name(ComboBox)
-	properties(options selected align onchange muted highlight tooltip hint alt_text rows editable placeholder)
+	properties(options selected align onchange muted highlight tooltip hint alt_text rows editable placeholder row col rowspan colspan)
 )
 ------------------------------------------------------------------------
 

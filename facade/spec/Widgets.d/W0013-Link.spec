@@ -1,7 +1,7 @@
 Widget(
 	id(13)
 	name(Link)
-	properties(text target_url)
+	properties(text target_url row col rowspan colspan)
 )
 ------------------------------------------------------------------------
 

@@ -1,7 +1,7 @@
 Widget(
 	id(7)
 	name(ScrolledViewport)
-	properties(h_scroll v_scroll hint alt_text)
+	properties(h_scroll v_scroll hint alt_text row col rowspan colspan)
 )
 ------------------------------------------------------------------------
 

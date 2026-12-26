@@ -55,14 +55,15 @@ parallel array built when STATE_* pushes options (see
 
 | Tab | Purpose |
 |-----|---------|
-| Faces | List/add/remove faces (id + display name + path), set default, hot-reload |
+| Faces | List/add/remove faces (id + display name + path), set default, hot-reload, **Discover Styles** |
 | Language | **Per-user** pack chain (≤6, comma Entry); Apply → `CMD_SET_LANGUAGE` writes `*` |
 | Fonts | Global `font_types` assign + default path/size (`*` via `CMD_SET_PREF`); Fonzie browse |
 | Network | Policy admin (`STATE_NETWORK` / `CMD_SET_NETWORK`): listen, peers, share + PSK hint; share hot, listen/peers restart |
-| Logs | Log policy (`STATE_LOG` / `CMD_SET_LOG`): global, face, app levels + reload |
+| Logs | Log policy (`STATE_LOG` / `CMD_SET_LOG`): global, face, app levels + reload; label "default" clears exception |
 | Apps | Live **sessions** (STATE_SESSIONS) + logic registrations + blueprints |
 | App Config | Per-app identity: font, stylesheet, i18n sources, reimport (**no language**) |
 | Translations | View/add translation entries |
+| **Control** | Per-app Grid: Name / Blueprint / Face / Style / Log — combos apply immediately |
 
 Plus: status StatusBar (feedback).
 
@@ -145,12 +146,22 @@ facaded only allows admin commands from apps listed here.
 - ✅ Layer 4: per-app/global i18n overrides via CMD_SET_I18N (Translations tab Set/Clear)
 - Label widget has no `name` property — description area uses StatusBar
 - No `onhover` property — description bar not hover-wired yet
-- No STATE for style_prefs — stylesheet path not loaded back into UI
+- ~~No STATE for style_prefs~~ — style combo reads `styles` DB table (T7)
 - No STATE for listing i18n source files — paths shown as static labels
 
 ## Status
 
-v0.3 hygiene + layout (current):
+T6–T8 Control sheet (current):
+- ✅ Control tab Grid layout: aligned columns (Name / Blueprint / Face / Style / Log)
+- ✅ Per-app blueprint combo: `sh%d_bp_opts` filtered by `app_identity`, deduped
+- ✅ Per-face style combo: `sh%d_style_opts` from `styles` DB table (`$FACADE_HOME/styles/<face>/`)
+- ✅ `—` placeholder guard in `sheet_apply` (no longer writes `—` to logic_registrations)
+- ✅ `sheet_refresh` auto-fills `—` bp slots from identity match
+- ✅ Log label "default" in all panes (Control + Logs); legacy "follow global" accepted in `log_apply`
+- ✅ T7: `styles(face_id,name,path)` table + Faces pane Discover Styles (15 skins cataloged)
+- ✅ T7: `update.sh` installs `faces/*/styles/` → `$FACADE_HOME/lib/<face>/styles/` for every face
+
+v0.3 hygiene + layout:
 - ✅ Title/main version unified to **v0.3** (filename stays `groucho-0.2.4.face` for pins)
 - ✅ Language tab own face scope: `pref_fac_list` / `pref_fac_pick` (no cross-tab leak)
 - ✅ Apps tab live sessions via `CMD_STATE_SESSIONS` (0x6A) + `sess_info` label
@@ -192,3 +203,47 @@ v0.4 (planned):
 Hot reload (done):
 - [x] Switch Face button on Faces tab — sends CMD_SWITCH_FACE to facaded
 - [x] Uses `fac_list` ComboBox selection as target face
+
+## App Control sheet
+
+One-stop **Control** notebook tab: one row per registered app
+(STATE_LOGICS), **Grid layout** with aligned columns.
+
+| Column | Widget | Options source |
+|--------|--------|---------------|
+| Name | Label | — (logic name) |
+| Blueprint | ComboBox | `sh%d_bp_opts` — blueprints matching that row's `app_identity` |
+| Face | ComboBox | `sh%d_fac_opts` — registered faces |
+| Style | ComboBox | `sh%d_style_opts` — `styles` table rows for that row's face (`$FACADE_HOME/styles/<face>/`) |
+| Log | ComboBox | `sheet_log_opts` = `"default,0,1,2,3,4,5"` |
+
+Header row 0, Default row 1 (global face/style/log), app rows 2–9
+(`SHEET_ROWS` 8). Every cell has `row(N) col(M)`. Grid child props
+(row/col/rowspan/colspan) are in the spec — validated by `allowed_props.h`.
+
+Per-app bp list: `sheet_build_bp_opts(ident)` filters `g_bp_names`/`g_bp_ids`
+by `app_identity` match, deduped. Placeholder `—` is rejected in `sheet_apply`
+(prevents writing `—` to `logic_registrations`). `sheet_refresh` auto-fills
+`—` bp slots from the identity match.
+
+Per-face style list: `sheet_build_style_opts(face_id)` queries the `styles`
+table (sqlite3 CLI). Options: `—` + names + `Custom…`. Sourced from
+`$FACADE_HOME/styles/<face>/` (the user library), **not**
+`$FACADE_HOME/lib/<face>/styles/` (the shipped library).
+
+Log column label: `"default"` (clears the exception row). Logs pane also
+uses `"default"` — legacy `"follow global"` accepted in `log_apply` for
+backward compat.
+
+Apply dispatches immediately on combo change:
+
+| field | command |
+|-------|---------|
+| bp | register_logic (same name/face) |
+| fac | register_logic (same name/bp) |
+| style | CMD_SET_STYLE (face + identity + path) |
+| log | CMD_SET_LOG `app:<identity>` |
+
+Identity resolves `name=hash` from STATE_BLUEPRINTS app list; fallback is
+the bare logic name. Style combo is populated from the `styles` DB table
+(T7 Discover Styles registers skins there); `—` = no style override.

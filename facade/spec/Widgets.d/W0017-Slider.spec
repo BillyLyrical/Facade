@@ -1,7 +1,7 @@
 Widget(
 	id(17)
 	name(Slider)
-	properties(value min max orientation tooltip hint alt_text)
+	properties(value min max orientation tooltip hint alt_text row col rowspan colspan)
 )
 ------------------------------------------------------------------------
 

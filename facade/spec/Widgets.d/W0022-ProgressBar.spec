@@ -1,7 +1,7 @@
 Widget(
 	id(22)
 	name(ProgressBar)
-	properties(value orientation text tooltip hint alt_text)
+	properties(value orientation text tooltip hint alt_text row col rowspan colspan)
 )
 ------------------------------------------------------------------------
 

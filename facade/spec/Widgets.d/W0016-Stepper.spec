@@ -1,7 +1,7 @@
 Widget(
 	id(16)
 	name(Stepper)
-	properties(value min max step numeric tooltip hint alt_text)
+	properties(value min max step numeric tooltip hint alt_text row col rowspan colspan)
 )
 ------------------------------------------------------------------------
 

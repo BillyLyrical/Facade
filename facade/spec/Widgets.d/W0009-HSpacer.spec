@@ -1,7 +1,7 @@
 Widget(
 	id(9)
 	name(HSpacer)
-	properties(width expandable hint)
+	properties(width expandable hint row col rowspan colspan)
 )
 ------------------------------------------------------------------------
 

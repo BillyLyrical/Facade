@@ -1,7 +1,7 @@
 Widget(
 	id(33)
 	name(Title)
-	properties(text font style size colour bg_colour align effect speed)
+	properties(text font style size colour bg_colour align effect speed row col rowspan colspan)
 )
 ------------------------------------------------------------------------
 

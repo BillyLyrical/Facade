@@ -1,7 +1,7 @@
 Widget(
 	id(32)
 	name(Emoji)
-	properties(char size colour onclick tooltip alt_text)
+	properties(char size colour onclick tooltip alt_text row col rowspan colspan)
 )
 ------------------------------------------------------------------------
 
