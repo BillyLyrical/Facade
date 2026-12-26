@@ -34,6 +34,14 @@ window, .background {
         linear-gradient(to bottom, @foam 0%, @mist 55%, #b7dde6 100%);
 }
 
+/* Page content: GTK paints notebook > stack opaque (Adwaita: white).
+   Skins set window colors; without this, dark skins show light text on white. */
+notebook > stack {
+    background-color: transparent;
+    background-image: none;
+}
+
+
 /* ── titlebar: waterline ── */
 headerbar, .titlebar {
     color: @pearl;

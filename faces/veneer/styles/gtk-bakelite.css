@@ -38,6 +38,14 @@ window, .background {
         radial-gradient(ellipse at top, #362218 0%, #1c120d 75%);
 }
 
+/* Page content: GTK paints notebook > stack opaque (Adwaita: white).
+   Skins set window colors; without this, dark skins show light text on white. */
+notebook > stack {
+    background-color: transparent;
+    background-image: none;
+}
+
+
 headerbar, .titlebar {
     color: @brass_hi;
     background-image: linear-gradient(

@@ -149,6 +149,14 @@ gtk_style_context_add_provider(
 ```
 Direct pass-through. GTK has full CSS support.
 
+**Skin rule: `notebook > stack`.** GTK's Adwaita paints the notebook page
+opaque white and `background-color` does not inherit. A skin that only sets
+`window, .background { color: … }` therefore draws light text on a white
+page (bakelite/blacklight/neuromance were unreadable). Every shipped skin
+sets `notebook > stack { background-color: transparent; background-image:
+none; }` so the window background shows through. Keep skins small — NEW_SURFACE
+bundles style + tree and `face_msg.payload_len` is `uint16_t` (64K).
+
 **`STYLE_DIALECT_FACADE_KV` (1)** — Font fallback:
 Parse with `facade_parse_stylesheet()`, apply font via PangoFontDescription:
 ```c
