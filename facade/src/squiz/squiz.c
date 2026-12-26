@@ -827,7 +827,9 @@ int main(int argc, char **argv) {
 	if (!logic_path && preview_ms > 0)
 		deadline_ms = preview_ms;
 
-	int logic_gone = (logic_pid <= 0);
+	/* Preview has no logic child (logic_pid stays -1). Only a real logic
+	 * exit ends the session early; preview relies on deadline_ms. */
+	int logic_gone = 0;
 
 	while (g_running) {
 		facade_broker_poll(broker, 50);
