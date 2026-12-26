@@ -208,7 +208,9 @@ for each file is derived from its filename (`fr.i18n` → language `fr`).
 
 You don't need to translate everything. Facade has a **fallback chain** — if
 your file doesn't have a translation for a key, it tries the next language
-down the chain.
+down the chain. That chain is your **user language pack list** (Groucho →
+Language, max 6 packs, e.g. `en-GB, en, fr`), then implicit `en`, then the
+source string.
 
 For example, if you speak New Zealand English with a few Māori words mixed in:
 

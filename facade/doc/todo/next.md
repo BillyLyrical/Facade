@@ -88,6 +88,47 @@ or occasional edits? That decides whether the LSP is worth building at all.
 - LSP only after a named consumer; reuse the existing parse/validate/lint
   entry points — no second grammar.
 
+## Open question — signal handler table (BIND_MAX_SIGNALS)
+
+*Captured 2026-12-27. Not decided; cap raised 64→512 as a stopgap.*
+
+**Question.** What is the long-term design for named signal handlers in
+`facade_bind` — keep a fixed array, or replace it with something that
+cannot silently drop registrations?
+
+**Current state.** `bind_internal.h` has `signals[BIND_MAX_SIGNALS]`
+(was 64, now 512). Registration past the cap returns `FACADE_BIND_ERR_NOMEM`
+and now `log_warn`s; before that it failed silently. Lookup is a linear
+`strcmp` over the table. groucho registers ~86 names, facade-acme ~80 —
+both overflowed 64 and lost whole UI sections (Network/Log tabs, i18n
+buttons) with no error at the call site (return values are ignored).
+
+**Stopgap (shipped).** Cap → 512 + `log_warn` on overflow. Enough for
+every app in-tree today; does not fix the class of bug.
+
+**Candidates for the real fix.**
+1. **Catch-all** — `facade_bind_on_signal_all(fn)` mirroring `on_var_all`.
+   One handler for the common case; named entries only where an app wants
+   a different callback. Removes the capacity cliff for apps like groucho
+   that funnel everything through one `on_signal`.
+2. **Dynamic list** — heap-grown `signals[]`. No artificial cap; loses the
+   static-size simplicity of `facade_bind`.
+3. **Keep fixed array, raise + check returns** — cheapest; still a cliff,
+   still requires every call site to care about `NOMEM`.
+
+**Recommendation.** (1) catch-all first — matches how every large app
+already writes one `on_signal` switch. Keep named slots for the rare
+multi-callback case. Cap can then drop back to something small.
+
+**Tradeoff.** Catch-all means unknown/typo'd signal names are handled
+(or ignored) instead of `log_warn`'d as unregistered — slightly less
+lint-like. Named-only tables make every blueprint signal explicit but
+scale poorly past ~64 buttons.
+
+**If we pick this up:** design in `facade/src/bind/plan.md`, implement
+`facade_bind_on_signal_all`, migrate groucho/acme as the reference apps,
+then decide whether the fixed named table stays or goes.
+
 ## Shipped (do not re-plan)
 
 - Session/surface data model split (`facade_surface_t`, `surfaces[]`, `surface_find`)
@@ -143,7 +184,7 @@ Fonzie's 128/type cap is the first instance of this pattern.
 
 ### Groucho / admin gaps
 
-- [ ] Groucho App Config tab: per-app font/language/fallback face
+- [x] Groucho App Config tab: per-app font — language/fallback **rejected** (language is per-user pack chain; see `lang_plan.md`)
 - [ ] Groucho cleanup: uninstall button, orphan detection
 - [ ] Multi-client test (two apps sharing one FACE)
 - [ ] Disconnect/cleanup tests

@@ -9,6 +9,10 @@
 #include <string.h>
 #include <sqlite3.h>
 
+/* Pure helper defined below; used by the one-shot language-chain migrate. */
+int store_lang_chain_normalize(const char *in, char *out, size_t out_cap,
+                               int max_tokens);
+
 /* --- Schema --- */
 
 void schema_faces(sqlite3 *db) {
@@ -94,6 +98,88 @@ void schema_faces(sqlite3 *db) {
 		} else {
 			store_exec(db, "ALTER TABLE _prefs_new RENAME TO user_prefs");
 		}
+	}
+
+	/* One-shot: seed user-scope language chain from old face/app rows.
+	 * Language is per-user (face_id='*'); never per face/app. Idempotent:
+	 * only seeds when ('*','language') is absent, then always drops
+	 * non-user language/fallback rows so old scopes cannot resurrect. */
+	{
+		sqlite3_stmt *has_user;
+		int user_lang = 0;
+		if (sqlite3_prepare_v2(db,
+			"SELECT 1 FROM user_prefs WHERE face_id = '*' AND key = 'language'",
+			-1, &has_user, NULL) == SQLITE_OK) {
+			if (sqlite3_step(has_user) == SQLITE_ROW) user_lang = 1;
+			sqlite3_finalize(has_user);
+		}
+		if (!user_lang) {
+			/* Prefer groucho's language+fallback; else first known face. */
+			char lang[128] = {0}, fb[512] = {0};
+			sqlite3_stmt *q;
+			if (sqlite3_prepare_v2(db,
+				"SELECT value FROM user_prefs WHERE key = 'language' "
+				"AND face_id LIKE 'groucho%' LIMIT 1",
+				-1, &q, NULL) == SQLITE_OK) {
+				if (sqlite3_step(q) == SQLITE_ROW) {
+					const char *v = (const char *)sqlite3_column_text(q, 0);
+					if (v) snprintf(lang, sizeof(lang), "%s", v);
+				}
+				sqlite3_finalize(q);
+			}
+			if (lang[0]) {
+				if (sqlite3_prepare_v2(db,
+					"SELECT value FROM user_prefs WHERE key = 'fallback' "
+					"AND face_id LIKE 'groucho%' LIMIT 1",
+					-1, &q, NULL) == SQLITE_OK) {
+					if (sqlite3_step(q) == SQLITE_ROW) {
+						const char *v = (const char *)sqlite3_column_text(q, 0);
+						if (v) snprintf(fb, sizeof(fb), "%s", v);
+					}
+					sqlite3_finalize(q);
+				}
+			}
+			if (!lang[0]) {
+				static const char *seed[] = {
+					"veneer", "countdown", "hello", NULL
+				};
+				for (int i = 0; seed[i] && !lang[0]; i++) {
+					if (sqlite3_prepare_v2(db,
+						"SELECT value FROM user_prefs WHERE face_id = ? "
+						"AND key = 'language' LIMIT 1",
+						-1, &q, NULL) == SQLITE_OK) {
+						sqlite3_bind_text(q, 1, seed[i], -1, SQLITE_STATIC);
+						if (sqlite3_step(q) == SQLITE_ROW) {
+							const char *v = (const char *)sqlite3_column_text(q, 0);
+							if (v && v[0]) snprintf(lang, sizeof(lang), "%s", v);
+						}
+						sqlite3_finalize(q);
+					}
+				}
+			}
+			if (!lang[0]) snprintf(lang, sizeof(lang), "en");
+
+			char raw[640];
+			if (fb[0]) snprintf(raw, sizeof(raw), "%s, %s", lang, fb);
+			else       snprintf(raw, sizeof(raw), "%s", lang);
+
+			char chain[256];
+			if (store_lang_chain_normalize(raw, chain, sizeof(chain), 6) < 0)
+				snprintf(chain, sizeof(chain), "en");
+
+			sqlite3_stmt *ins;
+			if (sqlite3_prepare_v2(db,
+				"INSERT OR REPLACE INTO user_prefs (face_id, key, value) "
+				"VALUES ('*', 'language', ?)",
+				-1, &ins, NULL) == SQLITE_OK) {
+				sqlite3_bind_text(ins, 1, chain, -1, SQLITE_STATIC);
+				sqlite3_step(ins);
+				sqlite3_finalize(ins);
+			}
+		}
+		store_exec(db,
+			"DELETE FROM user_prefs WHERE key IN ('language','fallback') "
+			"AND face_id != '*'");
 	}
 
 	store_exec(db,
@@ -306,6 +392,75 @@ int store_pref_set(facade_store_t *s, const char *face_id,
 	rc = sqlite3_step(stmt);
 	sqlite3_finalize(stmt);
 	return rc == SQLITE_DONE ? 0 : -1;
+}
+
+/* --- Language chain (user scope) --- */
+
+int store_language_chain(facade_store_t *s, char *out, size_t cap) {
+	if (!s || !out || cap == 0) return 0;
+	out[0] = '\0';
+	/* store_pref_get wants int cap; chain rows are short. */
+	char buf[512];
+	int found = store_pref_get(s, STORE_USER_SCOPE, "language",
+	                          buf, sizeof(buf));
+	if (found != 1 || !buf[0]) return 0;
+	strncpy(out, buf, cap - 1);
+	out[cap - 1] = '\0';
+	return (int)strlen(out);
+}
+
+/* Pure: split on ',', trim, drop empties, dedupe (first wins).
+ * Tokens are pack codes like "en-GB" / "fr". */
+int store_lang_chain_normalize(const char *in, char *out, size_t out_cap,
+                               int max_tokens) {
+	if (!out || out_cap == 0) return -1;
+	out[0] = '\0';
+	if (!in || !in[0]) return 0;
+
+	enum { MAX_TOK = 32, TOK_LEN = 64 };
+	char toks[MAX_TOK][TOK_LEN];
+	int ntok = 0;
+
+	const char *p = in;
+	while (*p) {
+		const char *start = p;
+		while (*p && *p != ',') p++;
+		/* trim [start, p) */
+		while (start < p && (*start == ' ' || *start == '\t')) start++;
+		const char *end = p;
+		while (end > start && (end[-1] == ' ' || end[-1] == '\t')) end--;
+		size_t len = (size_t)(end - start);
+		if (len > 0 && len < TOK_LEN && ntok < MAX_TOK) {
+			char tok[TOK_LEN];
+			memcpy(tok, start, len);
+			tok[len] = '\0';
+			int dup = 0;
+			for (int i = 0; i < ntok; i++) {
+				if (strcmp(toks[i], tok) == 0) { dup = 1; break; }
+			}
+			if (!dup) {
+				memcpy(toks[ntok], tok, len + 1);
+				ntok++;
+			}
+		} else if (len > 0 && ntok >= MAX_TOK) {
+			return -1;
+		}
+		if (*p == ',') p++;
+	}
+
+	if (max_tokens > 0 && ntok > max_tokens) return -1;
+
+	size_t off = 0;
+	for (int i = 0; i < ntok; i++) {
+		size_t tl = strlen(toks[i]);
+		size_t need = tl + (i ? 2 : 0); /* ", " between */
+		if (off + need + 1 > out_cap) return -1;
+		if (i) { out[off++] = ','; out[off++] = ' '; }
+		memcpy(out + off, toks[i], tl);
+		off += tl;
+	}
+	out[off] = '\0';
+	return ntok;
 }
 
 /* --- Style preferences --- */

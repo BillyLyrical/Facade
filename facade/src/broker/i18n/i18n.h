@@ -10,11 +10,16 @@ typedef struct facade_i18n facade_i18n_t;
 facade_i18n_t *i18n_create(facade_store_t *store);
 void           i18n_free(facade_i18n_t *i18n);
 
-/* Set source/target language */
+/* Set source/target language. target_lang is the first pack (my_very_own key). */
 void i18n_set_source_lang(facade_i18n_t *i18n, const char *lang);
 void i18n_set_target_lang(facade_i18n_t *i18n, const char *lang);
 const char *i18n_source_lang(const facade_i18n_t *i18n);
 const char *i18n_target_lang(const facade_i18n_t *i18n);
+
+/* Ordered language pack chain (user scope), e.g. "en-GB, en, fr".
+ * Lookup walks each pack (xx-YY also tries base xx), then implicit "en",
+ * then the source string. target_lang becomes the first pack. */
+void i18n_set_lang_chain(facade_i18n_t *i18n, const char *chain);
 
 /* Scope for lookups: app_name (HELLO) first, then hashed app_identity.
  * Apps write prefs/packs under the name they send at admin commands. */

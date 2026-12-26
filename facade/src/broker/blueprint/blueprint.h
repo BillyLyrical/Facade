@@ -51,7 +51,8 @@ const char *bp_app_config_get(const bp_app_config_t *cfg, const char *key);
  * blueprint_dir is the base dir (e.g. ~/.facade/apps).
  * app_identity is "name=hash[0:8]".
  * face_id is the face to check in DB prefs (fallback after identity).
- * key is the preference key (e.g. "font", "language").
+ * key is the preference key (e.g. "font"). NOT "language" — language is
+ * per-user (store_language_chain / face_id="*"), never app/face.
  * Returns value string (do not free) or NULL. */
 /* Resolve a per-app pref. Tries (in order): per-app config + user_prefs
  * under app_name (HELLO), then under hashed app_identity, then face_id.

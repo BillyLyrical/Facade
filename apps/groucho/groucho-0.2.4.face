@@ -1,22 +1,22 @@
 App[ Window[ title("Groucho v0.3") width(780) height(680) Box[ orientation("vertical")
 
-  Notebook[ tooltip("Switch between Faces, Language, Fonts, Network, Apps, App Config, Translations")
+  Notebook[ tooltip("Switch between Faces, Language, Fonts, Network, Logs, Apps, App Config, Translations")
 
     Box[ title("Faces") orientation("vertical") margin(10)
       Label[ text("Discover and manage faces") bold(true) tooltip("Register faces, switch the active face, and hot-reload blueprints")]
       Separator[]
       Box[ orientation("horizontal") margin(4)
-        HSpacer[ width(100) expandable(true) ]
+        HSpacer[ width(60) expandable(true) ]
         Label[ text("Installed faces") tooltip("Choose a registered face for set-default / remove / stylesheet bind")]
         ComboBox[ options(Var[ bind("fac_list") default("") ]) onchange("fac_pick") tooltip("Select a registered face") ]
-        HSpacer[ width(100) expandable(true) ]
+        Button[ text("Set Default") onclick("fac_default") tooltip("Make selected face the system default") ]
+        Button[ text("Remove") onclick("fac_remove") tooltip("Remove selected face") ]
+        HSpacer[ width(60) expandable(true) ]
       ]
       Box[ orientation("horizontal") margin(4)
         HSpacer[ width(100) expandable(true) ]
         Button[ text("Scan") onclick("fac_scan") tooltip("Search ~/bin for veneer, flintlock, dandy, trinket, pewter") ]
         Button[ text("Refresh") onclick("fac_refresh") tooltip("Reload face list") ]
-        Button[ text("Set Default") onclick("fac_default") tooltip("Make selected face the system default") ]
-        Button[ text("Remove") onclick("fac_remove") tooltip("Remove selected face") ]
         HSpacer[ width(100) expandable(true) ]
       ]
       Separator[]
@@ -37,74 +37,27 @@ App[ Window[ title("Groucho v0.3") width(780) height(680) Box[ orientation("vert
         Button[ text("Reload Blueprint") onclick("bp_reload") tooltip("Re-send current tree to all faces") ]
         HSpacer[ width(100) expandable(true) ]
       ]
-      Box[ orientation("vertical") margin(4)
-        Separator[]
-        Label[ text("Logging") bold(true) tooltip("Global default log level; face and app rows override it")]
-        Label[ text("Global is the default. Face/app rows override it. inherit = remove the override.") tooltip("inherit clears a face/app override so the global level applies again")]
-        Box[ orientation("horizontal") margin(4)
-          Label[ text("Global") tooltip("Baseline log level for facaded and any app without an override")]
-          ComboBox[ options(Var[ bind("log_level_opts") default("") ]) onchange("log_global_pick") tooltip("Global log level for facaded and apps without an override") ]
-          Button[ text("Apply Global") onclick("log_global_apply") tooltip("CMD_SET_LOG target global") ]
-        ]
-        Box[ orientation("horizontal") margin(4)
-          Label[ text("Face") tooltip("Face target for the log-level override below")]
-          Label[ text(Var[ bind("log_face_target") default("(select a face)") ]) tooltip("Face target for the selected face") ]
-          ComboBox[ options(Var[ bind("log_level_opts") default("") ]) onchange("log_face_pick") tooltip("Log level override for the selected face") ]
-          Button[ text("Apply Face") onclick("log_face_apply") tooltip("CMD_SET_LOG target face") ]
-        ]
-        Box[ orientation("horizontal") margin(4)
-          Button[ text("Reload Log Policy") onclick("log_reload") tooltip("CMD_STATE_LOG re-read log_policy rows") ]
-        ]
-        Label[ text(Var[ bind("log_status") default("log policy: ready") ]) tooltip("Current log_policy rows") ]
-      ]
     ]
 
     Box[ title("Language") orientation("vertical") margin(10)
-      Label[ text("Language and font settings (scoped to selected face)") bold(true) tooltip("These prefs apply only to the face selected above")]
+      Label[ text("Language pack chain (per user)") bold(true) tooltip("Ordered language packs for this user — not per face or app")]
+      Label[ text("Missing keys fall back en, then source. Max 6 packs.") wrap(true) tooltip("Lookup walks the chain, then implicit en, then the blueprint source text")]
       Separator[]
       Box[ orientation("horizontal") margin(4)
         HSpacer[ width(60) expandable(true) ]
-        Label[ text("Face") tooltip("Face that owns these language and font prefs")]
-        ComboBox[ options(Var[ bind("pref_fac_list") default("") ]) onchange("pref_fac_pick") tooltip("Face that owns these language/font prefs") ]
         Label[ text("Languages") tooltip("Language packs known to the database")]
-        ComboBox[ options(Var[ bind("i18n_lang_select") default("") ]) onchange("lang_pick") tooltip("Known languages") ]
+        ComboBox[ options(Var[ bind("i18n_lang_select") default("") ]) onchange("lang_pick") tooltip("Click a pack to append it to the chain") ]
         HSpacer[ width(60) expandable(true) ]
       ]
       Box[ orientation("horizontal") margin(4)
         HSpacer[ width(100) expandable(true) ]
-        Label[ text("Set your Language") tooltip("Primary display language code for the selected face")]
-        Entry[ text("") Var[ bind("i18n_lang") ] onchange("i18n_lang") placeholder("en-GB") tooltip("Primary display language (e.g. en-GB, fr, de)") ]
+        Label[ text("Language chain") tooltip("Comma-separated language packs, tried in order")]
+        Entry[ text("") Var[ bind("pref_language") ] onchange("pref_language") placeholder("en-GB, en, fr") tooltip("Ordered language pack chain (max 6)") ]
         HSpacer[ width(100) expandable(true) ]
       ]
       Box[ orientation("horizontal") margin(4)
         HSpacer[ width(100) expandable(true) ]
-        Label[ text("Set your Fallbacks") tooltip("Tried in order when a key is missing from the primary language")]
-        Entry[ text("") Var[ bind("pref_fallback") ] onchange("pref_fallback") placeholder("en-GB, en, en-US") tooltip("Comma-separated fallback chain") ]
-        HSpacer[ width(100) expandable(true) ]
-      ]
-      Box[ orientation("horizontal") margin(4)
-        HSpacer[ width(100) expandable(true) ]
-        Button[ text("Apply Language") onclick("pref_apply_lang") tooltip("Save language and fallback for the selected face") ]
-        HSpacer[ width(100) expandable(true) ]
-      ]
-      Separator[]
-      Label[ text("Font") tooltip("Per-app font path override")]
-      Box[ orientation("horizontal") margin(4)
-        HSpacer[ width(100) expandable(true) ]
-        Label[ text("Font path") tooltip("Absolute path to a TTF/OTF used as the face's default font")]
-        Entry[ text("") Var[ bind("pref_font") ] onchange("pref_font") placeholder("/usr/share/fonts/...") tooltip("Absolute path to a TTF or OTF font file") ]
-        HSpacer[ width(100) expandable(true) ]
-      ]
-      Box[ orientation("horizontal") margin(4)
-        HSpacer[ width(100) expandable(true) ]
-        Label[ text("Font size") tooltip("Point size for the face font (config default is 14)")]
-        Entry[ text("") Var[ bind("pref_font_size") ] onchange("pref_font_size") placeholder("14") tooltip("Font size in points (default: 14)") ]
-        HSpacer[ width(100) expandable(true) ]
-      ]
-      Box[ orientation("horizontal") margin(4)
-        HSpacer[ width(100) expandable(true) ]
-        Button[ text("Apply Font") onclick("pref_apply_font") tooltip("Save font path/size for the selected face") ]
-        Button[ text("Fonzie") onclick("launch_fonzie") tooltip("Open Fonzie font manager") ]
+        Button[ text("Apply Language") onclick("pref_apply_lang") tooltip("Save the language pack chain for this user") ]
         HSpacer[ width(100) expandable(true) ]
       ]
     ]
@@ -113,6 +66,26 @@ App[ Window[ title("Groucho v0.3") width(780) height(680) Box[ orientation("vert
       Label[ text("Global Font Types") bold(true) tooltip("Nine portable font types written to the font_types table")]
       Label[ text("Assignments from font_types; Select opens the picker.") wrap(true) tooltip("Hover a font name for its file path; Select opens the second-surface picker")]
       Label[ text("User font dirs: ~/.config/fonzie/font_dirs (shared with fonzie).") wrap(true) tooltip("Extra directories scanned for .ttf/.otf beyond fontconfig")]
+      Separator[]
+      Label[ text("Default font (global)") bold(true) tooltip("Global default font path/size — not per face or app")]
+      Box[ orientation("horizontal") margin(4)
+        HSpacer[ width(100) expandable(true) ]
+        Label[ text("Font path") tooltip("Absolute path to a TTF/OTF used as the global default font")]
+        Entry[ text("") Var[ bind("pref_font") ] onchange("pref_font") placeholder("/usr/share/fonts/...") tooltip("Absolute path to a TTF or OTF font file") ]
+        HSpacer[ width(100) expandable(true) ]
+      ]
+      Box[ orientation("horizontal") margin(4)
+        HSpacer[ width(100) expandable(true) ]
+        Label[ text("Font size") tooltip("Point size for the global default font (config default is 14)")]
+        Entry[ text("") Var[ bind("pref_font_size") ] onchange("pref_font_size") placeholder("14") tooltip("Font size in points (default: 14)") ]
+        HSpacer[ width(100) expandable(true) ]
+      ]
+      Box[ orientation("horizontal") margin(4)
+        HSpacer[ width(100) expandable(true) ]
+        Button[ text("Apply Font") onclick("pref_apply_font") tooltip("Save global default font path/size") ]
+        Button[ text("Fonzie") onclick("launch_fonzie") tooltip("Open Fonzie font manager") ]
+        HSpacer[ width(100) expandable(true) ]
+      ]
       Separator[]
       Box[ orientation("vertical") margin(4)
         Box[ orientation("horizontal") margin(2)
@@ -223,6 +196,35 @@ App[ Window[ title("Groucho v0.3") width(780) height(680) Box[ orientation("vert
       Label[ text(Var[ bind("net_hint") default("Empty entry clears that key (falls back to config file)") ]) tooltip("Restart hint for cold keys") ]
     ]
 
+    Box[ title("Logs") orientation("vertical") margin(10)
+      Label[ text("Log policy (CMD_SET_LOG / STATE_LOG)") bold(true) tooltip("Global default log level; face and app rows override it") ]
+      Label[ text("Global is the default. Face/app rows override it. inherit = remove the override.") tooltip("inherit clears a face/app override so the global level applies again") ]
+      Separator[]
+      Box[ orientation("horizontal") margin(4)
+        Label[ text("Global") tooltip("Baseline log level for facaded and any app without an override")]
+        ComboBox[ options(Var[ bind("log_level_opts") default("") ]) onchange("log_global_pick") tooltip("Global log level for facaded and apps without an override") ]
+        Button[ text("Apply Global") onclick("log_global_apply") tooltip("CMD_SET_LOG target global") ]
+      ]
+      Box[ orientation("horizontal") margin(4)
+        Label[ text("Face") tooltip("Face target for the log-level override below")]
+        Label[ text(Var[ bind("log_face_target") default("(select a face)") ]) tooltip("Face target for the selected face") ]
+        ComboBox[ options(Var[ bind("log_level_opts") default("") ]) onchange("log_face_pick") tooltip("Log level override for the selected face") ]
+        Button[ text("Apply Face") onclick("log_face_apply") tooltip("CMD_SET_LOG target face") ]
+      ]
+      Box[ orientation("horizontal") margin(4)
+        Label[ text("App") tooltip("App target for the log-level override below")]
+        Label[ text(Var[ bind("log_app_target") default("(select an app)") ]) tooltip("App target for the selected app") ]
+        ComboBox[ options(Var[ bind("log_level_opts") default("") ]) onchange("log_app_pick") tooltip("Log level override for the selected app") ]
+        Button[ text("Apply App") onclick("log_app_apply") tooltip("CMD_SET_LOG target app") ]
+      ]
+      Box[ orientation("horizontal") margin(4)
+        HSpacer[ width(100) expandable(true) ]
+        Button[ text("Reload Log Policy") onclick("log_reload") tooltip("CMD_STATE_LOG re-read log_policy rows") ]
+        HSpacer[ width(100) expandable(true) ]
+      ]
+      Label[ text(Var[ bind("log_status") default("log policy: ready") ]) tooltip("Current log_policy rows") ]
+    ]
+
     Box[ title("Apps") orientation("vertical") margin(10)
       Label[ text("Live sessions, logic registrations, blueprints") bold(true) tooltip("Inspect and edit what facaded is currently running")]
       Separator[]
@@ -272,7 +274,8 @@ App[ Window[ title("Groucho v0.3") width(780) height(680) Box[ orientation("vert
     ]
 
     Box[ title("App Config") orientation("vertical") margin(10)
-      Label[ text("Per-app language, font, stylesheet, and i18n sources") bold(true) tooltip("Overrides scoped to one app identity, not the whole face")]
+      Label[ text("Per-app font, stylesheet, and i18n sources") bold(true) tooltip("Overrides scoped to one app identity, not the whole face")]
+      Label[ text("Language is per-user — set it on the Language tab.") wrap(true) tooltip("Not per-app; user language pack chain lives on the Language tab") ]
       Separator[]
       Box[ orientation("horizontal") margin(4)
         Label[ text("App") tooltip("App HELLO name (must match the process)")]
@@ -280,13 +283,6 @@ App[ Window[ title("Groucho v0.3") width(780) height(680) Box[ orientation("vert
         Button[ text("Load Prefs") onclick("app_load_prefs") tooltip("Load current prefs for the selected app") ]
       ]
       Separator[]
-      Box[ orientation("horizontal") margin(4)
-        Label[ text("Lang") tooltip("Per-app primary language")]
-        Entry[ text("") Var[ bind("app_lang") ] onchange("app_lang") placeholder("en-GB") tooltip("Per-app display language") ]
-        Label[ text("Fallback") tooltip("Per-app fallback language chain")]
-        Entry[ text("") Var[ bind("app_fallback") ] onchange("app_fallback") placeholder("en-GB, en") tooltip("Comma-separated fallback chain") ]
-        Button[ text("Apply Lang") onclick("app_apply_lang") tooltip("Save language prefs for this app") ]
-      ]
       Box[ orientation("horizontal") margin(4)
         Label[ text("Font") tooltip("Per-app font path override")]
         Entry[ text("") Var[ bind("app_font") ] onchange("app_font") placeholder("/usr/share/fonts/...") tooltip("Per-app TTF/OTF path") ]
@@ -300,12 +296,6 @@ App[ Window[ title("Groucho v0.3") width(780) height(680) Box[ orientation("vert
         Label[ text("CSS") tooltip("Stylesheet path bound to face + app")]
         Entry[ onchange("app_style") placeholder("/path/to/style.css") tooltip("Stylesheet path (.css or .qss)") ]
         Button[ text("Apply CSS") onclick("app_apply_style") tooltip("Bind stylesheet to face + app; live surfaces hot-reload via CMD_CONFIG") ]
-      ]
-      Box[ orientation("horizontal") margin(4)
-        Label[ text("Log level") tooltip("Log level override for the selected app")]
-        Label[ text(Var[ bind("log_app_target") default("(select an app)") ]) tooltip("App target for the selected app") ]
-        ComboBox[ options(Var[ bind("log_level_opts") default("") ]) onchange("log_app_pick") tooltip("Log level override for the selected app") ]
-        Button[ text("Apply Log") onclick("log_app_apply") tooltip("CMD_SET_LOG target app") ]
       ]
       Separator[]
       Label[ text(Var[ bind("i18n_sources") default("i18n sources: select an app") ]) tooltip("Where translations are loaded from on reimport") ]

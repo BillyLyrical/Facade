@@ -42,13 +42,10 @@ facade/doc/todo/new_widgets.md is a place to append widget & properties requests
 so we can revisit these ideas when you're not busy.
 
 
-
-# from apps/facaderade/
-~/.facade/facaderade  {start|stop|restart|status}
-
+Blueprint syntax in facade/doc/blueprint.md
+Widgets listed in facade/doc/all_widgets.md
 
 ## Use suck to control processes that may hang
-
 
  ~/bin/suck --help
 Usage: suck [-t SEC] [-T SEC] [-q] [-n N] [-v] [command [args...]]

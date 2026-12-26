@@ -12,11 +12,16 @@
 #include <sys/stat.h>
 
 #define MAX_TRANSLATION 512
+#define I18N_LANG_MAX 6
+#define I18N_PACK_LEN 64
 
 struct facade_i18n {
 	facade_store_t *store;
 	char           *source_lang;
 	char           *target_lang;
+	/* User pack chain (left → right). npacks==0 → single target_lang. */
+	char            packs[I18N_LANG_MAX][I18N_PACK_LEN];
+	int             npacks;
 	char           *app_name;
 	char           *app_identity;
 	int             has_count;
@@ -53,10 +58,45 @@ void i18n_set_source_lang(facade_i18n_t *i18n, const char *lang) {
 	i18n->source_lang = strdup(lang);
 }
 
+/* Pure: split comma chain into packs (trim, skip empties). Returns count. */
+static int split_lang_chain(const char *chain, char packs[][I18N_PACK_LEN], int max)
+{
+	int n = 0;
+	const char *p = chain;
+	while (p && *p && n < max) {
+		while (*p == ',' || *p == ' ' || *p == '\t') p++;
+		if (!*p) break;
+		const char *s = p;
+		while (*p && *p != ',') p++;
+		const char *e = p;
+		while (e > s && (e[-1] == ' ' || e[-1] == '\t')) e--;
+		size_t len = (size_t)(e - s);
+		if (len == 0) continue;
+		if (len >= I18N_PACK_LEN) len = I18N_PACK_LEN - 1;
+		memcpy(packs[n], s, len);
+		packs[n][len] = '\0';
+		n++;
+	}
+	return n;
+}
+
 void i18n_set_target_lang(facade_i18n_t *i18n, const char *lang) {
 	if (!i18n || !lang) return;
 	free(i18n->target_lang);
 	i18n->target_lang = strdup(lang);
+	/* Single pack — clear any prior chain. */
+	i18n->npacks = 0;
+}
+
+void i18n_set_lang_chain(facade_i18n_t *i18n, const char *chain) {
+	if (!i18n || !chain) return;
+	i18n->npacks = split_lang_chain(chain, i18n->packs, I18N_LANG_MAX);
+	if (i18n->npacks > 0) {
+		free(i18n->target_lang);
+		i18n->target_lang = strdup(i18n->packs[0]);
+	} else {
+		i18n_set_target_lang(i18n, "en");
+	}
 }
 
 void i18n_set_app_name(facade_i18n_t *i18n, const char *name) {
@@ -175,32 +215,72 @@ static int lookup_symbol(facade_i18n_t *i18n, const char *sym,
 	return found;
 }
 
+/* One pack: scoped/unscoped symbol, then direct translation pair. */
+static int try_pack(facade_i18n_t *i18n, const char *src, const char *pack,
+                    const char *string, char *out, int out_cap)
+{
+	if (lookup_symbol(i18n, string, pack, out, out_cap))
+		return 1;
+	/* Same language — no cross-lang direct pair; Blueprint map next. */
+	if (src && pack && strcmp(src, pack) == 0)
+		return 0;
+	return store_translation_get(i18n->store, src, pack, string,
+	                             out, out_cap) > 0;
+}
+
+/* Pure: base language of "en-GB" → "en"; "fr" → "". */
+static void lang_base(const char *pack, char *out, size_t cap)
+{
+	out[0] = '\0';
+	if (!pack || !cap) return;
+	const char *dash = strchr(pack, '-');
+	if (!dash || dash == pack) return;
+	size_t n = (size_t)(dash - pack);
+	if (n >= cap) n = cap - 1;
+	memcpy(out, pack, n);
+	out[n] = '\0';
+}
+
 const char *i18n_lookup(const char *source_lang, const char *target_lang,
                         const char *string, void *ud) {
 	facade_i18n_t *i18n = (facade_i18n_t *)ud;
 	if (!i18n || !i18n->store || !string || !string[0])
 		return NULL;
 
-	/* Same language still checks DB (overrides), then NULL so Blueprint
-	 * Translate can supply source-language strings. */
-	const char *tgt = target_lang ? target_lang : i18n->target_lang;
-
-	/* Scoped + unscoped symbol (plural-aware when count is set) */
-	if (lookup_symbol(i18n, string, tgt, g_translation_buf, MAX_TRANSLATION))
-		return g_translation_buf;
-
-	/* Same language — no cross-lang direct pair; Blueprint map next */
-	if (source_lang && tgt && strcmp(source_lang, tgt) == 0)
-		return NULL;
-
-	/* Try direct translations (src_string → dst_string) */
 	const char *src = source_lang ? source_lang : i18n->source_lang;
-	if (store_translation_get(i18n->store, src, tgt, string,
-	                          g_translation_buf, MAX_TRANSLATION) > 0) {
-		return g_translation_buf;
+
+	/* Walk: each chain pack (+ base xx), else single target (+ base),
+	 * then implicit "en", then source (NULL → Blueprint Translate map). */
+	char walk[I18N_LANG_MAX * 2][I18N_PACK_LEN];
+	int nwalk = 0;
+	if (i18n->npacks > 0) {
+		for (int i = 0; i < i18n->npacks && nwalk < I18N_LANG_MAX * 2; i++) {
+			snprintf(walk[nwalk++], I18N_PACK_LEN, "%s", i18n->packs[i]);
+			char base[I18N_PACK_LEN];
+			lang_base(i18n->packs[i], base, sizeof(base));
+			if (base[0] && nwalk < I18N_LANG_MAX * 2)
+				snprintf(walk[nwalk++], I18N_PACK_LEN, "%s", base);
+		}
+	} else {
+		const char *tgt = target_lang && target_lang[0]
+			? target_lang : i18n->target_lang;
+		snprintf(walk[nwalk++], I18N_PACK_LEN, "%s", tgt ? tgt : "en");
+		char base[I18N_PACK_LEN];
+		lang_base(walk[0], base, sizeof(base));
+		if (base[0] && nwalk < I18N_LANG_MAX * 2)
+			snprintf(walk[nwalk++], I18N_PACK_LEN, "%s", base);
 	}
 
-	/* No translation found */
+	int tried_en = 0;
+	for (int i = 0; i < nwalk; i++) {
+		if (strcmp(walk[i], "en") == 0) tried_en = 1;
+		if (try_pack(i18n, src, walk[i], string,
+		             g_translation_buf, MAX_TRANSLATION))
+			return g_translation_buf;
+	}
+	if (!tried_en &&
+	    try_pack(i18n, src, "en", string, g_translation_buf, MAX_TRANSLATION))
+		return g_translation_buf;
 	return NULL;
 }
 

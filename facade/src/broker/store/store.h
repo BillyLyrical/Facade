@@ -2,6 +2,7 @@
 #ifndef FACADE_STORE_H
 #define FACADE_STORE_H
 
+#include <stddef.h>
 #include <stdint.h>
 #include <sqlite3.h>
 
@@ -53,6 +54,20 @@ int store_pref_get(facade_store_t *s, const char *face_id,
                    const char *key, char *val_out, int val_cap);
 int store_pref_set(facade_store_t *s, const char *face_id,
                    const char *key, const char *val);
+
+/* User-scope sentinel for user_prefs.face_id. Language chain lives here. */
+#define STORE_USER_SCOPE "*"
+
+/* Language is per-user, never per app/face. Reads ("*", "language").
+ * Copies the chain into out (cap). Returns length, or 0 if absent
+ * (caller falls back to "en"). */
+int store_language_chain(facade_store_t *s, char *out, size_t cap);
+
+/* Pure: normalize a pack chain. Split on ',', trim, drop empties, dedupe.
+ * Writes canonical "a, b, c" into out. Returns token count, 0 if empty,
+ * -1 if more than max_tokens (out unwritten). max_tokens<=0 → no cap. */
+int store_lang_chain_normalize(const char *in, char *out, size_t out_cap,
+                               int max_tokens);
 
 /* Translations */
 int store_translation_add(facade_store_t *s, const char *src_lang,

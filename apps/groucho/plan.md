@@ -27,7 +27,7 @@ groucho guides first-time users through setup on the **Setup tab**:
 
 1. **Scan** — discovers faces in `~/bin/` (veneer, flintlock, dandy, trinket, pewter), registers them
 2. **Set Default** — picks the default face from the populated ComboBox
-3. **Language & Font** — sets language, fallback chain, font path, font size
+3. **Language** — per-user pack chain (≤6); fonts are on the Fonts tab
 4. **Register app (optional)** — binds an app's blueprint to a face
 
 The description StatusBar at the bottom shows context for what to do next.
@@ -56,11 +56,12 @@ parallel array built when STATE_* pushes options (see
 | Tab | Purpose |
 |-----|---------|
 | Faces | List/add/remove faces (id + display name + path), set default, hot-reload |
-| Language | **Own face scope** (`pref_fac_list`) — language/fallback/font prefs |
-| Fonts | Global `font_types` view/assign/reload (`STATE_FONTS` / `CMD_SET_FONT`); Fonzie for browse/preview |
+| Language | **Per-user** pack chain (≤6, comma Entry); Apply → `CMD_SET_LANGUAGE` writes `*` |
+| Fonts | Global `font_types` assign + default path/size (`*` via `CMD_SET_PREF`); Fonzie browse |
 | Network | Policy admin (`STATE_NETWORK` / `CMD_SET_NETWORK`): listen, peers, share + PSK hint; share hot, listen/peers restart |
+| Logs | Log policy (`STATE_LOG` / `CMD_SET_LOG`): global, face, app levels + reload |
 | Apps | Live **sessions** (STATE_SESSIONS) + logic registrations + blueprints |
-| App Config | Per-app identity: language, font, stylesheet, i18n sources, reimport |
+| App Config | Per-app identity: font, stylesheet, i18n sources, reimport (**no language**) |
 | Translations | View/add translation entries |
 
 Plus: status StatusBar (feedback).
@@ -68,16 +69,15 @@ Plus: status StatusBar (feedback).
 ## App Config (i18n Phase 5)
 
 - App identity ComboBox populated from STATE_BLUEPRINTS identities
-- Load Prefs → STATE_PREFS seeds language/fallback/font/font_size entries
-- Apply Language / Apply Font → `set_pref(identity, key, val)`
+- Load Prefs → STATE_PREFS seeds font/font_size entries (not language)
+- Apply Font → `set_pref(identity, "font"|"font_size", val)`
 - Apply Stylesheet → `CMD_SET_STYLE` (0x57) → style_prefs + immediate
   `CMD_CONFIG` hot-reload to live matching surfaces (no Reload Blueprint)
 - i18n sources label: global pack, app pack, my_very_own paths
 - Blueprint i18n keys: client-side `@key` scan of selected .face
 - Reimport → DB / Clear Cache / Reload Blueprint buttons
 
-`bp_pref_get` resolves DB prefs by app_identity first, then face_id —
-matches identity-keyed `CMD_IMPORT_I18N` language read.
+Language is per-user (`store_language_chain` / `*`), never app/face.
 
 ## Signal flow
 

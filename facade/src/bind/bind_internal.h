@@ -9,7 +9,9 @@
 #include "../broker/parse/opcodes.h"
 #include <pthread.h>
 
-#define BIND_MAX_SIGNALS 64
+/* Was 64; groucho (~83) and facade-acme (~80) overflowed silently.
+ * 512 is a deliberate over-size — see facade/doc/todo/next.md open question. */
+#define BIND_MAX_SIGNALS 512
 #define BIND_MAX_VARS    64
 #define BIND_VAR_CACHE   128
 #define BIND_MAX_SURFACES 16

@@ -350,8 +350,10 @@ Add Import/Export buttons to groucho admin blueprint. Import opens a file picker
 Current pipeline (line 413-426):
 ```c
 facade_i18n_t *i18n = i18n_create(m->store);
-store_pref_get(m->store, f->face_type, "language", lang, sizeof(lang));
-i18n_set_target_lang(i18n, lang);
+/* Language is per-user ("*"); not face/app. */
+char chain[256];
+if (store_language_chain(m->store, chain, sizeof(chain)) > 0)
+    i18n_set_lang_chain(i18n, chain);
 i18n_translate_tree(i18n, tree);
 ```
 
@@ -435,13 +437,13 @@ LIMIT 1
 
 Priority: exact locale → base language → English → original source string.
 
-The fallback chain in the i18n module:
-1. Look up `key` in target locale (e.g., `fr-CA`)
-2. Not found → look up in base language (e.g., `fr`)
-3. Not found → look up in English (`en`)
-4. Not found → return original string (no translation)
+The fallback chain is the **user language pack list** (max 6, from
+`store_language_chain` / `("*","language")`), then implicit `en`, then source:
+1. For each pack left → right: try pack, then base `xx` of `xx-YY`
+2. Not found → look up in `en` (if not already tried)
+3. Not found → return NULL so Blueprint Translate supplies the source string
 
-This handles regional variants (fr-CA vs fr-FR) and missing translations gracefully.
+`i18n_target_lang()` is the first pack (my_very_own rows key off it).
 
 ## Locale Formatting Keys (Section Headers)
 

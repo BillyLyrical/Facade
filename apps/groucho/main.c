@@ -40,12 +40,11 @@ static char g_logic_selected[128] = "";
 
 static char g_pref_font[512] = "";
 static char g_pref_font_size[32] = "";
-static char g_pref_fallback[512] = "";
-/* Language tab has its own face scope — do not share Faces/App Config pick. */
-static char g_pref_fac_selected[128] = "";
+/* Language is per-user: ordered pack chain (max 6). Stored under "*". */
+static char g_pref_language[512] = "";
+/* Whose prefs a pending STATE_PREFS is for: "*" = user, else app identity. */
+static char g_prefs_target[128] = "";
 
-static char g_app_lang[128] = "";
-static char g_app_fallback[512] = "";
 static char g_app_font[512] = "";
 static char g_app_font_size[32] = "";
 static char g_app_style[512] = "";
@@ -469,6 +468,36 @@ static int pick_lang(const char *val, char *out, size_t out_cap) {
 	return -1;
 }
 
+#define LANG_CHAIN_MAX 6
+
+/* True if pack already listed in the comma-separated chain. Pure. */
+static int lang_chain_has(const char *chain, const char *pack)
+{
+	size_t n = strlen(pack);
+	const char *p = chain;
+	while (*p) {
+		while (*p == ',' || *p == ' ' || *p == '\t') p++;
+		const char *s = p;
+		while (*p && *p != ',') p++;
+		const char *e = p;
+		while (e > s && (e[-1] == ' ' || e[-1] == '\t')) e--;
+		if ((size_t)(e - s) == n && strncmp(s, pack, n) == 0)
+			return 1;
+	}
+	return 0;
+}
+
+/* Count non-empty packs in a comma-separated chain. Pure. */
+static int lang_chain_count(const char *chain)
+{
+	int n = 0, in = 0;
+	for (const char *p = chain; *p; p++) {
+		if (*p == ',' || *p == ' ' || *p == '\t') in = 0;
+		else if (!in) { in = 1; n++; }
+	}
+	return n;
+}
+
 /* bp_select options are "identity/name" — resolve index into that form. */
 static int pick_bp_opt(const char *val, char *out, size_t out_cap) {
 	if (!val || !*val || g_bp_count <= 0) return -1;
@@ -605,10 +634,8 @@ static void handle_state_faces(const uint8_t *payload, uint16_t len) {
 		}
 	}
 	if (pos > 0) options[--pos] = '\0';
-	if (g_surface_id && bind) {
+	if (g_surface_id && bind)
 		facade_bind_send_var_string_to(bind, g_surface_id, "fac_list", options);
-		facade_bind_send_var_string_to(bind, g_surface_id, "pref_fac_list", options);
-	}
 }
 
 /* STATE_SESSIONS: u32 id, str name, str identity, u8 admin, u8 active */
@@ -853,28 +880,37 @@ static void handle_state_translations(const uint8_t *payload, uint16_t len) {
 	if (g_surface_id && bind) facade_bind_send_var_string_to(bind, g_surface_id, "trans_list", options);
 }
 
+/* STATE_PREFS carries key/value rows for the last query_prefs target.
+ * Language is always the user chain ("*"); font/font_size follow the target. */
 static void handle_state_prefs(const uint8_t *payload, uint16_t len) {
 	if (len < 2) return;
+	int user = (strcmp(g_prefs_target, "*") == 0);
 	uint16_t count = (uint16_t)payload[0] | ((uint16_t)payload[1] << 8);
 	uint16_t off = 2;
 	for (uint16_t i = 0; i < count && off < len; i++) {
 		char key[128], val[512];
 		if (read_wire_str(payload, len, &off, key, sizeof(key)) < 0) break;
 		if (read_wire_str(payload, len, &off, val, sizeof(val)) < 0) break;
-		if (strcmp(key, "language") == 0)
-			snprintf(g_app_lang, sizeof(g_app_lang), "%s", val);
-		else if (strcmp(key, "fallback") == 0)
-			snprintf(g_app_fallback, sizeof(g_app_fallback), "%s", val);
-		else if (strcmp(key, "font") == 0)
+		if (user && strcmp(key, "language") == 0)
+			snprintf(g_pref_language, sizeof(g_pref_language), "%s", val);
+		else if (user && strcmp(key, "font") == 0)
+			snprintf(g_pref_font, sizeof(g_pref_font), "%s", val);
+		else if (user && strcmp(key, "font_size") == 0)
+			snprintf(g_pref_font_size, sizeof(g_pref_font_size), "%s", val);
+		else if (!user && strcmp(key, "font") == 0)
 			snprintf(g_app_font, sizeof(g_app_font), "%s", val);
-		else if (strcmp(key, "font_size") == 0)
+		else if (!user && strcmp(key, "font_size") == 0)
 			snprintf(g_app_font_size, sizeof(g_app_font_size), "%s", val);
 	}
 	if (g_surface_id && bind) {
-		facade_bind_send_var_string_to(bind, g_surface_id, "app_lang", g_app_lang);
-		facade_bind_send_var_string_to(bind, g_surface_id, "app_fallback", g_app_fallback);
-		facade_bind_send_var_string_to(bind, g_surface_id, "app_font", g_app_font);
-		facade_bind_send_var_string_to(bind, g_surface_id, "app_font_size", g_app_font_size);
+		if (user) {
+			facade_bind_send_var_string_to(bind, g_surface_id, "pref_language", g_pref_language);
+			facade_bind_send_var_string_to(bind, g_surface_id, "pref_font", g_pref_font);
+			facade_bind_send_var_string_to(bind, g_surface_id, "pref_font_size", g_pref_font_size);
+		} else {
+			facade_bind_send_var_string_to(bind, g_surface_id, "app_font", g_app_font);
+			facade_bind_send_var_string_to(bind, g_surface_id, "app_font_size", g_app_font_size);
+		}
 	}
 }
 
@@ -980,6 +1016,12 @@ static void refresh_sessions(void)     { if (bind) facade_bind_cmd_query_session
 static void refresh_fonts(void)        { if (bind) facade_bind_cmd_query_fonts(bind); }
 static void refresh_network(void)      { if (bind) facade_bind_cmd_query_network(bind); }
 static void refresh_log(void)          { if (bind) facade_bind_cmd_query_log(bind); }
+/* User scope ("*"): language pack chain + global default font. */
+static void refresh_user_prefs(void) {
+	if (!bind) return;
+	snprintf(g_prefs_target, sizeof(g_prefs_target), "%s", "*");
+	facade_bind_cmd_query_prefs(bind, "*");
+}
 
 /* level "inherit" = 0xFF (clear the override row). */
 static int log_apply(facade_bind_t *b, const char *target, const char *level_str) {
@@ -1006,6 +1048,7 @@ static void refresh_all(void) {
 	refresh_fonts();
 	refresh_network();
 	refresh_log();
+	refresh_user_prefs();
 	update_i18n_sources();
 }
 
@@ -1016,12 +1059,11 @@ static void push_settings(void) {
 	/* Face parser rejects commas in default(); options are pushed here. */
 	facade_bind_send_var_string_to(bind, g_surface_id, "log_level_opts",
 	                               "inherit,0,1,2,3,4,5");
-	facade_bind_send_var_string_to(bind, g_surface_id, "app_lang", g_app_lang);
-	facade_bind_send_var_string_to(bind, g_surface_id, "app_fallback", g_app_fallback);
 	facade_bind_send_var_string_to(bind, g_surface_id, "app_font", g_app_font);
 	facade_bind_send_var_string_to(bind, g_surface_id, "app_font_size", g_app_font_size);
+	/* i18n_lang is the Translations pane code field; pref_language is the user chain. */
 	facade_bind_send_var_string_to(bind, g_surface_id, "i18n_lang", g_i18n_lang);
-	facade_bind_send_var_string_to(bind, g_surface_id, "pref_fallback", g_pref_fallback);
+	facade_bind_send_var_string_to(bind, g_surface_id, "pref_language", g_pref_language);
 	facade_bind_send_var_string_to(bind, g_surface_id, "pref_font", g_pref_font);
 	facade_bind_send_var_string_to(bind, g_surface_id, "pref_font_size", g_pref_font_size);
 	facade_bind_send_var_string_to(bind, g_surface_id, "i18n_app_select", g_i18n_app_select);
@@ -1102,17 +1144,6 @@ static void on_signal(facade_bind_t *b, uint16_t surface_id, const char *name,
 		return;
 	}
 
-	/* Language tab face scope — independent of Faces/App Config selection. */
-	if (strcmp(name, "pref_fac_pick") == 0 && val && type == TAG_STRING) {
-		if (pick_from_list((const char *)val, (const char *)g_fac_ids, g_fac_count,
-		                   sizeof(g_fac_ids[0]), g_pref_fac_selected,
-		                   sizeof(g_pref_fac_selected)) != 0) {
-			int n = val_len < (int)sizeof(g_pref_fac_selected) - 1 ? val_len : (int)sizeof(g_pref_fac_selected) - 1;
-			memcpy(g_pref_fac_selected, val, n); g_pref_fac_selected[n] = '\0';
-		}
-		return;
-	}
-
 	if (strcmp(name, "sess_pick") == 0 && val && type == TAG_STRING) {
 		if (pick_from_list((const char *)val, (const char *)g_sess_opts, g_sess_count,
 		                   sizeof(g_sess_opts[0]), g_sess_selected,
@@ -1140,13 +1171,20 @@ static void on_signal(facade_bind_t *b, uint16_t surface_id, const char *name,
 		return;
 	}
 
+	/* Languages combo: append a known pack into the user chain if room. */
 	if (strcmp(name, "lang_pick") == 0 && val && type == TAG_STRING) {
-		if (pick_lang((const char *)val, g_i18n_lang, sizeof(g_i18n_lang)) != 0) {
-			int n = val_len < (int)sizeof(g_i18n_lang) - 1 ? val_len : (int)sizeof(g_i18n_lang) - 1;
-			memcpy(g_i18n_lang, val, n); g_i18n_lang[n] = '\0';
+		char code[64];
+		if (pick_lang((const char *)val, code, sizeof(code)) == 0) {
+			if (!lang_chain_has(g_pref_language, code) &&
+			    lang_chain_count(g_pref_language) < LANG_CHAIN_MAX) {
+				char next[512];
+				snprintf(next, sizeof(next), "%s%s%s",
+				         g_pref_language, *g_pref_language ? ", " : "", code);
+				snprintf(g_pref_language, sizeof(g_pref_language), "%s", next);
+			}
 		}
 		if (g_surface_id && bind)
-			facade_bind_send_var_string_to(bind, g_surface_id, "i18n_lang", g_i18n_lang);
+			facade_bind_send_var_string_to(bind, g_surface_id, "pref_language", g_pref_language);
 		return;
 	}
 
@@ -1170,9 +1208,7 @@ static void on_signal(facade_bind_t *b, uint16_t surface_id, const char *name,
 	CAPTURE("logic_fac",   g_logic_fac);
 	CAPTURE("pref_font",   g_pref_font);
 	CAPTURE("pref_font_size", g_pref_font_size);
-	CAPTURE("pref_fallback", g_pref_fallback);
-	CAPTURE("app_lang",    g_app_lang);
-	CAPTURE("app_fallback", g_app_fallback);
+	CAPTURE("pref_language", g_pref_language);
 	CAPTURE("app_font",    g_app_font);
 	CAPTURE("app_font_size", g_app_font_size);
 	CAPTURE("app_style",   g_app_style);
@@ -1287,19 +1323,18 @@ static void on_signal(facade_bind_t *b, uint16_t surface_id, const char *name,
 		status(b, "logic removed");
 		refresh_logics();
 	} else if (strcmp(name, "pref_apply_lang") == 0) {
-		if (!*g_pref_fac_selected) { status(b, "Select a face on the Language tab"); return; }
-		if (*g_i18n_lang)
-			facade_bind_cmd_set_pref(bind, g_pref_fac_selected, "language", g_i18n_lang);
-		if (*g_pref_fallback)
-			facade_bind_cmd_set_pref(bind, g_pref_fac_selected, "fallback", g_pref_fallback);
-		status(b, "language prefs applied");
+		if (!*g_pref_language) { status(b, "Enter a language chain first"); return; }
+		facade_bind_cmd_set_language(bind, g_pref_language);
+		status(b, "language chain applied (user)");
+		refresh_user_prefs();
 	} else if (strcmp(name, "pref_apply_font") == 0) {
-		if (!*g_pref_fac_selected) { status(b, "Select a face on the Language tab"); return; }
+		/* Fonts are global — write under "*", never a face or app. */
 		if (*g_pref_font)
-			facade_bind_cmd_set_pref(bind, g_pref_fac_selected, "font", g_pref_font);
+			facade_bind_cmd_set_pref(bind, "*", "font", g_pref_font);
 		if (*g_pref_font_size)
-			facade_bind_cmd_set_pref(bind, g_pref_fac_selected, "font_size", g_pref_font_size);
-		status(b, "font prefs applied");
+			facade_bind_cmd_set_pref(bind, "*", "font_size", g_pref_font_size);
+		status(b, "font prefs applied (user)");
+		refresh_user_prefs();
 	} else if (strcmp(name, "sess_refresh") == 0) {
 		refresh_sessions();
 	} else if (strcmp(name, "font_reload") == 0) {
@@ -1509,18 +1544,9 @@ static void on_signal(facade_bind_t *b, uint16_t surface_id, const char *name,
 			status(b, "Select an app identity first");
 			return;
 		}
+		snprintf(g_prefs_target, sizeof(g_prefs_target), "%s", g_i18n_app_select);
 		facade_bind_cmd_query_prefs(bind, g_i18n_app_select);
 		status(b, "loading prefs...");
-	} else if (strcmp(name, "app_apply_lang") == 0) {
-		if (!*g_i18n_app_select) {
-			status(b, "Select an app identity first");
-			return;
-		}
-		if (*g_app_lang)
-			facade_bind_cmd_set_pref(bind, g_i18n_app_select, "language", g_app_lang);
-		if (*g_app_fallback)
-			facade_bind_cmd_set_pref(bind, g_i18n_app_select, "fallback", g_app_fallback);
-		status(b, "app language prefs applied");
 	} else if (strcmp(name, "app_apply_font") == 0) {
 		if (!*g_i18n_app_select) {
 			status(b, "Select an app identity first");
@@ -1654,9 +1680,7 @@ int main(int argc, char **argv) {
 	facade_bind_on_signal(bind, "logic_fac", on_signal, NULL);
 	facade_bind_on_signal(bind, "pref_font", on_signal, NULL);
 	facade_bind_on_signal(bind, "pref_font_size", on_signal, NULL);
-	facade_bind_on_signal(bind, "pref_fallback", on_signal, NULL);
-	facade_bind_on_signal(bind, "app_lang", on_signal, NULL);
-	facade_bind_on_signal(bind, "app_fallback", on_signal, NULL);
+	facade_bind_on_signal(bind, "pref_language", on_signal, NULL);
 	facade_bind_on_signal(bind, "app_font", on_signal, NULL);
 	facade_bind_on_signal(bind, "app_font_size", on_signal, NULL);
 	facade_bind_on_signal(bind, "app_style", on_signal, NULL);
@@ -1666,7 +1690,6 @@ int main(int argc, char **argv) {
 
 	/* ComboBox picks (onchange → index as decimal string) */
 	facade_bind_on_signal(bind, "fac_pick", on_signal, NULL);
-	facade_bind_on_signal(bind, "pref_fac_pick", on_signal, NULL);
 	facade_bind_on_signal(bind, "logic_pick", on_signal, NULL);
 	facade_bind_on_signal(bind, "bp_pick", on_signal, NULL);
 	facade_bind_on_signal(bind, "lang_pick", on_signal, NULL);
@@ -1707,6 +1730,9 @@ int main(int argc, char **argv) {
 	}
 	facade_bind_on_signal(bind, "net_apply", on_signal, NULL);
 	facade_bind_on_signal(bind, "net_reload", on_signal, NULL);
+	facade_bind_on_signal(bind, "net_listen", on_signal, NULL);
+	facade_bind_on_signal(bind, "net_peers", on_signal, NULL);
+	facade_bind_on_signal(bind, "net_share", on_signal, NULL);
 	facade_bind_on_signal(bind, "log_global_pick", on_signal, NULL);
 	facade_bind_on_signal(bind, "log_face_pick", on_signal, NULL);
 	facade_bind_on_signal(bind, "log_app_pick", on_signal, NULL);
@@ -1721,7 +1747,6 @@ int main(int argc, char **argv) {
 	facade_bind_on_signal(bind, "i18n_reimport", on_signal, NULL);
 	facade_bind_on_signal(bind, "i18n_clear_cache", on_signal, NULL);
 	facade_bind_on_signal(bind, "app_load_prefs", on_signal, NULL);
-	facade_bind_on_signal(bind, "app_apply_lang", on_signal, NULL);
 	facade_bind_on_signal(bind, "app_apply_font", on_signal, NULL);
 	facade_bind_on_signal(bind, "app_apply_style", on_signal, NULL);
 	facade_bind_on_signal(bind, "trans_refresh", on_signal, NULL);

@@ -158,13 +158,12 @@ int facade_bind_cmd_add_translation(facade_bind_t *b, const char *src_lang,
 }
 
 /* --- CMD_SET_LANGUAGE --- */
+/* User language pack chain only. Broker writes ("*", "language", chain). */
 
-int facade_bind_cmd_set_language(facade_bind_t *b, const char *face,
-                                  const char *lang) {
+int facade_bind_cmd_set_language(facade_bind_t *b, const char *chain) {
 	uint32_t len = 0;
 	uint8_t *extra = NULL;
-	if (bind_append_str(&extra, &len, face) < 0) { free(extra); return FACADE_BIND_ERR_NOMEM; }
-	if (bind_append_str(&extra, &len, lang) < 0) { free(extra); return FACADE_BIND_ERR_NOMEM; }
+	if (bind_append_str(&extra, &len, chain) < 0) { free(extra); return FACADE_BIND_ERR_NOMEM; }
 	int rc = send_admin_cmd(b, CMD_SET_LANGUAGE, extra, len);
 	free(extra);
 	return rc;

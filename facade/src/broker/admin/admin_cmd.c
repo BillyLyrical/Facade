@@ -352,51 +352,51 @@ static int handle_add_translation(facaded_t *m, int handle,
 }
 
 /* --- CMD_SET_LANGUAGE --- */
-/* payload: pref_key (app_name | app_identity | face_type), lang.
- * After write, re-emits matching live surfaces so i18n_translate_tree
- * picks up the new target — same UX as SET_I18N. No app-side reload. */
+/* payload: chain string only (e.g. "en-GB, en, fr"). Language is per-user.
+ * Writes ("*", "language", chain) and re-emits EVERY live surface. */
 
 static int handle_set_language(facaded_t *m, int handle,
                                const uint8_t *payload, uint16_t len) {
 	uint16_t off = 0;
-	const char *face = read_str(payload, len, &off);
-	const char *lang = read_str(payload, len, &off);
+	const char *chain_in = read_str(payload, len, &off);
 
-	if (!face || !lang) {
-		free((char *)face); free((char *)lang);
-		send_ack(m, handle, 0, "missing arguments");
+	if (!chain_in || !chain_in[0]) {
+		free((char *)chain_in);
+		send_ack(m, handle, 0, "missing language chain");
 		return -1;
 	}
 
-	int rc = store_pref_set(m->store, face, "language", lang);
-	if (rc != 0) {
-		free((char *)face); free((char *)lang);
+	/* Reject empty or >6 packs after split/trim/dedupe. */
+	char chain[256];
+	int ntok = store_lang_chain_normalize(chain_in, chain, sizeof(chain), 6);
+	free((char *)chain_in);
+	if (ntok <= 0) {
+		send_ack(m, handle, 0,
+		         ntok < 0 ? "too many language packs (max 6)"
+		                  : "empty language chain");
+		return -1;
+	}
+
+	if (store_pref_set(m->store, STORE_USER_SCOPE, "language", chain) != 0) {
 		send_ack(m, handle, 0, "failed to set language");
 		return -1;
 	}
 
-	/* Re-emit every surface whose translate pass would read this pref:
-	 * bp_pref_get keys are app_name, then app_identity, then face_type. */
+	/* Language is user-wide: re-emit every surface, not a face match. */
 	int reloaded = 0;
 	for (uint32_t i = 0; i < m->session_count; i++) {
 		facade_session_t *s = &m->sessions[i];
 		if (!s->surfaces) continue;
-		int match = (s->app_name && strcmp(s->app_name, face) == 0) ||
-		            (s->app_identity && strcmp(s->app_identity, face) == 0);
 		for (uint32_t j = 0; j < s->surface_count; j++) {
 			facade_surface_t *surf = &s->surfaces[j];
 			if (!surf->face_type) continue;
-			if (!match && strcmp(surf->face_type, face) != 0)
-				continue;
 			if (facade_broker_reload_surface((facade_broker_t *)m,
 			                                 s->id, surf->id) == 0)
 				reloaded++;
 		}
 	}
 
-	log_info("CMD_SET_LANGUAGE: '%s'='%s' → %d surfaces reloaded",
-	         face, lang, reloaded);
-	free((char *)face); free((char *)lang);
+	log_info("CMD_SET_LANGUAGE: '%s' → %d surfaces reloaded", chain, reloaded);
 	send_ack(m, handle, 1, "ok");
 	return 0;
 }
@@ -440,12 +440,18 @@ static int handle_import_i18n(facaded_t *m, int handle,
 			snprintf(global_i18n, sizeof(global_i18n), "%s/../i18n", bp_dir);
 		}
 
-		/* my_very_own rows load under the app's active language.
-		 * store_pref_get returns 1=found (NOT 0-on-success). */
+		/* my_very_own rows load under the first user pack (active lang).
+		 * Language is per-user — never app/face. */
+		char chain[256] = {0};
 		char lang[64] = "en";
-		if (store_pref_get(m->store, identity, "language",
-		                   lang, sizeof(lang)) <= 0 || !lang[0])
-			snprintf(lang, sizeof(lang), "en");
+		if (store_language_chain(m->store, chain, sizeof(chain)) > 0) {
+			char norm[256];
+			if (store_lang_chain_normalize(chain, norm, sizeof(norm), 6) > 0) {
+				snprintf(lang, sizeof(lang), "%s", norm);
+				char *comma = strchr(lang, ',');
+				if (comma) *comma = '\0';
+			}
+		}
 
 		int n = i18n_import_app_sources(m->store, bp_dir, identity,
 		                                global_i18n, lang);

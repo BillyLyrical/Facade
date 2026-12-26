@@ -315,7 +315,7 @@ Opcodes from `wire.h` (hex). Admin only after BIND `HELLO` with
 | 0x4B | CMD_REGISTER_LOGIC | Bind app → blueprint → face |
 | 0x4C | CMD_REMOVE_LOGIC | Remove binding |
 | 0x4D | CMD_ADD_TRANSLATION | Add i18n entry |
-| 0x4E | CMD_SET_LANGUAGE | Set face language |
+| 0x4E | CMD_SET_LANGUAGE | Set user language pack chain (payload = chain string, ≤6 packs; stored under `*`) |
 | 0x4F | CMD_CLEAR_CACHE | Clear caches |
 | 0x50 | CMD_IMPORT_I18N | Import .i18n files |
 | 0x51 | CMD_SET_FONT | Set font preference |

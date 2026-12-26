@@ -149,8 +149,9 @@ FACADE_API int facade_bind_cmd_remove_logic(facade_bind_t *b, const char *logic)
 FACADE_API int facade_bind_cmd_add_translation(facade_bind_t *b, const char *src_lang,
                                      const char *dst_lang, const char *src,
                                      const char *dst);
-FACADE_API int facade_bind_cmd_set_language(facade_bind_t *b, const char *face,
-                                   const char *lang);
+/* User language pack chain (e.g. "en-GB, en, fr"). Broker stores under
+ * user_prefs face_id='*'; re-emits every live surface. Max 6 packs. */
+FACADE_API int facade_bind_cmd_set_language(facade_bind_t *b, const char *chain);
 FACADE_API int facade_bind_cmd_import_i18n(facade_bind_t *b, const char *identity);
 FACADE_API int facade_bind_cmd_clear_cache(facade_bind_t *b, const char *identity);
 FACADE_API int facade_bind_cmd_set_font(facade_bind_t *b, const char *type,

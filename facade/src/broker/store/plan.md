@@ -68,7 +68,7 @@ Domain modules use `store_db(s)` — they never touch the struct directly.
 |-------|----|----|
 | `faces` | `(id)` | |
 | `logic_registrations` | `(logic_name)` | |
-| `user_prefs` | `(face_id, key)` | Migrated from `(face_id, language)` |
+| `user_prefs` | `(face_id, key)` | `face_id` is a **scope** key. `*` = user (language chain lives here). Other values = legacy face/app scopes; language/fallback rows outside `*` are deleted on open. |
 | `style_prefs` | `(face_id, app_identity)` | |
 | `surfaces` | `(surface_id)` | |
 | `broker_config` | `(key)` | |

@@ -521,11 +521,10 @@ static PyObject *FacadeBind_reload(FacadeBind *self, PyObject *args) {
 }
 
 static PyObject *FacadeBind_cmd_set_language(FacadeBind *self, PyObject *args) {
- const char *face = "";
- const char *lang = "";
- if (!PyArg_ParseTuple(args, "ss", &face, &lang))
+ const char *chain = "";
+ if (!PyArg_ParseTuple(args, "s", &chain))
   return NULL;
- int rc = facade_bind_cmd_set_language(self->bind, face, lang);
+ int rc = facade_bind_cmd_set_language(self->bind, chain);
  if (rc != 0) {
   PyErr_Format(PyExc_RuntimeError, "cmd_set_language failed: %s",
                facade_bind_error_string(rc));

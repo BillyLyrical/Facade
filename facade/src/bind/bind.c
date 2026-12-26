@@ -589,6 +589,9 @@ int facade_bind_on_signal(facade_bind_t *b, const char *name,
 	pthread_mutex_lock(&b->recv_lock);
 	if (b->signal_count >= BIND_MAX_SIGNALS) {
 		pthread_mutex_unlock(&b->recv_lock);
+		/* Silent drop here cost groucho its Network/Log tabs — always say so. */
+		log_warn("bind: signal table full (%d), dropping '%s'",
+		         BIND_MAX_SIGNALS, name);
 		return FACADE_BIND_ERR_NOMEM;
 	}
 

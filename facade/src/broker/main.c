@@ -93,13 +93,13 @@ static void op_apply_i18n(void *ud, const char *app_name,
                           const char *app_identity,
                           const char *face_type, void *tree) {
 	facaded_t *m = ud;
-	const char *bp_dir = m->config ? m->config->blueprint_dir : NULL;
+	(void)face_type;
 	facade_i18n_t *i18n = i18n_create(m->store);
 	if (i18n) {
-		const char *lang = bp_pref_get(bp_dir, app_name, app_identity,
-		                              m->store, face_type, "language");
-		if (lang && lang[0])
-			i18n_set_target_lang(i18n, lang);
+		/* Language is per-user ("*" pref), never app/face. */
+		char chain[256];
+		if (store_language_chain(m->store, chain, sizeof(chain)) > 0)
+			i18n_set_lang_chain(i18n, chain);
 		i18n_set_app_name(i18n, app_name);
 		i18n_set_app_identity(i18n, app_identity);
 	}

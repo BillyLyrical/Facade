@@ -255,9 +255,9 @@ def apply_lang(tour, code):
     shutil.copyfile(src, os.path.join(app_i18n, f"{code}.i18n"))
     try:
         tour.bind.cmd_import_i18n("countdown")
-        # pref key is app name (bp_pref_get: name → hashed identity → face)
-        tour.bind.cmd_set_language("countdown", code)
-        term(f"  CMD_IMPORT_I18N + CMD_SET_LANGUAGE(countdown, {code!r})"
+        # Language is a per-user pack chain (broker stores under "*").
+        tour.bind.cmd_set_language(code)
+        term(f"  CMD_IMPORT_I18N + CMD_SET_LANGUAGE({code!r})"
              "  [broker re-emits]")
     except Exception as e:
         term(f"  WARN: i18n flip failed: {e}")

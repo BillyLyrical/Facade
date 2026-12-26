@@ -126,7 +126,7 @@ Failures raise `RuntimeError` (message from `facade_bind_error_string`).
 | `close_surface(id)` | Close a surface |
 | `capture_surface(id)` | Request PNG capture |
 | `reload(bp=None)` | Reload blueprint (admin) |
-| `cmd_set_language(face, lang)` | Set language (admin) |
+| `cmd_set_language(chain)` | Set user language pack chain (admin) |
 | `cmd_import_i18n(identity)` | Import i18n catalog (admin) |
 | `quit()` | Send QUIT |
 | `poll(timeout_ms=16)` | Event loop step |

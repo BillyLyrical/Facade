@@ -19,10 +19,12 @@ groucho                  # facaded running
 
 ## What it’s for
 
-- **Setup** — scan faces in `~/bin`, set default face, language/font, register apps
+- **Setup** — scan faces in `~/bin`, set default face, register apps
+- **Language** — per-user language pack chain (≤6)
+- **Fonts** — global font types + default path/size
 - **Faces** — list/add/remove, default, hot-swap (`CMD_SWITCH_FACE`)
 - **Apps** — blueprints + logic registrations (app → blueprint → face)
-- **App Config** — per-app language, font, stylesheet (`CMD_SET_STYLE`), i18n
+- **App Config** — per-app font, stylesheet (`CMD_SET_STYLE`), i18n (no language)
 - **Translations** — view/add entries; personal overrides
 
 groucho does not own UI chrome: it sends a blueprint; the face draws it;
