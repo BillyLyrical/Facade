@@ -6,9 +6,15 @@
 #include <stdlib.h>
 #include <string.h>
 #include <dirent.h>
+#include <fcntl.h>
 #include <unistd.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <ctype.h>
+
+/* NB: do not #include <spawn.h> here. This Makefile has -I../broker and
+ * facade/src/broker/spawn.h (FACE spawn) shadows the system <spawn.h>.
+ * fork+execvp is the app-level no-shell pattern. */
 
 #include "../broker/store/store.h"
 #include "../broker/i18n/import.h"
@@ -317,6 +323,25 @@ static int cmd_import_interactive(facade_store_t *store, const char *dir) {
 
 /* --- Zip command --- */
 
+/* Run argv and wait. No shell: paths are data, never command syntax. */
+static int run_wait(char *const argv[]) {
+	pid_t pid = fork();
+	if (pid < 0) return -1;
+	if (pid == 0) {
+		int nullfd = open("/dev/null", O_WRONLY);
+		if (nullfd >= 0) {
+			dup2(nullfd, 1);
+			dup2(nullfd, 2);
+			if (nullfd > 2) close(nullfd);
+		}
+		execvp(argv[0], argv);
+		_exit(127);
+	}
+	int st;
+	if (waitpid(pid, &st, 0) < 0) return -1;
+	return WIFEXITED(st) ? WEXITSTATUS(st) : -1;
+}
+
 static int cmd_zip(const char *dir, const char *output) {
 	char paths[MAX_FILES][512];
 	int count = 0;
@@ -330,17 +355,18 @@ static int cmd_zip(const char *dir, const char *output) {
 		return 1;
 	}
 
-	/* build zip command */
-	char cmd[8192];
-	int pos = snprintf(cmd, sizeof(cmd), "cd '%s' && zip -j '%s'", dir, output);
-	for (int i = 0; i < count && pos < (int)sizeof(cmd) - 256; i++) {
-		const char *base = strrchr(paths[i], '/') + 1;
-		pos += snprintf(cmd + pos, sizeof(cmd) - pos, " '%s'", base);
-	}
+	/* zip -j junks the directory part of each path — archive holds basenames.
+	 * Full paths in argv: no cd, no shell quoting. */
+	char *argv[MAX_FILES + 4];
+	argv[0] = "zip";
+	argv[1] = "-j";
+	argv[2] = (char *)output;
+	for (int i = 0; i < count; i++)
+		argv[3 + i] = paths[i];
+	argv[3 + count] = NULL;
 
 	fprintf(stdout, "Zipping %d files into %s\n", count, output);
-	int rc = system(cmd);
-	if (rc != 0) {
+	if (run_wait(argv) != 0) {
 		fprintf(stderr, "error: zip failed (is zip installed?)\n");
 		return 1;
 	}

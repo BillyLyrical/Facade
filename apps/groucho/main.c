@@ -662,19 +662,18 @@ static void sheet_build_style_opts(const char *face_id, char *buf, size_t cap) {
 		return;
 	}
 	int pos = snprintf(buf, cap, STYLE_DEFAULT);
-	if (face_id && *face_id) {
-		char mh[512], db[600], qf[300], sql[512];
-		char names[32][256];
-		facade_home(mh, sizeof(mh));
-		snprintf(db, sizeof(db), "%s/db/facade.db", mh);
-		sql_quote(qf, sizeof(qf), face_id);
-		snprintf(sql, sizeof(sql),
-		         "SELECT name FROM styles WHERE face_id=%s ORDER BY name;", qf);
-		int n = styles_query(db, sql, names, 32);
-		for (int i = 0; i < n && pos > 0 && pos < (int)cap - 1; i++) {
-			int w = snprintf(buf + pos, cap - pos, ",%s", names[i]);
-			if (w > 0 && pos + w < (int)cap) pos += w;
-		}
+	/* face_id is non-empty here (early return above). */
+	char mh[512], db[600], qf[300], sql[512];
+	char names[32][256];
+	facade_home(mh, sizeof(mh));
+	snprintf(db, sizeof(db), "%s/db/facade.db", mh);
+	sql_quote(qf, sizeof(qf), face_id);
+	snprintf(sql, sizeof(sql),
+	         "SELECT name FROM styles WHERE face_id=%s ORDER BY name;", qf);
+	int n = styles_query(db, sql, names, 32);
+	for (int i = 0; i < n && pos > 0 && pos < (int)cap - 1; i++) {
+		int w = snprintf(buf + pos, cap - pos, ",%s", names[i]);
+		if (w > 0 && pos + w < (int)cap) pos += w;
 	}
 	if (pos > 0 && pos < (int)cap - 1) {
 		int w = snprintf(buf + pos, cap - pos, ",%s", STYLE_CUSTOM);

@@ -1,6 +1,8 @@
 /* store_test.c */
 /* Tests for SQLite store */
 
+#define _POSIX_C_SOURCE 200809L
+#include "../test_helpers.h"
 #include "../../facade/src/broker/store/store.h"
 #include "../../facade/src/log.h"
 #include <stdio.h>
@@ -25,7 +27,7 @@ static void cleanup(void) { remove(TEST_DB); }
 
 static void test_open_close(void) {
 	log_debug("test_open_close...");
-	system("mkdir -p ../.facade/log");
+	mkdir_p("../.facade/log");
 	cleanup();
 	facade_store_t *s = store_open(TEST_DB);
 	ASSERT(s != NULL, "store_open succeeds");

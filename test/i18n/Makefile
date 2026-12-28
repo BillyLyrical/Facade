@@ -7,7 +7,7 @@ COM_DIR ?= ../../facade/src/com
 
 LIBS = $(I18N_DIR)/import.o $(I18N_DIR)/i18n.o $(STORE_DIR)/store.o \
        $(STORE_DIR)/blueprint.o $(STORE_DIR)/face.o $(STORE_DIR)/i18n.o \
-       $(STORE_DIR)/cache.o $(STORE_DIR)/font.o \
+       $(STORE_DIR)/cache.o $(STORE_DIR)/font.o $(STORE_DIR)/log_policy.o \
        $(PARSE_DIR)/parser.o $(PARSE_DIR)/validate.o $(PARSE_DIR)/emitter.o \
        $(PARSE_DIR)/lookups.o $(PARSE_DIR)/translate.o $(COM_DIR)/libipc.a
 
@@ -17,7 +17,8 @@ include ../../config.mk
 all: test_i18n
 
 test_i18n: test_i18n.o $(LIBS)
-	$(CC) $(CFLAGS) -o $@ $^ -lsqlite3 -lpthread -lm
+	$(CC) $(CFLAGS) -o $@ $^ -lsqlite3 -lpthread -lm \
+		-L../../facade/lib -lfacade-log -Wl,-rpath,$(CURDIR)/../../facade/lib
 
 %.o: %.c
 	$(CC) $(CFLAGS) -c $< -o $@

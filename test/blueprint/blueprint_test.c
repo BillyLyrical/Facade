@@ -200,15 +200,16 @@ static void test_real_blueprints(void) {
 	mkdir(showcase_id, 0755);
 
 	/* Copy fixture blueprints directly into identity dirs */
-	char cmd[1024];
-	snprintf(cmd, sizeof(cmd),
-		"cp '%s' '%s/counter=v1.0.face'",
-		fpath("counter-test.face"), counter_id);
-	system(cmd);
-	snprintf(cmd, sizeof(cmd),
-		"cp '%s' '%s/showcase=v1.0.face'",
-		fpath("showcase.face"), showcase_id);
-	system(cmd);
+	{
+		char dst[1024];
+		snprintf(dst, sizeof(dst), "%s/counter=v1.0.face", counter_id);
+		ASSERT(copy_file(fpath("counter-test.face"), dst) == 0, "copy counter fixture");
+	}
+	{
+		char dst[1024];
+		snprintf(dst, sizeof(dst), "%s/showcase=v1.0.face", showcase_id);
+		ASSERT(copy_file(fpath("showcase.face"), dst) == 0, "copy showcase fixture");
+	}
 
 	facade_store_t *s = store_open(TEST_DB);
 	ASSERT(s != NULL, "store_open");
@@ -305,14 +306,11 @@ static void test_identity_matches_cli(void) {
 	exe[len] = '\0';
 
 	/* CLI side: facade-identity <resolved-path> (realpath already done). */
-	char cmd[4608];
-	snprintf(cmd, sizeof(cmd), "../../tools/facade-identity '%s'", exe);
-	FILE *fp = popen(cmd, "r");
-	ASSERT(fp != NULL, "popen facade-identity");
-	if (!fp) return;
 	char cli_id[256] = {0};
-	if (!fgets(cli_id, sizeof(cli_id), fp)) cli_id[0] = '\0';
-	pclose(fp);
+	{
+		char *argv[] = { "../../tools/facade-identity", exe, NULL };
+		ASSERT(run_argv(argv, cli_id, sizeof(cli_id)) == 0, "facade-identity runs");
+	}
 	size_t sl = strlen(cli_id);
 	while (sl > 0 && (cli_id[sl - 1] == '\n' || cli_id[sl - 1] == '\r'))
 		cli_id[--sl] = '\0';
@@ -342,11 +340,8 @@ static void test_identity_matches_cli(void) {
 		NULL
 	};
 	for (int i = 0; paths[i]; i++) {
-		snprintf(cmd, sizeof(cmd), "../../tools/facade-identity '%s'", paths[i]);
-		fp = popen(cmd, "r");
-		if (!fp) continue;
-		if (!fgets(cli_id, sizeof(cli_id), fp)) cli_id[0] = '\0';
-		pclose(fp);
+		char *argv[] = { "../../tools/facade-identity", (char *)paths[i], NULL };
+		if (run_argv(argv, cli_id, sizeof(cli_id)) != 0) continue;
 		sl = strlen(cli_id);
 		while (sl > 0 && (cli_id[sl - 1] == '\n' || cli_id[sl - 1] == '\r'))
 			cli_id[--sl] = '\0';
@@ -355,17 +350,13 @@ static void test_identity_matches_cli(void) {
 		eq = strchr(cli_id, '=');
 		ASSERT(eq && strlen(eq + 1) == 8, "hash is 8 hex chars");
 		/* Same path twice → same id */
-		char cmd2[4608];
-		snprintf(cmd2, sizeof(cmd2), "../../tools/facade-identity '%s'", paths[i]);
-		FILE *fp2 = popen(cmd2, "r");
 		char again[256] = {0};
-		if (fp2) {
-			if (!fgets(again, sizeof(again), fp2)) again[0] = '\0';
-			pclose(fp2);
+		char *argv2[] = { "../../tools/facade-identity", (char *)paths[i], NULL };
+		if (run_argv(argv2, again, sizeof(again)) == 0) {
+			sl = strlen(again);
+			while (sl > 0 && (again[sl - 1] == '\n' || again[sl - 1] == '\r'))
+				again[--sl] = '\0';
 		}
-		sl = strlen(again);
-		while (sl > 0 && (again[sl - 1] == '\n' || again[sl - 1] == '\r'))
-			again[--sl] = '\0';
 		ASSERT(strcmp(cli_id, again) == 0, "facade-identity deterministic");
 	}
 }

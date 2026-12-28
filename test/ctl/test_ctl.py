@@ -300,6 +300,23 @@ def setup_home() -> None:
         "INSERT INTO faces (id, path, name, is_default) VALUES (?, ?, ?, ?)",
         ("facade-ctl", str(CTL), "facade-ctl", 0),
     )
+    # Seed global log policy at INFO(4) before facaded starts.
+    # ensure_global() is INSERT OR IGNORE, so level 4 survives; production
+    # default stays warn(2). This suite greps INFO lines (seat drop,
+    # FACE_AUTH, VAR val=…, CLOSE_ACK) — without level 4 those waits
+    # burn 5s each and fail. Isolated to test/ctl/tmp/ctl.db (wiped/run).
+    con.execute(
+        "CREATE TABLE IF NOT EXISTS log_policy ("
+        "  target TEXT PRIMARY KEY,"
+        "  level INTEGER NOT NULL DEFAULT 2,"
+        "  rollover TEXT NOT NULL DEFAULT 'off',"
+        "  retention INTEGER NOT NULL DEFAULT 0,"
+        "  created_at TEXT DEFAULT (datetime('now'))"
+        ")"
+    )
+    con.execute(
+        "INSERT OR REPLACE INTO log_policy (target, level) VALUES ('global', 4)"
+    )
     con.commit()
     con.close()
 

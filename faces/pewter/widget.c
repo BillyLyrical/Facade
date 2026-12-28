@@ -12,8 +12,10 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <fcntl.h>
 #include <unistd.h>
 #include <sys/ioctl.h>
+#include <sys/wait.h>
 
 /* ── terminal cell size ── */
 
@@ -265,6 +267,32 @@ PewWidget *pew_widget_for_co(PewTree *tree, newtComponent co)
 	return NULL;
 }
 
+/* Open a URL without a shell. Double-fork so the grandchild is reparented
+ * and we never leave a zombie (same effect as the old `xdg-open … &`).
+ * Tricky: single-quote wrapping in a system() string does not survive a
+ * quote in the URI — argv only. */
+static void open_uri_detached(const char *uri)
+{
+	pid_t pid = fork();
+	if (pid < 0) return;
+	if (pid == 0) {
+		pid_t g = fork();
+		if (g < 0) _exit(127);
+		if (g > 0) _exit(0);
+		int n = open("/dev/null", O_RDWR);
+		if (n >= 0) {
+			dup2(n, STDIN_FILENO);
+			dup2(n, STDOUT_FILENO);
+			dup2(n, STDERR_FILENO);
+			if (n > 2) close(n);
+		}
+		char *argv[] = { "xdg-open", (char *)uri, NULL };
+		execvp(argv[0], argv);
+		_exit(127);
+	}
+	waitpid(pid, NULL, 0);
+}
+
 /* File-local surface used while handling a form-exit activation. */
 static PewSurface *g_active_surface;
 
@@ -314,11 +342,8 @@ void widget_activate(newtComponent co)
 	}
 	if (w->type == WIDGET_LINK) {
 		const char *uri = pew_get_str(w, PROP_TARGET_URL, NULL);
-		if (uri && *uri) {
-			char cmd[PEW_MAX_STR + 32];
-			snprintf(cmd, sizeof cmd, "xdg-open '%s' >/dev/null 2>&1 &", uri);
-			(void)system(cmd);
-		}
+		if (uri && *uri)
+			open_uri_detached(uri);
 		return;
 	}
 	if (w->type == WIDGET_EXPANDER) {

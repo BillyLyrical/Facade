@@ -10,8 +10,13 @@
 #include <string.h>
 #include <ctype.h>
 #include <dirent.h>
+#include <fcntl.h>
+#include <spawn.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <unistd.h>
+
+extern char **environ;
 
 #define MAX_LINE 4096
 #define MAX_KEY  256
@@ -285,6 +290,49 @@ int i18n_import_dir(facade_store_t *store, const char *dir,
 
 /* --- Import zip --- */
 
+/* Run argv and wait. No shell: paths are data, never command syntax.
+ * Tricky: CodeQL flagged the old system("unzip '...'") form as command
+ * injection — single quotes do not survive a quote in the path. */
+static int run_wait(char *const argv[]) {
+	posix_spawn_file_actions_t fa;
+	if (posix_spawn_file_actions_init(&fa) != 0) return -1;
+	int nullfd = open("/dev/null", O_WRONLY);
+	if (nullfd >= 0) {
+		posix_spawn_file_actions_adddup2(&fa, nullfd, 1);
+		posix_spawn_file_actions_adddup2(&fa, nullfd, 2);
+	}
+	pid_t pid = 0;
+	int rc = posix_spawnp(&pid, argv[0], &fa, NULL, argv, environ);
+	posix_spawn_file_actions_destroy(&fa);
+	if (nullfd >= 0) close(nullfd);
+	if (rc != 0) return -1;
+	int st;
+	if (waitpid(pid, &st, 0) < 0) return -1;
+	return WIFEXITED(st) ? WEXITSTATUS(st) : -1;
+}
+
+/* Recursive delete of our own mkdtemp scratch only — never a user path. */
+static void remove_tree(const char *path) {
+	DIR *d = opendir(path);
+	if (d) {
+		struct dirent *ent;
+		while ((ent = readdir(d)) != NULL) {
+			if (strcmp(ent->d_name, ".") == 0 || strcmp(ent->d_name, "..") == 0)
+				continue;
+			char child[1024];
+			if (snprintf(child, sizeof(child), "%s/%s", path, ent->d_name) >= (int)sizeof(child))
+				continue;
+			struct stat st;
+			if (lstat(child, &st) == 0 && S_ISDIR(st.st_mode))
+				remove_tree(child);
+			else
+				unlink(child);
+		}
+		closedir(d);
+	}
+	rmdir(path);
+}
+
 /* Scratch home: $FACADE_HOME/i18n/.extract-XXXXXX
  * (P1 spirit for non-socket scratch — never /tmp; mkdtemp subdirectory
  *  so we never clobber real .i18n files sitting in i18n/). */
@@ -316,20 +364,19 @@ int i18n_import_zip(facade_store_t *store, const char *zip_path,
 		return -1;
 	}
 
-	char cmd[2048];
-	snprintf(cmd, sizeof(cmd), "unzip -o '%s' -d '%s' > /dev/null 2>&1", zip_path, tmpdir);
-	int rc = system(cmd);
-	if (rc != 0) {
+	char *unzip_argv[] = {
+		"unzip", "-o", (char *)zip_path, "-d", tmpdir, NULL
+	};
+	if (run_wait(unzip_argv) != 0) {
 		log_error("i18n_import_zip: unzip failed for %s", zip_path);
-		rmdir(tmpdir);
+		remove_tree(tmpdir);
 		return -1;
 	}
 
 	int total = i18n_import_dir(store, tmpdir, app_identity, override_level);
 
 	/* Tidy-up: extract is soon-to-be-deleted scratch — remove it. */
-	snprintf(cmd, sizeof(cmd), "rm -rf '%s'", tmpdir);
-	system(cmd);
+	remove_tree(tmpdir);
 
 	return total;
 }

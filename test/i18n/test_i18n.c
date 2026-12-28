@@ -400,8 +400,8 @@ static void test_import_app_sources(void) {
     log_debug("test_import_app_sources...");
 
     /* Create test directory structure */
-    system("mkdir -p ../.facade/apps/testapp=aaa/i18n");
-    system("mkdir -p ../.facade/i18n");
+    mkdir_p("../.facade/apps/testapp=aaa/i18n");
+    mkdir_p("../.facade/i18n");
 
     /* Language packs — language from filename, not "app" */
     FILE *f = fopen("../.facade/apps/testapp=aaa/i18n/en.i18n", "w");
@@ -483,8 +483,9 @@ static void test_import_app_sources(void) {
     store_close(s);
 
     /* Cleanup */
-    system("rm -rf ../.facade/apps/testapp=aaa");
-    system("rm -f ../.facade/my_very_own.i18n ../.facade/i18n/my_very_own.i18n");
+    remove_tree("../.facade/apps/testapp=aaa");
+    unlink("../.facade/my_very_own.i18n");
+    unlink("../.facade/i18n/my_very_own.i18n");
 }
 
 /* --- Interpolation (Phase 2) --- */
@@ -721,7 +722,7 @@ static void test_export_roundtrip(void) {
     int n = i18n_import_file(s, fpath("test_basic.i18n"), "en");
     ASSERT(n == 8, "imported 8 entries");
 
-    system("mkdir -p tmp");
+    mkdir_p("tmp");
     const char *out = "tmp/export_en.i18n";
     remove(out);
 
@@ -868,7 +869,7 @@ static void test_layer4_export_includes_override(void) {
     ASSERT(store_i18n_set_override(s, "only_ov", "en", "Mine", NULL) == 0,
            "override-only key");
 
-    system("mkdir -p tmp");
+    mkdir_p("tmp");
     const char *out = "tmp/export_layer4.i18n";
     remove(out);
     int exported = i18n_export_file(s, out, "en");
