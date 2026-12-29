@@ -159,7 +159,9 @@ apps/demonstrator/run.sh
 
 ## Status
 
-Pre-1.0 (2025), because Facade is a **Protocol** it needs a **Community** to discuss and decide it's **Spec**.
+Pre-1.0 (2025-2), because Facade is a **Protocol** it needs a **Community** to discuss and decide it's **Spec**.
+
+Facade v2025 is my initial development tree, and will be undergoing a lot of ABI breaking changes until we can decide upon a formal 2026 spec.  You'll need to rebuild from scratch (make clean) fairly often.
 
 
 ## CONTACT ME
